@@ -46,6 +46,9 @@ device -> pf route-to -> sing-box TUN -> sniff
   restoration.
 - launchd manages process existence only; it does not auto-start, auto-restart or
   reapply network rules.
+- sing-box is an operator-supplied, unmodified GPL-3.0 process; ProxyBot
+  generates JSON config and launches it as a child process, and does not bundle
+  or modify it.
 - Device identity uses loopback CONNECT metadata; static source routing is
   `confidence=inferred`, not cryptographic device authentication. Metadata is
   connection-scoped and inherited by all requests in one CONNECT; exact ingress

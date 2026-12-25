@@ -40,6 +40,18 @@ sh minimal/rc-smoke-test.sh
    ```
 7. Update external acceptance docs with the published checksums.
 
+## Signing and distribution
+
+Current workflow output is checksum-verified only: macOS assets are **unsigned
+and not notarized** (no Developer ID/notarization step or credentials in the
+workflow), and sing-box is not bundled or modified (operator-supplied GPL-3.0).
+Do not describe releases as signed/notarized. Before external or commercial
+distribution, complete the gates in `docs/release-checklist.md` and
+`docs/legal/sing-box.md` (ADR-0014): Developer ID signing with hardened runtime,
+notarization/verification, clean external Gatekeeper test and qualified
+licensing review. sing-box version/revision is documented as a validation
+baseline, not enforced by runtime code.
+
 ## Assets
 
 - `proxybot-min-aarch64-apple-darwin.tar.gz` + `.sha256`

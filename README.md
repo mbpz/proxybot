@@ -12,7 +12,9 @@ macOS/Windows tests, packaging, and Windows web UI/CA/HTTP proxy smoke checks.
 Real-device acceptance is recorded for macOS explicit-proxy and tested Gateway
 paths; Windows x64 physical-device acceptance (proxy, CA trust, HTTPS, firewall
 and uninstall), macOS Intel, and clean external-machine checks remain pending.
-Hosted CI is not physical-device acceptance.
+Hosted CI is not physical-device acceptance. The published macOS archives are
+checksum-verified only: they are not Developer ID signed and not notarized; see
+[Signing and distribution status](#signing-and-distribution-status).
 
 One CLI binary starts an explicit HTTP proxy, a local web UI, a locally generated
 CA, and an optional Gateway Beta (TUN + sing-box) for full-device testing.
@@ -80,6 +82,21 @@ The published 2.0.0 CLI release includes
 verify with PowerShell `Get-FileHash`, then extract and run `proxybot.exe start`.
 See [Windows installation](minimal/README.md#windows-x64) for the exact commands
 and the distinction between hosted CI and physical-device acceptance.
+
+## Signing and distribution status
+
+- ProxyBot is MIT-licensed. Gateway Beta uses a separately installed,
+  unmodified GPL-3.0 `sing-box`; ProxyBot does not bundle, redistribute or
+  modify it. The operator supplies it and is responsible for GPL compliance.
+  The documented validation baseline (v1.14.4) is not enforced as an exact
+  runtime version; gateway startup checks the binary path and runs
+  `sing-box check`. See [docs/legal/sing-box.md](docs/legal/sing-box.md) and
+  [ADR-0014](docs/adr/0014-distribution-licensing-and-macos-signing.md).
+- The 2.0.0 macOS archives are checksum-verified only: they are **not Developer
+  ID signed and not notarized**, and the release workflow contains no
+  signing/notarization step. Gatekeeper behavior depends on download path,
+  quarantine attributes and host/MDM policy. Before external or commercial
+  distribution, complete code signing/notarization and qualified license review.
 
 ## Quick start: HTTP proxy
 
@@ -195,7 +212,10 @@ proxybot uninstall --purge --yes
 - Gateway Beta passed recorded lifecycle and two-device source-IP tests on
   macOS, but remains a Beta support claim. launchd manages explicit service
   lifecycle only; automatic network reconfiguration on Wi-Fi/IP change is out
-  of scope.
+  of scope. Exact ingress `connection_id` and shared-NAT multi-device attribution
+  are deferred (ADR-0013).
+- macOS 2.0.0 assets are unsigned/unnotarized; signing/notarization and clean
+  external Mac Gatekeeper acceptance remain pending (ADR-0014).
 - UDP/QUIC/DNS are not decrypted; TLS-pinned apps can refuse interception.
 - HTTP/80 is MITM'd but its device identity remains unknown.
 - `confidence=inferred` is not device authentication.
@@ -225,10 +245,13 @@ CI: `.github/workflows/minimal-ci.yml`; packaging:
 - [docs/gateway-beta.md](docs/gateway-beta.md) — Gateway Beta guide
 - [docs/release-checklist.md](docs/release-checklist.md) — release gates
 - [docs/adr/](docs/adr/README.md) — architecture decisions
-- [docs/legal/sing-box.md](docs/legal/sing-box.md) — sing-box/GPL decision
+- [docs/legal/sing-box.md](docs/legal/sing-box.md) — distribution, sing-box/GPL-3.0 and signing boundary
 
 ## License
 
-ProxyBot is MIT-licensed. The Gateway Beta does not bundle sing-box, which is
-GPL-3.0 and supplied separately by the operator. See [LICENSE](LICENSE) and
-[minimal/THIRD_PARTY.md](minimal/THIRD_PARTY.md).
+ProxyBot is MIT-licensed. The Gateway Beta does not bundle, redistribute or
+modify sing-box, which is GPL-3.0 and supplied separately by the operator;
+ProxyBot's release archives are checksum-verified only and current macOS assets
+are unsigned/unnotarized. See [LICENSE](LICENSE),
+[minimal/THIRD_PARTY.md](minimal/THIRD_PARTY.md) and
+[docs/legal/sing-box.md](docs/legal/sing-box.md).

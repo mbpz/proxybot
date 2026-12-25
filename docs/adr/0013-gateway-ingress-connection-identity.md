@@ -6,7 +6,7 @@
 - **Scope:** exact TUN ingress `connection_id`, multiple devices behind one
   source IP/NAT, same-CONNECT metadata inheritance and local metadata trust
 - **Related:** ADR-0009 (gateway device identity), ADR-0010 (gateway Beta
-  boundary)
+  boundary), ADR-0014 (distribution/signing boundary)
 
 ## Context
 
@@ -84,7 +84,7 @@ revisiting it.
 | --- | --- | --- | --- |
 | **A. Keep current source-CIDR metadata (defer adapter)** | `inferred` device mapping for distinct source IPs; `unknown` for unregistered/HTTP/80 | Cannot distinguish devices sharing one source IP/NAT; no ingress `connection_id`; local loopback spoof remains possible | **Chosen for current Beta** |
 | **B. Modified sing-box/fork or plugin injecting per-connection metadata** | A unique `connection_id` (and possibly source IP) per CONNECT/TUN flow | Must modify or integrate sing-box, track builds/versions and upstream churn; modified sing-box triggers GPL source/notice obligations (ADR-0014); HTTP/80 still needs separate adapter work; still cannot attribute devices behind shared NAT without per-device credentials | Defer; revisit only if sing-box exposes a supported plugin/handoff |
-| **C. ProxyBot-controlled TUN ingress / Network Extension adapter** | Owns ingress connection observation and can attach verified per-connection metadata | Highest implementation and lifecycle cost (packet/flow stack, root, Network Extension entitlements, signing/notarization); still sees one source IP behind NAT | Defer; not justified for Beta scope |
+| **C. ProxyBot-controlled TUN ingress / Network Extension adapter** | Owns ingress connection observation and can attach verified per-connection metadata | Highest implementation and lifecycle cost (packet/flow stack, root, Network Extension entitlements, signing/notarization per ADR-0014); still sees one source IP behind NAT | Defer; not justified for Beta scope |
 | **D. Per-device loopback listeners / listener-ownership mapping** | Listener identity could prove which device mapping received a connection | Requires per-device listeners/config; does not solve same-source-IP routing because sing-box cannot select a device outbound without distinct source criteria; more moving parts | Not selected |
 | **E. Per-device credential/authentication (proxy auth, per-device port or certificate)** | Distinguishes devices even when source IP collides | Provisioning/rotation UX; must not leak credentials; orthogonal to ingress observation | Future trigger if shared-NAT attribution is required |
 
@@ -179,7 +179,7 @@ Harder / accepted limits:
   single-user host until an authenticated handoff is implemented.
 - Future ingress work has a higher prerequisite bar: authenticated handoff,
   version/build validation and tests must be designed together (and reviewed
-  for licensing/signing impact if sing-box integration changes).
+  under ADR-0014 if sing-box integration changes).
 
 ## Evidence
 

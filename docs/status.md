@@ -69,14 +69,18 @@ Local macOS ARM64 package smoke evidence for 2.0.0 (18/18) is recorded in
   published ZIP and hosted CI do not constitute device acceptance.
 - macOS Intel physical-device install, clean external Mac and 0.1.13 → 2.0.0
   upgrade acceptance for the published 2.0.0 assets.
-- Multiple devices behind one source IP/NAT; exact TUN ingress
-  `connection_id`. Adapter deferred in ADR-0013 (`connection_id` is proxy-side
-  diagnostic only; static source-IP metadata is `inferred` and must not be
-  associated by time/domain/port similarity).
-- Exact TUN ingress-to-request connection correlation.
+- Multiple devices behind one source IP/NAT and exact TUN ingress
+  `connection_id` / connection correlation. Adapter deferred in ADR-0013
+  (`connection_id` is proxy-side diagnostic only; static source-IP metadata is
+  `inferred` and must not be associated by time/domain/port similarity).
 - Full DNS policy/leak verification.
 - Certificate-pinned apps; UDP/QUIC decryption.
-- sing-box bundled distribution and commercial GPL review.
+- Bundling, redistributing or modifying sing-box, or commercial/external
+  distribution requiring GPL review. Current Beta keeps sing-box user-supplied
+  and unmodified (ADR-0014); qualified legal review is not complete.
+- Signed/notarized macOS distribution and clean external Mac Gatekeeper
+  acceptance; current 2.0.0 macOS assets are checksum-verified but unsigned and
+  unnotarized (ADR-0014).
 
 ## Known behavior
 
@@ -93,9 +97,14 @@ Local macOS ARM64 package smoke evidence for 2.0.0 (18/18) is recorded in
   it, and it is released on connection close (no address-reuse inheritance).
 - Exact ingress `connection_id` and shared-NAT multi-device attribution are
   deferred (ADR-0013). `connection_id` is proxy-side diagnostic only; HTTP/80
-  remains unknown. Loopback metadata is not authenticated; local processes can
-  spoof it until a future authenticated handoff is implemented.
-- A local process can spoof loopback metadata; stronger process auth is deferred.
+  remains unknown.
+- A local process can spoof loopback metadata; stronger process auth is deferred
+  (future authenticated handoff requirements in ADR-0013).
+- sing-box is a separate user-supplied GPL-3.0 process; ProxyBot does not bundle,
+  redistribute or modify it. Gateway checks binary path and runs `sing-box check`;
+  the documented v1.14.4 baseline is not enforced as an exact runtime version.
+  Release archives are checksum-verified only; macOS 2.0.0 assets are unsigned
+  and not notarized (ADR-0014).
 - `confidence` is an association-strength label, not device authentication.
 
 ## Roadmap gates
@@ -103,7 +112,10 @@ Local macOS ARM64 package smoke evidence for 2.0.0 (18/18) is recorded in
 Before a public Gateway release:
 
 1. Documentation/Beta boundary (this change).
-2. sing-box GPL-3.0 distribution decision (`docs/legal/sing-box.md`).
+2. sing-box GPL-3.0 distribution decision: current user-supplied Beta boundary
+   and signing gates are recorded in `docs/legal/sing-box.md` and ADR-0014;
+   qualified legal review and signing/notarization remain required before
+   bundling, modification or commercial/external distribution.
 3. Device list/filter UI (P4.4), preserving unknown/inferred semantics.
 4. launchd/sleep/Wi-Fi lifecycle gates (recorded tests above; automatic network
    reconfiguration still out of scope).

@@ -13,11 +13,21 @@ gate, not a wish list.
 
 ## Licensing and dependencies
 
-- [x] sing-box is not inside the release archive unless GPL compliance work is
-  complete.
-- [x] Exact sing-box version/revision/build tags recorded.
-- [x] User-supplied dependency is documented; missing/wrong build fails clearly.
-- [x] License/notice files are included for all distributed components.
+- [x] ProxyBot release archives do not contain sing-box; package scripts copy
+  only the ProxyBot binary/notices and the CI macOS manifest check rejects
+  `sing-box` entries (ADR-0014).
+- [x] Tested sing-box version/revision/build tags recorded in
+  `docs/legal/sing-box.md` as validation evidence; runtime only checks the path
+  and runs `sing-box check` (no exact version gate).
+- [x] User-supplied dependency documented; missing binary or wrong build/config
+  fails clearly.
+- [x] `LICENSE` and `THIRD_PARTY.md` included for distributed ProxyBot
+  components; `THIRD_PARTY.md` states sing-box is not distributed.
+- [ ] If bundling, modifying, linking/embedding or commercially distributing
+  sing-box: complete GPL-3.0 source/license/notice/build-info obligations and
+  obtain qualified legal review (ADR-0014, `docs/legal/sing-box.md`).
+- [ ] Explicit sing-box version/revision/build-tag validation before any bundled
+  or modified distribution.
 
 ## Lifecycle gates (blocking)
 
@@ -62,6 +72,22 @@ not yet accepted):
   an HTTPS request after trusting the CA.
 - [ ] Windows Firewall/private-network and uninstall instructions checked on a
   physical device.
+
+macOS distribution and signing (current 2.0.0 assets are unsigned and not
+notarized):
+
+- [x] Release workflow builds checksum-verified macOS arm64/x64 archives (CI
+  run `41450530110`; release run `41451429010`).
+- [x] Current support/docs label the published macOS assets as unsigned and not
+  notarized (ADR-0014, `docs/legal/sing-box.md`).
+- [ ] Developer ID Application signing with hardened runtime configured in the
+  release workflow.
+- [ ] Notarization and verification (`notarytool`, `codesign`, `spctl`,
+  `stapler` as applicable) configured and verified in CI.
+- [ ] Gatekeeper install/launch verified on a clean external macOS machine;
+  support statement updated.
+- [ ] Qualified GPL-3.0/sing-box licensing review completed before
+  external/commercial distribution or any bundling/modification.
 
 - [x] Version bumped in the one source of truth; changelog updated.
 - [x] Fresh-prefix install and fresh-data-directory smoke test pass.

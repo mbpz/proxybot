@@ -26,11 +26,15 @@ physical-device acceptance remains a support gate. Gateway is macOS Beta.
   behind one source IP/NAT (`connection_id` is proxy-side only; adapter deferred
   with triggers in ADR-0013).
 - UDP/QUIC/DNS decryption and full DNS policy.
-- More than two device tests; devices behind one source IP/NAT.
+- More than two device tests.
 - Certificate-pinned apps.
 - Clean external Mac, macOS Intel real-machine install, GitHub download path
   and 0.1.13 → 2.0.0 upgrade acceptance for the published 2.0.0 assets.
-- Signed/notarized distribution and commercial licensing review.
+- Signed/notarized macOS distribution and Gatekeeper acceptance on a clean
+  external Mac; current 2.0.0 macOS assets are checksum-verified but unsigned
+  and unnotarized. Commercial/external distribution also requires qualified
+  GPL-3.0 review and signing/notarization gates (ADR-0014,
+  `docs/legal/sing-box.md`).
 - Windows x64 physical-device acceptance (proxy, CA page/trust, trusted-CA
   HTTPS, firewall and uninstall checks) before a Windows support claim; the
   published ZIP and hosted CI are not device acceptance.
@@ -43,5 +47,7 @@ physical-device acceptance remains a support gate. Gateway is macOS Beta.
 4. Expand lifecycle fault injection and release packaging checks.
 5. Revisit the ingress adapter only if an ADR-0013 trigger is met (shared-NAT
    attribution, per-connection ingress identity or stable device auth).
+6. Complete macOS signing/notarization and qualified GPL-3.0 review before
+   external/commercial distribution (ADR-0014).
 
 See [status](status.md) and [release checklist](release-checklist.md).

@@ -9,6 +9,12 @@
 
 托管 CI 运行在托管 runner 上，不等同于实机验收。
 
+## 许可、签名与分发
+
+ProxyBot 为 MIT 许可。Gateway Beta 需要用户自行安装 GPL-3.0 的 sing-box；ProxyBot 不捆绑、不分发、不修改 sing-box，操作者需自行遵守其 GPL 要求。文档记录的验证基线为 v1.14.4，但运行时代码不强制校验精确版本/构建标签（仅检查二进制路径并运行 `sing-box check`）。
+
+当前 2.0.0 macOS 发布包仅做 SHA-256 校验，**未做 Developer ID 签名，也未公证**；Gatekeeper 是否告警或拦截取决于下载方式、隔离属性与主机策略。商业或面向外部用户分发前，需由合格专业人士复核许可证，并完成签名/公证及干净外部 Mac 验收。详见英文 [分发与签名边界](../legal/sing-box.md)。
+
 ## 安装
 
 macOS：

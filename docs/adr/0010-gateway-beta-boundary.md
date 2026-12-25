@@ -56,3 +56,5 @@ implementation and must not be presented as a supported path.
 - `docs/status/2026-10-26-p3-gateway-lifecycle.md`
 - `docs/status/2026-10-26-p4.2-single-device-metadata.md`
 - `docs/status/2026-10-26-p4.3-device-routing.md`
+- Distribution, GPL-3.0 and macOS signing boundary: ADR-0014 and
+  `docs/legal/sing-box.md`

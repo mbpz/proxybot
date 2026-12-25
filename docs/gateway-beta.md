@@ -9,7 +9,10 @@ remains the default and safest workflow.
 - macOS with root access for TUN/pf.
 - ProxyBot running on `127.0.0.1:8088` (start it as the normal user first).
 - A user-supplied **sing-box v1.14.4-compatible** binary built with
-  `-tags with_gvisor`; ProxyBot does not bundle it.
+  `-tags with_gvisor`; ProxyBot does not bundle, redistribute or modify it. The
+  operator is responsible for its GPL compliance. Exact version/revision/build
+  tags are documented as a validation baseline, not enforced at runtime (startup
+  checks the path and runs `sing-box check`).
 - Test device on the same LAN, CA installed/trusted for HTTPS.
 
 ## Start
@@ -74,7 +77,11 @@ The old `proxybot start --gateway` / `proxybot gateway install|uninstall`
 pf `rdr` path is **legacy and unsupported**. It is not the current gateway; do
 not use it for new testing. It remains only for cleanup/diagnostics.
 
-## Licensing
+## Licensing, signing and distribution
 
-ProxyBot is MIT; sing-box is GPL-3.0 and is not bundled in the beta. See
-`docs/legal/sing-box.md`.
+ProxyBot is MIT; sing-box is GPL-3.0, supplied separately and not bundled or
+modified in the beta. Release archives are checksum-verified only; current
+macOS 2.0.0 assets are unsigned and not notarized. See
+`docs/legal/sing-box.md` and ADR-0014 for current facts, Gatekeeper limits and
+the gates required before bundling, modifying or commercial/external
+distribution (engineering boundary, not legal advice).

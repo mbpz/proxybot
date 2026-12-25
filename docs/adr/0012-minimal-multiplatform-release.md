@@ -27,6 +27,9 @@ HTTP proxy does not require macOS system integration; Gateway Beta does.
 The active build and release path is smaller. Windows runtime behavior still
 requires Windows CI and device acceptance before a release support claim.
 Windows self-update, self-uninstall and Gateway Beta are outside this decision.
+The minimal release workflow currently produces checksum-verified but unsigned
+and unnotarized macOS binaries; signing/notarization and distribution licensing
+gates are recorded in ADR-0014.
 
 ## Evidence
 
@@ -34,6 +37,7 @@ Windows self-update, self-uninstall and Gateway Beta are outside this decision.
 - `.github/workflows/minimal-ci.yml`, `.github/workflows/minimal-release.yml`
 - `minimal/package.ps1`, `minimal/README.md`
 - `cargo test --locked --manifest-path minimal/Cargo.toml`
+- `docs/adr/0014-distribution-licensing-and-macos-signing.md`
 
 Supersedes the active-workspace and release-contract portions of ADR-0001,
 ADR-0004 and ADR-0006.

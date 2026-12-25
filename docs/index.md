@@ -6,7 +6,8 @@ CLI 2.0.0 is published as `minimal-v2.0.0` for macOS arm64/x64 and Windows x64
 with SHA-256 checksums. Hosted CI run `41450530110` passed macOS/Windows tests,
 packaging, and Windows web UI/CA/HTTP proxy smoke; hosted CI is not physical-device
 acceptance. macOS explicit-proxy and tested Gateway paths have real-device
-evidence; Windows x64 physical-device acceptance remains pending.
+evidence; Windows x64 physical-device acceptance remains pending. Current
+macOS 2.0.0 archives are checksum-verified but unsigned and not notarized.
 
 ProxyBot is one Rust CLI plus a local web UI. It starts an explicit HTTP proxy,
 terminates TLS with a local CA, records HTTP/HTTPS/WebSocket traffic, and can
@@ -17,6 +18,15 @@ optionally run a Gateway Beta for full-device TCP testing.
     Explicit HTTP proxy is the supported default. Gateway Beta is macOS only and requires root and
     a user-supplied sing-box; it is not a bundled dependency. See
     [Gateway Beta](gateway-beta.md) before enabling it.
+
+!!! note "License and signing"
+
+    ProxyBot is MIT-licensed. Gateway Beta uses a separately installed, unmodified GPL-3.0
+    sing-box that ProxyBot does not bundle or modify; the operator supplies it and is responsible
+    for GPL compliance. Current macOS 2.0.0 archives are checksum-verified but unsigned and not
+    notarized; Gatekeeper behavior depends on download path and host policy. See
+    [distribution, GPL and signing boundary](legal/sing-box.md) and ADR-0014 before bundling,
+    modifying or commercial/external distribution.
 
 ## Start here
 

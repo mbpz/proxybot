@@ -244,11 +244,21 @@ certificates whose SHA-1 fingerprint matches the CA file from the data directory
 `--purge --yes` is destructive and non-interactive. System-keychain deletion may
 require sudo; iPhone profiles/trust are always manual.
 
-## Licensing
+## Licensing and distribution
 
-ProxyBot itself is MIT. The Gateway Beta does not bundle sing-box, which is
-GPL-3.0; the operator supplies it separately. See
-[`docs/legal/sing-box.md`](../docs/legal/sing-box.md).
+ProxyBot itself is MIT. The Gateway Beta does not bundle, redistribute or modify
+sing-box, which is GPL-3.0 and supplied separately by the operator (tested
+baseline v1.14.4; exact version/revision/build tags are documented, not enforced
+at runtime—gateway startup checks the binary path and runs `sing-box check`).
+
+Release archives are checksum-verified only. Current 2.0.0 macOS assets are
+**unsigned and not notarized**; the release workflow has no codesign/notarize
+step. Gatekeeper behavior depends on download path, quarantine attributes and
+host/MDM policy; clean external Mac launch is not claimed until signing and
+notarization are added. Commercial/external distribution requires qualified
+license review plus signing/notarization gates. See
+[`docs/legal/sing-box.md`](../docs/legal/sing-box.md) and
+[ADR-0014](../docs/adr/0014-distribution-licensing-and-macos-signing.md).
 
 ## Status and release
 

@@ -73,7 +73,7 @@ nav:
   - Release Checklist: release-checklist.md
   - Releasing: releasing.md
   - Licensing:
-      - sing-box / GPL: legal/sing-box.md
+      - Distribution, GPL-3.0 and signing: legal/sing-box.md
   - Architecture Decisions:
       - Overview: adr/README.md
       - "0002 — Explicit proxy first": adr/0002-explicit-proxy-first.md
@@ -83,3 +83,4 @@ nav:
       - "0011 — launchd boundary": adr/0011-launchd-gateway-boundary.md
       - "0012 — Minimal multiplatform release": adr/0012-minimal-multiplatform-release.md
       - "0013 — Gateway ingress connection identity": adr/0013-gateway-ingress-connection-identity.md
+      - "0014 — Distribution licensing and macOS signing": adr/0014-distribution-licensing-and-macos-signing.md
