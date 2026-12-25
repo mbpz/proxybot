@@ -36,16 +36,23 @@ evidence: `docs/status/2026-10-launchd.md`. The current supervisor has no
 automatic sleep/Wi-Fi reconfiguration; recorded service/lifecycle tests cover
 detection, explicit stop/restart and cleanup, not automatic network repair.
 
-- [x] launchd: service lifecycle (install/start/stop/crash/no-restart/uninstall)
+Earlier 2.0.0 lifecycle runs are historical evidence, not a 2.0.1 sign-off.
+PB-02 showed the 2.0.0 stop/uninstall failure path could still return success,
+so these gates must be rerun on an isolated root macOS host for the 2.0.1
+candidate. Local fake-system fault injection for MIN-3 is recorded in
+`docs/status/2026-12-25-min3-gateway-recovery.md`; it does not touch real
+pf/TUN/forwarding/launchd state.
+
+- [ ] launchd: service lifecycle (install/start/stop/crash/no-restart/uninstall)
   and service-mode sleep/wake/Wi-Fi/manual-stop regression passed.
-- [x] Sleep/wake: no stale TUN or pf after wake; state/status accurate.
-- [x] Wi-Fi switch/IP change: gateway reports stale/unknown and requires explicit
+- [ ] Sleep/wake: no stale TUN or pf after wake; state/status accurate.
+- [ ] Wi-Fi switch/IP change: gateway reports stale/unknown and requires explicit
   recovery (no automatic reconfiguration).
-- [x] Recovery failure is visible/retryable; never reports clean stopped.
-- [x] Uninstall removes ProxyBot resources and restores system network settings
+- [ ] Recovery failure is visible/retryable; never reports clean stopped.
+- [ ] Uninstall removes ProxyBot resources and restores system network settings
   (service/temporary-prefix tests).
-- [x] Repeated/concurrent start is safe.
-- [x] Mac and phone network recovery verified after tested failure paths.
+- [ ] Repeated/concurrent start is safe.
+- [ ] Mac and phone network recovery verified after tested failure paths.
 
 ## Gateway data behavior
 
