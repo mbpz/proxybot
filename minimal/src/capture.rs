@@ -13,8 +13,7 @@ use hudsucker::{
 };
 use http_body_util::{BodyExt, Full};
 use std::io::Read;
-use std::collections::HashMap;
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
@@ -35,19 +34,32 @@ pub struct CaptureState {
     pub rules: Arc<RwLock<Rules>>,
     /// Host suffixes that are forwarded without TLS interception (pinned apps).
     pub passthrough: Arc<RwLock<Vec<String>>>,
-    /// SNI observed for each client connection. TUN/SOCKS paths can only put an
-    /// IP in CONNECT; the SNI is needed to make Hudsucker forward upstream with
-    /// the domain (upstream certificate verification).
-    pub sni_by_client: Arc<Mutex<HashMap<SocketAddr, String>>>,
+}
+
+/// Metadata learned on a CONNECT request for the connection it owns.
+///
+/// Hudsucker clones the handler once per accepted connection and again for
+/// each request served on that connection. A CONNECT handler is moved into the
+/// upgraded stream and cloned for every tunneled request, so storing metadata
+/// on the handler scopes it to the connection without a process-wide table.
+/// No entry can outlive its connection or be reused by a later connection that
+/// happens to get the same client `SocketAddr`.
+#[derive(Clone, Default)]
+struct ConnectionMetadata {
+    /// SNI observed in this connection's TLS ClientHello. TUN/SOCKS CONNECT
+    /// paths can only put an IP in CONNECT; the SNI is needed to make Hudsucker
+    /// forward upstream with the domain (upstream certificate verification).
+    sni: Option<String>,
     /// Source marker supplied by the gateway adapter on CONNECT.
-    pub source_by_client: Arc<Mutex<HashMap<SocketAddr, String>>>,
-    /// Trusted metadata supplied by the loopback gateway adapter on CONNECT.
-    pub identity_by_client: Arc<Mutex<HashMap<SocketAddr, ClientIdentity>>>,
+    source_type: Option<String>,
+    /// Trusted identity supplied by the loopback gateway adapter on CONNECT.
+    identity: Option<ClientIdentity>,
 }
 
 pub struct CaptureHandler {
     state: Arc<CaptureState>,
     pending: Option<Pending>,
+    connection: ConnectionMetadata,
 }
 
 struct Pending {
@@ -73,11 +85,13 @@ struct Pending {
 
 impl Clone for CaptureHandler {
     fn clone(&self) -> Self {
-        // hudsucker calls clone once per connection; each clone owns its pending
-        // request slot so request/response correlation stays per connection.
+        // Hudsucker clones the handler per connection and per request. Copy the
+        // CONNECT-scoped metadata so tunneled requests inherit it, but never
+        // copy `pending`: request/response correlation stays per request.
         Self {
             state: self.state.clone(),
             pending: None,
+            connection: self.connection.clone(),
         }
     }
 }
@@ -87,6 +101,7 @@ impl CaptureHandler {
         Self {
             state,
             pending: None,
+            connection: ConnectionMetadata::default(),
         }
     }
 }
@@ -101,9 +116,7 @@ impl HttpHandler for CaptureHandler {
         let host = client_hello.server_name().map(str::to_string);
         let client_ip = ctx.client_addr.ip().to_string();
         if let Some(host) = host.as_ref() {
-            if let Ok(mut map) = state.sni_by_client.lock() {
-                map.insert(ctx.client_addr, host.clone());
-            }
+            self.connection.sni = Some(host.clone());
         }
         async move {
             let Some(host) = host else {
@@ -167,18 +180,41 @@ impl HttpHandler for CaptureHandler {
         for name in header_names {
             req.headers_mut().remove(name);
         }
-        let source_type = source_marker.clone().or_else(|| {
-            state
-                .source_by_client
-                .lock()
-                .ok()
-                .and_then(|map| map.get(&ctx.client_addr).cloned())
-        }).unwrap_or_else(|| "local_proxy".to_string());
-        let identity = state
-            .identity_by_client
-            .lock()
-            .ok()
-            .and_then(|map| map.get(&ctx.client_addr).cloned());
+        let is_connect = req.method() == hudsucker::hyper::Method::CONNECT;
+        if let Some(marker) = source_marker.clone() {
+            self.connection.source_type = Some(marker);
+        }
+        if is_connect {
+            let trusted = ctx.client_addr.ip().is_loopback()
+                && source_marker.as_deref() == Some("gateway");
+            if trusted {
+                if let Some(client_ip) = client_ip_marker
+                    .as_deref()
+                    .and_then(|value| value.parse::<IpAddr>().ok())
+                {
+                    let metadata_confirmed = confidence_marker.as_deref() == Some("confirmed");
+                    self.connection.identity = Some(ClientIdentity {
+                        client_ip: client_ip.to_string(),
+                        connection_id: connection_id_marker
+                            .clone()
+                            .unwrap_or_else(|| ctx.client_addr.to_string()),
+                        identity_source: "tun_source_ip".into(),
+                        confidence: if metadata_confirmed {
+                            "confirmed".into()
+                        } else {
+                            "inferred".into()
+                        },
+                    });
+                }
+            }
+        }
+        let source_type = self
+            .connection
+            .source_type
+            .clone()
+            .unwrap_or_else(|| "local_proxy".to_string());
+        let identity = self.connection.identity.clone();
+        let sni = self.connection.sni.clone();
         let headers: Vec<(String, String)> = req
             .headers()
             .iter()
@@ -199,38 +235,7 @@ impl HttpHandler for CaptureHandler {
         );
 
         async move {
-            if req.method() == hudsucker::hyper::Method::CONNECT {
-                let trusted = ctx.client_addr.ip().is_loopback()
-                    && source_marker.as_deref() == Some("gateway");
-                if let Some(marker) = source_marker {
-                    if let Ok(mut map) = state.source_by_client.lock() {
-                        map.insert(ctx.client_addr, marker);
-                    }
-                }
-                if trusted {
-                    if let Some(client_ip) = client_ip_marker
-                        .as_deref()
-                        .and_then(|value| value.parse::<IpAddr>().ok())
-                    {
-                        let metadata_confirmed =
-                            confidence_marker.as_deref() == Some("confirmed");
-                        let identity = ClientIdentity {
-                            client_ip: client_ip.to_string(),
-                            connection_id: connection_id_marker
-                                .clone()
-                                .unwrap_or_else(|| ctx.client_addr.to_string()),
-                            identity_source: "tun_source_ip".into(),
-                            confidence: if metadata_confirmed {
-                                "confirmed".into()
-                            } else {
-                                "inferred".into()
-                            },
-                        };
-                        if let Ok(mut map) = state.identity_by_client.lock() {
-                            map.insert(ctx.client_addr, identity);
-                        }
-                    }
-                }
+            if is_connect {
                 return RequestOrResponse::Request(req);
             }
 
@@ -238,11 +243,6 @@ impl HttpHandler for CaptureHandler {
             // the real SNI, rewrite the request authority so Hudsucker forwards
             // upstream with the domain and validates the upstream certificate
             // against that name.
-            let sni = state
-                .sni_by_client
-                .lock()
-                .ok()
-                .and_then(|map| map.get(&ctx.client_addr).cloned());
             if let Some(sni) = sni {
                 let current_host = req.uri().host().unwrap_or_default();
                 let needs_rewrite = current_host.is_empty()
@@ -805,5 +805,311 @@ mod authority_tests {
     fn malformed_host_never_rewrites_upstream() {
         let uri: Uri = "http://127.0.0.1:19080/".parse().unwrap();
         assert!(upstream_authority(&uri, "bad host").is_none());
+    }
+}
+
+#[cfg(test)]
+mod metadata_tests {
+    use super::*;
+    use crate::ca;
+    use crate::rules::Rules;
+    use crate::store::ListFilter;
+    use hudsucker::certificate_authority::RcgenAuthority;
+    use hudsucker::Proxy;
+    use std::path::PathBuf;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    fn temp_store_path(name: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "proxybot-capture-{name}-{}-{nanos}.sqlite",
+            std::process::id()
+        ))
+    }
+
+    struct TestProxy {
+        addr: std::net::SocketAddr,
+        store: Arc<Store>,
+        path: PathBuf,
+        task: tokio::task::JoinHandle<()>,
+    }
+
+    impl TestProxy {
+        async fn start(name: &str) -> Self {
+            let path = temp_store_path(name);
+            let store = Arc::new(Store::open(&path).unwrap());
+            let (events, _) = broadcast::channel::<String>(64);
+            let state = Arc::new(CaptureState {
+                store: store.clone(),
+                events,
+                rules: Arc::new(RwLock::new(Rules::default())),
+                passthrough: Arc::new(RwLock::new(Vec::new())),
+            });
+            let ca_dir = path.with_extension("ca");
+            let material = ca::load_or_create(&ca_dir).unwrap();
+            let issuer = ca::issuer(&material).unwrap();
+            let authority = RcgenAuthority::new(
+                issuer,
+                30 * 24 * 3600,
+                hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+            );
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let proxy = Proxy::builder()
+                .with_listener(listener)
+                .with_ca(authority)
+                .with_rustls_connector(hudsucker::rustls::crypto::aws_lc_rs::default_provider())
+                .with_http_handler(CaptureHandler::new(state.clone()))
+                .with_websocket_handler(CaptureHandler::new(state))
+                .build()
+                .unwrap();
+            let task = tokio::spawn(async move {
+                let _ = proxy.start().await;
+            });
+            Self {
+                addr,
+                store,
+                path,
+                task,
+            }
+        }
+
+        async fn wait_rows(&self, expected: usize) -> Vec<crate::store::RequestSummary> {
+            for _ in 0..200 {
+                let rows = self.store.list(&ListFilter::default()).unwrap();
+                if rows.len() >= expected {
+                    return rows;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            panic!(
+                "expected at least {expected} captured rows, got {}",
+                self.store.list(&ListFilter::default()).unwrap().len()
+            );
+        }
+    }
+
+    impl Drop for TestProxy {
+        fn drop(&mut self) {
+            self.task.abort();
+            let _ = std::fs::remove_dir_all(self.path.with_extension("ca"));
+            for suffix in ["", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{}{suffix}", self.path.display()));
+            }
+        }
+    }
+
+    async fn spawn_upstream() -> std::net::SocketAddr {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    break;
+                };
+                tokio::spawn(async move {
+                    let mut buf = [0_u8; 8192];
+                    let n = stream.read(&mut buf).await.unwrap_or(0);
+                    let request = String::from_utf8_lossy(&buf[..n]);
+                    let path = request.split_whitespace().nth(1).unwrap_or("/").to_string();
+                    let body = format!("ok {path}");
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = stream.write_all(response.as_bytes()).await;
+                    let _ = stream.shutdown().await;
+                });
+            }
+        });
+        addr
+    }
+
+    async fn read_headers(stream: &mut TcpStream) -> String {
+        let mut bytes = Vec::new();
+        let mut chunk = [0_u8; 1024];
+        loop {
+            let n = stream.read(&mut chunk).await.unwrap();
+            if n == 0 {
+                break;
+            }
+            bytes.extend_from_slice(&chunk[..n]);
+            if bytes.windows(4).any(|window| window == b"\r\n\r\n") {
+                break;
+            }
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    async fn read_response(stream: &mut TcpStream) -> String {
+        let mut bytes = Vec::new();
+        let mut chunk = [0_u8; 2048];
+        loop {
+            match tokio::time::timeout(Duration::from_millis(300), stream.read(&mut chunk)).await {
+                Ok(Ok(0)) | Err(_) => break,
+                Ok(Ok(n)) => bytes.extend_from_slice(&chunk[..n]),
+                Ok(Err(_)) => break,
+            }
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    async fn gateway_connect_request(
+        proxy: std::net::SocketAddr,
+        upstream: std::net::SocketAddr,
+        identity: Option<&str>,
+        path: &str,
+    ) -> TcpStream {
+        let mut stream = TcpStream::connect(proxy).await.unwrap();
+        let mut request = format!(
+            "CONNECT {upstream} HTTP/1.1\r\nHost: {upstream}\r\nX-ProxyBot-Source: gateway\r\n"
+        );
+        if let Some(identity) = identity {
+            request.push_str(&format!(
+                "X-ProxyBot-Client-IP: {identity}\r\nX-ProxyBot-Connection-Id: conn-{identity}\r\nX-ProxyBot-Confidence: inferred\r\n"
+            ));
+        }
+        request.push_str("\r\n");
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let head = read_headers(&mut stream).await;
+        assert!(head.starts_with("HTTP/1.1 200"), "proxy refused CONNECT: {head}");
+        stream
+            .write_all(
+                format!("GET {path} HTTP/1.1\r\nHost: {upstream}\r\nConnection: close\r\n\r\n")
+                    .as_bytes(),
+            )
+            .await
+            .unwrap();
+        let response = read_response(&mut stream).await;
+        assert!(response.contains("200 OK"), "unexpected tunneled response: {response}");
+        stream
+    }
+
+    #[tokio::test]
+    async fn connect_metadata_is_connection_scoped_and_http_stays_unknown() {
+        let upstream = spawn_upstream().await;
+        let proxy = TestProxy::start("scope").await;
+
+        let _first = gateway_connect_request(proxy.addr, upstream, Some("192.168.3.190"), "/first").await;
+        proxy.wait_rows(1).await;
+
+        // A high-frequency series of HTTP/80 requests through the gateway adapter
+        // must never inherit the previous connection's identity.
+        for index in 0..25 {
+            let mut stream = TcpStream::connect(proxy.addr).await.unwrap();
+            let request = format!(
+                "GET http://{upstream}/plain-{index} HTTP/1.1\r\nHost: {upstream}\r\nX-ProxyBot-Source: gateway\r\nX-ProxyBot-Client-IP: 192.168.3.190\r\nConnection: close\r\n\r\n"
+            );
+            stream.write_all(request.as_bytes()).await.unwrap();
+            let response = read_response(&mut stream).await;
+            assert!(response.contains("200 OK"), "unexpected HTTP response: {response}");
+        }
+        let rows = proxy.wait_rows(26).await;
+        let first = rows.iter().find(|row| row.path == "/first").unwrap();
+        assert_eq!(first.client_ip.as_deref(), Some("192.168.3.190"));
+        assert_eq!(first.source_type, "gateway");
+        assert_eq!(first.identity_source, "tun_source_ip");
+        assert_eq!(first.confidence, "inferred");
+        assert_eq!(first.connection_id.as_deref(), Some("conn-192.168.3.190"));
+        assert_eq!(first.peer_ip.as_deref(), Some("127.0.0.1"));
+        assert_eq!(first.device_id, None);
+
+        for row in rows.iter().filter(|row| row.path.starts_with("/plain-")) {
+            assert_eq!(row.source_type, "gateway");
+            assert_eq!(row.client_ip, None);
+            assert_eq!(row.identity_source, "unknown");
+            assert_eq!(row.confidence, "unknown");
+        }
+    }
+
+    #[tokio::test]
+    async fn concurrent_connections_keep_their_own_identity() {
+        let upstream = spawn_upstream().await;
+        let proxy = TestProxy::start("concurrent").await;
+        let mut tasks = Vec::new();
+        for index in 0..8 {
+            let addr = proxy.addr;
+            tasks.push(tokio::spawn(async move {
+                let identity = format!("192.168.3.{}", 180 + index);
+                let path = format!("/client-{index}");
+                let stream = gateway_connect_request(addr, upstream, Some(&identity), &path).await;
+                drop(stream);
+                (path, identity)
+            }));
+        }
+        let mut expected = Vec::new();
+        for task in tasks {
+            expected.push(task.await.unwrap());
+        }
+        let rows = proxy.wait_rows(expected.len()).await;
+        for (path, identity) in expected {
+            let row = rows.iter().find(|row| row.path == path).unwrap_or_else(|| {
+                panic!("missing row for {path}");
+            });
+            assert_eq!(row.client_ip.as_deref(), Some(identity.as_str()));
+            assert_eq!(row.identity_source, "tun_source_ip");
+            assert_eq!(row.confidence, "inferred");
+        }
+    }
+
+    #[tokio::test]
+    async fn reused_client_address_does_not_inherit_connection_metadata() {
+        let upstream = spawn_upstream().await;
+        let proxy = TestProxy::start("reuse").await;
+
+        // Reserve a local port, then reuse the exact same client SocketAddr for a
+        // second connection that must not inherit the first identity.
+        let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let local: std::net::SocketAddr = probe.local_addr().unwrap();
+        drop(probe);
+
+        let socket = tokio::net::TcpSocket::new_v4().unwrap();
+        socket.set_reuseaddr(true).unwrap();
+        socket.bind(local).unwrap();
+        let mut first = socket.connect(proxy.addr).await.unwrap();
+        let connect = format!(
+            "CONNECT {upstream} HTTP/1.1\r\nHost: {upstream}\r\nX-ProxyBot-Source: gateway\r\nX-ProxyBot-Client-IP: 192.168.3.190\r\nX-ProxyBot-Connection-Id: reused-a\r\n\r\n"
+        );
+        first.write_all(connect.as_bytes()).await.unwrap();
+        assert!(read_headers(&mut first).await.starts_with("HTTP/1.1 200"));
+        first
+            .write_all(b"GET /reused-a HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            .await
+            .unwrap();
+        assert!(read_response(&mut first).await.contains("200 OK"));
+        drop(first);
+        proxy.wait_rows(1).await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+
+        let socket = tokio::net::TcpSocket::new_v4().unwrap();
+        socket.set_reuseaddr(true).unwrap();
+        socket.bind(local).unwrap();
+        let mut second = socket.connect(proxy.addr).await.unwrap();
+        second
+            .write_all(
+                format!("GET http://{upstream}/reused-b HTTP/1.1\r\nHost: {upstream}\r\nConnection: close\r\n\r\n")
+                    .as_bytes(),
+            )
+            .await
+            .unwrap();
+        assert!(read_response(&mut second).await.contains("200 OK"));
+
+        let rows = proxy.wait_rows(2).await;
+        let first_row = rows.iter().find(|row| row.path == "/reused-a").unwrap();
+        assert_eq!(first_row.client_ip.as_deref(), Some("192.168.3.190"));
+        let second_row = rows.iter().find(|row| row.path == "/reused-b").unwrap();
+        assert_eq!(second_row.source_type, "local_proxy");
+        // local_proxy records its peer IP, but never the previous connection's
+        // trusted client identity.
+        assert_eq!(second_row.client_ip.as_deref(), Some("127.0.0.1"));
+        assert_eq!(second_row.identity_source, "unknown");
+        assert_eq!(second_row.confidence, "unknown");
+        assert_ne!(second_row.connection_id.as_deref(), Some("reused-a"));
     }
 }
