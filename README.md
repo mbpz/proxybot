@@ -235,8 +235,9 @@ sh minimal/package.sh                # local release archive
 sh minimal/rc-smoke-test.sh          # clean-install/HTTP/HTTPS/uninstall smoke
 ```
 
-CI: `.github/workflows/minimal-ci.yml`; packaging:
-`.github/workflows/minimal-release.yml` (manual dispatch).
+CI: `.github/workflows/minimal-ci.yml`; publishing:
+`.github/workflows/minimal-release.yml` (tag push only) and manual non-publishing
+trial builds: `.github/workflows/minimal-trial-build.yml`.
 
 ## Documentation
 

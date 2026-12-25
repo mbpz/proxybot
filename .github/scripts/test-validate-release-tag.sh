@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Local regression tests for the release-tag validator and workflow entry points.
+# Uses only a temporary git repository; never pushes, tags the real repo, or
+# touches GitHub Releases.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+VALIDATOR="$ROOT/.github/scripts/validate-release-tag.sh"
+PASS=0
+pass() { PASS=$((PASS + 1)); echo "PASS: $*"; }
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+cd "$TMP"
+git init -q
+git config user.email "test@example.invalid"
+git config user.name "ProxyBot Test"
+mkdir -p minimal
+cat > minimal/Cargo.toml <<'EOF'
+[package]
+name = "proxybot-min"
+version = "2.0.1"
+EOF
+cat > minimal/Cargo.lock <<'EOF'
+version = 4
+
+[[package]]
+name = "proxybot-min"
+version = "2.0.1"
+EOF
+git add minimal/Cargo.toml minimal/Cargo.lock
+git commit -qm "candidate"
+commit_a="$(git rev-parse HEAD)"
+git tag -a minimal-v2.0.1 -m "ProxyBot CLI 2.0.1"
+
+output="$(bash "$VALIDATOR" minimal-v2.0.1 minimal/Cargo.toml "$commit_a")"
+grep -qx "tag=minimal-v2.0.1" <<<"$output" || fail "missing tag output"
+grep -qx "version=2.0.1" <<<"$output" || fail "missing version output"
+grep -qx "commit=$commit_a" <<<"$output" || fail "missing commit output"
+pass "matching annotated tag resolves to its commit and version"
+
+# A branch carrying the same version but a different commit must fail before
+# any build/publish step: passing its HEAD as the checked-out commit is stale.
+printf '\n# branch-only change\n' >> minimal/Cargo.toml
+git add minimal/Cargo.toml
+git commit -qm "branch only change"
+commit_b="$(git rev-parse HEAD)"
+if output="$(bash "$VALIDATOR" minimal-v2.0.1 minimal/Cargo.toml "$commit_b" 2>&1)"; then
+  fail "branch/tag commit mismatch was accepted"
+fi
+grep -q "differs from tag minimal-v2.0.1 commit" <<<"$output" \
+  || fail "unclear mismatch diagnostic: $output"
+pass "branch commit differing from tag commit is rejected before build"
+
+git tag -a minimal-v2.0.2 -m "wrong version" "$commit_a"
+if output="$(bash "$VALIDATOR" minimal-v2.0.2 minimal/Cargo.toml 2>&1)"; then
+  fail "tag version mismatch was accepted"
+fi
+grep -q "tag version 2.0.2 differs" <<<"$output" || fail "unclear version diagnostic: $output"
+pass "tag version differing from Cargo.toml is rejected"
+
+if bash "$VALIDATOR" minimal-v9.9.9 minimal/Cargo.toml >/dev/null 2>&1; then
+  fail "missing tag was accepted"
+fi
+pass "missing tag is rejected"
+
+if bash "$VALIDATOR" v2.0.1 minimal/Cargo.toml >/dev/null 2>&1; then
+  fail "malformed tag was accepted"
+fi
+pass "malformed tag is rejected"
+
+# Tag and manifest agree, but the lockfile is stale.
+cat > minimal/Cargo.toml <<'EOF'
+[package]
+name = "proxybot-min"
+version = "2.0.3"
+EOF
+git add minimal/Cargo.toml
+git commit -qm "manifest version differs from lock"
+git tag -a minimal-v2.0.3 -m "lock mismatch"
+if output="$(bash "$VALIDATOR" minimal-v2.0.3 minimal/Cargo.toml 2>&1)"; then
+  fail "Cargo.lock version mismatch was accepted"
+fi
+grep -q "differs from .*Cargo.lock proxybot-min version" <<<"$output" \
+  || fail "unclear lock diagnostic: $output"
+pass "Cargo.lock version mismatch is rejected"
+
+cat > minimal/Cargo.toml <<'EOF'
+[package]
+name = "proxybot-min"
+version = "2.0.4"
+EOF
+rm minimal/Cargo.lock
+git add -A
+git commit -qm "missing lockfile"
+git tag -a minimal-v2.0.4 -m "missing lockfile"
+if output="$(bash "$VALIDATOR" minimal-v2.0.4 minimal/Cargo.toml 2>&1)"; then
+  fail "missing Cargo.lock was accepted"
+fi
+grep -q "lockfile not found" <<<"$output" || fail "unclear missing-lock diagnostic: $output"
+pass "missing Cargo.lock is rejected"
+
+cat > minimal/Cargo.toml <<'EOF'
+[package]
+name = "proxybot-min"
+version = "2.0.5"
+EOF
+cat > minimal/Cargo.lock <<'EOF'
+version = 4
+
+[[package]]
+name = "proxybot-min"
+version = "2.0.5"
+EOF
+git add -A
+git commit -qm "lightweight tag candidate"
+git tag minimal-v2.0.5
+if output="$(bash "$VALIDATOR" minimal-v2.0.5 minimal/Cargo.toml 2>&1)"; then
+  fail "lightweight tag was accepted"
+fi
+grep -q "not an annotated tag" <<<"$output" || fail "unclear annotated-tag diagnostic: $output"
+pass "lightweight tag is rejected (annotated release tag required)"
+
+RELEASE="$ROOT/.github/workflows/minimal-release.yml"
+TRIAL="$ROOT/.github/workflows/minimal-trial-build.yml"
+[[ -f "$RELEASE" && -f "$TRIAL" ]] || fail "release/trial workflows missing"
+
+if grep -q "workflow_dispatch" "$RELEASE"; then
+  fail "release workflow still exposes manual dispatch"
+fi
+grep -q "tags:" "$RELEASE" || fail "release workflow is not tag-triggered"
+grep -q "minimal-v\*" "$RELEASE" || fail "release workflow tag filter missing"
+grep -q "validate-release-tag.sh" "$RELEASE" || fail "release validation script not used"
+grep -q "needs.validate.outputs.commit" "$RELEASE" || fail "release jobs do not bind tag commit"
+grep -q "softprops/action-gh-release" "$RELEASE" || fail "release publish step missing"
+grep -q "workflow_dispatch" "$TRIAL" || fail "trial workflow is not manual"
+grep -q "validate-release-tag.sh" "$TRIAL" || fail "trial workflow does not reuse tag validation"
+grep -q "needs.prepare.outputs.commit" "$TRIAL" || fail "trial builds are not bound to resolved commit"
+grep -q "contents: read" "$TRIAL" || fail "trial workflow is not read-only"
+if grep -Eq "action-gh-release|contents: write|gh release|git push" "$TRIAL"; then
+  fail "trial workflow contains a publishing capability"
+fi
+pass "tag-only release and separate non-publishing trial workflow assertions"
+
+echo "RELEASE-VALIDATION RESULT: PASS=$PASS"

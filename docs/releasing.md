@@ -1,44 +1,67 @@
 # Releasing ProxyBot CLI
 
-The minimal CLI is released by `.github/workflows/minimal-release.yml`. The
-workflow builds macOS arm64 and x64 archives plus a Windows x64 ZIP, runs tests
-on each platform, and publishes them with checksums, `install.sh` and
-`uninstall.sh` for macOS.
+The minimal CLI is released only by `minimal-release.yml` when a
+`minimal-vX.Y.Z` tag is pushed. There is no manual publish dispatch. A manual
+`workflow_dispatch` entry exists only in `minimal-trial-build.yml`, which
+builds workflow artifacts without any tag, release, or write permission.
 
 ## Version
 
-`minimal/Cargo.toml` is the CLI version source. Keep `minimal/Cargo.lock` and
-`minimal/CHANGELOG.md` in sync.
+`minimal/Cargo.toml` is the single CLI version source. Keep
+`minimal/Cargo.lock` (`proxybot-min`) and `minimal/CHANGELOG.md` in sync. The
+annotated tag `minimal-v<version>` must point at a commit whose Cargo.toml and
+Cargo.lock carry that same version.
+
+Existing release tags and releases are immutable history. In particular, do not
+move, delete, or rewrite `minimal-v2.0.0`.
 
 ```bash
 # after editing Cargo.toml
 cargo test --locked --manifest-path minimal/Cargo.toml
 sh minimal/package.sh
 sh minimal/rc-smoke-test.sh
+bash .github/scripts/test-validate-release-tag.sh
 ```
+
+## Trial build (never publishes)
+
+Before creating a release tag, use the **Minimal CLI trial build (no publish)**
+workflow with a branch/tag/commit ref. It resolves that ref to one commit,
+verifies Cargo.toml/Cargo.lock, builds macOS arm64/x64 and Windows x64, and
+uploads only workflow artifacts. Its permissions are `contents: read`; it has
+no release, tag, or push step.
 
 ## Release
 
 1. Bump `minimal/Cargo.toml` (and the `proxybot-min` lock entry).
-2. Update `minimal/CHANGELOG.md` and release notes.
+2. Update `minimal/CHANGELOG.md`, release notes, and `docs/release-checklist.md`.
 3. Commit and push `main`; wait for Minimal CLI CI to pass on that commit.
-4. Push an annotated tag matching the Cargo version:
+4. Create an annotated tag at the tested commit and push only that tag:
    ```bash
-   git tag -a minimal-v2.0.0 -m "ProxyBot CLI 2.0.0"
-   git push origin minimal-v2.0.0
+   git tag -a minimal-v2.0.1 -m "ProxyBot CLI 2.0.1"
+   git push origin minimal-v2.0.1
    ```
-   The tag push starts `minimal-release.yml`. A manual dispatch remains
-   available, but the workflow rejects a version that differs from Cargo.
-5. Wait for tag/version validation, both macOS builds, the Windows build, and
+   The tag push is the sole publishing entry point for
+   `minimal-release.yml`.
+5. The validate job runs `.github/scripts/validate-release-tag.sh`: it resolves
+   `refs/tags/<tag>^{commit}`, rejects a missing/malformed tag, rejects a
+   checked-out commit that differs from the tag commit, and rejects a
+   Cargo.toml/Cargo.lock version mismatch before any build starts. All build
+   jobs and the publish job check out that exact resolved commit and verify
+   `git rev-parse HEAD`; publish re-fetches the tag and refuses to publish if
+   the tag no longer points at the validated commit.
+6. Wait for tag/version validation, both macOS builds, the Windows build, and
    publishing to succeed.
-6. Verify the downloaded asset checksum and run the smoke test against the
+7. Verify the downloaded asset checksum and run the smoke test against the
    GitHub asset:
    ```bash
-   gh release download minimal-v2.0.0 -D /tmp/release
+   gh release download minimal-v2.0.1 -D /tmp/release
    cd /tmp/release
    shasum -a 256 -c proxybot-min-aarch64-apple-darwin.tar.gz.sha256
    ```
-7. Update external acceptance docs with the published checksums.
+8. Record the tag commit SHA, run URLs, published asset SHA-256 values, and the
+   platform evidence level in `docs/status/`. Do not record device acceptance
+   from CI alone.
 
 ## Signing and distribution
 
@@ -66,6 +89,7 @@ The Windows ZIP contains `proxybot.exe`, `LICENSE`, and `THIRD_PARTY.md`.
 
 ## CI
 
-`.github/workflows/minimal-ci.yml` runs macOS and Windows tests, builds both
-package formats, and checks their manifests. `.github/workflows/pages.yml`
-publishes this documentation.
+`.github/workflows/minimal-ci.yml` runs macOS and Windows tests, the cURL
+real-shell tests, the release-tag validator tests, builds both package formats,
+and checks their manifests. `.github/workflows/pages.yml` publishes this
+documentation.

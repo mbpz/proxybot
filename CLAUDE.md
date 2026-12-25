@@ -12,7 +12,8 @@ launchd, passive sniffing, and the maintenance commands are macOS only.
 - `minimal/src/web.rs` and `minimal/web/`: HTTP API and embedded UI.
 - `minimal/src/gateway*.rs`, `launchd.rs`, `sniff.rs`, `tun_probe.rs`: macOS-only paths.
 - `.github/workflows/minimal-ci.yml`: macOS and Windows checks.
-- `.github/workflows/minimal-release.yml`: manual macOS tarball and Windows ZIP release.
+- `.github/workflows/minimal-release.yml`: tag-push macOS tarball and Windows ZIP release.
+- `.github/workflows/minimal-trial-build.yml`: manual read-only trial builds that never publish.
 
 ## Local checks
 
