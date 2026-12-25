@@ -134,7 +134,7 @@ impl HttpHandler for CaptureHandler {
                 tracing::warn!(%error, "failed to persist TLS attempt");
             }
             if passthrough {
-                tracing::info!(%host, "TLS passthrough (pinned app or configured)");
+                tracing::info!(%host, "TLS passthrough (configured host suffix)");
                 false
             } else {
                 true

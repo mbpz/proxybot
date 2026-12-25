@@ -25,6 +25,7 @@ use tokio_stream::StreamExt;
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const CA_PAGE_HTML: &str = include_str!("../web/ca.html");
+const TLS_HINTS_JS: &str = include_str!("../web/tls-hints.js");
 
 #[derive(Clone)]
 pub struct WebState {
@@ -40,6 +41,7 @@ pub struct WebState {
 pub struct SetupInfo {
     pub platform: &'static str,
     pub data_dir: String,
+    pub passthrough_path: String,
     pub gateway_supported: bool,
     pub lan_ip: String,
     pub quic_policy: String,
@@ -65,6 +67,7 @@ pub async fn serve(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
         .route("/api/ws", get(ws_frames))
         .route("/api/tls/hosts", get(tls_hosts))
         .route("/api/rules", get(get_rules).put(put_rules))
+        .route("/tls-hints.js", get(tls_hints_js))
         .route("/api/har", get(har))
         .route("/api/har/summary", get(har_summary))
         .route("/api/clear", post(clear))
@@ -91,6 +94,17 @@ pub async fn serve_ca_page(state: WebState, addr: SocketAddr) -> anyhow::Result<
 
 async fn index() -> Html<&'static str> {
     Html(INDEX_HTML)
+}
+
+async fn tls_hints_js() -> Response {
+    (
+        [(
+            header::CONTENT_TYPE,
+            "application/javascript; charset=utf-8",
+        )],
+        TLS_HINTS_JS,
+    )
+        .into_response()
 }
 
 async fn ca_page(State(state): State<WebState>) -> Html<String> {
@@ -447,6 +461,39 @@ mod tests {
             "request": row,
         })
         .to_string()
+    }
+
+    #[test]
+    fn setup_info_reports_the_runtime_passthrough_path() {
+        let info = SetupInfo {
+            platform: "windows",
+            data_dir: r"D:\custom-data\ProxyBot".into(),
+            passthrough_path: r"D:\custom-data\ProxyBot\rules\passthrough.txt".into(),
+            gateway_supported: false,
+            lan_ip: "192.168.1.10".into(),
+            quic_policy: "direct".into(),
+            proxy_port: 8088,
+            transparent_port: 8089,
+            web_port: 8899,
+            ca_port: 8090,
+            ca_url: "http://192.168.1.10:8090/ca.crt".into(),
+            ca_page_url: "http://192.168.1.10:8090/".into(),
+            gateway_active: false,
+        };
+        let json = serde_json::to_value(&info).unwrap();
+        assert_eq!(json["platform"], "windows");
+        assert_eq!(
+            json["passthrough_path"],
+            r"D:\custom-data\ProxyBot\rules\passthrough.txt"
+        );
+        assert!(json["passthrough_path"]
+            .as_str()
+            .unwrap()
+            .contains("ProxyBot"));
+        assert!(!json["passthrough_path"]
+            .as_str()
+            .unwrap()
+            .contains("Library/Application Support"));
     }
 
     #[test]

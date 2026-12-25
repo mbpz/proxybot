@@ -9,6 +9,15 @@ and does not change the computer's routing.
 - A test iPhone/Android device on the same Wi-Fi network.
 - No Rust, Node or Python toolchain needed for installation.
 
+## Platform status
+
+| Platform | Published release | Hosted CI | Physical-device acceptance |
+| --- | --- | --- | --- |
+| macOS arm64/x64 | 2.0.0 archives in `minimal-v2.0.0` | Passed (`41450530110`) | Explicit proxy (iPhone Safari/WeChat) and tested Gateway paths verified; clean external Mac / Intel install pending |
+| Windows x64 | 2.0.0 ZIP in `minimal-v2.0.0` | Passed (`41450530110`): tests, package, web UI/CA/HTTP smoke | Pending: device proxy, CA page/trust, HTTPS, firewall and uninstall checks |
+
+Hosted CI runs on hosted runners; it does not replace physical-device acceptance.
+
 ## Install on macOS
 
 ```bash
@@ -34,9 +43,10 @@ sh minimal/dev-install.sh
 
 ## Install on Windows x64
 
-After a Windows release is published, download
-`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file from the same
-CLI release. In PowerShell:
+The published 2.0.0 CLI release includes
+`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file. Hosted CI
+passed tests, archive/checksum checks, web UI/CA startup and explicit HTTP proxy
+capture; physical-device acceptance is still pending. In PowerShell:
 
 ```powershell
 $zip = 'proxybot-min-x86_64-pc-windows-msvc.zip'
@@ -46,10 +56,11 @@ Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs\ProxyBot" -Forc
 & "$env:LOCALAPPDATA\Programs\ProxyBot\proxybot.exe" start
 ```
 
-Allow access on private networks when Windows Firewall asks. The Windows source
-build implements the explicit HTTP proxy mode only; Windows CI and device
-acceptance are required before a support claim. Data is stored in
-`%LOCALAPPDATA%\ProxyBot`.
+Allow access on private networks when Windows Firewall asks. The Windows build
+implements the explicit HTTP proxy mode only. Hosted CI is not physical-device
+acceptance: test the device proxy, CA page download/trust, HTTPS capture,
+firewall prompt and uninstall path on a real machine before treating Windows as
+device-accepted. Data is stored in `%LOCALAPPDATA%\ProxyBot`.
 
 ## Start capture
 

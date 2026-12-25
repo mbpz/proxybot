@@ -2,8 +2,11 @@
 
 **A lightweight MITM traffic debugger for mobile developers.**
 
-macOS is the verified release platform. Windows x64 source support is added;
-Windows CI and device acceptance are required before a support claim.
+CLI 2.0.0 is published as `minimal-v2.0.0` for macOS arm64/x64 and Windows x64
+with SHA-256 checksums. Hosted CI run `41450530110` passed macOS/Windows tests,
+packaging, and Windows web UI/CA/HTTP proxy smoke; hosted CI is not physical-device
+acceptance. macOS explicit-proxy and tested Gateway paths have real-device
+evidence; Windows x64 physical-device acceptance remains pending.
 
 ProxyBot is one Rust CLI plus a local web UI. It starts an explicit HTTP proxy,
 terminates TLS with a local CA, records HTTP/HTTPS/WebSocket traffic, and can
@@ -37,7 +40,7 @@ Then:
 
 | Mode | Status | Device setup | Admin |
 | --- | --- | --- | --- |
-| HTTP proxy | **Supported / default on macOS; Windows acceptance gated** | Wi-Fi HTTP proxy `<computer>:8088` | No |
+| HTTP proxy | **Supported / default** (macOS device-verified; Windows release + CI passed, physical-device acceptance pending) | Wi-Fi HTTP proxy `<computer>:8088` | No |
 | Gateway Beta | macOS Beta | Wi-Fi gateway `<Mac>`, proxy off | Yes |
 
 The HTTP proxy does not change host routing. On macOS, Gateway uses TUN + sing-box + pf

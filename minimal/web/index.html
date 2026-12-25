@@ -193,8 +193,18 @@ sudo proxybot gateway stop</code></pre>
   <section id="view-tls" class="hidden">
     <div class="panel">
       <h2>TLS attempts (SNI)</h2>
-      <p class="muted">Every intercepted TLS ClientHello is listed here, even when the app rejects the ProxyBot CA (CertificateUnknown = certificate pinning). Reach the terminal with <code class="mono-code">Ctrl+C</code>, add the host suffix to
-        <code class="mono-code">~/Library/Application Support/ProxyBot/rules/passthrough.txt</code>, and restart to let that app work without decryption.</p>
+      <p class="muted">Every intercepted TLS ClientHello is listed here, including hosts whose TLS handshake later fails or is not decrypted. The Mode column only shows whether a host suffix is configured for passthrough; it is not a diagnosis of why a handshake failed.</p>
+      <div id="tls-hints" class="muted" style="margin:10px 0;line-height:1.55"></div>
+      <details id="tls-error-checker" class="muted" style="margin:10px 0">
+        <summary>Check a TLS error message (possible causes, not a verdict)</summary>
+        <div class="toolbar" style="margin-top:8px">
+          <input id="tls-error-input" type="search" placeholder="e.g. CertificateUnknown, unexpected EOF" autocomplete="off" />
+          <button id="tls-error-check" class="action" type="button">Show possible causes</button>
+        </div>
+        <div id="tls-error-result" class="muted" style="font-size:12px"></div>
+      </details>
+      <p class="muted">To bypass decryption for a host, stop ProxyBot (Ctrl+C), add its suffix to
+        <code id="passthrough-path" class="mono-code">rules/passthrough.txt</code>, and restart.</p>
       <div class="toolbar">
         <button id="tls-refresh" class="action" type="button">Refresh</button>
         <span id="tls-status" class="muted"></span>
@@ -234,6 +244,7 @@ sudo proxybot gateway stop</code></pre>
   </div>
 </div>
 
+<script src="/tls-hints.js"></script>
 <script>
 const state = {
   app: "all", source: "all", paused: false,
@@ -597,6 +608,13 @@ function bodyBlock(body) {
   return `${note}${hex}<details><summary class="muted">Base64 (${body.size} bytes)</summary><pre>${esc(body.text)}</pre></details>`;
 }
 
+function setupPath(setup, ...parts) {
+  if (!setup) return parts.join("/");
+  const sep = setup.platform === "windows" ? "\\" : "/";
+  const base = String(setup.data_dir || "").replace(/[\\/]+$/, "");
+  return [base, ...parts].join(sep);
+}
+
 async function loadSetup() {
   const response = await fetch("/api/setup");
   if (!response.ok) return;
@@ -608,6 +626,8 @@ async function loadSetup() {
   $("gateway-addr").textContent = setup.lan_ip;
   $("quic-policy").textContent = setup.quic_policy === "block" ? "blocked (fallback test)" : "direct";
   $("qr").src = "/api/qr.svg?data=" + encodeURIComponent(setup.ca_page_url);
+  $("passthrough-path").textContent = setup.passthrough_path || setupPath(setup, "rules", "passthrough.txt");
+  $("rules-path").textContent = setupPath(setup, "rules", "apps.yaml");
   $("setup-kv").innerHTML = [
     ["Device CA page", setup.ca_page_url],
     ["CA certificate", setup.ca_url],
@@ -618,6 +638,55 @@ async function loadSetup() {
   ].map(([name, value]) => `<div>${esc(name)}</div><div>${esc(value)}</div>`).join("");
 }
 
+function renderTlsCauseList(container, result) {
+  container.textContent = "";
+  const heading = document.createElement("div");
+  heading.textContent = result.observed
+    ? `Observed "${result.observed}" — possible causes (not definitive):`
+    : "Possible causes for failed or non-decrypted HTTPS:";
+  container.appendChild(heading);
+  const list = document.createElement("ul");
+  list.style.margin = "4px 0 4px 18px";
+  for (const cause of result.possible_causes) {
+    const li = document.createElement("li");
+    const title = document.createElement("strong");
+    title.textContent = `${cause.title}: `;
+    li.appendChild(title);
+    li.appendChild(document.createTextNode(cause.detail));
+    list.appendChild(li);
+  }
+  container.appendChild(list);
+  const note = document.createElement("div");
+  note.className = "muted";
+  note.textContent = result.note;
+  container.appendChild(note);
+}
+
+function renderTlsHints() {
+  const container = $("tls-hints");
+  const hints = window.ProxyBotTlsHints;
+  if (!hints) {
+    container.textContent = "TLS failures can come from an untrusted ProxyBot CA, certificate pinning, an early handshake EOF, or network interruption. One error is not proof of pinning.";
+    return;
+  }
+  const guide = hints.troubleshootingGuide();
+  renderTlsCauseList(container, {
+    observed: "",
+    possible_causes: guide.causes,
+    note: guide.note,
+  });
+}
+
+function checkTlsError() {
+  const resultBox = $("tls-error-result");
+  const hints = window.ProxyBotTlsHints;
+  if (!hints) {
+    resultBox.textContent = "TLS error hints are unavailable.";
+    return;
+  }
+  renderTlsCauseList(resultBox, hints.classifyTlsError($("tls-error-input").value));
+}
+
 async function loadRules() {
   const [rulesResponse, pathResponse] = await Promise.all([
     fetch("/api/rules"),
@@ -626,7 +695,7 @@ async function loadRules() {
   const text = await rulesResponse.text();
   $("rules-text").value = text;
   const setup = state.setup || (pathResponse.ok ? await pathResponse.json() : null);
-  $("rules-path").textContent = setup ? `${setup.data_dir}/rules/apps.yaml` : "rules/apps.yaml";
+  $("rules-path").textContent = setupPath(setup, "rules", "apps.yaml");
 }
 
 async function saveRules() {
@@ -797,6 +866,10 @@ $("tab-rules").addEventListener("click", () => showTab("rules"));
 $("tab-ws").addEventListener("click", () => showTab("ws"));
 $("tab-tls").addEventListener("click", () => showTab("tls"));
 $("tls-refresh").addEventListener("click", () => loadTlsHosts());
+$("tls-error-check").addEventListener("click", checkTlsError);
+$("tls-error-input").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") checkTlsError();
+});
 $("ws-refresh").addEventListener("click", () => { loadWsHosts(); });
 $("rules-save").addEventListener("click", saveRules);
 
@@ -804,6 +877,7 @@ reloadForFilter();
 loadSources();
 setInterval(() => { if (!state.paused) loadSources(); }, 5000);
 loadSetup();
+renderTlsHints();
 setInterval(() => {
   if (!document.hidden && !$("view-tls").classList.contains("hidden")) loadTlsHosts();
 }, 5000);

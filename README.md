@@ -4,9 +4,16 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Latest CLI release](https://img.shields.io/github/v/release/mbpz/proxybot?filter=minimal-v*&label=cli)](https://github.com/mbpz/proxybot/releases)
 
-ProxyBot is a lightweight MITM traffic debugger for mobile developers. macOS is
-the verified release platform. Windows x64 support is implemented in source;
-Windows CI and device acceptance are required before a support claim.
+ProxyBot is a lightweight MITM traffic debugger for mobile developers.
+
+**Release status (CLI 2.0.0):** macOS arm64/x64 archives and the Windows x64 ZIP
+are published in `minimal-v2.0.0` with SHA-256 checksums. Hosted CI passed
+macOS/Windows tests, packaging, and Windows web UI/CA/HTTP proxy smoke checks.
+Real-device acceptance is recorded for macOS explicit-proxy and tested Gateway
+paths; Windows x64 physical-device acceptance (proxy, CA trust, HTTPS, firewall
+and uninstall), macOS Intel, and clean external-machine checks remain pending.
+Hosted CI is not physical-device acceptance.
+
 One CLI binary starts an explicit HTTP proxy, a local web UI, a locally generated
 CA, and an optional Gateway Beta (TUN + sing-box) for full-device testing.
 
@@ -22,7 +29,7 @@ local web UI. Gateway Beta is available on macOS only.
 
 | Mode | Status | Device setup | Admin |
 | --- | --- | --- | --- |
-| HTTP proxy | **Supported / default** | Wi-Fi HTTP proxy `<computer>:8088` | No |
+| HTTP proxy | **Supported / default** (macOS device-verified; Windows release + CI passed, physical-device acceptance pending) | Wi-Fi HTTP proxy `<computer>:8088` | No |
 | Gateway Beta | macOS Beta | Wi-Fi gateway `<Mac>`, proxy off | Yes (TUN/pf) |
 
 Gateway currently requires a user-supplied sing-box built with `-tags with_gvisor`;
@@ -44,10 +51,6 @@ proxybot --version
 The installer verifies the archive SHA-256 and installs to `~/.local/bin` by
 default. If that directory is not on `PATH`, add it:
 
-Once a Windows release is published, download the `x86_64-pc-windows-msvc.zip`
-and `.sha256` assets,
-verify with PowerShell `Get-FileHash`, then extract and run `proxybot.exe start`.
-See [Windows installation](minimal/README.md#windows-x64) for the exact commands.
 
 ```bash
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
@@ -69,6 +72,14 @@ sh minimal/dev-install.sh
 # Custom prefix
 PROXYBOT_PREFIX=/usr/local/bin sh minimal/install.sh
 ```
+
+### Windows x64
+
+The published 2.0.0 CLI release includes
+`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` asset. Download them,
+verify with PowerShell `Get-FileHash`, then extract and run `proxybot.exe start`.
+See [Windows installation](minimal/README.md#windows-x64) for the exact commands
+and the distinction between hosted CI and physical-device acceptance.
 
 ## Quick start: HTTP proxy
 
@@ -148,12 +159,18 @@ iPhone profiles/trust are always manual.
 
 ## Data and CA
 
+Default data directories:
+
 ```text
-~/Library/Application Support/ProxyBot/
+macOS:   ~/Library/Application Support/ProxyBot/
+Windows: %LOCALAPPDATA%\ProxyBot\
   ca.key, ca.pem       local CA (never share)
   history.sqlite       captured requests
   rules/               app classification / passthrough rules
 ```
+
+Use `--data-dir <dir>` (or `PROXYBOT_DATA_DIR`) to override; the TLS dashboard
+shows the active `rules/passthrough.txt` path for the running process.
 
 CA trust lives outside this directory, in macOS Keychain or an iOS profile.
 Uninstalling the binary does not automatically revoke it.
@@ -168,10 +185,17 @@ proxybot uninstall --purge --yes
 
 ## Status and limitations
 
+- Release 2.0.0 is published for macOS arm64/x64 and Windows x64 (release run
+  `41451429010`). Minimal CLI CI run `41450530110` passed macOS and Windows
+  tests, packaging, and Windows server/CA/HTTP smoke; it is not device
+  acceptance.
 - Explicit HTTP proxy is the supported Core mode and is verified on iPhone
-  Safari/WeChat.
-- Gateway Beta passed lifecycle and two-device source-IP tests, but remains a
-  Beta support claim.
+  Safari/WeChat on macOS. Windows x64 physical-device CA/HTTPS/firewall
+  acceptance is still pending.
+- Gateway Beta passed recorded lifecycle and two-device source-IP tests on
+  macOS, but remains a Beta support claim. launchd manages explicit service
+  lifecycle only; automatic network reconfiguration on Wi-Fi/IP change is out
+  of scope.
 - UDP/QUIC/DNS are not decrypted; TLS-pinned apps can refuse interception.
 - HTTP/80 is MITM'd but its device identity remains unknown.
 - `confidence=inferred` is not device authentication.

@@ -30,7 +30,8 @@ Components:
 Windows packages contain the same explicit proxy, CA page and web UI. Gateway,
 passive sniffing and launchd modules are compiled on macOS only. Windows ZIP
 assets are built and tested on `windows-latest` in the minimal CI and release
-workflows.
+workflows; hosted CI smoke is not physical-device acceptance, and Windows
+physical-device checks remain pending.
 
 ## Gateway Beta
 

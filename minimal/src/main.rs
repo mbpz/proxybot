@@ -435,7 +435,7 @@ async fn run_start(args: StartArgs) -> Result<()> {
     rules::Rules::ensure_file(&rules_path)?;
     let rules = Arc::new(RwLock::new(rules::Rules::load_or_default(&rules_path)));
 
-    let passthrough_path = data_dir.join("rules").join("passthrough.txt");
+    let passthrough_path = platform::passthrough_path(&data_dir);
     let passthrough = Arc::new(RwLock::new(load_passthrough(&passthrough_path)));
 
     let ca_material = ca::load_or_create(&data_dir)?;
@@ -465,6 +465,7 @@ async fn run_start(args: StartArgs) -> Result<()> {
     let setup = web::SetupInfo {
         platform: std::env::consts::OS,
         data_dir: data_dir.display().to_string(),
+        passthrough_path: passthrough_path.display().to_string(),
         gateway_supported: cfg!(target_os = "macos"),
         quic_policy,
         ca_url: format!("http://{lan_ip}:{}/ca.crt", args.ca_port),
@@ -594,9 +595,9 @@ fn rules_path(data_dir: &std::path::Path) -> PathBuf {
     data_dir.join("rules").join("apps.yaml")
 }
 
-/// Domain suffixes that are forwarded without TLS interception. Pinned apps
-/// (CertificateUnknown) keep working with this list; their traffic is visible
-/// as a TLS attempt but cannot be decrypted.
+/// Domain suffixes that are forwarded without TLS interception. Hosts that
+/// appear to reject the ProxyBot CA can be routed around with this list; their
+/// traffic is visible as a TLS attempt but cannot be decrypted.
 fn load_passthrough(path: &std::path::Path) -> Vec<String> {
     if !path.exists() {
         let _ = std::fs::write(

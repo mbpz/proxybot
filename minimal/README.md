@@ -1,8 +1,10 @@
 # ProxyBot minimal (CLI + local web UI)
 
 The active lightweight ProxyBot implementation: **one binary**, a local web UI,
-and an explicit HTTP-proxy mode on macOS. Windows x64 source support is added;
-Windows CI and device acceptance are release gates. Gateway Beta is macOS only.
+and an explicit HTTP-proxy mode on macOS and Windows x64. The 2.0.0 release
+publishes macOS arm64/x64 archives and a Windows x64 ZIP. Windows x64 passed
+hosted CI tests, packaging, and server/CA/HTTP smoke checks; physical-device
+acceptance is still pending. Gateway Beta is macOS only.
 
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI
@@ -13,7 +15,7 @@ phone --Wi-Fi gateway-----> Mac TUN  --> Gateway Beta (macOS only)
 
 | Mode | Status | Device setting | Admin |
 | --- | --- | --- | --- |
-| Explicit HTTP proxy | **Supported / default on macOS; Windows acceptance gated** | Wi-Fi HTTP proxy `<computer>:8088` | No |
+| Explicit HTTP proxy | **Supported / default on macOS; Windows release published + CI passed, physical-device acceptance pending** | Wi-Fi HTTP proxy `<computer>:8088` | No |
 | Gateway (TUN + sing-box) | **Beta / macOS only** | Wi-Fi gateway `<Mac>`, HTTP proxy off | Yes (TUN/pf) |
 | Passive sniff | Experimental / macOS only | none (same interface) | Yes (BPF) |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | do not use | — |
@@ -81,7 +83,7 @@ What it does not do:
 - UDP/QUIC/DNS decryption or full DNS policy.
 - Exact TUN ingress-to-request connection correlation (`connection_id` is
   proxy-side diagnostic only).
-- launchd, sleep/wake or Wi-Fi-switch handling (release gate, not yet done).
+- Automatic network reconfiguration on Wi-Fi/IP change; launchd manages explicit service lifecycle only and does not auto-repair network state (status reports stale and requires explicit restart).
 - Stable physical device identity (`device_id` remains NULL; `confidence` is
   `inferred` for static metadata).
 
@@ -110,10 +112,11 @@ The script downloads the matching macOS archive, verifies SHA-256, and installs
 
 ### Windows x64
 
-After a Windows release is published, download
-`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file from the same
-ProxyBot CLI release. In PowerShell, verify the archive, extract it,
-and run the binary:
+The published 2.0.0 CLI release includes
+`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file. Hosted CI on
+`windows-latest` passed tests, archive/checksum checks, web UI/CA startup and
+explicit HTTP proxy capture; physical-device acceptance is still pending. In
+PowerShell, verify the archive, extract it, and run the binary:
 
 ```powershell
 $zip = 'proxybot-min-x86_64-pc-windows-msvc.zip'
@@ -128,9 +131,11 @@ Set the device proxy to the LAN address printed by ProxyBot. If the selected
 address is a VPN or another network, pass `--lan-ip <IPv4 address>`. The web UI
 is on `127.0.0.1:8899`, the device CA page on `<LAN IP>:8090`, and data is kept
 in `%LOCALAPPDATA%\ProxyBot`. Allow the Windows Firewall prompt for private
-networks so the test device can reach ports 8088 and 8090. The Windows source
-build implements explicit HTTP proxy capture; gateway, sniff, self-update and
-self-uninstall remain macOS-only.
+networks so the test device can reach ports 8088 and 8090. The Windows build
+implements explicit HTTP proxy capture; gateway, sniff, self-update and
+self-uninstall remain macOS-only. Before a Windows support claim, test the
+device proxy, CA page download/trust, HTTPS capture, firewall prompt and
+uninstall path on a physical machine; hosted CI is not device acceptance.
 
 ### Local development
 
@@ -165,7 +170,9 @@ Web UI:
   explicit scope/count/body-truncation metadata including exact-host export,
   identity-source badges.
 - **WebSocket** — frames grouped by host.
-- **TLS** — SNI attempts and interception/passthrough state.
+- **TLS** — SNI attempts and interception/passthrough state, runtime passthrough
+  path, and possible-cause hints for TLS errors (one alert is not proof of
+  certificate pinning).
 - **Setup** — HTTP proxy instructions, Gateway Beta status, CA page, QR code.
 - **Rules** — editable YAML app classification.
 
@@ -192,10 +199,19 @@ connection with the same client address.
 
 ## Certificate pinning
 
-Pinned apps reject the ProxyBot CA (`CertificateUnknown` / handshake EOF). Add
-their host suffixes to
-`~/Library/Application Support/ProxyBot/rules/passthrough.txt` to keep them
-working; their bodies remain encrypted.
+HTTPS interception can fail for certificate-pinned apps or when the ProxyBot CA
+is not trusted on the device. `CertificateUnknown` or an unexpected handshake
+EOF is a clue, not proof of pinning: first confirm the CA is installed and fully
+trusted and test an unpinned site. For a host that still rejects the CA, add its
+suffix to the passthrough file shown in the TLS dashboard
+(`<runtime data dir>/rules/passthrough.txt`):
+
+- macOS default: `~/Library/Application Support/ProxyBot/rules/passthrough.txt`
+- Windows default: `%LOCALAPPDATA%\ProxyBot\rules\passthrough.txt`
+- custom `--data-dir`: `<dir>/rules/passthrough.txt`
+
+Passthrough hosts keep working without decryption; their bodies remain
+encrypted.
 
 ## Legacy PF gateway
 

@@ -14,6 +14,11 @@
 - HAR export includes every matching retained record by default instead of the
   200-row list page, streams bounded batches, supports exact-host export, and
   reports scope, totals, row limits, and stored body truncation separately.
+- Platform status wording across README, getting-started and status pages now
+  distinguishes published releases, hosted CI and physical-device acceptance.
+- The TLS dashboard shows the runtime `rules/passthrough.txt` path for the
+  active data directory and explains possible TLS failure causes without
+  treating `CertificateUnknown` or handshake EOF as proof of pinning.
 
 ## [2.0.0] — 2026-11-02
 

@@ -1,20 +1,33 @@
 # ProxyBot status
 
-Last updated: 2026-11-02 (CLI 2.0.0; published release `minimal-v2.0.0`)
+Last updated: 2026-12-25 (2.0.0 release evidence; 2.1 quality work is local
+and unreleased)
 
 This is the single status overview. Phase records live under `docs/status/`.
 
-Release evidence: Minimal CLI CI run `41450530110` passed on macOS and Windows;
-tag-triggered release run `41451429010` published macOS arm64/x64 archives and
-the Windows x64 ZIP with SHA-256 files. Windows physical-device testing is not
-included in those runs.
+## Status vocabulary
+
+- **Published release** — assets attached to GitHub release `minimal-v2.0.0`
+  (2026-11-02; release run `41451429010`): macOS arm64/x64 archives, Windows x64
+  ZIP, SHA-256 files, `install.sh` and `uninstall.sh`.
+- **Hosted CI passed** — GitHub Actions on hosted runners (run `41450530110`):
+  macOS and Windows tests, package build/manifest/checksum checks, and Windows
+  server startup, web UI/CA delivery and explicit HTTP proxy capture smoke.
+  Hosted CI is not physical-device acceptance.
+- **Physical-device accepted** — exercised on real hardware/device with recorded
+  evidence (see the entries and `docs/status/` records below). Windows x64
+  physical-device acceptance is still pending.
+
+Local macOS ARM64 package smoke evidence for 2.0.0 (18/18) is recorded in
+`HANDOFF.md`; clean external Mac, macOS Intel real-machine install and the
+0.1.13 → 2.0.0 upgrade acceptance are not recorded as passed.
 
 ## Capture modes
 
 | Mode | Status | Notes |
 | --- | --- | --- |
-| Explicit HTTP proxy | **Supported / default on macOS** | iPhone Safari/WeChat verified; no admin |
-| Explicit HTTP proxy on Windows x64 | **Release asset published; device acceptance pending** | Windows CI passed unit tests, package verification, CA delivery and HTTP capture; physical device acceptance remains open |
+| Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device verified** | iPhone Safari/WeChat verified; no admin |
+| Explicit HTTP proxy (Windows x64) | **Published release + hosted CI passed; physical-device acceptance pending** | 2.0.0 ZIP published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke; real-device proxy/CA trust/HTTPS/firewall/uninstall checks remain open |
 | Gateway (TUN + sing-box) | **macOS Beta** | Not a Core support claim; see limitations |
 | Passive sniff | Experimental / macOS only | Metadata only; no decryption |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | Historical research only; not the gateway implementation |
@@ -33,28 +46,43 @@ included in those runs.
   `confidence=inferred`; `device_id` remains NULL; `connection_id` is proxy-side.
 - Gateway stop restored pf/forwarding and Mac networking in tested runs.
 - Source/device UI: source dropdown grouping by `client_ip`, unknown-identity
-  filter, identity labels, detail navigation and offset pagination; browser
-  interaction verified.
+  filter, identity labels, detail navigation and pagination; 2.0 browser
+  interaction verified for offset pagination. Unreleased 2.1 cursor pagination
+  and filtered live updates are covered by local automated tests, not a new
+  browser acceptance pass.
 - Lifecycle baseline: sleep/wake, Wi-Fi loss/reconnect, different-Wi-Fi stale
-  detection, manual-stop sleep/wake and recovery passed.
+  detection, manual-stop sleep/wake and recovery passed in recorded runs; phone
+  browsing after each network event is a manual check recorded in those runs.
 - launchd service: process lifecycle (PASS=22) and service-mode sleep/Wi-Fi/
-  manual-stop/kill/uninstall regression (PASS=23, all manual checks confirmed)
-  passed. Automatic IP-change reconfiguration remains out of scope.
+  manual-stop/kill/uninstall regression (PASS=23, manual checks confirmed)
+  passed in the recorded test runs. launchd manages process existence only; it
+  does not auto-restart or repair network state. Automatic IP-change
+  reconfiguration remains out of scope.
 
 ## Not verified / not supported
 
-- launchd, macOS sleep/wake, Wi-Fi switch/IP change.
+- Automatic network reconfiguration on Wi-Fi/IP change; launchd does not repair
+  network state. `gateway status` reports stale/unknown and requires explicit
+  restart.
+- Windows x64 physical-device acceptance (proxy, CA page/trust, trusted-CA
+  HTTPS, firewall/private-network prompt and uninstall instructions). The
+  published ZIP and hosted CI do not constitute device acceptance.
+- macOS Intel physical-device install, clean external Mac and 0.1.13 → 2.0.0
+  upgrade acceptance for the published 2.0.0 assets.
 - More than two devices; multiple devices behind one source IP/NAT.
 - Exact TUN ingress-to-request connection correlation.
 - Full DNS policy/leak verification.
 - Certificate-pinned apps; UDP/QUIC decryption.
-- External-user packaging, clean-room install, upgrade/uninstall.
 - sing-box bundled distribution and commercial GPL review.
 
 ## Known behavior
 
 - HTTPS interception requires installing/trusting the ProxyBot CA; pinned apps can
-  fail.
+  fail. `CertificateUnknown` or a handshake EOF is a clue, not proof of
+  certificate pinning: confirm CA trust and test an unpinned site first. The TLS
+  tab lists possible causes and shows the active `rules/passthrough.txt` path for
+  the runtime data directory (macOS default `~/Library/Application Support/ProxyBot`,
+  Windows default `%LOCALAPPDATA%\ProxyBot`, or a custom `--data-dir`).
 - HTTP/80 is MITM'd but identity is unknown.
 - UDP/QUIC and DNS are not MITM'd.
 - Gateway requests under static device metadata are `inferred`, not `confirmed`.
@@ -68,5 +96,6 @@ Before a public Gateway release:
 1. Documentation/Beta boundary (this change).
 2. sing-box GPL-3.0 distribution decision (`docs/legal/sing-box.md`).
 3. Device list/filter UI (P4.4), preserving unknown/inferred semantics.
-4. launchd/sleep/Wi-Fi lifecycle gates.
+4. launchd/sleep/Wi-Fi lifecycle gates (recorded tests above; automatic network
+   reconfiguration still out of scope).
 5. Release/package/clean-environment checklist.

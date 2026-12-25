@@ -60,8 +60,10 @@ kills an orphan sing-box whose command still references this instance's config.
 
 - Supervisor records exit code/signal/reason and restores network state.
 - Startup mutex and log rotation are implemented.
-- launchd, sleep/wake, Wi-Fi switch and multi-device-at-scale are not yet
-  supported gates. See `docs/release-checklist.md`.
+- launchd manages explicit service lifecycle only; recorded lifecycle and
+  service-mode tests cover sleep/wake and Wi-Fi stale detection, but automatic
+  network reconfiguration on Wi-Fi/IP change and multi-device-at-scale remain
+  unsupported gates. See `docs/status.md` and `docs/release-checklist.md`.
 
 ## Legacy PF warning
 

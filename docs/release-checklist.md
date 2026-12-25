@@ -21,9 +21,10 @@ gate, not a wish list.
 
 ## Lifecycle gates (blocking)
 
-Lifecycle test matrix: `docs/status/2026-10-lifecycle-reliability.md`. The
-current supervisor has no sleep/Wi-Fi event handling; tests must be run before
-launchd design is accepted.
+Lifecycle test matrix: `docs/status/2026-10-lifecycle-reliability.md`; launchd
+evidence: `docs/status/2026-10-launchd.md`. The current supervisor has no
+automatic sleep/Wi-Fi reconfiguration; recorded service/lifecycle tests cover
+detection, explicit stop/restart and cleanup, not automatic network repair.
 
 - [x] launchd: service lifecycle (install/start/stop/crash/no-restart/uninstall)
   and service-mode sleep/wake/Wi-Fi/manual-stop regression passed.
@@ -50,18 +51,23 @@ launchd design is accepted.
 
 ## Build/release
 
-Windows x64 release gates (new platform; not yet accepted):
+Windows x64 release evidence (2.0.0 published; physical-device support claim
+not yet accepted):
 
+- [x] Windows x64 ZIP and `.sha256` published in `minimal-v2.0.0` (release run `41451429010`).
 - [x] Windows CI builds, tests and opens the web UI and CA endpoint (run `41450530110`).
 - [x] Windows ZIP checksum and archive manifest verified on a hosted Windows runner (run `41450530110`).
+- [x] Hosted Windows CI smoke covers explicit HTTP proxy capture (run `41450530110`); this is not physical-device acceptance.
 - [ ] A physical test device reaches the Windows proxy and CA page and records
   an HTTPS request after trusting the CA.
-- [ ] Windows Firewall/private-network and uninstall instructions checked.
+- [ ] Windows Firewall/private-network and uninstall instructions checked on a
+  physical device.
 
 - [x] Version bumped in the one source of truth; changelog updated.
 - [x] Fresh-prefix install and fresh-data-directory smoke test pass.
 - [x] Upgrade 0.1.11 → 0.1.13 data migration verified locally; external clean Mac
   still pending.
 - [x] Release archive checksum and local install script verified.
-- [x] Minimal CLI CI and release workflow passed (arm64 + x64 GitHub assets).
+- [x] Minimal CLI CI (`41450530110`) and release workflow (`41451429010`) passed
+  (macOS arm64/x64 + Windows x64 GitHub assets).
 - [x] Release notes/changelog label Gateway Beta and list limits.
