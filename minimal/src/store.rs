@@ -5,6 +5,7 @@ use base64::Engine as _;
 use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{params, params_from_iter, types::Value, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -85,18 +86,59 @@ pub struct RequestDetail {
     pub error: Option<String>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize)]
 pub struct HarExport {
     pub log: HarLog,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize)]
 pub struct HarLog {
     pub version: String,
     pub creator: HarCreator,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
     pub entries: Vec<HarEntry>,
+    #[serde(rename = "_proxybot", skip_serializing_if = "Option::is_none")]
+    pub proxybot: Option<HarMetadata>,
 }
 
+/// Export metadata attached to HAR logs and returned by `/api/har/summary`.
+/// Row limits and stored-body truncation are reported separately so callers
+/// can tell a capped export from bodies that were already truncated at capture.
+#[derive(Debug, Clone, Serialize)]
+pub struct HarMetadata {
+    /// `all`, `filtered`, or `host` (exact host match).
+    pub scope: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    /// Matching retained records at the exported filter snapshot.
+    pub total: i64,
+    /// Records actually written to this HAR.
+    pub exported: usize,
+    /// Explicit row cap requested for this export; `None` means all matches.
+    pub row_limit: Option<usize>,
+    /// Local retention window (`MAX_ROWS`); older rows are no longer in SQLite.
+    pub retention_max_rows: i64,
+    pub body_truncation: HarBodyTruncation,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct HarBodyTruncation {
+    /// Bodies larger than this were truncated when stored (capture time).
+    pub storage_limit_bytes: usize,
+    pub truncated_request_bodies: i64,
+    pub truncated_response_bodies: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct HarEntryMeta {
+    pub request_body_truncated: bool,
+    pub response_body_truncated: bool,
+}
+
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize)]
 pub struct HarCreator {
     pub name: String,
@@ -116,6 +158,9 @@ pub struct HarEntry {
 
     #[serde(rename = "timings")]
     pub timings: HarTimings,
+
+    #[serde(rename = "_proxybot")]
+    pub proxybot: HarEntryMeta,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -272,7 +317,6 @@ impl ListFilter {
         self.unknown == Some(true)
     }
 
-    #[allow(dead_code)]
     pub fn is_empty(&self) -> bool {
         self.q_value().is_none()
             && self.app_value().is_none()
@@ -689,69 +733,8 @@ impl Store {
 
     pub fn detail(&self, id: i64) -> Result<Option<RequestDetail>> {
         let conn = self.conn.lock().expect("store mutex poisoned");
-        let row = conn
-            .query_row(
-                r#"SELECT id, ts, client_ip, source_type, peer_ip, device_id, connection_id,
-                          identity_source, confidence,
-                          scheme, method, host, path, status, duration_ms,
-                          app, app_source, content_type, length(resp_body),
-                          req_headers, req_body, req_truncated, resp_headers, resp_body,
-                          resp_truncated, error
-                   FROM requests WHERE id = ?1"#,
-                params![id],
-                |row| {
-                    let summary = RequestSummary {
-                        id: row.get(0)?,
-                        ts: row.get(1)?,
-                        client_ip: row.get(2)?,
-                        source_type: row.get(3)?,
-                        peer_ip: row.get(4)?,
-                        device_id: row.get(5)?,
-                        connection_id: row.get(6)?,
-                        identity_source: row.get(7)?,
-                        confidence: row.get(8)?,
-                        scheme: row.get(9)?,
-                        method: row.get(10)?,
-                        host: row.get(11)?,
-                        path: row.get(12)?,
-                        status: row.get::<_, Option<i64>>(13)?.map(|v| v as u16),
-                        duration_ms: row.get::<_, Option<i64>>(14)?.map(|v| v as u64),
-                        app: row.get(15)?,
-                        app_source: row.get(16)?,
-                        content_type: row.get(17)?,
-                        resp_size: row.get::<_, Option<i64>>(18)?.map(|v| v as usize),
-                    };
-                    let req_headers: String = row.get(19)?;
-                    let req_body: Option<Vec<u8>> = row.get(20)?;
-                    let req_truncated: i64 = row.get(21)?;
-                    let resp_headers: String = row.get(22)?;
-                    let resp_body: Option<Vec<u8>> = row.get(23)?;
-                    let resp_truncated: i64 = row.get(24)?;
-                    let error: Option<String> = row.get(25)?;
-                    let req_headers: Vec<(String, String)> =
-                        serde_json::from_str(&req_headers).unwrap_or_default();
-                    let resp_headers: Vec<(String, String)> =
-                        serde_json::from_str(&resp_headers).unwrap_or_default();
-                    let mut req_body = req_body.map(|bytes| body_view(&bytes, req_truncated != 0));
-                    let mut resp_body =
-                        resp_body.map(|bytes| body_view(&bytes, resp_truncated != 0));
-                    if let Some(body) = req_body.as_mut() {
-                        body.note = body_note(true, &summary.path, &req_headers, &resp_headers, body);
-                    }
-                    if let Some(body) = resp_body.as_mut() {
-                        body.note = body_note(false, &summary.path, &req_headers, &resp_headers, body);
-                    }
-                    Ok(RequestDetail {
-                        summary,
-                        req_headers,
-                        req_body,
-                        resp_headers,
-                        resp_body,
-                        error,
-                    })
-                },
-            )
-            .optional()?;
+        let sql = format!("SELECT {DETAIL_COLUMNS} FROM requests WHERE id = ?1");
+        let row = conn.query_row(&sql, params![id], map_detail).optional()?;
         Ok(row)
     }
 
@@ -761,29 +744,15 @@ impl Store {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub fn har(&self, filter: &ListFilter) -> Result<HarExport> {
-        let (where_sql, mut params) = filter.where_clause();
-        params.push(Value::Integer(200));
-        let sql = format!(
-            "SELECT id FROM requests WHERE {where_sql} ORDER BY ts DESC, id DESC LIMIT ?"
-        );
-        let ids = {
-            let conn = self.conn.lock().expect("store mutex poisoned");
-            let mut stmt = conn.prepare(&sql)?;
-            let rows = stmt.query_map(params_from_iter(params.iter()), |row| row.get::<_, i64>(0))?;
-            let mut ids = Vec::new();
-            for row in rows {
-                ids.push(row?);
-            }
-            ids
-        };
-
+        let stats = self.har_stats(filter)?;
         let mut entries = Vec::new();
-        for id in ids {
-            if let Some(detail) = self.detail(id)? {
-                entries.push(entry_from_detail(&detail));
-            }
-        }
+        let exported = self.for_each_har_detail(filter, None, |detail| {
+            entries.push(entry_from_detail(detail));
+            Ok(())
+        })?;
+        let metadata = har_metadata(filter, stats, None, exported);
         Ok(HarExport {
             log: HarLog {
                 version: "1.2".into(),
@@ -791,10 +760,256 @@ impl Store {
                     name: "ProxyBot".into(),
                     version: env!("CARGO_PKG_VERSION").into(),
                 },
+                comment: Some(har_comment(&metadata)),
                 entries,
+                proxybot: Some(metadata),
             },
         })
     }
+
+    pub fn har_summary(&self, filter: &ListFilter, limit: Option<usize>) -> Result<HarMetadata> {
+        let stats = self.har_stats(filter)?;
+        let exported = limit
+            .map(|limit| limit.min(stats.total.max(0) as usize))
+            .unwrap_or(stats.total.max(0) as usize);
+        Ok(har_metadata(filter, stats, limit, exported))
+    }
+
+    /// Stream every matching retained record into `writer` in bounded batches.
+    /// Entries are serialized directly instead of building one large HAR value
+    /// in memory; only one small SQLite batch is held at a time.
+    pub fn write_har<W: Write + ?Sized>(
+        &self,
+        filter: &ListFilter,
+        limit: Option<usize>,
+        writer: &mut W,
+    ) -> Result<HarMetadata> {
+        let stats = self.har_stats(filter)?;
+        writer.write_all(b"{\"log\":{\"version\":\"1.2\",\"creator\":{\"name\":\"ProxyBot\",\"version\":")?;
+        serde_json::to_writer(&mut *writer, env!("CARGO_PKG_VERSION"))?;
+        writer.write_all(b"},\"entries\":[")?;
+        let mut exported = 0usize;
+        self.for_each_har_detail(filter, limit, |detail| {
+            if exported > 0 {
+                writer.write_all(b",")?;
+            }
+            serde_json::to_writer(&mut *writer, &entry_from_detail(detail))?;
+            exported += 1;
+            Ok(())
+        })?;
+        let metadata = har_metadata(filter, stats, limit, exported);
+        writer.write_all(b"],\"comment\":")?;
+        serde_json::to_writer(&mut *writer, &har_comment(&metadata))?;
+        writer.write_all(b",\"_proxybot\":")?;
+        serde_json::to_writer(&mut *writer, &metadata)?;
+        writer.write_all(b"}}")?;
+        writer.flush()?;
+        Ok(metadata)
+    }
+
+    fn har_stats(&self, filter: &ListFilter) -> Result<HarStats> {
+        let (where_sql, params) = filter.where_clause();
+        let sql = format!(
+            "SELECT COUNT(*),
+                    COALESCE(SUM(CASE WHEN req_truncated != 0 THEN 1 ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN resp_truncated != 0 THEN 1 ELSE 0 END), 0)
+             FROM requests WHERE {where_sql}"
+        );
+        let conn = self.conn.lock().expect("store mutex poisoned");
+        conn.query_row(&sql, params_from_iter(params.iter()), |row| {
+            Ok(HarStats {
+                total: row.get(0)?,
+                req_truncated: row.get(1)?,
+                resp_truncated: row.get(2)?,
+            })
+        })
+        .map_err(Into::into)
+    }
+
+    fn for_each_har_detail<F>(
+        &self,
+        filter: &ListFilter,
+        limit: Option<usize>,
+        mut callback: F,
+    ) -> Result<usize>
+    where
+        F: FnMut(&RequestDetail) -> Result<()>,
+    {
+        let max_entries = limit.unwrap_or(usize::MAX);
+        let mut exported = 0usize;
+        let mut cursor: Option<PageCursor> = None;
+        while exported < max_entries {
+            let remaining = max_entries - exported;
+            let batch_size = remaining.min(HAR_BATCH_SIZE);
+            let batch = self.har_detail_batch(filter, cursor, batch_size)?;
+            if batch.is_empty() {
+                break;
+            }
+            let batch_len = batch.len();
+            for detail in &batch {
+                if exported >= max_entries {
+                    break;
+                }
+                callback(detail)?;
+                exported += 1;
+                cursor = Some(PageCursor {
+                    ts: detail.summary.ts,
+                    id: detail.summary.id,
+                });
+            }
+            if batch_len < batch_size {
+                break;
+            }
+        }
+        Ok(exported)
+    }
+
+    fn har_detail_batch(
+        &self,
+        filter: &ListFilter,
+        cursor: Option<PageCursor>,
+        limit: usize,
+    ) -> Result<Vec<RequestDetail>> {
+        let (mut where_sql, mut params) = filter.where_clause();
+        if let Some(cursor) = cursor {
+            where_sql.push_str(" AND (ts < ? OR (ts = ? AND id < ?))");
+            params.push(Value::Integer(cursor.ts));
+            params.push(Value::Integer(cursor.ts));
+            params.push(Value::Integer(cursor.id));
+        }
+        params.push(Value::Integer(limit as i64));
+        let sql = format!(
+            "SELECT {DETAIL_COLUMNS} FROM requests WHERE {where_sql} ORDER BY ts DESC, id DESC LIMIT ?"
+        );
+        let conn = self.conn.lock().expect("store mutex poisoned");
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(params_from_iter(params.iter()), map_detail)?;
+        let mut result = Vec::with_capacity(limit);
+        for row in rows {
+            result.push(row?);
+        }
+        Ok(result)
+    }
+}
+
+const HAR_BATCH_SIZE: usize = 100;
+
+struct HarStats {
+    total: i64,
+    req_truncated: i64,
+    resp_truncated: i64,
+}
+
+fn har_metadata(
+    filter: &ListFilter,
+    stats: HarStats,
+    row_limit: Option<usize>,
+    exported: usize,
+) -> HarMetadata {
+    let host = filter.host_value().map(str::to_string);
+    let only_host = if host.is_some() {
+        let mut rest = filter.clone();
+        rest.host = None;
+        rest.is_empty()
+    } else {
+        false
+    };
+    let scope = if only_host {
+        "host"
+    } else if !filter.is_empty() {
+        "filtered"
+    } else {
+        "all"
+    };
+    HarMetadata {
+        scope: scope.into(),
+        host,
+        total: stats.total,
+        exported,
+        row_limit,
+        retention_max_rows: MAX_ROWS,
+        body_truncation: HarBodyTruncation {
+            storage_limit_bytes: MAX_BODY_BYTES,
+            truncated_request_bodies: stats.req_truncated,
+            truncated_response_bodies: stats.resp_truncated,
+        },
+    }
+}
+
+fn har_comment(metadata: &HarMetadata) -> String {
+    let scope = match metadata.scope.as_str() {
+        "all" => "all retained requests".to_string(),
+        "host" => format!(
+            "all retained requests for exact host {}",
+            metadata.host.as_deref().unwrap_or("")
+        ),
+        _ => "all retained requests matching the active filters".to_string(),
+    };
+    let row_limit = metadata
+        .row_limit
+        .map(|limit| limit.to_string())
+        .unwrap_or_else(|| "none".to_string());
+    format!(
+        "{scope}; exported {} of {} matching retained request(s); row limit: {row_limit}; stored body truncation at capture ({} bytes cap): {} request, {} response bodies",
+        metadata.exported,
+        metadata.total,
+        metadata.body_truncation.storage_limit_bytes,
+        metadata.body_truncation.truncated_request_bodies,
+        metadata.body_truncation.truncated_response_bodies
+    )
+}
+
+const DETAIL_COLUMNS: &str = "id, ts, client_ip, source_type, peer_ip, device_id, connection_id, identity_source, confidence, scheme, method, host, path, status, duration_ms, app, app_source, content_type, length(resp_body), req_headers, req_body, req_truncated, resp_headers, resp_body, resp_truncated, error";
+
+fn map_detail(row: &rusqlite::Row<'_>) -> rusqlite::Result<RequestDetail> {
+    let summary = RequestSummary {
+        id: row.get(0)?,
+        ts: row.get(1)?,
+        client_ip: row.get(2)?,
+        source_type: row.get(3)?,
+        peer_ip: row.get(4)?,
+        device_id: row.get(5)?,
+        connection_id: row.get(6)?,
+        identity_source: row.get(7)?,
+        confidence: row.get(8)?,
+        scheme: row.get(9)?,
+        method: row.get(10)?,
+        host: row.get(11)?,
+        path: row.get(12)?,
+        status: row.get::<_, Option<i64>>(13)?.map(|v| v as u16),
+        duration_ms: row.get::<_, Option<i64>>(14)?.map(|v| v as u64),
+        app: row.get(15)?,
+        app_source: row.get(16)?,
+        content_type: row.get(17)?,
+        resp_size: row.get::<_, Option<i64>>(18)?.map(|v| v as usize),
+    };
+    let req_headers: String = row.get(19)?;
+    let req_body: Option<Vec<u8>> = row.get(20)?;
+    let req_truncated: i64 = row.get(21)?;
+    let resp_headers: String = row.get(22)?;
+    let resp_body: Option<Vec<u8>> = row.get(23)?;
+    let resp_truncated: i64 = row.get(24)?;
+    let error: Option<String> = row.get(25)?;
+    let req_headers: Vec<(String, String)> =
+        serde_json::from_str(&req_headers).unwrap_or_default();
+    let resp_headers: Vec<(String, String)> =
+        serde_json::from_str(&resp_headers).unwrap_or_default();
+    let mut req_body = req_body.map(|bytes| body_view(&bytes, req_truncated != 0));
+    let mut resp_body = resp_body.map(|bytes| body_view(&bytes, resp_truncated != 0));
+    if let Some(body) = req_body.as_mut() {
+        body.note = body_note(true, &summary.path, &req_headers, &resp_headers, body);
+    }
+    if let Some(body) = resp_body.as_mut() {
+        body.note = body_note(false, &summary.path, &req_headers, &resp_headers, body);
+    }
+    Ok(RequestDetail {
+        summary,
+        req_headers,
+        req_body,
+        resp_headers,
+        resp_body,
+        error,
+    })
 }
 
 fn map_summary(row: &rusqlite::Row<'_>) -> rusqlite::Result<RequestSummary> {
@@ -1000,6 +1215,18 @@ fn entry_from_detail(detail: &RequestDetail) -> HarEntry {
             send: 0,
             wait: summary.duration_ms.unwrap_or(0),
             receive: 0,
+        },
+        proxybot: HarEntryMeta {
+            request_body_truncated: detail
+                .req_body
+                .as_ref()
+                .map(|body| body.truncated)
+                .unwrap_or(false),
+            response_body_truncated: detail
+                .resp_body
+                .as_ref()
+                .map(|body| body.truncated)
+                .unwrap_or(false),
         },
     }
 }
@@ -1397,6 +1624,290 @@ mod tests {
         assert_eq!(after_clear.total, 0);
         assert!(after_clear.next_cursor.is_none());
         assert!(PageCursor::parse("not-a-cursor").is_none());
+
+        drop(store);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    #[test]
+    fn har_exports_all_matches_past_the_list_page_limit() {
+        let (store, path) = temp_store("har-all");
+        for index in 0..250_i64 {
+            store
+                .insert(&captured_at(
+                    1_000 + index,
+                    Some("192.168.3.190"),
+                    "gateway",
+                    "tun_source_ip",
+                    "inferred",
+                    "GET",
+                    "example.com",
+                    &format!("/item-{index}"),
+                    Some(200),
+                    None,
+                ))
+                .unwrap();
+        }
+        for index in 0..5_i64 {
+            store
+                .insert(&captured_at(
+                    2_000 + index,
+                    Some("192.168.3.190"),
+                    "gateway",
+                    "tun_source_ip",
+                    "inferred",
+                    "GET",
+                    "other.test",
+                    &format!("/other-{index}"),
+                    Some(200),
+                    None,
+                ))
+                .unwrap();
+        }
+
+        let filter = ListFilter { host: Some("example.com".into()), ..Default::default() };
+        assert_eq!(store.list(&filter).unwrap().len(), 200);
+        let mut output = Vec::new();
+        let metadata = store.write_har(&filter, None, &mut output).unwrap();
+        assert_eq!(metadata.scope, "host");
+        assert_eq!(metadata.host.as_deref(), Some("example.com"));
+        assert_eq!(metadata.total, 250);
+        assert_eq!(metadata.exported, 250);
+        assert_eq!(metadata.row_limit, None);
+        assert_eq!(metadata.retention_max_rows, MAX_ROWS);
+
+        let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+        let entries = parsed["log"]["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 250);
+        let paths: std::collections::HashSet<&str> = entries
+            .iter()
+            .map(|entry| entry["request"]["url"].as_str().unwrap())
+            .collect();
+        assert!(paths.contains("https://example.com/item-0"));
+        assert!(paths.contains("https://example.com/item-249"));
+        assert!(paths.iter().all(|url| url.starts_with("https://example.com/")));
+        assert_eq!(parsed["log"]["_proxybot"]["exported"], 250);
+        assert_eq!(parsed["log"]["_proxybot"]["total"], 250);
+        assert!(parsed["log"]["_proxybot"]["row_limit"].is_null());
+        assert!(parsed["log"]["comment"]
+            .as_str()
+            .unwrap()
+            .contains("row limit: none"));
+        assert_eq!(store.har_summary(&filter, None).unwrap().total, 250);
+
+        drop(store);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    #[test]
+    fn har_export_covers_the_full_local_retention_window() {
+        let (store, path) = temp_store("har-window");
+        for index in 0..5_005_i64 {
+            store
+                .insert(&captured_at(
+                    index,
+                    Some("192.168.3.190"),
+                    "gateway",
+                    "tun_source_ip",
+                    "inferred",
+                    "GET",
+                    "example.com",
+                    &format!("/row-{index}"),
+                    Some(200),
+                    None,
+                ))
+                .unwrap();
+        }
+
+        struct CountingWriter {
+            total: usize,
+            calls: usize,
+        }
+        impl Write for CountingWriter {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.total += buf.len();
+                self.calls += 1;
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let mut writer = CountingWriter { total: 0, calls: 0 };
+        let metadata = store
+            .write_har(&ListFilter::default(), None, &mut writer)
+            .unwrap();
+        assert_eq!(metadata.total, MAX_ROWS);
+        assert_eq!(metadata.exported, MAX_ROWS as usize);
+        assert_eq!(metadata.retention_max_rows, MAX_ROWS);
+        assert_eq!(metadata.scope, "all");
+        assert!(writer.calls > 1_000, "export should stream in many writes");
+        assert!(writer.total > 500_000);
+
+        drop(store);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    #[test]
+    fn har_exact_host_reports_row_limit_and_stored_body_truncation_separately() {
+        let (store, path) = temp_store("har-truncation");
+        let mut request_truncated = captured_at(
+            100,
+            Some("192.168.3.190"),
+            "gateway",
+            "tun_source_ip",
+            "inferred",
+            "POST",
+            "example.com",
+            "/upload",
+            Some(200),
+            None,
+        );
+        request_truncated.req_body = Some(b"partial request body".to_vec());
+        request_truncated.req_truncated = true;
+        store.insert(&request_truncated).unwrap();
+
+        let mut response_truncated = captured_at(
+            200,
+            Some("192.168.3.190"),
+            "gateway",
+            "tun_source_ip",
+            "inferred",
+            "GET",
+            "example.com",
+            "/download",
+            Some(200),
+            None,
+        );
+        response_truncated.resp_body = Some(b"partial response body".to_vec());
+        response_truncated.resp_truncated = true;
+        store.insert(&response_truncated).unwrap();
+
+        for host in ["sub.example.com", "notexample.com"] {
+            store
+                .insert(&captured_at(
+                    300,
+                    Some("192.168.3.190"),
+                    "gateway",
+                    "tun_source_ip",
+                    "inferred",
+                    "GET",
+                    host,
+                    "/other",
+                    Some(200),
+                    None,
+                ))
+                .unwrap();
+        }
+
+        let filter = ListFilter { host: Some("example.com".into()), ..Default::default() };
+        let summary = store.har_summary(&filter, None).unwrap();
+        assert_eq!(summary.scope, "host");
+        assert_eq!(summary.total, 2);
+        assert_eq!(summary.exported, 2);
+        assert_eq!(summary.row_limit, None);
+        assert_eq!(summary.body_truncation.storage_limit_bytes, MAX_BODY_BYTES);
+        assert_eq!(summary.body_truncation.truncated_request_bodies, 1);
+        assert_eq!(summary.body_truncation.truncated_response_bodies, 1);
+
+        let mut output = Vec::new();
+        let metadata = store.write_har(&filter, None, &mut output).unwrap();
+        assert_eq!(metadata.total, 2);
+        assert_eq!(metadata.exported, 2);
+        let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+        let entries = parsed["log"]["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 2);
+        assert!(entries.iter().all(|entry| entry["request"]["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://example.com/")));
+        let upload = entries
+            .iter()
+            .find(|entry| entry["request"]["url"] == "https://example.com/upload")
+            .unwrap();
+        assert_eq!(upload["_proxybot"]["request_body_truncated"], true);
+        assert_eq!(upload["_proxybot"]["response_body_truncated"], false);
+        let download = entries
+            .iter()
+            .find(|entry| entry["request"]["url"] == "https://example.com/download")
+            .unwrap();
+        assert_eq!(download["_proxybot"]["request_body_truncated"], false);
+        assert_eq!(download["_proxybot"]["response_body_truncated"], true);
+
+        let mut capped = Vec::new();
+        let capped_meta = store.write_har(&filter, Some(1), &mut capped).unwrap();
+        assert_eq!(capped_meta.total, 2);
+        assert_eq!(capped_meta.exported, 1);
+        assert_eq!(capped_meta.row_limit, Some(1));
+        let capped_json: serde_json::Value = serde_json::from_slice(&capped).unwrap();
+        assert_eq!(capped_json["log"]["entries"].as_array().unwrap().len(), 1);
+        assert!(capped_json["log"]["comment"]
+            .as_str()
+            .unwrap()
+            .contains("row limit: 1"));
+
+        drop(store);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    #[test]
+    fn har_streaming_stops_writing_when_the_sink_fails() {
+        let (store, path) = temp_store("har-stream-abort");
+        for index in 0..60_i64 {
+            let mut row = captured_at(
+                1_000 + index,
+                Some("192.168.3.190"),
+                "gateway",
+                "tun_source_ip",
+                "inferred",
+                "GET",
+                "example.com",
+                &format!("/row-{index}"),
+                Some(200),
+                None,
+            );
+            row.resp_body = Some(vec![b'x'; 2_000]);
+            store.insert(&row).unwrap();
+        }
+
+        struct FailAfter {
+            written: usize,
+            limit: usize,
+        }
+        impl Write for FailAfter {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                if self.written + buf.len() > self.limit {
+                    return Err(std::io::Error::other("sink stopped"));
+                }
+                self.written += buf.len();
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let mut full = Vec::new();
+        store.write_har(&ListFilter::default(), None, &mut full).unwrap();
+        let mut sink = FailAfter { written: 0, limit: 4_096 };
+        let error = store
+            .write_har(&ListFilter::default(), None, &mut sink)
+            .unwrap_err();
+        assert!(error.to_string().contains("sink stopped"));
+        assert!(sink.written <= 4_096);
+        assert!(
+            sink.written < full.len() / 4,
+            "writer should fail before materializing the whole HAR"
+        );
 
         drop(store);
         for suffix in ["", "-wal", "-shm"] {

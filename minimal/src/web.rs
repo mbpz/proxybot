@@ -2,22 +2,25 @@
 
 use crate::rules::Rules;
 use crate::store::{
-    HarExport, ListFilter, PageCursor, RequestPage, RequestSummary, Store, TlsHost, WsFrameRecord,
-    WsHost,
+    HarMetadata, ListFilter, PageCursor, RequestPage, RequestSummary, Store, TlsHost,
+    WsFrameRecord, WsHost,
 };
+use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
+use std::io::{self, Write};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::{broadcast, RwLock};
-use tokio_stream::wrappers::BroadcastStream;
+use tokio_stream::wrappers::{BroadcastStream, ReceiverStream};
 use tokio_stream::StreamExt;
 
 const INDEX_HTML: &str = include_str!("../web/index.html");
@@ -63,6 +66,7 @@ pub async fn serve(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
         .route("/api/tls/hosts", get(tls_hosts))
         .route("/api/rules", get(get_rules).put(put_rules))
         .route("/api/har", get(har))
+        .route("/api/har/summary", get(har_summary))
         .route("/api/clear", post(clear))
         .route("/api/qr.svg", get(qr))
         .with_state(state);
@@ -224,11 +228,99 @@ async fn put_rules(State(state): State<WebState>, body: String) -> Result<Respon
     Ok((StatusCode::OK, "rules updated").into_response())
 }
 
+#[derive(Deserialize)]
+struct HarQuery {
+    #[serde(flatten)]
+    filter: ListFilter,
+    limit: Option<usize>,
+}
+
+fn validate_har_query(query: &HarQuery) -> Result<Option<usize>, (StatusCode, String)> {
+    if query.limit == Some(0) {
+        return Err((StatusCode::BAD_REQUEST, "limit must be positive".into()));
+    }
+    Ok(query.limit)
+}
+
+const HAR_STREAM_CHUNK_BYTES: usize = 16 * 1024;
+
+/// Bridges the blocking SQLite/JSON writer into a bounded async channel so
+/// large HAR exports stream to the client with a small memory footprint.
+struct HarChannelWriter {
+    tx: Option<tokio::sync::mpsc::Sender<Result<Bytes, io::Error>>>,
+    buffer: Vec<u8>,
+}
+
+impl HarChannelWriter {
+    fn new(tx: tokio::sync::mpsc::Sender<Result<Bytes, io::Error>>) -> Self {
+        Self {
+            tx: Some(tx),
+            buffer: Vec::with_capacity(HAR_STREAM_CHUNK_BYTES),
+        }
+    }
+
+    fn flush_buffer(&mut self) -> io::Result<()> {
+        if self.buffer.is_empty() {
+            return Ok(());
+        }
+        let chunk = std::mem::take(&mut self.buffer);
+        let Some(tx) = self.tx.as_ref() else {
+            return Err(io::Error::new(
+                io::ErrorKind::BrokenPipe,
+                "HAR stream already finished",
+            ));
+        };
+        tx.blocking_send(Ok(Bytes::from(chunk)))
+            .map_err(|_| io::Error::new(io::ErrorKind::BrokenPipe, "HAR client disconnected"))
+    }
+
+    fn finish(mut self) -> io::Result<()> {
+        let result = self.flush_buffer();
+        self.tx.take();
+        result
+    }
+
+    fn send_error(mut self, error: anyhow::Error) {
+        if self.flush_buffer().is_ok() {
+            if let Some(tx) = self.tx.take() {
+                let _ = tx.blocking_send(Err(io::Error::other(error.to_string())));
+            }
+        }
+    }
+}
+
+impl Write for HarChannelWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.buffer.extend_from_slice(buf);
+        if self.buffer.len() >= HAR_STREAM_CHUNK_BYTES {
+            self.flush_buffer()?;
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.flush_buffer()
+    }
+}
+
 async fn har(
     State(state): State<WebState>,
-    Query(filter): Query<ListFilter>,
+    Query(query): Query<HarQuery>,
 ) -> Result<Response, (StatusCode, String)> {
-    let har: HarExport = state.store.har(&filter).map_err(internal_error)?;
+    let limit = validate_har_query(&query)?;
+    let (tx, rx) = tokio::sync::mpsc::channel::<Result<Bytes, io::Error>>(4);
+    let store = state.store.clone();
+    let filter = query.filter;
+    tokio::task::spawn_blocking(move || {
+        let mut writer = HarChannelWriter::new(tx);
+        match store.write_har(&filter, limit, &mut writer) {
+            Ok(_) => {
+                let _ = writer.finish();
+            }
+            Err(error) => writer.send_error(error),
+        }
+    });
+    let body = Body::from_stream(ReceiverStream::new(rx));
     Ok((
         [
             (header::CONTENT_TYPE, "application/json"),
@@ -237,9 +329,21 @@ async fn har(
                 "attachment; filename=\"proxybot.har\"",
             ),
         ],
-        Json(har),
+        body,
     )
         .into_response())
+}
+
+async fn har_summary(
+    State(state): State<WebState>,
+    Query(query): Query<HarQuery>,
+) -> Result<Json<HarMetadata>, (StatusCode, String)> {
+    let limit = validate_har_query(&query)?;
+    state
+        .store
+        .har_summary(&query.filter, limit)
+        .map(Json)
+        .map_err(internal_error)
 }
 
 async fn clear(State(state): State<WebState>) -> Result<StatusCode, (StatusCode, String)> {

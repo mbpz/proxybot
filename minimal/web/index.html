@@ -98,6 +98,7 @@
       <button id="clear" class="action" type="button">Clear</button>
       <a id="har" class="action" href="/api/har" download="proxybot.har" style="text-decoration:none">Export HAR</a>
     </div>
+    <div id="har-status" class="muted" style="font-size:12px;margin:-2px 0 10px"></div>
     <div class="chips" id="apps">
       <button class="chip active" data-app="all" type="button">All apps</button>
       <button class="chip" data-app="WeChat" type="button">WeChat</button>
@@ -358,6 +359,31 @@ function updateHarLink() {
   $("har").href = "/api/har" + (params.toString() ? "?" + params.toString() : "");
 }
 
+let harSummarySeq = 0;
+function harStatusText(meta, label = "Export HAR") {
+  const scope = meta.scope === "host"
+    ? `exact host ${meta.host || ""}`
+    : meta.scope === "filtered" ? "current filters" : "all retained requests";
+  const rowLimit = meta.row_limit == null ? "none (all matches)" : String(meta.row_limit);
+  const trunc = meta.body_truncation || {};
+  const reqTrunc = trunc.truncated_request_bodies ?? 0;
+  const respTrunc = trunc.truncated_response_bodies ?? 0;
+  const cap = trunc.storage_limit_bytes ? ` (${Math.round(trunc.storage_limit_bytes / 1024)} KiB per body)` : "";
+  return `${label}: ${meta.total} matching retained request${meta.total === 1 ? "" : "s"} (${scope}); row limit: ${rowLimit}; stored body truncation at capture${cap}: ${reqTrunc} request, ${respTrunc} response.`;
+}
+
+async function refreshHarSummary() {
+  const seq = ++harSummarySeq;
+  try {
+    const params = currentQuery();
+    const response = await fetch("/api/har/summary" + (params.toString() ? "?" + params.toString() : ""));
+    if (!response.ok) return;
+    const meta = await response.json();
+    if (seq !== harSummarySeq) return;
+    $("har-status").textContent = harStatusText(meta);
+  } catch (_) {}
+}
+
 function abortInFlight() {
   if (state.abort) state.abort.abort();
   state.abort = new AbortController();
@@ -386,6 +412,7 @@ function applyPage(page, { first }) {
   state.total = Math.max(state.total, page.total ?? 0, state.rows.length);
   state.hasLoadedPage = true;
   renderRows();
+  refreshHarSummary();
 }
 
 async function loadFirstPage(generation) {
@@ -405,6 +432,7 @@ async function syncLatest(generation) {
   if (state.hasLoadedPage && (page.total ?? 0) === 0 && (page.items || []).length === 0 && state.rows.length > 0) {
     resetListState();
     renderRows();
+    refreshHarSummary();
     return;
   }
   applyPage(page, { first: false });
@@ -517,8 +545,9 @@ async function openDetail(id) {
     <div class="toolbar" style="margin-top:12px">
       <button class="action" type="button" id="view-source" ${detail.client_ip ? "" : "disabled"}>View source requests</button>
       <button class="action" type="button" id="copy-curl">Copy as cURL</button>
-      <a class="action" href="/api/har?q=${encodeURIComponent(detail.host)}" download="proxybot.har" style="text-decoration:none">Export host HAR</a>
+      <a class="action" id="export-host-har" href="/api/har?host=${encodeURIComponent(detail.host)}" download="proxybot.har" style="text-decoration:none">Export host HAR</a>
     </div>
+    <p id="host-har-status" class="muted" style="font-size:12px;margin:8px 0 0"></p>
     <h3>Request headers</h3>
     ${headersTable(detail.req_headers)}
     <h3>Request body</h3>
@@ -528,6 +557,13 @@ async function openDetail(id) {
     <h3>Response body</h3>
     ${bodyBlock(detail.resp_body)}
     ${detail.error ? `<h3>Error</h3><pre>${esc(detail.error)}</pre>` : ""}`;
+  const hostHarStatus = body.querySelector("#host-har-status");
+  fetch("/api/har/summary?host=" + encodeURIComponent(detail.host)).then(async (response) => {
+    if (!response.ok) return;
+    const meta = await response.json();
+    if (state.selected !== id) return;
+    hostHarStatus.textContent = harStatusText(meta, "Export host HAR");
+  }).catch(() => {});
   body.querySelector("#view-source").addEventListener("click", () => {
     if (!detail.client_ip) return;
     setSourceFilter(detail.client_ip);
@@ -747,7 +783,10 @@ $("clear").addEventListener("click", async () => {
   connectStream(generation);
   const clearTask = fetch("/api/clear", { method: "POST" }).catch(() => {});
   state.clearPromise = clearTask.then(() => {
-    if (generation === state.generation) syncLatest(generation);
+    if (generation === state.generation) {
+      refreshHarSummary();
+      syncLatest(generation);
+    }
   });
 });
 $("detail-close").addEventListener("click", () => $("detail").classList.remove("open"));
