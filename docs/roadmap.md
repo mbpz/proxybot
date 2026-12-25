@@ -7,7 +7,15 @@ UI/CA startup and explicit HTTP proxy smoke; hosted CI is not physical-device
 acceptance. Explicit HTTP proxy is the supported Core mode on macOS; Windows x64
 physical-device acceptance remains a support gate. Gateway is macOS Beta.
 
+A **2.0.1** stability candidate is prepared locally on the unreleased 2.1 base
+(`11966dc`); it is not pushed, tagged, or published. Local verification and
+remaining gates are in `docs/status/2026-12-25-release-2.0.1.md` and
+`docs/release-checklist.md`.
+
 ## Verified
+
+The bullets below are historical 2.0.0/earlier acceptance records unless marked
+local; they are not a 2.0.1 sign-off (see the 2.0.1 pending gates above).
 
 - HTTP/HTTPS capture through an explicit proxy with local CA.
 - WebSocket frames, SQLite history, HAR export, rules.
@@ -17,6 +25,10 @@ physical-device acceptance remains a support gate. Gateway is macOS Beta.
 - Source/unknown filtering UI and offset pagination (2.0, browser verified);
   cursor pagination and filtered live updates are unreleased 2.1 local tests.
 - Sleep/wake, Wi-Fi loss/reconnect, cross-network stale detection and cleanup.
+- 2.0.1 local candidate (non-root macOS arm64): safe per-argument copy-as-cURL,
+  Gateway recovery failure/retry fault injection, tag-commit-bound release
+  workflow, merged 2.1 code/tests, package smoke. These are local results, not
+  hosted CI or physical-device acceptance.
 
 ## Gated / not verified
 
@@ -30,6 +42,8 @@ physical-device acceptance remains a support gate. Gateway is macOS Beta.
 - Certificate-pinned apps.
 - Clean external Mac, macOS Intel real-machine install, GitHub download path
   and 0.1.13 → 2.0.0 upgrade acceptance for the published 2.0.0 assets.
+- 0.1.13 → 2.0.1 and clean macOS ARM64 upgrade acceptance for the 2.0.1
+  candidate.
 - Signed/notarized macOS distribution and Gatekeeper acceptance on a clean
   external Mac; current 2.0.0 macOS assets are checksum-verified but unsigned
   and unnotarized. Commercial/external distribution also requires qualified
@@ -38,16 +52,21 @@ physical-device acceptance remains a support gate. Gateway is macOS Beta.
 - Windows x64 physical-device acceptance (proxy, CA page/trust, trusted-CA
   HTTPS, firewall and uninstall checks) before a Windows support claim; the
   published ZIP and hosted CI are not device acceptance.
+- 2.0.1 hosted CI, tag publication, published asset checksum verification and
+  root-isolated macOS Gateway validation (pf/TUN/forwarding/launchd).
 
 ## Next
 
-1. Windows physical-device acceptance for explicit proxy capture.
-2. External Mac release-candidate acceptance on the GitHub 2.0.0 assets.
-3. Upgrade validation from 0.1.13.
-4. Expand lifecycle fault injection and release packaging checks.
-5. Revisit the ingress adapter only if an ADR-0013 trigger is met (shared-NAT
+1. Run root-isolated macOS Gateway checks and recovery-failure injection for the
+   2.0.1 candidate; complete Windows/Intel/phone physical-device acceptance.
+2. Push the 2.0.1 release commit, wait for hosted CI, then push the annotated
+   `minimal-v2.0.1` tag and verify published asset checksums.
+3. External Mac release-candidate acceptance on the GitHub release assets.
+4. Upgrade validation from 0.1.13 and the previous data directory.
+5. Expand lifecycle fault injection and release packaging checks.
+6. Revisit the ingress adapter only if an ADR-0013 trigger is met (shared-NAT
    attribution, per-connection ingress identity or stable device auth).
-6. Complete macOS signing/notarization and qualified GPL-3.0 review before
+7. Complete macOS signing/notarization and qualified GPL-3.0 review before
    external/commercial distribution (ADR-0014).
 
 See [status](status.md) and [release checklist](release-checklist.md).

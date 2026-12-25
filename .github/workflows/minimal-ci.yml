@@ -32,6 +32,11 @@ jobs:
       - name: Test cURL shell serialization
         run: node --test minimal/web/curl.test.mjs
 
+      - name: Test dashboard and TLS regressions
+        run: |
+          node minimal/web/tls-hints.test.cjs
+          node minimal/web/ui-regression.test.cjs
+
       - name: Test release-tag validator and workflow entry points
         run: bash .github/scripts/test-validate-release-tag.sh
 

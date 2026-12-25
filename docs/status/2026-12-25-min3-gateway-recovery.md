@@ -32,11 +32,12 @@ while cleanup is incomplete.
 
 ## Local verification (macOS 27.3.1 arm64, uid 501, non-root)
 
-Commands run in this worktree after the MIN-2 commit (`629c2e7`):
+Commands run in this worktree after the MIN-2 commit (`682d683` after the
+2026-12-26 rebase onto `11966dc`; the merged Rust suite was re-run as 37/37):
 
 ```text
 CARGO_HOME="$PWD/.cache-cargo" cargo test --locked --offline --manifest-path minimal/Cargo.toml
-=> 25 passed; 0 failed
+=> 37 passed; 0 failed
 CARGO_HOME="$PWD/.cache-cargo" cargo clippy --locked --offline --manifest-path minimal/Cargo.toml --all-targets -- -D warnings
 => passed
 node --test minimal/web/curl.test.mjs

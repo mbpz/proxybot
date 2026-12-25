@@ -1,7 +1,116 @@
 # Gateway/ProxyBot release checklist
 
 Gateway is Beta until every blocking item below passes. This list is the release
-gate, not a wish list.
+gate, not a wish list. Evidence levels are kept separate: published assets,
+hosted CI results, local verification, and physical-device/root-isolated
+acceptance. **CI is not physical-device evidence.** Items checked below as
+local verification do not sign off hosted CI, root-isolated macOS, or device
+acceptance.
+
+## 2.0.1 candidate — local verification completed (2026-12-26)
+
+Checked from local worktree evidence only (macOS 27.3.1 arm64, uid 501,
+non-root):
+
+- [x] **MIN-2 / PB-01:** copy-as-cURL uses per-argument POSIX `sh`/`zsh`
+  serialization with explicit shell selection; fixed inert samples round-trip
+  through real shells to argv; NUL, lone surrogates, truncated/unavailable or
+  non-UTF-8 bodies, and decoded-body rewrites fail closed with no partial
+  command; Windows copy is hidden. Node real-shell tests 7/7.
+  Evidence: commit `682d683`, `minimal/web/curl.test.mjs`.
+- [x] **MIN-3 / PB-02:** stop/supervisor/uninstall-service preserve
+  `recovery_failed` plus aggregated diagnostics, return non-zero on failure,
+  continue remaining cleanup, retry to `stopped` only after recovery, and report
+  launchd bootout/plist/service-inspection failures. Fake-system fault-injection
+  tests pass (merged Rust suite 37/37). Evidence: commit `c43aad2`,
+  `docs/status/2026-12-25-min3-gateway-recovery.md`.
+- [x] **MIN-4 / PB-03:** release is tag-push only; validation/build/publish bind
+  the same resolved annotated-tag commit and re-check it before publish; manual
+  trial build is separate and read-only. Validator tests PASS=9 and workflow
+  YAML parses. Evidence: commit `70bea9e`,
+  `docs/status/2026-12-25-min4-release-tag-binding.md`.
+- [x] **Integration on 2.1 base:** rebased onto `11966dc`; connection-scoped
+  metadata, filtered SSE + stable `(ts, id)` cursor pagination, streaming
+  full-window/exact-host HAR and TLS/UI fixes remain alongside the 2.0.1
+  changes. Merged Rust suite 37/37; TLS hints 5/5; UI regression 3/3.
+- [x] **Single-source version:** CLI is 2.0.1 in `minimal/Cargo.toml`, synced in
+  `minimal/Cargo.lock`; `cargo test --locked` passes; the update help example
+  uses the compiled package version.
+- [x] **Local package smoke:** local `sh minimal/package.sh` builds a 2.0.1
+  macOS arm64 archive; `sh minimal/rc-smoke-test.sh` covers local archive
+  checksum/install/HTTP/HTTPS/uninstall (latest result in the release-notes
+  record).
+- [x] **Release notes/changelog:** 2.0.1 changelog and prepared release notes
+  label Gateway Beta and list limits/outstanding evidence; the unreleased 2.1
+  changelog section is retained.
+- [x] **Historical release untouched:** `minimal-v2.0.0` tag object
+  `249e5a5757c1fc87a22eb0b59dc7ac774da534e1`, commit
+  `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183`; no tag or Release was created or
+  moved by this work.
+
+## 2.0.1 release gates — NOT complete (blocking)
+
+Unchecked items are not signed off by the local verification above.
+
+### Hosted CI and publication
+
+- [ ] Minimal CLI CI passes on the exact 2.0.1 release commit (hosted macOS and
+  Windows jobs). Not run: candidate is local only, not pushed.
+- [ ] Annotated `minimal-v2.0.1` tag points at the tested release commit;
+  validate/build/publish jobs use that same resolved commit SHA and publish
+  re-verifies the tag.
+- [ ] GitHub Release published from that tag with macOS arm64/x64 tarballs,
+  Windows x64 ZIP, installers and SHA-256 files; downloaded assets re-verified;
+  tag commit, run URLs, asset hashes and evidence levels recorded in
+  `docs/status/`. Not run.
+- [ ] Release notes/changelog published with the real evidence level and support
+  boundaries.
+
+### Platform and device acceptance (real hardware; CI is not evidence)
+
+- [ ] macOS ARM64 clean-machine install and upgrade from previous user data
+  (history/rules/CA) for 2.0.1.
+- [ ] macOS Intel physical-device install, explicit proxy HTTPS, and uninstall
+  for 2.0.1.
+- [ ] Windows x64 physical device: unzip/start, proxy/CA HTTPS capture, private
+  network Firewall prompt/handling, uninstall and data retention. Historical
+  Windows CI (`41450530110`, 2.0.0) is not physical-device evidence.
+- [ ] Physical phone via explicit proxy records HTTP and HTTPS after trusting
+  the CA for 2.0.1.
+- [ ] Clean external Mac download/GitHub release-candidate acceptance for 2.0.1.
+
+### Gateway root-isolated macOS (blocking)
+
+Local MIN-3/2.0.1 fake-system tests passed, but real system validation was not
+executed in this non-root environment. Required commands are listed in
+`docs/status/2026-12-25-min3-gateway-recovery.md`.
+
+- [ ] launchd: service lifecycle (install/start/stop/crash/no-restart/uninstall)
+  and service-mode sleep/wake/Wi-Fi/manual-stop regression for 2.0.1.
+- [ ] Sleep/wake: no stale TUN or pf after wake; state/status accurate.
+- [ ] Wi-Fi switch/IP change: gateway reports stale/unknown and requires explicit
+  recovery (no automatic reconfiguration).
+- [ ] Recovery failure is visible/retryable and non-zero; never reports clean
+  stopped: injected `PROXYBOT_RECOVERY_FAIL=1` run, retry to `stopped`,
+  `recovery_failed` diagnostics preserved, repeated stop.
+- [ ] Uninstall removes ProxyBot resources and restores system network settings
+  (launchd service/plist and temporary-prefix tests); crash-after-uninstall and
+  bootout/plist/network failure reporting.
+- [ ] Isolated macOS check after recovery: pf anchors flushed, TUN gone,
+  `net.inet.ip.forwarding=0`, Mac/phone network normal.
+- [ ] Repeated/concurrent start is safe.
+
+### Gateway data behavior
+
+- [ ] HTTPS MITM works with trusted CA.
+- [ ] HTTP/80 works and remains `identity_source=unknown`.
+- [ ] UDP/QUIC/DNS are visibly direct, not falsely captured.
+- [ ] Known/unknown device identity semantics preserved; `inferred` not shown as
+  confirmed.
+- [ ] External metadata spoof from LAN does not establish identity.
+- [ ] Per-device routing tested with at least two devices; same-domain concurrent
+  requests do not cross.
+- [ ] Static metadata/local loopback spoof limitations documented.
 
 ## Documentation and support boundary
 
@@ -10,6 +119,8 @@ gate, not a wish list.
 - [x] `docs/status.md` reflects verified vs unverified behavior.
 - [x] Gateway guide includes start/stop/recovery and known limitations.
 - [x] ADR-0010 remains the boundary record.
+- [x] ADR-0013/0014 record ingress-connection deferral and distribution/GPL/
+  signing boundaries with the 2.1 docs.
 
 ## Licensing and dependencies
 
@@ -29,66 +140,16 @@ gate, not a wish list.
 - [ ] Explicit sing-box version/revision/build-tag validation before any bundled
   or modified distribution.
 
-## Lifecycle gates (blocking)
+## macOS distribution and signing
 
-Lifecycle test matrix: `docs/status/2026-10-lifecycle-reliability.md`; launchd
-evidence: `docs/status/2026-10-launchd.md`. The current supervisor has no
-automatic sleep/Wi-Fi reconfiguration; recorded service/lifecycle tests cover
-detection, explicit stop/restart and cleanup, not automatic network repair.
-
-Earlier 2.0.0 lifecycle runs are historical evidence, not a 2.0.1 sign-off.
-PB-02 showed the 2.0.0 stop/uninstall failure path could still return success,
-so these gates must be rerun on an isolated root macOS host for the 2.0.1
-candidate. Local fake-system fault injection for MIN-3 is recorded in
-`docs/status/2026-12-25-min3-gateway-recovery.md`; it does not touch real
-pf/TUN/forwarding/launchd state.
-
-- [ ] launchd: service lifecycle (install/start/stop/crash/no-restart/uninstall)
-  and service-mode sleep/wake/Wi-Fi/manual-stop regression passed.
-- [ ] Sleep/wake: no stale TUN or pf after wake; state/status accurate.
-- [ ] Wi-Fi switch/IP change: gateway reports stale/unknown and requires explicit
-  recovery (no automatic reconfiguration).
-- [ ] Recovery failure is visible/retryable; never reports clean stopped.
-- [ ] Uninstall removes ProxyBot resources and restores system network settings
-  (service/temporary-prefix tests).
-- [ ] Repeated/concurrent start is safe.
-- [ ] Mac and phone network recovery verified after tested failure paths.
-
-## Gateway data behavior
-
-- [ ] HTTPS MITM works with trusted CA.
-- [ ] HTTP/80 works and remains `identity_source=unknown`.
-- [ ] UDP/QUIC/DNS are visibly direct, not falsely captured.
-- [ ] Known/unknown device identity semantics preserved; `inferred` not shown as
-  confirmed.
-- [ ] External metadata spoof from LAN does not establish identity.
-- [ ] Per-device routing tested with at least two devices; same-domain concurrent
-  requests do not cross.
-- [ ] Static metadata/local loopback spoof limitations documented.
-
-## Build/release
-
-Windows x64 release evidence (2.0.0 published; physical-device support claim
-not yet accepted):
-
-- [x] Windows x64 ZIP and `.sha256` published in `minimal-v2.0.0` (release run `41451429010`).
-- [x] Windows CI builds, tests and opens the web UI and CA endpoint (run `41450530110`).
-- [x] Windows ZIP checksum and archive manifest verified on a hosted Windows runner (run `41450530110`).
-- [x] Hosted Windows CI smoke covers explicit HTTP proxy capture (run `41450530110`); this is not physical-device acceptance.
-- [ ] A physical test device reaches the Windows proxy and CA page and records
-  an HTTPS request after trusting the CA.
-- [ ] Windows Firewall/private-network and uninstall instructions checked on a
-  physical device.
-
-macOS distribution and signing (current 2.0.0 assets are unsigned and not
-notarized):
+Current 2.0.0 macOS assets are unsigned and not notarized:
 
 - [x] Release workflow builds checksum-verified macOS arm64/x64 archives (CI
   run `41450530110`; release run `41451429010`).
 - [x] Current support/docs label the published macOS assets as unsigned and not
   notarized (ADR-0014, `docs/legal/sing-box.md`).
 - [ ] Developer ID Application signing with hardened runtime configured in the
-  release workflow.
+  release workflow for the next release.
 - [ ] Notarization and verification (`notarytool`, `codesign`, `spctl`,
   `stapler` as applicable) configured and verified in CI.
 - [ ] Gatekeeper install/launch verified on a clean external macOS machine;
@@ -96,11 +157,17 @@ notarized):
 - [ ] Qualified GPL-3.0/sing-box licensing review completed before
   external/commercial distribution or any bundling/modification.
 
-- [x] Version bumped in the one source of truth; changelog updated.
-- [x] Fresh-prefix install and fresh-data-directory smoke test pass.
-- [x] Upgrade 0.1.11 → 0.1.13 data migration verified locally; external clean Mac
-  still pending.
-- [x] Release archive checksum and local install script verified.
-- [x] Minimal CLI CI (`41450530110`) and release workflow (`41451429010`) passed
-  (macOS arm64/x64 + Windows x64 GitHub assets).
-- [x] Release notes/changelog label Gateway Beta and list limits.
+## Historical 2.0.0 published evidence (not 2.0.1 acceptance)
+
+- Hosted Minimal CLI CI run `41450530110` passed macOS and Windows jobs;
+  Windows CI covered package integrity, startup, CA delivery and explicit HTTP
+  proxy capture (not physical-device acceptance).
+- Tag CI run `41451429358` and tag release run `41451429010` published
+  `minimal-v2.0.0`: macOS arm64/x64 tarballs, Windows x64 ZIP and SHA-256 files.
+- Windows x64 ZIP and `.sha256` were published in `minimal-v2.0.0`; hosted
+  checksum/manifest and smoke checks passed.
+- Local 2.0.0 same-version smoke passed 18/18 per `HANDOFF.md`.
+- The 2.0.0 lifecycle records include earlier launchd/sleep/Wi-Fi passes; PB-02
+  showed the stop/uninstall failure path could still return success, so those
+  records are not a 2.0.1 sign-off and the 2.0.1 root-isolated gates remain
+  unchecked.
