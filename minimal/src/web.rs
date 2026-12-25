@@ -26,6 +26,7 @@ use tokio_stream::StreamExt;
 const INDEX_HTML: &str = include_str!("../web/index.html");
 const CA_PAGE_HTML: &str = include_str!("../web/ca.html");
 const TLS_HINTS_JS: &str = include_str!("../web/tls-hints.js");
+const CURL_JS: &str = include_str!("../web/curl.js");
 
 #[derive(Clone)]
 pub struct WebState {
@@ -57,6 +58,7 @@ pub struct SetupInfo {
 pub async fn serve(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
     let app = Router::new()
         .route("/", get(index))
+        .route("/curl.js", get(curl_js))
         .route("/ca.crt", get(ca_cert))
         .route("/api/setup", get(setup))
         .route("/api/requests", get(list))
@@ -103,6 +105,14 @@ async fn tls_hints_js() -> Response {
             "application/javascript; charset=utf-8",
         )],
         TLS_HINTS_JS,
+    )
+        .into_response()
+}
+
+async fn curl_js() -> Response {
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        CURL_JS,
     )
         .into_response()
 }

@@ -33,6 +33,7 @@ pub struct Captured {
     pub req_headers: Vec<(String, String)>,
     pub req_body: Option<Vec<u8>>,
     pub req_truncated: bool,
+    pub req_body_state: String,
     pub resp_headers: Vec<(String, String)>,
     pub resp_body: Option<Vec<u8>>,
     pub resp_truncated: bool,
@@ -81,6 +82,8 @@ pub struct RequestDetail {
     pub summary: RequestSummary,
     pub req_headers: Vec<(String, String)>,
     pub req_body: Option<BodyView>,
+    /// none / complete / truncated / unavailable / unknown
+    pub req_body_state: String,
     pub resp_headers: Vec<(String, String)>,
     pub resp_body: Option<BodyView>,
     pub error: Option<String>,
@@ -515,6 +518,7 @@ impl Store {
                 req_headers   TEXT NOT NULL,
                 req_body      BLOB,
                 req_truncated INTEGER NOT NULL DEFAULT 0,
+                req_body_state TEXT NOT NULL DEFAULT 'unknown',
                 resp_headers  TEXT NOT NULL,
                 resp_body     BLOB,
                 resp_truncated INTEGER NOT NULL DEFAULT 0,
@@ -561,6 +565,7 @@ impl Store {
             "connection_id TEXT",
             "identity_source TEXT NOT NULL DEFAULT 'unknown'",
             "confidence TEXT NOT NULL DEFAULT 'unknown'",
+            "req_body_state TEXT NOT NULL DEFAULT 'unknown'",
         ] {
             let name = column.split_whitespace().next().unwrap_or("");
             if !existing.iter().any(|existing| existing == name) {
@@ -587,8 +592,8 @@ impl Store {
                 identity_source, confidence,
                 scheme, method, host, path, status, duration_ms, app, app_source,
                 req_headers, req_body, req_truncated, resp_headers, resp_body, resp_truncated,
-                content_type, error)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)"#,
+                req_body_state, content_type, error)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)"#,
             params![
                 captured.ts_ms,
                 captured.client_ip,
@@ -612,6 +617,7 @@ impl Store {
                 resp_headers,
                 captured.resp_body.as_deref(),
                 i64::from(captured.resp_truncated),
+                captured.req_body_state,
                 captured.content_type,
                 captured.error,
             ],
@@ -959,7 +965,7 @@ fn har_comment(metadata: &HarMetadata) -> String {
     )
 }
 
-const DETAIL_COLUMNS: &str = "id, ts, client_ip, source_type, peer_ip, device_id, connection_id, identity_source, confidence, scheme, method, host, path, status, duration_ms, app, app_source, content_type, length(resp_body), req_headers, req_body, req_truncated, resp_headers, resp_body, resp_truncated, error";
+const DETAIL_COLUMNS: &str = "id, ts, client_ip, source_type, peer_ip, device_id, connection_id, identity_source, confidence, scheme, method, host, path, status, duration_ms, app, app_source, content_type, length(resp_body), req_headers, req_body, req_truncated, resp_headers, resp_body, resp_truncated, error, req_body_state";
 
 fn map_detail(row: &rusqlite::Row<'_>) -> rusqlite::Result<RequestDetail> {
     let summary = RequestSummary {
@@ -990,6 +996,7 @@ fn map_detail(row: &rusqlite::Row<'_>) -> rusqlite::Result<RequestDetail> {
     let resp_body: Option<Vec<u8>> = row.get(23)?;
     let resp_truncated: i64 = row.get(24)?;
     let error: Option<String> = row.get(25)?;
+    let raw_req_body_state: String = row.get(26)?;
     let req_headers: Vec<(String, String)> =
         serde_json::from_str(&req_headers).unwrap_or_default();
     let resp_headers: Vec<(String, String)> =
@@ -1002,10 +1009,17 @@ fn map_detail(row: &rusqlite::Row<'_>) -> rusqlite::Result<RequestDetail> {
     if let Some(body) = resp_body.as_mut() {
         body.note = body_note(false, &summary.path, &req_headers, &resp_headers, body);
     }
+    let req_body_state = normalize_req_body_state(
+        &raw_req_body_state,
+        req_body.as_ref(),
+        req_truncated != 0,
+    )
+    .to_string();
     Ok(RequestDetail {
         summary,
         req_headers,
         req_body,
+        req_body_state,
         resp_headers,
         resp_body,
         error,
@@ -1053,6 +1067,26 @@ fn body_view(bytes: &[u8], truncated: bool) -> BodyView {
             truncated,
             note: None,
             preview_hex: Some(hex_preview(bytes, 128)),
+        },
+    }
+}
+
+fn normalize_req_body_state(
+    raw: &str,
+    body: Option<&BodyView>,
+    truncated: bool,
+) -> &'static str {
+    match raw {
+        "none" if body.is_none() => "none",
+        "complete" if body.is_some() && !truncated => "complete",
+        "truncated" if body.is_some() => "truncated",
+        "unavailable" if body.is_none() => "unavailable",
+        _ => match (body, truncated) {
+            // Older rows predate the explicit state column; captured bytes can
+            // still prove completeness, but a missing body stays unknown.
+            (Some(_), false) => "complete",
+            (Some(_), true) => "truncated",
+            _ => "unknown",
         },
     }
 }
@@ -1425,6 +1459,7 @@ mod tests {
             req_headers: vec![],
             req_body: None,
             req_truncated: false,
+            req_body_state: "none".into(),
             resp_headers: vec![],
             resp_body: None,
             resp_truncated: false,
@@ -1908,6 +1943,40 @@ mod tests {
             sink.written < full.len() / 4,
             "writer should fail before materializing the whole HAR"
         );
+
+        drop(store);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    #[test]
+    fn detail_reports_request_body_capture_state() {
+        let (store, path) = temp_store("body-state");
+        let mut complete = captured(None, "local_proxy", "unknown", "unknown", "complete.test");
+        complete.method = "POST".into();
+        complete.req_body = Some(b"a'.b".to_vec());
+        complete.req_body_state = "complete".into();
+        let complete = store.insert(&complete).unwrap();
+        let detail = store.detail(complete.id).unwrap().unwrap();
+        assert_eq!(detail.req_body_state, "complete");
+        assert_eq!(detail.req_body.unwrap().text, "a'.b");
+
+        let mut unavailable = captured(None, "local_proxy", "unknown", "unknown", "missing.test");
+        unavailable.method = "POST".into();
+        unavailable.req_truncated = true;
+        unavailable.req_body_state = "unavailable".into();
+        let unavailable = store.insert(&unavailable).unwrap();
+        let detail = store.detail(unavailable.id).unwrap().unwrap();
+        assert_eq!(detail.req_body_state, "unavailable");
+        assert!(detail.req_body.is_none());
+
+        let mut none = captured(None, "local_proxy", "unknown", "unknown", "none.test");
+        none.req_body_state = "none".into();
+        let none = store.insert(&none).unwrap();
+        let detail = store.detail(none.id).unwrap().unwrap();
+        assert_eq!(detail.req_body_state, "none");
+        assert!(detail.req_body.is_none());
 
         drop(store);
         for suffix in ["", "-wal", "-shm"] {

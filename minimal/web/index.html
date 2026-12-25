@@ -59,6 +59,7 @@
   .qr img { width: 200px; height: 200px; display: block; }
   textarea { width: 100%; min-height: 340px; font-family: var(--mono); font-size: 12px; }
   .notice { color: var(--green); font-size: 12px; margin-left: 8px; }
+  .notice.error { color: var(--red); }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -244,13 +245,14 @@ sudo proxybot gateway stop</code></pre>
   </div>
 </div>
 
+<script src="/curl.js"></script>
 <script src="/tls-hints.js"></script>
 <script>
 const state = {
   app: "all", source: "all", paused: false,
   rows: [], rowIds: new Set(), nextCursor: null, total: 0, hasLoadedPage: false, olderLoaded: false,
   generation: 0, abort: null, loadingMore: false, clearPromise: Promise.resolve(),
-  sourceSignature: "", selected: null, setup: null, wsHost: null, stream: null,
+  sourceSignature: "", selected: null, detailSeq: 0, setup: null, wsHost: null, stream: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -532,10 +534,21 @@ function resetFilters() {
 }
 
 async function openDetail(id) {
+  const seq = ++state.detailSeq;
   state.selected = id;
   const response = await fetch("/api/requests/" + id);
-  if (!response.ok) return;
+  if (!response.ok || seq !== state.detailSeq) return;
   const detail = await response.json();
+  if (seq !== state.detailSeq) return;
+  if (!state.setup) await loadSetup();
+  if (seq !== state.detailSeq) return;
+  const copyShells = window.ProxyBotCurl
+    ? window.ProxyBotCurl.copyShellsForPlatform(state.setup && state.setup.platform)
+    : [];
+  const copyControls = copyShells.length
+    ? `<button class="action" type="button" id="copy-curl">Copy as cURL</button>
+       <select id="copy-shell" aria-label="Target shell" title="Target shell">${copyShells.map((shell) => `<option value="${esc(shell)}">${esc(shell)}</option>`).join("")}</select>`
+    : `<span class="muted">Copy as cURL is hidden on this platform until a verified shell format is available.</span>`;
   $("detail-id").textContent = "#" + detail.id;
   $("detail-title").textContent = `${detail.method} ${detail.host}${detail.path}`;
   const body = $("detail-body");
@@ -555,7 +568,8 @@ async function openDetail(id) {
     </div>
     <div class="toolbar" style="margin-top:12px">
       <button class="action" type="button" id="view-source" ${detail.client_ip ? "" : "disabled"}>View source requests</button>
-      <button class="action" type="button" id="copy-curl">Copy as cURL</button>
+      ${copyControls}
+      <span id="copy-curl-note" class="notice" role="status" aria-live="polite"></span>
       <a class="action" id="export-host-har" href="/api/har?host=${encodeURIComponent(detail.host)}" download="proxybot.har" style="text-decoration:none">Export host HAR</a>
     </div>
     <p id="host-har-status" class="muted" style="font-size:12px;margin:8px 0 0"></p>
@@ -580,13 +594,24 @@ async function openDetail(id) {
     setSourceFilter(detail.client_ip);
     $("detail").classList.remove("open");
   });
-  body.querySelector("#copy-curl").addEventListener("click", async () => {
-    const headers = detail.req_headers
-      .filter(([name]) => !["content-length", "host"].includes(name.toLowerCase()))
-      .map(([name, value]) => `-H ${JSON.stringify(name + ": " + value)}`).join(" ");
-    let curl = `curl -X ${detail.method} ${JSON.stringify(url)} ${headers}`;
-    if (detail.req_body && detail.req_body.encoding === "utf8") curl += ` --data ${JSON.stringify(detail.req_body.text)}`;
-    try { await navigator.clipboard.writeText(curl); } catch (_) {}
+  const copyButton = body.querySelector("#copy-curl");
+  if (copyButton) copyButton.addEventListener("click", async () => {
+    const note = body.querySelector("#copy-curl-note");
+    const shell = body.querySelector("#copy-shell").value;
+    const built = window.ProxyBotCurl.buildCurlCommand(detail, shell);
+    if (!built.ok) {
+      note.classList.add("error");
+      note.textContent = built.error;
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(built.command);
+      note.classList.remove("error");
+      note.textContent = `Copied for ${shell}.`;
+    } catch (_) {
+      note.classList.add("error");
+      note.textContent = "Clipboard unavailable; nothing was copied.";
+    }
   });
   $("detail").classList.add("open");
 }
@@ -858,8 +883,8 @@ $("clear").addEventListener("click", async () => {
     }
   });
 });
-$("detail-close").addEventListener("click", () => $("detail").classList.remove("open"));
-$("detail").addEventListener("click", (event) => { if (event.target === $("detail")) $("detail").classList.remove("open"); });
+$("detail-close").addEventListener("click", () => { state.detailSeq++; $("detail").classList.remove("open"); });
+$("detail").addEventListener("click", (event) => { if (event.target === $("detail")) { state.detailSeq++; $("detail").classList.remove("open"); } });
 $("tab-live").addEventListener("click", () => showTab("live"));
 $("tab-setup").addEventListener("click", () => showTab("setup"));
 $("tab-rules").addEventListener("click", () => showTab("rules"));

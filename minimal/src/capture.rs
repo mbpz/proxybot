@@ -4,9 +4,11 @@
 use crate::rules::Rules;
 use crate::store::{Captured, RequestSummary, Store, WsFrameInput, MAX_BODY_BYTES};
 use hudsucker::hyper::body::{Body as HttpBody, Bytes, Frame, SizeHint};
-use hudsucker::hyper::header::{ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HOST};
+use hudsucker::hyper::header::{
+    ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HOST, TRANSFER_ENCODING,
+};
 use hudsucker::hyper::http::uri::Authority;
-use hudsucker::hyper::{Request, Response, Uri};
+use hudsucker::hyper::{Request, Response, Uri, Version};
 use hudsucker::tokio_tungstenite::tungstenite::Message;
 use hudsucker::{
     Body, HttpContext, HttpHandler, RequestOrResponse, WebSocketContext, WebSocketHandler,
@@ -80,6 +82,7 @@ struct Pending {
     req_headers: Vec<(String, String)>,
     req_body: Option<Vec<u8>>,
     req_truncated: bool,
+    req_body_state: String,
     started: Instant,
 }
 
@@ -293,7 +296,8 @@ impl HttpHandler for CaptureHandler {
                 rules.classify(&host)
             };
             let (head, body) = req.into_parts();
-            let (body, mut captured, truncated) = capture_body(body, &head.headers).await;
+            let (body, mut captured, truncated, req_body_state) =
+                capture_body(body, &head.headers, head.version).await;
             let mut headers = headers;
             if let Some(bytes) = captured.as_mut() {
                 if let Some(encoding) = content_encoding(&head.headers) {
@@ -340,6 +344,7 @@ impl HttpHandler for CaptureHandler {
                 req_headers: headers,
                 req_body: captured,
                 req_truncated: truncated,
+                req_body_state: req_body_state.into(),
                 started: Instant::now(),
             });
             RequestOrResponse::Request(req)
@@ -405,6 +410,7 @@ impl HttpHandler for CaptureHandler {
                 req_headers: pending.req_headers,
                 req_body: pending.req_body,
                 req_truncated: pending.req_truncated,
+                req_body_state: pending.req_body_state,
                 resp_headers,
                 resp_body: None,
                 resp_truncated: false,
@@ -715,14 +721,39 @@ fn upstream_authority(uri: &Uri, host_header: &str) -> Option<Authority> {
     format!("{}:{port}", host.host()).parse().ok()
 }
 
-async fn capture_body(body: Body, headers: &hudsucker::hyper::HeaderMap) -> (Body, Option<Vec<u8>>, bool) {
+async fn capture_body(
+    body: Body,
+    headers: &hudsucker::hyper::HeaderMap,
+    version: Version,
+) -> (Body, Option<Vec<u8>>, bool, &'static str) {
     let length = headers
         .get(CONTENT_LENGTH)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse::<usize>().ok());
+    let has_content_length = headers.contains_key(CONTENT_LENGTH);
+    let has_transfer_encoding = headers.contains_key(TRANSFER_ENCODING);
+    // For HTTP/1.x, no Content-Length and no Transfer-Encoding means there is
+    // no message body. HTTP/2 can carry DATA without either header, so treat
+    // its body presence as unknown rather than claiming "no body".
+    let body_may_exist = match length {
+        Some(0) => false,
+        Some(_) => true,
+        None if has_content_length || has_transfer_encoding => true,
+        None => {
+            version != Version::HTTP_11
+                && version != Version::HTTP_10
+                && version != Version::HTTP_09
+        }
+    };
+    if !body_may_exist {
+        return (body, None, false, "none");
+    }
     let should_capture = matches!(length, Some(len) if len > 0 && len <= MAX_BODY_BYTES);
     if !should_capture {
-        return (body, None, false);
+        // The request declares a body (or may carry one over HTTP/2) but this
+        // capture path cannot prove it has all of it. Refuse to let the UI
+        // copy a command that silently drops the body.
+        return (body, None, true, "unavailable");
     }
 
     match body.collect().await {
@@ -734,11 +765,12 @@ async fn capture_body(body: Body, headers: &hudsucker::hyper::HeaderMap) -> (Bod
                 Body::from(Full::new(body_bytes.clone())),
                 Some(body_bytes.to_vec()),
                 truncated,
+                if truncated { "truncated" } else { "complete" },
             )
         }
         Err(error) => {
             tracing::warn!(%error, "failed to buffer exchange body; forwarding empty body");
-            (Body::empty(), None, true)
+            (Body::empty(), None, true, "unavailable")
         }
     }
 }
