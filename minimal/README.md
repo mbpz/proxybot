@@ -160,7 +160,9 @@ proxybot list
 
 Web UI:
 
-- **Live** — request list, app/host/method/status filters, detail, HAR export,
+- **Live** — request list, app/host/method/status filters shared by list and
+  live updates, cursor-based "Load older", detail, full-window HAR export with
+  explicit scope/count/body-truncation metadata including exact-host export,
   identity-source badges.
 - **WebSocket** — frames grouped by host.
 - **TLS** — SNI attempts and interception/passthrough state.
@@ -184,7 +186,9 @@ Gateway requests carry:
 `confidence=inferred` is deliberate: static per-device metadata proves the
 configured route mapping, not a per-connection ingress observation. Unknown
 identity is a valid state and is never guessed from `Host`, `User-Agent` or
-client-supplied headers.
+client-supplied headers. SNI, gateway source and identity metadata are scoped
+to the CONNECT connection that supplied them and are never reused by a later
+connection with the same client address.
 
 ## Certificate pinning
 

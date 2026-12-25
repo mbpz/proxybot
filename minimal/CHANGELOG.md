@@ -1,5 +1,20 @@
 # ProxyBot minimal changelog
 
+## [Unreleased] — 2.1 work
+
+### Fixed
+
+- Connection metadata for SNI, gateway source and device identity is scoped to
+  the proxy connection instead of unbounded process-wide maps. Reused client
+  addresses do not inherit previous metadata, and HTTP/80 identity remains
+  unknown.
+- Live SSE records follow the same filter contract as the request list, and
+  pagination uses a stable `(ts, id)` cursor with client dedupe so continuous
+  capture does not duplicate, skip, or evict loaded older pages.
+- HAR export includes every matching retained record by default instead of the
+  200-row list page, streams bounded batches, supports exact-host export, and
+  reports scope, totals, row limits, and stored body truncation separately.
+
 ## [2.0.0] — 2026-11-02
 
 ### Added
