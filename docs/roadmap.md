@@ -22,8 +22,9 @@ physical-device acceptance remains a support gate. Gateway is macOS Beta.
 
 - Automatic network reconfiguration on Wi-Fi/IP change (currently reports stale
   and requires explicit restart; launchd manages process existence only).
-- Exact TUN ingress-to-request connection correlation (`connection_id` is
-  proxy-side only).
+- Exact TUN ingress-to-request connection correlation and multiple devices
+  behind one source IP/NAT (`connection_id` is proxy-side only; adapter deferred
+  with triggers in ADR-0013).
 - UDP/QUIC/DNS decryption and full DNS policy.
 - More than two device tests; devices behind one source IP/NAT.
 - Certificate-pinned apps.
@@ -40,7 +41,7 @@ physical-device acceptance remains a support gate. Gateway is macOS Beta.
 2. External Mac release-candidate acceptance on the GitHub 2.0.0 assets.
 3. Upgrade validation from 0.1.13.
 4. Expand lifecycle fault injection and release packaging checks.
-5. Decide whether a future ingress adapter is needed for exact connection
-   identity.
+5. Revisit the ingress adapter only if an ADR-0013 trigger is met (shared-NAT
+   attribution, per-connection ingress identity or stable device auth).
 
 See [status](status.md) and [release checklist](release-checklist.md).

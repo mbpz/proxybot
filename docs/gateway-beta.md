@@ -54,7 +54,10 @@ kills an orphan sing-box whose command still references this instance's config.
 - `confidence=inferred`: static per-device routing is association evidence, not
   a per-connection authenticated device identity.
 - `device_id` is NULL until a stable device registry exists.
-- `connection_id` is proxy-side diagnostic only.
+- `connection_id` is proxy-side diagnostic only. Exact TUN ingress connection
+  correlation and multiple devices behind one source IP/NAT are deferred with
+  accepted limits in ADR-0013; static metadata stays `inferred`, and no
+  timing/domain/port similarity is used for association.
 
 ## Recovery and limits
 

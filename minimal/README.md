@@ -85,7 +85,8 @@ What it does not do:
   proxy-side diagnostic only).
 - Automatic network reconfiguration on Wi-Fi/IP change; launchd manages explicit service lifecycle only and does not auto-repair network state (status reports stale and requires explicit restart).
 - Stable physical device identity (`device_id` remains NULL; `confidence` is
-  `inferred` for static metadata).
+  `inferred` for static metadata), exact ingress `connection_id`, and multiple
+  devices behind one source IP/NAT (adapter deferred in ADR-0013).
 
 Full guide: [`docs/gateway-beta.md`](../docs/gateway-beta.md).
 Status: [`docs/status.md`](../docs/status.md).

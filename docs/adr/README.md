@@ -22,6 +22,7 @@ Older ADRs describe the former Tauri app where ADR-0012 supersedes them.
 | [0010](0010-gateway-beta-boundary.md) | Gateway beta boundary and lifecycle | Accepted |
 | [0011](0011-launchd-gateway-boundary.md) | launchd boundary for Gateway | Proposed |
 | [0012](0012-minimal-multiplatform-release.md) | Minimal CLI and Windows x64 release | Accepted |
+| [0013](0013-gateway-ingress-connection-identity.md) | Gateway ingress connection identity and adapter decision | Accepted (adapter deferred) |
 
 ## When to write an ADR
 

@@ -46,8 +46,10 @@ device -> pf route-to -> sing-box TUN -> sniff
   restoration.
 - launchd manages process existence only; it does not auto-start, auto-restart or
   reapply network rules.
-- Device identity uses trusted loopback CONNECT metadata; static source routing
-  is `confidence=inferred`, not cryptographic device authentication.
+- Device identity uses loopback CONNECT metadata; static source routing is
+  `confidence=inferred`, not cryptographic device authentication. Metadata is
+  connection-scoped and inherited by all requests in one CONNECT; exact ingress
+  connection identity and shared-NAT attribution are deferred in ADR-0013.
 - CA fingerprints are used for uninstall-time certificate matching.
 
 ## Decisions

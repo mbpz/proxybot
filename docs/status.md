@@ -69,7 +69,10 @@ Local macOS ARM64 package smoke evidence for 2.0.0 (18/18) is recorded in
   published ZIP and hosted CI do not constitute device acceptance.
 - macOS Intel physical-device install, clean external Mac and 0.1.13 → 2.0.0
   upgrade acceptance for the published 2.0.0 assets.
-- More than two devices; multiple devices behind one source IP/NAT.
+- Multiple devices behind one source IP/NAT; exact TUN ingress
+  `connection_id`. Adapter deferred in ADR-0013 (`connection_id` is proxy-side
+  diagnostic only; static source-IP metadata is `inferred` and must not be
+  associated by time/domain/port similarity).
 - Exact TUN ingress-to-request connection correlation.
 - Full DNS policy/leak verification.
 - Certificate-pinned apps; UDP/QUIC decryption.
@@ -86,6 +89,12 @@ Local macOS ARM64 package smoke evidence for 2.0.0 (18/18) is recorded in
 - HTTP/80 is MITM'd but identity is unknown.
 - UDP/QUIC and DNS are not MITM'd.
 - Gateway requests under static device metadata are `inferred`, not `confirmed`.
+  CONNECT metadata is connection-scoped: all requests inside one CONNECT inherit
+  it, and it is released on connection close (no address-reuse inheritance).
+- Exact ingress `connection_id` and shared-NAT multi-device attribution are
+  deferred (ADR-0013). `connection_id` is proxy-side diagnostic only; HTTP/80
+  remains unknown. Loopback metadata is not authenticated; local processes can
+  spoof it until a future authenticated handoff is implemented.
 - A local process can spoof loopback metadata; stronger process auth is deferred.
 - `confidence` is an association-strength label, not device authentication.
 

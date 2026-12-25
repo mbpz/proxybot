@@ -82,3 +82,4 @@ nav:
       - "0010 — Gateway Beta boundary": adr/0010-gateway-beta-boundary.md
       - "0011 — launchd boundary": adr/0011-launchd-gateway-boundary.md
       - "0012 — Minimal multiplatform release": adr/0012-minimal-multiplatform-release.md
+      - "0013 — Gateway ingress connection identity": adr/0013-gateway-ingress-connection-identity.md

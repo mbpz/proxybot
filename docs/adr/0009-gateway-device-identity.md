@@ -133,3 +133,6 @@ Harder:
   `docs/status/2026-10-26-p4.2-single-device-metadata.md`.
 - sing-box v1.14.4 source: `protocol/http/outbound.go`,
   `sing/protocol/http/client.go`.
+- Ingress adapter evaluation, same-CONNECT inheritance and local-handoff threat
+  model: `docs/adr/0013-gateway-ingress-connection-identity.md` and
+  `docs/status/2026-12-25-min-13-ingress-adapter-evaluation.md`.
