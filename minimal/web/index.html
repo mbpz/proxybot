@@ -234,7 +234,12 @@ sudo proxybot gateway stop</code></pre>
 </div>
 
 <script>
-const state = { app: "all", source: "all", paused: false, rows: [], offset: 0, requestSeq: 0, sourceSignature: "", selected: null, setup: null, wsHost: null };
+const state = {
+  app: "all", source: "all", paused: false,
+  rows: [], rowIds: new Set(), nextCursor: null, total: 0, hasLoadedPage: false, olderLoaded: false,
+  generation: 0, abort: null, loadingMore: false, clearPromise: Promise.resolve(),
+  sourceSignature: "", selected: null, setup: null, wsHost: null, stream: null,
+};
 
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -282,12 +287,69 @@ function renderRow(row) {
   return tr;
 }
 
+const rowNewer = (a, b) => a.ts > b.ts || (a.ts === b.ts && a.id > b.id);
+
+function resetListState() {
+  state.rows = [];
+  state.rowIds = new Set();
+  state.nextCursor = null;
+  state.total = 0;
+  state.hasLoadedPage = false;
+  state.olderLoaded = false;
+  state.loadingMore = false;
+}
+
+function insertRow(row) {
+  if (!row || state.rowIds.has(row.id)) return false;
+  state.rowIds.add(row.id);
+  const last = state.rows[state.rows.length - 1];
+  if (!last || rowNewer(last, row)) {
+    state.rows.push(row);
+  } else if (rowNewer(row, state.rows[0])) {
+    state.rows.unshift(row);
+  } else {
+    const index = state.rows.findIndex((existing) => rowNewer(row, existing));
+    if (index === -1) state.rows.push(row);
+    else state.rows.splice(index, 0, row);
+  }
+  return true;
+}
+
+function mergeRows(rows) {
+  let added = false;
+  for (const row of rows || []) if (insertRow(row)) added = true;
+  return added;
+}
+
+function updateCount() {
+  const loaded = state.rows.length;
+  const total = Math.max(state.total, loaded);
+  if (total > loaded) $("count").textContent = `${loaded} loaded / ${total} total`;
+  else $("count").textContent = `${total} request${total === 1 ? "" : "s"}`;
+  $("empty").classList.toggle("hidden", loaded > 0);
+}
+
+function updateMoreButton() {
+  $("more").classList.toggle("hidden", !state.hasLoadedPage || !state.nextCursor);
+  $("more").disabled = state.loadingMore;
+}
+
 function renderRows() {
   const tbody = $("rows");
   tbody.textContent = "";
   for (const row of state.rows) tbody.appendChild(renderRow(row));
-  $("empty").classList.toggle("hidden", state.rows.length > 0);
-  $("count").textContent = `${state.rows.length} request${state.rows.length === 1 ? "" : "s"}`;
+  updateCount();
+  updateMoreButton();
+  updateHarLink();
+}
+
+function renderLiveInsert(row) {
+  if (state.rows[0] === row) {
+    $("rows").prepend(renderRow(row));
+  } else {
+    renderRows();
+  }
+  updateCount();
   updateHarLink();
 }
 
@@ -296,34 +358,100 @@ function updateHarLink() {
   $("har").href = "/api/har" + (params.toString() ? "?" + params.toString() : "");
 }
 
-async function loadRequests(append = false) {
-  const seq = ++state.requestSeq;
-  const params = currentQuery();
-  params.set("limit", "300");
-  params.set("offset", String(append ? state.offset : 0));
-  const response = await fetch("/api/requests?" + params.toString());
-  if (!response.ok) return;
-  const rows = await response.json();
-  // Ignore a stale response after a fast source/filter switch.
-  if (seq !== state.requestSeq) return;
-  if (append) {
-    state.rows = state.rows.concat(rows);
-    state.offset += rows.length;
-  } else {
-    state.rows = rows;
-    state.offset = rows.length;
-  }
-  renderRows();
-  $("more").classList.toggle("hidden", rows.length < 300);
+function abortInFlight() {
+  if (state.abort) state.abort.abort();
+  state.abort = new AbortController();
+  return state.abort.signal;
 }
 
-$("more").addEventListener("click", () => loadRequests(true));
+async function fetchPage(params, generation) {
+  try {
+    const response = await fetch("/api/requests?" + params.toString(), {
+      signal: state.abort ? state.abort.signal : undefined,
+    });
+    if (!response.ok) return null;
+    const page = await response.json();
+    if (generation !== state.generation) return null;
+    return page;
+  } catch (_) {
+    return null;
+  }
+}
+
+function applyPage(page, { first }) {
+  mergeRows(page.items || []);
+  if (first || !state.hasLoadedPage || !state.olderLoaded) {
+    state.nextCursor = page.next_cursor || null;
+  }
+  state.total = Math.max(state.total, page.total ?? 0, state.rows.length);
+  state.hasLoadedPage = true;
+  renderRows();
+}
+
+async function loadFirstPage(generation) {
+  const params = currentQuery();
+  params.set("limit", "300");
+  const page = await fetchPage(params, generation);
+  if (!page) return;
+  applyPage(page, { first: true });
+}
+
+async function syncLatest(generation) {
+  if (state.paused) return;
+  const params = currentQuery();
+  params.set("limit", "300");
+  const page = await fetchPage(params, generation);
+  if (!page) return;
+  if (state.hasLoadedPage && (page.total ?? 0) === 0 && (page.items || []).length === 0 && state.rows.length > 0) {
+    resetListState();
+    renderRows();
+    return;
+  }
+  applyPage(page, { first: false });
+}
+
+async function loadMore() {
+  if (!state.nextCursor || state.loadingMore) return;
+  const generation = state.generation;
+  const params = currentQuery();
+  params.set("limit", "300");
+  params.set("cursor", state.nextCursor);
+  state.loadingMore = true;
+  updateMoreButton();
+  try {
+    const page = await fetchPage(params, generation);
+    if (!page) return;
+    state.olderLoaded = true;
+    mergeRows(page.items || []);
+    state.nextCursor = page.next_cursor || null;
+    state.total = Math.max(state.total, page.total ?? 0, state.rows.length);
+    renderRows();
+  } finally {
+    if (generation === state.generation) {
+      state.loadingMore = false;
+      updateMoreButton();
+    }
+  }
+}
+
+function reloadForFilter() {
+  const generation = ++state.generation;
+  abortInFlight();
+  resetListState();
+  renderRows();
+  updateHarLink();
+  connectStream(generation);
+  const gate = state.clearPromise || Promise.resolve();
+  gate.then(() => {
+    if (generation === state.generation) loadFirstPage(generation);
+  });
+}
 
 function setSourceFilter(source) {
   state.source = source;
   const select = $("source");
   if ([...select.options].some((option) => option.value === source)) select.value = source;
-  loadRequests(false);
+  reloadForFilter();
 }
 
 async function loadSources() {
@@ -349,6 +477,7 @@ async function loadSources() {
   if (select.value !== state.source) {
     state.source = "all";
     select.value = "all";
+    reloadForFilter();
   }
 }
 
@@ -359,9 +488,8 @@ function resetFilters() {
   $("source").value = "all";
   state.app = "all";
   state.source = "all";
-  state.offset = 0;
   document.querySelectorAll("#apps .chip").forEach((chip) => chip.classList.toggle("active", chip.dataset.app === "all"));
-  loadRequests();
+  reloadForFilter();
 }
 
 async function openDetail(id) {
@@ -551,10 +679,16 @@ function showTab(name) {
   if (name === "tls") loadTlsHosts();
 }
 
-let source = null;
-function connectStream() {
-  source = new EventSource("/api/stream");
-  source.addEventListener("request", (event) => {
+function connectStream(generation) {
+  if (state.stream) {
+    state.stream.close();
+    state.stream = null;
+  }
+  const filterKey = currentQuery().toString();
+  const es = new EventSource("/api/stream" + (filterKey ? "?" + filterKey : ""));
+  state.stream = es;
+  es.addEventListener("request", (event) => {
+    if (generation !== state.generation) return;
     try {
       const envelope = JSON.parse(event.data);
       if (envelope.type === "ws") {
@@ -562,42 +696,59 @@ function connectStream() {
         return;
       }
       if (state.paused) return;
-      state.rows.unshift(envelope.request);
-      if (state.rows.length > 300) state.rows.pop();
-      renderRows();
+      const row = envelope.request;
+      if (!row || state.rowIds.has(row.id)) return;
+      if (insertRow(row)) {
+        state.total = Math.max(state.total + 1, state.rows.length);
+        renderLiveInsert(row);
+      }
     } catch (_) {}
   });
-  source.onerror = () => {
+  es.onerror = () => {
+    if (generation !== state.generation || state.stream !== es) return;
     $("live-badge").textContent = "● reconnecting";
     $("live-badge").classList.remove("live");
-    setTimeout(() => { source.close(); connectStream(); }, 1500);
+    es.close();
+    if (state.stream === es) state.stream = null;
+    setTimeout(() => { if (generation === state.generation) connectStream(generation); }, 1500);
   };
-  source.onopen = () => {
+  es.onopen = () => {
+    if (generation !== state.generation) return;
     $("live-badge").textContent = "● live";
     $("live-badge").classList.add("live");
+    syncLatest(generation);
   };
 }
 
-$("q").addEventListener("input", () => { loadRequests(); });
-$("method").addEventListener("change", () => loadRequests());
-$("status").addEventListener("change", () => loadRequests());
+$("q").addEventListener("input", reloadForFilter);
+$("method").addEventListener("change", reloadForFilter);
+$("status").addEventListener("change", reloadForFilter);
 $("source").addEventListener("change", (event) => setSourceFilter(event.target.value));
 for (const chip of document.querySelectorAll("#apps .chip")) {
   chip.addEventListener("click", () => {
     state.app = chip.dataset.app;
     for (const other of document.querySelectorAll("#apps .chip")) other.classList.toggle("active", other === chip);
-    loadRequests();
+    reloadForFilter();
   });
 }
+$("more").addEventListener("click", loadMore);
 $("pause").addEventListener("click", () => {
   state.paused = !state.paused;
   $("pause").textContent = state.paused ? "Resume" : "Pause";
+  if (!state.paused) syncLatest(state.generation);
 });
 $("clear").addEventListener("click", async () => {
   if (!confirm("Clear all captured requests?")) return;
-  await fetch("/api/clear", { method: "POST" });
-  state.rows = [];
+  const generation = ++state.generation;
+  abortInFlight();
+  resetListState();
   renderRows();
+  updateHarLink();
+  connectStream(generation);
+  const clearTask = fetch("/api/clear", { method: "POST" }).catch(() => {});
+  state.clearPromise = clearTask.then(() => {
+    if (generation === state.generation) syncLatest(generation);
+  });
 });
 $("detail-close").addEventListener("click", () => $("detail").classList.remove("open"));
 $("detail").addEventListener("click", (event) => { if (event.target === $("detail")) $("detail").classList.remove("open"); });
@@ -610,11 +761,10 @@ $("tls-refresh").addEventListener("click", () => loadTlsHosts());
 $("ws-refresh").addEventListener("click", () => { loadWsHosts(); });
 $("rules-save").addEventListener("click", saveRules);
 
-loadRequests();
+reloadForFilter();
 loadSources();
 setInterval(() => { if (!state.paused) loadSources(); }, 5000);
 loadSetup();
-connectStream();
 setInterval(() => {
   if (!document.hidden && !$("view-tls").classList.contains("hidden")) loadTlsHosts();
 }, 5000);

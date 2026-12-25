@@ -1,7 +1,10 @@
 //! Local web UI and JSON API.
 
 use crate::rules::Rules;
-use crate::store::{HarExport, ListFilter, RequestSummary, Store, TlsHost, WsFrameRecord, WsHost};
+use crate::store::{
+    HarExport, ListFilter, PageCursor, RequestPage, RequestSummary, Store, TlsHost, WsFrameRecord,
+    WsHost,
+};
 use axum::extract::{Path, Query, State};
 use axum::http::{header, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -121,13 +124,34 @@ async fn setup(State(state): State<WebState>) -> Json<SetupInfo> {
     Json((*state.setup).clone())
 }
 
+#[derive(Deserialize)]
+struct ListQuery {
+    #[serde(flatten)]
+    filter: ListFilter,
+    limit: Option<usize>,
+    cursor: Option<String>,
+}
+
 async fn list(
     State(state): State<WebState>,
-    Query(filter): Query<ListFilter>,
-) -> Result<Json<Vec<RequestSummary>>, (StatusCode, String)> {
+    Query(query): Query<ListQuery>,
+) -> Result<Json<RequestPage>, (StatusCode, String)> {
+    let cursor = match query
+        .cursor
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(raw) => Some(
+            PageCursor::parse(raw)
+                .ok_or_else(|| (StatusCode::BAD_REQUEST, "invalid cursor".to_string()))?,
+        ),
+        None => None,
+    };
+    let limit = query.limit.unwrap_or(200);
     state
         .store
-        .list(&filter)
+        .list_page(&query.filter, limit, cursor)
         .map(Json)
         .map_err(internal_error)
 }
@@ -148,12 +172,36 @@ async fn detail(
     }
 }
 
+#[derive(Deserialize)]
+struct StreamEnvelope {
+    #[serde(rename = "type")]
+    kind: String,
+    #[serde(default)]
+    request: Option<RequestSummary>,
+}
+
+/// Apply the same filter contract as `/api/requests` to a live SSE envelope.
+/// WebSocket notifications are not request rows and always pass through.
+fn filter_stream_event(filter: &ListFilter, raw: &str) -> Option<String> {
+    match serde_json::from_str::<StreamEnvelope>(raw) {
+        Ok(envelope) if envelope.kind == "request" => envelope
+            .request
+            .as_ref()
+            .filter(|request| filter.matches(request))
+            .map(|_| raw.to_string()),
+        Ok(_) => Some(raw.to_string()),
+        Err(_) => None,
+    }
+}
+
 async fn stream(
     State(state): State<WebState>,
+    Query(filter): Query<ListFilter>,
 ) -> Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>> {
     let receiver = state.events.subscribe();
-    let stream = BroadcastStream::new(receiver).filter_map(|item| {
+    let stream = BroadcastStream::new(receiver).filter_map(move |item| {
         item.ok()
+            .and_then(|message| filter_stream_event(&filter, &message))
             .map(|message| Ok(Event::default().event("request").data(message)))
     });
     Sse::new(stream).keep_alive(KeepAlive::default())
@@ -258,4 +306,87 @@ async fn qr(State(state): State<WebState>, Query(query): Query<QrQuery>) -> Resu
 fn internal_error(error: anyhow::Error) -> (StatusCode, String) {
     tracing::error!(%error, "web API error");
     (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn summary(host: &str, app: Option<&str>) -> RequestSummary {
+        RequestSummary {
+            id: 7,
+            ts: 1_000,
+            client_ip: Some("192.168.3.190".into()),
+            source_type: "gateway".into(),
+            peer_ip: Some("127.0.0.1".into()),
+            device_id: None,
+            connection_id: Some("conn-1".into()),
+            identity_source: "tun_source_ip".into(),
+            confidence: "inferred".into(),
+            scheme: "https".into(),
+            method: "GET".into(),
+            host: host.into(),
+            path: "/api/users".into(),
+            status: Some(200),
+            duration_ms: Some(12),
+            app: app.map(str::to_string),
+            app_source: app.map(|_| "rule".to_string()),
+            content_type: Some("application/json".into()),
+            resp_size: Some(42),
+        }
+    }
+
+    fn event(row: &RequestSummary) -> String {
+        serde_json::json!({
+            "type": "request",
+            "request": row,
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn live_stream_uses_the_same_filter_contract_as_list() {
+        let row = summary("example.com", Some("WeChat"));
+        let raw = event(&row);
+
+        let matching = [
+            ListFilter { q: Some("users".into()), ..Default::default() },
+            ListFilter { app: Some("WeChat".into()), ..Default::default() },
+            ListFilter { method: Some("get".into()), ..Default::default() },
+            ListFilter { status: Some("2".into()), ..Default::default() },
+            ListFilter { client_ip: Some("192.168.3.190".into()), ..Default::default() },
+            ListFilter { source_type: Some("gateway".into()), ..Default::default() },
+            ListFilter { host: Some("example.com".into()), ..Default::default() },
+        ];
+        for filter in matching {
+            assert_eq!(
+                filter_stream_event(&filter, &raw),
+                Some(raw.clone()),
+                "expected match for {filter:?}"
+            );
+        }
+
+        let non_matching = [
+            ListFilter { q: Some("other.example".into()), ..Default::default() },
+            ListFilter { app: Some("Douyin".into()), ..Default::default() },
+            ListFilter { method: Some("POST".into()), ..Default::default() },
+            ListFilter { status: Some("4".into()), ..Default::default() },
+            ListFilter { client_ip: Some("192.168.3.191".into()), ..Default::default() },
+            ListFilter { source_type: Some("local_proxy".into()), ..Default::default() },
+            ListFilter { host: Some("sub.example.com".into()), ..Default::default() },
+            ListFilter { unknown: Some(true), ..Default::default() },
+        ];
+        for filter in non_matching {
+            assert_eq!(
+                filter_stream_event(&filter, &raw),
+                None,
+                "expected rejection for {filter:?}"
+            );
+        }
+
+        let ws = r#"{"type":"ws","host":"example.com"}"#;
+        let strict = ListFilter { app: Some("Douyin".into()), ..Default::default() };
+        assert_eq!(filter_stream_event(&strict, ws), Some(ws.to_string()));
+    }
 }

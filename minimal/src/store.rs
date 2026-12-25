@@ -51,7 +51,7 @@ pub struct BodyView {
     pub preview_hex: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RequestSummary {
     pub id: i64,
     pub ts: i64,
@@ -201,18 +201,222 @@ pub struct HarTimings {
     pub receive: i64,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct ListFilter {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub q: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub client_ip: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub source_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub unknown: Option<bool>,
-    pub limit: Option<usize>,
-    pub offset: Option<usize>,
+    /// Exact host match (used by "Export host HAR"); distinct from full-text `q`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
 }
+
+impl ListFilter {
+    fn q_value(&self) -> Option<&str> {
+        self.q.as_deref().map(str::trim).filter(|value| !value.is_empty())
+    }
+
+    fn app_value(&self) -> Option<&str> {
+        self.app
+            .as_deref()
+            .filter(|value| !value.is_empty() && *value != "all")
+    }
+
+    fn method_value(&self) -> Option<String> {
+        self.method
+            .as_deref()
+            .filter(|value| !value.is_empty() && *value != "all")
+            .map(str::to_ascii_uppercase)
+    }
+
+    fn status_class(&self) -> Option<i64> {
+        self.status
+            .as_deref()
+            .filter(|value| !value.is_empty() && *value != "all")
+            .and_then(|value| value.parse::<i64>().ok())
+    }
+
+    fn client_ip_value(&self) -> Option<&str> {
+        self.client_ip
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    }
+
+    fn source_type_value(&self) -> Option<&str> {
+        self.source_type
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    }
+
+    fn host_value(&self) -> Option<&str> {
+        self.host
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    }
+
+    fn unknown_only(&self) -> bool {
+        self.unknown == Some(true)
+    }
+
+    #[allow(dead_code)]
+    pub fn is_empty(&self) -> bool {
+        self.q_value().is_none()
+            && self.app_value().is_none()
+            && self.method_value().is_none()
+            && self.status_class().is_none()
+            && self.client_ip_value().is_none()
+            && self.source_type_value().is_none()
+            && !self.unknown_only()
+            && self.host_value().is_none()
+    }
+
+    /// Shared filter semantics used for live SSE events. Must stay equivalent
+    /// to the SQL WHERE clause built by `where_clause`.
+    pub fn matches(&self, row: &RequestSummary) -> bool {
+        if let Some(q) = self.q_value() {
+            let needle = q.to_ascii_lowercase();
+            let matches = [Some(row.host.as_str()), Some(row.path.as_str()), row.app.as_deref()]
+                .into_iter()
+                .flatten()
+                .any(|value| value.to_ascii_lowercase().contains(&needle));
+            if !matches {
+                return false;
+            }
+        }
+        if let Some(app) = self.app_value() {
+            if row.app.as_deref() != Some(app) {
+                return false;
+            }
+        }
+        if let Some(method) = self.method_value() {
+            if row.method != method {
+                return false;
+            }
+        }
+        if let Some(class) = self.status_class() {
+            if row.status.map(|status| i64::from(status) / 100) != Some(class) {
+                return false;
+            }
+        }
+        if let Some(client_ip) = self.client_ip_value() {
+            if row.client_ip.as_deref() != Some(client_ip) {
+                return false;
+            }
+        }
+        if let Some(source_type) = self.source_type_value() {
+            if row.source_type != source_type {
+                return false;
+            }
+        }
+        if let Some(host) = self.host_value() {
+            if row.host != host {
+                return false;
+            }
+        }
+        !(self.unknown_only()
+            && !(row.source_type == "gateway"
+                && row.client_ip.is_none()
+                && row.identity_source == "unknown"
+                && row.confidence == "unknown"))
+    }
+
+    fn where_clause(&self) -> (String, Vec<Value>) {
+        let mut where_clauses = vec!["1 = 1".to_string()];
+        let mut params: Vec<Value> = Vec::new();
+
+        if let Some(q) = self.q_value() {
+            where_clauses.push(
+                "(host LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\' OR app LIKE ? ESCAPE '\\')"
+                    .into(),
+            );
+            let pattern = format!("%{}%", escape_like(q));
+            params.push(Value::Text(pattern.clone()));
+            params.push(Value::Text(pattern.clone()));
+            params.push(Value::Text(pattern));
+        }
+        if let Some(app) = self.app_value() {
+            where_clauses.push("app = ?".into());
+            params.push(Value::Text(app.to_string()));
+        }
+        if let Some(method) = self.method_value() {
+            where_clauses.push("method = ?".into());
+            params.push(Value::Text(method));
+        }
+        if let Some(class) = self.status_class() {
+            where_clauses.push("status IS NOT NULL AND status / 100 = ?".into());
+            params.push(Value::Integer(class));
+        }
+        if let Some(client_ip) = self.client_ip_value() {
+            where_clauses.push("client_ip = ?".into());
+            params.push(Value::Text(client_ip.to_string()));
+        }
+        if let Some(source_type) = self.source_type_value() {
+            where_clauses.push("source_type = ?".into());
+            params.push(Value::Text(source_type.to_string()));
+        }
+        if let Some(host) = self.host_value() {
+            where_clauses.push("host = ?".into());
+            params.push(Value::Text(host.to_string()));
+        }
+        if self.unknown_only() {
+            where_clauses.push(
+                "source_type = 'gateway' AND client_ip IS NULL AND identity_source = 'unknown' AND confidence = 'unknown'"
+                    .into(),
+            );
+        }
+        (where_clauses.join(" AND "), params)
+    }
+}
+
+fn escape_like(value: &str) -> String {
+    value
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PageCursor {
+    pub ts: i64,
+    pub id: i64,
+}
+
+impl PageCursor {
+    pub fn encode(&self) -> String {
+        format!("{}:{}", self.ts, self.id)
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        let (ts, id) = raw.trim().split_once(':')?;
+        Some(Self {
+            ts: ts.parse().ok()?,
+            id: id.parse().ok()?,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RequestPage {
+    pub items: Vec<RequestSummary>,
+    pub next_cursor: Option<String>,
+    pub total: i64,
+}
+
+const SUMMARY_COLUMNS: &str = "id, ts, client_ip, source_type, peer_ip, device_id, connection_id, identity_source, confidence, scheme, method, host, path, status, duration_ms, app, app_source, content_type, length(resp_body)";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SourceSummary {
@@ -427,16 +631,60 @@ impl Store {
         Ok(SourceGroups { sources, unknown_count })
     }
 
+    #[allow(dead_code)]
     pub fn list(&self, filter: &ListFilter) -> Result<Vec<RequestSummary>> {
-        let (sql, params) = self.list_query(filter, true);
+        Ok(self.list_page(filter, 200, None)?.items)
+    }
+
+    pub fn list_page(
+        &self,
+        filter: &ListFilter,
+        limit: usize,
+        cursor: Option<PageCursor>,
+    ) -> Result<RequestPage> {
+        let limit = limit.clamp(1, 1000) as i64;
         let conn = self.conn.lock().expect("store mutex poisoned");
-        let mut stmt = conn.prepare(&sql)?;
-        let rows = stmt.query_map(params_from_iter(params.iter()), map_summary)?;
-        let mut result = Vec::new();
-        for row in rows {
-            result.push(row?);
+        let (where_sql, params) = filter.where_clause();
+        let total: i64 = conn.query_row(
+            &format!("SELECT COUNT(*) FROM requests WHERE {where_sql}"),
+            params_from_iter(params.iter()),
+            |row| row.get(0),
+        )?;
+
+        let mut page_where = where_sql;
+        let mut page_params = params;
+        if let Some(cursor) = cursor {
+            page_where.push_str(" AND (ts < ? OR (ts = ? AND id < ?))");
+            page_params.push(Value::Integer(cursor.ts));
+            page_params.push(Value::Integer(cursor.ts));
+            page_params.push(Value::Integer(cursor.id));
         }
-        Ok(result)
+        page_params.push(Value::Integer(limit + 1));
+        let sql = format!(
+            "SELECT {SUMMARY_COLUMNS} FROM requests WHERE {page_where} ORDER BY ts DESC, id DESC LIMIT ?"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(params_from_iter(page_params.iter()), map_summary)?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row?);
+        }
+        let has_more = items.len() as i64 > limit;
+        if has_more {
+            items.truncate(limit as usize);
+        }
+        let next_cursor = if has_more {
+            items
+                .last()
+                .map(|row| PageCursor { ts: row.ts, id: row.id }.encode())
+        } else {
+            None
+        };
+        Ok(RequestPage {
+            items,
+            next_cursor,
+            total,
+        })
     }
 
     pub fn detail(&self, id: i64) -> Result<Option<RequestDetail>> {
@@ -514,14 +762,21 @@ impl Store {
     }
 
     pub fn har(&self, filter: &ListFilter) -> Result<HarExport> {
-        let (sql, params) = self.list_query(filter, true);
-        let conn = self.conn.lock().expect("store mutex poisoned");
-        let mut stmt = conn.prepare(&sql)?;
-        let ids = stmt
-            .query_map(params_from_iter(params.iter()), |row| row.get::<_, i64>(0))?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        drop(stmt);
-        drop(conn);
+        let (where_sql, mut params) = filter.where_clause();
+        params.push(Value::Integer(200));
+        let sql = format!(
+            "SELECT id FROM requests WHERE {where_sql} ORDER BY ts DESC, id DESC LIMIT ?"
+        );
+        let ids = {
+            let conn = self.conn.lock().expect("store mutex poisoned");
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map(params_from_iter(params.iter()), |row| row.get::<_, i64>(0))?;
+            let mut ids = Vec::new();
+            for row in rows {
+                ids.push(row?);
+            }
+            ids
+        };
 
         let mut entries = Vec::new();
         for id in ids {
@@ -539,81 +794,6 @@ impl Store {
                 entries,
             },
         })
-    }
-
-    fn list_query(&self, filter: &ListFilter, include_id: bool) -> (String, Vec<Value>) {
-        let mut where_clauses = vec!["1 = 1".to_string()];
-        let mut params: Vec<Value> = Vec::new();
-
-        if let Some(q) = filter.q.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
-            where_clauses.push("(host LIKE ? OR path LIKE ? OR app LIKE ?)".into());
-            let pattern = format!("%{q}%");
-            params.push(Value::Text(pattern.clone()));
-            params.push(Value::Text(pattern.clone()));
-            params.push(Value::Text(pattern));
-        }
-        if let Some(app) = filter.app.as_deref().filter(|a| !a.is_empty() && *a != "all") {
-            where_clauses.push("app = ?".into());
-            params.push(Value::Text(app.to_string()));
-        }
-        if let Some(method) = filter
-            .method
-            .as_deref()
-            .filter(|m| !m.is_empty() && *m != "all")
-        {
-            where_clauses.push("method = ?".into());
-            params.push(Value::Text(method.to_ascii_uppercase()));
-        }
-        if let Some(status) = filter
-            .status
-            .as_deref()
-            .filter(|s| !s.is_empty() && *s != "all")
-        {
-            if let Ok(class) = status.parse::<i64>() {
-                where_clauses.push("status IS NOT NULL AND status / 100 = ?".into());
-                params.push(Value::Integer(class));
-            }
-        }
-        if let Some(client_ip) = filter
-            .client_ip
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            where_clauses.push("client_ip = ?".into());
-            params.push(Value::Text(client_ip.to_string()));
-        }
-        if let Some(source_type) = filter
-            .source_type
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-        {
-            where_clauses.push("source_type = ?".into());
-            params.push(Value::Text(source_type.to_string()));
-        }
-        if filter.unknown == Some(true) {
-            where_clauses.push(
-                "source_type = 'gateway' AND client_ip IS NULL AND identity_source = 'unknown' AND confidence = 'unknown'"
-                    .into(),
-            );
-        }
-
-        let limit = filter.limit.unwrap_or(200).clamp(1, 1000) as i64;
-        let offset = filter.offset.unwrap_or(0) as i64;
-        params.push(Value::Integer(limit));
-        params.push(Value::Integer(offset));
-
-        let columns = if include_id {
-            "id, ts, client_ip, source_type, peer_ip, device_id, connection_id, identity_source, confidence, scheme, method, host, path, status, duration_ms, app, app_source, content_type, length(resp_body)"
-        } else {
-            "*"
-        };
-        let sql = format!(
-            "SELECT {columns} FROM requests WHERE {} ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?",
-            where_clauses.join(" AND ")
-        );
-        (sql, params)
     }
 }
 
@@ -1032,6 +1212,32 @@ mod tests {
         (Store::open(&path).unwrap(), path)
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn captured_at(
+        ts_ms: i64,
+        client: Option<&str>,
+        source: &str,
+        identity: &str,
+        confidence: &str,
+        method: &str,
+        host: &str,
+        path: &str,
+        status: Option<u16>,
+        app: Option<&str>,
+    ) -> Captured {
+        let mut value = captured(client, source, identity, confidence, host);
+        value.ts_ms = ts_ms;
+        value.method = method.into();
+        value.path = path.into();
+        value.status = status;
+        value.app = app.map(str::to_string);
+        value
+    }
+
+    fn ids_summary(rows: &[RequestSummary]) -> Vec<i64> {
+        rows.iter().map(|row| row.id).collect()
+    }
+
     #[test]
     fn filters_by_source_and_unknown_identity() {
         let (store, path) = temp_store("filters");
@@ -1057,6 +1263,140 @@ mod tests {
         assert!(groups.sources.iter().any(|s| s.client_ip.as_deref() == Some("192.168.3.190")));
         assert!(groups.sources.iter().any(|s| s.client_ip.as_deref() == Some("192.168.3.191")));
         assert!(groups.sources.iter().any(|s| s.client_ip.as_deref() == Some("192.168.3.188")));
+
+        drop(store);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    #[test]
+    fn sql_and_live_filter_semantics_agree() {
+        let (store, path) = temp_store("filter-contract");
+        let fixtures = [
+            captured_at(100, Some("192.168.3.190"), "gateway", "tun_source_ip", "inferred", "GET", "example.com", "/api/users", Some(200), Some("WeChat")),
+            captured_at(200, Some("192.168.3.191"), "gateway", "tun_source_ip", "inferred", "POST", "sub.example.com", "/other", Some(404), Some("Douyin")),
+            captured_at(300, None, "gateway", "unknown", "unknown", "GET", "Example.com", "/api/secret", Some(500), None),
+            captured_at(400, Some("192.168.3.188"), "local_proxy", "unknown", "unknown", "DELETE", "100%_literal.test", "/x", Some(302), None),
+        ];
+        let mut summaries = Vec::new();
+        for fixture in &fixtures {
+            summaries.push(store.insert(fixture).unwrap());
+        }
+
+        let filters = [
+            ListFilter { q: Some("example".into()), ..Default::default() },
+            ListFilter { q: Some("EXAMPLE".into()), ..Default::default() },
+            ListFilter { q: Some("api".into()), ..Default::default() },
+            ListFilter { q: Some("wechat".into()), ..Default::default() },
+            ListFilter { q: Some("%".into()), ..Default::default() },
+            ListFilter { q: Some("_".into()), ..Default::default() },
+            ListFilter { app: Some("Douyin".into()), ..Default::default() },
+            ListFilter { method: Some("post".into()), ..Default::default() },
+            ListFilter { status: Some("4".into()), ..Default::default() },
+            ListFilter { status: Some("5".into()), ..Default::default() },
+            ListFilter { client_ip: Some("192.168.3.190".into()), ..Default::default() },
+            ListFilter { source_type: Some("local_proxy".into()), ..Default::default() },
+            ListFilter { unknown: Some(true), ..Default::default() },
+            ListFilter { host: Some("example.com".into()), ..Default::default() },
+            ListFilter { host: Some("Example.com".into()), ..Default::default() },
+            ListFilter { q: Some("example".into()), method: Some("GET".into()), ..Default::default() },
+        ];
+
+        for filter in filters {
+            let page = store.list_page(&filter, 100, None).unwrap();
+            let mut expected: Vec<&RequestSummary> =
+                summaries.iter().filter(|row| filter.matches(row)).collect();
+            expected.sort_by_key(|a| std::cmp::Reverse((a.ts, a.id)));
+            let expected_ids: Vec<i64> = expected.iter().map(|row| row.id).collect();
+            assert_eq!(ids_summary(&page.items), expected_ids, "filter mismatch for {filter:?}");
+            assert_eq!(page.total, expected_ids.len() as i64, "total mismatch for {filter:?}");
+        }
+
+        drop(store);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
+
+    #[test]
+    fn cursor_pagination_is_stable_under_live_inserts() {
+        let (store, path) = temp_store("cursor");
+        for index in 0..25_i64 {
+            let ts = 1_000 + index / 3;
+            store
+                .insert(&captured_at(
+                    ts,
+                    Some("192.168.3.190"),
+                    "gateway",
+                    "tun_source_ip",
+                    "inferred",
+                    "GET",
+                    "example.com",
+                    &format!("/old-{index}"),
+                    Some(200),
+                    None,
+                ))
+                .unwrap();
+        }
+
+        let filter = ListFilter {
+            host: Some("example.com".into()),
+            ..Default::default()
+        };
+        let first = store.list_page(&filter, 10, None).unwrap();
+        assert_eq!(first.items.len(), 10);
+        assert_eq!(first.total, 25);
+        let first_cursor = PageCursor::parse(first.next_cursor.as_deref().unwrap()).unwrap();
+        let first_ids = ids_summary(&first.items);
+
+        // Capture new live records after the first page was loaded. They are
+        // newer than the cursor and must not shift or duplicate the older page.
+        for index in 0..5_i64 {
+            store
+                .insert(&captured_at(
+                    5_000 + index,
+                    Some("192.168.3.190"),
+                    "gateway",
+                    "tun_source_ip",
+                    "inferred",
+                    "GET",
+                    "example.com",
+                    &format!("/live-{index}"),
+                    Some(200),
+                    None,
+                ))
+                .unwrap();
+        }
+
+        let mut loaded = first.items;
+        let mut cursor = Some(first_cursor);
+        let mut all_ids = first_ids;
+        while let Some(next) = cursor {
+            let page = store.list_page(&filter, 10, Some(next)).unwrap();
+            assert_eq!(page.total, 30);
+            let ids = ids_summary(&page.items);
+            for id in &ids {
+                assert!(!all_ids.contains(id), "duplicate id {id} across pages");
+            }
+            all_ids.extend(ids);
+            loaded.extend(page.items);
+            cursor = page.next_cursor.as_deref().map(|raw| PageCursor::parse(raw).unwrap());
+        }
+        assert_eq!(loaded.len(), 25);
+        assert!(loaded.iter().all(|row| row.path.starts_with("/old-")));
+        assert_eq!(loaded.iter().filter(|row| row.path.starts_with("/live-")).count(), 0);
+        let mut unique = all_ids.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), 25);
+
+        store.clear().unwrap();
+        let after_clear = store.list_page(&filter, 10, cursor).unwrap();
+        assert!(after_clear.items.is_empty());
+        assert_eq!(after_clear.total, 0);
+        assert!(after_clear.next_cursor.is_none());
+        assert!(PageCursor::parse("not-a-cursor").is_none());
 
         drop(store);
         for suffix in ["", "-wal", "-shm"] {
