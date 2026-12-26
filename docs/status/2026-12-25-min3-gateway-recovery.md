@@ -98,6 +98,58 @@ curl -sS -m 8 -o /dev/null -w '%{http_code}\n' https://example.com
 # injected to fail, confirm non-zero with retained recovery_failed, then retry.
 ```
 
+### Dispatch-only hosted root validation workflow (not yet run)
+
+A separate read-only workflow `.github/workflows/gateway-root-validation.yml`
+(and orchestrator `.github/scripts/gateway-root-validation.sh`) is prepared for
+an ephemeral GitHub-hosted macOS runner with passwordless `sudo`. It is
+`workflow_dispatch` only, checks out the exact dispatched `github.sha`, has
+`contents: read`, never publishes/tags/releases, and uploads logs as an
+artifact even on failure. It performs explicit capability probes first
+(launchd system domain, `pfctl` query + harmless anchor load, root
+`proxybot tun-probe`, sing-box version, default route, ProxyBot API and
+`utun6` absence). If a probe fails the workflow fails with
+`CAPABILITY_RESULT: FAIL`; it does not report a pass or leave a job hanging.
+
+When capability probes pass it runs, with bounded perl-alarm timeouts and an
+EXIT trap that stops/uninstalls the gateway, flushes ProxyBot pf anchors and
+restores initial forwarding. Destructive cleanup is guarded by
+`CLEANUP_OWNED`: it is enabled (and a `cleanup-owned` artifact marker written)
+only after all capability/preconditions succeed, so a failed precondition on a
+non-disposable host never stops a pre-existing service or deletes its plist/
+anchors/forwarding. The workflow cleanup step honors the same marker; it only
+always stops the local ProxyBot server it started. The sequence:
+
+- `minimal/gateway-launchd-test.sh` (the non-interactive launchd lifecycle,
+  bad install, no autostart, start/stop, child kill/no auto-restart, forwarding,
+  utun6 and Mac internet checks);
+- direct `PROXYBOT_RECOVERY_FAIL=1` start → non-zero stop → preserved
+  `recovery_failed`/injected error/status retry hint → successful retry →
+  idempotent repeated stop, plus running TUN/pf-anchor/forwarding checks;
+- launchd service crash-after-uninstall: kill -9 supervisor, run
+  `uninstall-service` with injected recovery failure (expect non-zero,
+  retained diagnostics, but plist/bootout still attempted), then retry without
+  injection and verify clean anchors/utun6/forwarding/Mac HTTPS.
+
+The interactive sleep/Wi-Fi/different-network/phone portions of
+`gateway-lifecycle-test.sh` and `gateway-service-lifecycle-test.sh` are **not**
+run by this ephemeral workflow; they remain manual isolated-host checks.
+Local non-root dry-run (`bash .github/scripts/gateway-root-validation.sh
+--dry-run`) and non-root refusal were verified, but the workflow has **not
+been dispatched/pushed yet**, so it is not evidence of root acceptance and all
+MIN-3 root items remain unchecked.
+
+Acceptance mapping for the dispatch-only workflow:
+
+| MIN-3 requirement | Workflow evidence when it runs successfully |
+| --- | --- |
+| launchd install/start/stop/crash/no-auto-restart/uninstall, bad install, repeated start, single supervisor | `minimal/gateway-launchd-test.sh` output (`PASS`/`FAIL` counters in artifact) |
+| real TUN/pf anchor/forwarding + Mac network restored | capability `tun-probe`/pf-anchor-load probes; running checks (`utun6`, forwarding=1, `com.apple.proxybot-tun` non-empty); post-stop checks in `check_clean_network` (anchors empty, utun6 gone, forwarding=0, HTTPS 200) |
+| `PROXYBOT_RECOVERY_FAIL=1` visible/retryable failure | B. first stop non-zero, state `recovery_failed` with injected error, status retry hint, supervisor/sing-box gone, retry stop=0 and state `stopped` |
+| repeated stop | B. repeated stop after convergence returns 0 |
+| crash-after-uninstall, retained `recovery_failed`, retry | C. kill -9 supervisor while service running, injected `uninstall-service` non-zero with plist/job cleanup attempted, retained state/error, retry uninstall=0 and clean network |
+| sleep/wake, Wi-Fi switch/CIDR change, phone browsing | **Not covered by ephemeral workflow**; still requires `gateway-lifecycle-test.sh` / `gateway-service-lifecycle-test.sh` on an isolated interactive root host |
+
 Also required before release: physical-device/phone, Windows, and Intel
 acceptance are separate workstreams and are not claimed by this document.
 

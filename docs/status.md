@@ -145,7 +145,11 @@ stop/uninstall failure behavior).
   `net.inet.ip.forwarding=0`, Mac/phone network recovery, launchd
   install/start/crash/uninstall and recovery-failure/retry/crash-uninstall
   injection. Commands are recorded in
-  `docs/status/2026-12-25-min3-gateway-recovery.md`.
+  `docs/status/2026-12-25-min3-gateway-recovery.md`. A dispatch-only read-only
+  workflow `.github/workflows/gateway-root-validation.yml` is prepared for an
+  ephemeral hosted macOS runner, but it has not been dispatched/run and does
+  not yet supply evidence; the interactive sleep/Wi-Fi/phone phases still
+  require a manual isolated root host.
 - 2.1.1 physical-device acceptance: macOS ARM64 clean/upgrade, macOS Intel,
   Windows x64 (proxy, CA page/trust, trusted-CA HTTPS, firewall/private-network
   prompt and uninstall), and physical phone HTTP/HTTPS. Hosted CI is not device

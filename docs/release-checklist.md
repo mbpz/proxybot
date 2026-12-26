@@ -123,6 +123,12 @@ unchecked.
 Local MIN-3/2.1.1 fake-system tests passed, but real system validation was not
 executed in this non-root environment. Required commands are listed in
 `docs/status/2026-12-25-min3-gateway-recovery.md`.
+A dispatch-only read-only workflow `.github/workflows/gateway-root-validation.yml`
+is prepared for an ephemeral hosted macOS runner (capability probes + bounded
+launchd/recovery/crash-after-uninstall validation + artifact logs). It has not
+been dispatched yet; its results must be recorded before any root item is
+checked. The interactive sleep/Wi-Fi/phone scripts still require manual
+isolated-host execution.
 
 - [ ] launchd: service lifecycle (install/start/stop/crash/no-restart/uninstall)
   and service-mode sleep/wake/Wi-Fi/manual-stop regression for 2.1.1.
