@@ -43,6 +43,16 @@ proxybot gateway status
 sudo proxybot gateway stop
 ```
 
+The local Web UI (`proxybot start`, then open the printed URL) has a
+**Gateway** tab showing current transport (WireGuard / SingBox Beta), health,
+listening endpoint, peer handshake/RX/TX/errors, typed traffic policy, real
+counters/freshness, and a timestamped health timeline. The same tab includes
+the Device registry with WireGuard-confirmed vs TUN-inferred/unknown identity
+labels and rename/revoke/delete management. The UI is read-only for gateway
+processes and never generates or displays one-time WireGuard private keys;
+peer add/QR/start/status/stop remain CLI guidance in Setup. No physical-device
+validation is claimed by the UI.
+
 `stop` signals the supervisor and restores pf/forwarding. Repeated stop is
 idempotent. If the supervisor was killed, stop recovers stale state and only
 kills an orphan sing-box whose command still references this instance's config.

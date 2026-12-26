@@ -111,6 +111,16 @@ pub enum PeerIdentity {
     TransportConfirmed,
 }
 
+impl PeerIdentity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::InferredSourceIp => "inferred",
+            Self::TransportConfirmed => "confirmed",
+        }
+    }
+}
+
 /// Transport-neutral peer metadata consumed by UI/storage. `transport_peer_id`
 /// is an opaque transport-confirmed identifier; for native WireGuard it
 /// carries the client public key. TUN source-IP peers leave it unset.
@@ -635,6 +645,20 @@ pub enum GatewayHealth {
 }
 
 impl GatewayHealth {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Stopped => "stopped",
+            Self::Starting => "starting",
+            Self::Running => "running",
+            Self::Stopping => "stopping",
+            Self::Exited => "exited",
+            Self::RecoveryFailed => "recovery_failed",
+            Self::Stale => "stale",
+            Self::Unsupported => "unsupported",
+            Self::Unknown => "unknown",
+        }
+    }
+
     pub fn from_persisted_state(value: &str) -> Self {
         match value {
             "stopped" => Self::Stopped,
@@ -644,6 +668,7 @@ impl GatewayHealth {
             "exited" => Self::Exited,
             "recovery_failed" => Self::RecoveryFailed,
             "stale" => Self::Stale,
+            "unsupported" => Self::Unsupported,
             _ => Self::Unknown,
         }
     }

@@ -6,6 +6,7 @@
 mod ca;
 mod capture;
 mod device_registry;
+mod gateway_ui;
 mod gateway_handoff;
 #[cfg(target_os = "macos")]
 mod gateway;

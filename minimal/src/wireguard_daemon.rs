@@ -53,6 +53,8 @@ pub struct DaemonState {
     #[serde(default)]
     pub pid_started: String,
     pub instance_id: String,
+    #[serde(default)]
+    pub started_at_ms: i64,
     pub transport: String,
     pub listen_addr: Option<SocketAddr>,
     pub health: String,
@@ -384,6 +386,7 @@ fn daemon_state_from_runtime(
         pid_command: pid_command.to_string(),
         pid_started: pid_started.to_string(),
         instance_id: status.instance_id.clone(),
+        started_at_ms: status.started_at_ms,
         transport: "wireguard".into(),
         listen_addr: status.listen_addr,
         health: health_label(status.health).into(),
@@ -598,6 +601,15 @@ pub fn is_running() -> bool {
         .unwrap_or(false)
 }
 
+/// Read the sanitized daemon state for the local web UI and report whether
+/// the recorded process still matches canonical command + start time.
+pub(crate) fn web_state(data_dir: &Path) -> Option<(DaemonState, bool)> {
+    let dir = data_dir.join("wireguard-daemon");
+    let record = read_daemon_state_at(&dir)?;
+    let alive = daemon_owned(&record);
+    Some((record, alive))
+}
+
 fn status_lines(record: &DaemonState, alive: bool) -> Vec<String> {
     let mut lines = vec![
         format!(
@@ -691,6 +703,7 @@ mod tests {
             pid_command: command.into(),
             pid_started: started.into(),
             instance_id: "test".into(),
+            started_at_ms: 0,
             transport: "wireguard".into(),
             listen_addr: None,
             health: "running".into(),

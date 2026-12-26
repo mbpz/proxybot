@@ -61,6 +61,73 @@
   .notice { color: var(--green); font-size: 12px; margin-left: 8px; }
   .notice.error { color: var(--red); }
   .hidden { display: none !important; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .section-head h2 { margin: 0; }
+  .gateway-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  .gateway-block { margin-top: 16px; }
+  .gateway-block h3, .device-panel h3 { font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .5px; margin: 0 0 6px; }
+  .policy-grid, .counter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .policy-item, .counter-item { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+  .policy-item { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .policy-item span { font-family: var(--mono); font-size: 12px; }
+  .policy-captured { border-color: #238636; }
+  .policy-relay, .policy-direct { border-color: #1f6feb; }
+  .policy-blocked { border-color: #9e6a03; }
+  .policy-unknown, .policy-unsupported { border-color: var(--border); color: var(--muted); }
+  .counter-item .counter-value { display: block; font-family: var(--mono); font-size: 15px; color: var(--text); }
+  .counter-item .counter-value.unknown { color: var(--muted); }
+  .counter-item .counter-label { color: var(--muted); font-size: 11px; }
+  .peer-list, .device-list { display: grid; gap: 10px; }
+  .peer-card, .device-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+  .peer-head, .device-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .peer-head strong, .device-head strong { overflow-wrap: anywhere; }
+  .badge.health-running { color: var(--green); border-color: #238636; }
+  .badge.health-warn { color: var(--yellow); border-color: #9e6a03; }
+  .badge.health-bad { color: var(--red); border-color: #da3633; }
+  .badge.health-muted { color: var(--muted); }
+  .badge.identity-confirmed { color: var(--purple); border-color: #8957e5; }
+  .badge.identity-inferred { color: var(--accent); border-color: #1f6feb; }
+  .badge.identity-unknown { color: var(--yellow); border-color: #9e6a03; }
+  .badge.identity-local { color: var(--muted); }
+  .badge.revoked { color: var(--red); border-color: #da3633; }
+  .badge.active-device { color: var(--green); border-color: #238636; }
+  .meta-grid { display: grid; grid-template-columns: 140px 1fr; gap: 3px 10px; font-family: var(--mono); font-size: 12px; }
+  .meta-grid div { overflow-wrap: anywhere; }
+  .meta-grid .meta-label { color: var(--muted); }
+  .device-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .device-form { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .device-form label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+  .device-form input, .device-form textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: inherit; }
+  .device-form textarea { min-height: 64px; }
+  .notice-line { font-size: 12px; color: var(--muted); margin: 8px 0; min-height: 1.2em; overflow-wrap: anywhere; }
+  .notice-line.error { color: var(--red); }
+  .timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .timeline li { background: var(--surface); border-left: 2px solid var(--border); padding: 6px 10px; min-width: 0; }
+  .timeline .timeline-time { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: 6px; }
+  .timeline .timeline-detail { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .steps { margin: 8px 0 8px 20px; line-height: 1.7; }
+  .steps li { margin-bottom: 6px; overflow-wrap: anywhere; }
+  .compat { margin-top: 10px; }
+  @media (max-width: 760px) {
+    header { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+    header h1 { flex: 1 1 auto; }
+    nav { margin-left: 0; width: 100%; flex-wrap: wrap; }
+    nav button { flex: 1 1 auto; padding: 8px 10px; }
+    main { padding: 10px 10px 24px; }
+    .panel { padding: 12px; }
+    .row { gap: 10px; }
+    .qr { margin: 0 auto; }
+    .kv, .meta-grid { grid-template-columns: 1fr; }
+    .kv > div:nth-child(odd), .meta-grid .meta-label { color: var(--muted); }
+    .kv > div:nth-child(even), .meta-grid .meta-value { margin-bottom: 6px; }
+    .detail-panel { width: 100vw; max-width: 100vw; }
+    .table-wrap { overflow-x: auto; }
+    .table-wrap table { min-width: 680px; }
+    input[type="search"] { min-width: 0; width: 100%; flex: 1 1 100%; }
+    .toolbar > select { flex: 1 1 auto; max-width: 100%; }
+  }
 </style>
 </head>
 <body>
@@ -69,11 +136,12 @@
   <span id="live-badge" class="badge live">● live</span>
   <span id="count" class="badge">0 requests</span>
   <nav>
-    <button id="tab-live" class="active" type="button">Live</button>
-    <button id="tab-setup" type="button">Setup</button>
-    <button id="tab-ws" type="button">WebSocket</button>
-    <button id="tab-tls" type="button">TLS</button>
-    <button id="tab-rules" type="button">Rules</button>
+    <button id="tab-live" class="active" type="button" aria-pressed="true">Live</button>
+    <button id="tab-gateway" type="button" aria-pressed="false">Gateway</button>
+    <button id="tab-setup" type="button" aria-pressed="false">Setup</button>
+    <button id="tab-ws" type="button" aria-pressed="false">WebSocket</button>
+    <button id="tab-tls" type="button" aria-pressed="false">TLS</button>
+    <button id="tab-rules" type="button" aria-pressed="false">Rules</button>
   </nav>
 </header>
 
@@ -127,6 +195,30 @@
     </div>
   </section>
 
+  <section id="view-gateway" class="hidden">
+    <div class="panel" id="gateway-panel" aria-labelledby="gateway-panel-title">
+      <div class="section-head">
+        <h2 id="gateway-panel-title">Gateway</h2>
+        <div class="toolbar" style="margin:0">
+          <button id="gateway-refresh" class="action" type="button">Refresh</button>
+          <button id="gateway-open-setup" class="action" type="button">Gateway setup</button>
+        </div>
+      </div>
+      <p class="muted">Read-only transport status from local daemon/supervisor state. Counters marked unknown are unavailable, never fabricated. DNS and QUIC are not decrypted or inspected; no physical-device validation is claimed.</p>
+      <div id="gateway-summary" class="gateway-summary" role="status" aria-live="polite">Loading Gateway status…</div>
+      <div id="gateway-content"></div>
+    </div>
+    <div class="panel" id="devices-panel" aria-labelledby="devices-panel-title" style="margin-top:14px">
+      <div class="section-head">
+        <h2 id="devices-panel-title">Device registry</h2>
+        <button id="devices-refresh" class="action" type="button">Refresh</button>
+      </div>
+      <p class="muted">WireGuard devices are transport-confirmed by public key. TUN observations are inferred from source IP and scoped to a gateway instance/generation. Unknown handshakes are not registered as devices and remain <code>identity unknown</code> in requests.</p>
+      <div id="devices-notice" class="notice-line" role="status" aria-live="polite"></div>
+      <div id="devices-list" class="device-list"></div>
+    </div>
+  </section>
+
   <section id="view-setup" class="hidden">
     <div class="panel">
       <h2>Connect a device</h2>
@@ -135,27 +227,31 @@
           <p><strong>Mode 1 — HTTP proxy (supported, no admin)</strong><br />
             Set the device Wi-Fi HTTP proxy to <code id="proxy-addr">…</code>, then open
             <code id="ca-page">…</code> on the device and install the CA.</p>
-          <details id="gateway-setup">
-            <summary><strong>Mode 2 — Gateway (beta)</strong></summary>
-            <p class="muted">TUN-based gateway path under active validation. Keep the phone on
-              automatic IP when the gateway is not running; a failed gateway can leave the device
-              without internet.</p>
-            <ul class="muted" style="margin:8px 0 8px 18px;line-height:1.7">
-              <li>TUN ingress: verified</li>
-              <li>Lifecycle: supervisor, exit diagnostics, recovery verified</li>
-              <li>HTTPS decryption: verified for tested domains</li>
-              <li>HTTP/80: verified on phone</li>
-              <li>UDP / QUIC: <span id="quic-policy">direct</span>, not MITM</li>
-              <li>Device identity: two-device source-IP routing verified; unknown sources stay unassigned</li>
-            </ul>
-            <p>Generate the gateway config, then run it as root:</p>
-            <pre style="margin:8px 0;padding:10px;background:#111;border-radius:6px;overflow:auto"><code>proxybot start
+          <details id="gateway-setup" open>
+            <summary><strong>Mode 2 — Gateway (Rust WireGuard first; macOS Beta)</strong></summary>
+            <p class="muted">Opt-in Rust WireGuard data plane for macOS. This path does not require root, TUN/pf, or sing-box. Local automated tests are not a claim of physical phone/browser validation.</p>
+            <ol class="steps">
+              <li><strong>Start ProxyBot capture:</strong> <code>proxybot start</code> as the normal desktop user.</li>
+              <li><strong>Add a peer (one-time QR/config):</strong> <code>proxybot gateway peer add "Phone" --qr terminal</code>.
+                The device private key, config, and QR are printed once to the terminal only; they are not persisted by ProxyBot or shown in this web UI.
+                Manage peers with <code>proxybot gateway peer list</code>, <code>proxybot gateway peer rename &lt;ID&gt; "New name"</code>, and <code>proxybot gateway peer revoke &lt;ID&gt;</code>.
+                Peer state file: <code id="wg-peer-state">…</code>.</li>
+              <li><strong>Start, inspect, and stop WireGuard:</strong>
+                <code>proxybot gateway start --transport wireguard</code>, then <code>proxybot gateway status</code>, and <code>proxybot gateway stop</code>.
+                Daemon state file: <code id="wg-daemon-state">…</code>. The Gateway tab shows transport, health, endpoint, peers, policy, counters, and freshness.</li>
+              <li><strong>Configure the device:</strong> import the generated WireGuard config/QR. Device DNS defaults to <code>10.7.0.1</code> (relayed to the configured upstream); AllowedIPs are IPv4-first <code>0.0.0.0/0</code>.
+                Effective policy: only UDP/53 to the WireGuard server is DNS-relayed; other UDP including QUIC/UDP/443 and IPv6 are blocked and counted. No direct UDP NAT, QUIC decryption, DNS decryption, or DNS inspection is claimed.</li>
+            </ol>
+            <details class="compat">
+              <summary><strong>SingBox Beta compatibility mode</strong></summary>
+              <p class="muted">Compatibility backend that requires root, macOS TUN/pf, and a separately installed sing-box (GPL-3.0, not bundled). Local automated lifecycle tests are not physical-device validation.</p>
+              <pre style="margin:8px 0;padding:10px;background:#111;border-radius:6px;overflow:auto"><code>proxybot start
 sudo proxybot gateway start [--block-quic] [--devices FILE]
 proxybot gateway status
 sudo proxybot gateway stop</code></pre>
-            <p>Then set the device Wi-Fi <strong>gateway</strong> to <code id="gateway-addr">…</code> (DNS can stay on the router).
-              TCP/80/443 enters ProxyBot; UDP stays direct unless <code>--block-quic</code> is used.
-              Gateway requires a separately installed sing-box (GPL-3.0, not bundled).</p>
+              <p>Set the device Wi-Fi <strong>gateway</strong> to <code id="gateway-addr">…</code>. SingBox effective policy is shown in the Gateway tab: DNS/UDP are direct/uninspected by default, QUIC is direct or blocked with <code>--block-quic</code> (never reported direct when blocking), and per-class counters are unknown. SingBox quic policy: <span id="quic-policy">direct</span>.</p>
+            </details>
+            <p class="muted">On non-macOS hosts the Gateway panel reports unsupported; explicit HTTP proxy mode remains available.</p>
           </details>
           <p class="muted">HTTP proxy mode needs the CA trusted on the device before HTTPS can be decrypted:
             iOS Settings → General → About → Certificate Trust Settings; Android install as a user CA.
@@ -247,14 +343,17 @@ sudo proxybot gateway stop</code></pre>
 
 <script src="/curl.js"></script>
 <script src="/tls-hints.js"></script>
+<script src="/gateway-ui.js"></script>
 <script>
 const state = {
   app: "all", source: "all", paused: false,
   rows: [], rowIds: new Set(), nextCursor: null, total: 0, hasLoadedPage: false, olderLoaded: false,
   generation: 0, abort: null, loadingMore: false, clearPromise: Promise.resolve(),
   sourceSignature: "", selected: null, detailSeq: 0, setup: null, wsHost: null, stream: null,
-  deviceNames: new Map(),
+  deviceNames: new Map(), devices: [], unknownCount: 0, gatewayStatus: null, gatewaySeq: 0,
+  deviceNotice: null,
 };
+const GWUI = window.ProxyBotGatewayUI;
 
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -280,15 +379,16 @@ function currentQuery() {
 }
 
 function identityLabel(row) {
+  if (GWUI && GWUI.identityLabel) return GWUI.identityLabel(row);
   if (row.source_type !== "gateway") return "local proxy";
   if (row.confidence === "unknown") return "identity unknown";
-  if (row.confidence === "confirmed") return "confirmed";
-  return "inferred";
+  if (row.confidence === "confirmed") return "WireGuard confirmed";
+  return "TUN inferred";
 }
 
 function identityDetail(row) {
   if (row.source_type !== "gateway") return "explicit proxy peer IP";
-  return `identity_source=${row.identity_source}; confidence=${row.confidence}; peer_ip=${row.peer_ip || "unknown"}`;
+  return `${identityLabel(row)}; identity_source=${row.identity_source}; confidence=${row.confidence}; peer_ip=${row.peer_ip || "unknown"}`;
 }
 
 function renderRow(row) {
@@ -505,6 +605,8 @@ async function loadSources() {
   const response = await fetch("/api/devices");
   if (!response.ok) return;
   const data = await response.json();
+  state.unknownCount = data.unknown_count || 0;
+  if (!$("view-gateway").classList.contains("hidden") && !deviceFormOpen()) renderDeviceRegistry();
   const select = $("source");
   const counts = new Map();
   for (const item of data.sources || []) {
@@ -529,10 +631,244 @@ async function loadSources() {
 }
 
 async function loadDeviceRegistry() {
-  const response = await fetch("/api/registry/devices");
-  if (!response.ok) return;
-  const devices = await response.json();
-  state.deviceNames = new Map((devices || []).map((device) => [device.device_id, device.display_name]));
+  try {
+    const response = await fetch("/api/registry/devices");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const devices = await response.json();
+    state.devices = Array.isArray(devices) ? devices : [];
+    state.deviceNames = new Map(state.devices.map((device) => [device.device_id, device.display_name]));
+    if (!$("view-gateway").classList.contains("hidden")) renderDeviceRegistry();
+  } catch (error) {
+    if (!$("view-gateway").classList.contains("hidden")) setDeviceNotice("Device registry unavailable: " + (error.message || error), true);
+  }
+}
+
+function setDeviceNotice(message, isError) {
+  const notice = $("devices-notice");
+  if (!notice) return;
+  notice.textContent = message || "";
+  notice.classList.toggle("error", !!isError);
+}
+
+function deviceFormOpen() {
+  return Boolean(document.querySelector("#devices-list .device-form:not(.hidden)"));
+}
+
+function renderGatewayStatus() {
+  const status = state.gatewayStatus;
+  const summary = $("gateway-summary");
+  const content = $("gateway-content");
+  if (!summary || !content) return;
+  if (!status) {
+    summary.textContent = "Gateway status unavailable.";
+    content.textContent = "";
+    return;
+  }
+  const now = Date.now();
+  if (!status.supported) {
+    summary.innerHTML = `<span class="badge">Gateway unsupported</span><span class="muted">${esc(status.error || "Gateway is supported on macOS only.")}</span>`;
+    content.innerHTML = `<div class="gateway-block"><p class="muted">Explicit HTTP proxy mode remains available in Setup. Native Gateway status and management are macOS-only.</p></div>`;
+    return;
+  }
+  if (!status.available) {
+    summary.innerHTML = `<span class="badge">no active Gateway state</span><span class="muted">Start Rust WireGuard or SingBox Beta compatibility mode from Setup, then refresh.</span>`;
+    content.innerHTML = `<div class="gateway-block"><p class="muted">No WireGuard daemon or sing-box supervisor state was found. No peers, counters, or policy are invented when no runtime state exists.</p></div>`;
+    return;
+  }
+  const transport = GWUI ? GWUI.transportLabel(status.transport) : String(status.transport || "none");
+  const healthClass = GWUI ? GWUI.healthClass(status.health) : "";
+  const traffic = status.traffic || {};
+  const trafficFresh = GWUI ? GWUI.freshnessText(traffic, now) : String(traffic.counters_status || "unknown");
+  const updated = status.state_updated_at_ms;
+  summary.innerHTML = [
+    `<span class="badge">${esc(transport)}</span>`,
+    `<span class="badge ${esc(healthClass)}">health: ${esc(status.health)}</span>`,
+    `<span class="badge">source: ${esc(status.source)}</span>`,
+    `<span class="muted">state updated ${esc(GWUI ? GWUI.formatAge(updated, now) : "unknown")}</span>`,
+    `<span class="muted">traffic ${esc(trafficFresh)}</span>`,
+  ].join("");
+  const sections = [];
+  const lifecycle = status.lifecycle;
+  sections.push(`<div class="gateway-block"><h3>Listening endpoint</h3><div class="mono">${esc(status.listen_endpoint || "not reported")}</div>${lifecycle ? `<div class="muted" style="font-size:12px;margin-top:4px">instance ${esc(lifecycle.instance_id)} · supervisor pid ${lifecycle.supervisor_pid}${lifecycle.child_pid ? " · child pid " + lifecycle.child_pid : ""} · started ${esc(GWUI.formatTimestamp(lifecycle.started_at_ms))} (${esc(GWUI.formatAge(lifecycle.started_at_ms, now))})</div>` : ""}</div>`);
+  const policyRows = GWUI.policyRows(traffic.policy);
+  sections.push(`<div class="gateway-block"><h3>Effective traffic policy</h3><div class="policy-grid">${policyRows.map((row) => `<div class="policy-item ${esc(GWUI.policyClass(row.handling))}"><strong>${esc(row.label)}</strong><span>${esc(row.text)}</span></div>`).join("")}</div><p class="muted" style="font-size:12px">requested block_quic=${esc(String(Boolean(status.requested_policy && status.requested_policy.block_quic)))}. DNS and QUIC are uninspected; no decryption or direct-UDP claims.</p></div>`);
+  const counterRows = GWUI.counterRows(traffic.counters);
+  sections.push(`<div class="gateway-block"><h3>Counters and freshness</h3><p class="muted" style="font-size:12px">${esc(trafficFresh)} · state updated ${esc(GWUI.formatTimestamp(updated))} (${esc(GWUI.formatAge(updated, now))})</p><div class="counter-grid">${counterRows.map((row) => `<div class="counter-item"><span class="counter-value ${row.unknown ? "unknown" : ""}">${esc(row.value)}</span><span class="counter-label">${esc(row.label)}</span></div>`).join("")}</div></div>`);
+  const peers = status.peers || [];
+  let peerHtml;
+  if (!peers.length) {
+    peerHtml = `<p class="muted">${status.transport === "wireguard" ? "No runtime peers reported." : "SingBox does not expose live per-peer handshake/RX/TX counters; TUN observations appear in the device registry below."}</p>`;
+  } else {
+    peerHtml = `<div class="peer-list">${peers.map((peer) => {
+      const registry = state.devices.find((device) => device.public_key && device.public_key === peer.transport_peer_id);
+      const name = registry ? registry.display_name : (peer.display_name || "unregistered peer");
+      const identity = GWUI.identityLabel(peer);
+      const identityCls = GWUI.identityClass(peer);
+      const endpoint = peer.tunnel_addr || peer.source_ip || "unknown address";
+      const handshake = peer.last_handshake_at_ms == null ? "no handshake" : `${GWUI.formatTimestamp(peer.last_handshake_at_ms)} (${GWUI.formatAge(peer.last_handshake_at_ms, now)})`;
+      const statusText = GWUI.peerStatusText(peer);
+      const error = peer.last_error ? `<div class="muted" style="color:var(--red);font-size:12px">error: ${esc(peer.last_error)}</div>` : "";
+      return `<div class="peer-card">
+        <div class="peer-head"><strong>${esc(name)}</strong><span class="badge ${esc(identityCls)}">${esc(identity)}</span><span class="badge ${peer.online ? "live" : ""}">${esc(statusText)}</span></div>
+        <div class="meta-grid">
+          <div class="meta-label">Endpoint</div><div class="meta-value">${esc(endpoint)}</div>
+          <div class="meta-label">Peer key</div><div class="meta-value">${esc(peer.transport_peer_id || "—")}</div>
+          <div class="meta-label">Last handshake</div><div class="meta-value">${esc(handshake)}</div>
+          <div class="meta-label">RX / TX</div><div class="meta-value">${esc(GWUI.formatBytes(peer.rx_bytes))} / ${esc(GWUI.formatBytes(peer.tx_bytes))}</div>
+        </div>${error}</div>`;
+    }).join("")}</div>`;
+  }
+  const onlineWindow = Math.round((status.peer_online_window_ms || 180000) / 1000);
+  sections.push(`<div class="gateway-block"><h3>Peers <span class="muted" style="text-transform:none;font-weight:400">(online = running daemon and handshake within ${onlineWindow}s; freshness heuristic)</span></h3>${peerHtml}</div>`);
+  const timeline = status.timeline || [];
+  const timelineHtml = timeline.length ? `<ol class="timeline">${timeline.map((entry) => `<li><strong>${esc(GWUI.timelineLabel(entry.kind))}</strong><span class="timeline-time">${esc(GWUI.formatTimestamp(entry.at_ms))} · ${esc(GWUI.formatAge(entry.at_ms, now))}</span><div class="timeline-detail">${esc(entry.detail)}</div></li>`).join("")}</ol>` : `<p class="muted">No health timestamps reported.</p>`;
+  const recovery = status.recovery || { status: "unknown", errors: [] };
+  const errorHtml = status.error ? `<div class="notice-line error">error: ${esc(status.error)}</div>` : "";
+  const recoveryHtml = (recovery.errors && recovery.errors.length) ? `<div class="notice-line error">recovery ${esc(recovery.status)}: ${esc(recovery.errors.join("; "))}</div>` : `<span class="muted" style="font-size:12px">recovery ${esc(recovery.status)}</span>`;
+  sections.push(`<div class="gateway-block"><h3>Health timeline</h3>${errorHtml}${recoveryHtml}${timelineHtml}</div>`);
+  content.innerHTML = sections.join("");
+}
+
+async function loadGatewayStatus() {
+  const seq = ++state.gatewaySeq;
+  try {
+    const response = await fetch("/api/gateway/status");
+    if (!response.ok) throw new Error(await response.text());
+    const status = await response.json();
+    if (seq !== state.gatewaySeq) return;
+    state.gatewayStatus = status;
+    renderGatewayStatus();
+  } catch (error) {
+    if (seq !== state.gatewaySeq) return;
+    $("gateway-summary").textContent = "Gateway status unavailable: " + (error.message || error);
+  }
+}
+
+function renderDeviceRegistry() {
+  const list = $("devices-list");
+  const notice = $("devices-notice");
+  if (!list) return;
+  const devices = state.devices || [];
+  const now = Date.now();
+  if (state.deviceNotice) {
+    setDeviceNotice(state.deviceNotice.message, state.deviceNotice.isError);
+  } else {
+    const confirmed = devices.filter((device) => GWUI.identityLabel(device) === "WireGuard confirmed").length;
+    const inferred = devices.filter((device) => GWUI.identityLabel(device) === "TUN inferred").length;
+    const revoked = devices.filter((device) => device.status === "revoked").length;
+    setDeviceNotice(`WireGuard confirmed: ${confirmed} · TUN inferred: ${inferred} · revoked: ${revoked} · unknown handshakes (not registered): ${state.unknownCount || 0}`, false);
+  }
+  list.textContent = "";
+  if (!devices.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "No registry devices yet. WireGuard peers appear after a verified handshake; TUN observations appear after an authenticated inferred handoff. Unknown handshakes are not registered.";
+    list.appendChild(empty);
+    return;
+  }
+  for (const device of devices) {
+    const card = document.createElement("article");
+    card.className = "device-card";
+    card.dataset.deviceId = device.device_id;
+    const identity = GWUI.identityLabel(device);
+    const identityCls = GWUI.identityClass(device);
+    const statusBadge = device.status === "revoked"
+      ? '<span class="badge revoked">revoked</span>'
+      : '<span class="badge active-device">active</span>';
+    card.innerHTML = `
+      <div class="device-head">
+        <strong>${esc(device.display_name || device.device_id)}</strong>
+        <span class="badge ${esc(identityCls)}">${esc(identity)}</span>
+        ${statusBadge}
+        <span class="badge">${esc(GWUI.transportLabel(device.transport))}</span>
+      </div>
+      <div class="meta-grid">
+        <div class="meta-label">Device ID</div><div class="meta-value">${esc(device.device_id)}</div>
+        <div class="meta-label">Identity evidence</div><div class="meta-value">${esc(device.identity_source || "unknown")} · ${esc(device.confidence || "unknown")}</div>
+        <div class="meta-label">${device.public_key ? "Public key" : "Source IP"}</div><div class="meta-value">${esc(device.public_key || device.source_ip || "—")}</div>
+        <div class="meta-label">Tunnel address</div><div class="meta-value">${esc(device.tunnel_addr || "—")}</div>
+        <div class="meta-label">Network / generation</div><div class="meta-value">${esc(device.network || "—")} · gen ${device.generation == null ? "—" : esc(device.generation)}</div>
+        <div class="meta-label">Instance</div><div class="meta-value">${esc(device.instance_id || "—")}</div>
+        <div class="meta-label">First seen</div><div class="meta-value">${esc(GWUI.formatTimestamp(device.first_seen_at_ms))}</div>
+        <div class="meta-label">Last seen</div><div class="meta-value">${esc(GWUI.formatTimestamp(device.last_seen_at_ms))} (${esc(GWUI.formatAge(device.last_seen_at_ms, now))})</div>
+        <div class="meta-label">Last session</div><div class="meta-value">${device.last_session_at_ms == null ? "—" : esc(GWUI.formatTimestamp(device.last_session_at_ms))}</div>
+        <div class="meta-label">Sessions</div><div class="meta-value">${esc(device.session_count)}</div>
+        <div class="meta-label">Revoked</div><div class="meta-value">${device.revoked_at_ms == null ? "—" : esc(GWUI.formatTimestamp(device.revoked_at_ms))}</div>
+        <div class="meta-label">Notes</div><div class="meta-value">${esc(device.notes || "—")}</div>
+      </div>
+      <div class="device-actions">
+        <button class="action" type="button" data-action="rename">Rename / notes</button>
+        ${device.status === "active" ? '<button class="action" type="button" data-action="revoke">Revoke</button>' : ""}
+        <button class="action" type="button" data-action="delete">Delete</button>
+      </div>
+      <div class="device-form hidden">
+        <label>Display name<input class="device-name-input" type="text" maxlength="64" value="${esc(device.display_name || "")}" /></label>
+        <label>Notes<textarea class="device-notes-input" maxlength="1024">${esc(device.notes || "")}</textarea></label>
+        <div class="device-actions" style="margin-top:0">
+          <button class="action" type="button" data-action="save-rename">Save</button>
+          <button class="action" type="button" data-action="cancel-rename">Cancel</button>
+          <span class="notice device-action-status" role="status" aria-live="polite"></span>
+        </div>
+      </div>`;
+    const form = card.querySelector(".device-form");
+    const actionStatus = card.querySelector(".device-action-status");
+    card.querySelector('[data-action="rename"]').addEventListener("click", () => form.classList.toggle("hidden"));
+    card.querySelector('[data-action="cancel-rename"]').addEventListener("click", () => {
+      form.classList.add("hidden");
+      form.querySelector(".device-name-input").value = device.display_name || "";
+      form.querySelector(".device-notes-input").value = device.notes || "";
+      actionStatus.textContent = "";
+    });
+    card.querySelector('[data-action="save-rename"]').addEventListener("click", async () => {
+      const displayName = form.querySelector(".device-name-input").value.trim();
+      const notes = form.querySelector(".device-notes-input").value;
+      if (!displayName) {
+        actionStatus.textContent = "Display name is required.";
+        return;
+      }
+      actionStatus.textContent = "Saving…";
+      try {
+        const response = await fetch(`/api/registry/devices/${encodeURIComponent(device.device_id)}/rename`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ display_name: displayName, notes }),
+        });
+        if (!response.ok) throw new Error(await response.text());
+        state.deviceNotice = { message: `Renamed ${device.device_id} to ${displayName}.`, isError: false };
+        await loadDeviceRegistry();
+        await loadSources();
+      } catch (error) {
+        actionStatus.textContent = "Rename failed: " + (error.message || error);
+      }
+    });
+    const revokeButton = card.querySelector('[data-action="revoke"]');
+    if (revokeButton) revokeButton.addEventListener("click", async () => {
+      if (!confirm(`Revoke device ${device.display_name || device.device_id}? Historical attribution is preserved, but new handshakes are demoted to unknown.`)) return;
+      try {
+        const response = await fetch(`/api/registry/devices/${encodeURIComponent(device.device_id)}/revoke`, { method: "POST" });
+        if (!response.ok) throw new Error(await response.text());
+        state.deviceNotice = { message: `Revoked ${device.device_id}.`, isError: false };
+        await loadDeviceRegistry();
+        await loadSources();
+        await loadGatewayStatus();
+      } catch (error) {
+        setDeviceNotice("Revoke failed: " + (error.message || error), true);
+      }
+    });
+    card.querySelector('[data-action="delete"]').addEventListener("click", async () => {
+      if (!confirm(`Delete device ${device.display_name || device.device_id} permanently? Historical requests will lose this device link; this cannot be undone.`)) return;
+      try {
+        const response = await fetch(`/api/registry/devices/${encodeURIComponent(device.device_id)}/delete`, { method: "POST" });
+        if (!response.ok) throw new Error(await response.text());
+        state.deviceNotice = { message: `Deleted ${device.device_id} and unlinked historical device references.`, isError: false };
+        await loadDeviceRegistry();
+        await loadSources();
+      } catch (error) {
+        setDeviceNotice("Delete failed: " + (error.message || error), true);
+      }
+    });
+    list.appendChild(card);
+  }
 }
 
 function resetFilters() {
@@ -573,7 +909,7 @@ async function openDetail(id) {
       <div>Source</div><div>${esc(detail.client_ip || "unknown")}</div>
       <div>Peer</div><div>${esc(detail.peer_ip || "—")}</div>
       <div>Device</div><div>${esc(deviceLabel(detail.device_id))}</div>
-      <div>Identity</div><div>${esc(detail.identity_source || "unknown")} · ${esc(detail.confidence || "unknown")}</div>
+      <div>Identity</div><div>${esc(identityLabel(detail))} <span class="muted">(${esc(detail.identity_source || "unknown")} · ${esc(detail.confidence || "unknown")})</span></div>
       <div>Connection</div><div>${esc(detail.connection_id || "—")}</div>
       <div>Status</div><div class="${statusClass(detail.status)}">${detail.status ?? "–"}</div>
       <div>Duration</div><div>${esc(fmtDuration(detail.duration_ms))}</div>
@@ -661,8 +997,14 @@ async function loadSetup() {
   $("proxy-addr").textContent = `${setup.lan_ip}:${setup.proxy_port}`;
   $("ca-page").textContent = setup.ca_page_url;
   $("gateway-setup").classList.toggle("hidden", !setup.gateway_supported);
-  $("gateway-addr").textContent = setup.lan_ip;
-  $("quic-policy").textContent = setup.quic_policy === "block" ? "blocked (fallback test)" : "direct";
+  const gatewayAddr = $("gateway-addr");
+  if (gatewayAddr) gatewayAddr.textContent = setup.lan_ip;
+  const quicPolicy = $("quic-policy");
+  if (quicPolicy) quicPolicy.textContent = setup.quic_policy === "block" ? "blocked (fallback test)" : "direct";
+  const wgPeerState = $("wg-peer-state");
+  if (wgPeerState) wgPeerState.textContent = setupPath(setup, "wireguard", "peers.json");
+  const wgDaemonState = $("wg-daemon-state");
+  if (wgDaemonState) wgDaemonState.textContent = setupPath(setup, "wireguard-daemon", "state.json");
   $("qr").src = "/api/qr.svg?data=" + encodeURIComponent(setup.ca_page_url);
   $("passthrough-path").textContent = setup.passthrough_path || setupPath(setup, "rules", "passthrough.txt");
   $("rules-path").textContent = setupPath(setup, "rules", "apps.yaml");
@@ -812,9 +1154,15 @@ async function loadTlsHosts() {
 }
 
 function showTab(name) {
-  for (const tab of ["live", "setup", "rules", "ws", "tls"]) {
+  for (const tab of ["live", "gateway", "setup", "rules", "ws", "tls"]) {
     $("view-" + tab).classList.toggle("hidden", tab !== name);
-    $("tab-" + tab).classList.toggle("active", tab === name);
+    const button = $("tab-" + tab);
+    button.classList.toggle("active", tab === name);
+    button.setAttribute("aria-pressed", tab === name ? "true" : "false");
+  }
+  if (name === "gateway") {
+    loadGatewayStatus();
+    loadDeviceRegistry();
   }
   if (name === "setup") loadSetup();
   if (name === "rules") loadRules();
@@ -899,6 +1247,7 @@ $("clear").addEventListener("click", async () => {
 $("detail-close").addEventListener("click", () => { state.detailSeq++; $("detail").classList.remove("open"); });
 $("detail").addEventListener("click", (event) => { if (event.target === $("detail")) { state.detailSeq++; $("detail").classList.remove("open"); } });
 $("tab-live").addEventListener("click", () => showTab("live"));
+$("tab-gateway").addEventListener("click", () => showTab("gateway"));
 $("tab-setup").addEventListener("click", () => showTab("setup"));
 $("tab-rules").addEventListener("click", () => showTab("rules"));
 $("tab-ws").addEventListener("click", () => showTab("ws"));
@@ -910,11 +1259,21 @@ $("tls-error-input").addEventListener("keydown", (event) => {
 });
 $("ws-refresh").addEventListener("click", () => { loadWsHosts(); });
 $("rules-save").addEventListener("click", saveRules);
+$("gateway-refresh").addEventListener("click", () => { loadGatewayStatus(); });
+$("gateway-open-setup").addEventListener("click", () => showTab("setup"));
+$("devices-refresh").addEventListener("click", () => { state.deviceNotice = null; loadDeviceRegistry(); loadSources(); });
 
 reloadForFilter();
 loadSources();
 loadDeviceRegistry();
-setInterval(() => { if (!state.paused) { loadSources(); loadDeviceRegistry(); } }, 5000);
+loadGatewayStatus();
+setInterval(() => {
+  if (!state.paused) {
+    loadSources();
+    if (!deviceFormOpen()) loadDeviceRegistry();
+  }
+  if (!document.hidden && !$("view-gateway").classList.contains("hidden")) loadGatewayStatus();
+}, 5000);
 loadSetup();
 renderTlsHints();
 setInterval(() => {

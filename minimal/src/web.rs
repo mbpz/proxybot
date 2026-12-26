@@ -28,6 +28,7 @@ const INDEX_HTML: &str = include_str!("../web/index.html");
 const CA_PAGE_HTML: &str = include_str!("../web/ca.html");
 const TLS_HINTS_JS: &str = include_str!("../web/tls-hints.js");
 const CURL_JS: &str = include_str!("../web/curl.js");
+const GATEWAY_UI_JS: &str = include_str!("../web/gateway-ui.js");
 
 #[derive(Clone)]
 pub struct WebState {
@@ -60,8 +61,10 @@ pub async fn serve(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
     let app = Router::new()
         .route("/", get(index))
         .route("/curl.js", get(curl_js))
+        .route("/gateway-ui.js", get(gateway_ui_js))
         .route("/ca.crt", get(ca_cert))
         .route("/api/setup", get(setup))
+        .route("/api/gateway/status", get(gateway_status))
         .route("/api/requests", get(list))
         .route("/api/devices", get(sources))
         .route("/api/registry/devices", get(registry_devices))
@@ -123,15 +126,26 @@ async fn curl_js() -> Response {
         .into_response()
 }
 
+async fn gateway_ui_js() -> Response {
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        GATEWAY_UI_JS,
+    )
+        .into_response()
+}
+
 async fn ca_page(State(state): State<WebState>) -> Html<String> {
     let setup = &state.setup;
     let gateway_section = if setup.gateway_supported {
-        format!("<p><strong>Mode 2 · Gateway Beta</strong> (Mac running with <code>sudo proxybot gateway start</code>): Wi-Fi → configure IP → gateway <code>{}</code>, HTTP proxy off. Requires a separately installed sing-box.</p>", setup.lan_ip)
+        format!("<p><strong>Mode 2 · Gateway (macOS Beta)</strong>: Rust WireGuard is the preferred opt-in path (no root/TUN/pf/sing-box) and needs an explicit WireGuard config/QR; SingBox Beta compatibility requires a separately installed sing-box and root. Follow the Gateway setup guide in the local Web UI and leave Wi-Fi automatic before the gateway is running. Gateway address for compatibility mode: <code>{}</code>.</p>", setup.lan_ip)
     } else {
         String::new()
     };
     let body = CA_PAGE_HTML
-        .replace("{{PROXY}}", &format!("{}:{}", setup.lan_ip, setup.proxy_port))
+        .replace(
+            "{{PROXY}}",
+            &format!("{}:{}", setup.lan_ip, setup.proxy_port),
+        )
         .replace("{{CA_URL}}", &setup.ca_url)
         .replace("{{GATEWAY_SECTION}}", &gateway_section);
     Html(body)
@@ -156,6 +170,12 @@ async fn ca_cert(State(state): State<WebState>) -> Response {
 
 async fn setup(State(state): State<WebState>) -> Json<SetupInfo> {
     Json((*state.setup).clone())
+}
+
+async fn gateway_status(State(state): State<WebState>) -> Json<crate::gateway_ui::GatewayUiStatus> {
+    Json(crate::gateway_ui::current_status(std::path::Path::new(
+        &state.setup.data_dir,
+    )))
 }
 
 #[derive(Deserialize)]
@@ -195,7 +215,6 @@ async fn sources(
 ) -> Result<Json<crate::store::SourceGroups>, (StatusCode, String)> {
     state.store.sources().map(Json).map_err(internal_error)
 }
-
 
 fn registry_error(error: anyhow::Error) -> (StatusCode, String) {
     let message = format!("{error:#}");
@@ -332,7 +351,10 @@ async fn get_rules(State(state): State<WebState>) -> Response {
         .into_response()
 }
 
-async fn put_rules(State(state): State<WebState>, body: String) -> Result<Response, (StatusCode, String)> {
+async fn put_rules(
+    State(state): State<WebState>,
+    body: String,
+) -> Result<Response, (StatusCode, String)> {
     let parsed = Rules::parse(&body)
         .map_err(|error| (StatusCode::BAD_REQUEST, format!("invalid rules: {error}")))?;
     std::fs::write(&state.rules_path, &body).map_err(|error| internal_error(error.into()))?;
@@ -502,8 +524,13 @@ struct QrQuery {
     data: Option<String>,
 }
 
-async fn qr(State(state): State<WebState>, Query(query): Query<QrQuery>) -> Result<Response, (StatusCode, String)> {
-    let data = query.data.unwrap_or_else(|| state.setup.ca_page_url.clone());
+async fn qr(
+    State(state): State<WebState>,
+    Query(query): Query<QrQuery>,
+) -> Result<Response, (StatusCode, String)> {
+    let data = query
+        .data
+        .unwrap_or_else(|| state.setup.ca_page_url.clone());
     let code = qrcode::QrCode::new(data.as_bytes())
         .map_err(|error| (StatusCode::BAD_REQUEST, format!("qr error: {error}")))?;
     let svg = code
@@ -523,7 +550,6 @@ fn internal_error(error: anyhow::Error) -> (StatusCode, String) {
     tracing::error!(%error, "web API error");
     (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -600,13 +626,34 @@ mod tests {
         let raw = event(&row);
 
         let matching = [
-            ListFilter { q: Some("users".into()), ..Default::default() },
-            ListFilter { app: Some("WeChat".into()), ..Default::default() },
-            ListFilter { method: Some("get".into()), ..Default::default() },
-            ListFilter { status: Some("2".into()), ..Default::default() },
-            ListFilter { client_ip: Some("192.168.3.190".into()), ..Default::default() },
-            ListFilter { source_type: Some("gateway".into()), ..Default::default() },
-            ListFilter { host: Some("example.com".into()), ..Default::default() },
+            ListFilter {
+                q: Some("users".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                app: Some("WeChat".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                method: Some("get".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                status: Some("2".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                client_ip: Some("192.168.3.190".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                source_type: Some("gateway".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                host: Some("example.com".into()),
+                ..Default::default()
+            },
         ];
         for filter in matching {
             assert_eq!(
@@ -617,14 +664,38 @@ mod tests {
         }
 
         let non_matching = [
-            ListFilter { q: Some("other.example".into()), ..Default::default() },
-            ListFilter { app: Some("Douyin".into()), ..Default::default() },
-            ListFilter { method: Some("POST".into()), ..Default::default() },
-            ListFilter { status: Some("4".into()), ..Default::default() },
-            ListFilter { client_ip: Some("192.168.3.191".into()), ..Default::default() },
-            ListFilter { source_type: Some("local_proxy".into()), ..Default::default() },
-            ListFilter { host: Some("sub.example.com".into()), ..Default::default() },
-            ListFilter { unknown: Some(true), ..Default::default() },
+            ListFilter {
+                q: Some("other.example".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                app: Some("Douyin".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                method: Some("POST".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                status: Some("4".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                client_ip: Some("192.168.3.191".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                source_type: Some("local_proxy".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                host: Some("sub.example.com".into()),
+                ..Default::default()
+            },
+            ListFilter {
+                unknown: Some(true),
+                ..Default::default()
+            },
         ];
         for filter in non_matching {
             assert_eq!(
@@ -635,7 +706,197 @@ mod tests {
         }
 
         let ws = r#"{"type":"ws","host":"example.com"}"#;
-        let strict = ListFilter { app: Some("Douyin".into()), ..Default::default() };
+        let strict = ListFilter {
+            app: Some("Douyin".into()),
+            ..Default::default()
+        };
         assert_eq!(filter_stream_event(&strict, ws), Some(ws.to_string()));
+    }
+
+    fn temp_web_dir(name: &str) -> PathBuf {
+        static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "proxybot-web-{name}-{}-{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn test_web_state(dir: &std::path::Path) -> WebState {
+        let store = Arc::new(Store::open(&dir.join("history.sqlite")).unwrap());
+        let (events, _) = broadcast::channel::<String>(32);
+        let rules_path = dir.join("rules").join("apps.yaml");
+        let setup = Arc::new(SetupInfo {
+            platform: "macos",
+            data_dir: dir.display().to_string(),
+            passthrough_path: dir
+                .join("rules")
+                .join("passthrough.txt")
+                .display()
+                .to_string(),
+            gateway_supported: cfg!(target_os = "macos"),
+            lan_ip: "192.0.2.1".into(),
+            quic_policy: "direct".into(),
+            proxy_port: 8088,
+            transparent_port: 8089,
+            web_port: 8899,
+            ca_port: 8090,
+            ca_url: "http://192.0.2.1:8090/ca.crt".into(),
+            ca_page_url: "http://192.0.2.1:8090/".into(),
+            gateway_active: false,
+        });
+        WebState {
+            store,
+            events,
+            rules: Arc::new(RwLock::new(Rules::default())),
+            rules_path,
+            ca_pem: Arc::new(String::new()),
+            setup,
+        }
+    }
+
+    #[tokio::test]
+    async fn gateway_status_handler_returns_ui_contract() {
+        let dir = temp_web_dir("gateway-status");
+        let state = test_web_state(&dir);
+        let Json(status) = gateway_status(State(state.clone())).await;
+        assert_eq!(status.supported, cfg!(target_os = "macos"));
+        assert_eq!(
+            status.peer_online_window_ms,
+            crate::gateway_ui::PEER_ONLINE_WINDOW_MS
+        );
+        if status.supported {
+            assert!(matches!(
+                status.source.as_str(),
+                "none" | "wireguard_daemon" | "singbox_supervisor"
+            ));
+            if !status.available {
+                assert_eq!(status.transport, None);
+                assert!(status.traffic.is_none());
+            }
+        } else {
+            assert_eq!(status.source, "unsupported");
+            assert!(!status.available);
+            assert_eq!(status.transport, None);
+        }
+        let json = serde_json::to_value(&status).unwrap();
+        assert!(json.get("traffic").is_some());
+        assert!(json.get("timeline").is_some());
+        assert!(json.get("requested_policy").is_some());
+        drop(state);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn registry_api_lists_renames_revokes_and_deletes_devices() {
+        use crate::device_registry::{DeviceResolution, DeviceStatus, DeviceTransport};
+        use crate::gateway_handoff::{HandoffPeer, HandoffSigner};
+
+        let dir = temp_web_dir("registry-api");
+        let state = test_web_state(&dir);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let signer =
+            HandoffSigner::generate_instance_lifetime("web-api-test", 1, "test-net").unwrap();
+        let wg_verified = signer
+            .issue_verified(
+                HandoffPeer::wireguard_peer(
+                    "web-api-wireguard-key",
+                    "10.7.0.2".parse().unwrap(),
+                    Some("Phone".into()),
+                ),
+                now,
+            )
+            .unwrap();
+        let wg = match state
+            .store
+            .device_registry()
+            .observe_verified(&wg_verified, now)
+            .unwrap()
+        {
+            DeviceResolution::Active(record) => record,
+            other => panic!("expected active WireGuard record, got {other:?}"),
+        };
+        let tun_verified = signer
+            .issue_verified(
+                HandoffPeer::tun_source_ip("192.0.2.10".parse().unwrap(), Some("Tablet".into())),
+                now,
+            )
+            .unwrap();
+        let tun = match state
+            .store
+            .device_registry()
+            .observe_verified(&tun_verified, now)
+            .unwrap()
+        {
+            DeviceResolution::Active(record) => record,
+            other => panic!("expected active TUN record, got {other:?}"),
+        };
+
+        let Json(list) = registry_devices(State(state.clone())).await.unwrap();
+        assert_eq!(list.len(), 2);
+        let listed_wg = list.iter().find(|d| d.device_id == wg.device_id).unwrap();
+        assert_eq!(listed_wg.transport, DeviceTransport::WireGuard);
+        assert_eq!(listed_wg.confidence, "confirmed");
+        assert_eq!(
+            listed_wg.public_key.as_deref(),
+            Some("web-api-wireguard-key")
+        );
+        let listed_tun = list.iter().find(|d| d.device_id == tun.device_id).unwrap();
+        assert_eq!(listed_tun.transport, DeviceTransport::SingBox);
+        assert_eq!(listed_tun.confidence, "inferred");
+        assert_eq!(listed_tun.source_ip, Some("192.0.2.10".parse().unwrap()));
+
+        let Json(renamed) = registry_rename(
+            State(state.clone()),
+            Path(wg.device_id.clone()),
+            Json(RenameDeviceRequest {
+                display_name: "Phone Lab".into(),
+                notes: Some("web API note".into()),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(renamed.display_name, "Phone Lab");
+        assert_eq!(renamed.notes, "web API note");
+
+        let conflict = registry_rename(
+            State(state.clone()),
+            Path(wg.device_id.clone()),
+            Json(RenameDeviceRequest {
+                display_name: "Tablet".into(),
+                notes: None,
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(conflict.0, StatusCode::CONFLICT);
+
+        let Json(revoked) = registry_revoke(State(state.clone()), Path(wg.device_id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(revoked.status, DeviceStatus::Revoked);
+        assert!(revoked.revoked_at_ms.is_some());
+
+        let Json(deleted) = registry_delete(State(state.clone()), Path(wg.device_id.clone()))
+            .await
+            .unwrap();
+        assert_eq!(deleted["deleted"], true);
+        assert_eq!(deleted["device_id"], wg.device_id);
+        let missing = registry_delete(State(state.clone()), Path(wg.device_id.clone()))
+            .await
+            .unwrap_err();
+        assert_eq!(missing.0, StatusCode::NOT_FOUND);
+        let Json(remaining) = registry_devices(State(state.clone())).await.unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].device_id, tun.device_id);
+
+        drop(state);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

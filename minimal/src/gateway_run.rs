@@ -1796,6 +1796,48 @@ pub(crate) fn transport_snapshot() -> Result<Option<GatewaySnapshot>> {
 
 /// Typed status view for UI/control callers. The legacy human-readable
 /// `gateway status` command remains in [`status`] and keeps its diagnostics.
+pub(crate) struct SingBoxWebStatus {
+    pub status: GatewayStatus,
+    pub listen_endpoint: String,
+    pub state_updated_at_ms: i64,
+    pub error: Option<String>,
+}
+
+/// Read-only status for the local web UI, including the TUN endpoint and
+/// freshness timestamp. Never mutates supervisor state.
+pub(crate) fn web_status() -> Option<SingBoxWebStatus> {
+    let state = read_state()?;
+    let health = live_health(&state);
+    let mut snapshot = snapshot_from_state(&state);
+    snapshot.health = health;
+    let tun_inet = tun_inet(&state.tun);
+    let listen_endpoint = match tun_inet {
+        Some(addr) => format!(
+            "TUN {} · inet {} · tunnel {} -> {} · LAN {} ({})",
+            state.tun, addr, state.local, state.peer, state.lan_ip, state.iface
+        ),
+        None => format!(
+            "TUN {} · tunnel {} -> {} · LAN {} ({})",
+            state.tun, state.local, state.peer, state.lan_ip, state.iface
+        ),
+    };
+    let error = state
+        .recovery_errors
+        .first()
+        .cloned()
+        .or_else(|| state.exit_reason.clone());
+    Some(SingBoxWebStatus {
+        status: GatewayStatus {
+            transport: TransportId::SingBox,
+            health,
+            snapshot: Some(snapshot),
+        },
+        listen_endpoint,
+        state_updated_at_ms: state.last_heartbeat_at,
+        error,
+    })
+}
+
 pub(crate) fn transport_status() -> Result<GatewayStatus> {
     let Some(state) = read_state() else {
         return Ok(GatewayStatus::stopped(TransportId::SingBox));
