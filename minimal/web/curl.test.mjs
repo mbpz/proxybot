@@ -53,6 +53,13 @@ function shellAvailable(name) {
   return result.status === 0;
 }
 
+function posixRealShellsFor(platform, probe) {
+  if (platform === "win32") return [];
+  return ["sh", "zsh"].filter(probe);
+}
+
+const realShells = posixRealShellsFor(process.platform, shellAvailable);
+
 function argvThroughShell(shell, command) {
   const dir = mkdtempSync(join(tmpdir(), "proxybot-curl-"));
   try {
@@ -120,7 +127,7 @@ test("fixed sample serializes to the expected argv for sh and zsh", () => {
 });
 
 test("real shells pass quotes, newlines, substitutions, backticks and backslashes literally", () => {
-  const shells = process.platform === "win32" ? [] : ["sh", "zsh"].filter(shellAvailable);
+  const shells = realShells;
   if (process.platform !== "win32") {
     assert.ok(shells.includes("sh"), "POSIX sh must be available for the argv test");
   }
@@ -159,7 +166,7 @@ test("empty arguments and repeated single quotes round-trip", () => {
   ];
   const built = curl.buildCurlCommand(detail, "sh");
   assert.equal(built.ok, true, built.error);
-  if (shellAvailable("sh")) {
+  if (realShells.includes("sh")) {
     assert.deepEqual(argvThroughShell("sh", built.command), expected.slice(1));
   }
   const argv = curl.buildCurlArgv(detail);
@@ -190,7 +197,7 @@ test("non-default ports and matching Host headers are preserved", () => {
     "Host: EXAMPLE.INVALID:8443",
   ];
   assert.deepEqual(argv.argv, expected);
-  if (shellAvailable("sh")) {
+  if (realShells.includes("sh")) {
     const built = curl.buildCurlCommand(detail, "sh");
     assert.equal(built.ok, true, built.error);
     assert.deepEqual(argvThroughShell("sh", built.command), expected.slice(1));
@@ -304,11 +311,25 @@ test("bare IPv6 destinations are bracketed in the URL authority", () => {
   assert.equal("command" in mismatch, false);
 });
 
-const curlAvailable = spawnSync("curl", ["--version"], { stdio: "ignore" }).status === 0;
+const curlAvailable = process.platform !== "win32"
+  && spawnSync("curl", ["--version"], { stdio: "ignore" }).status === 0;
+
+test("win32 never enters POSIX real-shell argv paths", () => {
+  let probed = false;
+  const probe = () => {
+    probed = true;
+    return true;
+  };
+  assert.deepEqual(posixRealShellsFor("win32", probe), []);
+  assert.equal(probed, false, "win32 must not probe POSIX shells");
+  assert.deepEqual(posixRealShellsFor("darwin", () => true), ["sh", "zsh"]);
+  assert.deepEqual(posixRealShellsFor("linux", (name) => name === "sh"), ["sh"]);
+  assert.deepEqual(posixRealShellsFor("linux", () => false), []);
+});
 
 test(
   "real curl sends the serialized request to a local HTTP server without loss",
-  { skip: process.platform === "win32" || !curlAvailable || !shellAvailable("sh") },
+  { skip: !curlAvailable || !realShells.includes("sh") },
   async () => {
     const trickyHeader = "single ' double \" $(echo PWNED) `echo PWNED` \\ backslash";
     const trickyBody = "line1\n'single' \"double\" $(echo PWNED) `echo PWNED` \\ end";
@@ -489,7 +510,7 @@ test("body state none produces a command without data and keeps literal URL glob
   ]);
   const built = curl.buildCurlCommand(detail, "zsh");
   assert.equal(built.ok, true, built.error);
-  if (shellAvailable("zsh")) {
+  if (realShells.includes("zsh")) {
     assert.deepEqual(argvThroughShell("zsh", built.command), argv.argv.slice(1));
   }
 });

@@ -106,7 +106,14 @@ HAR、TLS/UI 修正与本批 2.0.1 稳定性改动；文档证据口径已合并
 | `b8c8c3e` | MIN-2：旧 schema 迁移 fixture、本地真实 curl HTTP server 集成测试、非默认端口/匹配 Host 保留、歧义 Host fail-closed 与限制说明 |
 | `384746e` | MIN-4：macOS CI 固定 setup-python 3.12；记录 tag 不可变/保护 ruleset 为外部维护者门禁 |
 | `b5a6339` | 文档/证据计数与本地包 SHA 更新（该提交时 53/53 Rust、10/10 cURL Node） |
-| 本提交 | B1：所有 `ps` 读取固定 C/UTC 环境（capture/校验同路径），lstart 缺失/ps 错误不误报 Gone；`ps` 环境与归属回归测试；IPv6 authority 方括号修复、curlrc 隔离测试与文档（最终 55/55 Rust、11/11 cURL Node、TLS 5/5、UI 3/3、validator PASS=9、smoke 18/18） |
+| `912ee93` | B1：所有 `ps` 读取固定 C/UTC 环境（capture/校验同路径），lstart 缺失/ps 错误不误报 Gone；`ps` 环境与归属回归测试；IPv6 authority 方括号修复、curlrc 隔离测试与文档 |
+| 本提交 | Windows CI 守卫：`posixRealShellsFor(platform, probe)` 使 win32 不进入 POSIX real-shell/shim/PATH 分支，其余 zsh/curl 探针同样走平台 helper；补齐纯测试与 CI 证据文档（最终 55/55 Rust、12/12 cURL Node、TLS 5/5、UI 3/3、validator PASS=9、smoke 18/18） |
+
+**托管 CI 记录（2026-12-26）：** GitHub 托管 CI run `51877859145`（head
+`8f3caf0`）的 macOS job「Minimal CLI tests and package」成功；Windows job
+「Windows CLI tests and package」在 `Test cURL shell serialization` 失败：
+test 3 在 win32 上进入 POSIX `sh` 的 PATH shim 分支，6/7 通过。修复（本提交）
+仅本地完成，**尚未 push/触发新 CI，Windows CI 未通过**。
 
 **本地验证（macOS 27.3.1 arm64，uid 501 非 root）：**
 

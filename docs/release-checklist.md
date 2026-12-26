@@ -18,7 +18,7 @@ non-root):
   non-UTF-8 bodies, and decoded-body rewrites fail closed with no partial
   command; Windows copy is hidden. Matching non-default Host/port is preserved,
   ambiguous Host headers fail closed, legacy schema migration and local real
-  curl server tests pass. Node tests 11/11. Evidence: commit `682d683`,
+  curl server tests pass. Node tests 12/12. Evidence: commit `682d683`,
   hardening `b8c8c3e`, `minimal/web/curl.test.mjs`.
 - [x] **MIN-3 / PB-02:** stop/supervisor/uninstall-service preserve
   `recovery_failed` plus aggregated diagnostics, return non-zero on failure,
@@ -58,7 +58,10 @@ Unchecked items are not signed off by the local verification above.
 ### Hosted CI and publication
 
 - [ ] Minimal CLI CI passes on the exact 2.0.1 release commit (hosted macOS and
-  Windows jobs). Not run: candidate is local only, not pushed.
+  Windows jobs). **Not passed:** run `51877859145` on `8f3caf0` passed macOS
+  but failed Windows at `Test cURL shell serialization` test 3 (win32 entered
+  the POSIX `sh` argv path; 6/7 pass). The guard fix is local only and has not
+  been pushed/re-run; Windows CI is not passed.
 - [ ] Annotated `minimal-v2.0.1` tag points at the tested release commit;
   validate/build/publish jobs use that same resolved commit SHA and publish
   re-verifies the tag.
