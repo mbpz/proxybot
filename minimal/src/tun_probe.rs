@@ -6,7 +6,6 @@
 //! interface (and later, that a return path can be built).
 
 use anyhow::{bail, Context, Result};
-use chrono::Local;
 use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::process::Command;
@@ -96,7 +95,7 @@ fn print_packet(packet: &[u8]) {
     let Some(ip) = parse_ip(packet) else {
         return;
     };
-    println!("[{}] {ip}", Local::now().format("%H:%M:%S"));
+    println!("[{}] {ip}", crate::clock::local_hms_now());
 }
 
 fn parse_ip(packet: &[u8]) -> Option<String> {

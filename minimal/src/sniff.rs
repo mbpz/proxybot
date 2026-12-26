@@ -6,7 +6,6 @@
 //! transparent interception is unavailable. Requires root for BPF access.
 
 use anyhow::{bail, Context, Result};
-use chrono::Local;
 use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -424,10 +423,11 @@ fn emit(
     json: serde_json::Value,
 ) {
     *events += 1;
-    println!("[{}] {line}", Local::now().format("%H:%M:%S"));
+    println!("[{}] {line}", crate::clock::local_hms_now());
     if let Some(file) = log.as_mut() {
         let mut record = json;
-        record["ts"] = serde_json::json!(chrono::Utc::now().to_rfc3339());
+        record["ts"] =
+            serde_json::json!(crate::clock::rfc3339_seconds_from_ms(crate::clock::now_ms()));
         record["event"] = serde_json::json!(kind);
         if writeln!(file, "{record}").is_ok() {
             let _ = file.flush();

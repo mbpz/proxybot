@@ -2,7 +2,6 @@
 
 use anyhow::{Context, Result};
 use base64::Engine as _;
-use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{params, params_from_iter, types::Value, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
@@ -1184,15 +1183,13 @@ fn entry_from_detail(detail: &RequestDetail) -> HarEntry {
             summary.path.as_str()
         }
     );
-    let started = DateTime::<Utc>::from_timestamp_millis(summary.ts)
-        .unwrap_or_else(Utc::now);
     let mime_type = summary
         .content_type
         .clone()
         .unwrap_or_else(|| "application/octet-stream".into());
 
     HarEntry {
-        started_date_time: started.to_rfc3339_opts(SecondsFormat::Millis, true),
+        started_date_time: crate::clock::rfc3339_millis_from_ms(summary.ts),
         time: summary.duration_ms.unwrap_or(0),
         request: HarRequest {
             method: summary.method.clone(),

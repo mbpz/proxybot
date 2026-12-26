@@ -5,6 +5,7 @@
 
 mod ca;
 mod capture;
+mod clock;
 mod device_registry;
 mod gateway_ui;
 mod gateway_handoff;

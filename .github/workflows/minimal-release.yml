@@ -44,9 +44,25 @@ jobs:
           output="$(bash .github/scripts/validate-release-tag.sh "$TAG_NAME" minimal/Cargo.toml "$head")"
           printf '%s\n' "$output" >> "$GITHUB_OUTPUT"
 
+  supply-chain:
+    name: Supply-chain advisories, licenses, and sources
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fetch locked crates
+        run: cargo fetch --locked --manifest-path minimal/Cargo.toml
+      - name: Install pinned cargo-deny
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - name: Check advisories, licenses, and sources
+        run: cargo deny --manifest-path minimal/Cargo.toml --config deny.toml check advisories licenses sources
+
   build:
     name: Build ${{ matrix.arch }}
-    needs: validate
+    needs: [validate, supply-chain]
     strategy:
       fail-fast: false
       matrix:
@@ -118,7 +134,7 @@ jobs:
 
   build-windows:
     name: Build Windows x64
-    needs: validate
+    needs: [validate, supply-chain]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -151,7 +167,7 @@ jobs:
 
   publish:
     name: Publish CLI release
-    needs: [validate, build, build-windows]
+    needs: [validate, supply-chain, build, build-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write

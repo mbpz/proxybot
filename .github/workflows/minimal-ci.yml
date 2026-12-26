@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'minimal/**'
+      - 'deny.toml'
       - '.github/scripts/**'
       - '.github/workflows/minimal-ci.yml'
       - '.github/workflows/minimal-release.yml'
@@ -11,6 +12,7 @@ on:
   pull_request:
     paths:
       - 'minimal/**'
+      - 'deny.toml'
       - '.github/scripts/**'
       - '.github/workflows/minimal-ci.yml'
       - '.github/workflows/minimal-release.yml'
@@ -151,3 +153,16 @@ jobs:
             if ($upstream) { Stop-Process -Id $upstream.Id -ErrorAction SilentlyContinue }
             Stop-Process -Id $process.Id -ErrorAction SilentlyContinue
           }
+
+  supply-chain:
+    name: Supply-chain advisories, licenses, and sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fetch locked crates
+        run: cargo fetch --locked --manifest-path minimal/Cargo.toml
+      - name: Install pinned cargo-deny
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - name: Check advisories, licenses, and sources
+        run: cargo deny --manifest-path minimal/Cargo.toml --config deny.toml check advisories licenses sources

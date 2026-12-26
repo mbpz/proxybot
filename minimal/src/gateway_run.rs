@@ -192,7 +192,7 @@ fn append_log(path: &Path, bytes: &[u8]) {
 fn log_line(dir: &Path, name: &str, message: &str) {
     let line = format!(
         "{} {}\n",
-        chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+        crate::clock::rfc3339_millis_from_ms(crate::clock::now_ms()),
         message
     );
     append_log(&dir.join(name), line.as_bytes());
