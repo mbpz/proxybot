@@ -2164,8 +2164,19 @@ mod tests {
             .enable_all()
             .build()
             .unwrap();
+        let handoff_path = path.with_extension("handoff.json");
+        crate::gateway_handoff::HandoffSigner::generate_instance_lifetime(
+            "adapter-loop",
+            1,
+            "test-network",
+        )
+        .unwrap()
+        .write_key_file(&handoff_path, None)
+        .unwrap();
+        let handoff_runtime = crate::gateway_handoff::HandoffRuntime::with_key_file(&handoff_path);
         let server_task = tokio_runtime.handle().spawn(async move {
-            let _ = crate::transparent::serve(transparent_addr, proxy_addr).await;
+            let _ = crate::transparent::serve(transparent_addr, proxy_addr, Some(handoff_runtime))
+                .await;
         });
         let probe_deadline = Instant::now() + Duration::from_secs(2);
         loop {
@@ -2216,11 +2227,11 @@ mod tests {
             proxy_text.starts_with("GET http://example.test/adapter-loop HTTP/1.1\r\n"),
             "transparent adapter must rewrite the HTTP request before the proxy: {proxy_text:?}"
         );
+        let proxy_lower = proxy_text.to_ascii_lowercase();
+        assert!(proxy_lower.contains("x-proxybot-handoff: v1."));
         assert!(
-            proxy_text
-                .to_ascii_lowercase()
-                .contains("x-proxybot-source: gateway"),
-            "request should pass through the existing transparent adapter path"
+            !proxy_lower.contains("x-proxybot-source:"),
+            "legacy unauthenticated handoff headers must not be emitted"
         );
         assert!(response.ends_with(b"adapter-ok"));
         drop(runtime);

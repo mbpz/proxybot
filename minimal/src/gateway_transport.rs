@@ -158,6 +158,10 @@ impl From<crate::gateway_handoff::PeerContext> for PeerContext {
             source_ip: context.source_ip,
             identity,
             display_name: context.display_name,
+            last_handshake_at_ms: None,
+            rx_bytes: 0,
+            tx_bytes: 0,
+            last_error: None,
         }
     }
 }
