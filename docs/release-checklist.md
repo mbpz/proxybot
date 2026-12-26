@@ -167,6 +167,13 @@ Current 2.0.0 macOS assets are unsigned and not notarized:
 - Windows x64 ZIP and `.sha256` were published in `minimal-v2.0.0`; hosted
   checksum/manifest and smoke checks passed.
 - Local 2.0.0 same-version smoke passed 18/18 per `HANDOFF.md`.
+- Isolated local macOS ARM64 validation of the published 2.0.0 assets is
+  recorded in `docs/status/device-validation-2026-12-25.md` as PARTIAL PASS:
+  clean-install/explicit-proxy/uninstall data retention 60/60 and isolated
+  0.1.13 → 2.0.0 upgrade 66/66. It used a temporary HOME/data directory and
+  loopback ports, made no system trust/proxy changes and did not cover a
+  separate external Mac, real phone/remote LAN, system keychain, root/Gateway
+  paths or the 2.0.1 candidate.
 - The 2.0.0 lifecycle records include earlier launchd/sleep/Wi-Fi passes; PB-02
   showed the stop/uninstall failure path could still return success, so those
   records are not a 2.0.1 sign-off and the 2.0.1 root-isolated gates remain

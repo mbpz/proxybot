@@ -27,9 +27,14 @@ physical-device evidence.
   acceptance and physical-device acceptance.
 
 Local macOS ARM64 package smoke evidence for 2.0.0 (18/18) is recorded in
-`HANDOFF.md`; clean external Mac, macOS Intel real-machine install and the
-0.1.13 → 2.0.0 upgrade acceptance are not recorded as passed. The 2.0.1
-candidate has its own local evidence below and is **not published**.
+`HANDOFF.md`. The published 2.0.0 assets also have an isolated local arm64
+validation record in `docs/status/device-validation-2026-12-25.md`: clean
+install/explicit proxy/uninstall data retention passed 60/60 checks and the
+0.1.13 → 2.0.0 upgrade passed 66/66 checks (PARTIAL PASS, non-root, temporary
+HOME/data directory). It does not close the separate external-Mac, real-phone,
+system-keychain or root/Gateway gates. macOS Intel real-hardware acceptance also
+remains pending. The 2.0.1 candidate has its own local evidence below and is
+**not published**.
 
 ## Release status
 
@@ -130,8 +135,11 @@ stop/uninstall failure behavior).
 - Windows x64 physical-device acceptance (proxy, CA page/trust, trusted-CA
   HTTPS, firewall/private-network prompt and uninstall instructions). The
   published ZIP and hosted CI do not constitute device acceptance.
-- macOS Intel physical-device install, clean external Mac and 0.1.13 → 2.0.0
-  upgrade acceptance for the published 2.0.0 assets.
+- macOS Intel physical-device install, separate external clean Mac and
+  real-phone/remote-LAN/system-keychain acceptance for the published 2.0.0
+  assets. The isolated local arm64 2.0.0 validation in
+  `docs/status/device-validation-2026-12-25.md` is PARTIAL PASS only and does
+  not close these gates.
 - Multiple devices behind one source IP/NAT and exact TUN ingress
   `connection_id` / connection correlation. Adapter deferred in ADR-0013
   (`connection_id` is proxy-side diagnostic only; static source-IP metadata is

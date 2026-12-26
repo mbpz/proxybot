@@ -123,11 +123,17 @@ HAR、TLS/UI 修正与本批 2.0.1 稳定性改动；文档证据口径已合并
 - 隔离 root macOS：Gateway lifecycle/launchd/service 脚本，pf anchor、TUN、
   forwarding=0、Mac/手机网络恢复；`PROXYBOT_RECOVERY_FAIL=1` 失败、重试、重复
   stop、崩溃后卸载。命令见 MIN-3 状态文档；本环境 uid 501 未执行。
-- 实机验收：macOS ARM64 干净安装与旧数据升级、macOS Intel、Windows x64
+- 2.0.1 实机验收：macOS ARM64 干净安装与旧数据升级、macOS Intel、Windows x64
   （代理/CA/HTTPS/防火墙/卸载与数据保留）、物理手机 HTTP/HTTPS。CI 不能代替这些。
+  已发布 2.0.0 资产另有一份隔离本机 arm64 部分验证记录
+  （`docs/status/device-validation-2026-12-25.md`：干净安装/显式代理/卸载保留
+  60/60，隔离 0.1.13 → 2.0.0 升级 66/66，PARTIAL PASS）；它不等同于 2.0.1
+  验收，也不覆盖独立外部 Mac、真实手机/远程 LAN、系统钥匙串或 root/Gateway。
 - 干净外部 Mac 的 GitHub 发布资产下载验收；2.0.0 旧 lifecycle 记录不能作为 2.0.1
   签收。
 
-**下一步建议：** 先完成隔离 macOS 与实机/CI 验收并评审合入 `main`，再等待 CI
-通过，随后在测试过的 commit 推送 annotated `minimal-v2.0.1` 标签并核对发布
+**下一步建议：** 本地结果已集成到 `main`（merge `b4af83b`）。在推送/发布前先
+确认 2.0.1 候选叠在 unreleased 2.1 代码上时的最终版本号与范围，完成隔离 macOS
+与实机验收；当前批次未 push，因此 hosted CI 也尚未运行。随后在测试过的 commit
+推送经维护者确认、与最终 Cargo 版本一致的 annotated release 标签并核对发布
 资产；不要用手工试构建 workflow 发布，也不要改写 `minimal-v2.0.0`。

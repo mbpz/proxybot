@@ -40,8 +40,12 @@ local; they are not a 2.0.1 sign-off (see the 2.0.1 pending gates above).
 - UDP/QUIC/DNS decryption and full DNS policy.
 - More than two device tests.
 - Certificate-pinned apps.
-- Clean external Mac, macOS Intel real-machine install, GitHub download path
-  and 0.1.13 → 2.0.0 upgrade acceptance for the published 2.0.0 assets.
+- Separate external clean Mac, macOS Intel real-machine install, and
+  real-phone/remote-LAN/system-keychain acceptance for the published 2.0.0
+  assets. Isolated local arm64 validation of the published 2.0.0 assets is
+  PARTIAL PASS in `docs/status/device-validation-2026-12-25.md` (60/60 clean
+  install/proxy/retention checks and 66/66 0.1.13 → 2.0.0 upgrade checks); it
+  does not close the external-hardware gates.
 - 0.1.13 → 2.0.1 and clean macOS ARM64 upgrade acceptance for the 2.0.1
   candidate.
 - Signed/notarized macOS distribution and Gatekeeper acceptance on a clean
