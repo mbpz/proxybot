@@ -327,7 +327,8 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         let key_file = dir.join("handoff.json");
-        let signer = HandoffSigner::generate("transparent-test", 1, "test-net", 60_000).unwrap();
+        let signer =
+            HandoffSigner::generate_instance_lifetime("transparent-test", 1, "test-net").unwrap();
         signer.write_key_file(&key_file, None).unwrap();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

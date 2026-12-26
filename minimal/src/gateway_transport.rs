@@ -895,7 +895,8 @@ mod tests {
     #[test]
     fn handoff_peer_context_converts_without_losing_identity_confidence() {
         use crate::gateway_handoff::{HandoffPeer, HandoffSigner};
-        let signer = HandoffSigner::generate("transport-test", 1, "test-net", 60_000).unwrap();
+        let signer =
+            HandoffSigner::generate_instance_lifetime("transport-test", 1, "test-net").unwrap();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()

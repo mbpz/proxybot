@@ -56,8 +56,11 @@ fn root() -> bool {
 }
 
 fn proxy_open() -> bool {
-    TcpStream::connect_timeout(&"127.0.0.1:8088".parse().expect("addr"), Duration::from_millis(500))
-        .is_ok()
+    TcpStream::connect_timeout(
+        &"127.0.0.1:8088".parse().expect("addr"),
+        Duration::from_millis(500),
+    )
+    .is_ok()
 }
 
 fn xml_escape(value: &str) -> String {
@@ -95,7 +98,10 @@ fn service_args(args: &ServiceArgs) -> Vec<String> {
 fn plist(program: &Path, args: &ServiceArgs) -> String {
     let mut arg_xml = String::new();
     for value in service_args(args) {
-        arg_xml.push_str(&format!("        <string>{}</string>\n", xml_escape(&value)));
+        arg_xml.push_str(&format!(
+            "        <string>{}</string>\n",
+            xml_escape(&value)
+        ));
     }
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -136,11 +142,15 @@ pub fn install(args: InstallServiceArgs) -> Result<()> {
         None => std::env::var("PROXYBOT_SINGBOX_BIN")
             .map(PathBuf::from)
             .or_else(|_| {
-                ["/tmp/singbox-src/sing-box", "/opt/homebrew/bin/sing-box", "/usr/local/bin/sing-box"]
-                    .iter()
-                    .map(PathBuf::from)
-                    .find(|path| path.is_file())
-                    .ok_or_else(|| anyhow::anyhow!("sing-box not found"))
+                [
+                    "/tmp/singbox-src/sing-box",
+                    "/opt/homebrew/bin/sing-box",
+                    "/usr/local/bin/sing-box",
+                ]
+                .iter()
+                .map(PathBuf::from)
+                .find(|path| path.is_file())
+                .ok_or_else(|| anyhow::anyhow!("sing-box not found"))
             })?,
     };
     if !singbox.is_file() {
@@ -161,7 +171,9 @@ pub fn install(args: InstallServiceArgs) -> Result<()> {
         fs::create_dir_all(parent)?;
     }
     fs::write(path, plist(&program, &service))?;
-    let _ = Command::new("launchctl").args(["bootout", &format!("system/{LABEL}")]).status();
+    let _ = Command::new("launchctl")
+        .args(["bootout", &format!("system/{LABEL}")])
+        .status();
     let status = Command::new("launchctl")
         .args(["bootstrap", "system", PLIST_PATH])
         .status()
@@ -169,7 +181,9 @@ pub fn install(args: InstallServiceArgs) -> Result<()> {
     if !status.success() {
         bail!("launchctl bootstrap failed");
     }
-    let _ = Command::new("launchctl").args(["enable", &format!("system/{LABEL}")]).status();
+    let _ = Command::new("launchctl")
+        .args(["enable", &format!("system/{LABEL}")])
+        .status();
     println!("installed LaunchDaemon {LABEL}");
     println!("  plist {PLIST_PATH}");
     println!("  log   {LOG_FILE}");
@@ -263,7 +277,9 @@ fn uninstall_with(system: &mut dyn UninstallSystem) -> Result<()> {
         Ok(true) => match system.bootout() {
             Ok(()) => match system.service_loaded() {
                 Ok(true) => {
-                    errors.push(format!("launchctl bootout {LABEL}: service is still loaded"));
+                    errors.push(format!(
+                        "launchctl bootout {LABEL}: service is still loaded"
+                    ));
                 }
                 Ok(false) => {}
                 Err(error) => {
@@ -297,7 +313,10 @@ fn uninstall_with(system: &mut dyn UninstallSystem) -> Result<()> {
             eprintln!("gateway uninstall-service: {error}");
         }
         eprintln!("gateway uninstall-service: cleanup incomplete; fix the cause and retry: sudo proxybot gateway uninstall-service");
-        bail!("gateway uninstall-service incomplete: {}", errors.join("; "))
+        bail!(
+            "gateway uninstall-service incomplete: {}",
+            errors.join("; ")
+        )
     }
 }
 
@@ -317,7 +336,10 @@ pub fn start_service() -> Result<()> {
             let mut ps = Command::new("ps");
             ps.args(["-p", &pid.to_string(), "-o", "pid="]);
             crate::platform::configure_ps_command(&mut ps);
-            if ps.output().map(|o| o.status.success() && !o.stdout.is_empty()).unwrap_or(false)
+            if ps
+                .output()
+                .map(|o| o.status.success() && !o.stdout.is_empty())
+                .unwrap_or(false)
                 && state.get("state").and_then(|v| v.as_str()) == Some("running")
             {
                 bail!("gateway already running");
@@ -340,7 +362,13 @@ pub fn start_service() -> Result<()> {
             match state.get("state").and_then(|v| v.as_str()) {
                 Some("running") => {
                     println!("gateway started via launchd ({LABEL})");
-                    println!("  instance {}", state.get("instance_id").and_then(|v| v.as_str()).unwrap_or("?"));
+                    println!(
+                        "  instance {}",
+                        state
+                            .get("instance_id")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("?")
+                    );
                     return Ok(());
                 }
                 Some("exited") | Some("recovery_failed") => break,
@@ -349,7 +377,9 @@ pub fn start_service() -> Result<()> {
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-    let log = fs::read_to_string(LOG_FILE).unwrap_or_default();
+    let log = crate::gateway_handoff::redact_handoff_tokens(
+        &fs::read_to_string(LOG_FILE).unwrap_or_default(),
+    );
     bail!("gateway service did not reach running;\n--- {LOG_FILE} ---\n{log}");
 }
 
@@ -366,7 +396,10 @@ pub fn run_service(args: ServiceArgs) -> Result<()> {
     }
     let instance = format!(
         "{}-{}",
-        SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0),
         std::process::id()
     );
     crate::gateway_run::supervise(crate::gateway_run::SuperviseArgs {
@@ -463,8 +496,7 @@ mod tests {
         let mut fake = FakeUninstallSystem::new();
         fake.loaded = true;
         fake.plist = true;
-        fake.bootout_results
-            .push_back(Err("bootout denied".into()));
+        fake.bootout_results.push_back(Err("bootout denied".into()));
 
         let error = uninstall_with(&mut fake).unwrap_err();
         let message = format!("{error:#}");
@@ -500,7 +532,7 @@ mod tests {
         fake.loaded = true;
         fake.plist = true;
         fake.stop_results.push_back(Err(
-            "gateway stop failed: recovery_failed; retry stop".into(),
+            "gateway stop failed: recovery_failed; retry stop".into()
         ));
 
         let error = uninstall_with(&mut fake).unwrap_err();
@@ -512,10 +544,7 @@ mod tests {
         assert!(!fake.plist);
 
         uninstall_with(&mut fake).unwrap();
-        assert_eq!(
-            fake.calls.iter().filter(|call| **call == "stop").count(),
-            2
-        );
+        assert_eq!(fake.calls.iter().filter(|call| **call == "stop").count(), 2);
     }
 
     #[test]
@@ -542,7 +571,10 @@ mod tests {
             0
         );
         assert_eq!(
-            fake.calls.iter().filter(|call| **call == "remove-plist").count(),
+            fake.calls
+                .iter()
+                .filter(|call| **call == "remove-plist")
+                .count(),
             0
         );
     }

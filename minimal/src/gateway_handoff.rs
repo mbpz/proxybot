@@ -11,8 +11,14 @@
 //!   cannot derive arbitrary metadata.
 //! * Tokens carry normalized metadata (source, transport, peer kind, client or
 //!   tunnel address, transport peer id, identity source, confidence, network,
-//!   instance id/generation and validity window) and are verified with
+//!   instance id/generation and optional validity window) and are verified with
 //!   `aws-lc-rs` HMAC-SHA256 using constant-time verification.
+//! * Production credentials are instance-lifetime: a token remains valid while
+//!   its instance key file is present and matching. It is invalidated by a
+//!   successful gateway stop, restart/key rotation, or key-file removal, not by
+//!   a fixed wall-clock TTL. Explicit-TTL constructors
+//!   ([`HandoffSigner::generate_with_ttl`]) exist for ephemeral/unit-test use
+//!   and still reject expired tokens.
 //! * [`VerifiedHandoff`] and [`PeerContext`] are typed: only legal peer
 //!   combinations can be constructed or accepted:
 //!   - `TunSourceIp` (sing-box TUN gateway): inferred source IP only.
@@ -29,8 +35,9 @@
 //! `0600` key file owned by that user (and can inspect process memory); this
 //! module does not defend against same-UID compromise. The host gateway also
 //! relies on macOS file permissions and on the authenticating proxy being the
-//! same user that reads the key file. Tokens expire with the key file window;
-//! restarting the gateway rotates the key and invalidates previous tokens.
+//! same user that reads the key file. Instance-lifetime tokens are bearer
+//! credentials until the key file is removed or replaced (stop/restart/rotation);
+//! restarting the gateway generates a new key and invalidates previous tokens.
 //!
 //! WireGuard/R2 interface assumption: the native transport runs in-process (or
 //! over a trusted IPC channel) and calls
@@ -59,7 +66,6 @@ pub const HANDOFF_HEADER_CANONICAL: &str = "X-ProxyBot-Handoff";
 pub const DEFAULT_HANDOFF_KEY_FILE: &str = "/tmp/proxybot-gateway/handoff.json";
 pub const HANDOFF_KEY_FILE_VERSION: u32 = 1;
 pub const TOKEN_VERSION: &str = "v1";
-pub const DEFAULT_HANDOFF_TTL_MS: i64 = 24 * 60 * 60 * 1000;
 pub const CLOCK_SKEW_MS: i64 = 60_000;
 const X25519_KEY_LEN: usize = 32;
 const HMAC_TAG_LEN: usize = 32;
@@ -322,7 +328,8 @@ struct HandoffClaims {
     instance_id: String,
     generation: u64,
     issued_at_ms: i64,
-    not_after_ms: i64,
+    #[serde(default)]
+    not_after_ms: Option<i64>,
 }
 
 /// Verified, typed handoff metadata. Instances can only be produced by the
@@ -443,14 +450,22 @@ fn validate_claims(claims: &HandoffClaims, at_ms: i64) -> Result<(), HandoffErro
     if claims.generation == 0 {
         return Err(HandoffError::InvalidClaims("generation must be non-zero"));
     }
-    if claims.issued_at_ms <= 0 || claims.not_after_ms <= claims.issued_at_ms {
-        return Err(HandoffError::InvalidClaims("invalid validity window"));
+    if claims.issued_at_ms <= 0 {
+        return Err(HandoffError::InvalidClaims("invalid issue time"));
     }
-    if at_ms > claims.not_after_ms {
-        return Err(HandoffError::Expired);
-    }
-    if claims.issued_at_ms > at_ms.saturating_add(CLOCK_SKEW_MS) {
-        return Err(HandoffError::NotYetValid);
+    // `None` means an instance-lifetime credential: it does not expire by wall
+    // clock and is invalidated only by key-file removal/rotation (stop or
+    // restart). Explicit-TTL tokens keep the original expiry/future checks.
+    if let Some(not_after_ms) = claims.not_after_ms {
+        if not_after_ms <= claims.issued_at_ms {
+            return Err(HandoffError::InvalidClaims("invalid validity window"));
+        }
+        if at_ms > not_after_ms {
+            return Err(HandoffError::Expired);
+        }
+        if claims.issued_at_ms > at_ms.saturating_add(CLOCK_SKEW_MS) {
+            return Err(HandoffError::NotYetValid);
+        }
     }
     if claims.transport != HandoffTransport::from_peer(&claims.peer)
         || claims.identity_source != claims.peer.identity_source()
@@ -578,7 +593,7 @@ struct HandoffKeyFileRef<'a> {
     generation: u64,
     network: &'a str,
     issued_at_ms: i64,
-    not_after_ms: i64,
+    not_after_ms: Option<i64>,
     key: &'a HandoffSecretKey,
 }
 
@@ -590,7 +605,8 @@ struct HandoffKeyFile {
     generation: u64,
     network: String,
     issued_at_ms: i64,
-    not_after_ms: i64,
+    #[serde(default)]
+    not_after_ms: Option<i64>,
     key: HandoffSecretKey,
 }
 
@@ -611,10 +627,15 @@ impl HandoffKeyFile {
                 "generation must be non-zero".into(),
             ));
         }
-        if self.issued_at_ms <= 0 || self.not_after_ms <= self.issued_at_ms {
-            return Err(HandoffError::InvalidKeyFile(
-                "invalid validity window".into(),
-            ));
+        if self.issued_at_ms <= 0 {
+            return Err(HandoffError::InvalidKeyFile("invalid issue time".into()));
+        }
+        if let Some(not_after_ms) = self.not_after_ms {
+            if not_after_ms <= self.issued_at_ms {
+                return Err(HandoffError::InvalidKeyFile(
+                    "invalid validity window".into(),
+                ));
+            }
         }
         Ok(())
     }
@@ -710,7 +731,7 @@ pub struct HandoffSigner {
     generation: u64,
     network: String,
     issued_at_ms: i64,
-    not_after_ms: i64,
+    not_after_ms: Option<i64>,
     key: HandoffSecretKey,
 }
 
@@ -728,25 +749,65 @@ impl fmt::Debug for HandoffSigner {
 }
 
 impl HandoffSigner {
-    pub fn generate(
+    /// Production default: an instance-lifetime credential with no wall-clock
+    /// expiry. It stays valid while the key file is present and matches, and is
+    /// invalidated by successful gateway stop, restart/key rotation, or file
+    /// removal. This avoids silent metadata downgrade after a long-running
+    /// gateway crosses an arbitrary TTL.
+    pub fn generate_instance_lifetime(
+        instance_id: impl Into<String>,
+        generation: u64,
+        network: impl Into<String>,
+    ) -> Result<Self, HandoffError> {
+        let issued = now_ms().max(1);
+        Self::new(instance_id, generation, network, issued, None)
+    }
+
+    /// Explicit-TTL credential for ephemeral/unit-test use. Production callers
+    /// must use [`Self::generate_instance_lifetime`]; tokens from this API are
+    /// rejected after `ttl_ms` milliseconds by the verifier.
+    #[allow(dead_code)]
+    pub fn generate_with_ttl(
         instance_id: impl Into<String>,
         generation: u64,
         network: impl Into<String>,
         ttl_ms: i64,
     ) -> Result<Self, HandoffError> {
-        let issued = now_ms();
+        if ttl_ms <= 0 {
+            return Err(HandoffError::InvalidClaims("ttl must be positive"));
+        }
+        let issued = now_ms().max(1);
         let not_after = issued
             .checked_add(ttl_ms)
             .ok_or(HandoffError::InvalidClaims("validity window overflow"))?;
-        Self::generate_with_window(instance_id, generation, network, issued, not_after)
+        Self::new(instance_id, generation, network, issued, Some(not_after))
     }
 
-    pub fn generate_with_window(
+    /// Test helper for explicit-TTL windows (including already-expired/future
+    /// windows). Production code must use `generate_instance_lifetime`.
+    #[cfg(test)]
+    fn generate_with_window(
         instance_id: impl Into<String>,
         generation: u64,
         network: impl Into<String>,
         issued_at_ms: i64,
         not_after_ms: i64,
+    ) -> Result<Self, HandoffError> {
+        Self::new(
+            instance_id,
+            generation,
+            network,
+            issued_at_ms,
+            Some(not_after_ms),
+        )
+    }
+
+    fn new(
+        instance_id: impl Into<String>,
+        generation: u64,
+        network: impl Into<String>,
+        issued_at_ms: i64,
+        not_after_ms: Option<i64>,
     ) -> Result<Self, HandoffError> {
         let instance_id = instance_id.into();
         let network = network.into();
@@ -755,8 +816,13 @@ impl HandoffSigner {
         if generation == 0 {
             return Err(HandoffError::InvalidClaims("generation must be non-zero"));
         }
-        if issued_at_ms <= 0 || not_after_ms <= issued_at_ms {
-            return Err(HandoffError::InvalidClaims("invalid validity window"));
+        if issued_at_ms <= 0 {
+            return Err(HandoffError::InvalidClaims("invalid issue time"));
+        }
+        if let Some(not_after_ms) = not_after_ms {
+            if not_after_ms <= issued_at_ms {
+                return Err(HandoffError::InvalidClaims("invalid validity window"));
+            }
         }
         Ok(Self {
             instance_id,
@@ -929,6 +995,75 @@ pub fn remove_handoff_file_if_instance(path: &Path, instance_id: &str) -> Result
     Ok(())
 }
 
+fn is_handoff_token_char(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
+}
+
+fn redact_tokens_in_text(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = String::with_capacity(input.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index..].starts_with(b"v1.") {
+            let mut payload_end = index + 3;
+            while payload_end < bytes.len() && is_handoff_token_char(bytes[payload_end]) {
+                payload_end += 1;
+            }
+            if payload_end > index + 3 && payload_end < bytes.len() && bytes[payload_end] == b'.' {
+                let mut tag_end = payload_end + 1;
+                while tag_end < bytes.len() && is_handoff_token_char(bytes[tag_end]) {
+                    tag_end += 1;
+                }
+                if tag_end > payload_end + 1
+                    && (tag_end == bytes.len() || !is_handoff_token_char(bytes[tag_end]))
+                {
+                    out.push_str("[redacted-handoff-token]");
+                    index = tag_end;
+                    continue;
+                }
+            }
+        }
+        let ch = input[index..].chars().next().expect("valid char boundary");
+        out.push(ch);
+        index += ch.len_utf8();
+    }
+    out
+}
+
+/// Redact handoff tokens from logs before showing them to the user/UI. Normal
+/// gateway logs never contain tokens; this is defense in depth for external
+/// binary output or error paths.
+pub fn redact_handoff_tokens(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let newline_len = if line.ends_with("\r\n") {
+            2
+        } else if line.ends_with('\n') {
+            1
+        } else {
+            0
+        };
+        let (body, ending) = line.split_at(line.len() - newline_len);
+        let lower = body.to_ascii_lowercase();
+        if let Some(header_start) = lower.find("x-proxybot-handoff") {
+            let after_header = header_start + "x-proxybot-handoff".len();
+            let rest = &body[after_header..];
+            let trimmed = rest.trim_start_matches([' ', '\t']);
+            if trimmed.starts_with(':') {
+                let spaces = rest.len() - trimmed.len();
+                let colon_index = after_header + spaces;
+                out.push_str(&body[..=colon_index]);
+                out.push_str(" [redacted]");
+                out.push_str(ending);
+                continue;
+            }
+        }
+        out.push_str(&redact_tokens_in_text(body));
+        out.push_str(ending);
+    }
+    out
+}
+
 pub fn sign_gateway_unknown_token_from_file(
     path: &Path,
     at_ms: i64,
@@ -958,11 +1093,13 @@ impl HandoffVerifier {
             ));
         }
         let file = read_key_file(&self.path)?;
-        if at_ms > file.not_after_ms {
-            return Err(HandoffError::Expired);
-        }
-        if file.issued_at_ms > at_ms.saturating_add(CLOCK_SKEW_MS) {
-            return Err(HandoffError::NotYetValid);
+        if let Some(not_after_ms) = file.not_after_ms {
+            if at_ms > not_after_ms {
+                return Err(HandoffError::Expired);
+            }
+            if file.issued_at_ms > at_ms.saturating_add(CLOCK_SKEW_MS) {
+                return Err(HandoffError::NotYetValid);
+            }
         }
         let mut parts = token.split('.');
         let version = parts
@@ -1007,9 +1144,9 @@ impl HandoffVerifier {
         if claims.network != file.network {
             return Err(HandoffError::NetworkMismatch);
         }
-        if claims.issued_at_ms < file.issued_at_ms || claims.not_after_ms > file.not_after_ms {
+        if claims.issued_at_ms != file.issued_at_ms || claims.not_after_ms != file.not_after_ms {
             return Err(HandoffError::InvalidClaims(
-                "token validity exceeds key file window",
+                "token validity does not match key file window",
             ));
         }
         validate_claims(&claims, at_ms)?;
@@ -1292,14 +1429,14 @@ mod tests {
             assert!(verifier.verify_token(malformed, at).is_err());
         }
 
-        // Flip a bit in the HMAC tag.
-        let mut tampered_tag = token.clone().into_bytes();
-        let last = tampered_tag.last_mut().unwrap();
-        *last = if *last == b'A' { b'B' } else { b'A' };
+        // Flip a character in the middle of the HMAC tag so the base64 tag
+        // remains canonical and the verifier reaches signature comparison.
+        let (prefix, tag) = token.rsplit_once('.').unwrap();
+        let mut tag_bytes = tag.as_bytes().to_vec();
+        tag_bytes[5] = if tag_bytes[5] == b'A' { b'B' } else { b'A' };
+        let tampered_tag = format!("{prefix}.{}", String::from_utf8(tag_bytes).unwrap());
         assert_eq!(
-            verifier
-                .verify_token(std::str::from_utf8(&tampered_tag).unwrap(), at)
-                .unwrap_err(),
+            verifier.verify_token(&tampered_tag, at).unwrap_err(),
             HandoffError::InvalidSignature
         );
 
@@ -1602,5 +1739,93 @@ mod tests {
         assert_eq!(verified.source_type(), "gateway");
         assert_eq!(verified.identity_source(), HandoffIdentitySource::Unknown);
         assert!(runtime.verify_token(&format!("{token}x"), now()).is_err());
+    }
+
+    #[test]
+    fn instance_lifetime_tokens_survive_24h_until_stop_or_rotation() {
+        let dir = TestDir::new("lifetime");
+        let signer =
+            HandoffSigner::generate_instance_lifetime("lifetime-instance", 1, "net").unwrap();
+        let path = write_signer(&dir, &signer);
+        let verifier = HandoffVerifier::new(&path);
+        let token = signer
+            .sign(HandoffPeer::tun_source_ip(
+                "192.168.3.190".parse().unwrap(),
+                None,
+            ))
+            .unwrap();
+        let at = now();
+        assert!(verifier.verify_token(&token, at).is_ok());
+        let after_24h = at + 25 * 60 * 60 * 1000;
+        let after_30d = at + 30 * 24 * 60 * 60 * 1000;
+        let verified = verifier.verify_token(&token, after_24h).unwrap();
+        assert_eq!(verified.client_ip(), Some("192.168.3.190".parse().unwrap()));
+        assert!(verifier.verify_token(&token, after_30d).is_ok());
+
+        // Successful stop/cleanup removes the key file; the old token is rejected.
+        remove_handoff_file_if_instance(&path, "lifetime-instance").unwrap();
+        assert!(!path.exists());
+        assert!(matches!(
+            verifier.verify_token(&token, after_24h),
+            Err(HandoffError::MissingKeyFile(_))
+        ));
+
+        // Restart/rotation writes a new instance key; the old token is rejected.
+        let restarted =
+            HandoffSigner::generate_instance_lifetime("lifetime-instance", 2, "net").unwrap();
+        restarted.write_key_file(&path, None).unwrap();
+        assert_eq!(
+            verifier.verify_token(&token, after_24h).unwrap_err(),
+            HandoffError::InvalidSignature
+        );
+        let new_token = restarted.sign(HandoffPeer::Unknown).unwrap();
+        assert!(verifier.verify_token(&new_token, after_24h).is_ok());
+    }
+
+    #[test]
+    fn explicit_ttl_api_still_rejects_expired_tokens() {
+        let dir = TestDir::new("ttl-api");
+        let signer = HandoffSigner::generate_with_ttl("ttl-instance", 1, "net", 60_000).unwrap();
+        let path = write_signer(&dir, &signer);
+        let verifier = HandoffVerifier::new(&path);
+        let token = signer.sign(HandoffPeer::Unknown).unwrap();
+        let at = now();
+        assert!(verifier.verify_token(&token, at).is_ok());
+        assert_eq!(
+            verifier.verify_token(&token, at + 61_000).unwrap_err(),
+            HandoffError::Expired
+        );
+        // A signed token cannot alter the key-file validity window.
+        let mut claims = signer.claims_for(HandoffPeer::Unknown);
+        claims.not_after_ms = None;
+        let tampered_window = signer.encode_claims(&claims).unwrap();
+        assert!(matches!(
+            verifier.verify_token(&tampered_window, at),
+            Err(HandoffError::InvalidClaims(_))
+        ));
+    }
+
+    #[test]
+    fn redaction_hides_tokens_and_handoff_headers_from_log_output() {
+        let dir = TestDir::new("redact");
+        let (signer, _) = valid_signer(&dir);
+        let token = signer
+            .sign(HandoffPeer::tun_source_ip(
+                "192.168.3.190".parse().unwrap(),
+                None,
+            ))
+            .unwrap();
+        let input = format!(
+            "normal supervisor line\nX-ProxyBot-Handoff: {token}\nroutine error {token} end\nx-proxybot-handoff: raw-value\nv1.bad.bad\n"
+        );
+        let redacted = redact_handoff_tokens(&input);
+        assert!(!redacted.contains(&token));
+        assert!(!redacted.contains("raw-value"));
+        assert!(redacted.contains("normal supervisor line"));
+        assert!(redacted.contains("X-ProxyBot-Handoff: [redacted]"));
+        assert!(redacted.contains("routine error [redacted-handoff-token] end"));
+        assert!(redacted.contains("x-proxybot-handoff: [redacted]"));
+        assert!(!redacted.contains("v1.bad.bad"));
+        assert!(redacted.contains("[redacted-handoff-token]"));
     }
 }

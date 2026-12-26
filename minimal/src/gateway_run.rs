@@ -917,8 +917,12 @@ pub fn start(
             }
         }
     }
-    let tail = fs::read_to_string(dir.join("supervisor.log")).unwrap_or_default();
-    let child_tail = fs::read_to_string(dir.join("sing-box.log")).unwrap_or_default();
+    let tail = crate::gateway_handoff::redact_handoff_tokens(
+        &fs::read_to_string(dir.join("supervisor.log")).unwrap_or_default(),
+    );
+    let child_tail = crate::gateway_handoff::redact_handoff_tokens(
+        &fs::read_to_string(dir.join("sing-box.log")).unwrap_or_default(),
+    );
     let cleanup = cleanup_error
         .map(|error| format!("\n--- cleanup ---\n{error}"))
         .unwrap_or_default();
@@ -976,11 +980,10 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
         "{}/{}/{}",
         detected.interface, detected.lan_ip, detected.lan_cidr
     );
-    let handoff = crate::gateway_handoff::HandoffSigner::generate(
+    let handoff = crate::gateway_handoff::HandoffSigner::generate_instance_lifetime(
         &args.instance,
         handoff_generation,
         handoff_network,
-        crate::gateway_handoff::DEFAULT_HANDOFF_TTL_MS,
     )
     .context("generate gateway handoff key")?;
     let config_path = dir.join("singbox.json");
@@ -2133,6 +2136,66 @@ mod tests {
         assert_eq!(parsed.handoff_generation, None);
         assert!(parsed.handoff_file.is_empty());
         assert!(!snapshot_from_state(&parsed).policy.block_quic);
+    }
+
+    #[test]
+    fn handoff_key_cleanup_only_removes_matching_instance() {
+        let dir = std::env::temp_dir().join(format!(
+            "proxybot-gw-handoff-cleanup-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let key_file = dir.join("handoff.json");
+        let signer =
+            crate::gateway_handoff::HandoffSigner::generate_instance_lifetime("other", 1, "net")
+                .unwrap();
+        signer.write_key_file(&key_file, None).unwrap();
+        let mut state = test_state("stopped");
+        state.handoff_file = key_file.display().to_string();
+        state.log_dir = dir.display().to_string();
+        remove_handoff_file_for_state(&state);
+        assert!(
+            key_file.exists(),
+            "another instance's key must not be removed"
+        );
+
+        let signer = crate::gateway_handoff::HandoffSigner::generate_instance_lifetime(
+            "test-instance",
+            1,
+            "net",
+        )
+        .unwrap();
+        signer.write_key_file(&key_file, None).unwrap();
+        remove_handoff_file_for_state(&state);
+        assert!(
+            !key_file.exists(),
+            "matching instance key is removed on stop"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn private_helpers_restrict_instance_dir_and_config_modes() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir =
+            std::env::temp_dir().join(format!("proxybot-gw-private-modes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        set_private_dir(&dir).unwrap();
+        assert_eq!(
+            fs::metadata(&dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        let file = dir.join("singbox.json");
+        fs::write(&file, b"{}").unwrap();
+        set_private_file(&file).unwrap();
+        assert_eq!(
+            fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     fn fake_stop(

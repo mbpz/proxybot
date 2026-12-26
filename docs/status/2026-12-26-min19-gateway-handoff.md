@@ -18,8 +18,17 @@ authenticated handoff while keeping the explicit HTTP proxy behavior unchanged.
   `aws_lc_rs::hmac::verify` (constant-time compare).
 - Normalized claims contain source (`gateway`), transport (`singbox` /
   `wireguard`), typed peer kind, client IP or tunnel address, transport peer
-  id, identity source, confidence, network, instance id, generation, and a
-  validity window.
+  id, identity source, confidence, network, instance id, generation, and an
+  optional validity window.
+- Production credentials are **instance-lifetime**:
+  `generate_instance_lifetime` emits no wall-clock expiry. A token remains
+  valid while the matching instance key file is present, and is invalidated by
+  a successful stop, restart/key rotation, or key-file removal. A gateway
+  running longer than 24 hours keeps its metadata; it does not silently
+  downgrade on a timer.
+- Explicit-TTL credentials remain available only through
+  `HandoffSigner::generate_with_ttl` for ephemeral/unit-test use; expired and
+  future-dated TTL tokens are still rejected and covered by tests.
 - Typed `VerifiedHandoff` / `PeerContext` accept only legal combinations:
   - `Unknown`: gateway provenance, no peer identity.
   - `TunSourceIp`: sing-box TUN inferred source IP only.
@@ -28,8 +37,8 @@ authenticated handoff while keeping the explicit HTTP proxy behavior unchanged.
   unset for all of these paths.
 - Tokens use `v1.<base64url payload>.<base64url HMAC tag>`. Verification rejects
   missing/malformed/oversized tokens, tag or payload tampering, wrong key,
-  wrong instance id/generation/network, expired/not-yet-valid windows, and
-  illegal claim combinations.
+  wrong instance id/generation/network, expired/not-yet-valid explicit-TTL
+  windows, and illegal claim combinations.
 
 ## Gateway integration
 
@@ -52,6 +61,14 @@ authenticated handoff while keeping the explicit HTTP proxy behavior unchanged.
   `source_type=gateway`, identity unknown. Missing, invalid, tampered, wrong
   instance/key, or legacy unauthenticated headers never elevate provenance or
   identity: the request downgrades to the normal `local_proxy`/unknown path.
+- Generated sing-box config uses `log.level = "warn"` by default (never
+  `debug`/`trace`), so normal runs do not enable verbose HTTP outbound header
+  logging. Gateway start/launchd error paths run log tails through
+  `redact_handoff_tokens` so handoff header values/tokens are not printed to
+  the UI or ordinary application output. No code path prints the whole
+  generated config or a handoff token. Tests cover the generated config log
+  level and that tokens stay out of log/route/inbound sections and CLI/UI
+  summaries.
 - Old `state.json` files without `handoff_generation` / `handoff_file` remain
   readable. An old running sing-box instance that still emits raw headers is
   downgraded to unknown/local proxy until the gateway is restarted with the
@@ -82,7 +99,8 @@ untrusted socket.
    A later storage/schema change can persist the public key explicitly; it
    must not be treated as an application user identity.
 4. The in-memory registry is bounded (1024 entries), one-shot, and discards
-   expired entries. If R2 fails to deliver a valid entry, capture degrades to
+   expired explicit-TTL entries (instance-lifetime entries remain valid until
+   consumed). If R2 fails to deliver a valid entry, capture degrades to
    `local_proxy`/unknown; it never trusts raw headers as a fallback.
 5. R2 must not add signing keys to argv, logs, or external transport configs.
    If it uses signed tokens over a trusted channel, it must follow the same
@@ -95,19 +113,23 @@ untrusted socket.
   compromise. Other OS users cannot read the key file.
 - Root and the gateway supervisor are trusted. Root can read/modify the key
   file and proxy memory.
-- Tokens are bearer replayable until the key file validity window expires
-  (default 24 hours) or the gateway restarts and rotates the key. Tokens are
-  not one-time per request.
-- The default token/key window is 24 hours; a gateway running longer without a
-  restart will downgrade new metadata to unknown/local proxy after expiry until
-  restarted. No live token refresh is implemented.
-- A forcibly killed (`SIGKILL`) supervisor cannot run cleanup; the key file may
-  remain until the next gateway start overwrites it or the window expires.
-  Normal stop/exit removes it.
-- sing-box debug logging is still enabled in generated config; although the key
-  never enters the config, root-readable instance logs could contain a
-  precomputed handoff token header. The instance directory/logs are `0700`
-  root-only.
+- Production instance-lifetime tokens are bearer replayable indefinitely while
+  the key file remains present and matching. They are not one-time per request
+  and do not expire by wall clock; invalidation requires a successful stop,
+  restart/key rotation, or key-file removal.
+- A forcibly killed (`SIGKILL`) supervisor cannot run cleanup; the key file
+  remains valid until a normal `gateway stop`/restart removes or rotates it (or
+  an operator removes the file). Normal stop/exit removes it. There is no
+  automatic rotation/refresh loop.
+- Explicit-TTL tokens are intended for ephemeral/unit tests; production must
+  use `generate_instance_lifetime`. If a future caller opts into TTL, expiry is
+  explicit and rejected by verification rather than silent.
+- Generated sing-box config defaults to `log.level = "warn"`; the precomputed
+  handoff token still exists in the `0600` config file inside the `0700`
+  root-only instance directory (and may be logged by an externally replaced
+  sing-box binary if an operator manually raises log verbosity). The signing
+  key never enters the config/log. Gateway-visible log tails are token-redacted
+  as defense in depth.
 - Unix file mode checks/ownership apply on macOS; the handoff key file ACL is
   not enforced on Windows (Gateway itself is macOS-only).
 - No WireGuard data-plane transport is implemented here; the R2 typed interface
@@ -115,7 +137,9 @@ untrusted socket.
 
 ## Local verification
 
-- `cargo test --offline --locked --manifest-path minimal/Cargo.toml`
+- `cargo test --offline --locked --manifest-path minimal/Cargo.toml` (includes
+  instance-lifetime validity beyond 24 hours, stop/rotation rejection, explicit
+  TTL expiry, token redaction, and config log-level/token-placement tests)
 - `cargo clippy --offline --locked --manifest-path minimal/Cargo.toml --all-targets -- -D warnings`
 - Not run: root `gateway start`/launchd/pf/TUN validation, real devices, or
   system proxy/CA/pf/LaunchDaemon changes.

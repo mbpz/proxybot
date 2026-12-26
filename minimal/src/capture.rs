@@ -911,7 +911,8 @@ mod metadata_tests {
             let path = temp_store_path(name);
             let handoff_path = path.with_extension("handoff.json");
             let signer =
-                HandoffSigner::generate("capture-test-instance", 1, "test-net", 60_000).unwrap();
+                HandoffSigner::generate_instance_lifetime("capture-test-instance", 1, "test-net")
+                    .unwrap();
             signer.write_key_file(&handoff_path, None).unwrap();
             let store = Arc::new(Store::open(&path).unwrap());
             let (events, _) = broadcast::channel::<String>(64);
@@ -1264,7 +1265,7 @@ mod metadata_tests {
         )
         .await;
         let other_signer =
-            HandoffSigner::generate("other-instance", 1, "other-net", 60_000).unwrap();
+            HandoffSigner::generate_instance_lifetime("other-instance", 1, "other-net").unwrap();
         let wrong_key = other_signer
             .sign(HandoffPeer::tun_source_ip(
                 "192.168.3.190".parse().unwrap(),
@@ -1357,7 +1358,8 @@ mod metadata_tests {
             passthrough: Arc::new(RwLock::new(Vec::new())),
             handoff: HandoffRuntime::ephemeral(),
         });
-        let signer = HandoffSigner::generate("direct-instance", 1, "direct-net", 60_000).unwrap();
+        let signer =
+            HandoffSigner::generate_instance_lifetime("direct-instance", 1, "direct-net").unwrap();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()

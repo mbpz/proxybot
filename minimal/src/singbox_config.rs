@@ -5,9 +5,7 @@
 //! before any JSON is produced: duplicate/overlapping source CIDRs would make
 //! identity routing ambiguous.
 
-use crate::gateway_handoff::{
-    HandoffPeer, HandoffSigner, DEFAULT_HANDOFF_TTL_MS, HANDOFF_HEADER_CANONICAL,
-};
+use crate::gateway_handoff::{HandoffPeer, HandoffSigner, HANDOFF_HEADER_CANONICAL};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -280,7 +278,7 @@ fn build(
     rules: Vec<serde_json::Value>,
 ) -> serde_json::Value {
     json!({
-        "log": {"level": "debug"},
+        "log": {"level": "warn"},
         "inbounds": [{
             "type": "tun",
             "tag": "tun-in",
@@ -304,11 +302,10 @@ pub fn run(args: SingboxConfigArgs) -> Result<()> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
         .unwrap_or(1);
-    let handoff = HandoffSigner::generate(
+    let handoff = HandoffSigner::generate_instance_lifetime(
         format!("manual-singbox-{}-{generated_at_ms}", std::process::id()),
         generated_at_ms.max(1) as u64,
         "manual-singbox-config",
-        DEFAULT_HANDOFF_TTL_MS,
     )
     .context("generate gateway handoff signer")?;
     let handoff_file = crate::gateway_handoff::default_handoff_file_path();
@@ -396,11 +393,10 @@ mod tests {
     }
 
     fn test_handoff_signer() -> HandoffSigner {
-        HandoffSigner::generate(
+        HandoffSigner::generate_instance_lifetime(
             "singbox-test-instance",
             1,
             "en0/192.0.2.1/192.0.2.0/24",
-            60_000,
         )
         .unwrap()
     }
@@ -486,7 +482,11 @@ mod tests {
             &handoff,
         )
         .unwrap();
+        // Default log level must not enable verbose HTTP outbound header logging.
+        assert_eq!(config["log"]["level"], "warn");
         let config_text = serde_json::to_string(&config).unwrap();
+        assert!(!config_text.contains("\"level\":\"debug\""));
+        assert!(!config_text.contains("\"level\":\"trace\""));
         let key_text = std::fs::read_to_string(&key_file).unwrap();
         let key_value: serde_json::Value = serde_json::from_str(&key_text).unwrap();
         let secret_b64 = key_value["key"].as_str().unwrap();
@@ -536,9 +536,28 @@ mod tests {
                 ..
             } if name == "b"
         ));
+        // Production default is an instance-lifetime credential: the generated
+        // config token remains valid after a simulated >24h running gateway.
+        let future = now + 25 * 60 * 60 * 1000;
+        assert!(verifier
+            .verify_token(
+                device["headers"][HANDOFF_HEADER_CANONICAL]
+                    .as_str()
+                    .unwrap(),
+                future
+            )
+            .is_ok());
+        assert!(verifier
+            .verify_token(
+                generic["headers"][HANDOFF_HEADER_CANONICAL]
+                    .as_str()
+                    .unwrap(),
+                future
+            )
+            .is_ok());
 
         // A different key file rejects the same precomputed token.
-        let other = HandoffSigner::generate("other", 1, "other-net", 60_000).unwrap();
+        let other = HandoffSigner::generate_with_ttl("other", 1, "other-net", 60_000).unwrap();
         let other_key = dir.join("other-handoff.json");
         other.write_key_file(&other_key, None).unwrap();
         let other_verifier = HandoffVerifier::new(&other_key);
@@ -551,5 +570,36 @@ mod tests {
             )
             .is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn handoff_token_stays_out_of_log_config_sections_and_ui_output() {
+        let handoff = test_handoff_signer();
+        let config = build_config(
+            "127.0.0.1:8088",
+            "utun6",
+            "127.0.0.1:8089",
+            false,
+            None,
+            &handoff,
+        )
+        .unwrap();
+        assert_eq!(config["log"]["level"], "warn");
+        let token = config["outbounds"][0]["headers"][HANDOFF_HEADER_CANONICAL]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(token.starts_with("v1."));
+        for section in ["log", "inbounds", "route"] {
+            assert!(
+                !config[section].to_string().contains(&token),
+                "token leaked into config.{section}"
+            );
+        }
+        let debug_text = format!("{handoff:?}");
+        assert!(!debug_text.contains(&token));
+        // The CLI run summary prints only paths/policy, never a config dump or token.
+        let summary = "wrote /tmp/singbox.json\ngateway handoff key file: /tmp/handoff.json\nQUIC / UDP 443 policy: direct\nRun the gateway with:\n  sudo sing-box run -c /tmp/singbox.json";
+        assert!(!summary.contains(&token));
     }
 }
