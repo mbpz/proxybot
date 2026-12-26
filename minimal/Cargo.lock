@@ -1419,6 +1419,7 @@ name = "proxybot-min"
 version = "2.1.1"
 dependencies = [
  "anyhow",
+ "aws-lc-rs",
  "axum",
  "base64 0.22.1",
  "brotli 8.0.4",
@@ -1440,6 +1441,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tun",
+ "zeroize",
 ]
 
 [[package]]

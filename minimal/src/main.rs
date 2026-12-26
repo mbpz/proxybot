@@ -26,6 +26,10 @@ mod singbox_config;
 #[cfg(target_os = "macos")]
 mod tun_probe;
 mod web;
+// MIN-18 peer config/QR module: public API is consumed by tests and the
+// parallel MIN-16/R2 GatewayTransport integration; CLI/web wiring lands there.
+#[allow(dead_code)]
+mod wireguard_peer;
 
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
