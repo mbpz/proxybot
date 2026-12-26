@@ -1,9 +1,7 @@
-//! Transport-neutral Gateway boundary and the explicit sing-box/TUN adapter.
+//! Transport-neutral Gateway boundary and its two explicit backends.
 //!
-//! GW-R1 defines the contract only: [`SingBoxTransport`] is the current
-//! compatibility backend and the legacy default. [`WireGuardTransportStub`]
-//! reserves the typed contract for the native WireGuard backend (GW-R2); it
-//! reports unavailable and is never selected by the CLI. Switching the default
+//! [`SingBoxTransport`] remains the legacy default. [`WireGuardTransport`] is
+//! the real Rust-native, opt-in backend added in GW-R2; switching the default
 //! remains a MIN-26 GA decision.
 
 use crate::gateway_run;
@@ -12,8 +10,11 @@ use crate::singbox_config;
 use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::io::{Read, Write};
 use std::net::IpAddr;
+use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 /// Current default until the MIN-26 GA decision. Do not flip to WireGuard in R1.
 #[allow(dead_code)]
@@ -37,7 +38,7 @@ pub enum Capability {
     UsesLaunchd,
     RequiresExternalBinary,
     SupportsBlockQuic,
-    /// Target contract for native WireGuard (GW-R2); not available in GW-R1.
+    /// Native WireGuard (GW-R2) runs without root/TUN/pf.
     SupportsUnprivileged,
     /// Target contract for WireGuard public-key/tunnel-address identity.
     SupportsTransportConfirmedIdentity,
@@ -74,14 +75,12 @@ impl TransportCapabilities {
         ])
     }
 
-    /// Declared target contract for native WireGuard. In GW-R1 this only
-    /// documents the future backend contract; [`WireGuardTransportStub`]
-    /// always fails preflight/start and has no runtime implementation.
+    /// Capabilities of the native WireGuard runtime: unprivileged and
+    /// transport-confirmed peer identity. QUIC policy is not claimed here.
     pub fn wireguard_contract() -> Self {
         Self::new([
             Capability::SupportsUnprivileged,
             Capability::SupportsTransportConfirmedIdentity,
-            Capability::SupportsBlockQuic,
         ])
     }
 
@@ -107,14 +106,14 @@ pub enum PeerIdentity {
     /// Identity inferred from TUN source IP/CIDR metadata. This is not proof of
     /// a device or user and remains the current sing-box behaviour.
     InferredSourceIp,
-    /// Identity confirmed by the transport handshake (future WireGuard peer
-    /// public key and tunnel address). Not produced by SingBoxTransport.
+    /// Identity confirmed by the WireGuard handshake (peer public key and
+    /// tunnel address). Not produced by SingBoxTransport.
     TransportConfirmed,
 }
 
 /// Transport-neutral peer metadata consumed by UI/storage. `transport_peer_id`
-/// is an opaque transport-confirmed identifier; for native WireGuard it will
-/// carry the client public key. TUN source-IP peers leave it unset.
+/// is an opaque transport-confirmed identifier; for native WireGuard it
+/// carries the client public key. TUN source-IP peers leave it unset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PeerContext {
     pub transport: TransportId,
@@ -127,6 +126,14 @@ pub struct PeerContext {
     pub identity: PeerIdentity,
     #[serde(default)]
     pub display_name: Option<String>,
+    #[serde(default)]
+    pub last_handshake_at_ms: Option<i64>,
+    #[serde(default)]
+    pub rx_bytes: u64,
+    #[serde(default)]
+    pub tx_bytes: u64,
+    #[serde(default)]
+    pub last_error: Option<String>,
 }
 
 impl From<crate::gateway_handoff::PeerContext> for PeerContext {
@@ -164,6 +171,10 @@ impl PeerContext {
             source_ip: None,
             identity: PeerIdentity::Unknown,
             display_name: None,
+            last_handshake_at_ms: None,
+            rx_bytes: 0,
+            tx_bytes: 0,
+            last_error: None,
         }
     }
 
@@ -175,9 +186,7 @@ impl PeerContext {
         }
     }
 
-    /// Type-level reservation for the future WireGuard backend. GW-R1 never
-    /// produces this from a real backend and does not claim WireGuard support.
-    #[allow(dead_code)]
+    /// Constructor for a transport-confirmed WireGuard peer context.
     pub fn wireguard_transport_confirmed(
         public_key: impl Into<String>,
         tunnel_addr: IpAddr,
@@ -189,6 +198,10 @@ impl PeerContext {
             source_ip: None,
             identity: PeerIdentity::TransportConfirmed,
             display_name: None,
+            last_handshake_at_ms: None,
+            rx_bytes: 0,
+            tx_bytes: 0,
+            last_error: None,
         }
     }
 
@@ -196,6 +209,24 @@ impl PeerContext {
         self.display_name = Some(display_name.into());
         self
     }
+}
+
+/// A typed handoff request passed from a WireGuard stream to the local MITM
+/// adapter. R2 carries the PeerContext only to this interface; final
+/// authenticated capture ingress is MIN-19, so no spoofable proxy header is
+/// added to claim a trusted capture identity here.
+#[derive(Debug, Clone)]
+pub struct HandoffRequest {
+    pub peer: PeerContext,
+    pub destination: SocketAddr,
+}
+
+pub trait HandoffStream: Read + Write + Send {
+    fn set_nonblocking_mode(&mut self, nonblocking: bool) -> std::io::Result<()>;
+}
+
+pub trait PeerHandoff: Send + Sync {
+    fn connect(&self, request: &HandoffRequest) -> std::io::Result<Box<dyn HandoffStream>>;
 }
 
 /// Transport-neutral traffic policy. R1 supports the existing block-QUIC
@@ -458,6 +489,11 @@ impl GatewayTransport for SingBoxTransport {
             ));
         }
         match gateway_run::preflight_singbox(self.options.singbox.as_deref()) {
+            Ok(()) if crate::wireguard_daemon::is_running() => Ok(PreflightReport::not_ready(
+                self.id(),
+                capabilities,
+                "WireGuard gateway is already running; stop it before starting sing-box",
+            )),
             Ok(()) => Ok(PreflightReport::ready(self.id(), capabilities)),
             Err(error) => Ok(PreflightReport::not_ready(
                 self.id(),
@@ -468,6 +504,9 @@ impl GatewayTransport for SingBoxTransport {
     }
 
     fn start(&self, policy: &TrafficPolicy) -> Result<TransportEvent> {
+        if crate::wireguard_daemon::is_running() {
+            bail!("WireGuard gateway is already running; stop it before starting sing-box");
+        }
         // `gateway_run::start` remains authoritative: it owns the start lock,
         // stale-state reconciliation and recovery ordering. Calling the
         // side-effect-free preflight first would incorrectly reject a start
@@ -513,18 +552,128 @@ impl GatewayTransport for SingBoxTransport {
     }
 }
 
-/// Contract-only placeholder for the future Rust WireGuard data plane
-/// (MIN-17). It has no key handling, socket, or traffic path and must not be
-/// selected as a default or presented as a working backend.
-#[derive(Debug, Clone, Copy, Default)]
-#[allow(dead_code)]
-pub struct WireGuardTransportStub;
+/// Backend-specific launch settings for the native WireGuard runtime. Peer
+/// state is the existing `wireguard_peer` JSON store; no secrets are copied
+/// into this type.
+#[derive(Debug, Clone)]
+pub struct WireGuardOptions {
+    pub state_path: PathBuf,
+    pub bind_ip: IpAddr,
+    /// `None` uses the persisted server listen port; `Some(0)` requests an
+    /// ephemeral port for tests.
+    pub listen_port: Option<u16>,
+    pub handoff_addr: SocketAddr,
+    pub dns_upstream: Option<SocketAddr>,
+    pub max_peers: usize,
+    pub max_tcp_connections: usize,
+}
 
-#[allow(dead_code)]
-const WIREGUARD_NOT_IMPLEMENTED: &str =
-    "WireGuard transport is not implemented in GW-R1 (MIN-16); native data plane is MIN-17";
+impl Default for WireGuardOptions {
+    fn default() -> Self {
+        Self {
+            state_path: crate::platform::data_dir()
+                .join("wireguard")
+                .join("peers.json"),
+            bind_ip: IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED),
+            listen_port: None,
+            handoff_addr: SocketAddr::from(([127, 0, 0, 1], 8089)),
+            dns_upstream: Some(SocketAddr::from(([1, 1, 1, 1], 53))),
+            max_peers: 128,
+            max_tcp_connections: 64,
+        }
+    }
+}
 
-impl GatewayTransport for WireGuardTransportStub {
+/// Real Rust-native WireGuard backend. It is opt-in and never selected by the
+/// default CLI until MIN-26; no root, TUN, pf or external process is used.
+pub struct WireGuardTransport {
+    options: WireGuardOptions,
+    handoff: Arc<dyn PeerHandoff>,
+    runtime: Mutex<Option<crate::wireguard_runtime::WireGuardRuntime>>,
+}
+
+impl std::fmt::Debug for WireGuardTransport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WireGuardTransport")
+            .field("options", &self.options)
+            .field(
+                "runtime_active",
+                &self
+                    .runtime
+                    .lock()
+                    .map(|guard| guard.is_some())
+                    .unwrap_or(false),
+            )
+            .finish()
+    }
+}
+
+impl Default for WireGuardTransport {
+    fn default() -> Self {
+        Self::new(WireGuardOptions::default())
+    }
+}
+
+impl WireGuardTransport {
+    pub fn new(options: WireGuardOptions) -> Self {
+        let handoff = Arc::new(crate::wireguard_runtime::LocalTransparentHandoff::new(
+            options.handoff_addr,
+        ));
+        Self::with_handoff(options, handoff)
+    }
+
+    pub fn with_handoff(options: WireGuardOptions, handoff: Arc<dyn PeerHandoff>) -> Self {
+        Self {
+            options,
+            handoff,
+            runtime: Mutex::new(None),
+        }
+    }
+
+    pub fn runtime_status(&self) -> Option<crate::wireguard_runtime::WireGuardRuntimeStatus> {
+        self.runtime
+            .lock()
+            .ok()
+            .and_then(|guard| guard.as_ref().map(|runtime| runtime.status()))
+    }
+
+    fn status_snapshot(
+        status: &crate::wireguard_runtime::WireGuardRuntimeStatus,
+    ) -> GatewaySnapshot {
+        GatewaySnapshot {
+            transport: TransportId::WireGuard,
+            capabilities: TransportCapabilities::for_transport(TransportId::WireGuard),
+            health: status.health,
+            policy: TrafficPolicy::default(),
+            peers: status
+                .peers
+                .iter()
+                .map(|peer| peer.context.clone())
+                .collect(),
+            lifecycle: Some(GatewayLifecycleSnapshot {
+                instance_id: status.instance_id.clone(),
+                supervisor_pid: std::process::id(),
+                child_pid: None,
+                started_at: status.started_at_ms,
+                last_heartbeat_at: status.last_heartbeat_at_ms,
+                exit_code: None,
+                exit_signal: None,
+                exit_reason: status.last_error.clone(),
+            }),
+            recovery: GatewayRecoverySnapshot {
+                status: if status.last_error.is_some() {
+                    "degraded"
+                } else {
+                    "not_needed"
+                }
+                .into(),
+                errors: status.last_error.iter().cloned().collect(),
+            },
+        }
+    }
+}
+
+impl GatewayTransport for WireGuardTransport {
     fn id(&self) -> TransportId {
         TransportId::WireGuard
     }
@@ -533,32 +682,100 @@ impl GatewayTransport for WireGuardTransportStub {
         TransportCapabilities::for_transport(TransportId::WireGuard)
     }
 
-    fn preflight(&self, _policy: &TrafficPolicy) -> Result<PreflightReport> {
-        Ok(PreflightReport::not_ready(
-            TransportId::WireGuard,
-            self.capabilities(),
-            WIREGUARD_NOT_IMPLEMENTED,
-        ))
+    fn preflight(&self, policy: &TrafficPolicy) -> Result<PreflightReport> {
+        let capabilities = self.capabilities();
+        if policy.block_quic && !capabilities.contains(Capability::SupportsBlockQuic) {
+            return Ok(PreflightReport::not_ready(
+                self.id(),
+                capabilities,
+                "block_quic/QUIC policy is not implemented for WireGuard in GW-R2",
+            ));
+        }
+        if gateway_run::singbox_active() {
+            return Ok(PreflightReport::not_ready(
+                self.id(),
+                capabilities,
+                "sing-box Gateway is already active; stop it before starting WireGuard",
+            ));
+        }
+        if crate::wireguard_daemon::is_running() {
+            return Ok(PreflightReport::not_ready(
+                self.id(),
+                capabilities,
+                "WireGuard gateway is already running",
+            ));
+        }
+        match crate::wireguard_runtime::preflight_state(&self.options.state_path) {
+            Ok(()) => Ok(PreflightReport::ready(self.id(), capabilities)),
+            Err(error) => Ok(PreflightReport::not_ready(
+                self.id(),
+                capabilities,
+                format!("{error:#}"),
+            )),
+        }
     }
 
-    fn start(&self, _policy: &TrafficPolicy) -> Result<TransportEvent> {
-        bail!("{WIREGUARD_NOT_IMPLEMENTED}")
-    }
-
-    fn stop(&self) -> Result<TransportEvent> {
-        bail!("{WIREGUARD_NOT_IMPLEMENTED}")
-    }
-
-    fn status(&self) -> Result<GatewayStatus> {
-        Ok(GatewayStatus {
+    fn start(&self, policy: &TrafficPolicy) -> Result<TransportEvent> {
+        let report = self.preflight(policy)?;
+        if !report.ready {
+            bail!("{}", report.issues.join("; "));
+        }
+        let mut guard = self
+            .runtime
+            .lock()
+            .map_err(|_| anyhow::anyhow!("WireGuard runtime lock poisoned"))?;
+        if guard.is_some() {
+            bail!("WireGuard transport is already active for this Gateway instance");
+        }
+        let config = crate::wireguard_runtime::WireGuardRuntimeConfig {
+            state_path: self.options.state_path.clone(),
+            bind_ip: self.options.bind_ip,
+            listen_port: self.options.listen_port,
+            dns_upstream: self.options.dns_upstream,
+            max_peers: self.options.max_peers,
+            max_tcp_connections: self.options.max_tcp_connections,
+        };
+        let runtime =
+            crate::wireguard_runtime::WireGuardRuntime::start(config, self.handoff.clone())?;
+        let instance_id = runtime.status().instance_id;
+        *guard = Some(runtime);
+        Ok(TransportEvent::Started {
             transport: TransportId::WireGuard,
-            health: GatewayHealth::Unsupported,
-            snapshot: None,
+            instance_id: if instance_id.is_empty() {
+                None
+            } else {
+                Some(instance_id)
+            },
         })
     }
 
+    fn stop(&self) -> Result<TransportEvent> {
+        if let Ok(mut guard) = self.runtime.lock() {
+            if let Some(mut runtime) = guard.take() {
+                runtime.stop();
+            }
+        }
+        Ok(TransportEvent::Stopped {
+            transport: TransportId::WireGuard,
+        })
+    }
+
+    fn status(&self) -> Result<GatewayStatus> {
+        let status = self.runtime_status();
+        match status {
+            Some(status) => Ok(GatewayStatus {
+                transport: TransportId::WireGuard,
+                health: status.health,
+                snapshot: Some(Self::status_snapshot(&status)),
+            }),
+            None => Ok(GatewayStatus::stopped(TransportId::WireGuard)),
+        }
+    }
+
     fn snapshot(&self) -> Result<Option<GatewaySnapshot>> {
-        Ok(None)
+        Ok(self
+            .runtime_status()
+            .map(|status| Self::status_snapshot(&status)))
     }
 }
 
@@ -876,19 +1093,30 @@ mod tests {
     }
 
     #[test]
-    fn wireguard_stub_is_explicitly_unavailable_and_not_the_default() {
-        let stub = WireGuardTransportStub;
-        assert_eq!(stub.id(), TransportId::WireGuard);
-        assert!(stub
+    fn wireguard_transport_is_opt_in_and_does_not_claim_block_quic() {
+        let transport = WireGuardTransport::default();
+        assert_eq!(transport.id(), TransportId::WireGuard);
+        assert!(transport
+            .capabilities()
+            .contains(Capability::SupportsUnprivileged));
+        assert!(transport
             .capabilities()
             .contains(Capability::SupportsTransportConfirmedIdentity));
-        let report = stub.preflight(&TrafficPolicy::default()).unwrap();
+        assert!(!transport.capabilities().contains(Capability::RequiresRoot));
+        assert!(!transport.capabilities().contains(Capability::UsesTun));
+        assert!(!transport.capabilities().contains(Capability::UsesPf));
+        assert!(!transport
+            .capabilities()
+            .contains(Capability::SupportsBlockQuic));
+        let report = transport.preflight(&TrafficPolicy::new(true)).unwrap();
         assert!(!report.ready);
-        assert!(report.issues[0].contains("not implemented"));
-        assert!(stub.start(&TrafficPolicy::default()).is_err());
-        assert!(stub.stop().is_err());
-        assert_eq!(stub.status().unwrap().health, GatewayHealth::Unsupported);
-        assert!(stub.snapshot().unwrap().is_none());
+        assert!(report
+            .issues
+            .iter()
+            .any(|issue| issue.contains("block_quic")));
+        assert_eq!(transport.status().unwrap().health, GatewayHealth::Stopped);
+        assert!(transport.snapshot().unwrap().is_none());
+        assert!(transport.stop().is_ok(), "stop is idempotent before start");
         assert_ne!(LEGACY_DEFAULT_TRANSPORT, TransportId::WireGuard);
     }
 

@@ -1809,6 +1809,12 @@ pub(crate) fn transport_status() -> Result<GatewayStatus> {
     })
 }
 
+/// True when the legacy sing-box supervisor state claims an active instance.
+/// Used to enforce one active transport before starting native WireGuard.
+pub(crate) fn singbox_active() -> bool {
+    read_state().map(|state| state.state == "running").unwrap_or(false)
+}
+
 pub fn status() -> Result<()> {
     // CLI output may be piped to `head`/`grep -q`; use normal SIGPIPE behavior
     // instead of Rust's panic-on-EPIPE (release builds abort on panic).

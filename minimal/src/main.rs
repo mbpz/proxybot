@@ -31,6 +31,10 @@ mod web;
 // keep the module compiled for tests on other targets without dead-code allows.
 #[cfg(any(target_os = "macos", test))]
 mod wireguard_peer;
+#[cfg(target_os = "macos")]
+mod wireguard_runtime;
+#[cfg(target_os = "macos")]
+mod wireguard_daemon;
 
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
@@ -158,6 +162,21 @@ enum GatewayCommand {
         /// Per-device source-IP routing file.
         #[arg(long)]
         devices: Option<std::path::PathBuf>,
+        /// Explicit backend selection; the default remains sing-box until MIN-26.
+        #[arg(long, default_value = "singbox")]
+        transport: String,
+        /// WireGuard peer state (default: <data-dir>/wireguard/peers.json).
+        #[arg(long)]
+        wg_state: Option<std::path::PathBuf>,
+        /// Local transparent/MITM handoff endpoint for WireGuard TCP streams.
+        #[arg(long, default_value = "127.0.0.1:8089")]
+        wg_handoff: std::net::SocketAddr,
+        /// Upstream DNS server for the minimal WireGuard UDP/53 relay.
+        #[arg(long, default_value = "1.1.1.1:53")]
+        wg_dns_upstream: std::net::SocketAddr,
+        /// Bind IPv4 address for the WireGuard UDP listener.
+        #[arg(long, default_value = "0.0.0.0")]
+        wg_bind: std::net::IpAddr,
     },
     /// Stop Gateway Beta and restore networking.
     Stop,
@@ -171,6 +190,9 @@ enum GatewayCommand {
     /// Internal: detached supervisor owning sing-box and network recovery.
     #[command(hide = true)]
     Supervise(gateway_run::SuperviseArgs),
+    /// Internal: foreground Rust WireGuard daemon.
+    #[command(name = "wireguard-daemon", hide = true)]
+    WireGuardDaemon(wireguard_daemon::DaemonArgs),
     /// LEGACY: old pf redirect/NAT anchor; use `gateway start` instead.
     #[command(hide = true)]
     Install {
@@ -297,6 +319,11 @@ fn print_command_list() {
     println!("    sudo proxybot gateway start --devices minimal/examples/devices.json");
     println!("    proxybot gateway status");
     println!();
+    println!("GATEWAY WIREGUARD (experimental opt-in; no root/TUN/pf)");
+    println!("  gateway start --transport wireguard [--wg-state FILE] [--wg-handoff ADDR]");
+    println!("      IPv4 TCP/80 and TCP/443 to the local MITM adapter, plus UDP/53 DNS relay.");
+    println!("      Default transport remains sing-box; IPv6/QUIC policy is not claimed.");
+    println!();
     println!("GATEWAY PEERS (WireGuard configuration / keys / QR)");
     println!("  gateway peer list");
     println!("  gateway peer add <NAME> [--endpoint-host HOST] [--endpoint-port PORT]");
@@ -369,23 +396,63 @@ fn print_command_list() {
 fn run_gateway(args: GatewayArgs) -> Result<()> {
     let data_dir = default_data_dir();
     match args.command {
-        GatewayCommand::Start { block_quic, singbox, tun, client_ip, devices } => {
-            let transport = gateway_transport::SingBoxTransport::new(
-                gateway_transport::SingBoxOptions { singbox, tun, client_ip, devices },
-            );
-            use gateway_transport::GatewayTransport as _;
-            let policy = gateway_transport::TrafficPolicy::new(block_quic);
-            let report = transport.preflight(&policy)?;
-            if report.transport != transport.id() {
-                anyhow::bail!("gateway transport preflight reported an unexpected source");
+        GatewayCommand::Start {
+            block_quic,
+            singbox,
+            tun,
+            client_ip,
+            devices,
+            transport,
+            wg_state,
+            wg_handoff,
+            wg_dns_upstream,
+            wg_bind,
+        } => {
+            match transport.as_str() {
+                "singbox" => {
+                    let transport = gateway_transport::SingBoxTransport::new(
+                        gateway_transport::SingBoxOptions { singbox, tun, client_ip, devices },
+                    );
+                    use gateway_transport::GatewayTransport as _;
+                    let policy = gateway_transport::TrafficPolicy::new(block_quic);
+                    let report = transport.preflight(&policy)?;
+                    if report.transport != transport.id() {
+                        anyhow::bail!("gateway transport preflight reported an unexpected source");
+                    }
+                    let event = transport.start(&policy)?;
+                    if event.transport() != transport.id() {
+                        anyhow::bail!("gateway transport reported an unexpected event source");
+                    }
+                    Ok(())
+                }
+                "wireguard" => {
+                    let options = gateway_transport::WireGuardOptions {
+                        state_path: wg_state.unwrap_or_else(|| {
+                            default_data_dir()
+                                .join("wireguard")
+                                .join("peers.json")
+                        }),
+                        bind_ip: wg_bind,
+                        listen_port: None,
+                        handoff_addr: wg_handoff,
+                        dns_upstream: Some(wg_dns_upstream),
+                        max_peers: 128,
+                        max_tcp_connections: 64,
+                    };
+                    wireguard_daemon::start_detached(
+                        options,
+                        &gateway_transport::TrafficPolicy::default(),
+                    )
+                }
+                other => anyhow::bail!(
+                    "unknown gateway transport {other:?}; expected `singbox` or `wireguard`"
+                ),
             }
-            let event = transport.start(&policy)?;
-            if event.transport() != transport.id() {
-                anyhow::bail!("gateway transport reported an unexpected event source");
-            }
-            Ok(())
         }
         GatewayCommand::Stop => {
+            if wireguard_daemon::stop_detached()? {
+                return Ok(());
+            }
             use gateway_transport::GatewayTransport as _;
             gateway_transport::SingBoxTransport::default().stop()?;
             Ok(())
@@ -398,6 +465,7 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
         }
         GatewayCommand::Service(args) => launchd::run_service(args),
         GatewayCommand::Supervise(args) => gateway_run::supervise(args),
+        GatewayCommand::WireGuardDaemon(args) => wireguard_daemon::run_daemon(args),
         GatewayCommand::Install {
             dry_run,
             transparent_port,
@@ -427,7 +495,13 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
             wireguard_peer::run_peer_cli(args, &data_dir, &detected_lan_ip, &mut out, &mut err)?;
             Ok(())
         }
-        GatewayCommand::Status => gateway_transport::SingBoxTransport::default().print_status(),
+        GatewayCommand::Status => {
+            if wireguard_daemon::print_status_if_present()? {
+                Ok(())
+            } else {
+                gateway_transport::SingBoxTransport::default().print_status()
+            }
+        }
     }
 }
 

@@ -1,0 +1,1887 @@
+//! Rust-native WireGuard data plane for GW-R2 (MIN-17).
+//!
+//! Protocol security (Noise_IKpsk2 handshake, transport encryption and key
+//! rotation) is delegated to `boringtun`. IPv4/TCP and the minimal UDP/53 DNS
+//! relay use `smoltcp`. No `wg`, `wireguard-go`, sing-box, Python or Node
+//! process is involved.
+//!
+//! Scope is deliberately IPv4-first: WireGuard IPv6 payloads, non-TCP traffic
+//! other than UDP/53 DNS and QUIC policy are fail-closed/dropped and counted.
+//! This is not an IPv6/no-leak claim; MIN-20 owns full DNS/UDP/QUIC policy.
+
+use crate::gateway_transport::{HandoffRequest, HandoffStream, PeerContext, PeerHandoff};
+use crate::wireguard_peer::{
+    WireGuardPeerManager, WireGuardRuntimeMaterial, WireGuardServerConfig,
+};
+use anyhow::{anyhow, bail, Context, Result};
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine as _;
+use boringtun::noise::rate_limiter::RateLimiter;
+use boringtun::noise::{Packet, Tunn, TunnResult};
+use boringtun::x25519::{PublicKey, StaticSecret};
+use smoltcp::iface::{Config as IfaceConfig, Interface, SocketSet};
+use smoltcp::phy::{ChecksumCapabilities, Device, DeviceCapabilities, Medium, RxToken, TxToken};
+use smoltcp::socket::{tcp, udp};
+use smoltcp::time::Instant as SmolInstant;
+use smoltcp::wire::{HardwareAddress, IpAddress, IpCidr};
+use std::collections::VecDeque;
+use std::io::{self, Read, Write};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const MAX_UDP_PACKET: usize = 65_535;
+const WG_MTU: usize = 1420;
+const MAX_TCP_RX: usize = 64 * 1024;
+const MAX_TCP_TX: usize = 64 * 1024;
+const MAX_PENDING_PROXY: usize = 256 * 1024;
+const MAX_EVENTS: usize = 64;
+const RELOAD_INTERVAL: Duration = Duration::from_millis(250);
+const POLL_INTERVAL: Duration = Duration::from_millis(5);
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn monotonic_ms(start: Instant) -> i64 {
+    start.elapsed().as_millis() as i64
+}
+
+fn decode_key_base64(value: &str) -> Result<[u8; 32]> {
+    let decoded = BASE64
+        .decode(value.as_bytes())
+        .map_err(|_| anyhow!("invalid WireGuard key encoding"))?;
+    if decoded.len() != 32 {
+        bail!("WireGuard key must decode to 32 bytes");
+    }
+    let mut key = [0u8; 32];
+    key.copy_from_slice(&decoded);
+    Ok(key)
+}
+
+fn parse_cidr(value: &str) -> Result<(Ipv4Addr, u8)> {
+    let (address, prefix) = value
+        .split_once('/')
+        .ok_or_else(|| anyhow!("invalid IPv4 CIDR: {value}"))?;
+    let address: Ipv4Addr = address
+        .parse()
+        .map_err(|_| anyhow!("invalid IPv4 address: {address}"))?;
+    let prefix: u8 = prefix
+        .parse()
+        .map_err(|_| anyhow!("invalid IPv4 prefix: {prefix}"))?;
+    if prefix > 32 {
+        bail!("invalid IPv4 prefix: {prefix}");
+    }
+    Ok((address, prefix))
+}
+
+fn parse_peer_allowed_ipv4(values: &[String]) -> Vec<(Ipv4Addr, u8)> {
+    values
+        .iter()
+        .filter_map(|value| parse_cidr(value).ok())
+        .collect()
+}
+
+fn ip_allowed(ip: Ipv4Addr, cidr: &[(Ipv4Addr, u8)]) -> bool {
+    cidr.iter().any(|(network, prefix)| {
+        let mask = if *prefix == 0 {
+            0
+        } else {
+            u32::MAX << (32 - *prefix)
+        };
+        (u32::from(ip) & mask) == (u32::from(*network) & mask)
+    })
+}
+
+fn ipv4_packet_allowed(packet: &[u8], server_ip: Ipv4Addr) -> bool {
+    if packet.len() < 20 || packet[0] >> 4 != 4 {
+        return false;
+    }
+    let header_len = usize::from(packet[0] & 0x0f) * 4;
+    if header_len < 20 || packet.len() < header_len + 4 {
+        return false;
+    }
+    let protocol = packet[9];
+    let destination_ip = Ipv4Addr::new(packet[16], packet[17], packet[18], packet[19]);
+    let destination_port = u16::from_be_bytes([packet[header_len + 2], packet[header_len + 3]]);
+    match protocol {
+        6 => matches!(destination_port, 80 | 443),
+        17 => destination_ip == server_ip && destination_port == 53,
+        _ => false,
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct WireGuardRuntimeConfig {
+    pub state_path: PathBuf,
+    pub bind_ip: IpAddr,
+    /// `None` uses the persisted server listen port; `Some(0)` requests an
+    /// ephemeral port (primarily for tests).
+    pub listen_port: Option<u16>,
+    pub dns_upstream: Option<SocketAddr>,
+    pub max_peers: usize,
+    pub max_tcp_connections: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct WireGuardPeerStatus {
+    pub context: PeerContext,
+}
+
+#[derive(Debug, Clone)]
+pub struct WireGuardRuntimeStatus {
+    pub health: crate::gateway_transport::GatewayHealth,
+    pub listen_addr: Option<SocketAddr>,
+    pub server_public_key: String,
+    pub peers: Vec<WireGuardPeerStatus>,
+    pub instance_id: String,
+    pub started_at_ms: i64,
+    pub last_heartbeat_at_ms: i64,
+    pub last_error: Option<String>,
+    pub events: Vec<crate::gateway_transport::TransportEvent>,
+    pub dns_queries: u64,
+    pub dns_failures: u64,
+    pub rejected_packets: u64,
+    pub ipv6_dropped: u64,
+    pub unsupported_protocol_dropped: u64,
+    pub tcp_accepted: u64,
+    pub tcp_completed: u64,
+    pub tcp_active: usize,
+    pub tcp_dropped: u64,
+}
+
+impl WireGuardRuntimeStatus {
+    fn new(instance_id: String, started_at_ms: i64) -> Self {
+        Self {
+            health: crate::gateway_transport::GatewayHealth::Starting,
+            listen_addr: None,
+            server_public_key: String::new(),
+            peers: Vec::new(),
+            instance_id,
+            started_at_ms,
+            last_heartbeat_at_ms: started_at_ms,
+            last_error: None,
+            events: Vec::new(),
+            dns_queries: 0,
+            dns_failures: 0,
+            rejected_packets: 0,
+            ipv6_dropped: 0,
+            unsupported_protocol_dropped: 0,
+            tcp_accepted: 0,
+            tcp_completed: 0,
+            tcp_active: 0,
+            tcp_dropped: 0,
+        }
+    }
+
+    fn push_event(&mut self, event: crate::gateway_transport::TransportEvent) {
+        if self.events.len() >= MAX_EVENTS {
+            self.events.remove(0);
+        }
+        self.events.push(event);
+    }
+}
+
+/// In-memory IP device for smoltcp. RX packets are decrypted WireGuard IPv4
+/// payloads; TX packets are encrypted by the peer's boringtun Tunn.
+struct QueueDevice {
+    rx: VecDeque<Vec<u8>>,
+    tx: VecDeque<Vec<u8>>,
+}
+
+impl QueueDevice {
+    fn new() -> Self {
+        Self {
+            rx: VecDeque::new(),
+            tx: VecDeque::new(),
+        }
+    }
+}
+
+struct RxPacket(Vec<u8>);
+
+impl RxToken for RxPacket {
+    fn consume<R, F>(self, f: F) -> R
+    where
+        F: FnOnce(&[u8]) -> R,
+    {
+        f(&self.0)
+    }
+}
+
+struct TxPacket<'a>(&'a mut VecDeque<Vec<u8>>);
+
+impl TxToken for TxPacket<'_> {
+    fn consume<R, F>(self, len: usize, f: F) -> R
+    where
+        F: FnOnce(&mut [u8]) -> R,
+    {
+        let mut buffer = vec![0u8; len];
+        let result = f(&mut buffer);
+        if self.0.len() < 256 {
+            self.0.push_back(buffer);
+        }
+        result
+    }
+}
+
+impl Device for QueueDevice {
+    type RxToken<'a>
+        = RxPacket
+    where
+        Self: 'a;
+    type TxToken<'a>
+        = TxPacket<'a>
+    where
+        Self: 'a;
+
+    fn receive(
+        &mut self,
+        _timestamp: SmolInstant,
+    ) -> Option<(Self::RxToken<'_>, Self::TxToken<'_>)> {
+        let packet = self.rx.pop_front()?;
+        Some((RxPacket(packet), TxPacket(&mut self.tx)))
+    }
+
+    fn transmit(&mut self, _timestamp: SmolInstant) -> Option<Self::TxToken<'_>> {
+        Some(TxPacket(&mut self.tx))
+    }
+
+    fn capabilities(&self) -> DeviceCapabilities {
+        let mut capabilities = DeviceCapabilities::default();
+        capabilities.medium = Medium::Ip;
+        capabilities.max_transmission_unit = WG_MTU;
+        capabilities.checksum = ChecksumCapabilities::default();
+        capabilities
+    }
+}
+
+struct TcpConnection {
+    handle: smoltcp::iface::SocketHandle,
+    peer_key: String,
+    peer_context: PeerContext,
+    destination: SocketAddr,
+    stream: Option<Box<dyn HandoffStream>>,
+    pending_to_proxy: VecDeque<u8>,
+    pending_to_peer: VecDeque<u8>,
+    proxy_eof: bool,
+}
+
+impl HandoffStream for TcpStream {
+    fn set_nonblocking_mode(&mut self, nonblocking: bool) -> io::Result<()> {
+        self.set_nonblocking(nonblocking)
+    }
+}
+
+/// R2 local handoff: connect to the existing transparent adapter. The typed
+/// PeerContext is delivered to this interface, but the transparent adapter
+/// cannot yet receive it; no raw spoofable capture headers are introduced here.
+pub struct LocalTransparentHandoff {
+    addr: SocketAddr,
+}
+
+impl LocalTransparentHandoff {
+    pub fn new(addr: SocketAddr) -> Self {
+        Self { addr }
+    }
+}
+
+impl PeerHandoff for LocalTransparentHandoff {
+    fn connect(&self, request: &HandoffRequest) -> io::Result<Box<dyn HandoffStream>> {
+        tracing::debug!(
+            transport = ?request.peer.transport,
+            destination = %request.destination,
+            handoff = %self.addr,
+            "WireGuard local handoff"
+        );
+        let stream = TcpStream::connect(self.addr)?;
+        stream.set_nodelay(true)?;
+        Ok(Box::new(stream))
+    }
+}
+
+struct PeerRuntime {
+    public_key: String,
+    name: String,
+    tunnel_ip: Ipv4Addr,
+    allowed_ips: Vec<(Ipv4Addr, u8)>,
+    index: u32,
+    tunnel: Tunn,
+    endpoint: Option<SocketAddr>,
+    last_error: Option<String>,
+}
+
+impl PeerRuntime {
+    fn context(&self) -> PeerContext {
+        PeerContext::wireguard_transport_confirmed(
+            self.public_key.clone(),
+            IpAddr::V4(self.tunnel_ip),
+        )
+        .with_display_name(self.name.clone())
+    }
+}
+
+fn make_peer(
+    server_private: &StaticSecret,
+    rate_limiter: &Arc<RateLimiter>,
+    public_key: &str,
+    name: &str,
+    tunnel_ip: Ipv4Addr,
+    allowed_ips: &[String],
+    index: u32,
+) -> Result<PeerRuntime> {
+    let peer_key_bytes = decode_key_base64(public_key)?;
+    let peer_public = PublicKey::from(peer_key_bytes);
+    let tunn = Tunn::new(
+        server_private.clone(),
+        peer_public,
+        None,
+        None,
+        index,
+        Some(rate_limiter.clone()),
+    );
+    Ok(PeerRuntime {
+        public_key: public_key.to_string(),
+        name: name.to_string(),
+        tunnel_ip,
+        allowed_ips: parse_peer_allowed_ipv4(allowed_ips),
+        index,
+        tunnel: tunn,
+        endpoint: None,
+        last_error: None,
+    })
+}
+
+struct LoadedMaterial {
+    server_private: StaticSecret,
+    server_public: PublicKey,
+    server_public_key: String,
+    server_ip: Ipv4Addr,
+    server_prefix: u8,
+    listen_port: u16,
+    peers: Vec<WireGuardRuntimePeer>,
+}
+
+use crate::wireguard_peer::WireGuardRuntimePeer;
+
+fn load_material(path: &Path) -> Result<LoadedMaterial> {
+    let manager = match WireGuardPeerManager::open_existing(path) {
+        Ok(manager) => manager,
+        Err(_) => WireGuardPeerManager::open_or_init(path, WireGuardServerConfig::default())
+            .map_err(|error| anyhow!("open WireGuard peer state: {error}"))?,
+    };
+    let material: WireGuardRuntimeMaterial = manager
+        .runtime_material()
+        .map_err(|error| anyhow!("read WireGuard runtime material: {error}"))?;
+    material_to_loaded(&material)
+}
+
+/// Side-effect-free readiness check for the WireGuard backend. Starting the
+/// runtime itself may initialize default peer state; preflight refuses to
+/// create a fresh secret file implicitly.
+pub(crate) fn preflight_state(path: &Path) -> Result<()> {
+    if !path.exists() {
+        bail!(
+            "WireGuard peer state not initialized at {}; add peers with the gateway peer CLI first",
+            path.display()
+        );
+    }
+    let manager = WireGuardPeerManager::open_existing(path)
+        .map_err(|error| anyhow!("open WireGuard peer state: {error}"))?;
+    manager
+        .runtime_material()
+        .map(|_| ())
+        .map_err(|error| anyhow!("read WireGuard runtime material: {error}"))
+}
+
+fn material_to_loaded(material: &WireGuardRuntimeMaterial) -> Result<LoadedMaterial> {
+    let private_bytes = decode_key_base64(material.server_private_key_base64())?;
+    let public_bytes = decode_key_base64(&material.server_public_key)?;
+    let (server_ip, server_prefix) = parse_cidr(&material.server_address)?;
+    Ok(LoadedMaterial {
+        server_private: StaticSecret::from(private_bytes),
+        server_public: PublicKey::from(public_bytes),
+        server_public_key: material.server_public_key.clone(),
+        server_ip,
+        server_prefix,
+        listen_port: material.listen_port,
+        peers: material.peers.clone(),
+    })
+}
+
+struct Worker {
+    config: WireGuardRuntimeConfig,
+    udp: UdpSocket,
+    handoff: Arc<dyn PeerHandoff>,
+    device: QueueDevice,
+    iface: Interface,
+    sockets: SocketSet<'static>,
+    tcp_listeners: Vec<(u16, smoltcp::iface::SocketHandle)>,
+    tcp_connections: Vec<TcpConnection>,
+    dns_socket: smoltcp::iface::SocketHandle,
+    start: Instant,
+    server_private: StaticSecret,
+    server_public: PublicKey,
+    server_public_key: String,
+    peers: Vec<PeerRuntime>,
+    next_peer_index: u32,
+    rate_limiter: Arc<RateLimiter>,
+    shared: Arc<Mutex<WireGuardRuntimeStatus>>,
+    server_ip: Ipv4Addr,
+    last_error: Option<String>,
+    dns_queries: u64,
+    dns_failures: u64,
+    rejected_packets: u64,
+    ipv6_dropped: u64,
+    unsupported_protocol_dropped: u64,
+    tcp_accepted: u64,
+    tcp_completed: u64,
+    tcp_dropped: u64,
+}
+
+fn add_tcp_listener(
+    sockets: &mut SocketSet<'static>,
+    port: u16,
+) -> Result<smoltcp::iface::SocketHandle> {
+    let mut socket = tcp::Socket::new(
+        tcp::SocketBuffer::new(vec![0u8; MAX_TCP_RX]),
+        tcp::SocketBuffer::new(vec![0u8; MAX_TCP_TX]),
+    );
+    socket
+        .listen(port)
+        .map_err(|error| anyhow!("listen TCP/{port}: {error:?}"))?;
+    Ok(sockets.add(socket))
+}
+
+fn add_dns_socket(sockets: &mut SocketSet<'static>) -> Result<smoltcp::iface::SocketHandle> {
+    let mut socket = udp::Socket::new(
+        udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 8], vec![0u8; 8192]),
+        udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 8], vec![0u8; 8192]),
+    );
+    socket
+        .bind(53)
+        .map_err(|error| anyhow!("bind UDP/53: {error}"))?;
+    Ok(sockets.add(socket))
+}
+
+fn ip_from_smoltcp(addr: IpAddress) -> IpAddr {
+    match addr {
+        IpAddress::Ipv4(addr) => IpAddr::V4(addr),
+    }
+}
+
+fn forward_dns_query(query: &[u8], upstream: Option<SocketAddr>) -> Result<Vec<u8>> {
+    let Some(upstream) = upstream else {
+        bail!("DNS upstream is disabled");
+    };
+    if query.len() < 12 || query.len() > MAX_UDP_PACKET {
+        bail!("invalid DNS query length");
+    }
+    let bind = if upstream.is_ipv4() {
+        SocketAddr::from(([0, 0, 0, 0], 0))
+    } else {
+        SocketAddr::from(([0u16, 0, 0, 0, 0, 0, 0, 0], 0))
+    };
+    let socket = UdpSocket::bind(bind).context("bind DNS upstream socket")?;
+    socket
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .context("set DNS upstream timeout")?;
+    socket
+        .send_to(query, upstream)
+        .context("send DNS query to upstream")?;
+    let mut response = vec![0u8; MAX_UDP_PACKET];
+    let (length, _) = socket
+        .recv_from(&mut response)
+        .context("receive DNS upstream response")?;
+    if length < 12 || response[..2] != query[..2] {
+        bail!("DNS upstream returned an invalid response");
+    }
+    response.truncate(length);
+    Ok(response)
+}
+
+impl Worker {
+    fn new(
+        config: WireGuardRuntimeConfig,
+        handoff: Arc<dyn PeerHandoff>,
+        shared: Arc<Mutex<WireGuardRuntimeStatus>>,
+    ) -> Result<Self> {
+        let loaded = load_material(&config.state_path)?;
+        let bind_port = config.listen_port.unwrap_or(loaded.listen_port);
+        let udp = UdpSocket::bind(SocketAddr::new(config.bind_ip, bind_port))
+            .with_context(|| format!("bind WireGuard UDP {bind_port}"))?;
+        udp.set_nonblocking(true)
+            .context("set WireGuard UDP nonblocking")?;
+        let actual_addr = udp
+            .local_addr()
+            .context("read WireGuard UDP local address")?;
+        let start = Instant::now();
+        let mut device = QueueDevice::new();
+        let mut iface_config = IfaceConfig::new(HardwareAddress::Ip);
+        iface_config.random_seed = ((now_ms() as u64) << 1) ^ u64::from(std::process::id());
+        let mut iface = Interface::new(iface_config, &mut device, SmolInstant::from_millis(0));
+        iface.update_ip_addrs(|addrs| {
+            addrs
+                .push(IpCidr::new(
+                    IpAddress::Ipv4(loaded.server_ip),
+                    loaded.server_prefix,
+                ))
+                .expect("one server address fits in smoltcp interface");
+        });
+        iface.set_any_ip(true);
+        let _ = iface.routes_mut().add_default_ipv4_route(loaded.server_ip);
+
+        let mut sockets = SocketSet::new(Vec::new());
+        let dns_socket = add_dns_socket(&mut sockets)?;
+        let mut tcp_listeners = Vec::new();
+        for port in [80u16, 443u16] {
+            tcp_listeners.push((port, add_tcp_listener(&mut sockets, port)?));
+        }
+        let rate_limiter = Arc::new(RateLimiter::new(&loaded.server_public, 10));
+        let mut peers = Vec::new();
+        let mut next_peer_index = 1u32;
+        let total_peers = loaded.peers.len();
+        for peer in loaded.peers.into_iter().take(config.max_peers) {
+            let index = next_peer_index;
+            next_peer_index = next_peer_index.wrapping_add(1).max(1);
+            peers.push(make_peer(
+                &loaded.server_private,
+                &rate_limiter,
+                &peer.public_key,
+                &peer.name,
+                peer.tunnel_ip,
+                &peer.allowed_ips,
+                index,
+            )?);
+        }
+        let peer_limit_error = if total_peers > peers.len() {
+            Some(format!(
+                "WireGuard peer list truncated at configured max_peers={}",
+                config.max_peers
+            ))
+        } else {
+            None
+        };
+        {
+            let mut status = shared
+                .lock()
+                .map_err(|_| anyhow!("WireGuard status lock poisoned"))?;
+            status.health = crate::gateway_transport::GatewayHealth::Running;
+            status.listen_addr = Some(actual_addr);
+            status.server_public_key = loaded.server_public_key.clone();
+            status.last_heartbeat_at_ms = now_ms();
+            status.last_error = peer_limit_error.clone();
+            let instance_id = status.instance_id.clone();
+            status.push_event(crate::gateway_transport::TransportEvent::Started {
+                transport: crate::gateway_transport::TransportId::WireGuard,
+                instance_id: Some(instance_id),
+            });
+        }
+        Ok(Self {
+            config,
+            udp,
+            handoff,
+            device,
+            iface,
+            sockets,
+            tcp_listeners,
+            tcp_connections: Vec::new(),
+            dns_socket,
+            start,
+            server_private: loaded.server_private,
+            server_public: loaded.server_public,
+            server_public_key: loaded.server_public_key,
+            peers,
+            next_peer_index,
+            rate_limiter,
+            shared,
+            server_ip: loaded.server_ip,
+            last_error: peer_limit_error,
+            dns_queries: 0,
+            dns_failures: 0,
+            rejected_packets: 0,
+            ipv6_dropped: 0,
+            unsupported_protocol_dropped: 0,
+            tcp_accepted: 0,
+            tcp_completed: 0,
+            tcp_dropped: 0,
+        })
+    }
+
+    fn run(mut self, stop: Arc<AtomicBool>) {
+        let mut last_reload = Instant::now();
+        while !stop.load(Ordering::Relaxed) {
+            let now = SmolInstant::from_millis(monotonic_ms(self.start));
+            let _ = self.iface.poll(now, &mut self.device, &mut self.sockets);
+            self.drain_device_tx();
+            self.poll_udp_rx();
+            self.poll_dns();
+            self.poll_tcp();
+            self.poll_tunnel_timers();
+            let now = SmolInstant::from_millis(monotonic_ms(self.start));
+            let _ = self.iface.poll(now, &mut self.device, &mut self.sockets);
+            self.drain_device_tx();
+            if last_reload.elapsed() >= RELOAD_INTERVAL {
+                self.reload_peers();
+                last_reload = Instant::now();
+            }
+            self.publish(false);
+            thread::sleep(POLL_INTERVAL);
+        }
+        self.shutdown();
+        self.publish(true);
+    }
+
+    fn shutdown(&mut self) {
+        for connection in self.tcp_connections.drain(..) {
+            let _ = self.sockets.remove(connection.handle);
+        }
+    }
+
+    fn drain_device_tx(&mut self) {
+        while let Some(packet) = self.device.tx.front().cloned() {
+            self.device.tx.pop_front();
+            let Some(destination) = Tunn::dst_address(&packet) else {
+                self.unsupported_protocol_dropped += 1;
+                continue;
+            };
+            let Some(peer_index) = self
+                .peers
+                .iter()
+                .position(|peer| IpAddr::V4(peer.tunnel_ip) == destination)
+            else {
+                self.unsupported_protocol_dropped += 1;
+                continue;
+            };
+            let mut output = vec![0u8; MAX_UDP_PACKET];
+            let mut network_packets = Vec::new();
+            {
+                let peer = &mut self.peers[peer_index];
+                let result = peer.tunnel.encapsulate(&packet, &mut output);
+                match result {
+                    TunnResult::WriteToNetwork(data) => network_packets.push(data.to_vec()),
+                    TunnResult::Done => {}
+                    TunnResult::Err(error) => {
+                        peer.last_error = Some(format!("wireguard encapsulate: {error:?}"));
+                    }
+                    TunnResult::WriteToTunnelV4(_, _) | TunnResult::WriteToTunnelV6(_, _) => {}
+                }
+                if let Some(endpoint) = peer.endpoint {
+                    for datagram in network_packets {
+                        let _ = self.udp.send_to(&datagram, endpoint);
+                    }
+                }
+            }
+        }
+    }
+
+    fn poll_udp_rx(&mut self) {
+        let mut buffer = vec![0u8; MAX_UDP_PACKET];
+        for _ in 0..64 {
+            let (length, source) = match self.udp.recv_from(&mut buffer) {
+                Ok(value) => value,
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
+                Err(error) => {
+                    self.last_error = Some(format!("WireGuard UDP receive: {error}"));
+                    break;
+                }
+            };
+            let datagram = buffer[..length].to_vec();
+            self.handle_datagram(source, &datagram);
+        }
+    }
+
+    fn poll_tunnel_timers(&mut self) {
+        let mut output = Vec::new();
+        for peer in &mut self.peers {
+            let mut buffer = vec![0u8; MAX_UDP_PACKET];
+            for _ in 0..8 {
+                match peer.tunnel.update_timers(&mut buffer) {
+                    TunnResult::WriteToNetwork(packet) => {
+                        if let Some(endpoint) = peer.endpoint {
+                            output.push((endpoint, packet.to_vec()));
+                        }
+                    }
+                    TunnResult::Err(error) => {
+                        peer.last_error = Some(format!("wireguard timers: {error:?}"));
+                        break;
+                    }
+                    TunnResult::Done => break,
+                    TunnResult::WriteToTunnelV4(_, _) | TunnResult::WriteToTunnelV6(_, _) => break,
+                }
+            }
+        }
+        for (endpoint, packet) in output {
+            let _ = self.udp.send_to(&packet, endpoint);
+        }
+    }
+
+    fn handle_datagram(&mut self, source: SocketAddr, datagram: &[u8]) {
+        let parsed = match Tunn::parse_incoming_packet(datagram) {
+            Ok(packet) => packet,
+            Err(_) => {
+                self.rejected_packets += 1;
+                return;
+            }
+        };
+        let peer_index = match &parsed {
+            Packet::HandshakeInit(initiation) => {
+                match boringtun::noise::handshake::parse_handshake_anon(
+                    &self.server_private,
+                    &self.server_public,
+                    initiation,
+                ) {
+                    Ok(half) => {
+                        let key = BASE64.encode(half.peer_static_public);
+                        self.peers.iter().position(|peer| peer.public_key == key)
+                    }
+                    Err(_) => None,
+                }
+            }
+            Packet::HandshakeResponse(response) => {
+                let index = response.receiver_idx >> 8;
+                self.peers.iter().position(|peer| peer.index == index)
+            }
+            Packet::PacketCookieReply(reply) => {
+                let index = reply.receiver_idx >> 8;
+                self.peers.iter().position(|peer| peer.index == index)
+            }
+            Packet::PacketData(data) => {
+                let index = data.receiver_idx >> 8;
+                self.peers.iter().position(|peer| peer.index == index)
+            }
+        };
+        let Some(peer_index) = peer_index else {
+            self.rejected_packets += 1;
+            return;
+        };
+        self.decapsulate_peer(peer_index, source, datagram);
+    }
+
+    fn decapsulate_peer(&mut self, peer_index: usize, source: SocketAddr, datagram: &[u8]) {
+        let mut destination = vec![0u8; MAX_UDP_PACKET];
+        let mut network_packets = Vec::new();
+        let mut tunnel_packets = Vec::new();
+        let mut error = None;
+        let mut first = true;
+        {
+            let peer = &mut self.peers[peer_index];
+            for _ in 0..64 {
+                let result = peer.tunnel.decapsulate(
+                    if first { Some(source.ip()) } else { None },
+                    if first { datagram } else { &[] },
+                    &mut destination,
+                );
+                first = false;
+                match result {
+                    TunnResult::Done => break,
+                    TunnResult::Err(wireguard_error) => {
+                        self.rejected_packets += 1;
+                        error = Some(format!("wireguard decapsulate: {wireguard_error:?}"));
+                        break;
+                    }
+                    TunnResult::WriteToNetwork(packet) => {
+                        network_packets.push(packet.to_vec());
+                    }
+                    TunnResult::WriteToTunnelV4(packet, source_ip) => {
+                        let allowed =
+                            source_ip == peer.tunnel_ip || ip_allowed(source_ip, &peer.allowed_ips);
+                        if !allowed {
+                            self.rejected_packets += 1;
+                            error = Some("WireGuard packet source outside peer AllowedIPs".into());
+                        } else if ipv4_packet_allowed(packet, self.server_ip) {
+                            tunnel_packets.push(packet.to_vec());
+                        } else {
+                            self.unsupported_protocol_dropped += 1;
+                            error = Some(
+                                "WireGuard IPv4 TCP/80/443 or UDP/53 only in GW-R2; packet dropped"
+                                    .into(),
+                            );
+                        }
+                    }
+                    TunnResult::WriteToTunnelV6(_, _) => {
+                        self.ipv6_dropped += 1;
+                        error = Some("WireGuard IPv6 payload dropped (GW-R2 is IPv4-only)".into());
+                    }
+                }
+            }
+            peer.endpoint = Some(source);
+            if error.is_some() {
+                peer.last_error = error;
+            } else {
+                peer.last_error = None;
+            }
+        }
+        for packet in network_packets {
+            let _ = self.udp.send_to(&packet, source);
+        }
+        for packet in tunnel_packets {
+            self.device.rx.push_back(packet);
+        }
+    }
+
+    fn poll_dns(&mut self) {
+        for _ in 0..16 {
+            let received = {
+                let socket = self.sockets.get_mut::<udp::Socket>(self.dns_socket);
+                match socket.recv() {
+                    Ok((data, metadata)) => Some((data.to_vec(), metadata)),
+                    Err(_) => None,
+                }
+            };
+            let Some((query, metadata)) = received else {
+                break;
+            };
+            self.dns_queries += 1;
+            match forward_dns_query(&query, self.config.dns_upstream) {
+                Ok(response) => {
+                    let socket = self.sockets.get_mut::<udp::Socket>(self.dns_socket);
+                    if socket.send_slice(&response, metadata).is_err() {
+                        self.dns_failures += 1;
+                    }
+                }
+                Err(error) => {
+                    self.dns_failures += 1;
+                    self.last_error = Some(format!("DNS relay: {error:#}"));
+                }
+            }
+        }
+    }
+
+    fn poll_tcp(&mut self) {
+        let mut listener_index = 0;
+        while listener_index < self.tcp_listeners.len() {
+            let (port, handle) = self.tcp_listeners[listener_index];
+            let (state, remote, local) = {
+                let socket = self.sockets.get_mut::<tcp::Socket>(handle);
+                (
+                    socket.state(),
+                    socket.remote_endpoint(),
+                    socket.local_endpoint(),
+                )
+            };
+            if state == tcp::State::Listen {
+                listener_index += 1;
+                continue;
+            }
+            self.tcp_listeners.remove(listener_index);
+            match add_tcp_listener(&mut self.sockets, port) {
+                Ok(replacement) => self.tcp_listeners.push((port, replacement)),
+                Err(error) => self.last_error = Some(format!("{error:#}")),
+            }
+            let Some((remote, local)) = remote.zip(local) else {
+                let socket = self.sockets.get_mut::<tcp::Socket>(handle);
+                socket.abort();
+                self.tcp_dropped += 1;
+                continue;
+            };
+            let remote_ip = ip_from_smoltcp(remote.addr);
+            let Some(peer_index) = self
+                .peers
+                .iter()
+                .position(|peer| IpAddr::V4(peer.tunnel_ip) == remote_ip)
+            else {
+                let socket = self.sockets.get_mut::<tcp::Socket>(handle);
+                socket.abort();
+                self.tcp_dropped += 1;
+                continue;
+            };
+            if self.tcp_connections.len() >= self.config.max_tcp_connections {
+                let socket = self.sockets.get_mut::<tcp::Socket>(handle);
+                socket.abort();
+                self.tcp_dropped += 1;
+                continue;
+            }
+            let peer = &self.peers[peer_index];
+            self.tcp_connections.push(TcpConnection {
+                handle,
+                peer_key: peer.public_key.clone(),
+                peer_context: peer.context(),
+                destination: SocketAddr::new(ip_from_smoltcp(local.addr), local.port),
+                stream: None,
+                pending_to_proxy: VecDeque::new(),
+                pending_to_peer: VecDeque::new(),
+                proxy_eof: false,
+            });
+        }
+
+        let mut index = 0;
+        while index < self.tcp_connections.len() {
+            let mut remove = false;
+            let mut abort = false;
+            {
+                let connection = &mut self.tcp_connections[index];
+                let peer_active = self
+                    .peers
+                    .iter()
+                    .any(|peer| peer.public_key == connection.peer_key);
+                let socket = self.sockets.get_mut::<tcp::Socket>(connection.handle);
+                if !peer_active {
+                    socket.abort();
+                    abort = true;
+                } else if matches!(socket.state(), tcp::State::Closed | tcp::State::TimeWait)
+                    && !socket.is_active()
+                {
+                    remove = true;
+                } else {
+                    if socket.state() == tcp::State::Established && connection.stream.is_none() {
+                        let request = HandoffRequest {
+                            peer: connection.peer_context.clone(),
+                            destination: connection.destination,
+                        };
+                        match self.handoff.connect(&request) {
+                            Ok(mut stream) => match stream.set_nonblocking_mode(true) {
+                                Ok(()) => {
+                                    connection.stream = Some(stream);
+                                    self.tcp_accepted += 1;
+                                }
+                                Err(error) => {
+                                    connection.peer_context.last_error =
+                                        Some(format!("handoff nonblocking: {error}"));
+                                    socket.abort();
+                                    abort = true;
+                                }
+                            },
+                            Err(error) => {
+                                connection.peer_context.last_error =
+                                    Some(format!("handoff connect: {error}"));
+                                socket.abort();
+                                abort = true;
+                            }
+                        }
+                    }
+                    if let Some(stream) = connection.stream.as_mut() {
+                        let mut buffer = [0u8; 8192];
+                        while socket.can_recv()
+                            && connection.pending_to_proxy.len() < MAX_PENDING_PROXY
+                        {
+                            match socket.recv_slice(&mut buffer) {
+                                Ok(0) => break,
+                                Ok(length) => connection.pending_to_proxy.extend(&buffer[..length]),
+                                Err(_) => break,
+                            }
+                        }
+                        while !connection.pending_to_proxy.is_empty() && !abort {
+                            let write_result = {
+                                let slice = connection.pending_to_proxy.make_contiguous();
+                                stream.write(slice)
+                            };
+                            match write_result {
+                                Ok(0) => break,
+                                Ok(written) => {
+                                    connection.pending_to_proxy.drain(..written);
+                                }
+                                Err(error)
+                                    if error.kind() == io::ErrorKind::WouldBlock
+                                        || error.kind() == io::ErrorKind::Interrupted =>
+                                {
+                                    break;
+                                }
+                                Err(_) => abort = true,
+                            }
+                        }
+                        if !abort {
+                            while connection.pending_to_peer.len() < MAX_PENDING_PROXY {
+                                match stream.read(&mut buffer) {
+                                    Ok(0) => {
+                                        connection.proxy_eof = true;
+                                        break;
+                                    }
+                                    Ok(length) => {
+                                        connection.pending_to_peer.extend(&buffer[..length]);
+                                    }
+                                    Err(error)
+                                        if error.kind() == io::ErrorKind::WouldBlock
+                                            || error.kind() == io::ErrorKind::Interrupted =>
+                                    {
+                                        break;
+                                    }
+                                    Err(_) => {
+                                        abort = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        while !abort && !connection.pending_to_peer.is_empty() && socket.can_send()
+                        {
+                            let sent = {
+                                let slice = connection.pending_to_peer.make_contiguous();
+                                socket.send_slice(slice)
+                            };
+                            match sent {
+                                Ok(length) => {
+                                    connection.pending_to_peer.drain(..length);
+                                }
+                                Err(_) => {
+                                    abort = true;
+                                }
+                            }
+                        }
+                        if connection.proxy_eof
+                            && connection.pending_to_proxy.is_empty()
+                            && connection.pending_to_peer.is_empty()
+                            && socket.may_send()
+                        {
+                            socket.close();
+                        }
+                    }
+                    if matches!(socket.state(), tcp::State::Closed | tcp::State::TimeWait)
+                        && !socket.is_active()
+                    {
+                        remove = true;
+                    }
+                }
+            }
+            if abort || remove {
+                if abort {
+                    self.tcp_dropped += 1;
+                }
+                let connection = self.tcp_connections.remove(index);
+                let _ = self.sockets.remove(connection.handle);
+                if remove {
+                    self.tcp_completed += 1;
+                }
+                continue;
+            }
+            index += 1;
+        }
+    }
+
+    fn reload_peers(&mut self) {
+        let loaded = match load_material(&self.config.state_path) {
+            Ok(loaded) => loaded,
+            Err(error) => {
+                self.last_error = Some(format!("reload WireGuard peers: {error:#}"));
+                return;
+            }
+        };
+        if loaded.server_public_key != self.server_public_key {
+            self.last_error =
+                Some("WireGuard server key rotated; restart transport to adopt the new key".into());
+            return;
+        }
+        let total = loaded.peers.len();
+        let active: Vec<_> = loaded
+            .peers
+            .into_iter()
+            .take(self.config.max_peers)
+            .collect();
+        let mut old = std::mem::take(&mut self.peers);
+        let mut peers = Vec::with_capacity(active.len());
+        for remote in active {
+            if let Some(position) = old
+                .iter()
+                .position(|peer| peer.public_key == remote.public_key)
+            {
+                let mut peer = old.remove(position);
+                peer.name = remote.name;
+                peer.tunnel_ip = remote.tunnel_ip;
+                peer.allowed_ips = parse_peer_allowed_ipv4(&remote.allowed_ips);
+                peers.push(peer);
+            } else {
+                let index = self.next_peer_index;
+                self.next_peer_index = self.next_peer_index.wrapping_add(1).max(1);
+                match make_peer(
+                    &self.server_private,
+                    &self.rate_limiter,
+                    &remote.public_key,
+                    &remote.name,
+                    remote.tunnel_ip,
+                    &remote.allowed_ips,
+                    index,
+                ) {
+                    Ok(peer) => peers.push(peer),
+                    Err(error) => {
+                        self.last_error = Some(format!("load WireGuard peer: {error:#}"));
+                    }
+                }
+            }
+        }
+        self.peers = peers;
+        if total > self.config.max_peers {
+            self.last_error = Some(format!(
+                "WireGuard peer list truncated at configured max_peers={}",
+                self.config.max_peers
+            ));
+        }
+    }
+
+    fn publish(&self, final_stop: bool) {
+        let Ok(mut status) = self.shared.lock() else {
+            return;
+        };
+        let previous_health = status.health;
+        if final_stop {
+            status.health = crate::gateway_transport::GatewayHealth::Stopped;
+        } else if status.health != crate::gateway_transport::GatewayHealth::RecoveryFailed {
+            status.health = crate::gateway_transport::GatewayHealth::Running;
+        }
+        status.listen_addr = self.udp.local_addr().ok();
+        status.server_public_key = self.server_public_key.clone();
+        status.last_heartbeat_at_ms = now_ms();
+        status.last_error = self.last_error.clone();
+        status.dns_queries = self.dns_queries;
+        status.dns_failures = self.dns_failures;
+        status.rejected_packets = self.rejected_packets;
+        status.ipv6_dropped = self.ipv6_dropped;
+        status.unsupported_protocol_dropped = self.unsupported_protocol_dropped;
+        status.tcp_accepted = self.tcp_accepted;
+        status.tcp_completed = self.tcp_completed;
+        status.tcp_dropped = self.tcp_dropped;
+        status.tcp_active = self
+            .tcp_connections
+            .iter()
+            .filter(|c| c.stream.is_some())
+            .count();
+        status.peers = self
+            .peers
+            .iter()
+            .map(|peer| {
+                let (since_handshake, tx, rx, _, _) = peer.tunnel.stats();
+                let mut context = peer.context();
+                context.last_handshake_at_ms = since_handshake
+                    .map(|elapsed| now_ms().saturating_sub(elapsed.as_millis() as i64));
+                context.rx_bytes = rx as u64;
+                context.tx_bytes = tx as u64;
+                context.last_error = peer.last_error.clone();
+                WireGuardPeerStatus { context }
+            })
+            .collect();
+        if final_stop && previous_health != crate::gateway_transport::GatewayHealth::Stopped {
+            status.push_event(crate::gateway_transport::TransportEvent::Stopped {
+                transport: crate::gateway_transport::TransportId::WireGuard,
+            });
+        }
+    }
+}
+
+pub struct WireGuardRuntime {
+    stop: Arc<AtomicBool>,
+    shared: Arc<Mutex<WireGuardRuntimeStatus>>,
+    join: Option<JoinHandle<()>>,
+}
+
+impl WireGuardRuntime {
+    pub fn start(config: WireGuardRuntimeConfig, handoff: Arc<dyn PeerHandoff>) -> Result<Self> {
+        let instance_id = format!("wg-{}-{}", now_ms(), std::process::id());
+        let shared = Arc::new(Mutex::new(WireGuardRuntimeStatus::new(
+            instance_id,
+            now_ms(),
+        )));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<(), String>>(1);
+        let thread_shared = shared.clone();
+        let thread_stop = stop.clone();
+        let join = thread::Builder::new()
+            .name("proxybot-wireguard".into())
+            .spawn(
+                move || match Worker::new(config, handoff, thread_shared.clone()) {
+                    Ok(worker) => {
+                        let _ = ready_tx.send(Ok(()));
+                        worker.run(thread_stop);
+                    }
+                    Err(error) => {
+                        let message = format!("{error:#}");
+                        if let Ok(mut status) = thread_shared.lock() {
+                            status.health = crate::gateway_transport::GatewayHealth::RecoveryFailed;
+                            status.last_error = Some(message.clone());
+                            status.push_event(
+                                crate::gateway_transport::TransportEvent::RecoveryFailed {
+                                    transport: crate::gateway_transport::TransportId::WireGuard,
+                                    errors: vec![message.clone()],
+                                },
+                            );
+                        }
+                        let _ = ready_tx.send(Err(message));
+                    }
+                },
+            )
+            .context("spawn WireGuard runtime worker")?;
+        match ready_rx.recv_timeout(Duration::from_secs(5)) {
+            Ok(Ok(())) => Ok(Self {
+                stop,
+                shared,
+                join: Some(join),
+            }),
+            Ok(Err(message)) => {
+                let _ = join.join();
+                bail!("start WireGuard runtime: {message}");
+            }
+            Err(error) => {
+                stop.store(true, Ordering::Relaxed);
+                let _ = join.join();
+                bail!("WireGuard runtime did not become ready: {error}");
+            }
+        }
+    }
+
+    pub fn status(&self) -> WireGuardRuntimeStatus {
+        self.shared
+            .lock()
+            .map(|status| status.clone())
+            .unwrap_or_else(|_| WireGuardRuntimeStatus::new(String::new(), 0))
+    }
+
+    pub fn stop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(join) = self.join.take() {
+            let _ = join.join();
+        }
+        if let Ok(mut status) = self.shared.lock() {
+            if status.health != crate::gateway_transport::GatewayHealth::Stopped {
+                status.health = crate::gateway_transport::GatewayHealth::Stopped;
+            }
+        }
+    }
+}
+
+impl Drop for WireGuardRuntime {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gateway_transport::{PeerIdentity, TransportId};
+    use crate::wireguard_peer::{PeerDelivery, WireGuardPeerManager, WireGuardServerConfig};
+    use std::fs;
+    use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    struct TestDir {
+        path: PathBuf,
+    }
+
+    impl TestDir {
+        fn new() -> Self {
+            let counter = TEST_COUNTER.fetch_add(1, AtomicOrdering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "proxybot-wg-r2-{}-{}-{}",
+                std::process::id(),
+                now_ms(),
+                counter
+            ));
+            fs::create_dir_all(&path).unwrap();
+            Self { path }
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    fn peer_state() -> (TestDir, PathBuf, WireGuardPeerManager) {
+        let dir = TestDir::new();
+        let path = dir.path.join("peers.json");
+        let manager =
+            WireGuardPeerManager::open_or_init(&path, WireGuardServerConfig::default()).unwrap();
+        (dir, path, manager)
+    }
+
+    fn runtime_config(
+        path: &Path,
+        _handoff_addr: SocketAddr,
+        dns_upstream: Option<SocketAddr>,
+    ) -> WireGuardRuntimeConfig {
+        WireGuardRuntimeConfig {
+            state_path: path.to_path_buf(),
+            bind_ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
+            listen_port: Some(0),
+            dns_upstream,
+            max_peers: 8,
+            max_tcp_connections: 8,
+        }
+    }
+
+    struct RecordingHandoff {
+        target: SocketAddr,
+        requests: Arc<Mutex<Vec<HandoffRequest>>>,
+    }
+
+    impl PeerHandoff for RecordingHandoff {
+        fn connect(&self, request: &HandoffRequest) -> io::Result<Box<dyn HandoffStream>> {
+            self.requests.lock().unwrap().push(request.clone());
+            let stream = TcpStream::connect(self.target)?;
+            stream.set_nodelay(true)?;
+            Ok(Box::new(stream))
+        }
+    }
+
+    fn client_tunn(delivery: &PeerDelivery, index: u32) -> Tunn {
+        let private = decode_key_base64(delivery.device_private_key_base64()).unwrap();
+        let server_public = decode_key_base64(delivery.server_public_key()).unwrap();
+        Tunn::new(
+            StaticSecret::from(private),
+            PublicKey::from(server_public),
+            None,
+            None,
+            index,
+            None,
+        )
+    }
+
+    fn client_handshake(
+        tunn: &mut Tunn,
+        udp: &UdpSocket,
+        server_addr: SocketAddr,
+    ) -> Result<(), String> {
+        let mut buffer = vec![0u8; MAX_UDP_PACKET];
+        let initiation = match tunn.format_handshake_initiation(&mut buffer, false) {
+            TunnResult::WriteToNetwork(packet) => packet.to_vec(),
+            other => return Err(format!("unexpected initiation result: {other:?}")),
+        };
+        udp.send_to(&initiation, server_addr)
+            .map_err(|e| e.to_string())?;
+        let mut incoming = vec![0u8; MAX_UDP_PACKET];
+        let (length, _) = udp.recv_from(&mut incoming).map_err(|e| e.to_string())?;
+        let mut output = vec![0u8; MAX_UDP_PACKET];
+        let mut first = true;
+        loop {
+            let result = tunn.decapsulate(
+                if first { Some(server_addr.ip()) } else { None },
+                if first { &incoming[..length] } else { &[] },
+                &mut output,
+            );
+            first = false;
+            match result {
+                TunnResult::WriteToNetwork(packet) => {
+                    udp.send_to(packet, server_addr)
+                        .map_err(|e| e.to_string())?;
+                }
+                TunnResult::Done => break,
+                TunnResult::Err(error) => return Err(format!("client decapsulate: {error:?}")),
+                TunnResult::WriteToTunnelV4(_, _) | TunnResult::WriteToTunnelV6(_, _) => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn send_handshake_init_expect_no_reply(
+        private: [u8; 32],
+        server_public: &str,
+        server_addr: SocketAddr,
+    ) {
+        let server_public = decode_key_base64(server_public).unwrap();
+        let mut tunn = Tunn::new(
+            StaticSecret::from(private),
+            PublicKey::from(server_public),
+            None,
+            None,
+            77,
+            None,
+        );
+        let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+        udp.set_read_timeout(Some(Duration::from_millis(250)))
+            .unwrap();
+        let mut buffer = vec![0u8; MAX_UDP_PACKET];
+        let initiation = match tunn.format_handshake_initiation(&mut buffer, false) {
+            TunnResult::WriteToNetwork(packet) => packet.to_vec(),
+            other => panic!("unexpected initiation result: {other:?}"),
+        };
+        udp.send_to(&initiation, server_addr).unwrap();
+        let mut reply = [0u8; MAX_UDP_PACKET];
+        assert!(
+            udp.recv_from(&mut reply).is_err(),
+            "unauthorized peer must not receive a handshake response"
+        );
+    }
+
+    struct TestClient {
+        tunn: Tunn,
+        udp: UdpSocket,
+        server_addr: SocketAddr,
+        device: QueueDevice,
+        iface: Interface,
+        sockets: SocketSet<'static>,
+        start: Instant,
+    }
+
+    impl TestClient {
+        fn new(delivery: &PeerDelivery, server_addr: SocketAddr, index: u32) -> Self {
+            let mut tunn = client_tunn(delivery, index);
+            let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+            udp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            client_handshake(&mut tunn, &udp, server_addr).unwrap();
+            udp.set_nonblocking(true).unwrap();
+            let mut device = QueueDevice::new();
+            let mut config = IfaceConfig::new(HardwareAddress::Ip);
+            config.random_seed = 0xabcde;
+            let mut iface = Interface::new(config, &mut device, SmolInstant::from_millis(0));
+            iface.update_ip_addrs(|addrs| {
+                addrs
+                    .push(IpCidr::new(IpAddress::Ipv4(delivery.peer().tunnel_ip), 24))
+                    .unwrap();
+            });
+            iface
+                .routes_mut()
+                .add_default_ipv4_route(Ipv4Addr::new(10, 7, 0, 1))
+                .unwrap();
+            let sockets = SocketSet::new(Vec::new());
+            Self {
+                tunn,
+                udp,
+                server_addr,
+                device,
+                iface,
+                sockets,
+                start: Instant::now(),
+            }
+        }
+
+        fn drain_tx(&mut self) {
+            while let Some(packet) = self.device.tx.pop_front() {
+                let mut output = vec![0u8; MAX_UDP_PACKET];
+                match self.tunn.encapsulate(&packet, &mut output) {
+                    TunnResult::WriteToNetwork(data) => {
+                        let _ = self.udp.send_to(data, self.server_addr);
+                    }
+                    TunnResult::Done => {}
+                    TunnResult::Err(error) => panic!("client encapsulate: {error:?}"),
+                    TunnResult::WriteToTunnelV4(_, _) | TunnResult::WriteToTunnelV6(_, _) => {}
+                }
+            }
+        }
+
+        fn recv_udp(&mut self) {
+            let mut incoming = vec![0u8; MAX_UDP_PACKET];
+            loop {
+                let (length, _) = match self.udp.recv_from(&mut incoming) {
+                    Ok(value) => value,
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
+                    Err(error) => panic!("client UDP receive: {error}"),
+                };
+                let datagram = incoming[..length].to_vec();
+                let mut output = vec![0u8; MAX_UDP_PACKET];
+                let mut first = true;
+                for _ in 0..64 {
+                    let result = self.tunn.decapsulate(
+                        if first {
+                            Some(self.server_addr.ip())
+                        } else {
+                            None
+                        },
+                        if first { &datagram } else { &[] },
+                        &mut output,
+                    );
+                    first = false;
+                    match result {
+                        TunnResult::Done => break,
+                        TunnResult::WriteToNetwork(data) => {
+                            let _ = self.udp.send_to(data, self.server_addr);
+                        }
+                        TunnResult::WriteToTunnelV4(packet, _) => {
+                            self.device.rx.push_back(packet.to_vec());
+                        }
+                        TunnResult::WriteToTunnelV6(_, _) => {}
+                        TunnResult::Err(error) => panic!("client decapsulate: {error:?}"),
+                    }
+                }
+            }
+        }
+
+        fn pump(&mut self) {
+            let now = SmolInstant::from_millis(monotonic_ms(self.start));
+            let _ = self.iface.poll(now, &mut self.device, &mut self.sockets);
+            self.drain_tx();
+            self.recv_udp();
+            let now = SmolInstant::from_millis(monotonic_ms(self.start));
+            let _ = self.iface.poll(now, &mut self.device, &mut self.sockets);
+            self.drain_tx();
+            let mut timers = vec![0u8; MAX_UDP_PACKET];
+            if let TunnResult::WriteToNetwork(data) = self.tunn.update_timers(&mut timers) {
+                let _ = self.udp.send_to(data, self.server_addr);
+            }
+        }
+
+        fn pump_until<F>(&mut self, timeout: Duration, mut condition: F)
+        where
+            F: FnMut(&mut Self) -> bool,
+        {
+            let deadline = Instant::now() + timeout;
+            loop {
+                self.pump();
+                if condition(self) {
+                    return;
+                }
+                assert!(Instant::now() < deadline, "client condition timed out");
+                thread::sleep(Duration::from_millis(2));
+            }
+        }
+
+        fn tcp_connect(
+            &mut self,
+            destination: Ipv4Addr,
+            port: u16,
+            local_port: u16,
+        ) -> smoltcp::iface::SocketHandle {
+            let mut socket = tcp::Socket::new(
+                tcp::SocketBuffer::new(vec![0u8; 64 * 1024]),
+                tcp::SocketBuffer::new(vec![0u8; 64 * 1024]),
+            );
+            socket
+                .connect(
+                    self.iface.context(),
+                    (IpAddress::Ipv4(destination), port),
+                    local_port,
+                )
+                .unwrap();
+            self.sockets.add(socket)
+        }
+    }
+
+    #[test]
+    fn real_handshake_and_tcp_loop_reach_typed_handoff() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("alice", Some("127.0.0.1")).unwrap();
+        let server_public = manager.server_public_key();
+        let _ = server_public;
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let target = listener.local_addr().unwrap();
+        let target_thread = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buffer = vec![0u8; 2048];
+            let length = stream.read(&mut buffer).unwrap();
+            let request = buffer[..length].to_vec();
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                .unwrap();
+            request
+        });
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let handoff = Arc::new(RecordingHandoff {
+            target,
+            requests: requests.clone(),
+        });
+        let mut config = runtime_config(&path, target, None);
+        config.dns_upstream = None;
+        let runtime = WireGuardRuntime::start(config, handoff).unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+
+        let mut client = TestClient::new(&delivery, server_addr, 11);
+        let handle = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, 40_000);
+        client.pump_until(Duration::from_secs(4), |client| {
+            client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+        });
+        let socket = client.sockets.get_mut::<tcp::Socket>(handle);
+        socket
+            .send_slice(b"GET /through-wireguard HTTP/1.1\r\nHost: example.test\r\n\r\n")
+            .unwrap();
+        let mut response = Vec::new();
+        client.pump_until(Duration::from_secs(4), |client| {
+            let socket = client.sockets.get_mut::<tcp::Socket>(handle);
+            let mut buffer = [0u8; 2048];
+            if socket.can_recv() {
+                if let Ok(length) = socket.recv_slice(&mut buffer) {
+                    response.extend_from_slice(&buffer[..length]);
+                }
+            }
+            response.windows(2).any(|window| window == b"ok")
+        });
+        let request = target_thread.join().unwrap();
+        assert!(String::from_utf8_lossy(&request).starts_with("GET /through-wireguard "));
+        let recorded = requests.lock().unwrap();
+        assert_eq!(recorded.len(), 1);
+        let peer = &recorded[0].peer;
+        assert_eq!(peer.transport, TransportId::WireGuard);
+        assert_eq!(peer.identity, PeerIdentity::TransportConfirmed);
+        assert_eq!(
+            peer.transport_peer_id.as_deref(),
+            Some(delivery.peer().public_key.as_deref().unwrap())
+        );
+        assert_eq!(
+            peer.tunnel_addr,
+            Some(IpAddr::V4(delivery.peer().tunnel_ip))
+        );
+        assert_eq!(recorded[0].destination.port(), 80);
+
+        let status = runtime.status();
+        assert_eq!(
+            status.health,
+            crate::gateway_transport::GatewayHealth::Running
+        );
+        assert!(status.dns_queries == 0);
+        assert!(status.tcp_accepted >= 1);
+        assert!(status
+            .peers
+            .iter()
+            .any(|peer| peer.context.last_handshake_at_ms.is_some()));
+        drop(runtime);
+        drop(dir);
+    }
+
+    #[test]
+    fn real_handshake_rejects_unknown_and_dynamically_revoked_peer() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("revocable", Some("127.0.0.1")).unwrap();
+        let peer_id = delivery.peer().id.clone();
+        let server_public = manager.server_public_key();
+        let handoff = Arc::new(RecordingHandoff {
+            target: SocketAddr::from(([127, 0, 0, 1], 1)),
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let runtime = WireGuardRuntime::start(
+            runtime_config(&path, SocketAddr::from(([127, 0, 0, 1], 1)), None),
+            handoff,
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+
+        let unknown_private = [7u8; 32];
+        let before = runtime.status().rejected_packets;
+        send_handshake_init_expect_no_reply(unknown_private, &server_public, server_addr);
+        thread::sleep(Duration::from_millis(40));
+        assert!(runtime.status().rejected_packets > before);
+
+        let mut authorized = client_tunn(&delivery, 21);
+        let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+        client_handshake(&mut authorized, &udp, server_addr).unwrap();
+        thread::sleep(Duration::from_millis(80));
+        assert!(runtime
+            .status()
+            .peers
+            .iter()
+            .any(|peer| peer.context.transport_peer_id.is_some()));
+
+        let mut external = WireGuardPeerManager::open_existing(&path).unwrap();
+        external.revoke_peer(&peer_id).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline && !runtime.status().peers.is_empty() {
+            thread::sleep(Duration::from_millis(30));
+        }
+        assert!(
+            runtime.status().peers.is_empty(),
+            "revoked peer must be removed after reload"
+        );
+        let before = runtime.status().rejected_packets;
+        let private = decode_key_base64(delivery.device_private_key_base64()).unwrap();
+        send_handshake_init_expect_no_reply(private, &server_public, server_addr);
+        thread::sleep(Duration::from_millis(50));
+        assert!(runtime.status().rejected_packets > before);
+        drop(runtime);
+        drop(dir);
+    }
+
+    #[test]
+    fn multi_peer_handshakes_and_restart_releases_udp_port() {
+        let (dir, path, mut manager) = peer_state();
+        let alice = manager.add_peer("alice", Some("127.0.0.1")).unwrap();
+        let bob = manager.add_peer("bob", Some("127.0.0.1")).unwrap();
+        let handoff = Arc::new(RecordingHandoff {
+            target: SocketAddr::from(([127, 0, 0, 1], 1)),
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let mut runtime = WireGuardRuntime::start(
+            runtime_config(&path, SocketAddr::from(([127, 0, 0, 1], 1)), None),
+            handoff.clone(),
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+
+        let mut alice_client = TestClient::new(&alice, server_addr, 31);
+        let mut bob_client = TestClient::new(&bob, server_addr, 32);
+        alice_client.pump();
+        bob_client.pump();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            let status = runtime.status();
+            if status.peers.len() == 2
+                && status
+                    .peers
+                    .iter()
+                    .filter(|p| p.context.last_handshake_at_ms.is_some())
+                    .count()
+                    == 2
+            {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "both peers must complete a handshake"
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+        let status = runtime.status();
+        for peer in &status.peers {
+            assert!(peer.context.transport_peer_id.is_some());
+            assert!(peer.context.last_handshake_at_ms.is_some());
+        }
+        runtime.stop();
+        assert_eq!(
+            runtime.status().health,
+            crate::gateway_transport::GatewayHealth::Stopped
+        );
+        let probe = UdpSocket::bind(server_addr).expect("UDP port must be released after stop");
+        drop(probe);
+        let mut config = runtime_config(&path, SocketAddr::from(([127, 0, 0, 1], 1)), None);
+        config.listen_port = Some(server_addr.port());
+        let restarted = WireGuardRuntime::start(config, handoff).unwrap();
+        assert_eq!(
+            restarted.status().listen_addr.unwrap().port(),
+            server_addr.port()
+        );
+        drop(restarted);
+        drop(dir);
+    }
+
+    #[test]
+    fn minimal_dns_udp53_relay_works_through_tunnel() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("dns-client", Some("127.0.0.1")).unwrap();
+        let upstream_socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let upstream_addr = upstream_socket.local_addr().unwrap();
+        let upstream = thread::spawn(move || {
+            let mut query = [0u8; 512];
+            let (length, client) = upstream_socket.recv_from(&mut query).unwrap();
+            let mut response = query[..length].to_vec();
+            if response.len() >= 4 {
+                response[2] = 0x81;
+                response[3] = 0x80;
+            }
+            upstream_socket.send_to(&response, client).unwrap();
+        });
+        let handoff = Arc::new(RecordingHandoff {
+            target: SocketAddr::from(([127, 0, 0, 1], 1)),
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let mut config = runtime_config(
+            &path,
+            SocketAddr::from(([127, 0, 0, 1], 1)),
+            Some(upstream_addr),
+        );
+        config.dns_upstream = Some(upstream_addr);
+        let runtime = WireGuardRuntime::start(config, handoff).unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 41);
+        let mut udp_socket = udp::Socket::new(
+            udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
+            udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
+        );
+        udp_socket.bind(53001).unwrap();
+        let udp_handle = client.sockets.add(udp_socket);
+        let query = [
+            0x12u8, 0x34, 0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 7, b'e', b'x', b'a', b'm',
+            b'p', b'l', b'e', 0, 0, 1, 0, 1,
+        ];
+        client
+            .sockets
+            .get_mut::<udp::Socket>(udp_handle)
+            .send_slice(&query, (IpAddress::Ipv4(Ipv4Addr::new(10, 7, 0, 1)), 53))
+            .unwrap();
+        let mut response = Vec::new();
+        client.pump_until(Duration::from_secs(4), |client| {
+            let socket = client.sockets.get_mut::<udp::Socket>(udp_handle);
+            if let Ok((data, _)) = socket.recv() {
+                response = data.to_vec();
+            }
+            !response.is_empty()
+        });
+        assert_eq!(response[0..2], query[0..2]);
+        assert_eq!(response[2], 0x81);
+        assert_eq!(response[3], 0x80);
+        upstream.join().unwrap();
+        let status = runtime.status();
+        assert_eq!(status.dns_queries, 1);
+        assert_eq!(status.dns_failures, 0);
+        drop(runtime);
+        drop(dir);
+    }
+
+    #[test]
+    fn local_transparent_handoff_is_a_real_local_tcp_connection() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buffer = [0u8; 4];
+            stream.read_exact(&mut buffer).unwrap();
+            assert_eq!(&buffer, b"ping");
+            stream.write_all(b"pong").unwrap();
+        });
+        let request = HandoffRequest {
+            peer: PeerContext::wireguard_transport_confirmed(
+                "peer-key",
+                "10.7.0.2".parse().unwrap(),
+            ),
+            destination: SocketAddr::from(([127, 0, 0, 1], 8089)),
+        };
+        let mut stream = LocalTransparentHandoff::new(addr)
+            .connect(&request)
+            .unwrap();
+        stream.write_all(b"ping").unwrap();
+        let mut response = [0u8; 4];
+        stream.read_exact(&mut response).unwrap();
+        assert_eq!(&response, b"pong");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn unsupported_udp_quic_and_ipv6_are_dropped_and_counted() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("drop-check", Some("127.0.0.1")).unwrap();
+        let handoff = Arc::new(RecordingHandoff {
+            target: SocketAddr::from(([127, 0, 0, 1], 1)),
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let runtime = WireGuardRuntime::start(
+            runtime_config(&path, SocketAddr::from(([127, 0, 0, 1], 1)), None),
+            handoff,
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 51);
+        let mut udp_socket = udp::Socket::new(
+            udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 2], vec![0u8; 512]),
+            udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 2], vec![0u8; 512]),
+        );
+        udp_socket.bind(53002).unwrap();
+        let udp_handle = client.sockets.add(udp_socket);
+        client
+            .sockets
+            .get_mut::<udp::Socket>(udp_handle)
+            .send_slice(
+                b"quic-payload",
+                (IpAddress::Ipv4(Ipv4Addr::new(10, 7, 0, 1)), 443),
+            )
+            .unwrap();
+        client.pump_until(Duration::from_secs(3), |_| {
+            runtime.status().unsupported_protocol_dropped >= 1
+        });
+
+        let mut ipv6 = vec![0u8; 48];
+        ipv6[0] = 0x60;
+        ipv6[5] = 8;
+        ipv6[6] = 17;
+        ipv6[7] = 64;
+        ipv6[8..24].copy_from_slice(&[0xfd; 16]);
+        ipv6[24..40].copy_from_slice(&[0xfd; 16]);
+        let mut encrypted = vec![0u8; MAX_UDP_PACKET];
+        if let TunnResult::WriteToNetwork(data) = client.tunn.encapsulate(&ipv6, &mut encrypted) {
+            client.udp.send_to(data, server_addr).unwrap();
+        } else {
+            panic!("client must have a session for the IPv6 drop check");
+        }
+        client.pump_until(Duration::from_secs(3), |_| {
+            runtime.status().ipv6_dropped >= 1
+        });
+        let status = runtime.status();
+        assert!(status.unsupported_protocol_dropped >= 1);
+        assert!(status.ipv6_dropped >= 1);
+        drop(runtime);
+        drop(dir);
+    }
+}
