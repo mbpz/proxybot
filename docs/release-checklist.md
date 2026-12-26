@@ -58,13 +58,12 @@ Unchecked items are not signed off by the local verification above.
 
 ### Hosted CI and publication
 
-- [ ] Minimal CLI CI passes on the exact 2.0.1 release commit (hosted macOS and
-  Windows jobs). **Not passed:** run `51882193371` on `72db720` passed macOS;
-  Windows passed cURL serialization, Rust Test, Build package, Verify archive
-  and CLI, and explicit proxy forwarding, but final `Smoke test Windows servers`
-  failed because it still treated paginated `/api/requests` as a top-level
-  array. The `$page.items` fix is local only and has not been pushed/re-run;
-  Windows CI is not passed.
+- [x] Minimal CLI CI passes on the exact tested candidate commit `1b13a9b`
+  (hosted macOS and Windows jobs): run `51883317657` completed successfully.
+  Windows reran cURL tests, Rust tests, package/archive/CLI verification and the
+  fixed `Smoke test Windows servers` using paginated `/api/requests` items.
+  Earlier runs exposed the Windows real-shell guard and stale smoke array
+  assertion, fixed in `72db720` and `1b13a9b`. This is CI evidence only.
 - [ ] Annotated `minimal-v2.0.1` tag points at the tested release commit;
   validate/build/publish jobs use that same resolved commit SHA and publish
   re-verifies the tag.

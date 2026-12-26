@@ -56,13 +56,17 @@ git rev-parse minimal-v2.0.0^{commit} => 1fa466efb6fde588f4eef7f0fcf3c6e606b0e18
 ```
 
 No tag was created, moved, pushed, and no GitHub Release was published by this
-work. The workflow execution itself has not run in hosted CI for the 2.0.1
-candidate because nothing was pushed.
+work. Candidate source `1b13a9b` was pushed to `origin/main`; hosted Minimal CLI
+CI run `51883317657` passed both macOS and Windows jobs, including tests,
+packaging and smoke checks. This exercises CI validation of the candidate, not
+the tag-triggered publish path itself; that path remains to be verified when a
+maintainer creates the annotated release tag.
 
 ## Required before/around the actual 2.0.1 release
 
-- After the release commit is pushed, wait for Minimal CLI CI on that exact
-  commit (hosted CI result separate from local evidence).
+- Hosted Minimal CLI CI has passed on pushed candidate `1b13a9b`; if the release
+  commit changes, wait for CI on that exact new commit (hosted CI is separate
+  from local/physical-device evidence).
 - Push `minimal-v2.0.1` at the tested commit; confirm the validate job's
   resolved commit SHA equals that commit and all build jobs checked it out.
 - Confirm the published release assets' SHA-256 files match the downloaded

@@ -108,16 +108,16 @@ HAR、TLS/UI 修正与本批 2.0.1 稳定性改动；文档证据口径已合并
 | `b5a6339` | 文档/证据计数与本地包 SHA 更新（该提交时 53/53 Rust、10/10 cURL Node） |
 | `912ee93` | B1：所有 `ps` 读取固定 C/UTC 环境（capture/校验同路径），lstart 缺失/ps 错误不误报 Gone；`ps` 环境与归属回归测试；IPv6 authority 方括号修复、curlrc 隔离测试与文档 |
 | `72db720` | Windows CI 守卫：`posixRealShellsFor(platform, probe)` 使 win32 不进入 POSIX real-shell/shim/PATH 分支，其余 zsh/curl 探针同样走平台 helper；补齐纯测试与 CI 证据文档 |
-| 本提交 | Windows smoke API 契约修复：PowerShell 过滤分页对象 `$page.items`（items/host/status）；validator 本地守卫断言 workflow 不再将 `/api/requests` 当顶层数组，并记录 run 51882193371（macOS 成功；Windows 前序全成功、仅旧 smoke 断言失败；修复尚未 push/复跑） |
+| `1b13a9b` | Windows smoke API 契约修复：PowerShell 过滤分页对象 `$page.items`（items/host/status）；validator 守卫断言 workflow 不再将 `/api/requests` 当顶层数组。已推送到 origin/main，run 51883317657 macOS/Windows 全成功 |
 
-**托管 CI 记录（2026-12-26）：** GitHub 托管 CI run `51882193371`（head
-`72db720`）的 macOS job「Minimal CLI tests and package」成功；Windows job
-「Windows CLI tests and package」的 cURL serialization、Rust Test、Build
-package、Verify archive and CLI 及显式代理转发均成功，**唯一失败**是最后
-`Smoke test Windows servers`：PowerShell 仍把分页后的 `/api/requests` 当顶层
-数组（`{items,next_cursor,total}`）。改为读取 `$page.items` 的修复仅本地完成，
-**尚未 push/触发新 CI，Windows CI 未通过**。此前 run `51877859145` 的 Windows
-cURL guard 失败已在后续 `72db720` 中修复并通过。
+**托管 CI 记录（2026-12-26）：** 最终 run `51883317657`（head `1b13a9b`，已推送
+到 `origin/main`）的 macOS job「Minimal CLI tests and package」与 Windows job
+「Windows CLI tests and package」均成功；Windows 的 cURL、Rust Test、Build
+package、Verify archive and CLI、显式代理冒烟和分页 `/api/requests` 历史断言均
+通过，Pages run `51883317666` 也成功。此前 run `51877859145` 的 Windows cURL
+test guard 由 `72db720` 修复；run `51882193371` 中 Windows 前序步骤通过、仅旧
+smoke 数组断言失败，由 `1b13a9b` 修复。当前已通过 hosted CI，但尚未创建或推送
+release tag，也未发布 GitHub Release。
 
 **本地验证（macOS 27.3.1 arm64，uid 501 非 root）：**
 
@@ -155,8 +155,8 @@ cURL guard 失败已在后续 `72db720` 中修复并通过。
 - 干净外部 Mac 的 GitHub 发布资产下载验收；2.0.0 旧 lifecycle 记录不能作为 2.0.1
   签收。
 
-**下一步建议：** 本地结果已集成到 `main`（merge `b4af83b`）。在推送/发布前先
-确认 2.0.1 候选叠在 unreleased 2.1 代码上时的最终版本号与范围，完成隔离 macOS
-与实机验收；当前批次未 push，因此 hosted CI 也尚未运行。随后在测试过的 commit
-推送经维护者确认、与最终 Cargo 版本一致的 annotated release 标签并核对发布
-资产；不要用手工试构建 workflow 发布，也不要改写 `minimal-v2.0.0`。
+**下一步建议：** 候选 `1b13a9b` 已推送到 `origin/main`，hosted CI 已通过；发布
+前仍需确认 2.0.1 候选叠在 unreleased 2.1 代码上时的最终版本号与范围，并完成
+隔离 macOS 与实机验收。随后从经维护者确认、与最终 Cargo 版本一致的 tested
+commit 推送 annotated release 标签并核对发布资产；不要用手工试构建 workflow
+发布，也不要改写 `minimal-v2.0.0`。

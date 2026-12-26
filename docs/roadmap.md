@@ -7,10 +7,10 @@ UI/CA startup and explicit HTTP proxy smoke; hosted CI is not physical-device
 acceptance. Explicit HTTP proxy is the supported Core mode on macOS; Windows x64
 physical-device acceptance remains a support gate. Gateway is macOS Beta.
 
-A **2.0.1** stability candidate is prepared locally on the unreleased 2.1 base
-(`11966dc`); it is not pushed, tagged, or published. Local verification and
-remaining gates are in `docs/status/2026-12-25-release-2.0.1.md` and
-`docs/release-checklist.md`.
+A **2.0.1** stability candidate on the unreleased 2.1 base is pushed to
+`origin/main` at `1b13a9b`; hosted CI run `51883317657` passed macOS and Windows.
+It is not tagged or published. Local/hosted verification and remaining gates
+are in `docs/status/2026-12-25-release-2.0.1.md` and `docs/release-checklist.md`.
 
 ## Verified
 
@@ -56,15 +56,15 @@ local; they are not a 2.0.1 sign-off (see the 2.0.1 pending gates above).
 - Windows x64 physical-device acceptance (proxy, CA page/trust, trusted-CA
   HTTPS, firewall and uninstall checks) before a Windows support claim; the
   published ZIP and hosted CI are not device acceptance.
-- 2.0.1 hosted CI, tag publication, published asset checksum verification and
-  root-isolated macOS Gateway validation (pf/TUN/forwarding/launchd).
+- 2.0.1 tag publication, published asset checksum verification and root-isolated
+  macOS Gateway validation (pf/TUN/forwarding/launchd).
 
 ## Next
 
 1. Run root-isolated macOS Gateway checks and recovery-failure injection for the
    2.0.1 candidate; complete Windows/Intel/phone physical-device acceptance.
-2. Push the 2.0.1 release commit, wait for hosted CI, then push the annotated
-   `minimal-v2.0.1` tag and verify published asset checksums.
+2. Confirm the final version/release scope, then push the annotated release tag
+   from the tested commit and verify published asset checksums.
 3. External Mac release-candidate acceptance on the GitHub release assets.
 4. Upgrade validation from 0.1.13 and the previous data directory.
 5. Expand lifecycle fault injection and release packaging checks.

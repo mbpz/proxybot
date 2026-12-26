@@ -14,11 +14,12 @@ physical-device evidence.
 - **Published release** — assets attached to GitHub release `minimal-v2.0.0`
   (2026-11-02; release run `41451429010`): macOS arm64/x64 archives, Windows x64
   ZIP, SHA-256 files, `install.sh` and `uninstall.sh`.
-- **Hosted CI passed** — GitHub Actions on hosted runners (2.0.0 run
-  `41450530110`): macOS and Windows tests, package build/manifest/checksum
-  checks, and Windows server startup, web UI/CA delivery and explicit HTTP proxy
-  capture smoke. Hosted CI is not physical-device acceptance. **No hosted CI has
-  run for the 2.0.1 candidate yet.**
+- **Hosted CI passed** — GitHub Actions on hosted runners: 2.0.0 run
+  `41450530110` passed macOS/Windows tests, package build/manifest/checksum and
+  Windows web UI/CA/HTTP proxy smoke; 2.0.1 candidate run `51883317657` on
+  `1b13a9b` passed both macOS and Windows jobs including Rust tests, package,
+  archive/CLI verification and the paginated-API Windows smoke. Hosted CI is not
+  physical-device acceptance.
 - **Physical-device accepted** — exercised on real hardware/device with recorded
   evidence (see the entries and `docs/status/` records below). Windows x64
   physical-device acceptance is still pending.
@@ -40,17 +41,15 @@ remains pending. The 2.0.1 candidate has its own local evidence below and is
 
 | CLI version | State | Evidence |
 | --- | --- | --- |
-| 2.0.1 | **Prepared locally; rebased onto `11966dc` unreleased 2.1 base; not pushed, tagged or published; hosted CI run 51882193371 on `72db720` passed macOS; Windows passed cURL/Rust/package/verify and proxy forwarding, but the final smoke step used the old `/api/requests` array shape; fix is local and not re-run** | Local macOS 27.3.1 arm64 (uid 501, non-root): `cargo test` 55/55, clippy `-D warnings`, cURL Node tests 12/12, TLS hints 5/5, UI regression 3/3, release-tag validator PASS=10; local package/smoke evidence below. See `docs/status/2026-12-25-release-2.0.1.md`. |
+| 2.0.1 | **Pushed candidate on unreleased 2.1 base (`1b13a9b`); hosted CI run `51883317657` passed macOS and Windows jobs; not tagged or published** | Local macOS 27.3.1 arm64 (uid 501, non-root): `cargo test` 55/55, clippy `-D warnings`, cURL Node tests 12/12, TLS hints 5/5, UI regression 3/3, release-tag validator PASS=10; local package/smoke evidence below. See `docs/status/2026-12-25-release-2.0.1.md`. |
 | 2.0.0 | **Published** as `minimal-v2.0.0` at tag commit `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183` | Hosted Minimal CLI CI run `41450530110`, tag CI run `41451429358`, tag release run `41451429010`; published macOS arm64/x64 tarballs and Windows x64 ZIP with SHA-256 files. Physical Windows/Intel/clean-Mac acceptance was not completed. |
 
-2.0.1 is **not published**. Local results are not hosted CI or physical-device
-evidence. Hosted CI run `51882193371` on `72db720` passed the macOS job.
-Windows passed the cURL serialization tests, Rust Test, Build package, Verify
-archive and CLI, and explicit proxy forwarding, but the final `Smoke test
-Windows servers` failed because its PowerShell assertion still treated the
-paginated `/api/requests` response as a top-level array. The workflow now reads
-`$page.items` and the local validator test guards that contract; this fix is
-local only, not pushed or re-run. Windows CI has not passed.
+2.0.1 is **not published**. Its candidate source `1b13a9b` is on `origin/main`;
+hosted CI run `51883317657` passed both macOS and Windows jobs, including Rust
+tests, package/archive verification and Windows `Smoke test Windows servers`
+against the paginated `/api/requests` response. Pages run `51883317666` also
+passed. Earlier Windows failures were test/workflow contract issues fixed by
+`72db720` and `1b13a9b`. Hosted CI is still not physical-device evidence.
 `minimal-v2.0.0` was not modified.
 
 ## Capture modes
@@ -86,7 +85,7 @@ local only, not pushed or re-run. Windows CI has not passed.
 - **Packaging:** local `sh minimal/package.sh` builds a 2.0.1 macOS arm64 archive;
   `sh minimal/rc-smoke-test.sh` covers local archive checksum/install/HTTP/
   HTTPS/uninstall (see the release-notes record for the latest result).
-- **Not executed for 2.0.1:** hosted CI and tag publication; root-isolated
+- **Not executed for 2.0.1:** tag publication and Release-asset verification; root-isolated
   macOS Gateway checks; physical macOS ARM64 clean/upgrade, Intel, Windows and
   phone acceptance. See the release checklist and the MIN-3 status record.
 
@@ -125,8 +124,9 @@ stop/uninstall failure behavior).
 
 ## Not verified / not supported
 
-- 2.0.1 hosted CI on the candidate commit, tag publication, Release assets and
-  downloaded-asset checksum verification (not run; candidate is local only).
+- 2.0.1 tag publication, Release assets and downloaded-asset checksum
+  verification (hosted CI passed for candidate `1b13a9b`, but it is not tagged
+  or published).
 - 2.0.1 root-isolated macOS Gateway acceptance: real pf anchors, TUN,
   `net.inet.ip.forwarding=0`, Mac/phone network recovery, launchd
   install/start/crash/uninstall and recovery-failure/retry/crash-uninstall
