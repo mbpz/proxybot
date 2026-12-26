@@ -25,6 +25,10 @@ static STOP: AtomicBool = AtomicBool::new(false);
 struct State {
     instance_id: String,
     supervisor_pid: u32,
+    #[serde(default)]
+    supervisor_command: String,
+    #[serde(default)]
+    supervisor_started: String,
     singbox_pid: Option<u32>,
     started_at: i64,
     last_heartbeat_at: i64,
@@ -135,59 +139,273 @@ fn is_root() -> bool {
         .unwrap_or(false)
 }
 
-fn alive(pid: u32) -> bool {
-    Command::new("ps")
-        .args(["-p", &pid.to_string(), "-o", "pid="])
-        .output()
-        .map(|out| out.status.success() && !String::from_utf8_lossy(&out.stdout).trim().is_empty())
-        .unwrap_or(false)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ProcessOwnership {
+    Gone,
+    Owned,
+    Foreign,
 }
 
-fn process_command(pid: u32) -> String {
-    output("ps", &["-p", &pid.to_string(), "-o", "command="]).unwrap_or_default()
+fn ps_field(pid: u32, field: &str) -> Result<Option<String>> {
+    let out = Command::new("ps")
+        .args(["-p", &pid.to_string(), "-o", field])
+        .output()
+        .context("run ps")?;
+    if !out.status.success() {
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let stderr_lower = stderr.to_ascii_lowercase();
+        if stdout.trim().is_empty()
+            && (stderr.trim().is_empty()
+                || stderr_lower.contains("no such process")
+                || stderr_lower.contains("process id"))
+        {
+            return Ok(None);
+        }
+        bail!(
+            "ps -p {pid} -o {field} failed with {}: {}",
+            out.status,
+            stderr.trim()
+        );
+    }
+    let value = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    Ok(if value.is_empty() { None } else { Some(value) })
+}
+
+fn alive(pid: u32) -> bool {
+    ps_field(pid, "pid=").ok().flatten().is_some()
+}
+
+/// Verify that a recorded PID still carries the identity captured when the
+/// supervisor wrote its state. The command + start time pair protects against
+/// PID reuse; legacy state files without identity fields fall back to the
+/// unique instance argument or launchd service command.
+fn classify_supervisor_ownership(
+    recorded_command: &str,
+    recorded_started: &str,
+    instance_id: &str,
+    observed_command: &str,
+    observed_started: Option<&str>,
+) -> ProcessOwnership {
+    if !recorded_command.is_empty() && observed_command != recorded_command {
+        return ProcessOwnership::Foreign;
+    }
+    if !recorded_started.is_empty() {
+        match observed_started {
+            Some(started) if started == recorded_started => {}
+            _ => return ProcessOwnership::Foreign,
+        }
+    }
+    if recorded_command.is_empty() {
+        // Legacy state files predate the recorded command/start identity.
+        // Direct supervisors carry the unique --instance argument; launchd
+        // service supervisors carry `gateway service`.
+        let instance_arg = format!("--instance {instance_id}");
+        let direct_match = !instance_id.is_empty() && observed_command.contains(&instance_arg);
+        if !direct_match && !observed_command.contains("gateway service") {
+            return ProcessOwnership::Foreign;
+        }
+    }
+    ProcessOwnership::Owned
+}
+
+fn check_supervisor_ownership(state: &State) -> Result<ProcessOwnership> {
+    let Some(command) = ps_field(state.supervisor_pid, "command=")? else {
+        return Ok(ProcessOwnership::Gone);
+    };
+    let started = if state.supervisor_started.is_empty() {
+        None
+    } else {
+        let Some(started) = ps_field(state.supervisor_pid, "lstart=")? else {
+            return Ok(ProcessOwnership::Gone);
+        };
+        Some(started)
+    };
+    Ok(classify_supervisor_ownership(
+        &state.supervisor_command,
+        &state.supervisor_started,
+        &state.instance_id,
+        &command,
+        started.as_deref(),
+    ))
+}
+
+fn child_command_matches(config: &str, observed_command: &str) -> bool {
+    !config.is_empty() && observed_command.contains(config)
+}
+
+fn check_child_ownership(state: &State) -> Result<ProcessOwnership> {
+    let Some(pid) = state.singbox_pid else {
+        return Ok(ProcessOwnership::Gone);
+    };
+    if state.config.is_empty() {
+        bail!("state has no sing-box config path; refusing to verify pid {pid}");
+    }
+    let Some(command) = ps_field(pid, "command=")? else {
+        return Ok(ProcessOwnership::Gone);
+    };
+    if child_command_matches(&state.config, &command) {
+        Ok(ProcessOwnership::Owned)
+    } else {
+        Ok(ProcessOwnership::Foreign)
+    }
+}
+
+fn signal_if_owned<F, G>(mut ownership: F, mut signal: G) -> Result<()>
+where
+    F: FnMut() -> Result<ProcessOwnership>,
+    G: FnMut() -> Result<()>,
+{
+    if ownership()? != ProcessOwnership::Owned {
+        return Ok(());
+    }
+    match signal() {
+        Ok(()) => Ok(()),
+        Err(error) => match ownership() {
+            Ok(ProcessOwnership::Owned) => Err(error),
+            Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => Ok(()),
+            Err(ownership_error) => Err(ownership_error),
+        },
+    }
+}
+
+fn kill_pid(pid: u32, signal: &str) -> Result<()> {
+    let status = Command::new("kill")
+        .args([signal, &pid.to_string()])
+        .status()
+        .context("run kill")?;
+    if !status.success() {
+        bail!("kill {signal} {pid} failed with {status}");
+    }
+    Ok(())
+}
+
+/// Check ownership again immediately before every signal. A missing or reused
+/// PID is never signalled; an owned PID whose signal fails is reported.
+fn signal_owned_process(state: &State, pid: u32, signal: &str, child: bool) -> Result<()> {
+    if child {
+        signal_if_owned(
+            || check_child_ownership(state),
+            || kill_pid(pid, signal),
+        )
+    } else {
+        signal_if_owned(
+            || check_supervisor_ownership(state),
+            || kill_pid(pid, signal),
+        )
+    }
 }
 
 fn terminate_state_child(state: &State) -> Result<()> {
-    let Some(pid) = state.singbox_pid else { return Ok(()); };
-    if !alive(pid) {
-        return Ok(());
+    terminate_state_child_with(
+        state,
+        Duration::from_secs(5),
+        Duration::from_secs(2),
+    )
+}
+
+fn terminate_child_sequence<F, G, H>(
+    pid: u32,
+    term_grace: Duration,
+    kill_grace: Duration,
+    mut ownership: F,
+    mut signal: G,
+    mut sleep: H,
+) -> Result<()>
+where
+    F: FnMut() -> Result<ProcessOwnership>,
+    G: FnMut(&str, u32) -> Result<()>,
+    H: FnMut(Duration),
+{
+    match ownership()? {
+        ProcessOwnership::Gone | ProcessOwnership::Foreign => return Ok(()),
+        ProcessOwnership::Owned => {}
     }
-    // Only kill a process that still carries this instance's config path; never
-    // kill a recycled PID.
-    if !process_command(pid).contains(&state.config) {
-        log_line(
-            Path::new(&state.log_dir),
-            "supervisor.log",
-            &format!("orphan pid {pid} does not reference this instance; not killing"),
-        );
-        return Ok(());
-    }
-    let status = Command::new("kill")
-        .args(["-TERM", &pid.to_string()])
-        .status()
-        .context("signal orphan sing-box")?;
-    if !status.success() && alive(pid) {
-        bail!("kill -TERM {pid} failed with {status}");
-    }
+    signal("-TERM", pid)?;
     let start = std::time::Instant::now();
-    while start.elapsed() < Duration::from_secs(5) && alive(pid) {
-        thread::sleep(Duration::from_millis(100));
+    while start.elapsed() < term_grace {
+        match ownership()? {
+            ProcessOwnership::Owned => sleep(Duration::from_millis(100)),
+            ProcessOwnership::Gone | ProcessOwnership::Foreign => return Ok(()),
+        }
     }
-    if alive(pid) {
-        let status = Command::new("kill")
-            .args(["-KILL", &pid.to_string()])
-            .status()
-            .context("force kill orphan sing-box")?;
-        if !status.success() && alive(pid) {
-            bail!("kill -KILL {pid} failed with {status}");
+    // Re-check ownership immediately before escalating: the original child may
+    // have exited and the PID may already have been reused.
+    match ownership()? {
+        ProcessOwnership::Gone | ProcessOwnership::Foreign => return Ok(()),
+        ProcessOwnership::Owned => {}
+    }
+    signal("-KILL", pid)?;
+    let start = std::time::Instant::now();
+    while start.elapsed() < kill_grace {
+        match ownership()? {
+            ProcessOwnership::Owned => sleep(Duration::from_millis(100)),
+            ProcessOwnership::Gone | ProcessOwnership::Foreign => return Ok(()),
         }
-        let start = std::time::Instant::now();
-        while start.elapsed() < Duration::from_secs(2) && alive(pid) {
-            thread::sleep(Duration::from_millis(100));
+    }
+    if ownership()? == ProcessOwnership::Owned {
+        bail!("sing-box pid {pid} is still alive and owned by this instance after SIGKILL");
+    }
+    Ok(())
+}
+
+fn terminate_state_child_with(
+    state: &State,
+    term_grace: Duration,
+    kill_grace: Duration,
+) -> Result<()> {
+    let Some(pid) = state.singbox_pid else { return Ok(()); };
+    match check_child_ownership(state)? {
+        ProcessOwnership::Gone => return Ok(()),
+        ProcessOwnership::Foreign => {
+            log_line(
+                Path::new(&state.log_dir),
+                "supervisor.log",
+                &format!("orphan pid {pid} does not reference this instance; not signalling"),
+            );
+            return Ok(());
         }
-        if alive(pid) {
-            bail!("sing-box pid {pid} is still alive after SIGKILL");
+        ProcessOwnership::Owned => {}
+    }
+    terminate_child_sequence(
+        pid,
+        term_grace,
+        kill_grace,
+        || check_child_ownership(state),
+        |signal, pid| signal_owned_process(state, pid, signal, true),
+        thread::sleep,
+    )
+}
+
+/// Used by a failed `gateway start` to clean up the supervisor it just spawned.
+fn terminate_supervisor_state(state: &State) -> Result<()> {
+    let pid = state.supervisor_pid;
+    match check_supervisor_ownership(state)? {
+        ProcessOwnership::Gone | ProcessOwnership::Foreign => return Ok(()),
+        ProcessOwnership::Owned => {}
+    }
+    signal_owned_process(state, pid, "-TERM", false)?;
+    let start = std::time::Instant::now();
+    while start.elapsed() < Duration::from_secs(5) {
+        match check_supervisor_ownership(state)? {
+            ProcessOwnership::Owned => thread::sleep(Duration::from_millis(100)),
+            ProcessOwnership::Gone | ProcessOwnership::Foreign => return Ok(()),
         }
+    }
+    match check_supervisor_ownership(state)? {
+        ProcessOwnership::Gone | ProcessOwnership::Foreign => return Ok(()),
+        ProcessOwnership::Owned => {}
+    }
+    signal_owned_process(state, pid, "-KILL", false)?;
+    let start = std::time::Instant::now();
+    while start.elapsed() < Duration::from_secs(2) {
+        match check_supervisor_ownership(state)? {
+            ProcessOwnership::Owned => thread::sleep(Duration::from_millis(100)),
+            ProcessOwnership::Gone | ProcessOwnership::Foreign => return Ok(()),
+        }
+    }
+    if check_supervisor_ownership(state)? == ProcessOwnership::Owned {
+        bail!("supervisor pid {pid} is still alive and owned by this instance after SIGKILL");
     }
     Ok(())
 }
@@ -404,8 +622,23 @@ pub fn start(
         return crate::launchd::start_service();
     }
     if let Some(old) = read_state() {
-        if alive(old.supervisor_pid) {
-            bail!("gateway already running (instance {}, supervisor pid {})", old.instance_id, old.supervisor_pid);
+        match check_supervisor_ownership(&old)
+            .with_context(|| format!("verify recorded supervisor pid {}", old.supervisor_pid))?
+        {
+            ProcessOwnership::Owned => {
+                bail!(
+                    "gateway already running (instance {}, supervisor pid {})",
+                    old.instance_id,
+                    old.supervisor_pid
+                );
+            }
+            ProcessOwnership::Foreign => {
+                eprintln!(
+                    "recorded supervisor pid {} no longer belongs to instance {}; treating it as stale",
+                    old.supervisor_pid, old.instance_id
+                );
+            }
+            ProcessOwnership::Gone => {}
         }
         let instance_id = old.instance_id.clone();
         let mut errors = Vec::new();
@@ -479,25 +712,32 @@ pub fn start(
         thread::sleep(Duration::from_millis(200));
     }
     // Do not leave a half-started supervisor behind when start times out or
-    // observes a terminal state.
+    // observes a terminal state. Verify its recorded identity before every
+    // signal; the PID may have been reused after the supervisor exited.
+    let mut cleanup_error = None;
     if let Some(current) = read_state() {
-        if alive(current.supervisor_pid) {
-            let _ = Command::new("kill")
-                .args(["-TERM", &current.supervisor_pid.to_string()])
-                .status();
-            let wait = std::time::Instant::now();
-            while wait.elapsed() < Duration::from_secs(5) && alive(current.supervisor_pid) {
-                thread::sleep(Duration::from_millis(100));
+        match check_supervisor_ownership(&current) {
+            Ok(ProcessOwnership::Owned) => {
+                if let Err(error) = terminate_supervisor_state(&current) {
+                    cleanup_error = Some(format!("{error:#}"));
+                }
             }
-            let _ = Command::new("kill")
-                .args(["-KILL", &current.supervisor_pid.to_string()])
-                .status();
+            Ok(_) => {}
+            Err(error) => {
+                cleanup_error = Some(format!(
+                    "verify supervisor pid {} identity: {error:#}",
+                    current.supervisor_pid
+                ));
+            }
         }
     }
     let tail = fs::read_to_string(dir.join("supervisor.log")).unwrap_or_default();
     let child_tail = fs::read_to_string(dir.join("sing-box.log")).unwrap_or_default();
+    let cleanup = cleanup_error
+        .map(|error| format!("\n--- cleanup ---\n{error}"))
+        .unwrap_or_default();
     bail!(
-        "gateway failed to become healthy (last state: {last_state})\n--- supervisor ---\n{tail}\n--- sing-box ---\n{child_tail}"
+        "gateway failed to become healthy (last state: {last_state})\n--- supervisor ---\n{tail}\n--- sing-box ---\n{child_tail}{cleanup}"
     );
 }
 
@@ -556,9 +796,16 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
     };
     fs::write(&config_path, serde_json::to_vec_pretty(&config)?)?;
     let previous_forwarding = output("sysctl", &["-n", "net.inet.ip.forwarding"]).unwrap_or_else(|_| "0".into());
+    let supervisor_pid = std::process::id();
+    let supervisor_command = ps_field(supervisor_pid, "command=")?
+        .context("read supervisor command for ownership verification")?;
+    let supervisor_started = ps_field(supervisor_pid, "lstart=")?
+        .context("read supervisor start time for ownership verification")?;
     let mut state = State {
         instance_id: args.instance.clone(),
-        supervisor_pid: std::process::id(),
+        supervisor_pid,
+        supervisor_command,
+        supervisor_started,
         singbox_pid: None,
         started_at: now_ms(),
         last_heartbeat_at: now_ms(),
@@ -759,25 +1006,15 @@ fn finish_supervisor_recovery(state: &mut State, dir: &Path, errors: Vec<String>
 trait StopSystem {
     fn read_state(&mut self) -> Option<State>;
     fn write_state(&mut self, state: &State) -> Result<()>;
-    fn alive(&mut self, pid: u32) -> bool;
+    fn supervisor_ownership(&mut self, state: &State) -> Result<ProcessOwnership>;
+    fn child_ownership(&mut self, state: &State) -> Result<ProcessOwnership>;
     fn terminate_child(&mut self, state: &State) -> Result<()>;
-    fn signal_supervisor(&mut self, pid: u32, force: bool) -> Result<()>;
+    fn signal_supervisor(&mut self, state: &State, force: bool) -> Result<()>;
     fn restore_network(&mut self, state: &State) -> Vec<String>;
     fn sleep(&mut self, duration: Duration);
 }
 
 struct RealStopSystem;
-
-fn signal_pid(pid: u32, signal: &str) -> Result<()> {
-    let status = Command::new("kill")
-        .args([signal, &pid.to_string()])
-        .status()
-        .context("run kill")?;
-    if !status.success() {
-        bail!("kill {signal} {pid} failed with {status}");
-    }
-    Ok(())
-}
 
 impl StopSystem for RealStopSystem {
     fn read_state(&mut self) -> Option<State> {
@@ -788,21 +1025,21 @@ impl StopSystem for RealStopSystem {
         write_state(state)
     }
 
-    fn alive(&mut self, pid: u32) -> bool {
-        alive(pid)
+    fn supervisor_ownership(&mut self, state: &State) -> Result<ProcessOwnership> {
+        check_supervisor_ownership(state)
+    }
+
+    fn child_ownership(&mut self, state: &State) -> Result<ProcessOwnership> {
+        check_child_ownership(state)
     }
 
     fn terminate_child(&mut self, state: &State) -> Result<()> {
         terminate_state_child(state)
     }
 
-    fn signal_supervisor(&mut self, pid: u32, force: bool) -> Result<()> {
+    fn signal_supervisor(&mut self, state: &State, force: bool) -> Result<()> {
         let signal = if force { "-KILL" } else { "-TERM" };
-        match signal_pid(pid, signal) {
-            Ok(()) => Ok(()),
-            Err(_) if !alive(pid) => Ok(()),
-            Err(error) => Err(error),
-        }
+        signal_owned_process(state, state.supervisor_pid, signal, false)
     }
 
     fn restore_network(&mut self, state: &State) -> Vec<String> {
@@ -839,19 +1076,117 @@ pub fn stop() -> Result<()> {
     stop_with_system(&mut system, StopTimings::default())
 }
 
+enum SupervisorWait {
+    Exited,
+    StillOwned,
+    Error(String),
+}
+
+fn wait_for_supervisor_exit(
+    system: &mut dyn StopSystem,
+    state: &State,
+    timeout: Duration,
+    poll: Duration,
+) -> SupervisorWait {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        match system.supervisor_ownership(state) {
+            Ok(ProcessOwnership::Owned) => {
+                if std::time::Instant::now() >= deadline {
+                    return SupervisorWait::StillOwned;
+                }
+                system.sleep(poll);
+            }
+            Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => return SupervisorWait::Exited,
+            Err(error) => {
+                return SupervisorWait::Error(format!(
+                    "verify supervisor pid {} identity: {error:#}",
+                    state.supervisor_pid
+                ));
+            }
+        }
+    }
+}
+
+fn ensure_supervisor_exited(
+    system: &mut dyn StopSystem,
+    state: &State,
+    timings: StopTimings,
+    errors: &mut Vec<String>,
+) {
+    match wait_for_supervisor_exit(system, state, timings.kill_grace, timings.poll) {
+        SupervisorWait::Exited => {}
+        SupervisorWait::Error(message) => errors.push(message),
+        SupervisorWait::StillOwned => {
+            if let Err(error) = system.signal_supervisor(state, true) {
+                errors.push(format!(
+                    "force kill supervisor {}: {error:#}",
+                    state.supervisor_pid
+                ));
+            }
+            match wait_for_supervisor_exit(system, state, timings.kill_grace, timings.poll) {
+                SupervisorWait::Exited => {}
+                SupervisorWait::StillOwned => errors.push(format!(
+                    "supervisor pid {} is still alive after SIGKILL",
+                    state.supervisor_pid
+                )),
+                SupervisorWait::Error(message) => errors.push(message),
+            }
+        }
+    }
+}
+
+fn fail_stop_verification(
+    system: &mut dyn StopSystem,
+    state: &mut State,
+    message: String,
+) -> Result<()> {
+    state.state = "recovery_failed".into();
+    state.recovery_status = "failed".into();
+    if !state.recovery_errors.contains(&message) {
+        state.recovery_errors.push(message.clone());
+    }
+    let write_result = system.write_state(state);
+    eprintln!("gateway stop: {message}");
+    if let Err(error) = write_result {
+        eprintln!("gateway stop: persist recovery_failed state: {error:#}");
+    }
+    Err(stop_failure(state))
+}
+
 fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result<()> {
     let Some(mut state) = system.read_state() else {
         println!("gateway is not running");
         return Ok(());
     };
-    if state.state == "stopped"
-        && state.recovery_status == "success"
-        && !system.alive(state.supervisor_pid)
-    {
-        println!("gateway is already stopped");
-        return Ok(());
-    }
-    if !system.alive(state.supervisor_pid) {
+    let supervisor_owned = match system.supervisor_ownership(&state) {
+        Ok(ProcessOwnership::Owned) => true,
+        Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => false,
+        Err(error) => {
+            let message = format!(
+                "verify supervisor pid {} identity: {error:#}",
+                state.supervisor_pid
+            );
+            return fail_stop_verification(system, &mut state, message);
+        }
+    };
+    if !supervisor_owned {
+        if state.state == "stopped" && state.recovery_status == "success" {
+            match system.child_ownership(&state) {
+                Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => {
+                    println!("gateway is already stopped");
+                    return Ok(());
+                }
+                Ok(ProcessOwnership::Owned) => {}
+                Err(error) => {
+                    let message = format!(
+                        "verify sing-box pid {:?} identity: {error:#}",
+                        state.singbox_pid
+                    );
+                    return fail_stop_verification(system, &mut state, message);
+                }
+            }
+        }
         println!("gateway supervisor is not running; recovering stale state");
         return stop_stale(system, state);
     }
@@ -862,7 +1197,7 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
     if let Err(error) = system.write_state(&state) {
         errors.push(format!("persist stopping state: {error:#}"));
     }
-    if let Err(error) = system.signal_supervisor(supervisor_pid, false) {
+    if let Err(error) = system.signal_supervisor(&state, false) {
         errors.push(format!("signal supervisor {supervisor_pid}: {error:#}"));
     }
 
@@ -875,7 +1210,17 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
                 break;
             }
         }
-        if !system.alive(supervisor_pid) || std::time::Instant::now() >= deadline {
+        match system.supervisor_ownership(&state) {
+            Ok(ProcessOwnership::Owned) => {}
+            Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => break,
+            Err(error) => {
+                errors.push(format!(
+                    "verify supervisor pid {supervisor_pid} identity: {error:#}"
+                ));
+                break;
+            }
+        }
+        if std::time::Instant::now() >= deadline {
             break;
         }
         system.sleep(timings.poll);
@@ -883,42 +1228,29 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
 
     if let Some(mut current) = terminal {
         if current.recovery_status == "success" && current.state != "recovery_failed" {
-            let exit_deadline = std::time::Instant::now() + timings.kill_grace;
-            while system.alive(supervisor_pid) && std::time::Instant::now() < exit_deadline {
-                system.sleep(timings.poll);
-            }
-            if !system.alive(supervisor_pid) {
-                if current.state != "stopped" {
-                    current.state = "stopped".into();
-                    current.recovery_errors.clear();
-                    if let Err(error) = system.write_state(&current) {
-                        bail!("gateway stopped, but failed to persist stopped state: {error:#}");
+            match wait_for_supervisor_exit(system, &current, timings.kill_grace, timings.poll) {
+                SupervisorWait::Exited => {
+                    if current.state != "stopped" {
+                        current.state = "stopped".into();
+                        current.recovery_errors.clear();
+                        if let Err(error) = system.write_state(&current) {
+                            bail!("gateway stopped, but failed to persist stopped state: {error:#}");
+                        }
                     }
+                    println!("gateway stopped (recovery: success)");
+                    return Ok(());
                 }
-                println!("gateway stopped (recovery: success)");
-                return Ok(());
+                SupervisorWait::Error(message) => {
+                    return fail_stop_verification(system, &mut current, message);
+                }
+                SupervisorWait::StillOwned => {}
             }
         } else {
             // The supervisor reported recovery_failed. Preserve its persisted
             // retry diagnostics and return them instead of claiming success.
-            let mut wait = std::time::Instant::now() + timings.kill_grace;
-            while system.alive(supervisor_pid) && std::time::Instant::now() < wait {
-                system.sleep(timings.poll);
-            }
-            if system.alive(supervisor_pid) {
-                if let Err(error) = system.signal_supervisor(supervisor_pid, true) {
-                    current.recovery_errors.push(format!("force kill supervisor {supervisor_pid}: {error:#}"));
-                }
-                wait = std::time::Instant::now() + timings.kill_grace;
-                while system.alive(supervisor_pid) && std::time::Instant::now() < wait {
-                    system.sleep(timings.poll);
-                }
-                if system.alive(supervisor_pid) {
-                    current
-                        .recovery_errors
-                        .push(format!("supervisor pid {supervisor_pid} is still alive after SIGKILL"));
-                }
-            }
+            let mut wait_errors = Vec::new();
+            ensure_supervisor_exited(system, &current, timings, &mut wait_errors);
+            current.recovery_errors.extend(wait_errors);
             if current.recovery_errors.is_empty() {
                 current.recovery_errors.push("supervisor reported recovery_failed".into());
             }
@@ -949,16 +1281,24 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
             errors.push(format!("persist stopping state: {error:#}"));
         }
     }
-    if system.alive(supervisor_pid) {
-        if let Err(error) = system.signal_supervisor(supervisor_pid, true) {
-            errors.push(format!("force kill supervisor {supervisor_pid}: {error:#}"));
+    match system.supervisor_ownership(&state) {
+        Ok(ProcessOwnership::Owned) => {
+            if let Err(error) = system.signal_supervisor(&state, true) {
+                errors.push(format!("force kill supervisor {supervisor_pid}: {error:#}"));
+            }
+            match wait_for_supervisor_exit(system, &state, timings.kill_grace, timings.poll) {
+                SupervisorWait::Exited => {}
+                SupervisorWait::StillOwned => errors.push(format!(
+                    "supervisor pid {supervisor_pid} is still alive after SIGKILL"
+                )),
+                SupervisorWait::Error(message) => errors.push(message),
+            }
         }
-        let kill_deadline = std::time::Instant::now() + timings.kill_grace;
-        while system.alive(supervisor_pid) && std::time::Instant::now() < kill_deadline {
-            system.sleep(timings.poll);
-        }
-        if system.alive(supervisor_pid) {
-            errors.push(format!("supervisor pid {supervisor_pid} is still alive after SIGKILL"));
+        Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => {}
+        Err(error) => {
+            errors.push(format!(
+                "verify supervisor pid {supervisor_pid} identity: {error:#}"
+            ));
         }
     }
     if let Err(error) = system.terminate_child(&state) {
@@ -973,14 +1313,23 @@ fn stop_stale(system: &mut dyn StopSystem, mut state: State) -> Result<()> {
     // Re-read so a supervisor that wrote a newer state (for example its
     // sing-box_pid) just before dying is cleaned up with the latest identity.
     if let Some(latest) = system.read_state() {
-        if latest.state == "stopped"
-            && latest.recovery_status == "success"
-            && !system.alive(latest.supervisor_pid)
-        {
-            println!("gateway is already stopped");
-            return Ok(());
-        }
         state = latest;
+    }
+    match system.supervisor_ownership(&state) {
+        Ok(ProcessOwnership::Owned) => {
+            let message = format!(
+                "supervisor pid {} is still running; retry stop",
+                state.supervisor_pid
+            );
+            return fail_stop_verification(system, &mut state, message);
+        }
+        Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => {}
+        Err(error) => {
+            errors.push(format!(
+                "verify supervisor pid {} identity: {error:#}",
+                state.supervisor_pid
+            ));
+        }
     }
     state.state = "recovering".into();
     if let Err(error) = system.write_state(&state) {
@@ -1174,6 +1523,10 @@ mod tests {
         state: Option<State>,
         supervisor_alive: bool,
         child_alive: bool,
+        supervisor_foreign: bool,
+        child_foreign: bool,
+        supervisor_ownership_error: Option<String>,
+        child_ownership_error: Option<String>,
         on_term: OnTerm,
         restore_failures: VecDeque<Vec<String>>,
         terminate_failures: VecDeque<Option<String>>,
@@ -1201,15 +1554,32 @@ mod tests {
             Ok(())
         }
 
-        fn alive(&mut self, pid: u32) -> bool {
-            let state = self.state.as_ref();
-            if state.map(|state| state.supervisor_pid) == Some(pid) {
-                self.supervisor_alive
-            } else if state.and_then(|state| state.singbox_pid) == Some(pid) {
-                self.child_alive
-            } else {
-                false
+        fn supervisor_ownership(&mut self, _state: &State) -> Result<ProcessOwnership> {
+            if let Some(message) = self.supervisor_ownership_error.take() {
+                return Err(anyhow!(message));
             }
+            if self.supervisor_foreign {
+                return Ok(ProcessOwnership::Foreign);
+            }
+            Ok(if self.supervisor_alive {
+                ProcessOwnership::Owned
+            } else {
+                ProcessOwnership::Gone
+            })
+        }
+
+        fn child_ownership(&mut self, _state: &State) -> Result<ProcessOwnership> {
+            if let Some(message) = self.child_ownership_error.take() {
+                return Err(anyhow!(message));
+            }
+            if self.child_foreign {
+                return Ok(ProcessOwnership::Foreign);
+            }
+            Ok(if self.child_alive {
+                ProcessOwnership::Owned
+            } else {
+                ProcessOwnership::Gone
+            })
         }
 
         fn terminate_child(&mut self, state: &State) -> Result<()> {
@@ -1224,7 +1594,7 @@ mod tests {
             }
         }
 
-        fn signal_supervisor(&mut self, _pid: u32, force: bool) -> Result<()> {
+        fn signal_supervisor(&mut self, _state: &State, force: bool) -> Result<()> {
             self.signals.push(force);
             if force {
                 self.supervisor_alive = false;
@@ -1272,6 +1642,8 @@ mod tests {
         State {
             instance_id: "test-instance".into(),
             supervisor_pid: 41001,
+            supervisor_command: String::new(),
+            supervisor_started: String::new(),
             singbox_pid: Some(41002),
             started_at: 0,
             last_heartbeat_at: now_ms(),
@@ -1303,6 +1675,10 @@ mod tests {
             state: Some(state),
             supervisor_alive,
             child_alive,
+            supervisor_foreign: false,
+            child_foreign: false,
+            supervisor_ownership_error: None,
+            child_ownership_error: None,
             on_term,
             restore_failures: VecDeque::new(),
             terminate_failures: VecDeque::new(),
@@ -1557,5 +1933,261 @@ mod tests {
             "forwarding change by user is not overwritten"
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn foreign_supervisor_is_not_signalled() {
+        let mut fake = fake_stop(test_state("running"), true, false, OnTerm::StayAlive);
+        fake.supervisor_foreign = true;
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        assert!(fake.signals.is_empty(), "must not signal a foreign PID");
+        assert_eq!(fake.state.as_ref().unwrap().state, "stopped");
+    }
+
+    #[test]
+    fn ownership_verification_error_is_retryable_without_signal() {
+        let mut fake = fake_stop(test_state("running"), true, false, OnTerm::GracefulStop);
+        fake.supervisor_ownership_error = Some("ps failed".into());
+
+        let error = stop_with_system(&mut fake, test_timings()).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(message.contains("verify supervisor pid 41001 identity"));
+        assert!(message.contains("ps failed"));
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "recovery_failed");
+        assert!(state.recovery_errors.iter().any(|error| error.contains("ps failed")));
+        assert!(fake.signals.is_empty());
+        assert_eq!(fake.terminate_calls, 0);
+        assert_eq!(fake.restore_calls, 0);
+
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        assert_eq!(fake.signals, vec![false]);
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(state.recovery_status, "success");
+    }
+
+    #[test]
+    fn stopped_state_with_unverified_child_is_not_silently_ok() {
+        let mut fake = fake_stop(test_state("stopped"), false, true, OnTerm::StayAlive);
+        fake.child_ownership_error = Some("ps failed".into());
+
+        let error = stop_with_system(&mut fake, test_timings()).unwrap_err();
+        assert!(format!("{error:#}").contains("verify sing-box pid"));
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "recovery_failed");
+        assert!(state.recovery_errors.iter().any(|error| error.contains("ps failed")));
+        assert!(fake.signals.is_empty());
+    }
+
+    #[test]
+    fn supervisor_ownership_requires_matching_command_and_start() {
+        assert_eq!(
+            classify_supervisor_ownership(
+                "proxybot gateway supervise --instance i",
+                "start",
+                "i",
+                "proxybot gateway supervise --instance i",
+                Some("start"),
+            ),
+            ProcessOwnership::Owned
+        );
+        assert_eq!(
+            classify_supervisor_ownership(
+                "proxybot gateway supervise --instance i",
+                "start",
+                "i",
+                "proxybot gateway supervise --instance other",
+                Some("start"),
+            ),
+            ProcessOwnership::Foreign
+        );
+        assert_eq!(
+            classify_supervisor_ownership(
+                "proxybot gateway supervise --instance i",
+                "start",
+                "i",
+                "proxybot gateway supervise --instance i",
+                Some("other-start"),
+            ),
+            ProcessOwnership::Foreign
+        );
+    }
+
+    #[test]
+    fn legacy_supervisor_state_falls_back_to_instance_or_service_command() {
+        assert_eq!(
+            classify_supervisor_ownership("", "", "abc", "proxybot gateway supervise --instance abc", None),
+            ProcessOwnership::Owned
+        );
+        assert_eq!(
+            classify_supervisor_ownership("", "", "abc", "proxybot gateway service --singbox x", None),
+            ProcessOwnership::Owned
+        );
+        assert_eq!(
+            classify_supervisor_ownership("", "", "abc", "unrelated process", None),
+            ProcessOwnership::Foreign
+        );
+    }
+
+    #[test]
+    fn child_ownership_requires_recorded_config_argument() {
+        assert!(child_command_matches(
+            "/tmp/instance/singbox.json",
+            "sing-box run -c /tmp/instance/singbox.json"
+        ));
+        assert!(!child_command_matches("/tmp/instance/singbox.json", "sleep 30"));
+        assert!(!child_command_matches("", "sing-box run -c /tmp/x"));
+    }
+
+    #[test]
+    fn signal_if_owned_never_signals_foreign_pid() {
+        let mut signals = 0;
+        signal_if_owned(
+            || Ok(ProcessOwnership::Foreign),
+            || {
+                signals += 1;
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(signals, 0);
+        signal_if_owned(
+            || Ok(ProcessOwnership::Gone),
+            || {
+                signals += 1;
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(signals, 0);
+    }
+
+    #[test]
+    fn signal_if_owned_reports_failure_only_while_owned() {
+        let mut calls = 0;
+        let mut signals = 0;
+        let result = signal_if_owned(
+            || {
+                calls += 1;
+                Ok(ProcessOwnership::Owned)
+            },
+            || {
+                signals += 1;
+                bail!("kill denied")
+            },
+        );
+        assert!(result.is_err());
+        assert_eq!(signals, 1);
+
+        let mut calls = 0;
+        let result = signal_if_owned(
+            || {
+                calls += 1;
+                Ok(if calls == 1 {
+                    ProcessOwnership::Owned
+                } else {
+                    ProcessOwnership::Foreign
+                })
+            },
+            || {
+                signals += 1;
+                bail!("kill denied")
+            },
+        );
+        assert!(result.is_ok(), "signal failure after identity loss is not an owned-process failure");
+        assert_eq!(signals, 2);
+    }
+
+    #[test]
+    fn child_termination_sequence_skips_foreign_pid() {
+        let mut signals = Vec::new();
+        terminate_child_sequence(
+            42,
+            Duration::from_millis(5),
+            Duration::from_millis(5),
+            || Ok(ProcessOwnership::Foreign),
+            |signal, pid| {
+                signals.push((signal.to_string(), pid));
+                Ok(())
+            },
+            |_| {},
+        )
+        .unwrap();
+        assert!(signals.is_empty());
+    }
+
+    #[test]
+    fn child_termination_sequence_terminates_owned_pid() {
+        let mut ownership_calls = 0;
+        let mut signals = Vec::new();
+        terminate_child_sequence(
+            42,
+            Duration::from_millis(10),
+            Duration::from_millis(10),
+            || {
+                ownership_calls += 1;
+                Ok(if ownership_calls <= 2 {
+                    ProcessOwnership::Owned
+                } else {
+                    ProcessOwnership::Gone
+                })
+            },
+            |signal, pid| {
+                signals.push((signal.to_string(), pid));
+                Ok(())
+            },
+            |_| thread::sleep(Duration::from_millis(1)),
+        )
+        .unwrap();
+        assert_eq!(signals, vec![("-TERM".to_string(), 42)]);
+    }
+
+    #[test]
+    fn child_termination_sequence_rechecks_before_kill() {
+        let signaled = std::cell::Cell::new(false);
+        let mut signals = Vec::new();
+        terminate_child_sequence(
+            42,
+            Duration::from_secs(1),
+            Duration::from_secs(1),
+            || {
+                Ok(if signaled.get() {
+                    ProcessOwnership::Foreign
+                } else {
+                    ProcessOwnership::Owned
+                })
+            },
+            |signal, pid| {
+                signals.push((signal.to_string(), pid));
+                signaled.set(true);
+                Ok(())
+            },
+            |_| thread::sleep(Duration::from_millis(1)),
+        )
+        .unwrap();
+        assert_eq!(signals, vec![("-TERM".to_string(), 42)]);
+    }
+
+    #[test]
+    fn child_termination_sequence_fails_if_owned_after_kill() {
+        let mut signals = Vec::new();
+        let error = terminate_child_sequence(
+            42,
+            Duration::from_millis(1),
+            Duration::from_millis(1),
+            || Ok(ProcessOwnership::Owned),
+            |signal, pid| {
+                signals.push((signal.to_string(), pid));
+                Ok(())
+            },
+            |_| {},
+        )
+        .unwrap_err();
+        assert!(format!("{error:#}").contains("still alive"));
+        assert_eq!(
+            signals,
+            vec![("-TERM".to_string(), 42), ("-KILL".to_string(), 42)]
+        );
     }
 }
