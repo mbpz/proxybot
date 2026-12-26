@@ -1983,4 +1983,117 @@ mod tests {
             let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
         }
     }
+
+    #[test]
+    fn migrates_legacy_schema_without_req_body_state() {
+        let path = std::env::temp_dir().join(format!(
+            "proxybot-store-legacy-{}.sqlite",
+            std::process::id()
+        ));
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        let legacy = Connection::open(&path).unwrap();
+        legacy
+            .execute_batch(
+                r#"
+                CREATE TABLE requests (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts INTEGER NOT NULL,
+                    client_ip TEXT,
+                    source_type TEXT NOT NULL DEFAULT 'local_proxy',
+                    peer_ip TEXT,
+                    device_id TEXT,
+                    connection_id TEXT,
+                    identity_source TEXT NOT NULL DEFAULT 'unknown',
+                    confidence TEXT NOT NULL DEFAULT 'unknown',
+                    scheme TEXT NOT NULL,
+                    method TEXT NOT NULL,
+                    host TEXT NOT NULL,
+                    path TEXT NOT NULL,
+                    status INTEGER,
+                    duration_ms INTEGER,
+                    app TEXT,
+                    app_source TEXT,
+                    req_headers TEXT NOT NULL,
+                    req_body BLOB,
+                    req_truncated INTEGER NOT NULL DEFAULT 0,
+                    resp_headers TEXT NOT NULL,
+                    resp_body BLOB,
+                    resp_truncated INTEGER NOT NULL DEFAULT 0,
+                    content_type TEXT,
+                    error TEXT
+                );
+                "#,
+            )
+            .unwrap();
+        legacy
+            .execute(
+                "INSERT INTO requests (ts, scheme, method, host, path, status, duration_ms, req_headers, req_body, req_truncated, resp_headers, resp_truncated)
+                 VALUES (100, 'https', 'POST', 'legacy.test', '/complete', 200, 1, '[]', X'616263', 0, '[]', 0)",
+                [],
+            )
+            .unwrap();
+        legacy
+            .execute(
+                "INSERT INTO requests (ts, scheme, method, host, path, status, duration_ms, req_headers, req_body, req_truncated, resp_headers, resp_truncated)
+                 VALUES (200, 'https', 'POST', 'legacy.test', '/truncated', 200, 1, '[]', X'707172', 1, '[]', 0)",
+                [],
+            )
+            .unwrap();
+        legacy
+            .execute(
+                "INSERT INTO requests (ts, scheme, method, host, path, status, duration_ms, req_headers, req_body, req_truncated, resp_headers, resp_truncated)
+                 VALUES (300, 'https', 'GET', 'legacy.test', '/unknown', 200, 1, '[]', NULL, 0, '[]', 0)",
+                [],
+            )
+            .unwrap();
+        drop(legacy);
+
+        let store = Store::open(&path).unwrap();
+        let columns: Vec<String> = {
+            let conn = Connection::open(&path).unwrap();
+            let mut stmt = conn.prepare("PRAGMA table_info(requests)").unwrap();
+            let rows = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .unwrap()
+                .filter_map(|row| row.ok())
+                .collect();
+            rows
+        };
+        assert!(
+            columns.iter().any(|column| column == "req_body_state"),
+            "migration must add req_body_state"
+        );
+
+        let complete = store.detail(1).unwrap().unwrap();
+        assert_eq!(complete.req_body_state, "complete");
+        assert_eq!(complete.req_body.unwrap().text, "abc");
+        let truncated = store.detail(2).unwrap().unwrap();
+        assert_eq!(truncated.req_body_state, "truncated");
+        assert!(truncated.req_body.unwrap().truncated);
+        let unknown = store.detail(3).unwrap().unwrap();
+        assert_eq!(unknown.req_body_state, "unknown");
+        assert!(unknown.req_body.is_none());
+
+        let mut new_row = captured(None, "local_proxy", "unknown", "unknown", "new.test");
+        new_row.req_body_state = "none".into();
+        let new_row = store.insert(&new_row).unwrap();
+        let detail = store.detail(new_row.id).unwrap().unwrap();
+        assert_eq!(detail.req_body_state, "none");
+        assert!(detail.req_body.is_none());
+
+        let mut output = Vec::new();
+        let metadata = store
+            .write_har(&ListFilter::default(), None, &mut output)
+            .unwrap();
+        assert_eq!(metadata.exported, 4);
+        let parsed: serde_json::Value = serde_json::from_slice(&output).unwrap();
+        assert_eq!(parsed["log"]["entries"].as_array().unwrap().len(), 4);
+
+        drop(store);
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+    }
 }

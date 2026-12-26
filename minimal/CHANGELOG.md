@@ -34,8 +34,10 @@ implementation evidence; see `docs/status/2026-12-25-release-2.0.1.md`.
   round-trip through real shells. NUL, lone surrogates, truncated/unavailable
   or non-UTF-8 bodies, and ProxyBot-decoded bodies are refused instead of
   producing a partial command. `--globoff` and curl's empty-header syntax are
-  used. The copy entry is hidden on Windows until a verified PowerShell format
-  exists.
+  used. A matching captured `Host` header and its explicit non-default port are
+  preserved in the URL/header; mismatched, malformed or multiple `Host` headers
+  fail closed with a clear reason. The copy entry is hidden on Windows until a
+  verified PowerShell format exists.
 - **Gateway recovery truthfulness (`PB-02`):** `gateway stop`, the supervisor,
   and `gateway uninstall-service` now distinguish process exit, launchd cleanup
   and network recovery. Recovery failures return non-zero, persist

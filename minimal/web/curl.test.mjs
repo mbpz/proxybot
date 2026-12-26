@@ -4,7 +4,8 @@ import { createRequire } from "node:module";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import http from "node:http";
 
 const require = createRequire(import.meta.url);
 const curl = require("./curl.js");
@@ -20,7 +21,7 @@ const SAMPLE = {
   host: "example.invalid",
   path: "/a'b\"c$(echo PWNED)`echo PWNED`\\d\nline2?filter[foo]=1&filter[bar]=2&literal={a,b}",
   req_headers: [
-    ["Host", "ignored.invalid"],
+    ["Host", "example.invalid"],
     ["Content-Length", "999"],
     ["X-Tricky", TRICKY_HEADER],
   ],
@@ -39,6 +40,8 @@ const EXPECTED_ARGV = [
   "POST",
   "--url",
   TRICKY_URL,
+  "--header",
+  "Host: example.invalid",
   "--header",
   `X-Tricky: ${TRICKY_HEADER}`,
   "--data-raw",
@@ -79,6 +82,29 @@ function argvThroughShell(shell, command) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+function runShellAsync(shell, command, env) {
+  return new Promise((resolve) => {
+    const child = spawn(shell, ["-c", command], {
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      resolve({ status: null, stdout, stderr: `${stderr}\nspawn timeout` });
+    }, 15000);
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      resolve({ status, stdout, stderr });
+    });
+  });
 }
 
 test("fixed sample serializes to the expected argv for sh and zsh", () => {
@@ -140,6 +166,155 @@ test("empty arguments and repeated single quotes round-trip", () => {
   assert.equal(argv.ok, true, argv.error);
   assert.deepEqual(argv.argv, expected);
 });
+
+test("non-default ports and matching Host headers are preserved", () => {
+  const detail = {
+    method: "GET",
+    scheme: "https",
+    host: "example.invalid",
+    path: "/api?x=1",
+    req_headers: [["Host", "EXAMPLE.INVALID:8443"]],
+    req_body: null,
+    req_body_state: "none",
+  };
+  const argv = curl.buildCurlArgv(detail);
+  assert.equal(argv.ok, true, argv.error);
+  const expected = [
+    "curl",
+    "--globoff",
+    "--request",
+    "GET",
+    "--url",
+    "https://example.invalid:8443/api?x=1",
+    "--header",
+    "Host: EXAMPLE.INVALID:8443",
+  ];
+  assert.deepEqual(argv.argv, expected);
+  if (shellAvailable("sh")) {
+    const built = curl.buildCurlCommand(detail, "sh");
+    assert.equal(built.ok, true, built.error);
+    assert.deepEqual(argvThroughShell("sh", built.command), expected.slice(1));
+  }
+});
+
+test("ambiguous or mismatched Host headers fail closed", () => {
+  const base = {
+    method: "GET",
+    scheme: "http",
+    host: "example.invalid",
+    path: "/",
+    req_body: null,
+    req_body_state: "none",
+  };
+  const cases = [
+    {
+      name: "custom Host differs from destination",
+      headers: [["Host", "virtual.invalid"]],
+      error: /differs from destination host/,
+    },
+    {
+      name: "custom Host with port differs from destination",
+      headers: [["Host", "virtual.invalid:8080"]],
+      error: /differs from destination host/,
+    },
+    {
+      name: "invalid Host port",
+      headers: [["Host", "example.invalid:99999"]],
+      error: /Host header cannot be parsed/,
+    },
+    {
+      name: "Host with path",
+      headers: [["Host", "example.invalid/path"]],
+      error: /Host header cannot be parsed/,
+    },
+    {
+      name: "empty Host",
+      headers: [["Host", ""]],
+      error: /Host header is empty/,
+    },
+    {
+      name: "multiple Host headers",
+      headers: [["Host", "example.invalid"], ["host", "example.invalid"]],
+      error: /multiple Host headers/,
+    },
+    {
+      name: "Host with surrounding whitespace",
+      headers: [["Host", " example.invalid"]],
+      error: /Host header cannot be parsed/,
+    },
+  ];
+  for (const item of cases) {
+    const built = curl.buildCurlCommand({ ...base, req_headers: item.headers }, "sh");
+    assert.equal(built.ok, false, item.name);
+    assert.match(built.error, item.error, item.name);
+    assert.equal("command" in built, false, item.name);
+  }
+});
+
+const curlAvailable = spawnSync("curl", ["--version"], { stdio: "ignore" }).status === 0;
+
+test(
+  "real curl sends the serialized request to a local HTTP server without loss",
+  { skip: process.platform === "win32" || !curlAvailable || !shellAvailable("sh") },
+  async () => {
+    const trickyHeader = "single ' double \" $(echo PWNED) `echo PWNED` \\ backslash";
+    const trickyBody = "line1\n'single' \"double\" $(echo PWNED) `echo PWNED` \\ end";
+    const requestPath = "/items/a'b?filter[foo]=1&literal={a,b}&dollar=$&tick=`echo%20PWNED`&backslash=%5C";
+    let received = null;
+    const server = http.createServer((request, response) => {
+      let body = "";
+      request.setEncoding("utf8");
+      request.on("data", (chunk) => { body += chunk; });
+      request.on("end", () => {
+        received = {
+          method: request.method,
+          url: request.url,
+          headers: request.headers,
+          body,
+        };
+        response.writeHead(200, { "content-type": "text/plain" });
+        response.end("ok");
+      });
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = server.address();
+      const detail = {
+        method: "POST",
+        scheme: "http",
+        host: "127.0.0.1",
+        path: requestPath,
+        req_headers: [
+          ["Host", `127.0.0.1:${port}`],
+          ["X-Tricky", trickyHeader],
+        ],
+        req_body: {
+          encoding: "utf8",
+          text: trickyBody,
+          size: Buffer.byteLength(trickyBody, "utf8"),
+          truncated: false,
+        },
+        req_body_state: "complete",
+      };
+      const built = curl.buildCurlCommand(detail, "sh");
+      assert.equal(built.ok, true, built.error);
+      const env = { ...process.env, NO_PROXY: "*", no_proxy: "*" };
+      for (const key of ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"]) {
+        delete env[key];
+      }
+      const result = await runShellAsync("sh", built.command, env);
+      assert.equal(result.status, 0, `curl failed: ${result.stderr}`);
+      assert.ok(received, "local server should receive the request");
+      assert.equal(received.method, "POST");
+      assert.equal(received.url, requestPath);
+      assert.equal(received.headers["x-tricky"], trickyHeader);
+      assert.equal(received.headers.host, `127.0.0.1:${port}`);
+      assert.equal(received.body, trickyBody);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  },
+);
 
 test("unrepresentable or incomplete requests never produce a partial command", () => {
   const cases = [

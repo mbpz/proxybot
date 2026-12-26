@@ -54,6 +54,44 @@
     return SHELLS_BY_PLATFORM[platform].slice();
   }
 
+  function parseHostAuthority(value) {
+    if (typeof value !== "string" || value.length === 0 || value !== value.trim()) return null;
+    if (/[\s/?#@]/.test(value)) return null;
+    let host;
+    let port = null;
+    if (value.startsWith("[")) {
+      const end = value.indexOf("]");
+      if (end === -1) return null;
+      host = value.slice(0, end + 1);
+      if (!/^\[[0-9A-Fa-f:.%]+\]$/.test(host)) return null;
+      const rest = value.slice(end + 1);
+      if (rest !== "") {
+        if (!/^:[0-9]{1,5}$/.test(rest)) return null;
+        port = Number(rest.slice(1));
+      }
+    } else {
+      const first = value.indexOf(":");
+      if (first === -1) {
+        host = value;
+      } else {
+        if (value.indexOf(":", first + 1) !== -1) return null;
+        host = value.slice(0, first);
+        const portText = value.slice(first + 1);
+        if (!/^[0-9]{1,5}$/.test(portText)) return null;
+        port = Number(portText);
+      }
+    }
+    if (host.length === 0) return null;
+    if (port !== null && (port < 1 || port > 65535)) return null;
+    return { host, port };
+  }
+
+  function normalizeHostName(host) {
+    const value = String(host);
+    if (value.startsWith("[") && value.endsWith("]")) return value.slice(1, -1);
+    return value;
+  }
+
   function buildCurlArgv(detail) {
     if (!detail || typeof detail !== "object") return fail("request detail is unavailable");
     const { method, scheme, host, path, req_headers: headers, req_body: body } = detail;
@@ -67,6 +105,38 @@
     }
     if (!Array.isArray(headers)) return fail("request headers are unavailable");
 
+    const hostHeaders = [];
+    for (const header of headers) {
+      if (!Array.isArray(header) || header.length !== 2
+        || typeof header[0] !== "string" || typeof header[1] !== "string") {
+        return fail("a request header is malformed");
+      }
+      if (header[0].toLowerCase() === "host") hostHeaders.push(header[1]);
+    }
+    if (hostHeaders.length > 1) {
+      return fail("multiple Host headers cannot be replayed unambiguously; refusing to copy");
+    }
+    let authority = host;
+    if (hostHeaders.length === 1) {
+      const hostValue = hostHeaders[0];
+      if (hostValue.length === 0) {
+        return fail("Host header is empty; refusing to copy an ambiguous destination");
+      }
+      const parsedHost = parseHostAuthority(hostValue);
+      if (!parsedHost) {
+        return fail("Host header cannot be parsed as an unambiguous authority; refusing to copy");
+      }
+      if (
+        normalizeHostName(parsedHost.host).toLowerCase()
+        !== normalizeHostName(host).toLowerCase()
+      ) {
+        return fail(
+          `Host header "${hostValue}" differs from destination host "${host}"; destination authority/port is ambiguous, refusing to copy`,
+        );
+      }
+      if (parsedHost.port !== null) authority = `${host}:${parsedHost.port}`;
+    }
+
     // --globoff keeps literal []/{} URL characters from turning into curl URL
     // globs. --url/--header/--data-raw keep values away from option parsing.
     // The shell, not this builder, decides how to quote each argv entry.
@@ -76,16 +146,12 @@
       "--request",
       method,
       "--url",
-      `${scheme}://${host}${path}`,
+      `${scheme}://${authority}${path}`,
     ];
     for (const header of headers) {
-      if (!Array.isArray(header) || header.length !== 2
-        || typeof header[0] !== "string" || typeof header[1] !== "string") {
-        return fail("a request header is malformed");
-      }
       const [name, value] = header;
       if (name.length === 0) return fail("request header name is empty");
-      if (["content-length", "host"].includes(name.toLowerCase())) continue;
+      if (name.toLowerCase() === "content-length") continue;
       if (name.toLowerCase() === "x-proxybot-decoded-from") {
         return fail("request body was decoded by ProxyBot; refusing to copy a modified request");
       }
