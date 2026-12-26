@@ -33,7 +33,7 @@ cannot publish. No existing release tag is rewritten.
 
 ```text
 bash .github/scripts/test-validate-release-tag.sh
-=> RELEASE-VALIDATION RESULT: PASS=9
+=> RELEASE-VALIDATION RESULT: PASS=10
    - matching annotated tag resolves to commit and version
    - branch commit differing from tag commit rejected before build
    - tag version differing from Cargo.toml rejected
@@ -81,3 +81,6 @@ candidate because nothing was pushed.
   maintainers still need to enable protected/immutable tags or a repository
   ruleset as an external release gate. This document does not claim the
   workflow can prevent a force-moved tag by an authorized actor.
+- The validator regression test also guards the Windows smoke's paginated
+  `/api/requests` contract (`$page.items` with `RequestPage.items` in store),
+  so a future API/workflow mismatch fails locally before push.

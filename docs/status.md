@@ -40,15 +40,18 @@ remains pending. The 2.0.1 candidate has its own local evidence below and is
 
 | CLI version | State | Evidence |
 | --- | --- | --- |
-| 2.0.1 | **Prepared locally; rebased onto `11966dc` unreleased 2.1 base; not pushed, tagged or published; hosted CI run 51877859145 on `8f3caf0` passed macOS but failed Windows in the cURL test guard; fix is local and not re-run** | Local macOS 27.3.1 arm64 (uid 501, non-root): `cargo test` 55/55, clippy `-D warnings`, cURL Node tests 12/12, TLS hints 5/5, UI regression 3/3, release-tag validator PASS=9; local package/smoke evidence below. See `docs/status/2026-12-25-release-2.0.1.md`. |
+| 2.0.1 | **Prepared locally; rebased onto `11966dc` unreleased 2.1 base; not pushed, tagged or published; hosted CI run 51882193371 on `72db720` passed macOS; Windows passed cURL/Rust/package/verify and proxy forwarding, but the final smoke step used the old `/api/requests` array shape; fix is local and not re-run** | Local macOS 27.3.1 arm64 (uid 501, non-root): `cargo test` 55/55, clippy `-D warnings`, cURL Node tests 12/12, TLS hints 5/5, UI regression 3/3, release-tag validator PASS=10; local package/smoke evidence below. See `docs/status/2026-12-25-release-2.0.1.md`. |
 | 2.0.0 | **Published** as `minimal-v2.0.0` at tag commit `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183` | Hosted Minimal CLI CI run `41450530110`, tag CI run `41451429358`, tag release run `41451429010`; published macOS arm64/x64 tarballs and Windows x64 ZIP with SHA-256 files. Physical Windows/Intel/clean-Mac acceptance was not completed. |
 
 2.0.1 is **not published**. Local results are not hosted CI or physical-device
-evidence. Hosted CI run `51877859145` on the earlier main head `8f3caf0`
-passed the macOS job and failed the Windows job in `Test cURL shell
-serialization` test 3 (win32 entered the POSIX `sh` argv path; 6/7 passed).
-The platform guard fix is local only, not pushed or re-run; Windows CI has not
-passed. `minimal-v2.0.0` was not modified.
+evidence. Hosted CI run `51882193371` on `72db720` passed the macOS job.
+Windows passed the cURL serialization tests, Rust Test, Build package, Verify
+archive and CLI, and explicit proxy forwarding, but the final `Smoke test
+Windows servers` failed because its PowerShell assertion still treated the
+paginated `/api/requests` response as a top-level array. The workflow now reads
+`$page.items` and the local validator test guards that contract; this fix is
+local only, not pushed or re-run. Windows CI has not passed.
+`minimal-v2.0.0` was not modified.
 
 ## Capture modes
 
@@ -73,7 +76,7 @@ passed. `minimal-v2.0.0` was not modified.
   real pf, TUN, forwarding or launchd.
 - **MIN-4 / PB-03:** tag-push-only release workflow binds validate/build/publish
   to one resolved annotated-tag commit and re-checks the tag before publish;
-  separate read-only trial-build workflow. Validator tests PASS=9.
+  separate read-only trial-build workflow. Validator tests PASS=10.
 - **Integration on 2.1 base:** the candidate is rebased onto the unreleased 2.1
   line (`11966dc`): connection-scoped metadata, filtered SSE + stable cursor
   pagination, streaming full-window/exact-host HAR and UI/TLS fixes are retained

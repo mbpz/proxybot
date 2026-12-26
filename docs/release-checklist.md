@@ -28,9 +28,10 @@ non-root):
   `docs/status/2026-12-25-min3-gateway-recovery.md`.
 - [x] **MIN-4 / PB-03:** release is tag-push only; validation/build/publish bind
   the same resolved annotated-tag commit and re-check it before publish; manual
-  trial build is separate and read-only. Validator tests PASS=9, workflow YAML
-  parses, CI pins setup-python 3.12; tag immutability remains an external
-  maintainer gate. Evidence: commit `70bea9e`, hardening `384746e`,
+  trial build is separate and read-only. Validator tests PASS=10, workflow YAML
+  parses, CI pins setup-python 3.12, and the validator guard checks that the
+  Windows smoke reads paginated `/api/requests` items; tag immutability remains
+  an external maintainer gate. Evidence: commit `70bea9e`, hardening `384746e`,
   `docs/status/2026-12-25-min4-release-tag-binding.md`.
 - [x] **Integration on 2.1 base:** rebased onto `11966dc`; connection-scoped
   metadata, filtered SSE + stable `(ts, id)` cursor pagination, streaming
@@ -58,10 +59,12 @@ Unchecked items are not signed off by the local verification above.
 ### Hosted CI and publication
 
 - [ ] Minimal CLI CI passes on the exact 2.0.1 release commit (hosted macOS and
-  Windows jobs). **Not passed:** run `51877859145` on `8f3caf0` passed macOS
-  but failed Windows at `Test cURL shell serialization` test 3 (win32 entered
-  the POSIX `sh` argv path; 6/7 pass). The guard fix is local only and has not
-  been pushed/re-run; Windows CI is not passed.
+  Windows jobs). **Not passed:** run `51882193371` on `72db720` passed macOS;
+  Windows passed cURL serialization, Rust Test, Build package, Verify archive
+  and CLI, and explicit proxy forwarding, but final `Smoke test Windows servers`
+  failed because it still treated paginated `/api/requests` as a top-level
+  array. The `$page.items` fix is local only and has not been pushed/re-run;
+  Windows CI is not passed.
 - [ ] Annotated `minimal-v2.0.1` tag points at the tested release commit;
   validate/build/publish jobs use that same resolved commit SHA and publish
   re-verifies the tag.

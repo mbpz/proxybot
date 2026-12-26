@@ -139,8 +139,8 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or ($body -join "`n") -notmatch 'Directory listing for') { throw 'Explicit HTTP proxy did not forward the request' }
             $captured = $false
             for ($i = 0; $i -lt 10; $i++) {
-              $requests = Invoke-RestMethod 'http://127.0.0.1:18899/api/requests' -TimeoutSec 2
-              if (@($requests | Where-Object { $_.host -eq '127.0.0.1' -and $_.status -eq 200 }).Count -gt 0) {
+              $page = Invoke-RestMethod 'http://127.0.0.1:18899/api/requests' -TimeoutSec 2
+              if (@($page.items | Where-Object { $_.host -eq '127.0.0.1' -and $_.status -eq 200 }).Count -gt 0) {
                 $captured = $true
                 break
               }

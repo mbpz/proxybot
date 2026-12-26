@@ -143,4 +143,28 @@ if grep -Eq "action-gh-release|contents: write|gh release|git push" "$TRIAL"; th
 fi
 pass "tag-only release and separate non-publishing trial workflow assertions"
 
+if ! python3 - "$ROOT" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+root = Path(sys.argv[1])
+ci = (root / ".github/workflows/minimal-ci.yml").read_text()
+store = (root / "minimal/src/store.rs").read_text()
+if not re.search(r"pub struct RequestPage\s*\{[^}]*\bpub items:\s*Vec<RequestSummary>", store, re.S):
+    raise SystemExit("RequestPage.items contract not found in store.rs")
+if "Invoke-RestMethod 'http://127.0.0.1:18899/api/requests'" not in ci:
+    raise SystemExit("Windows smoke no longer queries /api/requests")
+if "$requests = Invoke-RestMethod 'http://127.0.0.1:18899/api/requests'" in ci:
+    raise SystemExit("Windows smoke still assigns top-level /api/requests response to $requests")
+if not re.search(r"\$page\.items\s*\|\s*Where-Object", ci, re.I):
+    raise SystemExit("Windows smoke must filter paginated $page.items")
+if re.search(r"\$requests\s*\|\s*Where-Object", ci, re.I):
+    raise SystemExit("Windows smoke still treats /api/requests as a top-level array")
+PY
+then
+  fail "Windows /api/requests pagination contract guard failed"
+fi
+pass "Windows smoke reads paginated /api/requests items"
+
 echo "RELEASE-VALIDATION RESULT: PASS=$PASS"
