@@ -1,5 +1,11 @@
 # MIN-3 / PB-02 gateway recovery evidence (2026-12-25)
 
+> Historical note: this evidence was gathered while the **2.0.1 candidate** was
+> being prepared. That candidate was never published and is superseded by the
+> formal **2.1.0** release; the fixes and verification summarized here remain
+> part of 2.1.0. Current release status is tracked in
+> `docs/status/2026-12-26-release-2.1.0.md`.
+
 Scope: make `gateway stop`, the supervisor, and `gateway uninstall-service`
 report process-exit, launchd-cleanup, and network-recovery failures separately;
 keep `recovery_failed` state and diagnostics retryable; never return success

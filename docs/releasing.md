@@ -13,7 +13,11 @@ annotated tag `minimal-v<version>` must point at a commit whose Cargo.toml and
 Cargo.lock carry that same version.
 
 Existing release tags and releases are immutable history. In particular, do not
-move, delete, or rewrite `minimal-v2.0.0`.
+move, delete, or rewrite `minimal-v2.0.0`. The earlier 2.0.1 candidate was
+never published and is superseded by 2.1.0; do not create a `minimal-v2.0.1`
+tag. The next release target is the annotated **`minimal-v2.1.0`** tag at the
+final CI-tested version commit; latest published release remains 2.0.0 until
+that workflow succeeds.
 
 ```bash
 # after editing Cargo.toml
@@ -38,8 +42,8 @@ no release, tag, or push step.
 3. Commit and push `main`; wait for Minimal CLI CI to pass on that commit.
 4. Create an annotated tag at the tested commit and push only that tag:
    ```bash
-   git tag -a minimal-v2.0.1 -m "ProxyBot CLI 2.0.1"
-   git push origin minimal-v2.0.1
+   git tag -a minimal-v2.1.0 -m "ProxyBot CLI 2.1.0"
+   git push origin minimal-v2.1.0
    ```
    The tag push is the sole publishing entry point for
    `minimal-release.yml`.
@@ -55,13 +59,16 @@ no release, tag, or push step.
 7. Verify the downloaded asset checksum and run the smoke test against the
    GitHub asset:
    ```bash
-   gh release download minimal-v2.0.1 -D /tmp/release
+   gh release download minimal-v2.1.0 -D /tmp/release
    cd /tmp/release
    shasum -a 256 -c proxybot-min-aarch64-apple-darwin.tar.gz.sha256
    ```
 8. Record the tag commit SHA, run URLs, published asset SHA-256 values, and the
-   platform evidence level in `docs/status/`. Do not record device acceptance
-   from CI alone.
+   platform evidence level in `docs/status/` and update `docs/status.md`,
+   `docs/release-checklist.md` and `HANDOFF.md` only for evidence actually
+   obtained. Do not record device acceptance from CI alone, and never mark
+   physical-device, Intel/phone, root-isolated Gateway or signing gates as
+   passed when they were not executed.
 
 ## Signing and distribution
 

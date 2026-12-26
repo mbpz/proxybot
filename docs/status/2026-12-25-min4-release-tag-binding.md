@@ -1,5 +1,11 @@
 # MIN-4 / PB-03 release tag binding evidence (2026-12-25)
 
+> Historical note: this evidence was gathered while the **2.0.1 candidate** was
+> being prepared. That candidate was never published and is superseded by the
+> formal **2.1.0** release; the fixes and verification summarized here remain
+> part of 2.1.0. Current release status is tracked in
+> `docs/status/2026-12-26-release-2.1.0.md`.
+
 Scope: make a `minimal-vX.Y.Z` tag push the only publishing entry point for the
 minimal CLI and bind validation, builds, and publication to one resolved and
 verified tag commit. Manual trial builds live in a separate workflow that
@@ -62,12 +68,12 @@ packaging and smoke checks. This exercises CI validation of the candidate, not
 the tag-triggered publish path itself; that path remains to be verified when a
 maintainer creates the annotated release tag.
 
-## Required before/around the actual 2.0.1 release
+## Required before/around the actual 2.1.0 release
 
 - Hosted Minimal CLI CI has passed on pushed candidate `1b13a9b`; if the release
   commit changes, wait for CI on that exact new commit (hosted CI is separate
   from local/physical-device evidence).
-- Push `minimal-v2.0.1` at the tested commit; confirm the validate job's
+- Push `minimal-v2.1.0` at the tested commit; confirm the validate job's
   resolved commit SHA equals that commit and all build jobs checked it out.
 - Confirm the published release assets' SHA-256 files match the downloaded
   artifacts, and record the tag commit, run URLs, asset hashes, and the fact

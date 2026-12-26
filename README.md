@@ -6,14 +6,24 @@
 
 ProxyBot is a lightweight MITM traffic debugger for mobile developers.
 
-**Release status (CLI 2.0.0):** macOS arm64/x64 archives and the Windows x64 ZIP
-are published in `minimal-v2.0.0` with SHA-256 checksums. Hosted CI passed
+**Release status (latest published CLI 2.0.0; 2.1.0 candidate prepared, not yet
+published):** macOS arm64/x64 archives and the Windows x64 ZIP are published in
+`minimal-v2.0.0` with SHA-256 checksums. The **2.1.0** release candidate
+(Cargo version 2.1.0) consolidates the 2.1 quality work with the P1 stability
+fixes; the earlier 2.0.1 candidate was never published and is superseded.
+2.1.0 is not tagged or published yet, and hosted CI on the final version commit
+is still pending. See [2.1.0 release notes](docs/status/2026-12-26-release-2.1.0.md).
+
+The historical hosted CI run `41450530110` for the published 2.0.0 release passed
 macOS/Windows tests, packaging, and Windows web UI/CA/HTTP proxy smoke checks.
+It is 2.0.0 evidence; the final 2.1.0 version commit's hosted CI has not run yet,
+and the pre-version-bump run `51883317657` on `1b13a9b` is not a substitute.
 Real-device acceptance is recorded for macOS explicit-proxy and tested Gateway
 paths; Windows x64 physical-device acceptance (proxy, CA trust, HTTPS, firewall
 and uninstall), macOS Intel, and clean external-machine checks remain pending.
-Hosted CI is not physical-device acceptance. The published macOS archives are
-checksum-verified only: they are not Developer ID signed and not notarized; see
+Hosted CI is not physical-device acceptance. The published 2.0.0 and prepared
+2.1.0 macOS archives are checksum-verified only: not Developer ID signed and not
+notarized; see
 [Signing and distribution status](#signing-and-distribution-status).
 
 One CLI binary starts an explicit HTTP proxy, a local web UI, a locally generated
@@ -92,11 +102,12 @@ and the distinction between hosted CI and physical-device acceptance.
   runtime version; gateway startup checks the binary path and runs
   `sing-box check`. See [docs/legal/sing-box.md](docs/legal/sing-box.md) and
   [ADR-0014](docs/adr/0014-distribution-licensing-and-macos-signing.md).
-- The 2.0.0 macOS archives are checksum-verified only: they are **not Developer
-  ID signed and not notarized**, and the release workflow contains no
-  signing/notarization step. Gatekeeper behavior depends on download path,
-  quarantine attributes and host/MDM policy. Before external or commercial
-  distribution, complete code signing/notarization and qualified license review.
+- The 2.0.0 macOS archives and the prepared 2.1.0 candidate use the same
+  checksum-verified workflow: they are **not Developer ID signed and not
+  notarized**, and the release workflow contains no signing/notarization step.
+  Gatekeeper behavior depends on download path, quarantine attributes and
+  host/MDM policy. Before external or commercial distribution, complete code
+  signing/notarization and qualified license review.
 
 ## Quick start: HTTP proxy
 
@@ -206,6 +217,12 @@ proxybot uninstall --purge --yes
   `41451429010`). Minimal CLI CI run `41450530110` passed macOS and Windows
   tests, packaging, and Windows server/CA/HTTP smoke; it is not device
   acceptance.
+- **2.1.0 candidate (prepared, not published):** version 2.1.0 includes the
+  2.1 quality work and P1 stability/hardening fixes. Hosted CI run
+  `51883317657` passed macOS and Windows on pre-bump source `1b13a9b`; CI on the
+  final version commit, tag `minimal-v2.1.0`, Release assets and asset checksum
+  verification are still pending. Gateway remains macOS Beta, and physical
+  Windows/Intel/phone and root-isolated macOS checks for 2.1.0 are not done.
 - Explicit HTTP proxy is the supported Core mode and is verified on iPhone
   Safari/WeChat on macOS. Windows x64 physical-device CA/HTTPS/firewall
   acceptance is still pending.
@@ -214,8 +231,9 @@ proxybot uninstall --purge --yes
   lifecycle only; automatic network reconfiguration on Wi-Fi/IP change is out
   of scope. Exact ingress `connection_id` and shared-NAT multi-device attribution
   are deferred (ADR-0013).
-- macOS 2.0.0 assets are unsigned/unnotarized; signing/notarization and clean
-  external Mac Gatekeeper acceptance remain pending (ADR-0014).
+- Published 2.0.0 and prepared 2.1.0 macOS assets are unsigned/unnotarized;
+  signing/notarization and clean external Mac Gatekeeper acceptance remain
+  pending (ADR-0014).
 - UDP/QUIC/DNS are not decrypted; TLS-pinned apps can refuse interception.
 - HTTP/80 is MITM'd but its device identity remains unknown.
 - `confidence=inferred` is not device authentication.

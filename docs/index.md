@@ -2,12 +2,18 @@
 
 **A lightweight MITM traffic debugger for mobile developers.**
 
-CLI 2.0.0 is published as `minimal-v2.0.0` for macOS arm64/x64 and Windows x64
-with SHA-256 checksums. Hosted CI run `41450530110` passed macOS/Windows tests,
-packaging, and Windows web UI/CA/HTTP proxy smoke; hosted CI is not physical-device
-acceptance. macOS explicit-proxy and tested Gateway paths have real-device
-evidence; Windows x64 physical-device acceptance remains pending. Current
-macOS 2.0.0 archives are checksum-verified but unsigned and not notarized.
+The latest published CLI is 2.0.0 as `minimal-v2.0.0` for macOS arm64/x64 and
+Windows x64 with SHA-256 checksums. A **2.1.0** candidate (Cargo version 2.1.0)
+is prepared locally but not yet tagged or published; it supersedes the
+unpublished 2.0.1 candidate and still awaits final version-commit CI. See
+`docs/status/2026-12-26-release-2.1.0.md`.
+
+The 2.0.0 release's hosted CI run `41450530110` passed macOS/Windows tests,
+packaging, and Windows web UI/CA/HTTP proxy smoke; hosted CI is not
+physical-device acceptance. macOS
+explicit-proxy and tested Gateway paths have real-device evidence; Windows x64
+physical-device acceptance remains pending. Published 2.0.0 and prepared 2.1.0
+macOS archives are checksum-verified but unsigned and not notarized.
 
 ProxyBot is one Rust CLI plus a local web UI. It starts an explicit HTTP proxy,
 terminates TLS with a local CA, records HTTP/HTTPS/WebSocket traffic, and can
@@ -23,7 +29,7 @@ optionally run a Gateway Beta for full-device TCP testing.
 
     ProxyBot is MIT-licensed. Gateway Beta uses a separately installed, unmodified GPL-3.0
     sing-box that ProxyBot does not bundle or modify; the operator supplies it and is responsible
-    for GPL compliance. Current macOS 2.0.0 archives are checksum-verified but unsigned and not
+    for GPL compliance. Published 2.0.0 and prepared 2.1.0 macOS archives are checksum-verified but unsigned and not
     notarized; Gatekeeper behavior depends on download path and host policy. See
     [distribution, GPL and signing boundary](legal/sing-box.md) and ADR-0014 before bundling,
     modifying or commercial/external distribution.

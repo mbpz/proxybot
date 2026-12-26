@@ -80,8 +80,8 @@ not use it for new testing. It remains only for cleanup/diagnostics.
 ## Licensing, signing and distribution
 
 ProxyBot is MIT; sing-box is GPL-3.0, supplied separately and not bundled or
-modified in the beta. Release archives are checksum-verified only; current
-macOS 2.0.0 assets are unsigned and not notarized. See
+modified in the beta. Release archives are checksum-verified only; published
+2.0.0 and prepared 2.1.0 macOS assets are unsigned and not notarized. See
 `docs/legal/sing-box.md` and ADR-0014 for current facts, Gatekeeper limits and
 the gates required before bundling, modifying or commercial/external
 distribution (engineering boundary, not legal advice).

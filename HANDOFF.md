@@ -160,3 +160,70 @@ release tag，也未发布 GitHub Release。
 隔离 macOS 与实机验收。随后从经维护者确认、与最终 Cargo 版本一致的 tested
 commit 推送 annotated release 标签并核对发布资产；不要用手工试构建 workflow
 发布，也不要改写 `minimal-v2.0.0`。
+
+---
+
+# 2.1.0 正式定版准备交接（2026-12-26）
+
+**路线决定：** 采用路线 A。监督已确认将当前 `main` 正式定版为 **2.1.0**；
+此前准备的 **2.0.1 候选从未打 tag/发布，已被 2.1.0 取代**。发布口径允许在
+root/实机门禁仍未完成的前提下发布，但必须在 release notes、README、checklist、
+Linear 如实披露“Gateway Beta、unsigned/unnotarized、Windows/Intel/phone 未实机、
+root 隔离验证未做”，绝不勾选未完成项或冒充通过。
+
+**当前状态：** 本地定版收口完成（版本号、CHANGELOG、release notes、状态/入口/
+checklist/HANDOFF 等）；**未 push、未创建/移动 tag、未发布 Release**。最新已发布
+版本仍是 `minimal-v2.0.0`（2.0.0，commit
+`1fa466efb6fde588f4eef7f0fcf3c6e606b0e183`），该 tag/Release 未修改。目标 tag 为
+**`minimal-v2.1.0`**（annotated），触发点必须是最终 CI 通过的 2.1.0 版本 commit。
+
+**版本与文档定版：**
+
+- `minimal/Cargo.toml` 与 `minimal/Cargo.lock`（`proxybot-min`）升级为 **2.1.0**；
+  CLI `--version` 与 `proxybot update --version` 帮助示例仍来自
+  `env!("CARGO_PKG_VERSION")`，已确认 `proxybot --version` 输出 `proxybot 2.1.0`。
+- `minimal/CHANGELOG.md` 的 `[2.1.0] — 2026-12-26` 合并原 2.1 工作与 2.0.1 的
+  MIN-2/MIN-3/MIN-4（PB-01/02/03）修复，保留 2.1 质量条目（连接级 metadata、
+  SSE/游标、HAR、TLS/平台文案、ADR-0013/0014 等）；保留 `[2.0.1] — ...
+  (unpublished; superseded by 2.1.0)` 历史说明。
+- 新增 `docs/status/2026-12-26-release-2.1.0.md` 作为当前发布说明/证据与发布后
+  证据更新流程；旧 `docs/status/2026-12-25-release-2.0.1.md` 顶部标明
+  UNPUBLISHED/被 2.1.0 取代；MIN-3/MIN-4 证据文档加历史说明。
+- 更新 `docs/status.md`、`docs/roadmap.md`、`docs/release-checklist.md`、README /
+  minimal README、中英文 index/getting-started、`docs/releasing.md`、
+  `docs/gateway-beta.md`、`docs/legal/sing-box.md`、`minimal/THIRD_PARTY.md`；
+  保留 ADR-0013/0014、2.0.0 device-validation 与签名/GPL/限制口径。
+- 当前未发布前“最新 Release 仍为 2.0.0”；checklist 中最终 2.1.0 版本 commit 的
+  hosted CI、tag/Release、资产核对继续未勾选；root/实机门禁仍未完成。
+
+**托管 CI 事实：** 预版本升级源码 `1b13a9b`（`origin/main`，2026-12-26）的
+Minimal CLI CI run `51883317657` macOS/Windows 全成功，Pages run `51883317666`
+成功。该 run 是 pre-bump 证据；**包含 2.1.0 版本号/文档的最终版本 commit 尚未
+push，尚无其 hosted CI run**，因此 checklist 的 exact-final-commit CI 仍为未勾选。
+
+**本地验证（macOS 27.3.1 arm64，uid 501 非 root）：**
+
+| 检查 | 结果 |
+| --- | --- |
+| `CARGO_HOME="$PWD/.cache-cargo" cargo test --locked --offline --manifest-path minimal/Cargo.toml` | 55/55 通过 |
+| `CARGO_HOME="$PWD/.cache-cargo" cargo clippy --locked --offline --manifest-path minimal/Cargo.toml --all-targets -- -D warnings` | 通过 |
+| `node --test minimal/web/curl.test.mjs` | 12/12 通过 |
+| `node minimal/web/tls-hints.test.cjs` | 5 通过 |
+| `node minimal/web/ui-regression.test.cjs` | 3 通过 |
+| `bash .github/scripts/test-validate-release-tag.sh` | PASS=10 |
+| `CARGO_NET_OFFLINE=true CARGO_HOME="$PWD/.cache-cargo" sh minimal/package.sh` | 本地 2.1.0 macOS arm64 包；`proxybot --version` = `proxybot 2.1.0` |
+| `sh minimal/rc-smoke-test.sh` | 18/18 通过；本地包 SHA-256 `bd03e3ffff612d8e9ed26f330029be104b6d54f7a42b0e75b859e4790edc71c5`（非发布资产） |
+| `mkdocs build --strict` / workflow YAML 解析 | 见最终验证结果（均通过） |
+
+**后续步骤（尚未执行）：**
+
+1. push 本定版 commit 到 `origin/main` 并等待其精确 commit 的 Minimal CLI CI
+   macOS/Windows 成功；记录 run URL/head SHA。
+2. 在该 CI-tested commit 上创建并 push annotated **`minimal-v2.1.0`**（不要改
+   `minimal-v2.0.0`），等待 tag 触发 `minimal-release.yml` validate/build/publish
+   全部成功；核对三个平台包 + install/uninstall 脚本的下载 SHA-256。
+3. 将 tag、commit、workflow/Pages run URL、资产 SHA、证据层级写入
+   `docs/status/2026-12-26-release-2.1.0.md` / `docs/status.md` / checklist /
+   HANDOFF，并按监督授权更新 Linear MIN-4/MIN-12；只勾实际完成项，root/实机/
+   签名仍未完成项保持未完成并如实披露。
+4. 不要手工 trial build 发布，不改写任何已有 tag/Release。

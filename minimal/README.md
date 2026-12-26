@@ -1,10 +1,16 @@
 # ProxyBot minimal (CLI + local web UI)
 
 The active lightweight ProxyBot implementation: **one binary**, a local web UI,
-and an explicit HTTP-proxy mode on macOS and Windows x64. The 2.0.0 release
-publishes macOS arm64/x64 archives and a Windows x64 ZIP. Windows x64 passed
-hosted CI tests, packaging, and server/CA/HTTP smoke checks; physical-device
-acceptance is still pending. Gateway Beta is macOS only.
+and an explicit HTTP-proxy mode on macOS and Windows x64. The latest published
+release is 2.0.0, which ships macOS arm64/x64 archives and a Windows x64 ZIP.
+A **2.1.0 candidate** (Cargo version 2.1.0; prepared locally, not yet tagged or
+published) consolidates the 2.1 work with P1 fixes and supersedes the
+unpublished 2.0.1 candidate; see
+[`docs/status/2026-12-26-release-2.1.0.md`](../docs/status/2026-12-26-release-2.1.0.md).
+
+For published 2.0.0, Windows x64 passed hosted CI tests, packaging, and
+server/CA/HTTP smoke checks; physical-device acceptance is still pending. The
+final 2.1.0 version commit's CI is still pending. Gateway Beta is macOS only.
 
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI
@@ -251,9 +257,9 @@ sing-box, which is GPL-3.0 and supplied separately by the operator (tested
 baseline v1.14.4; exact version/revision/build tags are documented, not enforced
 at runtime—gateway startup checks the binary path and runs `sing-box check`).
 
-Release archives are checksum-verified only. Current 2.0.0 macOS assets are
-**unsigned and not notarized**; the release workflow has no codesign/notarize
-step. Gatekeeper behavior depends on download path, quarantine attributes and
+Release archives are checksum-verified only. Published 2.0.0 and prepared
+2.1.0 macOS assets are **unsigned and not notarized**; the release workflow has
+no codesign/notarize step. Gatekeeper behavior depends on download path, quarantine attributes and
 host/MDM policy; clean external Mac launch is not claimed until signing and
 notarization are added. Commercial/external distribution requires qualified
 license review plus signing/notarization gates. See

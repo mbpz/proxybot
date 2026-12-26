@@ -1,13 +1,26 @@
 # Gateway/ProxyBot release checklist
 
-Gateway is Beta until every blocking item below passes. This list is the release
-gate, not a wish list. Evidence levels are kept separate: published assets,
-hosted CI results, local verification, and physical-device/root-isolated
-acceptance. **CI is not physical-device evidence.** Items checked below as
-local verification do not sign off hosted CI, root-isolated macOS, or device
-acceptance.
+The prepared 2.0.1 candidate was never tagged or published and is superseded by
+2.1.0; its historical record is `docs/status/2026-12-25-release-2.0.1.md`.
+This checklist covers the prepared 2.1.0 release; latest published remains
+2.0.0.
 
-## 2.0.1 candidate — local verification completed (2026-12-26)
+Gateway is Beta. The items below are the evidence/release gates, not a wish
+list; normally every blocking gate must pass before a general-availability
+release. Evidence levels are kept separate: published assets, hosted CI results,
+local verification, and physical-device/root-isolated acceptance. **CI is not
+physical-device evidence.** Items checked below as local verification do not
+sign off hosted CI, root-isolated macOS, or device acceptance.
+
+**2.1.0 release decision (2026-12-26, maintainer/supervisor):** maintainer and
+supervisor explicitly authorized publishing 2.1.0 with the limitations disclosed
+in the release notes and docs while root-isolated macOS Gateway validation,
+Windows/Intel/physical-phone device acceptance, and signing/notarization remain
+**NOT passed and unchecked**. This is a scoped release decision for 2.1.0 only;
+it does not claim every blocking item passed, does not sign off those gates, and
+does not waive the requirements for future releases. Gateway remains Beta.
+
+## 2.1.0 candidate — local verification completed (2026-12-26)
 
 Checked from local worktree evidence only (macOS 27.3.1 arm64, uid 501,
 non-root):
@@ -33,40 +46,47 @@ non-root):
   Windows smoke reads paginated `/api/requests` items; tag immutability remains
   an external maintainer gate. Evidence: commit `70bea9e`, hardening `384746e`,
   `docs/status/2026-12-25-min4-release-tag-binding.md`.
-- [x] **Integration on 2.1 base:** rebased onto `11966dc`; connection-scoped
-  metadata, filtered SSE + stable `(ts, id)` cursor pagination, streaming
-  full-window/exact-host HAR and TLS/UI fixes remain alongside the 2.0.1
-  changes. Merged Rust suite 55/55; TLS hints 5/5; UI regression 3/3.
-- [x] **Single-source version:** CLI is 2.0.1 in `minimal/Cargo.toml`, synced in
+- [x] **Integration of 2.1 quality work:** connection-scoped metadata, filtered
+  SSE + stable `(ts, id)` cursor pagination, streaming full-window/exact-host
+  HAR and TLS/UI fixes are consolidated with the P1 changes into 2.1.0. Merged
+  Rust suite 55/55; TLS hints 5/5; UI regression 3/3.
+- [x] **Single-source version:** CLI is 2.1.0 in `minimal/Cargo.toml`, synced in
   `minimal/Cargo.lock`; `cargo test --locked` passes; the update help example
   uses the compiled package version.
-- [x] **Local package smoke:** local `sh minimal/package.sh` builds a 2.0.1
-  macOS arm64 archive; `sh minimal/rc-smoke-test.sh` covers local archive
-  checksum/install/HTTP/HTTPS/uninstall (latest result in the release-notes
-  record).
-- [x] **Release notes/changelog:** 2.0.1 changelog and prepared release notes
-  label Gateway Beta and list limits/outstanding evidence; the unreleased 2.1
-  changelog section is retained.
+- [x] **Local package smoke:** local `sh minimal/package.sh` builds a 2.1.0
+  macOS arm64 archive; `proxybot --version` reports `proxybot 2.1.0`;
+  `sh minimal/rc-smoke-test.sh` covers local archive checksum/install/HTTP/
+  HTTPS/uninstall (18/18). Local archive SHA-256
+  `bd03e3ffff612d8e9ed26f330029be104b6d54f7a42b0e75b859e4790edc71c5`
+  (not a published asset).
+- [x] **Release notes/changelog:** 2.1.0 changelog and
+  `docs/status/2026-12-26-release-2.1.0.md` label Gateway Beta and list limits/
+  outstanding evidence; 2.0.1 is retained only as an unpublished, superseded
+  historical record.
 - [x] **Historical release untouched:** `minimal-v2.0.0` tag object
   `249e5a5757c1fc87a22eb0b59dc7ac774da534e1`, commit
   `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183`; no tag or Release was created or
   moved by this work.
 
-## 2.0.1 release gates — NOT complete (blocking)
+## 2.1.0 verification gates — NOT complete (items below remain NOT passed)
+
+The maintainer-approved 2.1.0 release decision above permits publication with
+these disclosed gaps; the gaps are not signed off and stay unchecked.
 
 Unchecked items are not signed off by the local verification above.
 
 ### Hosted CI and publication
 
-- [x] Minimal CLI CI passes on the exact tested candidate commit `1b13a9b`
-  (hosted macOS and Windows jobs): run `51883317657` completed successfully.
-  Windows reran cURL tests, Rust tests, package/archive/CLI verification and the
-  fixed `Smoke test Windows servers` using paginated `/api/requests` items.
-  Earlier runs exposed the Windows real-shell guard and stale smoke array
-  assertion, fixed in `72db720` and `1b13a9b`. This is CI evidence only.
-- [ ] Annotated `minimal-v2.0.1` tag points at the tested release commit;
-  validate/build/publish jobs use that same resolved commit SHA and publish
-  re-verifies the tag.
+- [ ] Minimal CLI CI passes on the exact final 2.1.0 version commit (hosted
+  macOS and Windows jobs). **Not yet run:** the version/docs preparation commit
+  has not been pushed. Pre-version-bump head `1b13a9b` passed run
+  `51883317657` on macOS and Windows (Rust tests, package/archive/CLI
+  verification and paginated `/api/requests` smoke); Pages run `51883317666`
+  passed. That earlier run is not a substitute for CI on the final version
+  commit, and CI is not physical-device evidence.
+- [ ] Annotated `minimal-v2.1.0` tag points at the final CI-tested release
+  commit; validate/build/publish jobs use that same resolved commit SHA and
+  publish re-verifies the tag.
 - [ ] GitHub Release published from that tag with macOS arm64/x64 tarballs,
   Windows x64 ZIP, installers and SHA-256 files; downloaded assets re-verified;
   tag commit, run URLs, asset hashes and evidence levels recorded in
@@ -77,24 +97,24 @@ Unchecked items are not signed off by the local verification above.
 ### Platform and device acceptance (real hardware; CI is not evidence)
 
 - [ ] macOS ARM64 clean-machine install and upgrade from previous user data
-  (history/rules/CA) for 2.0.1.
+  (history/rules/CA) for 2.1.0.
 - [ ] macOS Intel physical-device install, explicit proxy HTTPS, and uninstall
-  for 2.0.1.
+  for 2.1.0.
 - [ ] Windows x64 physical device: unzip/start, proxy/CA HTTPS capture, private
   network Firewall prompt/handling, uninstall and data retention. Historical
   Windows CI (`41450530110`, 2.0.0) is not physical-device evidence.
 - [ ] Physical phone via explicit proxy records HTTP and HTTPS after trusting
-  the CA for 2.0.1.
-- [ ] Clean external Mac download/GitHub release-candidate acceptance for 2.0.1.
+  the CA for 2.1.0.
+- [ ] Clean external Mac download/GitHub release-candidate acceptance for 2.1.0.
 
 ### Gateway root-isolated macOS (blocking)
 
-Local MIN-3/2.0.1 fake-system tests passed, but real system validation was not
+Local MIN-3/2.1.0 fake-system tests passed, but real system validation was not
 executed in this non-root environment. Required commands are listed in
 `docs/status/2026-12-25-min3-gateway-recovery.md`.
 
 - [ ] launchd: service lifecycle (install/start/stop/crash/no-restart/uninstall)
-  and service-mode sleep/wake/Wi-Fi/manual-stop regression for 2.0.1.
+  and service-mode sleep/wake/Wi-Fi/manual-stop regression for 2.1.0.
 - [ ] Sleep/wake: no stale TUN or pf after wake; state/status accurate.
 - [ ] Wi-Fi switch/IP change: gateway reports stale/unknown and requires explicit
   recovery (no automatic reconfiguration).
@@ -150,12 +170,13 @@ executed in this non-root environment. Required commands are listed in
 
 ## macOS distribution and signing
 
-Current 2.0.0 macOS assets are unsigned and not notarized:
+Published 2.0.0 and prepared 2.1.0 macOS assets use the unsigned,
+unnotarized workflow:
 
 - [x] Release workflow builds checksum-verified macOS arm64/x64 archives (CI
   run `41450530110`; release run `41451429010`).
-- [x] Current support/docs label the published macOS assets as unsigned and not
-  notarized (ADR-0014, `docs/legal/sing-box.md`).
+- [x] Current support/docs label the published 2.0.0 and prepared 2.1.0 macOS
+  assets as unsigned and not notarized (ADR-0014, `docs/legal/sing-box.md`).
 - [ ] Developer ID Application signing with hardened runtime configured in the
   release workflow for the next release.
 - [ ] Notarization and verification (`notarytool`, `codesign`, `spctl`,
@@ -165,7 +186,7 @@ Current 2.0.0 macOS assets are unsigned and not notarized:
 - [ ] Qualified GPL-3.0/sing-box licensing review completed before
   external/commercial distribution or any bundling/modification.
 
-## Historical 2.0.0 published evidence (not 2.0.1 acceptance)
+## Historical 2.0.0 published evidence (not 2.1.0 acceptance)
 
 - Hosted Minimal CLI CI run `41450530110` passed macOS and Windows jobs;
   Windows CI covered package integrity, startup, CA delivery and explicit HTTP
@@ -181,8 +202,8 @@ Current 2.0.0 macOS assets are unsigned and not notarized:
   0.1.13 → 2.0.0 upgrade 66/66. It used a temporary HOME/data directory and
   loopback ports, made no system trust/proxy changes and did not cover a
   separate external Mac, real phone/remote LAN, system keychain, root/Gateway
-  paths or the 2.0.1 candidate.
+  paths or the 2.1.0 candidate.
 - The 2.0.0 lifecycle records include earlier launchd/sleep/Wi-Fi passes; PB-02
   showed the stop/uninstall failure path could still return success, so those
-  records are not a 2.0.1 sign-off and the 2.0.1 root-isolated gates remain
+  records are not a 2.1.0 sign-off and the 2.1.0 root-isolated gates remain
   unchecked.

@@ -16,6 +16,13 @@ and does not change the computer's routing.
 | macOS arm64/x64 | 2.0.0 archives in `minimal-v2.0.0` | Passed (`41450530110`) | Explicit proxy (iPhone Safari/WeChat) and tested Gateway paths verified; clean external Mac / Intel install pending |
 | Windows x64 | 2.0.0 ZIP in `minimal-v2.0.0` | Passed (`41450530110`): tests, package, web UI/CA/HTTP smoke | Pending: device proxy, CA page/trust, HTTPS, firewall and uninstall checks |
 
+The **2.1.0** candidate (Cargo version 2.1.0) is prepared locally but not yet
+tagged or published; it supersedes the unpublished 2.0.1 candidate. Hosted CI
+run `51883317657` passed macOS and Windows on the pre-version-bump `1b13a9b`;
+CI on the final 2.1.0 version commit, Release assets, physical Windows/Intel/
+phone acceptance and root-isolated macOS Gateway validation are still pending.
+See `docs/status/2026-12-26-release-2.1.0.md`.
+
 Hosted CI runs on hosted runners; it does not replace physical-device acceptance.
 
 ## Install on macOS

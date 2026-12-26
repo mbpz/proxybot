@@ -1,6 +1,11 @@
 # ProxyBot minimal changelog
 
-## [Unreleased] — 2.1 work
+## [2.1.0] — 2026-12-26
+
+Formal 2.1.0 release: 2.1 quality work plus the P1 stability batch that was
+prepared as the unpublished 2.0.1 candidate. The 2.0.1 candidate was never
+tagged or published; its fixes are included here. See
+`docs/status/2026-12-26-release-2.1.0.md`.
 
 ### Fixed
 
@@ -19,17 +24,8 @@
 - The TLS dashboard shows the runtime `rules/passthrough.txt` path for the
   active data directory and explains possible TLS failure causes without
   treating `CertificateUnknown` or handshake EOF as proof of pinning.
-
-## [2.0.1] — 2026-12-25
-
-Prepared 2.0.1 candidate (not yet published as of 2026-12-25). Release
-publication and platform acceptance are tracked separately from local
-implementation evidence; see `docs/status/2026-12-25-release-2.0.1.md`.
-
-### Fixed
-
-- **Copy as cURL (`PB-01`):** arguments are serialized one by one with safe
-  POSIX `sh`/`zsh` quoting for an explicitly selected shell. URLs, methods,
+- **Copy as cURL (`PB-01` / MIN-2):** arguments are serialized one by one with
+  safe POSIX `sh`/`zsh` quoting for an explicitly selected shell. URLs, methods,
   headers and bodies with quotes, newlines, `$()`, backticks and backslashes
   round-trip through real shells. NUL, lone surrogates, truncated/unavailable
   or non-UTF-8 bodies, and ProxyBot-decoded bodies are refused instead of
@@ -39,38 +35,48 @@ implementation evidence; see `docs/status/2026-12-25-release-2.0.1.md`.
   fail closed with a clear reason. Bare IPv6 destinations are bracketed in the
   URL authority (with and without a captured Host header/port). The copy entry
   is hidden on Windows until a verified PowerShell format exists.
-- **Gateway recovery truthfulness (`PB-02`):** `gateway stop`, the supervisor,
-  and `gateway uninstall-service` now distinguish process exit, launchd cleanup
-  and network recovery. Recovery failures return non-zero, persist
-  `recovery_failed` with aggregated `recovery_errors`, and remain retryable;
-  only a complete cleanup marks `stopped`. Remaining cleanup steps are still
-  attempted after one fails. Bootout/plist/service-inspection failures are no
-  longer swallowed, and stale state is re-read before orphan termination.
+- **Gateway recovery truthfulness (`PB-02` / MIN-3):** `gateway stop`, the
+  supervisor, and `gateway uninstall-service` now distinguish process exit,
+  launchd cleanup and network recovery. Recovery failures return non-zero,
+  persist `recovery_failed` with aggregated `recovery_errors`, and remain
+  retryable; only a complete cleanup marks `stopped`. Remaining cleanup steps
+  are still attempted after one fails. Bootout/plist/service-inspection failures
+  are no longer swallowed, and stale state is re-read before orphan termination.
   Process ownership reads `ps` with a canonical C/UTC environment so locale and
   timezone cannot change the supervisor start token; a missing identity field
   for a live PID is a retryable verification error, never reported as `Gone`.
-- **Release tag binding (`PB-03`):** `minimal-v*` tag push is the only publish
-  entry point. Validation, macOS/Windows builds and publication use the same
-  resolved and verified annotated-tag commit SHA; publish re-checks the tag
+- **Release tag binding (`PB-03` / MIN-4):** `minimal-v*` tag push is the only
+  publish entry point. Validation, macOS/Windows builds and publication use the
+  same resolved and verified annotated-tag commit SHA; publish re-checks the tag
   before releasing. Manual trial builds moved to the separate non-publishing
   `minimal-trial-build.yml` workflow. The historical `minimal-v2.0.0` tag and
   release are not modified.
 
 ### Changed
 
-- CLI version is 2.0.1, sourced from `minimal/Cargo.toml` and synchronized in
-  `minimal/Cargo.lock`. The `proxybot update --version` help example now uses
-  the compiled package version.
+- CLI version is 2.1.0, sourced from `minimal/Cargo.toml` and synchronized in
+  `minimal/Cargo.lock`. The `proxybot update --version` help example uses the
+  compiled package version.
 
 ### Notes
 
 - Gateway remains **macOS Beta**, requires root and a separately supplied
   sing-box binary (GPL-3.0, not bundled), and has no Windows implementation.
 - Windows x64 remains explicit-proxy only; copy-as-cURL is hidden there until
-  PowerShell quoting is separately validated.
-- Local tests are not physical-device or root-isolated macOS acceptance; see
-  the release notes/checklist for the outstanding Windows, Intel, physical
-  phone and isolated-root gates.
+  PowerShell quoting is separately validated. Windows/Intel/phone physical
+  device acceptance and root-isolated macOS Gateway acceptance remain
+  unverified even though hosted CI covers both platforms.
+- Release assets are checksum-verified only; macOS assets are **unsigned and
+  not notarized** (ADR-0014). No SHA-checked build or CI result is a substitute
+  for physical-device or root-isolated acceptance.
+
+## [2.0.1] — 2026-12-25 (unpublished; superseded by 2.1.0)
+
+Historical note only: this was a prepared local candidate that was **never
+published**. No `minimal-v2.0.1` tag or GitHub Release was created. Its
+MIN-2/MIN-3/MIN-4 (PB-01/PB-02/PB-03) fixes, hardening, and evidence are
+included in 2.1.0. See `docs/status/2026-12-25-release-2.0.1.md` for the
+superseded historical record.
 
 ## [2.0.0] — 2026-11-02
 
