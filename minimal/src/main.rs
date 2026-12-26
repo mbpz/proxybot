@@ -307,6 +307,8 @@ fn print_command_list() {
     println!("      Default state: <data-dir>/wireguard/peers.json");
     println!("      add/reissue/rotate-key print one-time device private key/config/QR");
     println!("      to stdout only; it is not persisted by ProxyBot.");
+    println!("      Default device config: DNS = 10.7.0.1 (server tunnel address),");
+    println!("      AllowedIPs = 0.0.0.0/0 (IPv4-first; IPv6 no-leak is MIN-17/R2+R5).");
     println!();
     println!("GATEWAY CONFIG");
     println!("  singbox-config [--block-quic] [--client-ip <IP> | --devices <FILE>]");

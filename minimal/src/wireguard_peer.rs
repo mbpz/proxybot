@@ -22,6 +22,13 @@
 //!   the Unix 0600/0700 checks are not a cross-platform security guarantee. The
 //!   CLI is exposed under `proxybot gateway peer` on macOS (Gateway Beta); do
 //!   not overstate Windows file-permission security.
+//! * DNS and IPv4-first defaults: a new state defaults `dns` to the server
+//!   tunnel address (`DEFAULT_SERVER_TUNNEL_IP` = `10.7.0.1`), so generated
+//!   device configs contain `DNS = 10.7.0.1` and device DNS does not bypass the
+//!   ProxyBot DNS policy. Explicit custom `dns` values in the server config are
+//!   preserved. `DEFAULT_DEVICE_ALLOWED_IP` remains IPv4-first (`0.0.0.0/0`);
+//!   this module does **not** claim IPv6 no-leak safety. IPv6 routing/DNS/no-leak
+//!   closure belongs to MIN-17 / R2+R5 netstack and no-leak validation.
 //!
 //! ## Integration assumptions for MIN-16 / R2
 //!
@@ -82,6 +89,8 @@ pub const WIREGUARD_SCHEMA_VERSION: u32 = 1;
 pub const DEFAULT_LISTEN_PORT: u16 = 51820;
 pub const DEFAULT_SERVER_TUNNEL_IP: Ipv4Addr = Ipv4Addr::new(10, 7, 0, 1);
 pub const DEFAULT_TUNNEL_PREFIX: u8 = 24;
+/// IPv4-first device AllowedIPs default. This is NOT an IPv6 no-leak claim:
+/// IPv6 routing/DNS/no-leak enforcement belongs to MIN-17 / R2+R5 validation.
 pub const DEFAULT_DEVICE_ALLOWED_IP: &str = "0.0.0.0/0";
 pub const DEFAULT_PERSISTENT_KEEPALIVE: u16 = 25;
 
@@ -453,7 +462,10 @@ impl Default for WireGuardServerConfig {
             listen_port: DEFAULT_LISTEN_PORT,
             server_tunnel_ip: DEFAULT_SERVER_TUNNEL_IP,
             tunnel_prefix: DEFAULT_TUNNEL_PREFIX,
-            dns: Vec::new(),
+            // Default device DNS points at the ProxyBot server tunnel address so
+            // DNS is routed through the tunnel and does not bypass DNS policy.
+            // Explicit custom `dns` values remain respected.
+            dns: vec![IpAddr::V4(DEFAULT_SERVER_TUNNEL_IP)],
             device_allowed_ips: default_device_allowed_ips(),
             endpoint: EndpointConfig::default(),
             persistent_keepalive: Some(DEFAULT_PERSISTENT_KEEPALIVE),
@@ -1717,6 +1729,10 @@ pub enum QrOutputMode {
 }
 
 /// `proxybot gateway peer` arguments (macOS Gateway CLI).
+///
+/// New states default to DNS `10.7.0.1` (the ProxyBot server tunnel address)
+/// and IPv4-first device AllowedIPs `0.0.0.0/0`; IPv6 no-leak enforcement is
+/// owned by MIN-17 / R2+R5 validation, not claimed by this CLI.
 #[derive(clap::Args, Debug)]
 pub struct PeerCliArgs {
     /// WireGuard state file (default: <data-dir>/wireguard/peers.json)
@@ -3075,6 +3091,9 @@ mod tests {
         assert!(add_out.contains("Endpoint: 192.168.1.20:51820"));
         assert!(add_out.contains("Device private key: "));
         assert!(add_out.contains("[Interface]"));
+        // Default DNS is the ProxyBot tunnel address; AllowedIPs is IPv4-first.
+        // IPv6 no-leak safety is not claimed here (MIN-17 / R2+R5 validation).
+        assert!(add_out.contains("DNS = 10.7.0.1"));
         assert!(add_out.contains("AllowedIPs = 0.0.0.0/0"));
         assert!(!add_out.contains("QR (terminal)"));
         assert!(!add_out.contains("<svg"));
@@ -3122,6 +3141,7 @@ mod tests {
         let alice_private_2 = value_after(&reissue_out, "Device private key: ");
         assert_ne!(alice_private_2, alice_private);
         assert!(!reissue_out.contains(&alice_private));
+        assert!(reissue_out.contains("DNS = 10.7.0.1"));
         assert!(reissue_out.contains("<?xml"));
         assert!(reissue_out.contains("<svg"));
         assert!(!reissue_err.contains(&alice_private));
@@ -3250,6 +3270,7 @@ mod tests {
         .unwrap();
         let bob_private_2 = value_after(&rotate_out, "Device private key: ");
         assert_ne!(bob_private, bob_private_2);
+        assert!(rotate_out.contains("DNS = 10.7.0.1"));
         assert!(!rotate_err.contains(&bob_private_2));
         let (hint_out, hint_err) = run_cli(
             None,
@@ -3380,5 +3401,52 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(missing, WireGuardError::Io { .. }));
+    }
+
+    #[test]
+    fn default_dns_is_server_tunnel_ip_and_custom_dns_is_respected() {
+        let default_config = WireGuardServerConfig::default();
+        assert_eq!(
+            default_config.dns,
+            vec![IpAddr::V4(DEFAULT_SERVER_TUNNEL_IP)]
+        );
+        assert_eq!(DEFAULT_SERVER_TUNNEL_IP, Ipv4Addr::new(10, 7, 0, 1));
+        default_config.validate().expect("default config valid");
+        let dir_default = TestDir::new("default-dns");
+        let mut manager = open_manager(&dir_default, default_config);
+        let delivery = add_peer(&mut manager, "DNS Default");
+        assert!(delivery.config_text().contains("DNS = 10.7.0.1"));
+        let state: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir_default.state_path()).unwrap()).unwrap();
+        assert_eq!(state["config"]["dns"], serde_json::json!(["10.7.0.1"]));
+
+        // Explicit custom DNS config continues to be respected and persisted.
+        let dir_custom = TestDir::new("custom-dns");
+        let custom_config = test_config();
+        assert_eq!(
+            custom_config.dns,
+            vec![
+                "1.1.1.1".parse::<IpAddr>().unwrap(),
+                "1.0.0.1".parse::<IpAddr>().unwrap()
+            ]
+        );
+        let mut custom_manager = open_manager(&dir_custom, custom_config);
+        let custom_delivery = add_peer(&mut custom_manager, "DNS Custom");
+        assert!(custom_delivery
+            .config_text()
+            .contains("DNS = 1.1.1.1, 1.0.0.1"));
+        assert!(!custom_delivery.config_text().contains("DNS = 10.7.0.1"));
+        let custom_state: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir_custom.state_path()).unwrap()).unwrap();
+        assert_eq!(
+            custom_state["config"]["dns"],
+            serde_json::json!(["1.1.1.1", "1.0.0.1"])
+        );
+        // Reopen existing state; custom DNS stays active for reissued peers.
+        let mut reopened = WireGuardPeerManager::open_existing(dir_custom.state_path()).unwrap();
+        let reissued = reopened
+            .reissue_peer(&custom_delivery.peer().id, Some("192.168.1.20"))
+            .unwrap();
+        assert!(reissued.config_text().contains("DNS = 1.1.1.1, 1.0.0.1"));
     }
 }
