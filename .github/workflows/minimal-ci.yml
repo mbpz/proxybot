@@ -29,6 +29,11 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Setup Python (tomllib for release-tag validation tests)
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
       - name: Test cURL shell serialization
         run: node --test minimal/web/curl.test.mjs
 

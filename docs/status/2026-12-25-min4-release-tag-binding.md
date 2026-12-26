@@ -69,3 +69,15 @@ candidate because nothing was pushed.
   artifacts, and record the tag commit, run URLs, asset hashes, and the fact
   that platform/device acceptance is separate evidence in `docs/status/`.
 - Do not rewrite `minimal-v2.0.0` or publish from a manual trial build.
+
+## Hardening follow-up (2026-12-26)
+
+- The macOS CI test job now pins `actions/setup-python@v6` Python 3.12 before
+  running the tag-validator regression tests, so `tomllib` availability does
+  not depend on the runner's default `python3`.
+- Tag immutability/protected tags/rulesets are GitHub repository/platform
+  settings and cannot be reliably enforced from this workflow alone. The
+  workflow re-resolves and verifies the tag immediately before publish, but
+  maintainers still need to enable protected/immutable tags or a repository
+  ruleset as an external release gate. This document does not claim the
+  workflow can prevent a force-moved tag by an authorized actor.
