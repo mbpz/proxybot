@@ -51,9 +51,20 @@ kills an orphan sing-box whose command still references this instance's config.
 
 - HTTPS requests: MITM, `client_ip` only when trusted metadata exists.
 - HTTP/80: MITM, identity unknown.
-- UDP/QUIC/DNS: direct; by default not decrypted or represented as HTTP.
-- `--block-quic`: reject UDP/443 at the sing-box route layer to test TCP
-  fallback; this is a test policy, not a promise that every app falls back.
+- UDP/DNS (sing-box mode): direct and uninspected by default; not decrypted or
+  represented as HTTP. `--block-quic` rejects UDP/443 at the sing-box route
+  layer (reported as `quic=blocked/uninspected`, never direct) to test TCP
+  fallback; it is not a promise that every app falls back. Sing-box per-class
+  counters are reported as `unknown` (no fabricated zeroes).
+- Native WireGuard opt-in (`gateway start --transport wireguard`): IPv4 TCP/80
+  and TCP/443 enter capture; UDP/53 to the WireGuard server tunnel address is
+  relayed to the configured upstream DNS server (`dns=relay/uninspected`); all
+  other UDP including QUIC/UDP/443 is fail-closed dropped and counted
+  (`udp=blocked/uninspected`, `quic=blocked/uninspected`); IPv6 is blocked and
+  counted. No direct UDP NAT, QUIC decryption, or DNS decryption/inspection is
+  claimed. `--block-quic` is an unsupported toggle for WireGuard and is
+  rejected rather than reported as direct. See
+  `docs/status/2026-12-26-min20-gateway-policy.md`.
 - `confidence=inferred`: static per-device routing is association evidence, not
   a per-connection authenticated device identity.
 - `device_id` is NULL until a stable device registry exists.

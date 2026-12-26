@@ -5,13 +5,17 @@
 //! relay use `smoltcp`. No `wg`, `wireguard-go`, sing-box, Python or Node
 //! process is involved.
 //!
-//! Scope is deliberately IPv4-first: WireGuard IPv6 payloads, non-TCP traffic
-//! other than UDP/53 DNS and QUIC policy are fail-closed/dropped and counted.
-//! This is not an IPv6/no-leak claim; MIN-20 owns full DNS/UDP/QUIC policy.
-//! DNS uses a non-blocking connected UDP socket with a bounded pending map;
-//! the main loop never waits for upstream network I/O.
+//! GW-R5 traffic policy is explicit and fail-closed: IPv4 TCP/80 and TCP/443
+//! enter the local capture handoff; UDP/53 to the server tunnel address is
+//! relayed to the configured upstream; all other UDP (including QUIC/UDP 443)
+//! and all IPv6 payloads are dropped and counted per class. No direct UDP NAT
+//! or QUIC/DNS decryption is claimed. DNS uses a non-blocking connected UDP
+//! socket with a bounded pending map; the main loop never waits for upstream
+//! network I/O.
 
-use crate::gateway_transport::{HandoffRequest, HandoffStream, PeerContext, PeerHandoff};
+use crate::gateway_transport::{
+    HandoffRequest, HandoffStream, PeerContext, PeerHandoff, TrafficPolicy,
+};
 use crate::wireguard_peer::{
     WireGuardPeerManager, WireGuardRuntimeMaterial, WireGuardServerConfig,
 };
@@ -104,22 +108,45 @@ fn ip_allowed(ip: Ipv4Addr, cidr: &[(Ipv4Addr, u8)]) -> bool {
     })
 }
 
-fn ipv4_packet_allowed(packet: &[u8], server_ip: Ipv4Addr) -> bool {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ipv4PolicyClass {
+    Http,
+    Https,
+    Dns,
+    BlockedQuic,
+    BlockedUdp,
+    BlockedOther,
+}
+
+fn classify_ipv4_packet(packet: &[u8], server_ip: Ipv4Addr) -> Ipv4PolicyClass {
     if packet.len() < 20 || packet[0] >> 4 != 4 {
-        return false;
+        return Ipv4PolicyClass::BlockedOther;
     }
     let header_len = usize::from(packet[0] & 0x0f) * 4;
     if header_len < 20 || packet.len() < header_len + 4 {
-        return false;
+        return Ipv4PolicyClass::BlockedOther;
     }
     let protocol = packet[9];
     let destination_ip = Ipv4Addr::new(packet[16], packet[17], packet[18], packet[19]);
     let destination_port = u16::from_be_bytes([packet[header_len + 2], packet[header_len + 3]]);
     match protocol {
-        6 => matches!(destination_port, 80 | 443),
-        17 => destination_ip == server_ip && destination_port == 53,
-        _ => false,
+        6 => match destination_port {
+            80 => Ipv4PolicyClass::Http,
+            443 => Ipv4PolicyClass::Https,
+            _ => Ipv4PolicyClass::BlockedOther,
+        },
+        17 if destination_ip == server_ip && destination_port == 53 => Ipv4PolicyClass::Dns,
+        17 if destination_port == 443 => Ipv4PolicyClass::BlockedQuic,
+        17 => Ipv4PolicyClass::BlockedUdp,
+        _ => Ipv4PolicyClass::BlockedOther,
     }
+}
+
+fn ipv6_udp_destination_port(packet: &[u8]) -> Option<u16> {
+    if packet.len() < 48 || packet[0] >> 4 != 6 || packet[6] != 17 {
+        return None;
+    }
+    Some(u16::from_be_bytes([packet[42], packet[43]]))
 }
 
 #[derive(Debug, Clone)]
@@ -130,6 +157,7 @@ pub struct WireGuardRuntimeConfig {
     /// ephemeral port (primarily for tests).
     pub listen_port: Option<u16>,
     pub dns_upstream: Option<SocketAddr>,
+    pub policy: TrafficPolicy,
     pub max_peers: usize,
     pub max_tcp_connections: usize,
 }
@@ -150,11 +178,19 @@ pub struct WireGuardRuntimeStatus {
     pub last_heartbeat_at_ms: i64,
     pub last_error: Option<String>,
     pub events: Vec<crate::gateway_transport::TransportEvent>,
+    pub policy: TrafficPolicy,
+    pub traffic_updated_at_ms: i64,
+    pub http_captured: u64,
+    pub https_captured: u64,
     pub dns_queries: u64,
+    pub dns_relayed: u64,
     pub dns_failures: u64,
     pub dns_local_addr: Option<SocketAddr>,
     pub rejected_packets: u64,
     pub ipv6_dropped: u64,
+    pub udp_blocked: u64,
+    pub quic_blocked: u64,
+    pub other_dropped: u64,
     pub unsupported_protocol_dropped: u64,
     pub tcp_accepted: u64,
     pub tcp_completed: u64,
@@ -163,7 +199,7 @@ pub struct WireGuardRuntimeStatus {
 }
 
 impl WireGuardRuntimeStatus {
-    fn new(instance_id: String, started_at_ms: i64) -> Self {
+    fn new(instance_id: String, started_at_ms: i64, policy: TrafficPolicy) -> Self {
         Self {
             health: crate::gateway_transport::GatewayHealth::Starting,
             listen_addr: None,
@@ -174,17 +210,29 @@ impl WireGuardRuntimeStatus {
             last_heartbeat_at_ms: started_at_ms,
             last_error: None,
             events: Vec::new(),
+            policy,
+            traffic_updated_at_ms: started_at_ms,
+            http_captured: 0,
+            https_captured: 0,
             dns_queries: 0,
+            dns_relayed: 0,
             dns_failures: 0,
             dns_local_addr: None,
             rejected_packets: 0,
             ipv6_dropped: 0,
+            udp_blocked: 0,
+            quic_blocked: 0,
+            other_dropped: 0,
             unsupported_protocol_dropped: 0,
             tcp_accepted: 0,
             tcp_completed: 0,
             tcp_active: 0,
             tcp_dropped: 0,
         }
+    }
+
+    pub fn traffic_observability(&self) -> crate::gateway_transport::TrafficObservability {
+        crate::gateway_transport::TrafficObservability::wireguard(self)
     }
 
     fn push_event(&mut self, event: crate::gateway_transport::TransportEvent) {
@@ -445,10 +493,16 @@ struct Worker {
     shared: Arc<Mutex<WireGuardRuntimeStatus>>,
     server_ip: Ipv4Addr,
     last_error: Option<String>,
+    http_captured: u64,
+    https_captured: u64,
     dns_queries: u64,
+    dns_relayed: u64,
     dns_failures: u64,
     rejected_packets: u64,
     ipv6_dropped: u64,
+    udp_blocked: u64,
+    quic_blocked: u64,
+    other_dropped: u64,
     unsupported_protocol_dropped: u64,
     tcp_accepted: u64,
     tcp_completed: u64,
@@ -582,7 +636,10 @@ impl Worker {
             status.health = crate::gateway_transport::GatewayHealth::Running;
             status.listen_addr = Some(actual_addr);
             status.server_public_key = loaded.server_public_key.clone();
-            status.last_heartbeat_at_ms = now_ms();
+            status.policy = config.policy;
+            let initialized_at = now_ms();
+            status.last_heartbeat_at_ms = initialized_at;
+            status.traffic_updated_at_ms = initialized_at;
             status.last_error = peer_limit_error.clone();
             status.dns_local_addr = dns_upstream_socket
                 .as_ref()
@@ -622,10 +679,16 @@ impl Worker {
             shared,
             server_ip: loaded.server_ip,
             last_error: peer_limit_error,
+            http_captured: 0,
+            https_captured: 0,
             dns_queries: 0,
+            dns_relayed: 0,
             dns_failures: 0,
             rejected_packets: 0,
             ipv6_dropped: 0,
+            udp_blocked: 0,
+            quic_blocked: 0,
+            other_dropped: 0,
             unsupported_protocol_dropped: 0,
             tcp_accepted: 0,
             tcp_completed: 0,
@@ -667,6 +730,7 @@ impl Worker {
         while let Some(packet) = self.device.tx.front().cloned() {
             self.device.tx.pop_front();
             let Some(destination) = Tunn::dst_address(&packet) else {
+                self.other_dropped += 1;
                 self.unsupported_protocol_dropped += 1;
                 continue;
             };
@@ -675,6 +739,7 @@ impl Worker {
                 .iter()
                 .position(|peer| IpAddr::V4(peer.tunnel_ip) == destination)
             else {
+                self.other_dropped += 1;
                 self.unsupported_protocol_dropped += 1;
                 continue;
             };
@@ -814,19 +879,50 @@ impl Worker {
                         if !allowed {
                             self.rejected_packets += 1;
                             error = Some("WireGuard packet source outside peer AllowedIPs".into());
-                        } else if ipv4_packet_allowed(packet, self.server_ip) {
-                            tunnel_packets.push(packet.to_vec());
                         } else {
-                            self.unsupported_protocol_dropped += 1;
-                            error = Some(
-                                "WireGuard IPv4 TCP/80/443 or UDP/53 only in GW-R2; packet dropped"
-                                    .into(),
-                            );
+                            match classify_ipv4_packet(packet, self.server_ip) {
+                                Ipv4PolicyClass::Http
+                                | Ipv4PolicyClass::Https
+                                | Ipv4PolicyClass::Dns => tunnel_packets.push(packet.to_vec()),
+                                Ipv4PolicyClass::BlockedQuic => {
+                                    self.udp_blocked += 1;
+                                    self.quic_blocked += 1;
+                                    self.unsupported_protocol_dropped += 1;
+                                    error = Some(
+                                        "WireGuard IPv4 QUIC/UDP 443 blocked by fail-closed policy; packet dropped"
+                                            .into(),
+                                    );
+                                }
+                                Ipv4PolicyClass::BlockedUdp => {
+                                    self.udp_blocked += 1;
+                                    self.unsupported_protocol_dropped += 1;
+                                    error = Some(
+                                        "WireGuard IPv4 non-DNS UDP blocked by fail-closed policy; packet dropped"
+                                            .into(),
+                                    );
+                                }
+                                Ipv4PolicyClass::BlockedOther => {
+                                    self.other_dropped += 1;
+                                    self.unsupported_protocol_dropped += 1;
+                                    error = Some(
+                                        "WireGuard IPv4 traffic outside TCP 80/443 or UDP/53 relay blocked by fail-closed policy; packet dropped"
+                                            .into(),
+                                    );
+                                }
+                            }
                         }
                     }
-                    TunnResult::WriteToTunnelV6(_, _) => {
+                    TunnResult::WriteToTunnelV6(packet, _) => {
                         self.ipv6_dropped += 1;
-                        error = Some("WireGuard IPv6 payload dropped (GW-R2 is IPv4-only)".into());
+                        if let Some(port) = ipv6_udp_destination_port(packet) {
+                            self.udp_blocked += 1;
+                            if port == 443 {
+                                self.quic_blocked += 1;
+                            }
+                        }
+                        error = Some(
+                            "WireGuard IPv6 payload blocked (IPv4-first fail-closed policy)".into(),
+                        );
                     }
                 }
             }
@@ -952,6 +1048,8 @@ impl Worker {
                         .is_err()
                     {
                         self.dns_failures += 1;
+                    } else {
+                        self.dns_relayed += 1;
                     }
                 }
                 Err(error)
@@ -1055,6 +1153,11 @@ impl Worker {
                                 Ok(()) => {
                                     connection.stream = Some(stream);
                                     self.tcp_accepted += 1;
+                                    match connection.destination.port() {
+                                        80 => self.http_captured += 1,
+                                        443 => self.https_captured += 1,
+                                        _ => {}
+                                    }
                                 }
                                 Err(error) => {
                                     connection.peer_context.last_error =
@@ -1238,11 +1341,17 @@ impl Worker {
         } else if status.health != crate::gateway_transport::GatewayHealth::RecoveryFailed {
             status.health = crate::gateway_transport::GatewayHealth::Running;
         }
+        let published_at = now_ms();
         status.listen_addr = self.udp.local_addr().ok();
         status.server_public_key = self.server_public_key.clone();
-        status.last_heartbeat_at_ms = now_ms();
+        status.policy = self.config.policy;
+        status.last_heartbeat_at_ms = published_at;
+        status.traffic_updated_at_ms = published_at;
         status.last_error = self.last_error.clone();
+        status.http_captured = self.http_captured;
+        status.https_captured = self.https_captured;
         status.dns_queries = self.dns_queries;
+        status.dns_relayed = self.dns_relayed;
         status.dns_failures = self.dns_failures;
         status.dns_local_addr = self
             .dns_upstream_socket
@@ -1250,6 +1359,9 @@ impl Worker {
             .and_then(|socket| socket.local_addr().ok());
         status.rejected_packets = self.rejected_packets;
         status.ipv6_dropped = self.ipv6_dropped;
+        status.udp_blocked = self.udp_blocked;
+        status.quic_blocked = self.quic_blocked;
+        status.other_dropped = self.other_dropped;
         status.unsupported_protocol_dropped = self.unsupported_protocol_dropped;
         status.tcp_accepted = self.tcp_accepted;
         status.tcp_completed = self.tcp_completed;
@@ -1293,6 +1405,7 @@ impl WireGuardRuntime {
         let shared = Arc::new(Mutex::new(WireGuardRuntimeStatus::new(
             instance_id,
             now_ms(),
+            config.policy,
         )));
         let stop = Arc::new(AtomicBool::new(false));
         let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<(), String>>(1);
@@ -1345,7 +1458,9 @@ impl WireGuardRuntime {
         self.shared
             .lock()
             .map(|status| status.clone())
-            .unwrap_or_else(|_| WireGuardRuntimeStatus::new(String::new(), 0))
+            .unwrap_or_else(|_| {
+                WireGuardRuntimeStatus::new(String::new(), 0, TrafficPolicy::default())
+            })
     }
 
     pub fn stop(&mut self) {
@@ -1370,7 +1485,10 @@ impl Drop for WireGuardRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gateway_transport::{PeerIdentity, TransportId};
+    use crate::gateway_transport::{
+        PeerIdentity, TrafficCountersStatus, TrafficHandling, TrafficInspection, TrafficPolicy,
+        TransportId,
+    };
     use crate::wireguard_peer::{PeerDelivery, WireGuardPeerManager, WireGuardServerConfig};
     use std::fs;
     use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
@@ -1421,6 +1539,7 @@ mod tests {
             bind_ip: IpAddr::V4(Ipv4Addr::LOCALHOST),
             listen_port: Some(0),
             dns_upstream,
+            policy: TrafficPolicy::default(),
             max_peers: 8,
             max_tcp_connections: 8,
         }
@@ -1735,10 +1854,33 @@ mod tests {
         );
         assert!(status.dns_queries == 0);
         assert!(status.tcp_accepted >= 1);
+        assert!(status.http_captured >= 1);
+        assert_eq!(status.https_captured, 0);
         assert!(status
             .peers
             .iter()
             .any(|peer| peer.context.last_handshake_at_ms.is_some()));
+        let traffic = status.traffic_observability();
+        assert_eq!(traffic.policy.http.handling, TrafficHandling::Captured);
+        assert_eq!(traffic.policy.http.inspection, TrafficInspection::Inspected);
+        assert_eq!(traffic.policy.https.handling, TrafficHandling::Captured);
+        assert_eq!(traffic.policy.dns.handling, TrafficHandling::Relay);
+        assert_eq!(
+            traffic.policy.dns.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_eq!(traffic.policy.udp.handling, TrafficHandling::Blocked);
+        assert_eq!(traffic.policy.quic.handling, TrafficHandling::Blocked);
+        assert_eq!(
+            traffic.policy.quic.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_eq!(traffic.policy.ipv6.handling, TrafficHandling::Blocked);
+        assert_eq!(traffic.counters.http_captured, Some(status.http_captured));
+        assert_eq!(traffic.counters.quic_direct, Some(0));
+        assert_eq!(traffic.counters.udp_direct, Some(0));
+        assert_eq!(traffic.counters_status, TrafficCountersStatus::Live);
+        assert!(traffic.updated_at_ms.is_some_and(|ts| ts > 0));
         drop(runtime);
         drop(dir);
     }
@@ -1920,7 +2062,19 @@ mod tests {
         upstream.join().unwrap();
         let status = runtime.status();
         assert_eq!(status.dns_queries, 1);
+        assert_eq!(status.dns_relayed, 1);
         assert_eq!(status.dns_failures, 0);
+        let traffic = status.traffic_observability();
+        assert_eq!(traffic.policy.dns.handling, TrafficHandling::Relay);
+        assert_eq!(
+            traffic.policy.dns.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_eq!(traffic.counters.dns_queries, Some(1));
+        assert_eq!(traffic.counters.dns_relayed, Some(1));
+        assert_eq!(traffic.counters.dns_direct, Some(0));
+        assert_eq!(traffic.counters_status, TrafficCountersStatus::Live);
+        assert!(traffic.updated_at_ms.is_some());
         drop(runtime);
         drop(dir);
     }
@@ -2025,7 +2179,10 @@ mod tests {
             }
             dns_response.ends_with(b"SLOW-DNS-OK")
         });
-        assert_eq!(runtime.status().dns_queries, 1);
+        let status = runtime.status();
+        assert_eq!(status.dns_queries, 1);
+        assert_eq!(status.dns_relayed, 1);
+        assert_eq!(status.dns_failures, 0);
         drop(runtime);
         drop(dir);
     }
@@ -2118,9 +2275,15 @@ mod tests {
         assert!(response.ends_with(b"GENUINE-UPSTREAM"));
         assert!(!response.windows(10).any(|window| window == b"WRONG-SOUR"));
         upstream.join().unwrap();
+        let status = runtime.status();
         assert!(
-            runtime.status().dns_failures >= 1,
+            status.dns_failures >= 1,
             "wrong txid must be rejected and counted"
+        );
+        assert_eq!(status.dns_queries, 1);
+        assert_eq!(
+            status.dns_relayed, 1,
+            "only the genuine upstream response is relayed"
         );
         drop(runtime);
         drop(dir);
@@ -2298,7 +2461,7 @@ mod tests {
             )
             .unwrap();
         client.pump_until(Duration::from_secs(3), |_| {
-            runtime.status().unsupported_protocol_dropped >= 1
+            runtime.status().quic_blocked >= 1
         });
 
         let mut ipv6 = vec![0u8; 48];
@@ -2308,6 +2471,8 @@ mod tests {
         ipv6[7] = 64;
         ipv6[8..24].copy_from_slice(&[0xfd; 16]);
         ipv6[24..40].copy_from_slice(&[0xfd; 16]);
+        ipv6[42] = 0x01;
+        ipv6[43] = 0xbb; // UDP/443 (QUIC) over IPv6 is dropped too
         let mut encrypted = vec![0u8; MAX_UDP_PACKET];
         if let TunnResult::WriteToNetwork(data) = client.tunn.encapsulate(&ipv6, &mut encrypted) {
             client.udp.send_to(data, server_addr).unwrap();
@@ -2320,7 +2485,159 @@ mod tests {
         let status = runtime.status();
         assert!(status.unsupported_protocol_dropped >= 1);
         assert!(status.ipv6_dropped >= 1);
+        assert!(status.udp_blocked >= 2);
+        assert!(status.quic_blocked >= 2);
+        assert!(status.udp_blocked >= status.quic_blocked);
+        assert_eq!(status.other_dropped, 0);
+        let traffic = status.traffic_observability();
+        assert_eq!(traffic.policy.udp.handling, TrafficHandling::Blocked);
+        assert_eq!(
+            traffic.policy.udp.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_eq!(traffic.policy.quic.handling, TrafficHandling::Blocked);
+        assert_eq!(
+            traffic.policy.quic.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_eq!(traffic.policy.ipv6.handling, TrafficHandling::Blocked);
+        assert_eq!(traffic.counters.udp_direct, Some(0));
+        assert_eq!(traffic.counters.quic_direct, Some(0));
+        assert_eq!(traffic.counters.quic_blocked, Some(status.quic_blocked));
+        assert_eq!(traffic.counters.ipv6_dropped, Some(status.ipv6_dropped));
+        assert_eq!(traffic.counters_status, TrafficCountersStatus::Live);
+        assert!(traffic.updated_at_ms.is_some());
         drop(runtime);
+        drop(dir);
+    }
+
+    #[test]
+    fn http_and_https_handoffs_have_separate_captured_counters() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager
+            .add_peer("capture-split", Some("127.0.0.1"))
+            .unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let target = listener.local_addr().unwrap();
+        let target_thread = thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut buffer = [0u8; 1024];
+                let _ = stream.read(&mut buffer);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+                );
+            }
+        });
+        let handoff = Arc::new(RecordingHandoff {
+            target,
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let runtime =
+            WireGuardRuntime::start(runtime_config(&path, target, None), handoff).unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 13);
+        for (port, local_port, path) in [(80u16, 40_020u16, "/http"), (443u16, 40_021u16, "/https")]
+        {
+            let handle = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), port, local_port);
+            client.pump_until(Duration::from_secs(4), |client| {
+                client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+            });
+            let socket = client.sockets.get_mut::<tcp::Socket>(handle);
+            socket
+                .send_slice(format!("GET {path} HTTP/1.1\r\nHost: example.test\r\n\r\n").as_bytes())
+                .unwrap();
+            let mut response = Vec::new();
+            client.pump_until(Duration::from_secs(4), |client| {
+                let socket = client.sockets.get_mut::<tcp::Socket>(handle);
+                let mut buffer = [0u8; 512];
+                if socket.can_recv() {
+                    if let Ok(length) = socket.recv_slice(&mut buffer) {
+                        response.extend_from_slice(&buffer[..length]);
+                    }
+                }
+                response.windows(2).any(|window| window == b"ok")
+            });
+        }
+        target_thread.join().unwrap();
+        let status = runtime.status();
+        assert!(status.http_captured >= 1);
+        assert!(status.https_captured >= 1);
+        assert!(status.tcp_accepted >= 2);
+        let traffic = status.traffic_observability();
+        assert_eq!(traffic.counters.http_captured, Some(status.http_captured));
+        assert_eq!(traffic.counters.https_captured, Some(status.https_captured));
+        assert_eq!(traffic.policy.http.handling, TrafficHandling::Captured);
+        assert_eq!(traffic.policy.https.handling, TrafficHandling::Captured);
+        drop(runtime);
+        drop(dir);
+    }
+
+    #[test]
+    fn restart_does_not_inherit_counters_or_policy_state() {
+        let (dir, path, mut manager) = peer_state();
+        let _delivery = manager
+            .add_peer("restart-policy", Some("127.0.0.1"))
+            .unwrap();
+        let handoff = Arc::new(RecordingHandoff {
+            target: SocketAddr::from(([127, 0, 0, 1], 1)),
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let mut runtime = WireGuardRuntime::start(
+            runtime_config(&path, SocketAddr::from(([127, 0, 0, 1], 1)), None),
+            handoff.clone(),
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+        udp.send_to(b"not-a-valid-wireguard-datagram", server_addr)
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let status = runtime.status();
+            if status.rejected_packets >= 1 {
+                break;
+            }
+            assert!(Instant::now() < deadline, "rejected packet wasn't counted");
+            thread::sleep(Duration::from_millis(5));
+        }
+        let first = runtime.status();
+        assert!(first.rejected_packets >= 1);
+        let first_traffic = first.traffic_observability();
+        assert_eq!(first_traffic.counters_status, TrafficCountersStatus::Live);
+        let first_updated = first_traffic.updated_at_ms.unwrap();
+        assert!(first_updated > 0);
+        runtime.stop();
+
+        let mut config = runtime_config(&path, SocketAddr::from(([127, 0, 0, 1], 1)), None);
+        config.policy = TrafficPolicy::new(true);
+        let mut restarted = WireGuardRuntime::start(config, handoff).unwrap();
+        let second = restarted.status();
+        assert!(second.policy.block_quic);
+        assert_eq!(second.rejected_packets, 0);
+        assert_eq!(second.http_captured, 0);
+        assert_eq!(second.https_captured, 0);
+        assert_eq!(second.dns_queries, 0);
+        assert_eq!(second.dns_relayed, 0);
+        assert_eq!(second.dns_failures, 0);
+        assert_eq!(second.udp_blocked, 0);
+        assert_eq!(second.quic_blocked, 0);
+        assert_eq!(second.ipv6_dropped, 0);
+        assert!(second.traffic_updated_at_ms >= first_updated);
+        let second_traffic = second.traffic_observability();
+        assert_eq!(
+            second_traffic.policy.quic.handling,
+            TrafficHandling::Blocked
+        );
+        assert_eq!(
+            second_traffic.policy.quic.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_eq!(second_traffic.counters.quic_direct, Some(0));
+        assert_eq!(second_traffic.counters_status, TrafficCountersStatus::Live);
+        assert_eq!(second_traffic.counters.rejected_packets, Some(0));
+        assert!(second_traffic.updated_at_ms.is_some());
+        restarted.stop();
         drop(dir);
     }
 }

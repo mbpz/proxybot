@@ -5,8 +5,8 @@
 //! start/stop/status for `gateway --transport wireguard`.
 
 use crate::gateway_transport::{
-    GatewayHealth, GatewayTransport, PeerContext, TrafficPolicy, WireGuardOptions,
-    WireGuardTransport,
+    GatewayHealth, GatewayTransport, PeerContext, TrafficObservability, TrafficPolicy,
+    WireGuardOptions, WireGuardTransport,
 };
 use crate::wireguard_runtime::WireGuardRuntimeStatus;
 use anyhow::{bail, Context, Result};
@@ -58,14 +58,30 @@ pub struct DaemonState {
     pub health: String,
     pub server_public_key: String,
     pub peers: Vec<PeerContext>,
+    #[serde(default)]
+    pub policy: TrafficPolicy,
+    #[serde(default)]
+    pub traffic: TrafficObservability,
     pub tcp_active: usize,
     pub tcp_accepted: u64,
     pub tcp_completed: u64,
     pub tcp_dropped: u64,
+    #[serde(default)]
+    pub http_captured: u64,
+    #[serde(default)]
+    pub https_captured: u64,
     pub dns_queries: u64,
+    #[serde(default)]
+    pub dns_relayed: u64,
     pub dns_failures: u64,
     pub rejected_packets: u64,
     pub ipv6_dropped: u64,
+    #[serde(default)]
+    pub udp_blocked: u64,
+    #[serde(default)]
+    pub quic_blocked: u64,
+    #[serde(default)]
+    pub other_dropped: u64,
     pub unsupported_protocol_dropped: u64,
     pub last_error: Option<String>,
     pub updated_at_ms: i64,
@@ -81,6 +97,8 @@ pub struct DaemonArgs {
     pub dns_upstream: SocketAddr,
     #[arg(long, default_value = "0.0.0.0")]
     pub bind: IpAddr,
+    #[arg(long)]
+    pub block_quic: bool,
 }
 
 fn current_uid() -> u32 {
@@ -375,14 +393,22 @@ fn daemon_state_from_runtime(
             .iter()
             .map(|peer| peer.context.clone())
             .collect(),
+        policy: status.policy,
+        traffic: status.traffic_observability(),
         tcp_active: status.tcp_active,
         tcp_accepted: status.tcp_accepted,
         tcp_completed: status.tcp_completed,
         tcp_dropped: status.tcp_dropped,
+        http_captured: status.http_captured,
+        https_captured: status.https_captured,
         dns_queries: status.dns_queries,
+        dns_relayed: status.dns_relayed,
         dns_failures: status.dns_failures,
         rejected_packets: status.rejected_packets,
         ipv6_dropped: status.ipv6_dropped,
+        udp_blocked: status.udp_blocked,
+        quic_blocked: status.quic_blocked,
+        other_dropped: status.other_dropped,
         unsupported_protocol_dropped: status.unsupported_protocol_dropped,
         last_error: status.last_error.clone(),
         updated_at_ms: now_ms(),
@@ -422,7 +448,7 @@ pub fn run_daemon(args: DaemonArgs) -> Result<()> {
         max_tcp_connections: 64,
     };
     let transport = WireGuardTransport::new(options);
-    transport.start(&TrafficPolicy::default())?;
+    transport.start(&TrafficPolicy::new(args.block_quic))?;
     let pid = std::process::id();
     let (pid_command, pid_started) = capture_process_identity(pid)?;
     let mut last_write = Instant::now() - Duration::from_secs(1);
@@ -473,12 +499,17 @@ pub fn start_detached(options: WireGuardOptions, policy: &TrafficPolicy) -> Resu
     let dns = options
         .dns_upstream
         .unwrap_or_else(|| SocketAddr::from(([1, 1, 1, 1], 53)));
-    let mut child = Command::new(exe)
+    let mut command = Command::new(exe);
+    command
         .args(["gateway", "wireguard-daemon", "--state"])
         .arg(&options.state_path)
         .args(["--handoff", &options.handoff_addr.to_string()])
         .args(["--dns-upstream", &dns.to_string()])
-        .args(["--bind", &options.bind_ip.to_string()])
+        .args(["--bind", &options.bind_ip.to_string()]);
+    if policy.block_quic {
+        command.arg("--block-quic");
+    }
+    let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::from(log))
         .stderr(Stdio::from(log_err))
@@ -567,41 +598,56 @@ pub fn is_running() -> bool {
         .unwrap_or(false)
 }
 
+fn status_lines(record: &DaemonState, alive: bool) -> Vec<String> {
+    let mut lines = vec![
+        format!(
+            "gateway: {}",
+            if alive {
+                record.health.as_str()
+            } else {
+                "stale"
+            }
+        ),
+        format!(
+            "  transport wireguard  instance {}  pid {}  UDP {:?}",
+            record.instance_id, record.pid, record.listen_addr
+        ),
+        format!(
+            "  policy block_quic={} {}",
+            record.policy.block_quic,
+            record.traffic.policy_summary()
+        ),
+        format!("  traffic {}", record.traffic.counters_summary()),
+        format!(
+            "  peers {}  tcp active {} accepted {} completed {} dropped {}",
+            record.peers.len(),
+            record.tcp_active,
+            record.tcp_accepted,
+            record.tcp_completed,
+            record.tcp_dropped
+        ),
+        format!(
+            "  dns queries {} failures {}  rejected packets {}  ipv6 dropped {}",
+            record.dns_queries, record.dns_failures, record.rejected_packets, record.ipv6_dropped
+        ),
+    ];
+    if !alive {
+        lines.push("  stale state: WireGuard daemon is not running or ownership changed".into());
+    }
+    if let Some(error) = &record.last_error {
+        lines.push(format!("  error: {error}"));
+    }
+    lines
+}
+
 /// Print sanitized WireGuard status when a daemon state file exists.
 pub fn print_status_if_present() -> Result<bool> {
     let Some(record) = read_daemon_state_at(&default_state_dir()) else {
         return Ok(false);
     };
     let alive = daemon_owned(&record);
-    println!(
-        "gateway: {}",
-        if alive {
-            record.health.as_str()
-        } else {
-            "stale"
-        }
-    );
-    println!(
-        "  transport wireguard  instance {}  pid {}  UDP {:?}",
-        record.instance_id, record.pid, record.listen_addr
-    );
-    println!(
-        "  peers {}  tcp active {} accepted {} completed {} dropped {}",
-        record.peers.len(),
-        record.tcp_active,
-        record.tcp_accepted,
-        record.tcp_completed,
-        record.tcp_dropped
-    );
-    println!(
-        "  dns queries {} failures {}  rejected packets {}  ipv6 dropped {}",
-        record.dns_queries, record.dns_failures, record.rejected_packets, record.ipv6_dropped
-    );
-    if !alive {
-        println!("  stale state: WireGuard daemon is not running or ownership changed");
-    }
-    if let Some(error) = &record.last_error {
-        println!("  error: {error}");
+    for line in status_lines(&record, alive) {
+        println!("{line}");
     }
     Ok(true)
 }
@@ -609,6 +655,10 @@ pub fn print_status_if_present() -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gateway_transport::{
+        TrafficCounters, TrafficCountersStatus, TrafficHandling, TrafficInspection,
+        TransportTrafficPolicy,
+    };
     use std::time::Duration;
 
     static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -646,14 +696,22 @@ mod tests {
             health: "running".into(),
             server_public_key: String::new(),
             peers: Vec::new(),
+            policy: TrafficPolicy::default(),
+            traffic: TrafficObservability::default(),
             tcp_active: 0,
             tcp_accepted: 0,
             tcp_completed: 0,
             tcp_dropped: 0,
+            http_captured: 0,
+            https_captured: 0,
             dns_queries: 0,
+            dns_relayed: 0,
             dns_failures: 0,
             rejected_packets: 0,
             ipv6_dropped: 0,
+            udp_blocked: 0,
+            quic_blocked: 0,
+            other_dropped: 0,
             unsupported_protocol_dropped: 0,
             last_error: None,
             updated_at_ms: 0,
@@ -784,5 +842,148 @@ mod tests {
         assert!(read_daemon_state_at(&dir).is_none());
         let _ = child.kill();
         let _ = child.wait();
+    }
+
+    fn explicit_traffic_state() -> DaemonState {
+        let mut state = dummy_state(
+            12345,
+            "proxybot gateway wireguard-daemon",
+            "Thu Jan 1 00:00:00 2026",
+        );
+        state.policy = TrafficPolicy::new(false);
+        state.traffic = TrafficObservability {
+            policy: TransportTrafficPolicy::wireguard(),
+            counters: TrafficCounters {
+                http_captured: Some(2),
+                https_captured: Some(1),
+                dns_queries: Some(3),
+                dns_relayed: Some(2),
+                dns_direct: Some(0),
+                dns_failures: Some(1),
+                udp_direct: Some(0),
+                udp_blocked: Some(4),
+                quic_direct: Some(0),
+                quic_blocked: Some(2),
+                ipv6_dropped: Some(1),
+                other_dropped: Some(0),
+                rejected_packets: Some(0),
+            },
+            counters_status: TrafficCountersStatus::Live,
+            updated_at_ms: Some(1234),
+        };
+        state.http_captured = 2;
+        state.https_captured = 1;
+        state
+    }
+
+    #[test]
+    fn status_lines_report_explicit_blocked_policy_and_no_fake_direct() {
+        let state = explicit_traffic_state();
+        let lines = status_lines(&state, true).join("\n");
+        assert!(lines.contains("transport wireguard"));
+        assert!(lines.contains(
+            "policy block_quic=false http=captured/inspected https=captured/inspected dns=relay/uninspected udp=blocked/uninspected quic=blocked/uninspected ipv6=blocked/uninspected"
+        ));
+        assert!(lines.contains("traffic status=live updated_at_ms=1234"));
+        assert!(lines.contains("http_captured=2"));
+        assert!(lines.contains("https_captured=1"));
+        assert!(lines.contains("dns_relayed=2"));
+        assert!(lines.contains("quic_blocked=2"));
+        assert!(lines.contains("quic_direct=0"));
+        assert!(!lines.contains("quic=direct"));
+        assert!(!lines.contains("udp=direct"));
+
+        let mut changed = state.clone();
+        changed.policy = TrafficPolicy::new(true);
+        let changed_lines = status_lines(&changed, true).join("\n");
+        assert!(changed_lines.contains("policy block_quic=true"));
+        assert!(changed_lines.contains("quic=blocked/uninspected"));
+        assert!(!changed_lines.contains("quic=direct"));
+    }
+
+    #[test]
+    fn daemon_state_json_roundtrips_traffic_and_legacy_state_stays_unknown() {
+        let state = explicit_traffic_state();
+        let json = serde_json::to_string(&state).unwrap();
+        assert!(json.contains("\"traffic\""));
+        assert!(json.contains("\"policy\""));
+        assert!(json.contains("\"updated_at_ms\":1234"));
+        let parsed: DaemonState = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.traffic, state.traffic);
+        assert_eq!(parsed.policy, state.policy);
+
+        let mut legacy = serde_json::to_value(&state).unwrap();
+        let object = legacy.as_object_mut().unwrap();
+        object.remove("traffic");
+        object.remove("policy");
+        let legacy: DaemonState = serde_json::from_value(legacy).unwrap();
+        assert_eq!(legacy.traffic, TrafficObservability::default());
+        assert_eq!(legacy.policy, TrafficPolicy::default());
+        let legacy_lines = status_lines(&legacy, false).join("\n");
+        assert!(legacy_lines.contains("gateway: stale"));
+        assert!(legacy_lines.contains("status=unknown updated_at_ms=unknown"));
+        assert!(legacy_lines.contains("quic_blocked=unknown"));
+        assert!(legacy_lines.contains("quic=unknown/unknown"));
+        assert!(!legacy_lines.contains("quic=direct"));
+    }
+
+    #[test]
+    fn daemon_state_from_runtime_preserves_policy_counters_and_timestamp() {
+        let status = WireGuardRuntimeStatus {
+            health: GatewayHealth::Running,
+            listen_addr: Some("127.0.0.1:12345".parse().unwrap()),
+            server_public_key: "server-public-key".into(),
+            peers: Vec::new(),
+            instance_id: "wg-test".into(),
+            started_at_ms: 10,
+            last_heartbeat_at_ms: 20,
+            last_error: None,
+            events: Vec::new(),
+            policy: TrafficPolicy::new(false),
+            traffic_updated_at_ms: 30,
+            http_captured: 2,
+            https_captured: 1,
+            dns_queries: 3,
+            dns_relayed: 2,
+            dns_failures: 1,
+            dns_local_addr: Some("127.0.0.1:40000".parse().unwrap()),
+            rejected_packets: 4,
+            ipv6_dropped: 5,
+            udp_blocked: 6,
+            quic_blocked: 7,
+            other_dropped: 8,
+            unsupported_protocol_dropped: 14,
+            tcp_accepted: 3,
+            tcp_completed: 2,
+            tcp_active: 1,
+            tcp_dropped: 0,
+        };
+        let record = daemon_state_from_runtime(&status, 42, "cmd", "started");
+        assert_eq!(record.policy, status.policy);
+        assert_eq!(record.traffic.policy, TransportTrafficPolicy::wireguard());
+        assert_eq!(
+            record.traffic.policy.quic,
+            crate::gateway_transport::TrafficPathPolicy::blocked()
+        );
+        assert_eq!(
+            record.traffic.policy.quic.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_ne!(record.traffic.policy.quic.handling, TrafficHandling::Direct);
+        assert_eq!(record.traffic.counters_status, TrafficCountersStatus::Live);
+        assert_eq!(record.traffic.updated_at_ms, Some(30));
+        assert_eq!(record.traffic.counters.http_captured, Some(2));
+        assert_eq!(record.traffic.counters.https_captured, Some(1));
+        assert_eq!(record.traffic.counters.dns_relayed, Some(2));
+        assert_eq!(record.traffic.counters.udp_blocked, Some(6));
+        assert_eq!(record.traffic.counters.quic_blocked, Some(7));
+        assert_eq!(record.traffic.counters.ipv6_dropped, Some(5));
+        assert_eq!(record.traffic.counters.other_dropped, Some(8));
+        assert_eq!(record.traffic.counters.udp_direct, Some(0));
+        assert_eq!(record.traffic.counters.quic_direct, Some(0));
+        assert_eq!(record.http_captured, 2);
+        assert_eq!(record.https_captured, 1);
+        assert_eq!(record.quic_blocked, 7);
+        assert_eq!(record.udp_blocked, 6);
     }
 }

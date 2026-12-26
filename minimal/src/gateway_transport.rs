@@ -247,6 +247,378 @@ impl TrafficPolicy {
     }
 }
 
+/// Effective traffic handling policy exposed by a transport. These values are
+/// descriptive claims about the running backend, not a promise of protocol
+/// decryption or inspection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrafficHandling {
+    /// Traffic reaches the local HTTP/HTTPS capture/MITM path.
+    Captured,
+    /// Forwarded directly (not captured, not inspected).
+    Direct,
+    /// DNS is relayed by the native transport to a configured upstream.
+    Relay,
+    /// Dropped by an explicit fail-closed policy or block rule.
+    Blocked,
+    /// This transport does not implement the path; no direct/relayed claim.
+    Unsupported,
+    /// No truthful answer is available (for example legacy state).
+    Unknown,
+}
+
+impl TrafficHandling {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Captured => "captured",
+            Self::Direct => "direct",
+            Self::Relay => "relay",
+            Self::Blocked => "blocked",
+            Self::Unsupported => "unsupported",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrafficInspection {
+    Inspected,
+    Uninspected,
+    Unknown,
+}
+
+impl TrafficInspection {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Inspected => "inspected",
+            Self::Uninspected => "uninspected",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// Handling plus inspection for one traffic class. QUIC and DNS are always
+/// `Uninspected`; this release does not decrypt or inspect them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrafficPathPolicy {
+    pub handling: TrafficHandling,
+    pub inspection: TrafficInspection,
+}
+
+impl Default for TrafficPathPolicy {
+    fn default() -> Self {
+        Self::unknown()
+    }
+}
+
+impl TrafficPathPolicy {
+    pub const fn captured() -> Self {
+        Self {
+            handling: TrafficHandling::Captured,
+            inspection: TrafficInspection::Inspected,
+        }
+    }
+
+    pub const fn direct() -> Self {
+        Self {
+            handling: TrafficHandling::Direct,
+            inspection: TrafficInspection::Uninspected,
+        }
+    }
+
+    pub const fn relay() -> Self {
+        Self {
+            handling: TrafficHandling::Relay,
+            inspection: TrafficInspection::Uninspected,
+        }
+    }
+
+    pub const fn blocked() -> Self {
+        Self {
+            handling: TrafficHandling::Blocked,
+            inspection: TrafficInspection::Uninspected,
+        }
+    }
+
+    pub const fn unsupported() -> Self {
+        Self {
+            handling: TrafficHandling::Unsupported,
+            inspection: TrafficInspection::Uninspected,
+        }
+    }
+
+    pub const fn unknown() -> Self {
+        Self {
+            handling: TrafficHandling::Unknown,
+            inspection: TrafficInspection::Unknown,
+        }
+    }
+
+    pub fn summary(&self) -> String {
+        format!("{}/{}", self.handling.as_str(), self.inspection.as_str())
+    }
+}
+
+/// Explicit effective policy for the non-HTTP and HTTP traffic classes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransportTrafficPolicy {
+    #[serde(default)]
+    pub http: TrafficPathPolicy,
+    #[serde(default)]
+    pub https: TrafficPathPolicy,
+    #[serde(default)]
+    pub dns: TrafficPathPolicy,
+    #[serde(default)]
+    pub udp: TrafficPathPolicy,
+    #[serde(default)]
+    pub quic: TrafficPathPolicy,
+    #[serde(default)]
+    pub ipv6: TrafficPathPolicy,
+}
+
+impl Default for TransportTrafficPolicy {
+    fn default() -> Self {
+        Self::unknown()
+    }
+}
+
+impl TransportTrafficPolicy {
+    pub fn unknown() -> Self {
+        Self {
+            http: TrafficPathPolicy::unknown(),
+            https: TrafficPathPolicy::unknown(),
+            dns: TrafficPathPolicy::unknown(),
+            udp: TrafficPathPolicy::unknown(),
+            quic: TrafficPathPolicy::unknown(),
+            ipv6: TrafficPathPolicy::unknown(),
+        }
+    }
+
+    /// sing-box compatibility backend: TCP/80 and TCP/443 enter capture;
+    /// DNS and other UDP are direct (uninspected); UDP/443 is direct unless
+    /// `block_quic` is set, in which case it is explicitly blocked (never
+    /// reported as direct). IPv6 is not claimed as captured/direct.
+    pub fn singbox(block_quic: bool) -> Self {
+        Self {
+            http: TrafficPathPolicy::captured(),
+            https: TrafficPathPolicy::captured(),
+            dns: TrafficPathPolicy::direct(),
+            udp: TrafficPathPolicy::direct(),
+            quic: if block_quic {
+                TrafficPathPolicy::blocked()
+            } else {
+                TrafficPathPolicy::direct()
+            },
+            ipv6: TrafficPathPolicy::unsupported(),
+        }
+    }
+
+    /// Native WireGuard GW-R5 policy: IPv4 TCP/80 and TCP/443 enter capture;
+    /// UDP/53 to the server tunnel address is relayed to the configured
+    /// upstream DNS server; all other UDP (including QUIC/UDP 443) and IPv6
+    /// are fail-closed blocked and never inspected. No direct UDP NAT path is
+    /// claimed.
+    pub fn wireguard() -> Self {
+        Self {
+            http: TrafficPathPolicy::captured(),
+            https: TrafficPathPolicy::captured(),
+            dns: TrafficPathPolicy::relay(),
+            udp: TrafficPathPolicy::blocked(),
+            quic: TrafficPathPolicy::blocked(),
+            ipv6: TrafficPathPolicy::blocked(),
+        }
+    }
+
+    pub fn summary(&self) -> String {
+        format!(
+            "http={} https={} dns={} udp={} quic={} ipv6={}",
+            self.http.summary(),
+            self.https.summary(),
+            self.dns.summary(),
+            self.udp.summary(),
+            self.quic.summary(),
+            self.ipv6.summary()
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrafficCountersStatus {
+    /// Counters come from a live native runtime sample.
+    Live,
+    /// Counters are a previous sample (for example a stopped/stale backend).
+    Stale,
+    /// The transport cannot provide truthful counters; fields stay null.
+    Unknown,
+    /// Counters are unavailable in this state.
+    Unavailable,
+}
+
+impl TrafficCountersStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Live => "live",
+            Self::Stale => "stale",
+            Self::Unknown => "unknown",
+            Self::Unavailable => "unavailable",
+        }
+    }
+}
+
+/// Truthful per-class counters. `None` means unknown/unavailable, never zero.
+/// WireGuard fills every field; SingBox reports all `None`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrafficCounters {
+    #[serde(default)]
+    pub http_captured: Option<u64>,
+    #[serde(default)]
+    pub https_captured: Option<u64>,
+    #[serde(default)]
+    pub dns_queries: Option<u64>,
+    #[serde(default)]
+    pub dns_relayed: Option<u64>,
+    #[serde(default)]
+    pub dns_direct: Option<u64>,
+    #[serde(default)]
+    pub dns_failures: Option<u64>,
+    #[serde(default)]
+    pub udp_direct: Option<u64>,
+    #[serde(default)]
+    pub udp_blocked: Option<u64>,
+    #[serde(default)]
+    pub quic_direct: Option<u64>,
+    #[serde(default)]
+    pub quic_blocked: Option<u64>,
+    #[serde(default)]
+    pub ipv6_dropped: Option<u64>,
+    #[serde(default)]
+    pub other_dropped: Option<u64>,
+    #[serde(default)]
+    pub rejected_packets: Option<u64>,
+}
+
+fn count_text(value: Option<u64>) -> String {
+    value
+        .map(|value| value.to_string())
+        .unwrap_or_else(|| "unknown".into())
+}
+
+impl TrafficCounters {
+    pub fn summary(&self) -> String {
+        format!(
+            "http_captured={} https_captured={} dns_queries={} dns_relayed={} dns_direct={} dns_failures={} udp_direct={} udp_blocked={} quic_direct={} quic_blocked={} ipv6_dropped={} other_dropped={} rejected_packets={}",
+            count_text(self.http_captured),
+            count_text(self.https_captured),
+            count_text(self.dns_queries),
+            count_text(self.dns_relayed),
+            count_text(self.dns_direct),
+            count_text(self.dns_failures),
+            count_text(self.udp_direct),
+            count_text(self.udp_blocked),
+            count_text(self.quic_direct),
+            count_text(self.quic_blocked),
+            count_text(self.ipv6_dropped),
+            count_text(self.other_dropped),
+            count_text(self.rejected_packets)
+        )
+    }
+}
+
+/// Unified policy + counter + freshness view used by both transports.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrafficObservability {
+    #[serde(default)]
+    pub policy: TransportTrafficPolicy,
+    #[serde(default)]
+    pub counters: TrafficCounters,
+    #[serde(default = "default_counters_status")]
+    pub counters_status: TrafficCountersStatus,
+    #[serde(default)]
+    pub updated_at_ms: Option<i64>,
+}
+
+fn default_counters_status() -> TrafficCountersStatus {
+    TrafficCountersStatus::Unknown
+}
+
+impl Default for TrafficObservability {
+    fn default() -> Self {
+        Self {
+            policy: TransportTrafficPolicy::default(),
+            counters: TrafficCounters::default(),
+            counters_status: TrafficCountersStatus::Unknown,
+            updated_at_ms: None,
+        }
+    }
+}
+
+impl TrafficObservability {
+    /// SingBoxTransport cannot obtain truthful per-class counters from the
+    /// external sing-box process: report null/unknown rather than fabricated
+    /// zeroes. Its effective policy is still explicit.
+    pub fn singbox(block_quic: bool) -> Self {
+        Self {
+            policy: TransportTrafficPolicy::singbox(block_quic),
+            counters: TrafficCounters::default(),
+            counters_status: TrafficCountersStatus::Unknown,
+            updated_at_ms: None,
+        }
+    }
+
+    /// WireGuard truthful runtime counters + effective fail-closed policy.
+    pub fn wireguard(status: &crate::wireguard_runtime::WireGuardRuntimeStatus) -> Self {
+        let counters_status = match status.health {
+            GatewayHealth::Running => TrafficCountersStatus::Live,
+            GatewayHealth::Stopped | GatewayHealth::Exited | GatewayHealth::Stale => {
+                TrafficCountersStatus::Stale
+            }
+            GatewayHealth::Starting
+            | GatewayHealth::Stopping
+            | GatewayHealth::RecoveryFailed
+            | GatewayHealth::Unsupported
+            | GatewayHealth::Unknown => TrafficCountersStatus::Unavailable,
+        };
+        Self {
+            policy: TransportTrafficPolicy::wireguard(),
+            counters: TrafficCounters {
+                http_captured: Some(status.http_captured),
+                https_captured: Some(status.https_captured),
+                dns_queries: Some(status.dns_queries),
+                dns_relayed: Some(status.dns_relayed),
+                dns_direct: Some(0),
+                dns_failures: Some(status.dns_failures),
+                udp_direct: Some(0),
+                udp_blocked: Some(status.udp_blocked),
+                quic_direct: Some(0),
+                quic_blocked: Some(status.quic_blocked),
+                ipv6_dropped: Some(status.ipv6_dropped),
+                other_dropped: Some(status.other_dropped),
+                rejected_packets: Some(status.rejected_packets),
+            },
+            counters_status,
+            updated_at_ms: (status.traffic_updated_at_ms > 0)
+                .then_some(status.traffic_updated_at_ms),
+        }
+    }
+
+    pub fn policy_summary(&self) -> String {
+        self.policy.summary()
+    }
+
+    pub fn counters_summary(&self) -> String {
+        format!(
+            "status={} updated_at_ms={} {}",
+            self.counters_status.as_str(),
+            self.updated_at_ms
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "unknown".into()),
+            self.counters.summary()
+        )
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GatewayHealth {
@@ -303,6 +675,8 @@ pub struct GatewaySnapshot {
     pub capabilities: TransportCapabilities,
     pub health: GatewayHealth,
     pub policy: TrafficPolicy,
+    #[serde(default)]
+    pub traffic: TrafficObservability,
     pub peers: Vec<PeerContext>,
     pub lifecycle: Option<GatewayLifecycleSnapshot>,
     pub recovery: GatewayRecoverySnapshot,
@@ -471,6 +845,7 @@ impl SingBoxTransport {
 
     fn enrich_snapshot(&self, snapshot: &mut GatewaySnapshot) {
         snapshot.peers = self.peer_contexts();
+        snapshot.traffic = TrafficObservability::singbox(snapshot.policy.block_quic);
     }
 }
 
@@ -648,7 +1023,8 @@ impl WireGuardTransport {
             transport: TransportId::WireGuard,
             capabilities: TransportCapabilities::for_transport(TransportId::WireGuard),
             health: status.health,
-            policy: TrafficPolicy::default(),
+            policy: status.policy,
+            traffic: TrafficObservability::wireguard(status),
             peers: status
                 .peers
                 .iter()
@@ -692,7 +1068,7 @@ impl GatewayTransport for WireGuardTransport {
             return Ok(PreflightReport::not_ready(
                 self.id(),
                 capabilities,
-                "block_quic/QUIC policy is not implemented for WireGuard in GW-R2",
+                "block_quic toggle is unsupported for WireGuard; UDP/QUIC is always fail-closed blocked/uninspected in this release",
             ));
         }
         if gateway_run::singbox_active() {
@@ -736,6 +1112,7 @@ impl GatewayTransport for WireGuardTransport {
             bind_ip: self.options.bind_ip,
             listen_port: self.options.listen_port,
             dns_upstream: self.options.dns_upstream,
+            policy: *policy,
             max_peers: self.options.max_peers,
             max_tcp_connections: self.options.max_tcp_connections,
         };
@@ -962,6 +1339,7 @@ mod tests {
                     exit_signal: None,
                     exit_reason: None,
                 }),
+                traffic: TrafficObservability::singbox(policy.block_quic),
                 recovery: GatewayRecoverySnapshot {
                     status: "not_needed".into(),
                     errors: Vec::new(),
@@ -1114,10 +1492,11 @@ mod tests {
             .contains(Capability::SupportsBlockQuic));
         let report = transport.preflight(&TrafficPolicy::new(true)).unwrap();
         assert!(!report.ready);
-        assert!(report
-            .issues
-            .iter()
-            .any(|issue| issue.contains("block_quic")));
+        assert!(report.issues.iter().any(|issue| {
+            issue.contains("block_quic")
+                && issue.contains("blocked/uninspected")
+                && !issue.contains("direct")
+        }));
         assert_eq!(transport.status().unwrap().health, GatewayHealth::Stopped);
         assert!(transport.snapshot().unwrap().is_none());
         assert!(transport.stop().is_ok(), "stop is idempotent before start");
@@ -1175,5 +1554,75 @@ mod tests {
         assert_eq!(confirmed.tunnel_addr, Some("10.7.0.2".parse().unwrap()));
         assert_eq!(confirmed.source_ip, None);
         assert_eq!(confirmed.display_name.as_deref(), Some("WG Phone"));
+    }
+
+    #[test]
+    fn singbox_traffic_policy_reports_direct_or_blocked_and_unknown_counters() {
+        let direct = TrafficObservability::singbox(false);
+        assert_eq!(direct.policy.http.handling, TrafficHandling::Captured);
+        assert_eq!(direct.policy.http.inspection, TrafficInspection::Inspected);
+        assert_eq!(direct.policy.https.handling, TrafficHandling::Captured);
+        assert_eq!(direct.policy.dns.handling, TrafficHandling::Direct);
+        assert_eq!(direct.policy.dns.inspection, TrafficInspection::Uninspected);
+        assert_eq!(direct.policy.udp.handling, TrafficHandling::Direct);
+        assert_eq!(direct.policy.quic.handling, TrafficHandling::Direct);
+        assert_eq!(
+            direct.policy.quic.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_eq!(direct.policy.ipv6.handling, TrafficHandling::Unsupported);
+        assert_eq!(direct.counters, TrafficCounters::default());
+        assert_eq!(direct.counters.http_captured, None);
+        assert_eq!(direct.counters.udp_blocked, None);
+        assert_eq!(direct.counters.quic_blocked, None);
+        assert_eq!(direct.counters_status, TrafficCountersStatus::Unknown);
+        assert_eq!(direct.updated_at_ms, None);
+        assert!(direct.counters_summary().contains("http_captured=unknown"));
+        assert!(direct.counters_summary().contains("status=unknown"));
+
+        let blocked = TrafficObservability::singbox(true);
+        assert_eq!(blocked.policy.quic.handling, TrafficHandling::Blocked);
+        assert_eq!(
+            blocked.policy.quic.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_ne!(blocked.policy.quic.handling, TrafficHandling::Direct);
+        assert_eq!(blocked.policy.udp.handling, TrafficHandling::Direct);
+        assert_eq!(blocked.counters, TrafficCounters::default());
+        assert_eq!(blocked.counters_status, TrafficCountersStatus::Unknown);
+        assert!(blocked
+            .policy_summary()
+            .contains("quic=blocked/uninspected"));
+        assert!(!blocked.policy_summary().contains("dns=captured"));
+    }
+
+    #[test]
+    fn wireguard_policy_is_explicitly_fail_closed_and_never_direct_udp() {
+        let policy = TransportTrafficPolicy::wireguard();
+        assert_eq!(policy.http, TrafficPathPolicy::captured());
+        assert_eq!(policy.https, TrafficPathPolicy::captured());
+        assert_eq!(policy.dns, TrafficPathPolicy::relay());
+        assert_eq!(policy.udp, TrafficPathPolicy::blocked());
+        assert_eq!(policy.quic, TrafficPathPolicy::blocked());
+        assert_eq!(policy.ipv6, TrafficPathPolicy::blocked());
+        assert_eq!(policy.udp.inspection, TrafficInspection::Uninspected);
+        assert_eq!(policy.quic.inspection, TrafficInspection::Uninspected);
+        assert_eq!(policy.dns.inspection, TrafficInspection::Uninspected);
+        assert_ne!(policy.dns.handling, TrafficHandling::Direct);
+        assert_ne!(policy.udp.handling, TrafficHandling::Direct);
+        assert_ne!(policy.quic.handling, TrafficHandling::Direct);
+        assert!(policy.summary().contains("quic=blocked/uninspected"));
+        assert!(policy.summary().contains("dns=relay/uninspected"));
+    }
+
+    #[test]
+    fn default_traffic_observability_claims_nothing() {
+        let unknown = TrafficObservability::default();
+        assert_eq!(unknown.policy, TransportTrafficPolicy::unknown());
+        assert_eq!(unknown.counters, TrafficCounters::default());
+        assert_eq!(unknown.counters_status, TrafficCountersStatus::Unknown);
+        assert_eq!(unknown.updated_at_ms, None);
+        assert!(!unknown.policy_summary().contains("direct"));
+        assert!(unknown.policy_summary().contains("unknown/unknown"));
     }
 }

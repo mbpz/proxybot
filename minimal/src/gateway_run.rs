@@ -6,7 +6,7 @@
 
 use crate::gateway_transport::{
     GatewayHealth, GatewayLifecycleSnapshot, GatewayRecoverySnapshot, GatewaySnapshot,
-    GatewayStatus, TrafficPolicy, TransportCapabilities, TransportId,
+    GatewayStatus, TrafficObservability, TrafficPolicy, TransportCapabilities, TransportId,
 };
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -1742,6 +1742,7 @@ fn snapshot_from_state(state: &State) -> GatewaySnapshot {
         capabilities: TransportCapabilities::for_transport(TransportId::SingBox),
         health: GatewayHealth::from_persisted_state(&state.state),
         policy: TrafficPolicy::new(state.block_quic),
+        traffic: TrafficObservability::singbox(state.block_quic),
         peers: Vec::new(),
         lifecycle: Some(GatewayLifecycleSnapshot {
             instance_id: state.instance_id.clone(),
@@ -1812,7 +1813,9 @@ pub(crate) fn transport_status() -> Result<GatewayStatus> {
 /// True when the legacy sing-box supervisor state claims an active instance.
 /// Used to enforce one active transport before starting native WireGuard.
 pub(crate) fn singbox_active() -> bool {
-    read_state().map(|state| state.state == "running").unwrap_or(false)
+    read_state()
+        .map(|state| state.state == "running")
+        .unwrap_or(false)
 }
 
 pub fn status() -> Result<()> {
@@ -1863,6 +1866,9 @@ pub fn status() -> Result<()> {
         "  heartbeat {}s ago  recovery {}",
         heartbeat_age, state.recovery_status
     );
+    let traffic = snapshot_from_state(&state).traffic;
+    println!("  policy {}", traffic.policy_summary());
+    println!("  traffic {}", traffic.counters_summary());
     for error in &state.recovery_errors {
         println!("  recovery error: {error}");
     }
@@ -2121,6 +2127,9 @@ mod tests {
 
     #[test]
     fn typed_snapshot_maps_state_and_legacy_state_defaults_policy() {
+        use crate::gateway_transport::{
+            TrafficCounters, TrafficCountersStatus, TrafficHandling, TrafficInspection,
+        };
         let mut state = test_state("running");
         state.block_quic = true;
         let snapshot = snapshot_from_state(&state);
@@ -2132,6 +2141,47 @@ mod tests {
             snapshot.peers.is_empty(),
             "peer enrichment belongs to the adapter"
         );
+        // SingBox policy is explicit, but counters are unknown, never fake 0.
+        assert_eq!(
+            snapshot.traffic.policy.http.handling,
+            TrafficHandling::Captured
+        );
+        assert_eq!(
+            snapshot.traffic.policy.dns.handling,
+            TrafficHandling::Direct
+        );
+        assert_eq!(
+            snapshot.traffic.policy.dns.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_eq!(
+            snapshot.traffic.policy.quic.handling,
+            TrafficHandling::Blocked
+        );
+        assert_eq!(
+            snapshot.traffic.policy.ipv6.handling,
+            TrafficHandling::Unsupported
+        );
+        assert_eq!(snapshot.traffic.counters, TrafficCounters::default());
+        assert_eq!(
+            snapshot.traffic.counters_status,
+            TrafficCountersStatus::Unknown
+        );
+        assert_eq!(snapshot.traffic.updated_at_ms, None);
+
+        // Policy change updates effective policy without inheriting old state.
+        state.block_quic = false;
+        let direct = snapshot_from_state(&state);
+        assert_eq!(direct.traffic.policy.quic.handling, TrafficHandling::Direct);
+        assert_eq!(
+            direct.traffic.policy.quic.inspection,
+            TrafficInspection::Uninspected
+        );
+        assert_eq!(direct.traffic.counters, TrafficCounters::default());
+        assert_eq!(
+            direct.traffic.counters_status,
+            TrafficCountersStatus::Unknown
+        );
 
         let mut legacy = serde_json::to_value(&state).unwrap();
         legacy.as_object_mut().unwrap().remove("block_quic");
@@ -2141,7 +2191,17 @@ mod tests {
         assert!(!parsed.block_quic);
         assert_eq!(parsed.handoff_generation, None);
         assert!(parsed.handoff_file.is_empty());
-        assert!(!snapshot_from_state(&parsed).policy.block_quic);
+        let legacy_snapshot = snapshot_from_state(&parsed);
+        assert!(!legacy_snapshot.policy.block_quic);
+        assert_eq!(
+            legacy_snapshot.traffic.policy.quic.handling,
+            TrafficHandling::Direct
+        );
+        assert_eq!(legacy_snapshot.traffic.counters, TrafficCounters::default());
+        assert_eq!(
+            legacy_snapshot.traffic.counters_status,
+            TrafficCountersStatus::Unknown
+        );
     }
 
     #[test]

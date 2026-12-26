@@ -322,7 +322,8 @@ fn print_command_list() {
     println!("GATEWAY WIREGUARD (experimental opt-in; no root/TUN/pf)");
     println!("  gateway start --transport wireguard [--wg-state FILE] [--wg-handoff ADDR]");
     println!("      IPv4 TCP/80 and TCP/443 to the local MITM adapter, plus UDP/53 DNS relay.");
-    println!("      Default transport remains sing-box; IPv6/QUIC policy is not claimed.");
+    println!("      Policy: DNS=relay(uninspected); UDP/QUIC=blocked(uninspected); IPv6=blocked;");
+    println!("      no direct UDP NAT or QUIC/DNS decryption is claimed. Default remains sing-box.");
     println!();
     println!("GATEWAY PEERS (WireGuard configuration / keys / QR)");
     println!("  gateway peer list");
@@ -441,7 +442,7 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
                     };
                     wireguard_daemon::start_detached(
                         options,
-                        &gateway_transport::TrafficPolicy::default(),
+                        &gateway_transport::TrafficPolicy::new(block_quic),
                     )
                 }
                 other => anyhow::bail!(
