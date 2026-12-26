@@ -112,6 +112,16 @@ FINAL_RESULT="FAIL"
 CLEANUP_RAN=0
 HARNESS_CLEANUP_REMOVED_CA="no"
 HARNESS_CLEANUP_REMOVED_TRUST="no"
+PRE_ADMIN_TRUST_QUERY="NOT_RUN"
+POST_ADMIN_TRUST_QUERY="NOT_RUN"
+PRODUCT_CA_CERT_GONE="NOT_RUN"
+PRODUCT_TRUST_SETTINGS_QUERY="NOT_RUN"
+PRODUCT_TRUST_SETTINGS_COUNT="unknown"
+TRUST_AFTER_PURGE_STATUS="NOT_RUN"
+SECURITY_VERIFY_CERT_PRE="NOT_RUN"
+SECURITY_VERIFY_CERT_POST="NOT_RUN"
+HTTPS_CACERT_CONTROL="NOT_RUN"
+HTTPS_CAPTURE_LABEL="NOT_RUN"
 
 section() { echo; echo "========== $* =========="; }
 pass_check() { PASS=$((PASS+1)); echo "PASS: $*"; }
@@ -143,6 +153,49 @@ all_system_kc_sha1() {
 
 system_proxybot_cn_raw() {
   /usr/bin/security find-certificate -c "ProxyBot Local CA" -a -Z /Library/Keychains/System.keychain 2>/dev/null || true
+}
+
+query_admin_proxybot_trust() {
+  # Query admin trust settings without masking command failures as count=0.
+  # Sets ADMIN_TRUST_QUERY_STATUS=ok|fail, ADMIN_TRUST_QUERY_COUNT=<n|unknown>,
+  # and ADMIN_TRUST_QUERY_ERROR=<detail>.
+  ADMIN_TRUST_QUERY_STATUS="fail"
+  ADMIN_TRUST_QUERY_COUNT="unknown"
+  ADMIN_TRUST_QUERY_ERROR="not-run"
+  local out_file="$STATE_DIR/admin-trust-dump.out"
+  local err_file="$STATE_DIR/admin-trust-dump.err"
+  local rc=0 detail=""
+  mkdir -p "$STATE_DIR" 2>/dev/null || return 1
+  : >"$out_file" 2>/dev/null || return 1
+  : >"$err_file" 2>/dev/null || return 1
+  if sudo -n /usr/bin/security dump-trust-settings -d >"$out_file" 2>"$err_file"; then
+    rc=0
+  else
+    rc=$?
+  fi
+  if [ "$rc" -eq 0 ]; then
+    ADMIN_TRUST_QUERY_STATUS="ok"
+    ADMIN_TRUST_QUERY_COUNT="$(grep -c 'ProxyBot Local CA' "$out_file" 2>/dev/null || true)"
+    ADMIN_TRUST_QUERY_COUNT="${ADMIN_TRUST_QUERY_COUNT:-0}"
+    ADMIN_TRUST_QUERY_ERROR=""
+    rm -f "$out_file" "$err_file" 2>/dev/null || true
+    return 0
+  fi
+  if [ "$rc" -eq 1 ] && [ ! -s "$out_file" ] && grep -qi 'No Trust Settings were found' "$err_file" 2>/dev/null; then
+    # macOS returns rc=1 with this message when the admin trust store is empty;
+    # that is a successful query with zero entries, not a tool failure.
+    ADMIN_TRUST_QUERY_STATUS="ok"
+    ADMIN_TRUST_QUERY_COUNT="0"
+    ADMIN_TRUST_QUERY_ERROR=""
+    rm -f "$out_file" "$err_file" 2>/dev/null || true
+    return 0
+  fi
+  detail="$(head -1 "$err_file" 2>/dev/null || true)"
+  ADMIN_TRUST_QUERY_STATUS="fail"
+  ADMIN_TRUST_QUERY_COUNT="unknown"
+  ADMIN_TRUST_QUERY_ERROR="rc=$rc ${detail:-no stderr}"
+  rm -f "$out_file" "$err_file" 2>/dev/null || true
+  return 1
 }
 
 stop_owned_pid_file() {
@@ -227,8 +280,16 @@ write_summary() {
     echo "SYSTEM_TRUST_RESULT: $SYSTEM_TRUST_RESULT"
     echo "SYSTEM_KEYCHAIN_ADD: $SYSTEM_KEYCHAIN_ADD"
     echo "FINGERPRINT_UNIQUE: $FINGERPRINT_UNIQUE"
+    echo "PRE_ADMIN_TRUST_QUERY: $PRE_ADMIN_TRUST_QUERY"
+    echo "POST_ADMIN_TRUST_QUERY: $POST_ADMIN_TRUST_QUERY"
+    echo "SECURITY_VERIFY_CERT_PRE: $SECURITY_VERIFY_CERT_PRE"
+    echo "SECURITY_VERIFY_CERT_POST: $SECURITY_VERIFY_CERT_POST"
+    echo "HTTPS_CACERT_CONTROL: $HTTPS_CACERT_CONTROL"
     echo "DEFAULT_UNINSTALL_DATA_RETENTION: $DEFAULT_RETENTION"
     echo "DEFAULT_UNINSTALL_CA_RETAINED: $DEFAULT_CA_RETAINED"
+    echo "PRODUCT_CA_CERT_GONE: $PRODUCT_CA_CERT_GONE"
+    echo "PRODUCT_TRUST_SETTINGS_QUERY: $PRODUCT_TRUST_SETTINGS_QUERY"
+    echo "PRODUCT_TRUST_SETTINGS_COUNT: $PRODUCT_TRUST_SETTINGS_COUNT"
     echo "PRODUCT_UNINSTALL_CA_CLEANUP: $PRODUCT_CA_CLEANUP"
     echo "PRODUCT_UNINSTALL_PURGE: $PRODUCT_PURGE"
     echo "RESIDUAL_CHECK: $RESIDUAL_CHECK"
@@ -305,11 +366,16 @@ cleanup_run() {
       done < "$INITIAL_KC_FILE"
       rm -f "$current_file" 2>/dev/null
     fi
-    local trust_left=""
-    trust_left="$(sudo -n /usr/bin/security dump-trust-settings -d 2>/dev/null | grep -c 'ProxyBot Local CA' || true)"
-    if [ "${trust_left:-0}" != "0" ]; then
+    local trust_query_ok=0 trust_left="unknown"
+    if query_admin_proxybot_trust; then
+      trust_query_ok=1
+      trust_left="$ADMIN_TRUST_QUERY_COUNT"
+    else
+      echo "RESIDUAL: admin trust settings query failed after cleanup ($ADMIN_TRUST_QUERY_ERROR)" >>"$LOG_DIR/cleanup.log" 2>&1
+    fi
+    if [ "$trust_query_ok" != "1" ] || [ "$trust_left" != "0" ]; then
       residual_ok=0
-      echo "RESIDUAL: ProxyBot Local CA admin trust setting count=$trust_left after cleanup" >>"$LOG_DIR/cleanup.log" 2>&1
+      echo "RESIDUAL: ProxyBot Local CA admin trust settings query_ok=$trust_query_ok count=$trust_left after cleanup" >>"$LOG_DIR/cleanup.log" 2>&1
     fi
   else
     if [ "$CAPABILITY_OK" != "1" ]; then
@@ -443,9 +509,18 @@ if cn_sha1_hashes "$PREEXISTING_LOGIN_RAW" | grep -q .; then
 else
   note "no pre-existing ProxyBot Local CA in System keychain or isolated login keychain"
 fi
-PRE_ADMIN_TRUST_COUNT="$(sudo -n /usr/bin/security dump-trust-settings -d 2>/dev/null | grep -c 'ProxyBot Local CA' || true)"
-PRE_ADMIN_TRUST_COUNT="${PRE_ADMIN_TRUST_COUNT:-0}"
-note "pre-add admin trust setting entries for ProxyBot Local CA: $PRE_ADMIN_TRUST_COUNT"
+if query_admin_proxybot_trust; then
+  PRE_ADMIN_TRUST_QUERY="$ADMIN_TRUST_QUERY_STATUS"
+  PRE_ADMIN_TRUST_COUNT="$ADMIN_TRUST_QUERY_COUNT"
+  note "pre-add admin trust setting entries for ProxyBot Local CA: $PRE_ADMIN_TRUST_COUNT (query=$PRE_ADMIN_TRUST_QUERY)"
+  if [ "$PRE_ADMIN_TRUST_COUNT" != "0" ]; then
+    capability_fail "pre-existing ProxyBot Local CA admin trust setting(s): count=$PRE_ADMIN_TRUST_COUNT"
+  fi
+else
+  PRE_ADMIN_TRUST_QUERY="fail ($ADMIN_TRUST_QUERY_ERROR)"
+  PRE_ADMIN_TRUST_COUNT="unknown"
+  capability_fail "admin trust settings query failed before add: $ADMIN_TRUST_QUERY_ERROR"
+fi
 
 # Check loopback ports are free before starting anything.
 for port in "$PROXY_PORT" "$TRANSPARENT_PORT" "$WEB_PORT" "$CA_PORT" "$UPSTREAM_PORT"; do
@@ -784,13 +859,17 @@ if fetch_leaf "$LEAF_PRE"; then
   fi
   PRETRUST_VERIFY_AVAILABLE=1
   if verify_cert_leaf "$LEAF_PRE" "$WORK_ROOT/verify-pre.out"; then
-    fail_check "security verify-cert unexpectedly trusted the MITM leaf before CA trust"
+    SECURITY_VERIFY_CERT_PRE="trusted-unexpected"
+    PRETRUST_VERIFY_UNTRUSTED=0
+    note "diagnostic: security verify-cert reported trusted before CA add (non-authoritative when SecureTransport curl is available)"
   else
+    SECURITY_VERIFY_CERT_PRE="untrusted-expected"
     PRETRUST_VERIFY_UNTRUSTED=1
-    pass_check "security verify-cert rejected MITM leaf before system trust (rc nonzero)"
+    note "diagnostic: security verify-cert rejected MITM leaf before system trust"
   fi
 else
-  note "could not extract leaf through openssl s_client; security verify-cert chain check unavailable"
+  SECURITY_VERIFY_CERT_PRE="unavailable"
+  note "could not extract leaf through openssl s_client; security verify-cert chain diagnostic unavailable"
 fi
 
 if [ "$SYSTEM_TRUST_CLIENT" = "curl-securetransport" ]; then
@@ -803,11 +882,11 @@ if [ "$SYSTEM_TRUST_CLIENT" = "curl-securetransport" ]; then
   fi
   PRETRUST_CURL_CODE="$(cat "$WORK_ROOT/pretrust.code" 2>/dev/null || echo 000)"
   echo "PRETRUST_SYSTEM_CURL rc=$PRETRUST_CURL_RC code=$PRETRUST_CURL_CODE error=$(head -1 "$WORK_ROOT/pretrust.err" 2>/dev/null || true)"
-  if [ "$PRETRUST_CURL_RC" -ne 0 ] && [ "$PRETRUST_CURL_CODE" != "200" ]; then
+  if [ "$PRETRUST_CURL_RC" -ne 0 ] && [ "$PRETRUST_CURL_CODE" != "200" ] && grep -Eqi 'SSL|certificate|issuer' "$WORK_ROOT/pretrust.err" 2>/dev/null; then
     PRETRUST_CURL_UNTRUSTED=1
     pass_check "system-trusted curl rejected MITM leaf before CA trust (rc=$PRETRUST_CURL_RC)"
   else
-    fail_check "system-trusted curl unexpectedly succeeded before CA trust (rc=$PRETRUST_CURL_RC code=$PRETRUST_CURL_CODE)"
+    fail_check "system-trusted curl did not fail with an expected certificate error before CA trust (rc=$PRETRUST_CURL_RC code=$PRETRUST_CURL_CODE)"
   fi
 fi
 
@@ -846,9 +925,20 @@ if [ "$AFTER_ADD_COUNT" -eq $((INITIAL_KC_COUNT + 1)) ]; then
 else
   fail_check "System keychain count delta unexpected (initial=$INITIAL_KC_COUNT after=$AFTER_ADD_COUNT)"
 fi
-POST_ADMIN_TRUST_COUNT="$(sudo -n /usr/bin/security dump-trust-settings -d 2>/dev/null | grep -c 'ProxyBot Local CA' || true)"
-POST_ADMIN_TRUST_COUNT="${POST_ADMIN_TRUST_COUNT:-0}"
-note "admin trust setting entries for ProxyBot Local CA after add: $POST_ADMIN_TRUST_COUNT"
+if query_admin_proxybot_trust; then
+  POST_ADMIN_TRUST_QUERY="$ADMIN_TRUST_QUERY_STATUS"
+  POST_ADMIN_TRUST_COUNT="$ADMIN_TRUST_QUERY_COUNT"
+  note "admin trust setting entries for ProxyBot Local CA after add: $POST_ADMIN_TRUST_COUNT (query=$POST_ADMIN_TRUST_QUERY)"
+  if [ "$POST_ADMIN_TRUST_COUNT" -ge 1 ] 2>/dev/null; then
+    pass_check "admin trust setting entry for ProxyBot Local CA present after add (count=$POST_ADMIN_TRUST_COUNT)"
+  else
+    fail_check "admin trust setting entry for ProxyBot Local CA missing after add (count=$POST_ADMIN_TRUST_COUNT)"
+  fi
+else
+  POST_ADMIN_TRUST_QUERY="fail ($ADMIN_TRUST_QUERY_ERROR)"
+  POST_ADMIN_TRUST_COUNT="unknown"
+  fail_check "admin trust settings query failed after add: $ADMIN_TRUST_QUERY_ERROR"
+fi
 
 if [ "$SYSTEM_TRUST_CLIENT" = "curl-securetransport" ]; then
   i=0
@@ -873,12 +963,18 @@ if [ "$SYSTEM_TRUST_CLIENT" = "curl-securetransport" ]; then
     fail_check "system-trusted /usr/bin/curl HTTPS failed after CA trust (code=$POSTTRUST_CODE err=$(head -1 "$WORK_ROOT/posttrust.err" 2>/dev/null || true))"
   fi
 else
-  note "SecureTransport curl unavailable; attempting --cacert HTTPS capture only as a ProxyBot MITM control"
+  note "SecureTransport curl unavailable; attempting --cacert HTTPS capture only as a ProxyBot MITM control (not system-trust evidence)"
+  HTTPS_CACERT_CONTROL="FAIL"
   if env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" \
     /usr/bin/curl -sS -m 30 --proxy "http://127.0.0.1:$PROXY_PORT" --noproxy '' \
     --cacert "$DATA/ca.pem" -o "$WORK_ROOT/cacert.body" -w '%{http_code}' "https://$HTTPS_HOST/" >"$WORK_ROOT/cacert.code" 2>"$WORK_ROOT/cacert.err"; then
     POSTTRUST_CODE="$(cat "$WORK_ROOT/cacert.code")"
-    grep -q 'Example Domain' "$WORK_ROOT/cacert.body" && note "--cacert HTTPS control returned 200 with Example Domain" || fail_check "--cacert HTTPS body mismatch"
+    if grep -q 'Example Domain' "$WORK_ROOT/cacert.body"; then
+      HTTPS_CACERT_CONTROL="PASS"
+      pass_check "ProxyBot HTTPS MITM capture with --cacert control returned 200 with Example Domain (not system-trust evidence)"
+    else
+      fail_check "--cacert HTTPS body mismatch"
+    fi
   else
     fail_check "--cacert HTTPS control failed (err=$(head -1 "$WORK_ROOT/cacert.err" 2>/dev/null || true))"
   fi
@@ -889,18 +985,27 @@ if fetch_leaf "$LEAF_POST"; then
   echo "POSTTRUST_LEAF_ISSUER=$LEAF_POST_ISSUER"
   if verify_cert_leaf "$LEAF_POST" "$WORK_ROOT/verify-post.out"; then
     POSTTRUST_VERIFY_TRUSTED=1
-    pass_check "security verify-cert trusted MITM leaf after System keychain CA add"
+    SECURITY_VERIFY_CERT_POST="trusted"
+    note "diagnostic: security verify-cert trusted MITM leaf after System keychain CA add"
   else
-    fail_check "security verify-cert did not trust MITM leaf after System keychain CA add"
+    POSTTRUST_VERIFY_TRUSTED=0
+    SECURITY_VERIFY_CERT_POST="untrusted"
+    note "diagnostic: security verify-cert did not trust MITM leaf after CA add (non-authoritative when SecureTransport curl passes)"
   fi
 else
+  SECURITY_VERIFY_CERT_POST="unavailable"
   note "could not extract post-trust leaf for security verify-cert"
 fi
 
+if [ "$SYSTEM_TRUST_CLIENT" = "curl-securetransport" ]; then
+  HTTPS_CAPTURE_LABEL="system-trusted SecureTransport curl"
+else
+  HTTPS_CAPTURE_LABEL="--cacert control (not system-trust evidence)"
+fi
 if wait_for_request "$HTTPS_HOST" https / 20; then
   HTTPS_ID="$(request_id_for "$HTTPS_HOST" https / || true)"
   if [ -n "$HTTPS_ID" ] && request_detail_text_contains "$HTTPS_ID" "Example Domain"; then
-    pass_check "system-trusted HTTPS request captured and decrypted in ProxyBot history (id=$HTTPS_ID)"
+    pass_check "HTTPS request captured and decrypted in ProxyBot history via $HTTPS_CAPTURE_LABEL (id=$HTTPS_ID)"
     HTTPS_CAPTURE_OK=1
   else
     HTTPS_CAPTURE_OK=0
@@ -921,31 +1026,23 @@ fi
 if [ "$SYSTEM_TRUST_CLIENT" = "curl-securetransport" ]; then
   if [ "$PRETRUST_CURL_UNTRUSTED" = "1" ] && [ "$POSTTRUST_CURL_OK" = "1" ] && [ "${HTTPS_CAPTURE_OK:-0}" = "1" ]; then
     SYSTEM_TRUST_STATE="PASS"
-    if [ "$POSTTRUST_VERIFY_TRUSTED" = "1" ]; then
-      SYSTEM_TRUST_RESULT="PASS (SecureTransport curl + security verify-cert; System keychain trust)"
-    else
-      SYSTEM_TRUST_RESULT="PASS (SecureTransport curl pre-fail/post-200 + captured MITM; System keychain trust)"
-    fi
+    SYSTEM_TRUST_RESULT="PASS (SecureTransport curl pre-fail/post-200 + captured MITM; verify-cert diagnostic=$SECURITY_VERIFY_CERT_POST)"
     HTTPS_SYSTEM_TRUST="PASS"
-    pass_check "system trust verified through System keychain (not --cacert)"
+    pass_check "system trust verified through System keychain with SecureTransport curl (not --cacert)"
   else
     SYSTEM_TRUST_STATE="UNVERIFIED"
-    SYSTEM_TRUST_RESULT="UNVERIFIED (SecureTransport curl pre/post conditions not both satisfied)"
+    SYSTEM_TRUST_RESULT="UNVERIFIED (SecureTransport curl pre-fail/post-200 + captured MITM conditions not all satisfied)"
     HTTPS_SYSTEM_TRUST="UNVERIFIED"
-    echo "SYSTEM_TRUST_RESULT: UNVERIFIED (SecureTransport curl pre/post conditions not both satisfied)"
+    echo "SYSTEM_TRUST_RESULT: $SYSTEM_TRUST_RESULT"
   fi
 else
-  if [ "$PRETRUST_VERIFY_UNTRUSTED" = "1" ] && [ "$POSTTRUST_VERIFY_TRUSTED" = "1" ] && [ "${HTTPS_CAPTURE_OK:-0}" = "1" ]; then
-    SYSTEM_TRUST_STATE="PASS"
-    SYSTEM_TRUST_RESULT="PASS (security verify-cert pre-fail/post-trust + ProxyBot --cacert HTTPS capture)"
-    HTTPS_SYSTEM_TRUST="PASS"
-    pass_check "system trust chain verified through System keychain via security verify-cert"
-  else
-    SYSTEM_TRUST_STATE="UNVERIFIED"
-    SYSTEM_TRUST_RESULT="UNVERIFIED (no verified system-trust client path)"
-    HTTPS_SYSTEM_TRUST="UNVERIFIED"
-    echo "SYSTEM_TRUST_RESULT: UNVERIFIED (no verified system-trust client path)"
-  fi
+  # Without a real system-trusted client, --cacert capture and verify-cert are
+  # diagnostics only and must never be labeled HTTPS_SYSTEM_TRUST PASS.
+  SYSTEM_TRUST_STATE="UNVERIFIED"
+  HTTPS_SYSTEM_TRUST="UNVERIFIED"
+  SYSTEM_TRUST_RESULT="UNVERIFIED (no system-trusted HTTPS client available; verify-cert diagnostic=$SECURITY_VERIFY_CERT_POST; HTTPS capture used --cacert control, not system-trust proof)"
+  echo "SYSTEM_TRUST_RESULT: $SYSTEM_TRUST_RESULT"
+  note "fallback cannot produce HTTPS_SYSTEM_TRUST PASS; a real system-trusted client is required"
 fi
 
 section "stop ProxyBot and verify data"
@@ -1076,18 +1173,27 @@ if [ -f "$LEAF_POST" ]; then
     pass_check "System verify-cert no longer trusts MITM leaf after product CA removal"
   fi
 fi
-TRUST_SETTING_LEFT="$(sudo -n /usr/bin/security dump-trust-settings -d 2>/dev/null | grep -c 'ProxyBot Local CA' || true)"
-TRUST_SETTING_LEFT="${TRUST_SETTING_LEFT:-0}"
-echo "POST_PURGE_TRUST_SETTING_ENTRIES=$TRUST_SETTING_LEFT"
-if [ "$TRUST_SETTING_LEFT" != "0" ]; then
-  fail_check "admin trust setting for ProxyBot Local CA remains after product purge (count=$TRUST_SETTING_LEFT)"
+if query_admin_proxybot_trust; then
+  PRODUCT_TRUST_SETTINGS_QUERY="ok"
+  PRODUCT_TRUST_SETTINGS_COUNT="$ADMIN_TRUST_QUERY_COUNT"
+  echo "POST_PURGE_TRUST_SETTINGS_QUERY=ok COUNT=$PRODUCT_TRUST_SETTINGS_COUNT"
+  if [ "$PRODUCT_TRUST_SETTINGS_COUNT" = "0" ]; then
+    pass_check "admin trust settings contain no ProxyBot Local CA after product purge"
+  else
+    fail_check "admin trust setting for ProxyBot Local CA remains after product purge (count=$PRODUCT_TRUST_SETTINGS_COUNT)"
+  fi
+else
+  PRODUCT_TRUST_SETTINGS_QUERY="fail"
+  PRODUCT_TRUST_SETTINGS_COUNT="unknown"
+  echo "POST_PURGE_TRUST_SETTINGS_QUERY=fail detail=$ADMIN_TRUST_QUERY_ERROR"
+  fail_check "admin trust settings query failed after product purge: $ADMIN_TRUST_QUERY_ERROR"
 fi
-if [ "$PRODUCT_PURGE_RC" = "0" ] && [ "$PRODUCT_CA_CERT_GONE" = "1" ] && [ "$TRUST_AFTER_PURGE_STATUS" != "still-trusted" ] && [ "$TRUST_SETTING_LEFT" = "0" ]; then
+if [ "$PRODUCT_PURGE_RC" = "0" ] && [ "$PRODUCT_CA_CERT_GONE" = "1" ] && [ "$TRUST_AFTER_PURGE_STATUS" != "still-trusted" ] && [ "$PRODUCT_TRUST_SETTINGS_QUERY" = "ok" ] && [ "$PRODUCT_TRUST_SETTINGS_COUNT" = "0" ]; then
   PRODUCT_CA_CLEANUP="PASS"
-  pass_check "product uninstall CA cleanup verified (no owned cert/trust residual)"
+  pass_check "product uninstall CA cleanup verified (no owned cert/trust residual; harness cleanup did not substitute)"
 else
   PRODUCT_CA_CLEANUP="FAIL"
-  fail_check "product uninstall CA cleanup left residual or did not verify (cert_gone=$PRODUCT_CA_CERT_GONE trust=$TRUST_AFTER_PURGE_STATUS settings=$TRUST_SETTING_LEFT)"
+  fail_check "product uninstall CA cleanup left residual or did not verify (cert_gone=$PRODUCT_CA_CERT_GONE trust=$TRUST_AFTER_PURGE_STATUS trust_query=$PRODUCT_TRUST_SETTINGS_QUERY trust_count=$PRODUCT_TRUST_SETTINGS_COUNT); harness cleanup is reported separately"
 fi
 
 # Verify no non-owned System keychain certificates were lost.
