@@ -118,6 +118,6 @@ acceptance are separate workstreams and are not claimed by this document.
   `stopped` with live child, and idempotent retry convergence.
 
 Local verification after this hardening: `cargo test --locked --offline`
-52 passed; `cargo clippy --locked --offline --all-targets -- -D warnings`
+53 passed; `cargo clippy --locked --offline --all-targets -- -D warnings`
 passed. Real pf/TUN/launchd/root validation remains outstanding as listed
 above.

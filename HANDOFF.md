@@ -84,6 +84,7 @@ GitHub Release**。最新已发布版本仍是 `minimal-v2.0.0`（2.0.0，tag co
 
 **工作树与基线：** `.agents/worktrees/dsh-ce7a710d-e7ff`。于 2026-12-26 已将
 四个提交 rebase 到 `main@11966dc`（Claude 的 MIN-5/6/7/8/13/14 / 2.1 线），
+并 fast-forward 同步到本地 `main@8f3caf0`（含集成合并与证据口径文档），
 同时保留 connection-scoped metadata、过滤 SSE + 稳定游标、流式全量/精确 host
 HAR、TLS/UI 修正与本批 2.0.1 稳定性改动；文档证据口径已合并。
 
@@ -94,20 +95,30 @@ HAR、TLS/UI 修正与本批 2.0.1 稳定性改动；文档证据口径已合并
 | `682d683`（旧 `629c2e7`） | MIN-2 / PB-01：复制 cURL 逐参数安全序列化、真实 sh/zsh argv 测试、不可编码内容 fail closed、Windows 隐藏 |
 | `c43aad2`（旧 `5b88262`） | MIN-3 / PB-02：Gateway stop/supervisor/uninstall-service 真实失败、`recovery_failed` 保留、清理聚合与幂等重试、故障注入测试 |
 | `70bea9e`（旧 `89d601b`） | MIN-4 / PB-03：tag push 唯一发布入口、validate/build/publish 同一 tag commit、独立只读试构建 workflow、validator 测试 |
-| 本提交（旧 `9456e9b`） | MIN-12：版本 2.0.1、CHANGELOG、发布说明、release checklist、状态口径与本交接记录；合并 2.1 文档与证据 |
+| `6b4d249`（旧 `9456e9b`） | MIN-12：版本 2.0.1、CHANGELOG、发布说明、release checklist、状态口径与本交接记录；合并 2.1 文档与证据 |
+
+**针对性加固提交（2026-12-26，均在同步后的 main 之上）：**
+
+| 提交 | 范围 |
+| --- | --- |
+| `c07a707` | MIN-3：supervisor/child PID 归属（命令/启动令牌/config 路径）在每次 TERM/SIGKILL 前复核，失配不发信号，校验失败保留可重试诊断 |
+| `19083a2` | MIN-3：supervisor 报告 `recovery_failed` 退出后同次 stop 继续清理子进程与网络恢复；独立确认 child 已退出，失败保持可重试，成功才 stopped |
+| `b8c8c3e` | MIN-2：旧 schema 迁移 fixture、本地真实 curl HTTP server 集成测试、非默认端口/匹配 Host 保留、歧义 Host fail-closed 与限制说明 |
+| `384746e` | MIN-4：macOS CI 固定 setup-python 3.12；记录 tag 不可变/保护 ruleset 为外部维护者门禁 |
+| 本提交 | 文档/证据计数与本地包 SHA 更新（最终验证 53/53 Rust、10/10 cURL Node、TLS 5/5、UI 3/3、validator PASS=9、smoke 18/18） |
 
 **本地验证（macOS 27.3.1 arm64，uid 501 非 root）：**
 
 | 检查 | 结果 |
 | --- | --- |
-| `CARGO_HOME="$PWD/.cache-cargo" cargo test --locked --offline --manifest-path minimal/Cargo.toml` | 37/37 通过（含 Claude 的 metadata/游标/HAR 测试、cURL 相关 store 测试；Gateway 故障注入均为 fake-system，不触碰真实 pf/TUN/launchd） |
+| `CARGO_HOME="$PWD/.cache-cargo" cargo test --locked --offline --manifest-path minimal/Cargo.toml` | 53/53 通过（含 Claude 的 metadata/游标/HAR 测试、cURL 相关 store 测试；Gateway 故障注入均为 fake-system，不触碰真实 pf/TUN/launchd） |
 | `CARGO_HOME="$PWD/.cache-cargo" cargo clippy --locked --offline --manifest-path minimal/Cargo.toml --all-targets -- -D warnings` | 通过 |
-| `node --test minimal/web/curl.test.mjs` | 7/7 通过（含真实 sh/zsh 传给 PATH 中 curl shim 的 argv 测试） |
+| `node --test minimal/web/curl.test.mjs` | 10/10 通过（含真实 sh/zsh 传给 PATH 中 curl shim 的 argv 测试） |
 | `node minimal/web/tls-hints.test.cjs` | 5 通过 |
 | `node minimal/web/ui-regression.test.cjs` | 3 通过 |
 | `bash .github/scripts/test-validate-release-tag.sh` | PASS=9 |
 | `CARGO_NET_OFFLINE=true CARGO_HOME="$PWD/.cache-cargo" sh minimal/package.sh` | 生成 2.0.1 macOS arm64 本地包（非发布资产） |
-| `sh minimal/rc-smoke-test.sh` | 18/18 通过（集成后本地 2.0.1 包；SHA-256 `53ae55ef87ecd15cf7ce3fbe2b5d50558494e7036e408f3932f57b5bfcdc1309`） |
+| `sh minimal/rc-smoke-test.sh` | 18/18 通过（集成后本地 2.0.1 包；SHA-256 `8fc63220e343a59bc211a4b0ab84994fb83d9c0713653da517c72457f9fa03d1`） |
 
 **证据文档：**
 
