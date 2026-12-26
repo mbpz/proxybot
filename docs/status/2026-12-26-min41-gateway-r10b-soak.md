@@ -90,8 +90,10 @@ What actually runs:
    also runs `gateway stop` and reaps/kills the proxy child if a test panics.
 
 Observed: the process E2E passed in release mode; repeated isolated runs took
-about `3.6 s`. It also passed when all R10b gates ran concurrently after
-assigning each process test a unique WireGuard UDP port.
+about `3.6 s`. It also passed earlier when R10b gates were launched as separate
+concurrent test processes after assigning each process test a unique WireGuard
+UDP port. The final script serializes the gates inside one test process so
+resource samples do not overlap.
 
 ## 3. Soak gates and measured resource baselines
 
@@ -163,7 +165,8 @@ Test: `r10b_tls_mitm_soak_with_resource_sampling`.
   `tcp_active=0`, `tcp_dropped=0`, `session_count >= 12`.
 - Growth guards: current test process RSS `+64 MiB`, fds `+24`, threads `+16`.
 
-Final 12-round gate run (concurrently with other gates):
+Final 12-round gate run (serialized with the other R10b gates inside the test
+process):
 
 - baseline RSS `14768 KiB`, fds `26`, threads `7`;
 - final RSS `14960 KiB` (`+192 KiB`), fds `25`, threads `7`;
@@ -200,6 +203,37 @@ Test: `r10b_slow_sink_rounds_soak`.
   gates; script finished in about `51 s` wall time on the shared, loaded host
   (16-round process soak `32.0 s`, 12-round TLS soak `10.9 s`, plus lifecycle
   and slow-sink gates).
+
+### Supervisor integration review on `main`
+
+The branch commit `5868748` was cherry-picked onto `main` `aa140bd` as
+`1f303eb`; production code remained unchanged. Review follow-up hardened the
+gates and corrected this report:
+
+- slow-sink rounds now fail if no bytes were written, so the upper-bound
+  assertion cannot pass vacuously;
+- the TLS soak waits up to 3 s for mapped tunnels to drain and asserts
+  `tcp_active == 0`;
+- daemon cleanup keeps the recorded PID until exit is confirmed, so a failed
+  liveness check can retry cleanup from the drop guard;
+- the final script and TLS-soak descriptions now reflect that the four R10b
+  gates are serialized inside the test process.
+
+Independent integrated verification on `main` after those changes:
+
+- `cargo test --offline --locked --manifest-path minimal/Cargo.toml`:
+  `150 passed; 0 failed; 6 ignored`.
+- `cargo clippy --offline --locked --manifest-path minimal/Cargo.toml
+  --all-targets -- -D warnings`: passed.
+- `minimal/r10b-daemon-soak.sh`: `4 passed; 0 failed; 152 filtered out`, gate
+  runtime `51.59 s` after release builds.
+- Process soak: daemon RSS `5648 -> 6576 KiB`, fds `14 -> 14`, threads
+  `12 -> 12`; proxy RSS `8048 -> 9888 KiB`, fds `20 -> 20`, threads
+  `11 -> 11`; HTTP/TCP/DNS `16/16/16`, active `0`, dropped `0`, failures `0`.
+- Slow-sink soak: `sent_bytes=[393216, 393216, 400732]`, RSS
+  `7488 -> 9216 KiB`, fds `8 -> 8`, threads `4 -> 4`.
+- TLS soak: RSS `13280 -> 13600 KiB`, fds `26 -> 25`, threads `8 -> 8`;
+  captured rows/session/https `12/12/12`, active `0`, dropped `0`.
 
 ## 5. Limits and remaining risks
 

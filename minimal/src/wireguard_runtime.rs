@@ -2462,6 +2462,10 @@ mod tests {
                 sent < 2 * 1024 * 1024,
                 "slow sink round {round} allowed unbounded send {sent}"
             );
+            assert!(
+                sent > 0,
+                "slow sink round {round} made no write progress; backpressure assertion would be vacuous"
+            );
             let status = runtime.status();
             assert_eq!(status.tcp_active, 1);
             assert_eq!(status.tcp_dropped, 0);
@@ -3376,12 +3380,12 @@ mod tests {
             "gateway stop failed: {}",
             String::from_utf8_lossy(&stop_output.stderr)
         );
-        cleanup.daemon_pid = None;
         let stop_deadline = Instant::now() + Duration::from_secs(10);
         while r10b_pid_alive(pid1) && Instant::now() < stop_deadline {
             thread::sleep(Duration::from_millis(50));
         }
         assert!(!r10b_pid_alive(pid1), "daemon pid {pid1} still alive/orphaned");
+        cleanup.daemon_pid = None;
         assert!(!key_path.exists(), "handoff key file must be removed on stop");
         assert!(!cleanup_state_path.exists(), "daemon state must be removed");
         let udp_probe = std::net::UdpSocket::bind(udp1);
@@ -3525,12 +3529,12 @@ mod tests {
             .output()
             .unwrap();
         assert!(stop_output.status.success());
-        cleanup.daemon_pid = None;
         let stop_deadline = Instant::now() + Duration::from_secs(10);
         while r10b_pid_alive(pid2) && Instant::now() < stop_deadline {
             thread::sleep(Duration::from_millis(50));
         }
         assert!(!r10b_pid_alive(pid2), "daemon pid {pid2} still alive/orphaned");
+        cleanup.daemon_pid = None;
         assert!(!key_path.exists());
         assert!(!cleanup_state_path.exists());
         let udp_probe = std::net::UdpSocket::bind(udp2);
@@ -3591,12 +3595,12 @@ mod tests {
             .output()
             .unwrap();
         assert!(stop_output.status.success());
-        cleanup.daemon_pid = None;
         let stop_deadline = Instant::now() + Duration::from_secs(10);
         while r10b_pid_alive(pid3) && Instant::now() < stop_deadline {
             thread::sleep(Duration::from_millis(50));
         }
         assert!(!r10b_pid_alive(pid3), "daemon pid {pid3} still alive/orphaned");
+        cleanup.daemon_pid = None;
         assert!(!key_path.exists());
         assert!(!cleanup_state_path.exists());
         let udp_probe = std::net::UdpSocket::bind(udp3);
@@ -3932,12 +3936,12 @@ mod tests {
             .output()
             .unwrap();
         assert!(stop.status.success());
-        cleanup.daemon_pid = None;
         let stop_deadline = Instant::now() + Duration::from_secs(10);
         while r10b_pid_alive(daemon_pid) && Instant::now() < stop_deadline {
             thread::sleep(Duration::from_millis(50));
         }
         assert!(!r10b_pid_alive(daemon_pid));
+        cleanup.daemon_pid = None;
         assert!(!key_path.exists());
         assert!(!state_path.exists());
         let udp_probe = std::net::UdpSocket::bind(udp_addr);
@@ -4738,6 +4742,10 @@ mod tests {
             }
         }
         let elapsed = soak_started.elapsed();
+        let active_deadline = Instant::now() + Duration::from_secs(3);
+        while runtime.status().tcp_active != 0 && Instant::now() < active_deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
         thread::sleep(Duration::from_millis(300));
         let final_sample = r10b_sample_process(process_pid);
         let baseline = baseline.unwrap();
@@ -4763,6 +4771,10 @@ mod tests {
         assert!(device.session_count >= rounds as u64);
         let status = runtime.status();
         assert!(status.https_captured >= rounds as u64);
+        assert_eq!(
+            status.tcp_active, 0,
+            "TLS soak left active WireGuard tunnels after graceful close"
+        );
         assert_eq!(status.tcp_dropped, 0);
         eprintln!(
             "R10B-TLS-SOAK rounds={rounds} elapsed_ms={:.0} baseline={baseline:?} final={final_sample:?} captured_rows={} session_count={} https_captured={} tcp_active={} tcp_dropped={}",
