@@ -129,6 +129,32 @@ pub struct PeerContext {
     pub display_name: Option<String>,
 }
 
+impl From<crate::gateway_handoff::PeerContext> for PeerContext {
+    fn from(context: crate::gateway_handoff::PeerContext) -> Self {
+        let transport = match context.transport {
+            crate::gateway_handoff::HandoffTransport::SingBox => TransportId::SingBox,
+            crate::gateway_handoff::HandoffTransport::WireGuard => TransportId::WireGuard,
+        };
+        let identity = match context.identity {
+            crate::gateway_handoff::PeerIdentity::Unknown => PeerIdentity::Unknown,
+            crate::gateway_handoff::PeerIdentity::InferredSourceIp => {
+                PeerIdentity::InferredSourceIp
+            }
+            crate::gateway_handoff::PeerIdentity::TransportConfirmed => {
+                PeerIdentity::TransportConfirmed
+            }
+        };
+        Self {
+            transport,
+            transport_peer_id: context.transport_peer_id,
+            tunnel_addr: context.tunnel_addr,
+            source_ip: context.source_ip,
+            identity,
+            display_name: context.display_name,
+        }
+    }
+}
+
 impl PeerContext {
     pub fn unknown(transport: TransportId) -> Self {
         Self {
@@ -864,5 +890,57 @@ mod tests {
         assert_eq!(stub.status().unwrap().health, GatewayHealth::Unsupported);
         assert!(stub.snapshot().unwrap().is_none());
         assert_ne!(LEGACY_DEFAULT_TRANSPORT, TransportId::WireGuard);
+    }
+
+    #[test]
+    fn handoff_peer_context_converts_without_losing_identity_confidence() {
+        use crate::gateway_handoff::{HandoffPeer, HandoffSigner};
+        let signer = HandoffSigner::generate("transport-test", 1, "test-net", 60_000).unwrap();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let unknown: PeerContext = signer
+            .issue_verified(HandoffPeer::Unknown, now)
+            .unwrap()
+            .peer_context()
+            .into();
+        assert_eq!(unknown.transport, TransportId::SingBox);
+        assert_eq!(unknown.identity, PeerIdentity::Unknown);
+        assert_eq!(unknown.source_ip, None);
+
+        let inferred: PeerContext = signer
+            .issue_verified(
+                HandoffPeer::tun_source_ip("192.168.3.190".parse().unwrap(), Some("Pixel".into())),
+                now,
+            )
+            .unwrap()
+            .peer_context()
+            .into();
+        assert_eq!(inferred.identity, PeerIdentity::InferredSourceIp);
+        assert_eq!(inferred.source_ip, Some("192.168.3.190".parse().unwrap()));
+        assert_eq!(inferred.display_name.as_deref(), Some("Pixel"));
+
+        let confirmed: PeerContext = signer
+            .issue_verified(
+                HandoffPeer::wireguard_peer(
+                    "wg-public-key",
+                    "10.7.0.2".parse().unwrap(),
+                    Some("WG Phone".into()),
+                ),
+                now,
+            )
+            .unwrap()
+            .peer_context()
+            .into();
+        assert_eq!(confirmed.transport, TransportId::WireGuard);
+        assert_eq!(confirmed.identity, PeerIdentity::TransportConfirmed);
+        assert_eq!(
+            confirmed.transport_peer_id.as_deref(),
+            Some("wg-public-key")
+        );
+        assert_eq!(confirmed.tunnel_addr, Some("10.7.0.2".parse().unwrap()));
+        assert_eq!(confirmed.source_ip, None);
+        assert_eq!(confirmed.display_name.as_deref(), Some("WG Phone"));
     }
 }

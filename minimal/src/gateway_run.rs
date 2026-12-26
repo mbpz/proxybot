@@ -17,8 +17,8 @@ use std::os::unix::io::AsRawFd;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -55,6 +55,10 @@ struct State {
     log_dir: String,
     #[serde(default)]
     block_quic: bool,
+    #[serde(default)]
+    handoff_generation: Option<u64>,
+    #[serde(default)]
+    handoff_file: String,
 }
 
 fn now_ms() -> i64 {
@@ -62,6 +66,83 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+fn set_private_dir(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))
+            .with_context(|| format!("restrict directory {}", path.display()))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+fn set_private_file(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+            .with_context(|| format!("restrict file {}", path.display()))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+/// UID that should own the handoff key file so the unprivileged capture
+/// process can read it. `sudo` normally sets SUDO_UID; launchd service mode
+/// does not, so fall back to the uid of the process listening on 8088.
+fn handoff_owner_uid() -> Option<u32> {
+    if let Ok(uid) = std::env::var("SUDO_UID") {
+        if let Ok(uid) = uid.trim().parse::<u32>() {
+            return Some(uid);
+        }
+    }
+    let lsof_output = Command::new("lsof")
+        .args(["-nP", "-iTCP:8088", "-sTCP:LISTEN", "-t"])
+        .output()
+        .or_else(|_| {
+            Command::new("/usr/sbin/lsof")
+                .args(["-nP", "-iTCP:8088", "-sTCP:LISTEN", "-t"])
+                .output()
+        })
+        .ok()?;
+    if !lsof_output.status.success() {
+        return None;
+    }
+    let output = lsof_output;
+    for pid in String::from_utf8_lossy(&output.stdout).split_whitespace() {
+        let ps = Command::new("ps")
+            .args(["-p", pid, "-o", "uid="])
+            .output()
+            .ok()?;
+        if !ps.status.success() {
+            continue;
+        }
+        if let Ok(uid) = String::from_utf8_lossy(&ps.stdout).trim().parse::<u32>() {
+            return Some(uid);
+        }
+    }
+    None
+}
+
+fn remove_handoff_file_for_state(state: &State) {
+    if state.handoff_file.is_empty() {
+        return;
+    }
+    if let Err(error) = crate::gateway_handoff::remove_handoff_file_if_instance(
+        Path::new(&state.handoff_file),
+        &state.instance_id,
+    ) {
+        log_line(
+            Path::new(&state.log_dir),
+            "supervisor.log",
+            &format!("handoff key cleanup skipped: {error}"),
+        );
+    }
 }
 
 fn state_dir() -> PathBuf {
@@ -123,7 +204,11 @@ fn lock_path() -> PathBuf {
 
 fn acquire_lock(path: &Path, message: &str) -> Result<File> {
     fs::create_dir_all(state_dir())?;
-    let file = OpenOptions::new().create(true).write(true).truncate(false).open(path)?;
+    let file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(path)?;
     let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
     if rc != 0 {
         bail!("{message}");
@@ -132,7 +217,10 @@ fn acquire_lock(path: &Path, message: &str) -> Result<File> {
 }
 
 fn acquire_supervisor_lock() -> Result<File> {
-    acquire_lock(&lock_path(), "another gateway supervisor holds the instance lock")
+    acquire_lock(
+        &lock_path(),
+        "another gateway supervisor holds the instance lock",
+    )
 }
 
 fn is_root() -> bool {
@@ -168,8 +256,7 @@ fn pid_exists(pid: u32) -> bool {
         return false;
     }
     let result = unsafe { libc::kill(pid as libc::pid_t, 0) };
-    result == 0
-        || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+    result == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
 }
 
 fn ps_field(pid: u32, field: &str) -> Result<Option<String>> {
@@ -307,10 +394,7 @@ fn kill_pid(pid: u32, signal: &str) -> Result<()> {
 /// PID is never signalled; an owned PID whose signal fails is reported.
 fn signal_owned_process(state: &State, pid: u32, signal: &str, child: bool) -> Result<()> {
     if child {
-        signal_if_owned(
-            || check_child_ownership(state),
-            || kill_pid(pid, signal),
-        )
+        signal_if_owned(|| check_child_ownership(state), || kill_pid(pid, signal))
     } else {
         signal_if_owned(
             || check_supervisor_ownership(state),
@@ -320,11 +404,7 @@ fn signal_owned_process(state: &State, pid: u32, signal: &str, child: bool) -> R
 }
 
 fn terminate_state_child(state: &State) -> Result<()> {
-    terminate_state_child_with(
-        state,
-        Duration::from_secs(5),
-        Duration::from_secs(2),
-    )
+    terminate_state_child_with(state, Duration::from_secs(5), Duration::from_secs(2))
 }
 
 fn terminate_child_sequence<F, G, H>(
@@ -377,7 +457,9 @@ fn terminate_state_child_with(
     term_grace: Duration,
     kill_grace: Duration,
 ) -> Result<()> {
-    let Some(pid) = state.singbox_pid else { return Ok(()); };
+    let Some(pid) = state.singbox_pid else {
+        return Ok(());
+    };
     match check_child_ownership(state)? {
         ProcessOwnership::Gone => return Ok(()),
         ProcessOwnership::Foreign => {
@@ -445,7 +527,10 @@ fn run(cmd: &str, args: &[&str]) -> Result<()> {
 }
 
 fn output(cmd: &str, args: &[&str]) -> Result<String> {
-    let out = Command::new(cmd).args(args).output().with_context(|| format!("run {cmd}"))?;
+    let out = Command::new(cmd)
+        .args(args)
+        .output()
+        .with_context(|| format!("run {cmd}"))?;
     if !out.status.success() {
         bail!("{cmd} {} failed", args.join(" "));
     }
@@ -453,7 +538,11 @@ fn output(cmd: &str, args: &[&str]) -> Result<String> {
 }
 
 fn proxyport_open() -> bool {
-    TcpStream::connect_timeout(&"127.0.0.1:8088".parse().expect("addr"), Duration::from_millis(500)).is_ok()
+    TcpStream::connect_timeout(
+        &"127.0.0.1:8088".parse().expect("addr"),
+        Duration::from_millis(500),
+    )
+    .is_ok()
 }
 
 fn find_singbox(explicit: Option<&Path>) -> Result<PathBuf> {
@@ -469,7 +558,11 @@ fn find_singbox(explicit: Option<&Path>) -> Result<PathBuf> {
             return Ok(path);
         }
     }
-    for candidate in ["/tmp/singbox-src/sing-box", "/opt/homebrew/bin/sing-box", "/usr/local/bin/sing-box"] {
+    for candidate in [
+        "/tmp/singbox-src/sing-box",
+        "/opt/homebrew/bin/sing-box",
+        "/usr/local/bin/sing-box",
+    ] {
         let path = PathBuf::from(candidate);
         if path.is_file() {
             return Ok(path);
@@ -504,7 +597,12 @@ pub(crate) fn preflight_singbox(singbox: Option<&Path>) -> Result<()> {
 fn wait_tun(tun: &str) -> Result<()> {
     let start = std::time::Instant::now();
     while start.elapsed() < Duration::from_secs(8) {
-        if Command::new("ifconfig").arg(tun).output().map(|o| o.status.success()).unwrap_or(false) {
+        if Command::new("ifconfig")
+            .arg(tun)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+        {
             return Ok(());
         }
         thread::sleep(Duration::from_millis(100));
@@ -525,10 +623,20 @@ fn install_pf(state: &State, dir: &Path) -> Result<()> {
     );
     fs::write(&pf_conf, rules)?;
     run("pfctl", &["-n", "-f", pf_conf.to_str().unwrap_or_default()])?;
-    for anchor in ["com.apple/proxybot", "com.apple/proxybot-nat", "com.apple/proxybot-rdr", ANCHOR] {
-        let _ = Command::new("pfctl").args(["-a", anchor, "-F", "all"]).status();
+    for anchor in [
+        "com.apple/proxybot",
+        "com.apple/proxybot-nat",
+        "com.apple/proxybot-rdr",
+        ANCHOR,
+    ] {
+        let _ = Command::new("pfctl")
+            .args(["-a", anchor, "-F", "all"])
+            .status();
     }
-    run("pfctl", &["-a", ANCHOR, "-f", pf_conf.to_str().unwrap_or_default()])?;
+    run(
+        "pfctl",
+        &["-a", ANCHOR, "-f", pf_conf.to_str().unwrap_or_default()],
+    )?;
     run("sysctl", &["-w", "net.inet.ip.forwarding=1"])?;
     Ok(())
 }
@@ -549,13 +657,15 @@ impl RecoveryOps for RealRecoveryOps {
     }
 
     fn read_forwarding(&mut self) -> Result<String> {
-        output("sysctl", &["-n", "net.inet.ip.forwarding"])
-            .context("read net.inet.ip.forwarding")
+        output("sysctl", &["-n", "net.inet.ip.forwarding"]).context("read net.inet.ip.forwarding")
     }
 
     fn write_forwarding(&mut self, value: &str) -> Result<()> {
-        run("sysctl", &["-w", &format!("net.inet.ip.forwarding={value}")])
-            .with_context(|| format!("restore forwarding to {value}"))
+        run(
+            "sysctl",
+            &["-w", &format!("net.inet.ip.forwarding={value}")],
+        )
+        .with_context(|| format!("restore forwarding to {value}"))
     }
 }
 
@@ -566,7 +676,12 @@ fn restore_network_using(
     injected_failure: Option<String>,
 ) -> Vec<String> {
     let mut failures = Vec::new();
-    for anchor in ["com.apple/proxybot", "com.apple/proxybot-nat", "com.apple/proxybot-rdr", ANCHOR] {
+    for anchor in [
+        "com.apple/proxybot",
+        "com.apple/proxybot-nat",
+        "com.apple/proxybot-rdr",
+        ANCHOR,
+    ] {
         if let Err(error) = ops.flush_anchor(anchor) {
             failures.push(format!("flush anchor {anchor}: {error:#}"));
         }
@@ -585,7 +700,14 @@ fn restore_network_using(
     if let Some(error) = injected_failure {
         failures.push(error);
     }
-    log_line(dir, "recovery.log", &format!("restore instance={} failures={:?}", state.instance_id, failures));
+    log_line(
+        dir,
+        "recovery.log",
+        &format!(
+            "restore instance={} failures={:?}",
+            state.instance_id, failures
+        ),
+    );
     failures
 }
 
@@ -617,11 +739,17 @@ fn terminate_child(child: &mut Child, dir: &Path) -> Result<()> {
         }
     }
     child.wait().context("wait for sing-box after SIGKILL")?;
-    log_line(dir, "supervisor.log", "child exceeded graceful-stop timeout; killed");
+    log_line(
+        dir,
+        "supervisor.log",
+        "child exceeded graceful-stop timeout; killed",
+    );
     Ok(())
 }
 
-fn exit_status_fields(status: &std::process::ExitStatus) -> (Option<i32>, Option<i32>, &'static str) {
+fn exit_status_fields(
+    status: &std::process::ExitStatus,
+) -> (Option<i32>, Option<i32>, &'static str) {
     if let Some(code) = status.code() {
         // sing-box handles SIGTERM and can exit 0; from the supervisor's point
         // of view any child exit while running is still unexpected.
@@ -639,8 +767,14 @@ fn signal_handler(_: libc::c_int) {
 
 fn install_signal_handlers() {
     unsafe {
-        libc::signal(libc::SIGTERM, signal_handler as *const () as libc::sighandler_t);
-        libc::signal(libc::SIGINT, signal_handler as *const () as libc::sighandler_t);
+        libc::signal(
+            libc::SIGTERM,
+            signal_handler as *const () as libc::sighandler_t,
+        );
+        libc::signal(
+            libc::SIGINT,
+            signal_handler as *const () as libc::sighandler_t,
+        );
     }
 }
 
@@ -740,9 +874,20 @@ pub fn start(
             match state.state.as_str() {
                 "running" => {
                     println!("gateway started");
-                    println!("  instance {}  supervisor {}  sing-box {}", state.instance_id, state.supervisor_pid, state.singbox_pid.unwrap_or(0));
-                    println!("  interface {}  LAN {}  TUN {}", state.iface, state.cidr, state.tun);
-                    println!("  QUIC/UDP 443: {}", if block_quic { "blocked" } else { "direct" });
+                    println!(
+                        "  instance {}  supervisor {}  sing-box {}",
+                        state.instance_id,
+                        state.supervisor_pid,
+                        state.singbox_pid.unwrap_or(0)
+                    );
+                    println!(
+                        "  interface {}  LAN {}  TUN {}",
+                        state.iface, state.cidr, state.tun
+                    );
+                    println!(
+                        "  QUIC/UDP 443: {}",
+                        if block_quic { "blocked" } else { "direct" }
+                    );
                     println!("  logs {}", dir.display());
                     return Ok(());
                 }
@@ -783,8 +928,12 @@ pub fn start(
 }
 
 fn write_policy(block_quic: bool) {
-    let Some(user) = std::env::var("SUDO_USER").ok() else { return; };
-    let path = PathBuf::from(format!("/Users/{user}/Library/Application Support/ProxyBot/quic-policy"));
+    let Some(user) = std::env::var("SUDO_USER").ok() else {
+        return;
+    };
+    let path = PathBuf::from(format!(
+        "/Users/{user}/Library/Application Support/ProxyBot/quic-policy"
+    ));
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
@@ -813,19 +962,37 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
     }
     let dir = instance_dir(&args.instance);
     fs::create_dir_all(&dir)?;
+    set_private_dir(&dir)?;
     let _instance_lock = acquire_supervisor_lock()?;
     install_signal_handlers();
     let detected = crate::gateway::detect(8089)?;
+    let devices = match args.devices.as_deref() {
+        Some(path) => Some(crate::singbox_config::load_devices(path)?),
+        None => None,
+    };
+    let handoff_file = crate::gateway_handoff::default_handoff_file_path();
+    let handoff_generation = now_ms().max(1) as u64;
+    let handoff_network = format!(
+        "{}/{}/{}",
+        detected.interface, detected.lan_ip, detected.lan_cidr
+    );
+    let handoff = crate::gateway_handoff::HandoffSigner::generate(
+        &args.instance,
+        handoff_generation,
+        handoff_network,
+        crate::gateway_handoff::DEFAULT_HANDOFF_TTL_MS,
+    )
+    .context("generate gateway handoff key")?;
     let config_path = dir.join("singbox.json");
-    let config = if let Some(path) = args.devices.as_deref() {
-        let devices = crate::singbox_config::load_devices(path)?;
+    let config_result = if let Some(devices) = devices.as_deref() {
         crate::singbox_config::build_config_devices(
             "127.0.0.1:8088",
             &args.tun,
             "127.0.0.1:8089",
             args.block_quic,
-            &devices,
-        )?
+            devices,
+            &handoff,
+        )
     } else {
         crate::singbox_config::build_config(
             "127.0.0.1:8088",
@@ -833,10 +1000,27 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
             "127.0.0.1:8089",
             args.block_quic,
             args.client_ip.as_deref(),
+            &handoff,
         )
     };
-    fs::write(&config_path, serde_json::to_vec_pretty(&config)?)?;
-    let previous_forwarding = output("sysctl", &["-n", "net.inet.ip.forwarding"]).unwrap_or_else(|_| "0".into());
+    let config = match config_result {
+        Ok(config) => config,
+        Err(error) => {
+            let _ = crate::gateway_handoff::remove_handoff_file_if_instance(
+                &handoff_file,
+                &args.instance,
+            );
+            return Err(error);
+        }
+    };
+    if let Err(error) = fs::write(&config_path, serde_json::to_vec_pretty(&config)?) {
+        let _ =
+            crate::gateway_handoff::remove_handoff_file_if_instance(&handoff_file, &args.instance);
+        return Err(error).with_context(|| format!("write {}", config_path.display()));
+    }
+    set_private_file(&config_path)?;
+    let previous_forwarding =
+        output("sysctl", &["-n", "net.inet.ip.forwarding"]).unwrap_or_else(|_| "0".into());
     let supervisor_pid = std::process::id();
     let supervisor_command = ps_field(supervisor_pid, "command=")?
         .context("read supervisor command for ownership verification")?;
@@ -866,9 +1050,22 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
         config: config_path.display().to_string(),
         log_dir: dir.display().to_string(),
         block_quic: args.block_quic,
+        handoff_generation: Some(handoff_generation),
+        handoff_file: handoff_file.display().to_string(),
     };
-    write_state(&state)?;
-    log_line(&dir, "supervisor.log", &format!("supervisor start instance={}", args.instance));
+    if let Err(error) = handoff.write_key_file(&handoff_file, handoff_owner_uid()) {
+        let _ = fs::remove_file(&handoff_file);
+        return Err(error).context("write gateway handoff key file");
+    }
+    if let Err(error) = write_state(&state) {
+        remove_handoff_file_for_state(&state);
+        return Err(error);
+    }
+    log_line(
+        &dir,
+        "supervisor.log",
+        &format!("supervisor start instance={}", args.instance),
+    );
 
     let check = Command::new(&args.singbox)
         .args(["check", "-c", config_path.to_str().unwrap_or_default()])
@@ -878,6 +1075,7 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
         state.exit_reason = Some("startup_failed".into());
         state.recovery_status = "success".into();
         write_state(&state)?;
+        remove_handoff_file_for_state(&state);
         log_line(&dir, "supervisor.log", "sing-box config check failed");
         bail!("sing-box config check failed");
     }
@@ -895,6 +1093,7 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
             state.exit_reason = Some("startup_failed".into());
             state.recovery_status = "success".into();
             write_state(&state)?;
+            remove_handoff_file_for_state(&state);
             log_line(&dir, "supervisor.log", &format!("spawn failed: {error}"));
             bail!("spawn sing-box: {error}");
         }
@@ -904,8 +1103,14 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
     let log_path = Arc::new(dir.join("sing-box.log"));
     let log_lock = Arc::new(Mutex::new(()));
     for stream in [
-        child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>),
-        child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>),
+        child
+            .stdout
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
+        child
+            .stderr
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
     ]
     .into_iter()
     .flatten()
@@ -937,10 +1142,17 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
             Err(error) => errors.push(format!("wait for sing-box: {error:#}")),
         }
         state.exit_reason = Some("healthcheck_failed".into());
-        log_line(&dir, "supervisor.log", &format!("TUN health check failed: {error}"));
+        log_line(
+            &dir,
+            "supervisor.log",
+            &format!("TUN health check failed: {error}"),
+        );
         return finish_supervisor_recovery(&mut state, &dir, errors);
     }
-    if let Err(error) = run("ifconfig", &[&state.tun, "inet", &state.local, &state.peer, "up"]) {
+    if let Err(error) = run(
+        "ifconfig",
+        &[&state.tun, "inet", &state.local, &state.peer, "up"],
+    ) {
         let mut errors = Vec::new();
         if let Err(error) = child.kill() {
             errors.push(format!("kill sing-box: {error:#}"));
@@ -962,7 +1174,11 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
         }
         errors.extend(restore_network(&state, &dir));
         state.exit_reason = Some("startup_failed".into());
-        log_line(&dir, "supervisor.log", &format!("pf install failed: {error}"));
+        log_line(
+            &dir,
+            "supervisor.log",
+            &format!("pf install failed: {error}"),
+        );
         return finish_supervisor_recovery(&mut state, &dir, errors);
     }
 
@@ -993,13 +1209,21 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
             state.exit_reason = Some(reason.into());
             state.state = "recovering".into();
             write_state(&state)?;
-            log_line(&dir, "supervisor.log", &format!("child exited code={code:?} signal={signal:?} reason={reason}"));
+            log_line(
+                &dir,
+                "supervisor.log",
+                &format!("child exited code={code:?} signal={signal:?} reason={reason}"),
+            );
             break;
         }
         if last_heartbeat.elapsed() >= Duration::from_secs(2) {
             state.last_heartbeat_at = now_ms();
             if let Err(error) = write_state(&state) {
-                log_line(&dir, "supervisor.log", &format!("heartbeat write failed: {error}"));
+                log_line(
+                    &dir,
+                    "supervisor.log",
+                    &format!("heartbeat write failed: {error}"),
+                );
             }
             last_heartbeat = std::time::Instant::now();
         }
@@ -1022,7 +1246,15 @@ fn finish_supervisor_recovery(state: &mut State, dir: &Path, errors: Vec<String>
         }
         .into();
         write_state(state).context("persist recovered gateway state")?;
-        log_line(dir, "supervisor.log", &format!("supervisor exit state={} recovery={}", state.state, state.recovery_status));
+        remove_handoff_file_for_state(state);
+        log_line(
+            dir,
+            "supervisor.log",
+            &format!(
+                "supervisor exit state={} recovery={}",
+                state.state, state.recovery_status
+            ),
+        );
         return Ok(());
     }
     state.recovery_status = "failed".into();
@@ -1032,7 +1264,15 @@ fn finish_supervisor_recovery(state: &mut State, dir: &Path, errors: Vec<String>
     for error in &errors {
         log_line(dir, "supervisor.log", &format!("recovery error: {error}"));
     }
-    log_line(dir, "supervisor.log", &format!("supervisor exit state={} recovery={}", state.state, state.recovery_status));
+    remove_handoff_file_for_state(state);
+    log_line(
+        dir,
+        "supervisor.log",
+        &format!(
+            "supervisor exit state={} recovery={}",
+            state.state, state.recovery_status
+        ),
+    );
     if let Err(error) = write_result {
         bail!(
             "gateway recovery failed: {}; also failed to persist state: {error:#}",
@@ -1139,7 +1379,9 @@ fn wait_for_supervisor_exit(
                 }
                 system.sleep(poll);
             }
-            Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => return SupervisorWait::Exited,
+            Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => {
+                return SupervisorWait::Exited
+            }
             Err(error) => {
                 return SupervisorWait::Error(format!(
                     "verify supervisor pid {} identity: {error:#}",
@@ -1281,7 +1523,10 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
     let mut terminal: Option<State> = None;
     loop {
         if let Some(current) = system.read_state() {
-            if matches!(current.state.as_str(), "exited" | "stopped" | "recovery_failed") {
+            if matches!(
+                current.state.as_str(),
+                "exited" | "stopped" | "recovery_failed"
+            ) {
                 terminal = Some(current);
                 break;
             }
@@ -1349,7 +1594,9 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
             ensure_supervisor_exited(system, &current, timings, &mut wait_errors);
             current.recovery_errors.extend(wait_errors);
             if current.recovery_errors.is_empty() {
-                current.recovery_errors.push("supervisor reported recovery_failed".into());
+                current
+                    .recovery_errors
+                    .push("supervisor reported recovery_failed".into());
             }
             let prior_errors = current.recovery_errors.clone();
             return cleanup_stop_state(system, &mut current, prior_errors);
@@ -1444,6 +1691,7 @@ fn apply_stop_outcome(
         system
             .write_state(state)
             .context("persist stopped gateway state")?;
+        remove_handoff_file_for_state(state);
         println!("gateway stopped (recovery: success)");
         return Ok(());
     }
@@ -1456,6 +1704,7 @@ fn apply_stop_outcome(
     if let Err(error) = write_result {
         errors.push(format!("persist recovery_failed state: {error:#}"));
     }
+    remove_handoff_file_for_state(state);
     eprintln!("gateway stop: recovery incomplete; state=recovery_failed. Fix the cause, then retry: sudo proxybot gateway stop");
     Err(anyhow!("gateway stop failed: {}", errors.join("; ")))
 }
@@ -1476,7 +1725,12 @@ fn tun_inet(tun: &str) -> Option<String> {
     let text = output("ifconfig", &[tun]).ok()?;
     text.lines()
         .find_map(|line| line.trim().strip_prefix("inet ").map(str::to_string))
-        .map(|line| line.split_whitespace().next().unwrap_or_default().to_string())
+        .map(|line| {
+            line.split_whitespace()
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        })
 }
 
 fn snapshot_from_state(state: &State) -> GatewaySnapshot {
@@ -1545,7 +1799,11 @@ pub(crate) fn transport_status() -> Result<GatewayStatus> {
     let health = live_health(&state);
     let mut snapshot = snapshot_from_state(&state);
     snapshot.health = health;
-    Ok(GatewayStatus { transport: TransportId::SingBox, health, snapshot: Some(snapshot) })
+    Ok(GatewayStatus {
+        transport: TransportId::SingBox,
+        health,
+        snapshot: Some(snapshot),
+    })
 }
 
 pub fn status() -> Result<()> {
@@ -1588,8 +1846,14 @@ pub fn status() -> Result<()> {
         state.state.as_str()
     };
     println!("gateway: {display}");
-    println!("  instance {}  supervisor {}  sing-box {:?}", state.instance_id, state.supervisor_pid, state.singbox_pid);
-    println!("  heartbeat {}s ago  recovery {}", heartbeat_age, state.recovery_status);
+    println!(
+        "  instance {}  supervisor {}  sing-box {:?}",
+        state.instance_id, state.supervisor_pid, state.singbox_pid
+    );
+    println!(
+        "  heartbeat {}s ago  recovery {}",
+        heartbeat_age, state.recovery_status
+    );
     for error in &state.recovery_errors {
         println!("  recovery error: {error}");
     }
@@ -1841,6 +2105,8 @@ mod tests {
             config: "/tmp/proxybot-test/singbox.json".into(),
             log_dir: "/tmp/proxybot-test".into(),
             block_quic: false,
+            handoff_generation: None,
+            handoff_file: String::new(),
         }
     }
 
@@ -1853,12 +2119,19 @@ mod tests {
         assert_eq!(snapshot.health, GatewayHealth::Running);
         assert!(snapshot.policy.block_quic);
         assert_eq!(snapshot.lifecycle.unwrap().instance_id, "test-instance");
-        assert!(snapshot.peers.is_empty(), "peer enrichment belongs to the adapter");
+        assert!(
+            snapshot.peers.is_empty(),
+            "peer enrichment belongs to the adapter"
+        );
 
         let mut legacy = serde_json::to_value(&state).unwrap();
         legacy.as_object_mut().unwrap().remove("block_quic");
+        legacy.as_object_mut().unwrap().remove("handoff_generation");
+        legacy.as_object_mut().unwrap().remove("handoff_file");
         let parsed: State = serde_json::from_value(legacy).unwrap();
         assert!(!parsed.block_quic);
+        assert_eq!(parsed.handoff_generation, None);
+        assert!(parsed.handoff_file.is_empty());
         assert!(!snapshot_from_state(&parsed).policy.block_quic);
     }
 
@@ -1921,7 +2194,10 @@ mod tests {
 
         stop_with_system(&mut fake, test_timings()).unwrap();
         assert_eq!(fake.restore_calls, 2, "stopped state is idempotent");
-        assert_eq!(fake.terminate_calls, 1, "no signal to an already exited child");
+        assert_eq!(
+            fake.terminate_calls, 1,
+            "no signal to an already exited child"
+        );
     }
 
     #[test]
@@ -1994,7 +2270,10 @@ mod tests {
             fake.restore_calls, 1,
             "the same stop must retry remaining network recovery"
         );
-        assert!(state.recovery_errors.iter().any(|error| error.contains("supervisor:")));
+        assert!(state
+            .recovery_errors
+            .iter()
+            .any(|error| error.contains("supervisor:")));
 
         stop_with_system(&mut fake, test_timings()).unwrap();
         let state = fake.state.as_ref().unwrap();
@@ -2014,12 +2293,21 @@ mod tests {
         let error = stop_with_system(&mut fake, test_timings()).unwrap_err();
         assert!(format!("{error:#}").contains("supervisor: restore forwarding failed"));
         assert_eq!(fake.signals, vec![false]);
-        assert_eq!(fake.terminate_calls, 1, "live child was cleaned in this stop");
+        assert_eq!(
+            fake.terminate_calls, 1,
+            "live child was cleaned in this stop"
+        );
         assert!(!fake.child_alive);
-        assert_eq!(fake.restore_calls, 1, "network recovery retried in this stop");
+        assert_eq!(
+            fake.restore_calls, 1,
+            "network recovery retried in this stop"
+        );
         let state = fake.state.as_ref().unwrap();
         assert_eq!(state.state, "recovery_failed");
-        assert!(state.recovery_errors.iter().any(|error| error.contains("supervisor:")));
+        assert!(state
+            .recovery_errors
+            .iter()
+            .any(|error| error.contains("supervisor:")));
 
         stop_with_system(&mut fake, test_timings()).unwrap();
         let state = fake.state.as_ref().unwrap();
@@ -2038,7 +2326,10 @@ mod tests {
         );
         stop_with_system(&mut fake, test_timings()).unwrap();
         assert_eq!(fake.signals, vec![false]);
-        assert_eq!(fake.terminate_calls, 1, "state file success is not trusted alone");
+        assert_eq!(
+            fake.terminate_calls, 1,
+            "state file success is not trusted alone"
+        );
         assert!(!fake.child_alive);
         assert_eq!(fake.restore_calls, 1);
         let state = fake.state.as_ref().unwrap();
@@ -2170,9 +2461,15 @@ mod tests {
         );
         assert_eq!(ops.written, vec!["0"]);
         assert_eq!(errors.len(), 3);
-        assert!(errors.iter().any(|error| error.contains("proxybot-rdr flush failed")));
-        assert!(errors.iter().any(|error| error.contains("forwarding write failed")));
-        assert!(errors.iter().any(|error| error.contains("injected recovery failure")));
+        assert!(errors
+            .iter()
+            .any(|error| error.contains("proxybot-rdr flush failed")));
+        assert!(errors
+            .iter()
+            .any(|error| error.contains("forwarding write failed")));
+        assert!(errors
+            .iter()
+            .any(|error| error.contains("injected recovery failure")));
 
         let mut already_restored = FakeRecoveryOps {
             flush_failures: Vec::new(),
@@ -2211,7 +2508,10 @@ mod tests {
         assert!(message.contains("ps failed"));
         let state = fake.state.as_ref().unwrap();
         assert_eq!(state.state, "recovery_failed");
-        assert!(state.recovery_errors.iter().any(|error| error.contains("ps failed")));
+        assert!(state
+            .recovery_errors
+            .iter()
+            .any(|error| error.contains("ps failed")));
         assert!(fake.signals.is_empty());
         assert_eq!(fake.terminate_calls, 0);
         assert_eq!(fake.restore_calls, 0);
@@ -2232,7 +2532,10 @@ mod tests {
         assert!(format!("{error:#}").contains("verify sing-box pid"));
         let state = fake.state.as_ref().unwrap();
         assert_eq!(state.state, "recovery_failed");
-        assert!(state.recovery_errors.iter().any(|error| error.contains("ps failed")));
+        assert!(state
+            .recovery_errors
+            .iter()
+            .any(|error| error.contains("ps failed")));
         assert!(fake.signals.is_empty());
     }
 
@@ -2299,10 +2602,22 @@ mod tests {
                 )
             })
             .collect();
-        assert_eq!(envs.get("LC_ALL").and_then(|value| value.as_deref()), Some("C"));
-        assert_eq!(envs.get("LANG").and_then(|value| value.as_deref()), Some("C"));
-        assert_eq!(envs.get("LC_TIME").and_then(|value| value.as_deref()), Some("C"));
-        assert_eq!(envs.get("TZ").and_then(|value| value.as_deref()), Some("UTC"));
+        assert_eq!(
+            envs.get("LC_ALL").and_then(|value| value.as_deref()),
+            Some("C")
+        );
+        assert_eq!(
+            envs.get("LANG").and_then(|value| value.as_deref()),
+            Some("C")
+        );
+        assert_eq!(
+            envs.get("LC_TIME").and_then(|value| value.as_deref()),
+            Some("C")
+        );
+        assert_eq!(
+            envs.get("TZ").and_then(|value| value.as_deref()),
+            Some("UTC")
+        );
 
         let ps = ps_command(1, "lstart=");
         let ps_envs: std::collections::HashMap<String, Option<String>> = ps
@@ -2314,8 +2629,14 @@ mod tests {
                 )
             })
             .collect();
-        assert_eq!(ps_envs.get("LC_ALL").and_then(|value| value.as_deref()), Some("C"));
-        assert_eq!(ps_envs.get("TZ").and_then(|value| value.as_deref()), Some("UTC"));
+        assert_eq!(
+            ps_envs.get("LC_ALL").and_then(|value| value.as_deref()),
+            Some("C")
+        );
+        assert_eq!(
+            ps_envs.get("TZ").and_then(|value| value.as_deref()),
+            Some("UTC")
+        );
     }
 
     #[test]
@@ -2354,11 +2675,23 @@ mod tests {
     #[test]
     fn legacy_supervisor_state_falls_back_to_instance_or_service_command() {
         assert_eq!(
-            classify_supervisor_ownership("", "", "abc", "proxybot gateway supervise --instance abc", None),
+            classify_supervisor_ownership(
+                "",
+                "",
+                "abc",
+                "proxybot gateway supervise --instance abc",
+                None
+            ),
             ProcessOwnership::Owned
         );
         assert_eq!(
-            classify_supervisor_ownership("", "", "abc", "proxybot gateway service --singbox x", None),
+            classify_supervisor_ownership(
+                "",
+                "",
+                "abc",
+                "proxybot gateway service --singbox x",
+                None
+            ),
             ProcessOwnership::Owned
         );
         assert_eq!(
@@ -2373,7 +2706,10 @@ mod tests {
             "/tmp/instance/singbox.json",
             "sing-box run -c /tmp/instance/singbox.json"
         ));
-        assert!(!child_command_matches("/tmp/instance/singbox.json", "sleep 30"));
+        assert!(!child_command_matches(
+            "/tmp/instance/singbox.json",
+            "sleep 30"
+        ));
         assert!(!child_command_matches("", "sing-box run -c /tmp/x"));
     }
 
@@ -2432,7 +2768,10 @@ mod tests {
                 bail!("kill denied")
             },
         );
-        assert!(result.is_ok(), "signal failure after identity loss is not an owned-process failure");
+        assert!(
+            result.is_ok(),
+            "signal failure after identity loss is not an owned-process failure"
+        );
         assert_eq!(signals, 2);
     }
 

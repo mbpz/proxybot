@@ -5,6 +5,7 @@
 
 mod ca;
 mod capture;
+mod gateway_handoff;
 #[cfg(target_os = "macos")]
 mod gateway;
 #[cfg(target_os = "macos")]
@@ -499,11 +500,15 @@ async fn run_start(args: StartArgs) -> Result<()> {
 
     let store = Arc::new(store::Store::open(&data_dir.join("history.sqlite"))?);
     let (events, _) = broadcast::channel::<String>(512);
+    let handoff_runtime = gateway_handoff::HandoffRuntime::with_key_file(
+        gateway_handoff::default_handoff_file_path(),
+    );
     let capture_state = Arc::new(capture::CaptureState {
         store: store.clone(),
         events: events.clone(),
         rules: rules.clone(),
         passthrough: passthrough.clone(),
+        handoff: handoff_runtime.clone(),
     });
     let http_state = capture_state.clone();
     let ws_state = capture_state.clone();
@@ -559,7 +564,9 @@ async fn run_start(args: StartArgs) -> Result<()> {
     let transparent_addr = transparent_bind;
     let explicit_addr: SocketAddr = ([127, 0, 0, 1], args.proxy_port).into();
     tokio::spawn(async move {
-        if let Err(error) = transparent::serve(transparent_addr, explicit_addr).await {
+        if let Err(error) =
+            transparent::serve(transparent_addr, explicit_addr, Some(handoff_runtime)).await
+        {
             tracing::error!(%error, "transparent adapter stopped");
         }
     });

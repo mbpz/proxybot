@@ -1,8 +1,10 @@
 //! Capture handler: turns hudsucker HTTP exchanges and WebSocket frames into
 //! persisted records and live web events.
 
+use crate::gateway_handoff::{HandoffRuntime, VerifiedHandoff, HANDOFF_HEADER};
 use crate::rules::Rules;
 use crate::store::{Captured, RequestSummary, Store, WsFrameInput, MAX_BODY_BYTES};
+use http_body_util::{BodyExt, Full};
 use hudsucker::hyper::body::{Body as HttpBody, Bytes, Frame, SizeHint};
 use hudsucker::hyper::header::{
     ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HOST, TRANSFER_ENCODING,
@@ -13,7 +15,6 @@ use hudsucker::tokio_tungstenite::tungstenite::Message;
 use hudsucker::{
     Body, HttpContext, HttpHandler, RequestOrResponse, WebSocketContext, WebSocketHandler,
 };
-use http_body_util::{BodyExt, Full};
 use std::io::Read;
 use std::net::IpAddr;
 use std::pin::Pin;
@@ -36,6 +37,8 @@ pub struct CaptureState {
     pub rules: Arc<RwLock<Rules>>,
     /// Host suffixes that are forwarded without TLS interception (pinned apps).
     pub passthrough: Arc<RwLock<Vec<String>>>,
+    /// Authenticated gateway handoff verifier / in-memory R2 registry.
+    pub handoff: HandoffRuntime,
 }
 
 /// Metadata learned on a CONNECT request for the connection it owns.
@@ -52,9 +55,10 @@ struct ConnectionMetadata {
     /// paths can only put an IP in CONNECT; the SNI is needed to make Hudsucker
     /// forward upstream with the domain (upstream certificate verification).
     sni: Option<String>,
-    /// Source marker supplied by the gateway adapter on CONNECT.
+    /// Provenance from an authenticated gateway handoff (never raw headers).
     source_type: Option<String>,
-    /// Trusted identity supplied by the loopback gateway adapter on CONNECT.
+    /// Typed identity supplied by a verified handoff on CONNECT or trusted
+    /// in-memory R2 delivery.
     identity: Option<ClientIdentity>,
 }
 
@@ -107,6 +111,40 @@ impl CaptureHandler {
             connection: ConnectionMetadata::default(),
         }
     }
+
+    /// Direct trusted transport handoff (R2 WireGuard interface): preload a
+    /// typed, already-verified peer context for this connection without HTTP
+    /// headers. The current sing-box transport uses the authenticated handoff
+    /// header instead; R2 can call this per connection or deliver through
+    /// `CaptureState::handoff.register_in_memory`.
+    #[allow(dead_code)]
+    pub fn with_verified_handoff(state: Arc<CaptureState>, verified: VerifiedHandoff) -> Self {
+        let connection = ConnectionMetadata {
+            source_type: Some(verified.source_type().into()),
+            identity: identity_from_verified(&verified, "in-memory-handoff"),
+            ..ConnectionMetadata::default()
+        };
+        Self {
+            state,
+            pending: None,
+            connection,
+        }
+    }
+}
+
+fn identity_from_verified(
+    verified: &VerifiedHandoff,
+    connection_id: &str,
+) -> Option<ClientIdentity> {
+    // Unknown has neither address; TUN carries a source IP and WireGuard
+    // carries a tunnel address, so the typed context maps without ambiguity.
+    let client_ip = verified.client_ip().or_else(|| verified.tunnel_addr())?;
+    Some(ClientIdentity {
+        client_ip: client_ip.to_string(),
+        connection_id: connection_id.to_string(),
+        identity_source: verified.identity_source().as_str().into(),
+        confidence: verified.confidence().as_str().into(),
+    })
 }
 
 impl HttpHandler for CaptureHandler {
@@ -152,62 +190,49 @@ impl HttpHandler for CaptureHandler {
     ) -> impl std::future::Future<Output = RequestOrResponse> + Send {
         let state = self.state.clone();
         let client_ip = ctx.client_addr.ip().to_string();
-        let source_marker = req
+        let handoff_token = req
             .headers()
-            .get("x-proxybot-source")
+            .get(HANDOFF_HEADER)
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
-        let client_ip_marker = req
-            .headers()
-            .get("x-proxybot-client-ip")
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_string);
-        let connection_id_marker = req
-            .headers()
-            .get("x-proxybot-connection-id")
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_string);
-        let confidence_marker = req
-            .headers()
-            .get("x-proxybot-confidence")
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_string);
-        // Never let external clients inject identity metadata; metadata is
-        // accepted only from the loopback gateway adapter.
+        // Never let external clients inject identity metadata or legacy
+        // X-ProxyBot-* markers. Only the authenticated handoff header (or a
+        // typed in-memory R2 handoff) may establish gateway provenance.
         let header_names: Vec<_> = req
             .headers()
             .keys()
-            .filter(|name| name.as_str().to_ascii_lowercase().starts_with("x-proxybot-"))
+            .filter(|name| {
+                name.as_str()
+                    .to_ascii_lowercase()
+                    .starts_with("x-proxybot-")
+            })
             .cloned()
             .collect();
         for name in header_names {
             req.headers_mut().remove(name);
         }
         let is_connect = req.method() == hudsucker::hyper::Method::CONNECT;
-        if let Some(marker) = source_marker.clone() {
-            self.connection.source_type = Some(marker);
-        }
-        if is_connect {
-            let trusted = ctx.client_addr.ip().is_loopback()
-                && source_marker.as_deref() == Some("gateway");
-            if trusted {
-                if let Some(client_ip) = client_ip_marker
-                    .as_deref()
-                    .and_then(|value| value.parse::<IpAddr>().ok())
-                {
-                    let metadata_confirmed = confidence_marker.as_deref() == Some("confirmed");
-                    self.connection.identity = Some(ClientIdentity {
-                        client_ip: client_ip.to_string(),
-                        connection_id: connection_id_marker
-                            .clone()
-                            .unwrap_or_else(|| ctx.client_addr.to_string()),
-                        identity_source: "tun_source_ip".into(),
-                        confidence: if metadata_confirmed {
-                            "confirmed".into()
-                        } else {
-                            "inferred".into()
-                        },
-                    });
+        if ctx.client_addr.ip().is_loopback() {
+            let verified = handoff_token
+                .as_deref()
+                .and_then(|token| state.handoff.verify_token(token, now_ms()).ok())
+                .or_else(|| {
+                    state
+                        .handoff
+                        .take_in_memory(&ctx.client_addr.to_string(), now_ms())
+                });
+            if let Some(verified) = verified {
+                // Verified gateway provenance only. Identity metadata is
+                // applied on CONNECT (TUN/sing-box and WireGuard tunnel
+                // paths); non-CONNECT gateway traffic (HTTP/80) remains
+                // identity-unknown.
+                self.connection.source_type = Some(verified.source_type().into());
+                if is_connect {
+                    if let Some(identity) =
+                        identity_from_verified(&verified, &ctx.client_addr.to_string())
+                    {
+                        self.connection.identity = Some(identity);
+                    }
                 }
             }
         }
@@ -248,22 +273,19 @@ impl HttpHandler for CaptureHandler {
             // against that name.
             if let Some(sni) = sni {
                 let current_host = req.uri().host().unwrap_or_default();
-                let needs_rewrite = current_host.is_empty()
-                    || current_host.parse::<IpAddr>().is_ok();
+                let needs_rewrite =
+                    current_host.is_empty() || current_host.parse::<IpAddr>().is_ok();
                 if needs_rewrite {
                     let port = req.uri().port_u16().unwrap_or(443);
                     let mut parts = req.uri().clone().into_parts();
                     parts.scheme = Some("https".parse().expect("scheme"));
-                    parts.authority = Some(
-                        format!("{sni}:{port}")
-                            .parse()
-                            .expect("authority from SNI"),
-                    );
+                    parts.authority =
+                        Some(format!("{sni}:{port}").parse().expect("authority from SNI"));
                     if let Ok(uri) = Uri::from_parts(parts) {
                         *req.uri_mut() = uri;
-                        if let Ok(value) =
-                            hudsucker::hyper::header::HeaderValue::from_str(&format!("{sni}:{port}"))
-                        {
+                        if let Ok(value) = hudsucker::hyper::header::HeaderValue::from_str(
+                            &format!("{sni}:{port}"),
+                        ) {
                             req.headers_mut().insert(HOST, value);
                         }
                     }
@@ -715,9 +737,16 @@ fn upstream_authority(uri: &Uri, host_header: &str) -> Option<Authority> {
     if host.host().parse::<IpAddr>().is_ok() {
         return None;
     }
-    let port = host.port_u16().or_else(|| uri.port_u16()).unwrap_or_else(|| {
-        if uri.scheme_str() == Some("https") { 443 } else { 80 }
-    });
+    let port = host
+        .port_u16()
+        .or_else(|| uri.port_u16())
+        .unwrap_or_else(|| {
+            if uri.scheme_str() == Some("https") {
+                443
+            } else {
+                80
+            }
+        });
     format!("{}:{port}", host.host()).parse().ok()
 }
 
@@ -844,6 +873,9 @@ mod authority_tests {
 mod metadata_tests {
     use super::*;
     use crate::ca;
+    use crate::gateway_handoff::{
+        HandoffPeer, HandoffRuntime, HandoffSigner, HANDOFF_HEADER_CANONICAL,
+    };
     use crate::rules::Rules;
     use crate::store::ListFilter;
     use hudsucker::certificate_authority::RcgenAuthority;
@@ -867,13 +899,20 @@ mod metadata_tests {
     struct TestProxy {
         addr: std::net::SocketAddr,
         store: Arc<Store>,
+        state: Arc<CaptureState>,
         path: PathBuf,
+        handoff_path: PathBuf,
+        signer: HandoffSigner,
         task: tokio::task::JoinHandle<()>,
     }
 
     impl TestProxy {
         async fn start(name: &str) -> Self {
             let path = temp_store_path(name);
+            let handoff_path = path.with_extension("handoff.json");
+            let signer =
+                HandoffSigner::generate("capture-test-instance", 1, "test-net", 60_000).unwrap();
+            signer.write_key_file(&handoff_path, None).unwrap();
             let store = Arc::new(Store::open(&path).unwrap());
             let (events, _) = broadcast::channel::<String>(64);
             let state = Arc::new(CaptureState {
@@ -881,6 +920,7 @@ mod metadata_tests {
                 events,
                 rules: Arc::new(RwLock::new(Rules::default())),
                 passthrough: Arc::new(RwLock::new(Vec::new())),
+                handoff: HandoffRuntime::with_key_file(&handoff_path),
             });
             let ca_dir = path.with_extension("ca");
             let material = ca::load_or_create(&ca_dir).unwrap();
@@ -897,7 +937,7 @@ mod metadata_tests {
                 .with_ca(authority)
                 .with_rustls_connector(hudsucker::rustls::crypto::aws_lc_rs::default_provider())
                 .with_http_handler(CaptureHandler::new(state.clone()))
-                .with_websocket_handler(CaptureHandler::new(state))
+                .with_websocket_handler(CaptureHandler::new(state.clone()))
                 .build()
                 .unwrap();
             let task = tokio::spawn(async move {
@@ -906,9 +946,24 @@ mod metadata_tests {
             Self {
                 addr,
                 store,
+                state,
                 path,
+                handoff_path,
+                signer,
                 task,
             }
+        }
+
+        fn sign_peer(&self, peer: HandoffPeer) -> String {
+            self.signer.sign(peer).unwrap()
+        }
+
+        fn issue_verified(&self, peer: HandoffPeer) -> crate::gateway_handoff::VerifiedHandoff {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as i64;
+            self.signer.issue_verified(peer, now).unwrap()
         }
 
         async fn wait_rows(&self, expected: usize) -> Vec<crate::store::RequestSummary> {
@@ -929,6 +984,7 @@ mod metadata_tests {
     impl Drop for TestProxy {
         fn drop(&mut self) {
             self.task.abort();
+            let _ = std::fs::remove_file(&self.handoff_path);
             let _ = std::fs::remove_dir_all(self.path.with_extension("ca"));
             for suffix in ["", "-wal", "-shm"] {
                 let _ = std::fs::remove_file(format!("{}{suffix}", self.path.display()));
@@ -992,25 +1048,21 @@ mod metadata_tests {
         String::from_utf8_lossy(&bytes).into_owned()
     }
 
-    async fn gateway_connect_request(
+    async fn raw_connect_request(
         proxy: std::net::SocketAddr,
         upstream: std::net::SocketAddr,
-        identity: Option<&str>,
+        extra_headers: &str,
         path: &str,
     ) -> TcpStream {
         let mut stream = TcpStream::connect(proxy).await.unwrap();
-        let mut request = format!(
-            "CONNECT {upstream} HTTP/1.1\r\nHost: {upstream}\r\nX-ProxyBot-Source: gateway\r\n"
-        );
-        if let Some(identity) = identity {
-            request.push_str(&format!(
-                "X-ProxyBot-Client-IP: {identity}\r\nX-ProxyBot-Connection-Id: conn-{identity}\r\nX-ProxyBot-Confidence: inferred\r\n"
-            ));
-        }
-        request.push_str("\r\n");
+        let request =
+            format!("CONNECT {upstream} HTTP/1.1\r\nHost: {upstream}\r\n{extra_headers}\r\n");
         stream.write_all(request.as_bytes()).await.unwrap();
         let head = read_headers(&mut stream).await;
-        assert!(head.starts_with("HTTP/1.1 200"), "proxy refused CONNECT: {head}");
+        assert!(
+            head.starts_with("HTTP/1.1 200"),
+            "proxy refused CONNECT: {head}"
+        );
         stream
             .write_all(
                 format!("GET {path} HTTP/1.1\r\nHost: {upstream}\r\nConnection: close\r\n\r\n")
@@ -1019,8 +1071,23 @@ mod metadata_tests {
             .await
             .unwrap();
         let response = read_response(&mut stream).await;
-        assert!(response.contains("200 OK"), "unexpected tunneled response: {response}");
+        assert!(
+            response.contains("200 OK"),
+            "unexpected tunneled response: {response}"
+        );
         stream
+    }
+
+    async fn gateway_connect_request(
+        proxy: std::net::SocketAddr,
+        upstream: std::net::SocketAddr,
+        handoff_token: Option<&str>,
+        path: &str,
+    ) -> TcpStream {
+        let extra = handoff_token
+            .map(|token| format!("{HANDOFF_HEADER_CANONICAL}: {token}\r\n"))
+            .unwrap_or_default();
+        raw_connect_request(proxy, upstream, &extra, path).await
     }
 
     #[tokio::test]
@@ -1028,19 +1095,29 @@ mod metadata_tests {
         let upstream = spawn_upstream().await;
         let proxy = TestProxy::start("scope").await;
 
-        let _first = gateway_connect_request(proxy.addr, upstream, Some("192.168.3.190"), "/first").await;
+        let tun_token = proxy.sign_peer(HandoffPeer::tun_source_ip(
+            "192.168.3.190".parse().unwrap(),
+            None,
+        ));
+        let _first =
+            gateway_connect_request(proxy.addr, upstream, Some(&tun_token), "/first").await;
         proxy.wait_rows(1).await;
 
-        // A high-frequency series of HTTP/80 requests through the gateway adapter
-        // must never inherit the previous connection's identity.
+        // A high-frequency series of HTTP/80 requests through the transparent
+        // adapter carry only an authenticated gateway-source (unknown) handoff
+        // and must never inherit the previous connection's identity.
+        let source_token = proxy.sign_peer(HandoffPeer::Unknown);
         for index in 0..25 {
             let mut stream = TcpStream::connect(proxy.addr).await.unwrap();
             let request = format!(
-                "GET http://{upstream}/plain-{index} HTTP/1.1\r\nHost: {upstream}\r\nX-ProxyBot-Source: gateway\r\nX-ProxyBot-Client-IP: 192.168.3.190\r\nConnection: close\r\n\r\n"
+                "GET http://{upstream}/plain-{index} HTTP/1.1\r\nHost: {upstream}\r\n{HANDOFF_HEADER_CANONICAL}: {source_token}\r\nConnection: close\r\n\r\n"
             );
             stream.write_all(request.as_bytes()).await.unwrap();
             let response = read_response(&mut stream).await;
-            assert!(response.contains("200 OK"), "unexpected HTTP response: {response}");
+            assert!(
+                response.contains("200 OK"),
+                "unexpected HTTP response: {response}"
+            );
         }
         let rows = proxy.wait_rows(26).await;
         let first = rows.iter().find(|row| row.path == "/first").unwrap();
@@ -1048,7 +1125,10 @@ mod metadata_tests {
         assert_eq!(first.source_type, "gateway");
         assert_eq!(first.identity_source, "tun_source_ip");
         assert_eq!(first.confidence, "inferred");
-        assert_eq!(first.connection_id.as_deref(), Some("conn-192.168.3.190"));
+        assert!(first
+            .connection_id
+            .as_deref()
+            .is_some_and(|value| value.starts_with("127.0.0.1:")));
         assert_eq!(first.peer_ip.as_deref(), Some("127.0.0.1"));
         assert_eq!(first.device_id, None);
 
@@ -1064,13 +1144,19 @@ mod metadata_tests {
     async fn concurrent_connections_keep_their_own_identity() {
         let upstream = spawn_upstream().await;
         let proxy = TestProxy::start("concurrent").await;
-        let mut tasks = Vec::new();
+        let mut tokens = Vec::new();
         for index in 0..8 {
+            let identity = format!("192.168.3.{}", 180 + index);
+            let token =
+                proxy.sign_peer(HandoffPeer::tun_source_ip(identity.parse().unwrap(), None));
+            tokens.push((identity, token));
+        }
+        let mut tasks = Vec::new();
+        for (index, (identity, token)) in tokens.into_iter().enumerate() {
             let addr = proxy.addr;
             tasks.push(tokio::spawn(async move {
-                let identity = format!("192.168.3.{}", 180 + index);
                 let path = format!("/client-{index}");
-                let stream = gateway_connect_request(addr, upstream, Some(&identity), &path).await;
+                let stream = gateway_connect_request(addr, upstream, Some(&token), &path).await;
                 drop(stream);
                 (path, identity)
             }));
@@ -1104,9 +1190,13 @@ mod metadata_tests {
         let socket = tokio::net::TcpSocket::new_v4().unwrap();
         socket.set_reuseaddr(true).unwrap();
         socket.bind(local).unwrap();
+        let token = proxy.sign_peer(HandoffPeer::tun_source_ip(
+            "192.168.3.190".parse().unwrap(),
+            None,
+        ));
         let mut first = socket.connect(proxy.addr).await.unwrap();
         let connect = format!(
-            "CONNECT {upstream} HTTP/1.1\r\nHost: {upstream}\r\nX-ProxyBot-Source: gateway\r\nX-ProxyBot-Client-IP: 192.168.3.190\r\nX-ProxyBot-Connection-Id: reused-a\r\n\r\n"
+            "CONNECT {upstream} HTTP/1.1\r\nHost: {upstream}\r\n{HANDOFF_HEADER_CANONICAL}: {token}\r\n\r\n"
         );
         first.write_all(connect.as_bytes()).await.unwrap();
         assert!(read_headers(&mut first).await.starts_with("HTTP/1.1 200"));
@@ -1142,6 +1232,148 @@ mod metadata_tests {
         assert_eq!(second_row.client_ip.as_deref(), Some("127.0.0.1"));
         assert_eq!(second_row.identity_source, "unknown");
         assert_eq!(second_row.confidence, "unknown");
-        assert_ne!(second_row.connection_id.as_deref(), Some("reused-a"));
+        assert_eq!(second_row.connection_id.as_deref(), Some("127.0.0.1"));
+    }
+
+    #[tokio::test]
+    async fn forged_legacy_and_tampered_handoffs_never_elevate_identity() {
+        let upstream = spawn_upstream().await;
+        let proxy = TestProxy::start("forge").await;
+        let valid_token = proxy.sign_peer(HandoffPeer::tun_source_ip(
+            "192.168.3.190".parse().unwrap(),
+            None,
+        ));
+        let legacy = "X-ProxyBot-Source: gateway\r\nX-ProxyBot-Client-IP: 192.168.3.190\r\nX-ProxyBot-Identity-Source: tun_source_ip\r\nX-ProxyBot-Confidence: confirmed\r\n";
+        let _legacy = raw_connect_request(proxy.addr, upstream, legacy, "/legacy").await;
+        let _bad_token = raw_connect_request(
+            proxy.addr,
+            upstream,
+            &format!("{legacy}{HANDOFF_HEADER_CANONICAL}: v1.bad.bad\r\n"),
+            "/bad-token",
+        )
+        .await;
+        let mut tampered = valid_token.clone().into_bytes();
+        let last = tampered.last_mut().unwrap();
+        *last = if *last == b'A' { b'B' } else { b'A' };
+        let tampered = String::from_utf8(tampered).unwrap();
+        let _tampered = raw_connect_request(
+            proxy.addr,
+            upstream,
+            &format!("{legacy}{HANDOFF_HEADER_CANONICAL}: {tampered}\r\n"),
+            "/tampered",
+        )
+        .await;
+        let other_signer =
+            HandoffSigner::generate("other-instance", 1, "other-net", 60_000).unwrap();
+        let wrong_key = other_signer
+            .sign(HandoffPeer::tun_source_ip(
+                "192.168.3.190".parse().unwrap(),
+                None,
+            ))
+            .unwrap();
+        let _wrong_key = raw_connect_request(
+            proxy.addr,
+            upstream,
+            &format!("{legacy}{HANDOFF_HEADER_CANONICAL}: {wrong_key}\r\n"),
+            "/wrong-key",
+        )
+        .await;
+        // Ordinary loopback plain-HTTP request with spoofed legacy metadata.
+        let mut plain = TcpStream::connect(proxy.addr).await.unwrap();
+        let plain_request = format!(
+            "GET http://{upstream}/plain-forged HTTP/1.1\r\nHost: {upstream}\r\n{legacy}Connection: close\r\n\r\n"
+        );
+        plain.write_all(plain_request.as_bytes()).await.unwrap();
+        assert!(read_response(&mut plain).await.contains("200 OK"));
+        let rows = proxy.wait_rows(5).await;
+        for path in [
+            "/legacy",
+            "/bad-token",
+            "/tampered",
+            "/wrong-key",
+            "/plain-forged",
+        ] {
+            let row = rows.iter().find(|row| row.path == path).unwrap();
+            assert_eq!(row.source_type, "local_proxy", "path={path}");
+            assert_eq!(row.client_ip.as_deref(), Some("127.0.0.1"), "path={path}");
+            assert_eq!(row.identity_source, "unknown", "path={path}");
+            assert_eq!(row.confidence, "unknown", "path={path}");
+            assert_eq!(row.device_id, None, "path={path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn wireguard_in_memory_handoff_confirms_transport_identity_without_headers() {
+        let upstream = spawn_upstream().await;
+        let proxy = TestProxy::start("wg-memory").await;
+        let verified = proxy.issue_verified(HandoffPeer::wireguard_peer(
+            "wg-peer-public-key",
+            "10.7.0.9".parse().unwrap(),
+            Some("WG Phone".into()),
+        ));
+        let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let local = probe.local_addr().unwrap();
+        drop(probe);
+        proxy
+            .state
+            .handoff
+            .register_in_memory(local.to_string(), verified)
+            .unwrap();
+        let socket = tokio::net::TcpSocket::new_v4().unwrap();
+        socket.set_reuseaddr(true).unwrap();
+        socket.bind(local).unwrap();
+        let mut stream = socket.connect(proxy.addr).await.unwrap();
+        stream
+            .write_all(
+                format!("CONNECT {upstream} HTTP/1.1\r\nHost: {upstream}\r\n\r\n").as_bytes(),
+            )
+            .await
+            .unwrap();
+        assert!(read_headers(&mut stream).await.starts_with("HTTP/1.1 200"));
+        stream
+            .write_all(b"GET /wg-memory HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            .await
+            .unwrap();
+        assert!(read_response(&mut stream).await.contains("200 OK"));
+        let rows = proxy.wait_rows(1).await;
+        let row = rows.iter().find(|row| row.path == "/wg-memory").unwrap();
+        assert_eq!(row.source_type, "gateway");
+        assert_eq!(row.client_ip.as_deref(), Some("10.7.0.9"));
+        assert_eq!(row.identity_source, "wireguard_peer");
+        assert_eq!(row.confidence, "confirmed");
+        assert_eq!(row.device_id, None);
+        assert_eq!(proxy.state.handoff.in_memory_len(), 0);
+    }
+
+    #[test]
+    fn direct_typed_handoff_constructor_sets_gateway_context_without_headers() {
+        let path = temp_store_path("direct-handoff");
+        let store = Arc::new(Store::open(&path).unwrap());
+        let (events, _) = broadcast::channel::<String>(8);
+        let state = Arc::new(CaptureState {
+            store,
+            events,
+            rules: Arc::new(RwLock::new(Rules::default())),
+            passthrough: Arc::new(RwLock::new(Vec::new())),
+            handoff: HandoffRuntime::ephemeral(),
+        });
+        let signer = HandoffSigner::generate("direct-instance", 1, "direct-net", 60_000).unwrap();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let verified = signer
+            .issue_verified(
+                HandoffPeer::wireguard_peer("direct-wg-key", "10.7.0.10".parse().unwrap(), None),
+                now,
+            )
+            .unwrap();
+        let handler = CaptureHandler::with_verified_handoff(state, verified);
+        assert_eq!(handler.connection.source_type.as_deref(), Some("gateway"));
+        let identity = handler.connection.identity.as_ref().unwrap();
+        assert_eq!(identity.client_ip, "10.7.0.10");
+        assert_eq!(identity.identity_source, "wireguard_peer");
+        assert_eq!(identity.confidence, "confirmed");
+        let _ = std::fs::remove_file(&path);
     }
 }
