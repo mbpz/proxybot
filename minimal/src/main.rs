@@ -26,9 +26,9 @@ mod singbox_config;
 #[cfg(target_os = "macos")]
 mod tun_probe;
 mod web;
-// MIN-18 peer config/QR module: public API is consumed by tests and the
-// parallel MIN-16/R2 GatewayTransport integration; CLI/web wiring lands there.
-#[allow(dead_code)]
+// WireGuard peer CLI is exposed under `gateway peer` on macOS (Gateway Beta);
+// keep the module compiled for tests on other targets without dead-code allows.
+#[cfg(any(target_os = "macos", test))]
 mod wireguard_peer;
 
 use anyhow::{Context, Result};
@@ -191,6 +191,8 @@ enum GatewayCommand {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Manage WireGuard peers, keys, configs, and QR onboarding.
+    Peer(wireguard_peer::PeerCliArgs),
     /// Show Gateway state and health.
     Status,
 }
@@ -293,6 +295,18 @@ fn print_command_list() {
     println!("    sudo proxybot gateway start --block-quic");
     println!("    sudo proxybot gateway start --devices minimal/examples/devices.json");
     println!("    proxybot gateway status");
+    println!();
+    println!("GATEWAY PEERS (WireGuard configuration / keys / QR)");
+    println!("  gateway peer list");
+    println!("  gateway peer add <NAME> [--endpoint-host HOST] [--endpoint-port PORT]");
+    println!("      [--qr terminal|svg|none] [--lan-ip IP] [--state FILE]");
+    println!("  gateway peer rename <ID> <NEW_NAME> | revoke <ID>");
+    println!("  gateway peer reissue <ID> | rotate-key <ID> | rotate-server");
+    println!("  gateway peer endpoint-hints [--lan-ip IP]");
+    println!("  gateway peer server-config   (prints server PRIVATE key; sensitive)");
+    println!("      Default state: <data-dir>/wireguard/peers.json");
+    println!("      add/reissue/rotate-key print one-time device private key/config/QR");
+    println!("      to stdout only; it is not persisted by ProxyBot.");
     println!();
     println!("GATEWAY CONFIG");
     println!("  singbox-config [--block-quic] [--client-ip <IP> | --devices <FILE>]");
@@ -403,6 +417,13 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
             gateway::install(&config, &data_dir, dry_run)
         }
         GatewayCommand::Uninstall { dry_run } => gateway::uninstall(&data_dir, dry_run),
+        GatewayCommand::Peer(args) => {
+            let detected_lan_ip = platform::lan_ip();
+            let mut out = std::io::stdout().lock();
+            let mut err = std::io::stderr().lock();
+            wireguard_peer::run_peer_cli(args, &data_dir, &detected_lan_ip, &mut out, &mut err)?;
+            Ok(())
+        }
         GatewayCommand::Status => gateway_transport::SingBoxTransport::default().print_status(),
     }
 }
