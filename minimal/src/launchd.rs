@@ -154,7 +154,7 @@ pub fn install(args: InstallServiceArgs) -> Result<()> {
         client_ip: args.client_ip,
         devices: args.devices,
     };
-    let _ = crate::gateway_run::stop();
+    crate::gateway_run::stop().context("stop existing gateway before installing service")?;
     fs::create_dir_all(LOG_DIR)?;
     let path = Path::new(PLIST_PATH);
     if let Some(parent) = path.parent() {
@@ -177,16 +177,128 @@ pub fn install(args: InstallServiceArgs) -> Result<()> {
     Ok(())
 }
 
+trait UninstallSystem {
+    fn stop_gateway(&mut self) -> Result<()>;
+    fn service_loaded(&mut self) -> Result<bool>;
+    fn bootout(&mut self) -> Result<()>;
+    fn plist_exists(&mut self) -> bool;
+    fn remove_plist(&mut self) -> Result<()>;
+}
+
+struct RealUninstallSystem;
+
+impl UninstallSystem for RealUninstallSystem {
+    fn stop_gateway(&mut self) -> Result<()> {
+        crate::gateway_run::stop()
+    }
+
+    fn service_loaded(&mut self) -> Result<bool> {
+        let output = Command::new("launchctl")
+            .args(["print", &format!("system/{LABEL}")])
+            .output()
+            .context("run launchctl print")?;
+        if output.status.success() {
+            return Ok(true);
+        }
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        // launchd reports "Could not find service ..." for an absent job. Any
+        // other failure (permission, launchctl unavailable, etc.) must not be
+        // mistaken for "not loaded" and skip bootout/plist handling.
+        if stderr.contains("Could not find service") || stderr.contains("service not found") {
+            Ok(false)
+        } else {
+            bail!(
+                "launchctl print {LABEL} failed with {}: {}",
+                output.status,
+                stderr.trim()
+            )
+        }
+    }
+
+    fn bootout(&mut self) -> Result<()> {
+        let output = Command::new("launchctl")
+            .args(["bootout", &format!("system/{LABEL}")])
+            .output()
+            .context("run launchctl bootout")?;
+        if !output.status.success() {
+            bail!(
+                "launchctl bootout {LABEL} failed with {}: {}",
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+        }
+        Ok(())
+    }
+
+    fn plist_exists(&mut self) -> bool {
+        Path::new(PLIST_PATH).is_file()
+    }
+
+    fn remove_plist(&mut self) -> Result<()> {
+        match fs::remove_file(PLIST_PATH) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error).with_context(|| format!("remove {PLIST_PATH}")),
+        }
+    }
+}
+
 pub fn uninstall() -> Result<()> {
     if !root() {
         bail!("gateway uninstall-service requires root: sudo proxybot gateway uninstall-service");
     }
-    // Always try to stop/clean the current instance first.
-    let _ = crate::gateway_run::stop();
-    let _ = Command::new("launchctl").args(["bootout", &format!("system/{LABEL}")]).status();
-    let _ = fs::remove_file(PLIST_PATH);
-    println!("uninstalled LaunchDaemon {LABEL}; gateway network state was stopped");
-    Ok(())
+    let mut system = RealUninstallSystem;
+    uninstall_with(&mut system)
+}
+
+fn uninstall_with(system: &mut dyn UninstallSystem) -> Result<()> {
+    let mut errors = Vec::new();
+    // Independently attempt network recovery, launchd unload, and plist
+    // removal. A failure in one step must not hide the others.
+    if let Err(error) = system.stop_gateway() {
+        errors.push(format!("gateway stop / network recovery: {error:#}"));
+    }
+
+    match system.service_loaded() {
+        Ok(true) => match system.bootout() {
+            Ok(()) => match system.service_loaded() {
+                Ok(true) => {
+                    errors.push(format!("launchctl bootout {LABEL}: service is still loaded"));
+                }
+                Ok(false) => {}
+                Err(error) => {
+                    errors.push(format!("verify launchctl bootout {LABEL}: {error:#}"));
+                }
+            },
+            Err(error) => errors.push(format!("launchctl bootout {LABEL}: {error:#}")),
+        },
+        Ok(false) => println!("LaunchDaemon {LABEL} is not loaded; nothing to boot out"),
+        Err(error) => errors.push(format!("inspect LaunchDaemon {LABEL}: {error:#}")),
+    }
+
+    if system.plist_exists() {
+        match system.remove_plist() {
+            Ok(()) => {
+                if system.plist_exists() {
+                    errors.push(format!("remove {PLIST_PATH}: plist still exists"));
+                }
+            }
+            Err(error) => errors.push(format!("remove {PLIST_PATH}: {error:#}")),
+        }
+    } else {
+        println!("LaunchDaemon plist {PLIST_PATH} is already absent");
+    }
+
+    if errors.is_empty() {
+        println!("uninstalled LaunchDaemon {LABEL}; gateway network state was stopped");
+        Ok(())
+    } else {
+        for error in &errors {
+            eprintln!("gateway uninstall-service: {error}");
+        }
+        eprintln!("gateway uninstall-service: cleanup incomplete; fix the cause and retry: sudo proxybot gateway uninstall-service");
+        bail!("gateway uninstall-service incomplete: {}", errors.join("; "))
+    }
 }
 
 pub fn start_service() -> Result<()> {
@@ -209,7 +321,7 @@ pub fn start_service() -> Result<()> {
             }
         }
         // A stale state must be cleaned before launchd starts a new instance.
-        let _ = crate::gateway_run::stop();
+        crate::gateway_run::stop().context("clean stale gateway state before launchd start")?;
     }
     let status = Command::new("launchctl")
         .args(["kickstart", &format!("system/{LABEL}")])
@@ -262,4 +374,185 @@ pub fn run_service(args: ServiceArgs) -> Result<()> {
         client_ip: args.client_ip,
         devices: args.devices,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anyhow::anyhow;
+    use std::collections::VecDeque;
+
+    struct FakeUninstallSystem {
+        stop_results: VecDeque<Result<(), String>>,
+        loaded: bool,
+        service_loaded_error: Option<String>,
+        bootout_results: VecDeque<Result<(), String>>,
+        bootout_clears_loaded: bool,
+        plist: bool,
+        remove_results: VecDeque<Result<(), String>>,
+        calls: Vec<&'static str>,
+    }
+
+    impl FakeUninstallSystem {
+        fn new() -> Self {
+            Self {
+                stop_results: VecDeque::new(),
+                loaded: false,
+                service_loaded_error: None,
+                bootout_results: VecDeque::new(),
+                bootout_clears_loaded: true,
+                plist: false,
+                remove_results: VecDeque::new(),
+                calls: Vec::new(),
+            }
+        }
+    }
+
+    fn next_result(queue: &mut VecDeque<Result<(), String>>) -> Result<(), String> {
+        queue.pop_front().unwrap_or(Ok(()))
+    }
+
+    impl UninstallSystem for FakeUninstallSystem {
+        fn stop_gateway(&mut self) -> Result<()> {
+            self.calls.push("stop");
+            next_result(&mut self.stop_results).map_err(|error| anyhow!("{error}"))
+        }
+
+        fn service_loaded(&mut self) -> Result<bool> {
+            self.calls.push("print");
+            if let Some(error) = self.service_loaded_error.take() {
+                return Err(anyhow!("{error}"));
+            }
+            Ok(self.loaded)
+        }
+
+        fn bootout(&mut self) -> Result<()> {
+            self.calls.push("bootout");
+            match next_result(&mut self.bootout_results) {
+                Ok(()) => {
+                    if self.bootout_clears_loaded {
+                        self.loaded = false;
+                    }
+                    Ok(())
+                }
+                Err(error) => Err(anyhow!("{error}")),
+            }
+        }
+
+        fn plist_exists(&mut self) -> bool {
+            self.plist
+        }
+
+        fn remove_plist(&mut self) -> Result<()> {
+            self.calls.push("remove-plist");
+            match next_result(&mut self.remove_results) {
+                Ok(()) => {
+                    self.plist = false;
+                    Ok(())
+                }
+                Err(error) => Err(anyhow!("{error}")),
+            }
+        }
+    }
+
+    #[test]
+    fn uninstall_reports_bootout_failure_and_continues_plist_removal() {
+        let mut fake = FakeUninstallSystem::new();
+        fake.loaded = true;
+        fake.plist = true;
+        fake.bootout_results
+            .push_back(Err("bootout denied".into()));
+
+        let error = uninstall_with(&mut fake).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(message.contains("bootout denied"));
+        assert!(fake.calls.contains(&"remove-plist"));
+        assert!(!fake.plist);
+        assert!(fake.loaded, "failed bootout remains visible");
+
+        uninstall_with(&mut fake).unwrap();
+        assert!(!fake.loaded);
+        assert!(!fake.plist);
+    }
+
+    #[test]
+    fn uninstall_reports_plist_failure_and_retry_succeeds() {
+        let mut fake = FakeUninstallSystem::new();
+        fake.plist = true;
+        fake.remove_results
+            .push_back(Err("permission denied".into()));
+
+        let error = uninstall_with(&mut fake).unwrap_err();
+        assert!(format!("{error:#}").contains("permission denied"));
+        assert!(fake.plist);
+        assert!(fake.calls.contains(&"remove-plist"));
+
+        uninstall_with(&mut fake).unwrap();
+        assert!(!fake.plist);
+    }
+
+    #[test]
+    fn uninstall_after_crash_keeps_cleanup_and_retries() {
+        let mut fake = FakeUninstallSystem::new();
+        fake.loaded = true;
+        fake.plist = true;
+        fake.stop_results.push_back(Err(
+            "gateway stop failed: recovery_failed; retry stop".into(),
+        ));
+
+        let error = uninstall_with(&mut fake).unwrap_err();
+        assert!(format!("{error:#}").contains("recovery_failed"));
+        assert!(fake.calls.contains(&"stop"));
+        assert!(fake.calls.contains(&"bootout"));
+        assert!(fake.calls.contains(&"remove-plist"));
+        assert!(!fake.loaded);
+        assert!(!fake.plist);
+
+        uninstall_with(&mut fake).unwrap();
+        assert_eq!(
+            fake.calls.iter().filter(|call| **call == "stop").count(),
+            2
+        );
+    }
+
+    #[test]
+    fn uninstall_reports_service_still_loaded_after_bootout() {
+        let mut fake = FakeUninstallSystem::new();
+        fake.loaded = true;
+        fake.bootout_clears_loaded = false;
+        fake.plist = true;
+
+        let error = uninstall_with(&mut fake).unwrap_err();
+        assert!(format!("{error:#}").contains("service is still loaded"));
+        assert!(fake.calls.contains(&"remove-plist"));
+        assert!(!fake.plist);
+    }
+
+    #[test]
+    fn uninstall_is_idempotent_when_service_is_not_installed() {
+        let mut fake = FakeUninstallSystem::new();
+        uninstall_with(&mut fake).unwrap();
+        assert_eq!(fake.calls, vec!["stop", "print"]);
+        uninstall_with(&mut fake).unwrap();
+        assert_eq!(
+            fake.calls.iter().filter(|call| **call == "bootout").count(),
+            0
+        );
+        assert_eq!(
+            fake.calls.iter().filter(|call| **call == "remove-plist").count(),
+            0
+        );
+    }
+
+    #[test]
+    fn uninstall_reports_service_inspection_failure_and_still_removes_plist() {
+        let mut fake = FakeUninstallSystem::new();
+        fake.service_loaded_error = Some("launchctl print failed: operation not permitted".into());
+        fake.plist = true;
+
+        let error = uninstall_with(&mut fake).unwrap_err();
+        assert!(format!("{error:#}").contains("operation not permitted"));
+        assert!(fake.calls.contains(&"remove-plist"));
+        assert!(!fake.plist);
+    }
 }

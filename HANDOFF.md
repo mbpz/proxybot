@@ -73,3 +73,61 @@ Windows 的支持范围是显式代理和本地看板。Gateway、sniff、launch
 4. **接着修 PB-04 至 PB-06。** 分别验证长时运行、实时筛选和分页、完整 HAR；补上对应的行为回归，避免把它们合成一次难以定位问题的改动。
 
 退出条件：P1 有有效行为验证，发布提交与标签一致，三种包有可追溯校验记录，平台支持文案准确反映实机验收结果。本次交接只新增本文档。
+
+---
+
+# 2.0.1 稳定性批次交接（2026-12-25，2026-12-26 rebase 集成）
+
+**接交状态：** 本地候选已完成并分组提交；**未 push、未创建/移动 tag、未发布
+GitHub Release**。最新已发布版本仍是 `minimal-v2.0.0`（2.0.0，tag commit
+`1fa466efb6fde588f4eef7f0fcf3c6e606b0e183`），该 tag/Release 未修改。
+
+**工作树与基线：** `.agents/worktrees/dsh-ce7a710d-e7ff`。于 2026-12-26 已将
+四个提交 rebase 到 `main@11966dc`（Claude 的 MIN-5/6/7/8/13/14 / 2.1 线），
+同时保留 connection-scoped metadata、过滤 SSE + 稳定游标、流式全量/精确 host
+HAR、TLS/UI 修正与本批 2.0.1 稳定性改动；文档证据口径已合并。
+
+**提交（按 issue 分组）：**
+
+| 提交 | 范围 |
+| --- | --- |
+| `682d683`（旧 `629c2e7`） | MIN-2 / PB-01：复制 cURL 逐参数安全序列化、真实 sh/zsh argv 测试、不可编码内容 fail closed、Windows 隐藏 |
+| `c43aad2`（旧 `5b88262`） | MIN-3 / PB-02：Gateway stop/supervisor/uninstall-service 真实失败、`recovery_failed` 保留、清理聚合与幂等重试、故障注入测试 |
+| `70bea9e`（旧 `89d601b`） | MIN-4 / PB-03：tag push 唯一发布入口、validate/build/publish 同一 tag commit、独立只读试构建 workflow、validator 测试 |
+| 本提交（旧 `9456e9b`） | MIN-12：版本 2.0.1、CHANGELOG、发布说明、release checklist、状态口径与本交接记录；合并 2.1 文档与证据 |
+
+**本地验证（macOS 27.3.1 arm64，uid 501 非 root）：**
+
+| 检查 | 结果 |
+| --- | --- |
+| `CARGO_HOME="$PWD/.cache-cargo" cargo test --locked --offline --manifest-path minimal/Cargo.toml` | 37/37 通过（含 Claude 的 metadata/游标/HAR 测试、cURL 相关 store 测试；Gateway 故障注入均为 fake-system，不触碰真实 pf/TUN/launchd） |
+| `CARGO_HOME="$PWD/.cache-cargo" cargo clippy --locked --offline --manifest-path minimal/Cargo.toml --all-targets -- -D warnings` | 通过 |
+| `node --test minimal/web/curl.test.mjs` | 7/7 通过（含真实 sh/zsh 传给 PATH 中 curl shim 的 argv 测试） |
+| `node minimal/web/tls-hints.test.cjs` | 5 通过 |
+| `node minimal/web/ui-regression.test.cjs` | 3 通过 |
+| `bash .github/scripts/test-validate-release-tag.sh` | PASS=9 |
+| `CARGO_NET_OFFLINE=true CARGO_HOME="$PWD/.cache-cargo" sh minimal/package.sh` | 生成 2.0.1 macOS arm64 本地包（非发布资产） |
+| `sh minimal/rc-smoke-test.sh` | 18/18 通过（集成后本地 2.0.1 包；SHA-256 `53ae55ef87ecd15cf7ce3fbe2b5d50558494e7036e408f3932f57b5bfcdc1309`） |
+
+**证据文档：**
+
+- [`docs/status/2026-12-25-min3-gateway-recovery.md`](docs/status/2026-12-25-min3-gateway-recovery.md)
+- [`docs/status/2026-12-25-min4-release-tag-binding.md`](docs/status/2026-12-25-min4-release-tag-binding.md)
+- [`docs/status/2026-12-25-release-2.0.1.md`](docs/status/2026-12-25-release-2.0.1.md)
+- [`docs/release-checklist.md`](docs/release-checklist.md)
+
+**仍需交回/阻塞发布的验收：**
+
+- 2.0.1 候选 commit 的托管 Minimal CLI CI（本批未 push，未运行）；tag-only release
+  workflow 与真实资产校验（未打 tag、未发布）。
+- 隔离 root macOS：Gateway lifecycle/launchd/service 脚本，pf anchor、TUN、
+  forwarding=0、Mac/手机网络恢复；`PROXYBOT_RECOVERY_FAIL=1` 失败、重试、重复
+  stop、崩溃后卸载。命令见 MIN-3 状态文档；本环境 uid 501 未执行。
+- 实机验收：macOS ARM64 干净安装与旧数据升级、macOS Intel、Windows x64
+  （代理/CA/HTTPS/防火墙/卸载与数据保留）、物理手机 HTTP/HTTPS。CI 不能代替这些。
+- 干净外部 Mac 的 GitHub 发布资产下载验收；2.0.0 旧 lifecycle 记录不能作为 2.0.1
+  签收。
+
+**下一步建议：** 先完成隔离 macOS 与实机/CI 验收并评审合入 `main`，再等待 CI
+通过，随后在测试过的 commit 推送 annotated `minimal-v2.0.1` 标签并核对发布
+资产；不要用手工试构建 workflow 发布，也不要改写 `minimal-v2.0.0`。

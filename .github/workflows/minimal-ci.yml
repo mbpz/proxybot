@@ -4,13 +4,17 @@ on:
   push:
     paths:
       - 'minimal/**'
+      - '.github/scripts/**'
       - '.github/workflows/minimal-ci.yml'
       - '.github/workflows/minimal-release.yml'
+      - '.github/workflows/minimal-trial-build.yml'
   pull_request:
     paths:
       - 'minimal/**'
+      - '.github/scripts/**'
       - '.github/workflows/minimal-ci.yml'
       - '.github/workflows/minimal-release.yml'
+      - '.github/workflows/minimal-trial-build.yml'
 
 permissions:
   contents: read
@@ -24,6 +28,17 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+
+      - name: Test cURL shell serialization
+        run: node --test minimal/web/curl.test.mjs
+
+      - name: Test dashboard and TLS regressions
+        run: |
+          node minimal/web/tls-hints.test.cjs
+          node minimal/web/ui-regression.test.cjs
+
+      - name: Test release-tag validator and workflow entry points
+        run: bash .github/scripts/test-validate-release-tag.sh
 
       - name: Cache cargo
         uses: actions/cache@v6
@@ -61,6 +76,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Test cURL shell serialization
+        run: node --test minimal/web/curl.test.mjs
       - name: Test
         run: cargo test --locked --manifest-path minimal/Cargo.toml
       - name: Build package

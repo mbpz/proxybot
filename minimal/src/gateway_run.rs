@@ -4,7 +4,7 @@
 //! pf route-to rules, records exit status, and restores network state when the
 //! child exits. `gateway stop` signals the supervisor; repeated stops are safe.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -33,6 +33,8 @@ struct State {
     exit_signal: Option<i32>,
     exit_reason: Option<String>,
     recovery_status: String,
+    #[serde(default)]
+    recovery_errors: Vec<String>,
     tun: String,
     iface: String,
     #[serde(default)]
@@ -145,24 +147,49 @@ fn process_command(pid: u32) -> String {
     output("ps", &["-p", &pid.to_string(), "-o", "command="]).unwrap_or_default()
 }
 
-fn terminate_state_child(state: &State) {
-    let Some(pid) = state.singbox_pid else { return; };
+fn terminate_state_child(state: &State) -> Result<()> {
+    let Some(pid) = state.singbox_pid else { return Ok(()); };
     if !alive(pid) {
-        return;
+        return Ok(());
     }
     // Only kill a process that still carries this instance's config path; never
     // kill a recycled PID.
     if !process_command(pid).contains(&state.config) {
-        return;
+        log_line(
+            Path::new(&state.log_dir),
+            "supervisor.log",
+            &format!("orphan pid {pid} does not reference this instance; not killing"),
+        );
+        return Ok(());
     }
-    let _ = Command::new("kill").args(["-TERM", &pid.to_string()]).status();
+    let status = Command::new("kill")
+        .args(["-TERM", &pid.to_string()])
+        .status()
+        .context("signal orphan sing-box")?;
+    if !status.success() && alive(pid) {
+        bail!("kill -TERM {pid} failed with {status}");
+    }
     let start = std::time::Instant::now();
     while start.elapsed() < Duration::from_secs(5) && alive(pid) {
         thread::sleep(Duration::from_millis(100));
     }
     if alive(pid) {
-        let _ = Command::new("kill").args(["-KILL", &pid.to_string()]).status();
+        let status = Command::new("kill")
+            .args(["-KILL", &pid.to_string()])
+            .status()
+            .context("force kill orphan sing-box")?;
+        if !status.success() && alive(pid) {
+            bail!("kill -KILL {pid} failed with {status}");
+        }
+        let start = std::time::Instant::now();
+        while start.elapsed() < Duration::from_secs(2) && alive(pid) {
+            thread::sleep(Duration::from_millis(100));
+        }
+        if alive(pid) {
+            bail!("sing-box pid {pid} is still alive after SIGKILL");
+        }
     }
+    Ok(())
 }
 
 fn run(cmd: &str, args: &[&str]) -> Result<()> {
@@ -247,47 +274,92 @@ fn install_pf(state: &State, dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Restore only what this instance changed. Idempotent.
-fn restore_network(state: &State, dir: &Path) -> Result<()> {
+/// Operations used by network recovery. The trait keeps fault-injection tests
+/// away from the host's real pf/sysctl state.
+trait RecoveryOps {
+    fn flush_anchor(&mut self, anchor: &str) -> Result<()>;
+    fn read_forwarding(&mut self) -> Result<String>;
+    fn write_forwarding(&mut self, value: &str) -> Result<()>;
+}
+
+struct RealRecoveryOps;
+
+impl RecoveryOps for RealRecoveryOps {
+    fn flush_anchor(&mut self, anchor: &str) -> Result<()> {
+        run("pfctl", &["-a", anchor, "-F", "all"]).with_context(|| format!("flush anchor {anchor}"))
+    }
+
+    fn read_forwarding(&mut self) -> Result<String> {
+        output("sysctl", &["-n", "net.inet.ip.forwarding"])
+            .context("read net.inet.ip.forwarding")
+    }
+
+    fn write_forwarding(&mut self, value: &str) -> Result<()> {
+        run("sysctl", &["-w", &format!("net.inet.ip.forwarding={value}")])
+            .with_context(|| format!("restore forwarding to {value}"))
+    }
+}
+
+fn restore_network_using(
+    state: &State,
+    dir: &Path,
+    ops: &mut dyn RecoveryOps,
+    injected_failure: Option<String>,
+) -> Vec<String> {
     let mut failures = Vec::new();
     for anchor in ["com.apple/proxybot", "com.apple/proxybot-nat", "com.apple/proxybot-rdr", ANCHOR] {
-        let status = Command::new("pfctl").args(["-a", anchor, "-F", "all"]).status();
-        if !status.map(|s| s.success()).unwrap_or(false) {
-            failures.push(format!("flush anchor {anchor}"));
+        if let Err(error) = ops.flush_anchor(anchor) {
+            failures.push(format!("flush anchor {anchor}: {error:#}"));
         }
     }
     // Only restore forwarding if it is still the value we enabled; do not
     // overwrite a later user/network change.
-    let current = output("sysctl", &["-n", "net.inet.ip.forwarding"]).unwrap_or_default();
-    if current.trim() == "1" {
-        if let Err(error) = run("sysctl", &["-w", &format!("net.inet.ip.forwarding={}", state.previous_forwarding)]) {
-            failures.push(format!("restore forwarding: {error}"));
+    match ops.read_forwarding() {
+        Ok(current) if current.trim() == "1" => {
+            if let Err(error) = ops.write_forwarding(&state.previous_forwarding) {
+                failures.push(format!("restore forwarding: {error:#}"));
+            }
         }
+        Ok(_) => {}
+        Err(error) => failures.push(format!("read forwarding: {error:#}")),
     }
-    if std::env::var("PROXYBOT_RECOVERY_FAIL").ok().as_deref() == Some("1") {
-        failures.push("injected recovery failure (PROXYBOT_RECOVERY_FAIL=1)".into());
+    if let Some(error) = injected_failure {
+        failures.push(error);
     }
     log_line(dir, "recovery.log", &format!("restore instance={} failures={:?}", state.instance_id, failures));
-    if failures.is_empty() {
-        Ok(())
-    } else {
-        bail!("{} recovery step(s) failed: {:?}", failures.len(), failures)
-    }
+    failures
 }
 
-fn terminate_child(child: &mut Child, dir: &Path) {
+/// Restore only what this instance changed. Idempotent; returns all failures so
+/// callers can continue independent cleanup and report every error.
+fn restore_network(state: &State, dir: &Path) -> Vec<String> {
+    let injected = if std::env::var("PROXYBOT_RECOVERY_FAIL").ok().as_deref() == Some("1") {
+        Some("injected recovery failure (PROXYBOT_RECOVERY_FAIL=1)".to_string())
+    } else {
+        None
+    };
+    let mut ops = RealRecoveryOps;
+    restore_network_using(state, dir, &mut ops, injected)
+}
+
+fn terminate_child(child: &mut Child, dir: &Path) -> Result<()> {
     let pid = child.id().to_string();
     let _ = Command::new("kill").args(["-TERM", &pid]).status();
     let start = std::time::Instant::now();
     while start.elapsed() < Duration::from_secs(5) {
-        if child.try_wait().ok().flatten().is_some() {
-            return;
+        if child.try_wait().context("wait for sing-box")?.is_some() {
+            return Ok(());
         }
         thread::sleep(Duration::from_millis(100));
     }
-    let _ = child.kill();
-    let _ = child.wait();
+    if let Err(error) = child.kill() {
+        if child.try_wait().ok().flatten().is_none() {
+            return Err(error).context("kill sing-box after graceful-stop timeout");
+        }
+    }
+    child.wait().context("wait for sing-box after SIGKILL")?;
     log_line(dir, "supervisor.log", "child exceeded graceful-stop timeout; killed");
+    Ok(())
 }
 
 fn exit_status_fields(status: &std::process::ExitStatus) -> (Option<i32>, Option<i32>, &'static str) {
@@ -335,8 +407,26 @@ pub fn start(
         if alive(old.supervisor_pid) {
             bail!("gateway already running (instance {}, supervisor pid {})", old.instance_id, old.supervisor_pid);
         }
-        terminate_state_child(&old);
-        let _ = restore_network(&old, Path::new(&old.log_dir));
+        let instance_id = old.instance_id.clone();
+        let mut errors = Vec::new();
+        if let Err(error) = terminate_state_child(&old) {
+            errors.push(format!("terminate sing-box: {error:#}"));
+        }
+        errors.extend(restore_network(&old, Path::new(&old.log_dir)));
+        if !errors.is_empty() {
+            let mut failed = old;
+            failed.state = "recovery_failed".into();
+            failed.recovery_status = "failed".into();
+            failed.recovery_errors = errors.clone();
+            let write_error = write_state(&failed)
+                .err()
+                .map(|error| format!("; failed to persist recovery_failed state: {error:#}"))
+                .unwrap_or_default();
+            bail!(
+                "previous gateway instance {instance_id} recovery failed: {}{write_error}; retry `sudo proxybot gateway stop`",
+                errors.join("; ")
+            );
+        }
         let _ = fs::remove_file(state_path());
     }
     if !proxyport_open() {
@@ -477,6 +567,7 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
         exit_signal: None,
         exit_reason: None,
         recovery_status: "not_needed".into(),
+        recovery_errors: Vec::new(),
         tun: args.tun.clone(),
         iface: detected.interface,
         lan_ip: detected.lan_ip,
@@ -548,36 +639,42 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
     }
 
     if let Err(error) = wait_tun(&args.tun) {
-        let _ = child.kill();
-        let _ = child.wait();
-        state.state = "exited".into();
+        let mut errors = Vec::new();
+        if let Err(error) = child.kill() {
+            errors.push(format!("kill sing-box: {error:#}"));
+        }
+        match child.wait() {
+            Ok(status) => state.exit_code = status.code(),
+            Err(error) => errors.push(format!("wait for sing-box: {error:#}")),
+        }
         state.exit_reason = Some("healthcheck_failed".into());
-        state.exit_code = child.try_wait().ok().flatten().and_then(|s| s.code());
-        state.recovery_status = "success".into();
-        write_state(&state)?;
         log_line(&dir, "supervisor.log", &format!("TUN health check failed: {error}"));
-        return Ok(());
+        return finish_supervisor_recovery(&mut state, &dir, errors);
     }
     if let Err(error) = run("ifconfig", &[&state.tun, "inet", &state.local, &state.peer, "up"]) {
-        let _ = child.kill();
-        let _ = child.wait();
-        state.state = "exited".into();
+        let mut errors = Vec::new();
+        if let Err(error) = child.kill() {
+            errors.push(format!("kill sing-box: {error:#}"));
+        }
+        if let Err(error) = child.wait() {
+            errors.push(format!("wait for sing-box: {error:#}"));
+        }
         state.exit_reason = Some("startup_failed".into());
-        state.recovery_status = "success".into();
-        write_state(&state)?;
         log_line(&dir, "supervisor.log", &format!("ifconfig failed: {error}"));
-        return Ok(());
+        return finish_supervisor_recovery(&mut state, &dir, errors);
     }
     if let Err(error) = install_pf(&state, &dir) {
-        let _ = child.kill();
-        let _ = child.wait();
-        let recovery = restore_network(&state, &dir);
-        state.state = "exited".into();
+        let mut errors = Vec::new();
+        if let Err(error) = child.kill() {
+            errors.push(format!("kill sing-box: {error:#}"));
+        }
+        if let Err(error) = child.wait() {
+            errors.push(format!("wait for sing-box: {error:#}"));
+        }
+        errors.extend(restore_network(&state, &dir));
         state.exit_reason = Some("startup_failed".into());
-        state.recovery_status = if recovery.is_ok() { "success" } else { "failed" }.into();
-        write_state(&state)?;
         log_line(&dir, "supervisor.log", &format!("pf install failed: {error}"));
-        return Ok(());
+        return finish_supervisor_recovery(&mut state, &dir, errors);
     }
 
     state.state = "running".into();
@@ -586,12 +683,17 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
     log_line(&dir, "supervisor.log", "gateway running");
 
     let mut last_heartbeat = std::time::Instant::now();
+    let mut recovery_errors = Vec::new();
     loop {
         if STOP.load(Ordering::SeqCst) {
             state.state = "stopping".into();
-            write_state(&state)?;
+            if let Err(error) = write_state(&state) {
+                recovery_errors.push(format!("persist stopping state: {error:#}"));
+            }
             log_line(&dir, "supervisor.log", "stop requested");
-            terminate_child(&mut child, &dir);
+            if let Err(error) = terminate_child(&mut child, &dir) {
+                recovery_errors.push(format!("terminate sing-box: {error:#}"));
+            }
             state.exit_reason = Some("supervisor_stop_requested".into());
             break;
         }
@@ -616,83 +718,319 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
     }
 
     log_line(&dir, "recovery.log", "network recovery start");
-    let recovery = restore_network(&state, &dir);
-    state.recovery_status = if recovery.is_ok() { "success" } else { "failed" }.into();
-    state.state = if !recovery.is_ok() {
-        "recovery_failed"
-    } else if state.exit_reason.as_deref() == Some("supervisor_stop_requested") {
-        "stopped"
-    } else {
-        "exited"
+    recovery_errors.extend(restore_network(&state, &dir));
+    finish_supervisor_recovery(&mut state, &dir, recovery_errors)
+}
+
+fn finish_supervisor_recovery(state: &mut State, dir: &Path, errors: Vec<String>) -> Result<()> {
+    if errors.is_empty() {
+        state.recovery_status = "success".into();
+        state.recovery_errors.clear();
+        state.state = if state.exit_reason.as_deref() == Some("supervisor_stop_requested") {
+            "stopped"
+        } else {
+            "exited"
+        }
+        .into();
+        write_state(state).context("persist recovered gateway state")?;
+        log_line(dir, "supervisor.log", &format!("supervisor exit state={} recovery={}", state.state, state.recovery_status));
+        return Ok(());
     }
-    .into();
-    write_state(&state)?;
-    log_line(&dir, "supervisor.log", &format!("supervisor exit state={} recovery={}", state.state, state.recovery_status));
+    state.recovery_status = "failed".into();
+    state.recovery_errors = errors.clone();
+    state.state = "recovery_failed".into();
+    let write_result = write_state(state);
+    for error in &errors {
+        log_line(dir, "supervisor.log", &format!("recovery error: {error}"));
+    }
+    log_line(dir, "supervisor.log", &format!("supervisor exit state={} recovery={}", state.state, state.recovery_status));
+    if let Err(error) = write_result {
+        bail!(
+            "gateway recovery failed: {}; also failed to persist state: {error:#}",
+            errors.join("; ")
+        );
+    }
+    Err(anyhow!(
+        "gateway recovery failed: {}; state=recovery_failed; retry: sudo proxybot gateway stop",
+        errors.join("; ")
+    ))
+}
+
+trait StopSystem {
+    fn read_state(&mut self) -> Option<State>;
+    fn write_state(&mut self, state: &State) -> Result<()>;
+    fn alive(&mut self, pid: u32) -> bool;
+    fn terminate_child(&mut self, state: &State) -> Result<()>;
+    fn signal_supervisor(&mut self, pid: u32, force: bool) -> Result<()>;
+    fn restore_network(&mut self, state: &State) -> Vec<String>;
+    fn sleep(&mut self, duration: Duration);
+}
+
+struct RealStopSystem;
+
+fn signal_pid(pid: u32, signal: &str) -> Result<()> {
+    let status = Command::new("kill")
+        .args([signal, &pid.to_string()])
+        .status()
+        .context("run kill")?;
+    if !status.success() {
+        bail!("kill {signal} {pid} failed with {status}");
+    }
     Ok(())
+}
+
+impl StopSystem for RealStopSystem {
+    fn read_state(&mut self) -> Option<State> {
+        read_state()
+    }
+
+    fn write_state(&mut self, state: &State) -> Result<()> {
+        write_state(state)
+    }
+
+    fn alive(&mut self, pid: u32) -> bool {
+        alive(pid)
+    }
+
+    fn terminate_child(&mut self, state: &State) -> Result<()> {
+        terminate_state_child(state)
+    }
+
+    fn signal_supervisor(&mut self, pid: u32, force: bool) -> Result<()> {
+        let signal = if force { "-KILL" } else { "-TERM" };
+        match signal_pid(pid, signal) {
+            Ok(()) => Ok(()),
+            Err(_) if !alive(pid) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn restore_network(&mut self, state: &State) -> Vec<String> {
+        restore_network(state, Path::new(&state.log_dir))
+    }
+
+    fn sleep(&mut self, duration: Duration) {
+        thread::sleep(duration);
+    }
+}
+
+#[derive(Clone, Copy)]
+struct StopTimings {
+    grace: Duration,
+    poll: Duration,
+    kill_grace: Duration,
+}
+
+impl Default for StopTimings {
+    fn default() -> Self {
+        Self {
+            grace: Duration::from_secs(15),
+            poll: Duration::from_millis(200),
+            kill_grace: Duration::from_secs(2),
+        }
+    }
 }
 
 pub fn stop() -> Result<()> {
     if !is_root() {
         bail!("gateway stop requires root: sudo proxybot gateway stop");
     }
-    let Some(mut state) = read_state() else {
+    let mut system = RealStopSystem;
+    stop_with_system(&mut system, StopTimings::default())
+}
+
+fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result<()> {
+    let Some(mut state) = system.read_state() else {
         println!("gateway is not running");
         return Ok(());
     };
-    if !alive(state.supervisor_pid) {
-        if state.state == "stopped" && state.recovery_status == "success" {
+    if state.state == "stopped"
+        && state.recovery_status == "success"
+        && !system.alive(state.supervisor_pid)
+    {
+        println!("gateway is already stopped");
+        return Ok(());
+    }
+    if !system.alive(state.supervisor_pid) {
+        println!("gateway supervisor is not running; recovering stale state");
+        return stop_stale(system, state);
+    }
+
+    let supervisor_pid = state.supervisor_pid;
+    state.state = "stopping".into();
+    let mut errors = Vec::new();
+    if let Err(error) = system.write_state(&state) {
+        errors.push(format!("persist stopping state: {error:#}"));
+    }
+    if let Err(error) = system.signal_supervisor(supervisor_pid, false) {
+        errors.push(format!("signal supervisor {supervisor_pid}: {error:#}"));
+    }
+
+    let deadline = std::time::Instant::now() + timings.grace;
+    let mut terminal: Option<State> = None;
+    loop {
+        if let Some(current) = system.read_state() {
+            if matches!(current.state.as_str(), "exited" | "stopped" | "recovery_failed") {
+                terminal = Some(current);
+                break;
+            }
+        }
+        if !system.alive(supervisor_pid) || std::time::Instant::now() >= deadline {
+            break;
+        }
+        system.sleep(timings.poll);
+    }
+
+    if let Some(mut current) = terminal {
+        if current.recovery_status == "success" && current.state != "recovery_failed" {
+            let exit_deadline = std::time::Instant::now() + timings.kill_grace;
+            while system.alive(supervisor_pid) && std::time::Instant::now() < exit_deadline {
+                system.sleep(timings.poll);
+            }
+            if !system.alive(supervisor_pid) {
+                if current.state != "stopped" {
+                    current.state = "stopped".into();
+                    current.recovery_errors.clear();
+                    if let Err(error) = system.write_state(&current) {
+                        bail!("gateway stopped, but failed to persist stopped state: {error:#}");
+                    }
+                }
+                println!("gateway stopped (recovery: success)");
+                return Ok(());
+            }
+        } else {
+            // The supervisor reported recovery_failed. Preserve its persisted
+            // retry diagnostics and return them instead of claiming success.
+            let mut wait = std::time::Instant::now() + timings.kill_grace;
+            while system.alive(supervisor_pid) && std::time::Instant::now() < wait {
+                system.sleep(timings.poll);
+            }
+            if system.alive(supervisor_pid) {
+                if let Err(error) = system.signal_supervisor(supervisor_pid, true) {
+                    current.recovery_errors.push(format!("force kill supervisor {supervisor_pid}: {error:#}"));
+                }
+                wait = std::time::Instant::now() + timings.kill_grace;
+                while system.alive(supervisor_pid) && std::time::Instant::now() < wait {
+                    system.sleep(timings.poll);
+                }
+                if system.alive(supervisor_pid) {
+                    current
+                        .recovery_errors
+                        .push(format!("supervisor pid {supervisor_pid} is still alive after SIGKILL"));
+                }
+            }
+            if current.recovery_errors.is_empty() {
+                current.recovery_errors.push("supervisor reported recovery_failed".into());
+            }
+            if let Err(error) = system.write_state(&current) {
+                current
+                    .recovery_errors
+                    .push(format!("persist recovery_failed state: {error:#}"));
+            }
+            return Err(stop_failure(&current));
+        }
+        state = current;
+    }
+
+    // Supervisor ignored TERM or died without writing a terminal state. Force
+    // it down, then keep trying every independent cleanup step.
+    // The supervisor may have written a newer state (for example its
+    // sing-box_pid) after our last poll; use the freshest record before
+    // terminating orphan processes.
+    if let Some(latest) = system.read_state() {
+        if latest.state == "recovery_failed" {
+            return Err(stop_failure(&latest));
+        }
+        state = latest;
+    }
+    if state.state != "stopping" {
+        state.state = "stopping".into();
+        if let Err(error) = system.write_state(&state) {
+            errors.push(format!("persist stopping state: {error:#}"));
+        }
+    }
+    if system.alive(supervisor_pid) {
+        if let Err(error) = system.signal_supervisor(supervisor_pid, true) {
+            errors.push(format!("force kill supervisor {supervisor_pid}: {error:#}"));
+        }
+        let kill_deadline = std::time::Instant::now() + timings.kill_grace;
+        while system.alive(supervisor_pid) && std::time::Instant::now() < kill_deadline {
+            system.sleep(timings.poll);
+        }
+        if system.alive(supervisor_pid) {
+            errors.push(format!("supervisor pid {supervisor_pid} is still alive after SIGKILL"));
+        }
+    }
+    if let Err(error) = system.terminate_child(&state) {
+        errors.push(format!("terminate sing-box: {error:#}"));
+    }
+    errors.extend(system.restore_network(&state));
+    apply_stop_outcome(system, &mut state, errors)
+}
+
+fn stop_stale(system: &mut dyn StopSystem, mut state: State) -> Result<()> {
+    let mut errors = Vec::new();
+    // Re-read so a supervisor that wrote a newer state (for example its
+    // sing-box_pid) just before dying is cleaned up with the latest identity.
+    if let Some(latest) = system.read_state() {
+        if latest.state == "stopped"
+            && latest.recovery_status == "success"
+            && !system.alive(latest.supervisor_pid)
+        {
             println!("gateway is already stopped");
             return Ok(());
         }
-        // Stale state: recover what we can. Kill only a child that still carries
-        // this instance's config path, never an unrelated recycled PID.
-        terminate_state_child(&state);
-        state.state = "recovering".into();
-        let _ = write_state(&state);
-        let recovery = restore_network(&state, Path::new(&state.log_dir));
-        state.recovery_status = if recovery.is_ok() { "success" } else { "failed" }.into();
-        state.state = if recovery.is_ok() {
-            "stopped"
-        } else {
-            "recovery_failed"
-        }
-        .into();
-        let _ = write_state(&state);
-        println!(
-            "gateway stopped (stale supervisor state; recovery: {})",
-            state.recovery_status
-        );
+        state = latest;
+    }
+    state.state = "recovering".into();
+    if let Err(error) = system.write_state(&state) {
+        errors.push(format!("persist recovering state: {error:#}"));
+    }
+    if let Err(error) = system.terminate_child(&state) {
+        errors.push(format!("terminate sing-box: {error:#}"));
+    }
+    errors.extend(system.restore_network(&state));
+    apply_stop_outcome(system, &mut state, errors)
+}
+
+fn apply_stop_outcome(
+    system: &mut dyn StopSystem,
+    state: &mut State,
+    mut errors: Vec<String>,
+) -> Result<()> {
+    state.recovery_errors = errors.clone();
+    if errors.is_empty() {
+        state.recovery_status = "success".into();
+        state.state = "stopped".into();
+        system
+            .write_state(state)
+            .context("persist stopped gateway state")?;
+        println!("gateway stopped (recovery: success)");
         return Ok(());
     }
-    state.state = "stopping".into();
-    let _ = write_state(&state);
-    let _ = Command::new("kill").args(["-TERM", &state.supervisor_pid.to_string()]).status();
-    let deadline = std::time::Instant::now() + Duration::from_secs(15);
-    while std::time::Instant::now() < deadline {
-        if let Some(current) = read_state() {
-            if matches!(current.state.as_str(), "exited" | "stopped" | "recovery_failed") {
-                println!("gateway stopped (recovery: {})", current.recovery_status);
-                return Ok(());
-            }
-        }
-        if !alive(state.supervisor_pid) {
-            break;
-        }
-        thread::sleep(Duration::from_millis(200));
+    state.recovery_status = "failed".into();
+    state.state = "recovery_failed".into();
+    let write_result = system.write_state(state);
+    for error in &errors {
+        eprintln!("gateway stop: {error}");
     }
-    // Supervisor ignored TERM or died without cleaning up.
-    let _ = Command::new("kill").args(["-KILL", &state.supervisor_pid.to_string()]).status();
-    let recovery = restore_network(&state, Path::new(&state.log_dir));
-    state.recovery_status = if recovery.is_ok() { "success" } else { "failed" }.into();
-    state.state = if recovery.is_ok() {
-        "stopped"
+    if let Err(error) = write_result {
+        errors.push(format!("persist recovery_failed state: {error:#}"));
+    }
+    eprintln!("gateway stop: recovery incomplete; state=recovery_failed. Fix the cause, then retry: sudo proxybot gateway stop");
+    Err(anyhow!("gateway stop failed: {}", errors.join("; ")))
+}
+
+fn stop_failure(state: &State) -> anyhow::Error {
+    let details = if state.recovery_errors.is_empty() {
+        format!("state={} recovery={}", state.state, state.recovery_status)
     } else {
-        "recovery_failed"
-    }
-    .into();
-    let _ = write_state(&state);
-    println!("gateway stopped (forced; recovery: {})", state.recovery_status);
-    Ok(())
+        state.recovery_errors.join("; ")
+    };
+    anyhow!(
+        "gateway stop failed: {details}; state={}; retry after fixing the cause: sudo proxybot gateway stop",
+        state.state
+    )
 }
 
 fn tun_inet(tun: &str) -> Option<String> {
@@ -744,6 +1082,12 @@ pub fn status() -> Result<()> {
     println!("gateway: {display}");
     println!("  instance {}  supervisor {}  sing-box {:?}", state.instance_id, state.supervisor_pid, state.singbox_pid);
     println!("  heartbeat {}s ago  recovery {}", heartbeat_age, state.recovery_status);
+    for error in &state.recovery_errors {
+        println!("  recovery error: {error}");
+    }
+    if state.state == "recovery_failed" {
+        println!("  retry: sudo proxybot gateway stop");
+    }
     println!(
         "  health tun={} ({}) child={} proxy={}",
         if tun_present { "up" } else { "absent" },
@@ -797,6 +1141,7 @@ pub fn status() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::VecDeque;
 
     #[test]
     fn rotates_logs_at_limit() {
@@ -815,5 +1160,402 @@ mod tests {
         let _ = fs::remove_file(&path);
         let _ = fs::remove_file(path.with_extension("log.1"));
         let _ = fs::remove_file(path.with_extension("log.2"));
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum OnTerm {
+        StayAlive,
+        GracefulStop,
+        GracefulRecoveryFailed,
+        ExitWithoutTerminal,
+    }
+
+    struct FakeStopSystem {
+        state: Option<State>,
+        supervisor_alive: bool,
+        child_alive: bool,
+        on_term: OnTerm,
+        restore_failures: VecDeque<Vec<String>>,
+        terminate_failures: VecDeque<Option<String>>,
+        state_updates: VecDeque<State>,
+        reads: usize,
+        terminated_pids: Vec<Option<u32>>,
+        signals: Vec<bool>,
+        restore_calls: usize,
+        terminate_calls: usize,
+    }
+
+    impl StopSystem for FakeStopSystem {
+        fn read_state(&mut self) -> Option<State> {
+            self.reads += 1;
+            if self.reads >= 2 {
+                if let Some(updated) = self.state_updates.pop_front() {
+                    self.state = Some(updated);
+                }
+            }
+            self.state.clone()
+        }
+
+        fn write_state(&mut self, state: &State) -> Result<()> {
+            self.state = Some(state.clone());
+            Ok(())
+        }
+
+        fn alive(&mut self, pid: u32) -> bool {
+            let state = self.state.as_ref();
+            if state.map(|state| state.supervisor_pid) == Some(pid) {
+                self.supervisor_alive
+            } else if state.and_then(|state| state.singbox_pid) == Some(pid) {
+                self.child_alive
+            } else {
+                false
+            }
+        }
+
+        fn terminate_child(&mut self, state: &State) -> Result<()> {
+            self.terminate_calls += 1;
+            self.terminated_pids.push(state.singbox_pid);
+            match self.terminate_failures.pop_front().flatten() {
+                Some(message) => Err(anyhow!(message)),
+                None => {
+                    self.child_alive = false;
+                    Ok(())
+                }
+            }
+        }
+
+        fn signal_supervisor(&mut self, _pid: u32, force: bool) -> Result<()> {
+            self.signals.push(force);
+            if force {
+                self.supervisor_alive = false;
+                return Ok(());
+            }
+            match self.on_term {
+                OnTerm::StayAlive => {}
+                OnTerm::GracefulStop => {
+                    if let Some(state) = self.state.as_mut() {
+                        state.state = "stopped".into();
+                        state.recovery_status = "success".into();
+                        state.recovery_errors.clear();
+                    }
+                    self.supervisor_alive = false;
+                    self.child_alive = false;
+                }
+                OnTerm::GracefulRecoveryFailed => {
+                    if let Some(state) = self.state.as_mut() {
+                        state.state = "recovery_failed".into();
+                        state.recovery_status = "failed".into();
+                        state.recovery_errors =
+                            vec!["supervisor: restore forwarding failed".into()];
+                    }
+                    self.supervisor_alive = false;
+                    self.child_alive = false;
+                }
+                OnTerm::ExitWithoutTerminal => {
+                    self.supervisor_alive = false;
+                }
+            }
+            Ok(())
+        }
+
+        fn restore_network(&mut self, _state: &State) -> Vec<String> {
+            self.restore_calls += 1;
+            self.restore_failures.pop_front().unwrap_or_default()
+        }
+
+        fn sleep(&mut self, _duration: Duration) {
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn test_state(state: &str) -> State {
+        State {
+            instance_id: "test-instance".into(),
+            supervisor_pid: 41001,
+            singbox_pid: Some(41002),
+            started_at: 0,
+            last_heartbeat_at: now_ms(),
+            state: state.into(),
+            exit_code: None,
+            exit_signal: None,
+            exit_reason: None,
+            recovery_status: "success".into(),
+            recovery_errors: Vec::new(),
+            tun: "utun6".into(),
+            iface: "en0".into(),
+            lan_ip: "192.0.2.2".into(),
+            cidr: "192.0.2.0/24".into(),
+            peer: "10.255.0.2".into(),
+            local: "10.255.0.1".into(),
+            previous_forwarding: "0".into(),
+            config: "/tmp/proxybot-test/singbox.json".into(),
+            log_dir: "/tmp/proxybot-test".into(),
+        }
+    }
+
+    fn fake_stop(
+        state: State,
+        supervisor_alive: bool,
+        child_alive: bool,
+        on_term: OnTerm,
+    ) -> FakeStopSystem {
+        FakeStopSystem {
+            state: Some(state),
+            supervisor_alive,
+            child_alive,
+            on_term,
+            restore_failures: VecDeque::new(),
+            terminate_failures: VecDeque::new(),
+            state_updates: VecDeque::new(),
+            reads: 0,
+            terminated_pids: Vec::new(),
+            signals: Vec::new(),
+            restore_calls: 0,
+            terminate_calls: 0,
+        }
+    }
+
+    fn test_timings() -> StopTimings {
+        StopTimings {
+            grace: Duration::from_millis(10),
+            poll: Duration::from_millis(1),
+            kill_grace: Duration::from_millis(5),
+        }
+    }
+
+    #[test]
+    fn stale_stop_failure_is_retryable_and_then_idempotent() {
+        let mut fake = fake_stop(test_state("running"), false, true, OnTerm::StayAlive);
+        fake.restore_failures
+            .push_back(vec!["injected network failure".into()]);
+
+        let error = stop_with_system(&mut fake, test_timings()).unwrap_err();
+        assert!(format!("{error:#}").contains("injected network failure"));
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "recovery_failed");
+        assert_eq!(state.recovery_status, "failed");
+        assert_eq!(state.recovery_errors, vec!["injected network failure"]);
+        assert!(!fake.child_alive, "child cleanup was still attempted");
+        assert_eq!(fake.restore_calls, 1);
+        assert_eq!(fake.terminate_calls, 1);
+
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(state.recovery_status, "success");
+        assert!(state.recovery_errors.is_empty());
+        assert_eq!(fake.restore_calls, 2);
+
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        assert_eq!(fake.restore_calls, 2, "stopped state is idempotent");
+        assert_eq!(fake.terminate_calls, 2);
+    }
+
+    #[test]
+    fn stale_stop_refreshes_state_before_terminating_orphan() {
+        let mut initial = test_state("starting");
+        initial.singbox_pid = None;
+        let mut updated = test_state("running");
+        updated.singbox_pid = Some(42002);
+        let mut fake = fake_stop(initial, false, true, OnTerm::StayAlive);
+        fake.state_updates.push_back(updated);
+
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        assert_eq!(fake.terminated_pids, vec![Some(42002)]);
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(state.recovery_status, "success");
+    }
+
+    #[test]
+    fn stop_continues_cleanup_and_aggregates_process_and_recovery_errors() {
+        let mut fake = fake_stop(test_state("running"), false, true, OnTerm::StayAlive);
+        fake.terminate_failures
+            .push_back(Some("kill denied".into()));
+        fake.restore_failures
+            .push_back(vec!["flush anchor failed".into()]);
+
+        let error = stop_with_system(&mut fake, test_timings()).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(message.contains("kill denied"));
+        assert!(message.contains("flush anchor failed"));
+        assert_eq!(fake.restore_calls, 1, "network restore still ran");
+        assert_eq!(fake.terminate_calls, 1);
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "recovery_failed");
+        assert_eq!(state.recovery_errors.len(), 2);
+        assert!(fake.child_alive);
+
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert!(!fake.child_alive);
+        assert_eq!(fake.restore_calls, 2);
+    }
+
+    #[test]
+    fn live_supervisor_graceful_stop_requires_recovery_success() {
+        let mut fake = fake_stop(test_state("running"), true, true, OnTerm::GracefulStop);
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        assert_eq!(fake.signals, vec![false]);
+        assert_eq!(fake.restore_calls, 0);
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(state.recovery_status, "success");
+    }
+
+    #[test]
+    fn live_supervisor_failed_recovery_returns_error_and_retries() {
+        let mut fake = fake_stop(
+            test_state("running"),
+            true,
+            true,
+            OnTerm::GracefulRecoveryFailed,
+        );
+        let error = stop_with_system(&mut fake, test_timings()).unwrap_err();
+        assert!(format!("{error:#}").contains("supervisor: restore forwarding failed"));
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "recovery_failed");
+        assert_eq!(fake.signals, vec![false]);
+        assert_eq!(fake.restore_calls, 0);
+
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(state.recovery_status, "success");
+        assert_eq!(fake.restore_calls, 1);
+    }
+
+    #[test]
+    fn forced_stop_recovery_failure_stays_recoverable() {
+        let mut fake = fake_stop(test_state("running"), true, true, OnTerm::StayAlive);
+        fake.restore_failures
+            .push_back(vec!["network restore injected".into()]);
+
+        let error = stop_with_system(&mut fake, test_timings()).unwrap_err();
+        assert!(format!("{error:#}").contains("network restore injected"));
+        assert_eq!(fake.signals, vec![false, true]);
+        assert!(!fake.supervisor_alive);
+        assert!(!fake.child_alive);
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "recovery_failed");
+        assert_eq!(fake.restore_calls, 1);
+
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(fake.restore_calls, 2);
+        assert_eq!(fake.signals, vec![false, true]);
+    }
+
+    #[test]
+    fn crashed_supervisor_without_terminal_state_is_forced_and_recoverable() {
+        let mut fake = fake_stop(
+            test_state("running"),
+            true,
+            true,
+            OnTerm::ExitWithoutTerminal,
+        );
+        fake.restore_failures
+            .push_back(vec!["first recovery failed".into()]);
+        assert!(stop_with_system(&mut fake, test_timings()).is_err());
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "recovery_failed");
+        assert_eq!(state.recovery_errors, vec!["first recovery failed"]);
+        assert!(!fake.supervisor_alive);
+        assert!(!fake.child_alive);
+        assert_eq!(fake.restore_calls, 1);
+
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(fake.restore_calls, 2);
+    }
+
+    struct FakeRecoveryOps {
+        flush_failures: Vec<&'static str>,
+        forwarding: Result<String, String>,
+        write_failure: bool,
+        flushed: Vec<String>,
+        written: Vec<String>,
+    }
+
+    impl RecoveryOps for FakeRecoveryOps {
+        fn flush_anchor(&mut self, anchor: &str) -> Result<()> {
+            self.flushed.push(anchor.to_string());
+            if self.flush_failures.contains(&anchor) {
+                bail!("{anchor} flush failed")
+            } else {
+                Ok(())
+            }
+        }
+
+        fn read_forwarding(&mut self) -> Result<String> {
+            self.forwarding.clone().map_err(|error| anyhow!(error))
+        }
+
+        fn write_forwarding(&mut self, value: &str) -> Result<()> {
+            self.written.push(value.to_string());
+            if self.write_failure {
+                bail!("forwarding write failed")
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    #[test]
+    fn recovery_ops_continue_after_individual_failures() {
+        let state = test_state("running");
+        let dir = std::env::temp_dir().join(format!(
+            "proxybot-recovery-{}-{}",
+            std::process::id(),
+            now_ms()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+
+        let mut ops = FakeRecoveryOps {
+            flush_failures: vec!["com.apple/proxybot-rdr"],
+            forwarding: Ok("1".into()),
+            write_failure: true,
+            flushed: Vec::new(),
+            written: Vec::new(),
+        };
+        let errors = restore_network_using(
+            &state,
+            &dir,
+            &mut ops,
+            Some("injected recovery failure".into()),
+        );
+        assert_eq!(
+            ops.flushed,
+            vec![
+                "com.apple/proxybot",
+                "com.apple/proxybot-nat",
+                "com.apple/proxybot-rdr",
+                ANCHOR,
+            ]
+        );
+        assert_eq!(ops.written, vec!["0"]);
+        assert_eq!(errors.len(), 3);
+        assert!(errors.iter().any(|error| error.contains("proxybot-rdr flush failed")));
+        assert!(errors.iter().any(|error| error.contains("forwarding write failed")));
+        assert!(errors.iter().any(|error| error.contains("injected recovery failure")));
+
+        let mut already_restored = FakeRecoveryOps {
+            flush_failures: Vec::new(),
+            forwarding: Ok("0".into()),
+            write_failure: false,
+            flushed: Vec::new(),
+            written: Vec::new(),
+        };
+        let errors = restore_network_using(&state, &dir, &mut already_restored, None);
+        assert!(errors.is_empty());
+        assert_eq!(already_restored.flushed.len(), 4);
+        assert!(
+            already_restored.written.is_empty(),
+            "forwarding change by user is not overwritten"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 }
