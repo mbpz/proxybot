@@ -1,7 +1,7 @@
 //! Capture handler: turns hudsucker HTTP exchanges and WebSocket frames into
 //! persisted records and live web events.
 
-use crate::gateway_handoff::{HandoffRuntime, VerifiedHandoff, HANDOFF_HEADER};
+use crate::gateway_handoff::{HandoffPeer, HandoffRuntime, VerifiedHandoff, HANDOFF_HEADER};
 use crate::rules::Rules;
 use crate::store::{Captured, RequestSummary, Store, WsFrameInput, MAX_BODY_BYTES};
 use http_body_util::{BodyExt, Full};
@@ -251,12 +251,16 @@ impl HttpHandler for CaptureHandler {
                         .take_in_memory(&ctx.client_addr.to_string(), now_ms())
                 });
             if let Some(verified) = verified {
-                // Verified gateway provenance only. Identity metadata is
-                // applied on CONNECT (TUN/sing-box and WireGuard tunnel
-                // paths); non-CONNECT gateway traffic (HTTP/80) remains
-                // identity-unknown.
+                // Verified gateway provenance only. CONNECT establishes the
+                // shared tunnel identity for subsequent tunneled requests.
+                // A transport-confirmed WireGuard peer is also safe for
+                // plain HTTP/80 because every stream is keyed by the
+                // authenticated handshake; TUN/sing-box HTTP/80 handed to us
+                // as gateway/unknown stays unknown.
                 self.connection.source_type = Some(verified.source_type().into());
-                if is_connect {
+                if is_connect
+                    || matches!(verified.peer(), HandoffPeer::WireGuardPeer { .. })
+                {
                     self.connection.identity =
                         resolve_verified_identity(&state, &verified, &ctx.client_addr.to_string());
                 }

@@ -20,6 +20,7 @@ use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -418,6 +419,36 @@ fn daemon_state_from_runtime(
     }
 }
 
+/// The shared handoff key must live in an owner-only, non-symlink directory.
+/// The file itself is written atomically with mode 0600 by HandoffSigner.
+fn ensure_handoff_parent(path: &Path) -> Result<()> {
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .ok_or_else(|| anyhow::anyhow!("handoff key path has no parent"))?;
+    fs::create_dir_all(parent)
+        .with_context(|| format!("create handoff key directory {}", parent.display()))?;
+    let metadata = fs::symlink_metadata(parent)
+        .with_context(|| format!("inspect handoff key directory {}", parent.display()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        bail!(
+            "handoff key directory must be a real directory: {}",
+            parent.display()
+        );
+    }
+    if metadata.uid() != current_uid() {
+        bail!(
+            "handoff key directory is not owned by the current user: {}",
+            parent.display()
+        );
+    }
+    if metadata.permissions().mode() & 0o777 != 0o700 {
+        fs::set_permissions(parent, fs::Permissions::from_mode(0o700))
+            .with_context(|| format!("tighten handoff key directory {}", parent.display()))?;
+    }
+    Ok(())
+}
+
 fn signal_handler(_: libc::c_int) {
     DAEMON_STOP.store(true, Ordering::SeqCst);
 }
@@ -450,8 +481,34 @@ pub fn run_daemon(args: DaemonArgs) -> Result<()> {
         max_peers: 128,
         max_tcp_connections: 64,
     };
-    let transport = WireGuardTransport::new(options);
-    transport.start(&TrafficPolicy::new(args.block_quic))?;
+    let handoff_file = crate::gateway_handoff::default_handoff_file_path();
+    ensure_handoff_parent(&handoff_file)?;
+    let handoff_instance = format!("wg-handoff-{}-{}", now_ms(), std::process::id());
+    let generation = now_ms().max(1) as u64;
+    let network = format!("wireguard/{}", crate::platform::lan_ip());
+    let signer = crate::gateway_handoff::HandoffSigner::generate_instance_lifetime(
+        &handoff_instance,
+        generation,
+        network,
+    )
+    .map_err(|error| anyhow::anyhow!("generate WireGuard handoff signer: {error}"))?;
+    signer
+        .write_key_file(&handoff_file, None)
+        .map_err(|error| anyhow::anyhow!("write WireGuard handoff key file: {error}"))?;
+    let handoff = Arc::new(
+        crate::wireguard_runtime::LocalTransparentHandoff::with_signer(
+            args.handoff,
+            Arc::new(signer),
+        ),
+    );
+    let transport = WireGuardTransport::with_handoff(options, handoff);
+    if let Err(error) = transport.start(&TrafficPolicy::new(args.block_quic)) {
+        let _ = crate::gateway_handoff::remove_handoff_file_if_instance(
+            &handoff_file,
+            &handoff_instance,
+        );
+        return Err(error);
+    }
     let pid = std::process::id();
     let (pid_command, pid_started) = capture_process_identity(pid)?;
     let mut last_write = Instant::now() - Duration::from_secs(1);
@@ -473,6 +530,8 @@ pub fn run_daemon(args: DaemonArgs) -> Result<()> {
         .stop()
         .context("stop WireGuard daemon transport")
         .map(|_| ());
+    let _ =
+        crate::gateway_handoff::remove_handoff_file_if_instance(&handoff_file, &handoff_instance);
     let _ = fs::remove_file(state_path_in(&dir));
     result
 }

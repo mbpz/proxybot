@@ -13,6 +13,7 @@
 //! socket with a bounded pending map; the main loop never waits for upstream
 //! network I/O.
 
+use crate::gateway_handoff::HandoffSigner;
 use crate::gateway_transport::{
     HandoffRequest, HandoffStream, PeerContext, PeerHandoff, TrafficPolicy,
 };
@@ -339,11 +340,57 @@ impl HandoffStream for TcpStream {
 /// cannot yet receive it; no raw spoofable capture headers are introduced here.
 pub struct LocalTransparentHandoff {
     addr: SocketAddr,
+    signer: Option<Arc<HandoffSigner>>,
 }
 
 impl LocalTransparentHandoff {
     pub fn new(addr: SocketAddr) -> Self {
-        Self { addr }
+        Self { addr, signer: None }
+    }
+
+    /// Production WireGuard handoff: sign a typed WireGuardPeer token for each
+    /// stream using the same instance key file that capture verifies. The raw
+    /// token is never logged or persisted in status.
+    pub fn with_signer(addr: SocketAddr, signer: Arc<HandoffSigner>) -> Self {
+        Self {
+            addr,
+            signer: Some(signer),
+        }
+    }
+
+    fn peer_token(&self, peer: &PeerContext) -> io::Result<Option<String>> {
+        let Some(signer) = self.signer.as_ref() else {
+            return Ok(None);
+        };
+        if peer.transport != crate::gateway_transport::TransportId::WireGuard
+            || peer.identity != crate::gateway_transport::PeerIdentity::TransportConfirmed
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "WireGuard handoff requires a transport-confirmed WireGuard peer",
+            ));
+        }
+        let Some(public_key) = peer.transport_peer_id.as_ref() else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "WireGuard handoff peer is missing its public key",
+            ));
+        };
+        let Some(tunnel_addr) = peer.tunnel_addr else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "WireGuard handoff peer is missing its tunnel address",
+            ));
+        };
+        let handoff_peer = crate::gateway_handoff::HandoffPeer::wireguard_peer(
+            public_key.clone(),
+            tunnel_addr,
+            peer.display_name.clone(),
+        );
+        signer
+            .sign(handoff_peer)
+            .map(Some)
+            .map_err(|_| io::Error::other("sign WireGuard handoff token failed"))
     }
 }
 
@@ -355,8 +402,13 @@ impl PeerHandoff for LocalTransparentHandoff {
             handoff = %self.addr,
             "WireGuard local handoff"
         );
-        let stream = TcpStream::connect(self.addr)?;
+        let token = self.peer_token(&request.peer)?;
+        let mut stream = TcpStream::connect(self.addr)?;
         stream.set_nodelay(true)?;
+        if let Some(token) = token {
+            stream.write_all(format!("PBWG1 {token}\r\n").as_bytes())?;
+            stream.flush()?;
+        }
         Ok(Box::new(stream))
     }
 }
@@ -2399,6 +2451,195 @@ mod tests {
         assert!(response.ends_with(b"adapter-ok"));
         drop(runtime);
         server_task.abort();
+        tokio_runtime.shutdown_background();
+        drop(dir);
+    }
+
+    #[test]
+    fn wireguard_typed_handoff_reaches_real_hudsucker_capture_and_confirmed_registry_device() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("e2e-wg", Some("127.0.0.1")).unwrap();
+        let peer_public_key = delivery.peer().public_key.clone().unwrap();
+        let peer_tunnel_ip = delivery.peer().tunnel_ip;
+
+        let handoff_path = dir.path.join("handoff.json");
+        let signer = crate::gateway_handoff::HandoffSigner::generate_instance_lifetime(
+            "wg-e2e-instance",
+            1,
+            "wg-e2e-network",
+        )
+        .unwrap();
+        signer.write_key_file(&handoff_path, None).unwrap();
+        let verifier = crate::gateway_handoff::HandoffRuntime::with_key_file(&handoff_path);
+        let direct_token = signer
+            .sign(crate::gateway_handoff::HandoffPeer::wireguard_peer(
+                peer_public_key.clone(),
+                IpAddr::V4(peer_tunnel_ip),
+                Some("e2e-wg".into()),
+            ))
+            .unwrap();
+        let direct_now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let verified_direct = verifier.verify_token(&direct_token, direct_now).unwrap();
+        assert_eq!(verified_direct.display_name(), Some("e2e-wg"));
+
+        let capture_db = dir.path.join("history.sqlite");
+        let store = Arc::new(crate::store::Store::open(&capture_db).unwrap());
+        let (events, _) = tokio::sync::broadcast::channel::<String>(64);
+        let capture_state = Arc::new(crate::capture::CaptureState {
+            store: store.clone(),
+            events,
+            rules: Arc::new(tokio::sync::RwLock::new(crate::rules::Rules::default())),
+            passthrough: Arc::new(tokio::sync::RwLock::new(Vec::new())),
+            handoff: verifier.clone(),
+        });
+        let ca_material = crate::ca::load_or_create(&dir.path.join("proxy-ca")).unwrap();
+        let issuer = crate::ca::issuer(&ca_material).unwrap();
+        let authority = hudsucker::certificate_authority::RcgenAuthority::new(
+            issuer,
+            24 * 3600,
+            hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+        );
+
+        let tokio_runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let hudsucker_listener = tokio_runtime
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let hudsucker_addr = hudsucker_listener.local_addr().unwrap();
+        let proxy = hudsucker::Proxy::builder()
+            .with_listener(hudsucker_listener)
+            .with_ca(authority)
+            .with_rustls_connector(hudsucker::rustls::crypto::aws_lc_rs::default_provider())
+            .with_http_handler(crate::capture::CaptureHandler::new(capture_state.clone()))
+            .with_websocket_handler(crate::capture::CaptureHandler::new(capture_state.clone()))
+            .build()
+            .unwrap();
+        let proxy_task = tokio_runtime.spawn(async move {
+            let _ = proxy.start().await;
+        });
+
+        let upstream_listener = tokio_runtime
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let upstream_addr = upstream_listener.local_addr().unwrap();
+        let upstream_task = tokio_runtime.spawn(async move {
+            let (mut stream, _) = upstream_listener.accept().await.unwrap();
+            let mut request = [0u8; 4096];
+            let _ = tokio::io::AsyncReadExt::read(&mut stream, &mut request).await;
+            let _ = tokio::io::AsyncWriteExt::write_all(
+                &mut stream,
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+            )
+            .await;
+        });
+
+        let reserved = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let transparent_addr = reserved.local_addr().unwrap();
+        drop(reserved);
+        let transparent_verifier = verifier.clone();
+        let transparent_task = tokio_runtime.spawn(async move {
+            let _ = crate::transparent::serve(
+                transparent_addr,
+                hudsucker_addr,
+                Some(transparent_verifier),
+            )
+            .await;
+        });
+        let probe_deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            match TcpStream::connect_timeout(&transparent_addr, Duration::from_millis(100)) {
+                Ok(probe) => {
+                    drop(probe);
+                    break;
+                }
+                Err(_) if Instant::now() < probe_deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => panic!("transparent adapter did not start: {error}"),
+            }
+        }
+
+        let runtime = WireGuardRuntime::start(
+            runtime_config(&path, transparent_addr, None),
+            Arc::new(LocalTransparentHandoff::with_signer(
+                transparent_addr,
+                Arc::new(signer),
+            )),
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 72);
+        let handle = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, 40_011);
+        client.pump_until(Duration::from_secs(4), |client| {
+            client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+        });
+        client
+            .sockets
+            .get_mut::<tcp::Socket>(handle)
+            .send_slice(
+                format!(
+                    "GET /wireguard-e2e HTTP/1.1\r\nHost: {upstream_addr}\r\nConnection: close\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .unwrap();
+        let mut response = Vec::new();
+        client.pump_until(Duration::from_secs(4), |client| {
+            let socket = client.sockets.get_mut::<tcp::Socket>(handle);
+            let mut buffer = [0u8; 2048];
+            if socket.can_recv() {
+                if let Ok(length) = socket.recv_slice(&mut buffer) {
+                    response.extend_from_slice(&buffer[..length]);
+                }
+            }
+            response.ends_with(b"ok")
+        });
+        let wait_deadline = Instant::now() + Duration::from_secs(4);
+        let rows = loop {
+            let rows = store.list(&crate::store::ListFilter::default()).unwrap();
+            if rows.iter().any(|row| row.path == "/wireguard-e2e")
+                || Instant::now() >= wait_deadline
+            {
+                break rows;
+            }
+            thread::sleep(Duration::from_millis(20));
+        };
+        let row = rows
+            .iter()
+            .find(|row| row.path == "/wireguard-e2e")
+            .expect("captured request row from WireGuard TLS/HTTP handoff");
+        assert_eq!(row.source_type, "gateway");
+        assert_eq!(row.identity_source, "wireguard_peer");
+        assert_eq!(row.confidence, "confirmed");
+        let device_id = row
+            .device_id
+            .clone()
+            .expect("confirmed device_id must be assigned");
+        let registry = store.device_registry();
+        let device = registry
+            .get_device(&device_id)
+            .unwrap()
+            .expect("device row exists");
+        assert_eq!(
+            device.transport,
+            crate::device_registry::DeviceTransport::WireGuard
+        );
+        assert_eq!(device.identity_source, "wireguard_peer");
+        assert_eq!(device.confidence, "confirmed");
+        assert_eq!(device.public_key.as_deref(), Some(peer_public_key.as_str()));
+        assert_eq!(device.tunnel_addr, Some(IpAddr::V4(peer_tunnel_ip)));
+        assert_eq!(device.display_name, "e2e-wg");
+
+        drop(runtime);
+        transparent_task.abort();
+        upstream_task.abort();
+        proxy_task.abort();
         tokio_runtime.shutdown_background();
         drop(dir);
     }

@@ -6,7 +6,7 @@
 //! synthesizing a CONNECT / absolute-form request. This keeps the mature
 //! hudsucker MITM engine as the single interception implementation.
 
-use crate::gateway_handoff::{HandoffRuntime, HANDOFF_HEADER_CANONICAL};
+use crate::gateway_handoff::{HandoffPeer, HandoffRuntime, HANDOFF_HEADER_CANONICAL};
 use anyhow::{Context, Result};
 use std::io;
 use std::net::SocketAddr;
@@ -15,6 +15,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 const MAX_PEEK: usize = 16 * 1024;
+const WIREGUARD_PREAMBLE: &str = "PBWG1 ";
+const WIREGUARD_PREAMBLE_MAGIC: &[u8] = b"PBWG1";
 
 pub async fn serve(
     listen: SocketAddr,
@@ -60,6 +62,62 @@ async fn handle(
         }
     }
 
+    let mut peer_token: Option<String> = None;
+    if &head[..5] == WIREGUARD_PREAMBLE_MAGIC {
+        // Native WireGuard handoff: consume exactly one bounded preamble line
+        // carrying an HMAC-authenticated, typed peer token. A forged preamble
+        // is rejected; it never falls back to an unauthenticated identity.
+        let mut line = Vec::new();
+        let mut byte = [0_u8; 1];
+        loop {
+            client.read_exact(&mut byte).await?;
+            if byte[0] == b'\n' {
+                break;
+            }
+            if byte[0] != b'\r' {
+                line.push(byte[0]);
+            }
+            if line.len() > 8 * 1024 {
+                return Ok(());
+            }
+        }
+        let Ok(line_text) = std::str::from_utf8(&line) else {
+            return Ok(());
+        };
+        let Some(token) = line_text.strip_prefix(WIREGUARD_PREAMBLE) else {
+            return Ok(());
+        };
+        let Some(runtime) = handoff else {
+            tracing::warn!("WireGuard handoff token received without a configured verifier");
+            return Ok(());
+        };
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
+            .unwrap_or(0);
+        let Ok(verified) = runtime.verify_token(token, now_ms) else {
+            tracing::debug!("rejected unauthenticated WireGuard handoff preamble");
+            return Ok(());
+        };
+        if !matches!(verified.peer(), HandoffPeer::WireGuardPeer { .. }) {
+            tracing::debug!("rejected non-WireGuard token in WireGuard preamble");
+            return Ok(());
+        }
+        peer_token = Some(token.to_string());
+        head = [0_u8; MAX_PEEK];
+        peeked = 0;
+        while peeked < 5 {
+            let n = client.peek(&mut head[peeked..]).await?;
+            if n == 0 {
+                return Ok(());
+            }
+            peeked += n;
+            if peeked >= 5 {
+                break;
+            }
+        }
+    }
+
     if head[0] == 0x16 && head[1] == 0x03 {
         let record_len = u16::from_be_bytes([head[3], head[4]]) as usize + 5;
         if record_len > MAX_PEEK {
@@ -72,11 +130,11 @@ async fn handle(
             tracing::debug!("TLS connection without SNI; skipping");
             return Ok(());
         };
-        return tls_via_proxy(client, proxy, &sni, &hello).await;
+        return tls_via_proxy(client, proxy, &sni, &hello, peer_token.as_deref()).await;
     }
 
     if looks_like_http(&head[..peeked.min(head.len())]) {
-        return http_via_proxy(client, proxy, handoff).await;
+        return http_via_proxy(client, proxy, handoff, peer_token.as_deref()).await;
     }
 
     Ok(())
@@ -87,11 +145,16 @@ async fn tls_via_proxy(
     proxy: SocketAddr,
     sni: &str,
     hello: &[u8],
+    peer_token: Option<&str>,
 ) -> io::Result<()> {
     let mut upstream = TcpStream::connect(proxy).await?;
-    let connect = format!(
-        "CONNECT {sni}:443 HTTP/1.1\r\nHost: {sni}:443\r\nProxy-Connection: keep-alive\r\n\r\n"
+    let mut connect = format!(
+        "CONNECT {sni}:443 HTTP/1.1\r\nHost: {sni}:443\r\nProxy-Connection: keep-alive\r\n"
     );
+    if let Some(token) = peer_token {
+        connect.push_str(&format!("{HANDOFF_HEADER_CANONICAL}: {token}\r\n"));
+    }
+    connect.push_str("\r\n");
     upstream.write_all(connect.as_bytes()).await?;
     let mut response = Vec::new();
     if !read_until_headers(&mut upstream, &mut response).await? {
@@ -110,6 +173,7 @@ async fn http_via_proxy(
     mut client: TcpStream,
     proxy: SocketAddr,
     handoff: Option<&HandoffRuntime>,
+    peer_token: Option<&str>,
 ) -> io::Result<()> {
     let mut buffer = Vec::new();
     let mut chunk = [0_u8; 4096];
@@ -153,7 +217,9 @@ async fn http_via_proxy(
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
         .unwrap_or(0);
-    let rewritten = rewrite_http_head(method, &absolute, version, &text, handoff, now_ms);
+    let rewritten = rewrite_http_head(
+        method, &absolute, version, &text, handoff, now_ms, peer_token,
+    );
 
     let mut upstream = TcpStream::connect(proxy).await?;
     upstream.write_all(rewritten.as_bytes()).await?;
@@ -171,6 +237,7 @@ fn rewrite_http_head(
     text: &str,
     handoff: Option<&HandoffRuntime>,
     now_ms: i64,
+    peer_token: Option<&str>,
 ) -> String {
     let mut rewritten = String::new();
     rewritten.push_str(&format!("{method} {absolute} {version}\r\n"));
@@ -190,7 +257,9 @@ fn rewrite_http_head(
         rewritten.push_str(line);
         rewritten.push_str("\r\n");
     }
-    if let Some(runtime) = handoff {
+    if let Some(token) = peer_token {
+        rewritten.push_str(&format!("{HANDOFF_HEADER_CANONICAL}: {token}\r\n"));
+    } else if let Some(runtime) = handoff {
         match runtime.sign_gateway_unknown_token(now_ms) {
             Ok(token) => {
                 rewritten.push_str(&format!("{HANDOFF_HEADER_CANONICAL}: {token}\r\n"));
@@ -343,6 +412,7 @@ mod tests {
             text,
             Some(&runtime),
             now,
+            None,
         );
         assert!(!rewritten.contains("forged"));
         assert!(!rewritten.to_ascii_lowercase().contains("x-proxybot-source"));
@@ -379,6 +449,7 @@ mod tests {
             text,
             Some(&missing_runtime),
             now,
+            None,
         );
         assert!(!rewritten.to_ascii_lowercase().contains("x-proxybot-"));
         assert!(rewritten.contains("Host: example.test"));
