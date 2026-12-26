@@ -47,33 +47,40 @@ capture identity to MIN-19.
    authenticated; the typed context reaches the handoff seam only. MIN-19 owns
    final authenticated local IPC/capture ingress and defense against local
    forgery. An in-memory `RecordingHandoff` test proves the typed peer context
-   and bidirectional TCP loop through boringtun/smoltcp to a local target.
+   and bidirectional TCP loop through boringtun/smoltcp to a local target; a
+   separate integration test drives the real `minimal::transparent::serve`
+   adapter (plain HTTP fake proxy path) from the WireGuard TCP stream.
 5. **IPv4-first, fail-closed boundaries.** The netstack accepts IPv4 TCP to
    ports 80/443 (AnyIP destination, so the client can keep normal
    `AllowedIPs = 0.0.0.0/0`), and UDP/53 to the server tunnel address.
    `wireguard_peer` already defaults device DNS to `10.7.0.1`; the runtime
-   relays UDP/53 to a configurable upstream (default `1.1.1.1:53`) as a
-   minimal usable resolver path. IPv6 payloads, TCP other than 80/443, UDP
-   other than port 53 at the server address, and non-TCP/UDP IPv4 payloads are
-   dropped and counted. No IPv6 no-leak, QUIC blocking, DNS policy or complete
-   UDP policy claim is made; MIN-20 owns those.
+   relays UDP/53 to a configurable connected upstream (default `1.1.1.1:53`)
+   as a non-blocking main-loop pipeline with a bounded pending map (64 entries,
+   3s expiry), rewritten txids and connected-socket source filtering; the
+   worker never waits for DNS network I/O. IPv6 payloads, TCP other than
+   80/443, UDP other than port 53 at the server address, and non-TCP/UDP IPv4
+   payloads are dropped and counted. No IPv6 no-leak, QUIC blocking, DNS
+   policy or complete UDP policy claim is made; MIN-20 owns those.
 6. **Lifecycle and default remain explicit.** `WireGuardTransport` implements
    the full `GatewayTransport` contract (preflight/start/stop/status/snapshot),
    requires no root/TUN/pf and reports `Stopped`/`Running`/`RecoveryFailed`.
    `gateway start --transport wireguard` is opt-in and launches a detached
-   `gateway wireguard-daemon` process with sanitized
-   `/tmp/proxybot-gateway-wireguard/state.json` status (no private keys),
-   SIGTERM cleanup and `gateway stop/status` awareness. The default
-   `gateway start` remains `SingBoxTransport`; `LEGACY_DEFAULT_TRANSPORT` is
-   still `SingBox` until MIN-26. Both preflight paths reject a second active
-   backend where observable; stopping releases the UDP port and joins the
-   worker thread.
+   `gateway wireguard-daemon` process with sanitized status (no private keys)
+   under the user-private `<data-dir>/wireguard-daemon/` directory (0700 owner
+   check, symlink refusal, state/log 0600); SIGTERM cleanup and
+   `gateway stop/status` awareness use canonical `ps` command + start-time
+   ownership revalidation before any signal. The default `gateway start`
+   remains `SingBoxTransport`; `LEGACY_DEFAULT_TRANSPORT` is still `SingBox`
+   until MIN-26. Both preflight paths reject a second active backend where
+   observable; stopping releases the UDP port and joins the worker thread.
 
 ## Consequences
 
 - Real encrypted WireGuard handshakes and TCP traffic can be tested in Rust
   without root or external binaries, including unknown/revoked peer rejection,
-  multi-peer sessions, DNS relay and restart/port cleanup.
+  multi-peer sessions, non-blocking DNS relay (with slow/wrong-source/wrong-
+  txid rejection tests), real transparent adapter handoff and restart/port
+  cleanup.
 - The existing sing-box/TUN/pf Supervisor, recovery semantics, state schema,
   PID ownership and default CLI remain unchanged and keep their Beta limits.
 - Final authenticated capture identity, IPv6/DNS/QUIC policy, public endpoint

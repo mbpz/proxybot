@@ -12,17 +12,19 @@ use crate::wireguard_runtime::WireGuardRuntimeStatus;
 use anyhow::{bail, Context, Result};
 use clap::Args;
 use serde::{Deserialize, Serialize};
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const STATE_DIR: &str = "/tmp/proxybot-gateway-wireguard";
 static DAEMON_STOP: AtomicBool = AtomicBool::new(false);
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn now_ms() -> i64 {
     SystemTime::now()
@@ -31,21 +33,25 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-fn state_dir() -> PathBuf {
-    PathBuf::from(STATE_DIR)
+fn default_state_dir() -> PathBuf {
+    crate::platform::data_dir().join("wireguard-daemon")
 }
 
-fn state_path() -> PathBuf {
-    state_dir().join("state.json")
+fn state_path_in(dir: &Path) -> PathBuf {
+    dir.join("state.json")
 }
 
-fn log_path() -> PathBuf {
-    state_dir().join("daemon.log")
+fn log_path_in(dir: &Path) -> PathBuf {
+    dir.join("daemon.log")
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DaemonState {
     pub pid: u32,
+    #[serde(default)]
+    pub pid_command: String,
+    #[serde(default)]
+    pub pid_started: String,
     pub instance_id: String,
     pub transport: String,
     pub listen_addr: Option<SocketAddr>,
@@ -77,6 +83,264 @@ pub struct DaemonArgs {
     pub bind: IpAddr,
 }
 
+fn current_uid() -> u32 {
+    unsafe { libc::geteuid() }
+}
+
+fn validate_private_dir(dir: &Path) -> Result<()> {
+    let metadata = fs::symlink_metadata(dir)
+        .with_context(|| format!("stat private WireGuard daemon directory {}", dir.display()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        bail!(
+            "WireGuard daemon state path must be a real directory, not a symlink/file: {}",
+            dir.display()
+        );
+    }
+    if metadata.uid() != current_uid() {
+        bail!(
+            "WireGuard daemon state directory is not owned by the current user: {}",
+            dir.display()
+        );
+    }
+    let mode = metadata.permissions().mode() & 0o777;
+    if mode != 0o700 {
+        bail!(
+            "WireGuard daemon state directory must have mode 0700, got 0{:o}: {}",
+            mode,
+            dir.display()
+        );
+    }
+    Ok(())
+}
+
+/// Create or tighten the user-private state directory (0700, current owner,
+/// never a symlink). Existing directories with an insecure mode are repaired;
+/// symlinks, non-directories and foreign-owned directories are rejected.
+fn ensure_private_state_dir(dir: &Path) -> Result<()> {
+    if let Some(parent) = dir.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("create parent for {}", dir.display()))?;
+    }
+    match fs::symlink_metadata(dir) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                bail!(
+                    "refusing WireGuard daemon state path that is a symlink/file: {}",
+                    dir.display()
+                );
+            }
+            if metadata.uid() != current_uid() {
+                bail!(
+                    "refusing WireGuard daemon state directory owned by another user: {}",
+                    dir.display()
+                );
+            }
+            if metadata.permissions().mode() & 0o777 != 0o700 {
+                fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
+                    .with_context(|| format!("tighten {}", dir.display()))?;
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let mut builder = fs::DirBuilder::new();
+            builder.mode(0o700);
+            builder
+                .create(dir)
+                .with_context(|| format!("create private {}", dir.display()))?;
+        }
+        Err(error) => {
+            return Err(error).with_context(|| format!("inspect {}", dir.display()));
+        }
+    }
+    validate_private_dir(dir)
+}
+
+fn validate_private_file_metadata(path: &Path) -> Result<()> {
+    let metadata = fs::symlink_metadata(path)
+        .with_context(|| format!("stat private WireGuard daemon file {}", path.display()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        bail!(
+            "WireGuard daemon file must be a regular file, not a symlink/directory: {}",
+            path.display()
+        );
+    }
+    if metadata.uid() != current_uid() {
+        bail!(
+            "WireGuard daemon file is not owned by the current user: {}",
+            path.display()
+        );
+    }
+    let mode = metadata.permissions().mode() & 0o777;
+    if mode != 0o600 {
+        bail!(
+            "WireGuard daemon file has insecure mode 0{:o}: {}",
+            mode,
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+fn open_private_file(path: &Path, append: bool) -> Result<File> {
+    let Some(parent) = path.parent() else {
+        bail!(
+            "private WireGuard daemon file has no parent: {}",
+            path.display()
+        );
+    };
+    validate_private_dir(parent)?;
+    match fs::symlink_metadata(path) {
+        Ok(_) => validate_private_file_metadata(path)?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error).with_context(|| format!("inspect {}", path.display())),
+    }
+    let mut options = OpenOptions::new();
+    options.create(true).write(true);
+    if append {
+        options.append(true);
+    } else {
+        options.truncate(true);
+    }
+    options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    let file = options
+        .open(path)
+        .with_context(|| format!("open private {}", path.display()))?;
+    let metadata = file
+        .metadata()
+        .with_context(|| format!("stat {}", path.display()))?;
+    if metadata.uid() != current_uid() {
+        bail!("private daemon file owner changed: {}", path.display());
+    }
+    if metadata.permissions().mode() & 0o777 != 0o600 {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+            .with_context(|| format!("tighten {}", path.display()))?;
+    }
+    Ok(file)
+}
+
+fn write_daemon_state_at(dir: &Path, state: &DaemonState) -> Result<()> {
+    ensure_private_state_dir(dir)?;
+    let state_path = state_path_in(dir);
+    match fs::symlink_metadata(&state_path) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                bail!(
+                    "refusing to replace WireGuard daemon state through a symlink/file: {}",
+                    state_path.display()
+                );
+            }
+            if metadata.uid() != current_uid() {
+                bail!(
+                    "refusing to replace WireGuard daemon state owned by another user: {}",
+                    state_path.display()
+                );
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(error).with_context(|| format!("inspect {}", state_path.display()));
+        }
+    }
+    let temporary = dir.join(format!(
+        ".state-{}-{}.tmp",
+        std::process::id(),
+        TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    let data = serde_json::to_vec_pretty(state)?;
+    let result = (|| -> Result<()> {
+        let mut file = open_private_file(&temporary, false)?;
+        file.write_all(&data)?;
+        file.sync_all().context("sync WireGuard daemon state")?;
+        drop(file);
+        fs::rename(&temporary, &state_path)
+            .with_context(|| format!("replace WireGuard daemon state {}", state_path.display()))?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
+
+fn read_daemon_state_at(dir: &Path) -> Option<DaemonState> {
+    validate_private_dir(dir).ok()?;
+    let path = state_path_in(dir);
+    validate_private_file_metadata(&path).ok()?;
+    let mut file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(&path)
+        .ok()?;
+    let mut text = String::new();
+    file.read_to_string(&mut text).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+fn read_log_at(dir: &Path) -> String {
+    if validate_private_dir(dir).is_err() {
+        return String::new();
+    }
+    let path = log_path_in(dir);
+    if validate_private_file_metadata(&path).is_err() {
+        return String::new();
+    }
+    let Ok(mut file) = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(&path)
+    else {
+        return String::new();
+    };
+    let mut text = String::new();
+    let _ = file.read_to_string(&mut text);
+    text
+}
+
+fn ps_field(pid: u32, field: &str) -> Option<String> {
+    let mut command = Command::new("ps");
+    command.args(["-p", &pid.to_string(), "-o", field]);
+    crate::platform::configure_ps_command(&mut command);
+    let output = command.output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!value.is_empty()).then_some(value)
+}
+
+fn capture_process_identity(pid: u32) -> Result<(String, String)> {
+    let command = ps_field(pid, "command=")
+        .with_context(|| format!("capture canonical command for pid {pid}"))?;
+    let started = ps_field(pid, "lstart=")
+        .with_context(|| format!("capture canonical start time for pid {pid}"))?;
+    Ok((command, started))
+}
+
+fn ownership_matches(record: &DaemonState, observed_command: &str, observed_started: &str) -> bool {
+    !record.pid_command.is_empty()
+        && !record.pid_started.is_empty()
+        && record.pid_command == observed_command
+        && record.pid_started == observed_started
+}
+
+fn pid_alive(pid: u32) -> bool {
+    pid > 0 && unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
+}
+
+/// Ownership is exact canonical command + start-time equality captured from
+/// `ps`, not just a substring match. PID reuse cannot satisfy both fields.
+fn daemon_owned(record: &DaemonState) -> bool {
+    if !pid_alive(record.pid) {
+        return false;
+    }
+    let Some(command) = ps_field(record.pid, "command=") else {
+        return false;
+    };
+    let Some(started) = ps_field(record.pid, "lstart=") else {
+        return false;
+    };
+    ownership_matches(record, &command, &started) && command.contains("wireguard-daemon")
+}
+
 fn health_label(health: GatewayHealth) -> &'static str {
     match health {
         GatewayHealth::Stopped => "stopped",
@@ -91,9 +355,16 @@ fn health_label(health: GatewayHealth) -> &'static str {
     }
 }
 
-fn daemon_state_from_runtime(status: &WireGuardRuntimeStatus, pid: u32) -> DaemonState {
+fn daemon_state_from_runtime(
+    status: &WireGuardRuntimeStatus,
+    pid: u32,
+    pid_command: &str,
+    pid_started: &str,
+) -> DaemonState {
     DaemonState {
         pid,
+        pid_command: pid_command.to_string(),
+        pid_started: pid_started.to_string(),
         instance_id: status.instance_id.clone(),
         transport: "wireguard".into(),
         listen_addr: status.listen_addr,
@@ -118,35 +389,6 @@ fn daemon_state_from_runtime(status: &WireGuardRuntimeStatus, pid: u32) -> Daemo
     }
 }
 
-fn write_daemon_state(state: &DaemonState) -> Result<()> {
-    fs::create_dir_all(state_dir())?;
-    let tmp = state_path().with_extension("tmp");
-    fs::write(&tmp, serde_json::to_vec_pretty(state)?)?;
-    fs::rename(&tmp, state_path())?;
-    Ok(())
-}
-
-fn read_daemon_state() -> Option<DaemonState> {
-    serde_json::from_str(&fs::read_to_string(state_path()).ok()?).ok()
-}
-
-fn pid_alive(pid: u32) -> bool {
-    unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
-}
-
-fn pid_is_wireguard_daemon(pid: u32) -> bool {
-    let mut command = Command::new("ps");
-    command.args(["-p", &pid.to_string(), "-o", "command="]);
-    crate::platform::configure_ps_command(&mut command);
-    command
-        .output()
-        .map(|output| {
-            let text = String::from_utf8_lossy(&output.stdout);
-            text.contains("gateway") && text.contains("wireguard-daemon")
-        })
-        .unwrap_or(false)
-}
-
 fn signal_handler(_: libc::c_int) {
     DAEMON_STOP.store(true, Ordering::SeqCst);
 }
@@ -168,6 +410,8 @@ fn install_signal_handlers() {
 /// until SIGTERM, updating only sanitized state for the parent `status` view.
 pub fn run_daemon(args: DaemonArgs) -> Result<()> {
     install_signal_handlers();
+    let dir = default_state_dir();
+    ensure_private_state_dir(&dir)?;
     let options = WireGuardOptions {
         state_path: args.state,
         bind_ip: args.bind,
@@ -180,11 +424,15 @@ pub fn run_daemon(args: DaemonArgs) -> Result<()> {
     let transport = WireGuardTransport::new(options);
     transport.start(&TrafficPolicy::default())?;
     let pid = std::process::id();
+    let (pid_command, pid_started) = capture_process_identity(pid)?;
     let mut last_write = Instant::now() - Duration::from_secs(1);
     while !DAEMON_STOP.load(Ordering::Relaxed) {
         if last_write.elapsed() >= Duration::from_millis(250) {
             if let Some(status) = transport.runtime_status() {
-                if let Err(error) = write_daemon_state(&daemon_state_from_runtime(&status, pid)) {
+                if let Err(error) = write_daemon_state_at(
+                    &dir,
+                    &daemon_state_from_runtime(&status, pid, &pid_command, &pid_started),
+                ) {
                     eprintln!("gateway wireguard-daemon: write state: {error:#}");
                 }
             }
@@ -196,7 +444,7 @@ pub fn run_daemon(args: DaemonArgs) -> Result<()> {
         .stop()
         .context("stop WireGuard daemon transport")
         .map(|_| ());
-    let _ = fs::remove_file(state_path());
+    let _ = fs::remove_file(state_path_in(&dir));
     result
 }
 
@@ -207,21 +455,19 @@ pub fn start_detached(options: WireGuardOptions, policy: &TrafficPolicy) -> Resu
     if !report.ready {
         bail!("{}", report.issues.join("; "));
     }
-    if let Some(existing) = read_daemon_state() {
-        if pid_alive(existing.pid) && pid_is_wireguard_daemon(existing.pid) {
+    let dir = default_state_dir();
+    ensure_private_state_dir(&dir).context("prepare private WireGuard daemon state directory")?;
+    if let Some(existing) = read_daemon_state_at(&dir) {
+        if daemon_owned(&existing) {
             bail!(
                 "WireGuard gateway is already running (pid {})",
                 existing.pid
             );
         }
-        let _ = fs::remove_file(state_path());
+        let _ = fs::remove_file(state_path_in(&dir));
     }
-    fs::create_dir_all(state_dir()).context("create WireGuard daemon state directory")?;
-    let log = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log_path())
-        .context("open WireGuard daemon log")?;
+    let log =
+        open_private_file(&log_path_in(&dir), true).context("open private WireGuard daemon log")?;
     let log_err = log.try_clone().context("clone WireGuard daemon log")?;
     let exe = std::env::current_exe().context("resolve proxybot executable")?;
     let dns = options
@@ -241,8 +487,8 @@ pub fn start_detached(options: WireGuardOptions, policy: &TrafficPolicy) -> Resu
         .context("spawn WireGuard gateway daemon")?;
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
-        if let Some(record) = read_daemon_state() {
-            if record.pid == child.id() && record.health == "running" {
+        if let Some(record) = read_daemon_state_at(&dir) {
+            if record.pid == child.id() && record.health == "running" && daemon_owned(&record) {
                 println!("gateway started (WireGuard)");
                 println!("  instance {}  pid {}", record.instance_id, record.pid);
                 if let Some(addr) = record.listen_addr {
@@ -256,10 +502,10 @@ pub fn start_detached(options: WireGuardOptions, policy: &TrafficPolicy) -> Resu
             break;
         }
         if let Ok(Some(status)) = child.try_wait() {
-            let log = fs::read_to_string(log_path()).unwrap_or_default();
+            let log = read_log_at(&dir);
             bail!(
                 "WireGuard gateway daemon exited before becoming ready ({status}); see {}:\n{}",
-                log_path().display(),
+                log_path_in(&dir).display(),
                 log.lines().rev().take(10).collect::<Vec<_>>().join("\n")
             );
         }
@@ -267,63 +513,66 @@ pub fn start_detached(options: WireGuardOptions, policy: &TrafficPolicy) -> Resu
     }
     let _ = child.kill();
     let _ = child.wait();
-    let _ = fs::remove_file(state_path());
-    let log = fs::read_to_string(log_path()).unwrap_or_default();
+    let _ = fs::remove_file(state_path_in(&dir));
+    let log = read_log_at(&dir);
     bail!(
         "WireGuard gateway did not become ready; see {}:\n{}",
-        log_path().display(),
+        log_path_in(&dir).display(),
         log.lines().rev().take(10).collect::<Vec<_>>().join("\n")
     )
 }
 
-/// Stop the owned WireGuard daemon if its state file names a live owned
-/// process. Returns false when no WireGuard daemon state exists so callers can
-/// fall back to the legacy sing-box backend.
-pub fn stop_detached() -> Result<bool> {
-    let Some(record) = read_daemon_state() else {
+fn stop_detached_in(dir: &Path) -> Result<bool> {
+    let Some(record) = read_daemon_state_at(dir) else {
         return Ok(false);
     };
-    if !pid_alive(record.pid) || !pid_is_wireguard_daemon(record.pid) {
-        let _ = fs::remove_file(state_path());
+    if !daemon_owned(&record) {
+        let _ = fs::remove_file(state_path_in(dir));
+        println!("gateway state stale or unowned; no process signalled");
         return Ok(true);
     }
     unsafe {
         libc::kill(record.pid as libc::pid_t, libc::SIGTERM);
     }
     let deadline = Instant::now() + Duration::from_secs(15);
-    while Instant::now() < deadline && pid_alive(record.pid) {
+    while Instant::now() < deadline && daemon_owned(&record) {
         thread::sleep(Duration::from_millis(100));
     }
-    if pid_alive(record.pid) {
-        if !pid_is_wireguard_daemon(record.pid) {
-            bail!(
-                "WireGuard daemon pid {} ownership changed; refusing to kill",
-                record.pid
-            );
-        }
+    if daemon_owned(&record) {
+        // Revalidate exact canonical identity immediately before force-kill.
         unsafe {
             libc::kill(record.pid as libc::pid_t, libc::SIGKILL);
         }
-        thread::sleep(Duration::from_millis(100));
+        let kill_deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < kill_deadline && daemon_owned(&record) {
+            thread::sleep(Duration::from_millis(50));
+        }
     }
-    let _ = fs::remove_file(state_path());
+    let _ = fs::remove_file(state_path_in(dir));
     println!("gateway stopped (WireGuard)");
     Ok(true)
 }
 
-/// True when a sanitized state file names a live owned WireGuard daemon.
+/// Stop the owned WireGuard daemon if its private state file names a live
+/// process with matching canonical command + start time. A stale or unowned
+/// record is removed without signalling any process.
+pub fn stop_detached() -> Result<bool> {
+    stop_detached_in(&default_state_dir())
+}
+
+/// True when the private sanitized state file names a live owned daemon.
 pub fn is_running() -> bool {
-    read_daemon_state()
-        .map(|record| pid_alive(record.pid) && pid_is_wireguard_daemon(record.pid))
+    read_daemon_state_at(&default_state_dir())
+        .map(|record| daemon_owned(&record))
         .unwrap_or(false)
 }
 
 /// Print sanitized WireGuard status when a daemon state file exists.
 pub fn print_status_if_present() -> Result<bool> {
-    let Some(record) = read_daemon_state() else {
+    let Some(record) = read_daemon_state_at(&default_state_dir()) else {
         return Ok(false);
     };
-    let alive = pid_alive(record.pid) && pid_is_wireguard_daemon(record.pid);
+    let alive = daemon_owned(&record);
     println!(
         "gateway: {}",
         if alive {
@@ -349,10 +598,191 @@ pub fn print_status_if_present() -> Result<bool> {
         record.dns_queries, record.dns_failures, record.rejected_packets, record.ipv6_dropped
     );
     if !alive {
-        println!("  stale state: WireGuard daemon is not running");
+        println!("  stale state: WireGuard daemon is not running or ownership changed");
     }
     if let Some(error) = &record.last_error {
         println!("  error: {error}");
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    struct TestDir {
+        path: PathBuf,
+    }
+
+    impl TestDir {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "proxybot-wg-daemon-{}-{}",
+                std::process::id(),
+                TEST_COUNTER.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir_all(&path).unwrap();
+            Self { path }
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    fn dummy_state(pid: u32, command: &str, started: &str) -> DaemonState {
+        DaemonState {
+            pid,
+            pid_command: command.into(),
+            pid_started: started.into(),
+            instance_id: "test".into(),
+            transport: "wireguard".into(),
+            listen_addr: None,
+            health: "running".into(),
+            server_public_key: String::new(),
+            peers: Vec::new(),
+            tcp_active: 0,
+            tcp_accepted: 0,
+            tcp_completed: 0,
+            tcp_dropped: 0,
+            dns_queries: 0,
+            dns_failures: 0,
+            rejected_packets: 0,
+            ipv6_dropped: 0,
+            unsupported_protocol_dropped: 0,
+            last_error: None,
+            updated_at_ms: 0,
+        }
+    }
+
+    #[test]
+    fn private_state_dir_and_files_are_owner_only_and_reject_symlinks() {
+        let root = TestDir::new();
+        let dir = root.path.join("wireguard-daemon");
+        ensure_private_state_dir(&dir).unwrap();
+        let metadata = fs::symlink_metadata(&dir).unwrap();
+        assert_eq!(metadata.permissions().mode() & 0o777, 0o700);
+        assert_eq!(metadata.uid(), current_uid());
+        assert!(!metadata.file_type().is_symlink());
+
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        ensure_private_state_dir(&dir).unwrap();
+        assert_eq!(
+            fs::symlink_metadata(&dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+
+        let state = dummy_state(
+            12345,
+            "proxybot gateway wireguard-daemon",
+            "Thu Jan 1 00:00:00 2026",
+        );
+        write_daemon_state_at(&dir, &state).unwrap();
+        let state_file = state_path_in(&dir);
+        assert_eq!(
+            fs::symlink_metadata(&state_file)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+        assert_eq!(read_daemon_state_at(&dir).unwrap().pid, 12345);
+        let mut log = open_private_file(&log_path_in(&dir), true).unwrap();
+        log.write_all(b"private-log").unwrap();
+        assert_eq!(
+            fs::symlink_metadata(log_path_in(&dir))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+
+        let symlink_root = TestDir::new();
+        let target = symlink_root.path.join("target");
+        fs::create_dir(&target).unwrap();
+        let link = symlink_root.path.join("link");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        assert!(ensure_private_state_dir(&link).is_err());
+        assert!(write_daemon_state_at(&link, &state).is_err());
+        assert!(read_daemon_state_at(&link).is_none());
+
+        let file_root = TestDir::new();
+        let file_dir = file_root.path.join("daemon");
+        ensure_private_state_dir(&file_dir).unwrap();
+        let other = file_root.path.join("elsewhere");
+        fs::write(&other, b"x").unwrap();
+        std::os::unix::fs::symlink(&other, state_path_in(&file_dir)).unwrap();
+        assert!(write_daemon_state_at(&file_dir, &state).is_err());
+        assert!(read_daemon_state_at(&file_dir).is_none());
+    }
+
+    #[test]
+    fn ownership_requires_exact_canonical_command_and_start_time() {
+        let record = dummy_state(
+            12345,
+            "/tmp/proxybot gateway wireguard-daemon --state /tmp/peers.json",
+            "Thu Jan 1 00:00:00 2026",
+        );
+        assert!(ownership_matches(
+            &record,
+            &record.pid_command,
+            &record.pid_started
+        ));
+        assert!(!ownership_matches(
+            &record,
+            "/tmp/proxybot gateway wireguard-daemon --state /tmp/other.json",
+            &record.pid_started
+        ));
+        assert!(!ownership_matches(
+            &record,
+            &record.pid_command,
+            "Thu Jan 1 00:00:01 2026"
+        ));
+        let mut empty = record.clone();
+        empty.pid_command.clear();
+        assert!(!ownership_matches(
+            &empty,
+            &empty.pid_command,
+            &empty.pid_started
+        ));
+    }
+
+    #[test]
+    fn stop_does_not_signal_a_reused_or_foreign_pid() {
+        let mut child = Command::new("sleep")
+            .arg("30")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let (command, started) = capture_process_identity(pid).unwrap();
+        assert!(!command.is_empty());
+        assert!(!started.is_empty());
+        let root = TestDir::new();
+        let dir = root.path.join("wireguard-daemon");
+        ensure_private_state_dir(&dir).unwrap();
+        // Wrong start token on a real live PID: ownership must fail and stop
+        // must remove the stale record without signalling the process.
+        let mut record = dummy_state(pid, &command, "Thu Jan 1 00:00:00 1970");
+        record.pid_started = "Thu Jan 1 00:00:00 1970".into();
+        write_daemon_state_at(&dir, &record).unwrap();
+        assert!(!daemon_owned(&record));
+        assert!(stop_detached_in(&dir).unwrap());
+        thread::sleep(Duration::from_millis(150));
+        assert!(
+            child.try_wait().unwrap().is_none(),
+            "foreign PID must not be signalled"
+        );
+        assert!(read_daemon_state_at(&dir).is_none());
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }

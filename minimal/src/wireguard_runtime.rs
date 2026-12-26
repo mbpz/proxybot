@@ -8,6 +8,8 @@
 //! Scope is deliberately IPv4-first: WireGuard IPv6 payloads, non-TCP traffic
 //! other than UDP/53 DNS and QUIC policy are fail-closed/dropped and counted.
 //! This is not an IPv6/no-leak claim; MIN-20 owns full DNS/UDP/QUIC policy.
+//! DNS uses a non-blocking connected UDP socket with a bounded pending map;
+//! the main loop never waits for upstream network I/O.
 
 use crate::gateway_transport::{HandoffRequest, HandoffStream, PeerContext, PeerHandoff};
 use crate::wireguard_peer::{
@@ -24,7 +26,7 @@ use smoltcp::phy::{ChecksumCapabilities, Device, DeviceCapabilities, Medium, RxT
 use smoltcp::socket::{tcp, udp};
 use smoltcp::time::Instant as SmolInstant;
 use smoltcp::wire::{HardwareAddress, IpAddress, IpCidr};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
@@ -39,6 +41,9 @@ const MAX_TCP_RX: usize = 64 * 1024;
 const MAX_TCP_TX: usize = 64 * 1024;
 const MAX_PENDING_PROXY: usize = 256 * 1024;
 const MAX_EVENTS: usize = 64;
+const MAX_DNS_PENDING: usize = 64;
+const MAX_DNS_QUERY: usize = 4096;
+const DNS_PENDING_TIMEOUT: Duration = Duration::from_secs(3);
 const RELOAD_INTERVAL: Duration = Duration::from_millis(250);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
@@ -147,6 +152,7 @@ pub struct WireGuardRuntimeStatus {
     pub events: Vec<crate::gateway_transport::TransportEvent>,
     pub dns_queries: u64,
     pub dns_failures: u64,
+    pub dns_local_addr: Option<SocketAddr>,
     pub rejected_packets: u64,
     pub ipv6_dropped: u64,
     pub unsupported_protocol_dropped: u64,
@@ -170,6 +176,7 @@ impl WireGuardRuntimeStatus {
             events: Vec::new(),
             dns_queries: 0,
             dns_failures: 0,
+            dns_local_addr: None,
             rejected_packets: 0,
             ipv6_dropped: 0,
             unsupported_protocol_dropped: 0,
@@ -425,6 +432,9 @@ struct Worker {
     tcp_listeners: Vec<(u16, smoltcp::iface::SocketHandle)>,
     tcp_connections: Vec<TcpConnection>,
     dns_socket: smoltcp::iface::SocketHandle,
+    dns_upstream_socket: Option<UdpSocket>,
+    dns_pending: HashMap<u16, PendingDns>,
+    next_dns_txid: u16,
     start: Instant,
     server_private: StaticSecret,
     server_public: PublicKey,
@@ -443,6 +453,13 @@ struct Worker {
     tcp_accepted: u64,
     tcp_completed: u64,
     tcp_dropped: u64,
+}
+
+#[derive(Debug)]
+struct PendingDns {
+    original_id: [u8; 2],
+    metadata: udp::UdpMetadata,
+    sent_at: Instant,
 }
 
 fn add_tcp_listener(
@@ -476,13 +493,10 @@ fn ip_from_smoltcp(addr: IpAddress) -> IpAddr {
     }
 }
 
-fn forward_dns_query(query: &[u8], upstream: Option<SocketAddr>) -> Result<Vec<u8>> {
+fn connect_dns_upstream(upstream: Option<SocketAddr>) -> Result<Option<UdpSocket>> {
     let Some(upstream) = upstream else {
-        bail!("DNS upstream is disabled");
+        return Ok(None);
     };
-    if query.len() < 12 || query.len() > MAX_UDP_PACKET {
-        bail!("invalid DNS query length");
-    }
     let bind = if upstream.is_ipv4() {
         SocketAddr::from(([0, 0, 0, 0], 0))
     } else {
@@ -490,20 +504,12 @@ fn forward_dns_query(query: &[u8], upstream: Option<SocketAddr>) -> Result<Vec<u
     };
     let socket = UdpSocket::bind(bind).context("bind DNS upstream socket")?;
     socket
-        .set_read_timeout(Some(Duration::from_secs(2)))
-        .context("set DNS upstream timeout")?;
+        .connect(upstream)
+        .with_context(|| format!("connect DNS upstream {upstream}"))?;
     socket
-        .send_to(query, upstream)
-        .context("send DNS query to upstream")?;
-    let mut response = vec![0u8; MAX_UDP_PACKET];
-    let (length, _) = socket
-        .recv_from(&mut response)
-        .context("receive DNS upstream response")?;
-    if length < 12 || response[..2] != query[..2] {
-        bail!("DNS upstream returned an invalid response");
-    }
-    response.truncate(length);
-    Ok(response)
+        .set_nonblocking(true)
+        .context("set DNS upstream nonblocking")?;
+    Ok(Some(socket))
 }
 
 impl Worker {
@@ -544,6 +550,7 @@ impl Worker {
             tcp_listeners.push((port, add_tcp_listener(&mut sockets, port)?));
         }
         let rate_limiter = Arc::new(RateLimiter::new(&loaded.server_public, 10));
+        let dns_upstream_socket = connect_dns_upstream(config.dns_upstream)?;
         let mut peers = Vec::new();
         let mut next_peer_index = 1u32;
         let total_peers = loaded.peers.len();
@@ -577,6 +584,9 @@ impl Worker {
             status.server_public_key = loaded.server_public_key.clone();
             status.last_heartbeat_at_ms = now_ms();
             status.last_error = peer_limit_error.clone();
+            status.dns_local_addr = dns_upstream_socket
+                .as_ref()
+                .and_then(|socket| socket.local_addr().ok());
             status.peers = peers
                 .iter()
                 .map(|peer| WireGuardPeerStatus {
@@ -599,6 +609,9 @@ impl Worker {
             tcp_listeners,
             tcp_connections: Vec::new(),
             dns_socket,
+            dns_upstream_socket,
+            dns_pending: HashMap::new(),
+            next_dns_txid: 0,
             start,
             server_private: loaded.server_private,
             server_public: loaded.server_public,
@@ -833,6 +846,19 @@ impl Worker {
     }
 
     fn poll_dns(&mut self) {
+        self.poll_dns_responses();
+        let now = Instant::now();
+        let expired: Vec<u16> = self
+            .dns_pending
+            .iter()
+            .filter_map(|(id, pending)| {
+                (now.duration_since(pending.sent_at) >= DNS_PENDING_TIMEOUT).then_some(*id)
+            })
+            .collect();
+        for id in expired {
+            self.dns_pending.remove(&id);
+            self.dns_failures += 1;
+        }
         for _ in 0..16 {
             let received = {
                 let socket = self.sockets.get_mut::<udp::Socket>(self.dns_socket);
@@ -845,16 +871,99 @@ impl Worker {
                 break;
             };
             self.dns_queries += 1;
-            match forward_dns_query(&query, self.config.dns_upstream) {
-                Ok(response) => {
-                    let socket = self.sockets.get_mut::<udp::Socket>(self.dns_socket);
-                    if socket.send_slice(&response, metadata).is_err() {
-                        self.dns_failures += 1;
-                    }
+            if query.len() < 12 || query.len() > MAX_DNS_QUERY || query[2] & 0x80 != 0 {
+                self.dns_failures += 1;
+                continue;
+            }
+            if self.dns_pending.len() >= MAX_DNS_PENDING {
+                self.dns_failures += 1;
+                self.last_error = Some("DNS pending queue is full; dropping query".into());
+                continue;
+            }
+            let Some(upstream) = self.dns_upstream_socket.as_ref() else {
+                self.dns_failures += 1;
+                continue;
+            };
+            let id = loop {
+                self.next_dns_txid = self.next_dns_txid.wrapping_add(1);
+                if self.next_dns_txid != 0 && !self.dns_pending.contains_key(&self.next_dns_txid) {
+                    break self.next_dns_txid;
+                }
+            };
+            let mut outgoing = query.clone();
+            outgoing[0..2].copy_from_slice(&id.to_be_bytes());
+            let send_result = upstream.send(&outgoing);
+            match send_result {
+                Ok(length) if length == outgoing.len() => {
+                    self.dns_pending.insert(
+                        id,
+                        PendingDns {
+                            original_id: [query[0], query[1]],
+                            metadata,
+                            sent_at: Instant::now(),
+                        },
+                    );
+                }
+                Ok(_) => {
+                    self.dns_failures += 1;
+                }
+                Err(error)
+                    if error.kind() == io::ErrorKind::WouldBlock
+                        || error.kind() == io::ErrorKind::Interrupted =>
+                {
+                    self.dns_failures += 1;
                 }
                 Err(error) => {
                     self.dns_failures += 1;
-                    self.last_error = Some(format!("DNS relay: {error:#}"));
+                    self.last_error = Some(format!("DNS upstream send: {error}"));
+                }
+            }
+        }
+    }
+
+    fn poll_dns_responses(&mut self) {
+        if self.dns_upstream_socket.is_none() {
+            return;
+        }
+        let mut buffer = vec![0u8; MAX_UDP_PACKET];
+        for _ in 0..64 {
+            let receive_result = self
+                .dns_upstream_socket
+                .as_ref()
+                .map(|socket| socket.recv(&mut buffer));
+            let Some(receive_result) = receive_result else {
+                break;
+            };
+            match receive_result {
+                Ok(length) => {
+                    if length < 12 {
+                        self.dns_failures += 1;
+                        continue;
+                    }
+                    let id = u16::from_be_bytes([buffer[0], buffer[1]]);
+                    let Some(pending) = self.dns_pending.remove(&id) else {
+                        self.dns_failures += 1;
+                        continue;
+                    };
+                    buffer[0..2].copy_from_slice(&pending.original_id);
+                    let socket = self.sockets.get_mut::<udp::Socket>(self.dns_socket);
+                    if socket
+                        .send_slice(&buffer[..length], pending.metadata)
+                        .is_err()
+                    {
+                        self.dns_failures += 1;
+                    }
+                }
+                Err(error)
+                    if error.kind() == io::ErrorKind::WouldBlock
+                        || error.kind() == io::ErrorKind::Interrupted =>
+                {
+                    break;
+                }
+                Err(error) => {
+                    self.dns_failures += 1;
+                    self.last_error = Some(format!("DNS upstream receive: {error}"));
+                    break;
                 }
             }
         }
@@ -1135,6 +1244,10 @@ impl Worker {
         status.last_error = self.last_error.clone();
         status.dns_queries = self.dns_queries;
         status.dns_failures = self.dns_failures;
+        status.dns_local_addr = self
+            .dns_upstream_socket
+            .as_ref()
+            .and_then(|socket| socket.local_addr().ok());
         status.rejected_packets = self.rejected_packets;
         status.ipv6_dropped = self.ipv6_dropped;
         status.unsupported_protocol_dropped = self.unsupported_protocol_dropped;
@@ -1809,6 +1922,310 @@ mod tests {
         assert_eq!(status.dns_queries, 1);
         assert_eq!(status.dns_failures, 0);
         drop(runtime);
+        drop(dir);
+    }
+
+    fn dns_query_bytes() -> Vec<u8> {
+        vec![
+            0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 7, b'e', b'x', b'a', b'm', b'p',
+            b'l', b'e', 0, 0, 1, 0, 1,
+        ]
+    }
+
+    fn send_client_dns_query(client: &mut TestClient, handle: smoltcp::iface::SocketHandle) {
+        client
+            .sockets
+            .get_mut::<udp::Socket>(handle)
+            .send_slice(
+                &dns_query_bytes(),
+                (IpAddress::Ipv4(Ipv4Addr::new(10, 7, 0, 1)), 53),
+            )
+            .unwrap();
+    }
+
+    #[test]
+    fn slow_dns_upstream_does_not_block_tcp_or_loop() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("slow-dns", Some("127.0.0.1")).unwrap();
+        let upstream_socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let upstream_addr = upstream_socket.local_addr().unwrap();
+        let upstream = thread::spawn(move || {
+            let mut query = [0u8; 512];
+            let (length, client) = upstream_socket.recv_from(&mut query).unwrap();
+            thread::sleep(Duration::from_millis(900));
+            let mut response = query[..length].to_vec();
+            if response.len() >= 4 {
+                response[2] = 0x81;
+                response[3] = 0x80;
+                response.extend_from_slice(b"SLOW-DNS-OK");
+            }
+            let _ = upstream_socket.send_to(&response, client);
+        });
+
+        let echo_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let echo_target = echo_listener.local_addr().unwrap();
+        let echo = thread::spawn(move || {
+            let (mut stream, _) = echo_listener.accept().unwrap();
+            let mut buffer = [0u8; 4];
+            stream.read_exact(&mut buffer).unwrap();
+            stream.write_all(b"pong").unwrap();
+        });
+        let handoff = Arc::new(RecordingHandoff {
+            target: echo_target,
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let runtime = WireGuardRuntime::start(
+            runtime_config(&path, echo_target, Some(upstream_addr)),
+            handoff,
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 61);
+        let mut udp_socket = udp::Socket::new(
+            udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
+            udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
+        );
+        udp_socket.bind(53003).unwrap();
+        let dns_handle = client.sockets.add(udp_socket);
+        send_client_dns_query(&mut client, dns_handle);
+
+        let started = Instant::now();
+        let tcp_handle = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, 40_001);
+        client.pump_until(Duration::from_secs(2), |client| {
+            client.sockets.get_mut::<tcp::Socket>(tcp_handle).state() == tcp::State::Established
+        });
+        client
+            .sockets
+            .get_mut::<tcp::Socket>(tcp_handle)
+            .send_slice(b"ping")
+            .unwrap();
+        let mut pong = Vec::new();
+        client.pump_until(Duration::from_secs(2), |client| {
+            let socket = client.sockets.get_mut::<tcp::Socket>(tcp_handle);
+            let mut buffer = [0u8; 16];
+            if socket.can_recv() {
+                if let Ok(length) = socket.recv_slice(&mut buffer) {
+                    pong.extend_from_slice(&buffer[..length]);
+                }
+            }
+            pong == b"pong"
+        });
+        assert!(
+            started.elapsed() < Duration::from_millis(700),
+            "TCP must not wait for the slow DNS upstream: {:?}",
+            started.elapsed()
+        );
+        echo.join().unwrap();
+        upstream.join().unwrap();
+        let mut dns_response = Vec::new();
+        client.pump_until(Duration::from_secs(2), |client| {
+            let socket = client.sockets.get_mut::<udp::Socket>(dns_handle);
+            if let Ok((data, _)) = socket.recv() {
+                dns_response = data.to_vec();
+            }
+            dns_response.ends_with(b"SLOW-DNS-OK")
+        });
+        assert_eq!(runtime.status().dns_queries, 1);
+        drop(runtime);
+        drop(dir);
+    }
+
+    #[test]
+    fn dns_rejects_wrong_source_and_wrong_txid() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("dns-spoof", Some("127.0.0.1")).unwrap();
+        let upstream_socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let upstream_addr = upstream_socket.local_addr().unwrap();
+        let (query_tx, query_rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let upstream = thread::spawn(move || {
+            let mut query = [0u8; 512];
+            let (length, client) = upstream_socket.recv_from(&mut query).unwrap();
+            let original = query[..length].to_vec();
+            query_tx.send(original.clone()).unwrap();
+            go_rx.recv().unwrap();
+            let mut wrong_txid = original.clone();
+            wrong_txid[0] ^= 0xff;
+            wrong_txid[2] = 0x81;
+            wrong_txid.extend_from_slice(b"WRONG-TXID");
+            upstream_socket.send_to(&wrong_txid, client).unwrap();
+            thread::sleep(Duration::from_millis(40));
+            let mut genuine = original;
+            genuine[2] = 0x81;
+            genuine[3] = 0x80;
+            genuine.extend_from_slice(b"GENUINE-UPSTREAM");
+            upstream_socket.send_to(&genuine, client).unwrap();
+            thread::sleep(Duration::from_millis(80));
+        });
+        let handoff = Arc::new(RecordingHandoff {
+            target: SocketAddr::from(([127, 0, 0, 1], 1)),
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let runtime = WireGuardRuntime::start(
+            runtime_config(
+                &path,
+                SocketAddr::from(([127, 0, 0, 1], 1)),
+                Some(upstream_addr),
+            ),
+            handoff,
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let runtime_dns_addr = runtime
+            .status()
+            .dns_local_addr
+            .expect("DNS upstream socket exists");
+        let mut client = TestClient::new(&delivery, server_addr, 62);
+        let mut udp_socket = udp::Socket::new(
+            udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
+            udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
+        );
+        udp_socket.bind(53004).unwrap();
+        let dns_handle = client.sockets.add(udp_socket);
+        send_client_dns_query(&mut client, dns_handle);
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let upstream_query_bytes = loop {
+            client.pump();
+            match query_rx.try_recv() {
+                Ok(query) => break query,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    assert!(
+                        Instant::now() < deadline,
+                        "upstream did not receive DNS query"
+                    );
+                    thread::sleep(Duration::from_millis(2));
+                }
+                Err(error) => panic!("DNS query channel closed: {error}"),
+            }
+        };
+        // Send a response with the correct rewritten txid from a different
+        // source port. The connected UDP socket must reject it by source.
+        let mut forged = upstream_query_bytes.clone();
+        forged[2] = 0x81;
+        forged.extend_from_slice(b"WRONG-SOURCE");
+        let forged_socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        forged_socket.send_to(&forged, runtime_dns_addr).unwrap();
+        thread::sleep(Duration::from_millis(20));
+        go_tx.send(()).unwrap();
+        let mut response = Vec::new();
+        client.pump_until(Duration::from_secs(4), |client| {
+            let socket = client.sockets.get_mut::<udp::Socket>(dns_handle);
+            if let Ok((data, _)) = socket.recv() {
+                response = data.to_vec();
+            }
+            !response.is_empty()
+        });
+        assert!(response.ends_with(b"GENUINE-UPSTREAM"));
+        assert!(!response.windows(10).any(|window| window == b"WRONG-SOUR"));
+        upstream.join().unwrap();
+        assert!(
+            runtime.status().dns_failures >= 1,
+            "wrong txid must be rejected and counted"
+        );
+        drop(runtime);
+        drop(dir);
+    }
+
+    #[test]
+    fn wireguard_tcp_enters_real_transparent_adapter_to_fake_proxy() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("adapter-loop", Some("127.0.0.1")).unwrap();
+        let proxy_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let proxy_addr = proxy_listener.local_addr().unwrap();
+        let proxy_thread = thread::spawn(move || {
+            let (mut stream, _) = proxy_listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 4096];
+            loop {
+                let length = stream.read(&mut buffer).unwrap();
+                if length == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buffer[..length]);
+                if request.windows(4).any(|window| window == b"\r\n\r\n")
+                    || request.len() > 64 * 1024
+                {
+                    break;
+                }
+            }
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nadapter-ok",
+                )
+                .unwrap();
+            request
+        });
+
+        let reserved = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let transparent_addr = reserved.local_addr().unwrap();
+        drop(reserved);
+        let tokio_runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let server_task = tokio_runtime.handle().spawn(async move {
+            let _ = crate::transparent::serve(transparent_addr, proxy_addr).await;
+        });
+        let probe_deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            match TcpStream::connect_timeout(&transparent_addr, Duration::from_millis(100)) {
+                Ok(probe) => {
+                    drop(probe);
+                    break;
+                }
+                Err(_) if Instant::now() < probe_deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => panic!("real transparent adapter did not start: {error}"),
+            }
+        }
+
+        let runtime = WireGuardRuntime::start(
+            runtime_config(&path, transparent_addr, None),
+            Arc::new(LocalTransparentHandoff::new(transparent_addr)),
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 71);
+        let handle = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, 40_010);
+        client.pump_until(Duration::from_secs(4), |client| {
+            client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+        });
+        client
+            .sockets
+            .get_mut::<tcp::Socket>(handle)
+            .send_slice(
+                b"GET /adapter-loop HTTP/1.1\r\nHost: example.test\r\nConnection: close\r\n\r\n",
+            )
+            .unwrap();
+        let mut response = Vec::new();
+        client.pump_until(Duration::from_secs(4), |client| {
+            let socket = client.sockets.get_mut::<tcp::Socket>(handle);
+            let mut buffer = [0u8; 2048];
+            if socket.can_recv() {
+                if let Ok(length) = socket.recv_slice(&mut buffer) {
+                    response.extend_from_slice(&buffer[..length]);
+                }
+            }
+            response.ends_with(b"adapter-ok")
+        });
+        let proxy_request = proxy_thread.join().unwrap();
+        let proxy_text = String::from_utf8_lossy(&proxy_request);
+        assert!(
+            proxy_text.starts_with("GET http://example.test/adapter-loop HTTP/1.1\r\n"),
+            "transparent adapter must rewrite the HTTP request before the proxy: {proxy_text:?}"
+        );
+        assert!(
+            proxy_text
+                .to_ascii_lowercase()
+                .contains("x-proxybot-source: gateway"),
+            "request should pass through the existing transparent adapter path"
+        );
+        assert!(response.ends_with(b"adapter-ok"));
+        drop(runtime);
+        server_task.abort();
+        tokio_runtime.shutdown_background();
         drop(dir);
     }
 
