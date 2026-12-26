@@ -24,6 +24,7 @@ Older ADRs describe the former Tauri app where ADR-0012 supersedes them.
 | [0012](0012-minimal-multiplatform-release.md) | Minimal CLI and Windows x64 release | Accepted |
 | [0013](0013-gateway-ingress-connection-identity.md) | Gateway ingress connection identity and adapter decision | Accepted (adapter deferred) |
 | [0014](0014-distribution-licensing-and-macos-signing.md) | Distribution licensing boundary and macOS signing | Accepted (engineering boundary; not legal advice) |
+| [0015](0015-gateway-transport-boundary.md) | GatewayTransport boundary and dual-backend contract | Proposed |
 
 ## When to write an ADR
 

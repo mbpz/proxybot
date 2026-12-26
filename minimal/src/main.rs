@@ -13,6 +13,8 @@ mod launchd;
 mod maintenance;
 #[cfg(target_os = "macos")]
 mod gateway_run;
+#[cfg(target_os = "macos")]
+mod gateway_transport;
 mod platform;
 mod rules;
 mod store;
@@ -347,11 +349,32 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
     let data_dir = default_data_dir();
     match args.command {
         GatewayCommand::Start { block_quic, singbox, tun, client_ip, devices } => {
-            gateway_run::start(block_quic, singbox, tun, client_ip, devices)
+            let transport = gateway_transport::SingBoxTransport::new(
+                gateway_transport::SingBoxOptions { singbox, tun, client_ip, devices },
+            );
+            use gateway_transport::GatewayTransport as _;
+            let policy = gateway_transport::TrafficPolicy::new(block_quic);
+            let report = transport.preflight(&policy)?;
+            if report.transport != transport.id() {
+                anyhow::bail!("gateway transport preflight reported an unexpected source");
+            }
+            let event = transport.start(&policy)?;
+            if event.transport() != transport.id() {
+                anyhow::bail!("gateway transport reported an unexpected event source");
+            }
+            Ok(())
         }
-        GatewayCommand::Stop => gateway_run::stop(),
-        GatewayCommand::InstallService(args) => launchd::install(args),
-        GatewayCommand::UninstallService => launchd::uninstall(),
+        GatewayCommand::Stop => {
+            use gateway_transport::GatewayTransport as _;
+            gateway_transport::SingBoxTransport::default().stop()?;
+            Ok(())
+        }
+        GatewayCommand::InstallService(args) => {
+            gateway_transport::SingBoxTransport::default().install_service(args)
+        }
+        GatewayCommand::UninstallService => {
+            gateway_transport::SingBoxTransport::default().uninstall_service()
+        }
         GatewayCommand::Service(args) => launchd::run_service(args),
         GatewayCommand::Supervise(args) => gateway_run::supervise(args),
         GatewayCommand::Install {
@@ -376,7 +399,7 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
             gateway::install(&config, &data_dir, dry_run)
         }
         GatewayCommand::Uninstall { dry_run } => gateway::uninstall(&data_dir, dry_run),
-        GatewayCommand::Status => gateway_run::status(),
+        GatewayCommand::Status => gateway_transport::SingBoxTransport::default().print_status(),
     }
 }
 

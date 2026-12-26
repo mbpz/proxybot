@@ -4,6 +4,10 @@
 //! pf route-to rules, records exit status, and restores network state when the
 //! child exits. `gateway stop` signals the supervisor; repeated stops are safe.
 
+use crate::gateway_transport::{
+    GatewayHealth, GatewayLifecycleSnapshot, GatewayRecoverySnapshot, GatewaySnapshot,
+    GatewayStatus, TrafficPolicy, TransportCapabilities, TransportId,
+};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
@@ -49,6 +53,8 @@ struct State {
     previous_forwarding: String,
     config: String,
     log_dir: String,
+    #[serde(default)]
+    block_quic: bool,
 }
 
 fn now_ms() -> i64 {
@@ -477,6 +483,24 @@ fn find_singbox(explicit: Option<&Path>) -> Result<PathBuf> {
     bail!("sing-box not found. Pass --singbox <path> or set PROXYBOT_SINGBOX_BIN")
 }
 
+/// Side-effect-free environment checks used by
+/// [`crate::gateway_transport::SingBoxTransport::preflight`]. The real `start`
+/// still owns locking, stale-state reconciliation and spawn; this probe only
+/// reports whether those can be attempted.
+pub(crate) fn preflight_singbox(singbox: Option<&Path>) -> Result<()> {
+    if !is_root() {
+        bail!("gateway start requires root: sudo proxybot gateway start");
+    }
+    if !proxyport_open() {
+        bail!("ProxyBot is not listening on 127.0.0.1:8088; start `proxybot start` first");
+    }
+    if crate::launchd::service_installed() {
+        return Ok(());
+    }
+    find_singbox(singbox)?;
+    Ok(())
+}
+
 fn wait_tun(tun: &str) -> Result<()> {
     let start = std::time::Instant::now();
     while start.elapsed() < Duration::from_secs(8) {
@@ -841,6 +865,7 @@ pub fn supervise(args: SuperviseArgs) -> Result<()> {
         previous_forwarding,
         config: config_path.display().to_string(),
         log_dir: dir.display().to_string(),
+        block_quic: args.block_quic,
     };
     write_state(&state)?;
     log_line(&dir, "supervisor.log", &format!("supervisor start instance={}", args.instance));
@@ -1454,6 +1479,75 @@ fn tun_inet(tun: &str) -> Option<String> {
         .map(|line| line.split_whitespace().next().unwrap_or_default().to_string())
 }
 
+fn snapshot_from_state(state: &State) -> GatewaySnapshot {
+    GatewaySnapshot {
+        transport: TransportId::SingBox,
+        capabilities: TransportCapabilities::for_transport(TransportId::SingBox),
+        health: GatewayHealth::from_persisted_state(&state.state),
+        policy: TrafficPolicy::new(state.block_quic),
+        peers: Vec::new(),
+        lifecycle: Some(GatewayLifecycleSnapshot {
+            instance_id: state.instance_id.clone(),
+            supervisor_pid: state.supervisor_pid,
+            child_pid: state.singbox_pid,
+            started_at: state.started_at,
+            last_heartbeat_at: state.last_heartbeat_at,
+            exit_code: state.exit_code,
+            exit_signal: state.exit_signal,
+            exit_reason: state.exit_reason.clone(),
+        }),
+        recovery: GatewayRecoverySnapshot {
+            status: state.recovery_status.clone(),
+            errors: state.recovery_errors.clone(),
+        },
+    }
+}
+
+fn live_health(state: &State) -> GatewayHealth {
+    if state.state != "running" {
+        return GatewayHealth::from_persisted_state(&state.state);
+    }
+    let supervisor_alive = alive(state.supervisor_pid);
+    let heartbeat_age = now_ms().saturating_sub(state.last_heartbeat_at) / 1000;
+    let child_alive = state.singbox_pid.map(alive).unwrap_or(false);
+    let tun_present = Command::new("ifconfig")
+        .arg(&state.tun)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    let network_changed = match crate::gateway::detect(8089).ok() {
+        Some(net) => {
+            net.interface != state.iface
+                || net.lan_cidr != state.cidr
+                || (!state.lan_ip.is_empty() && net.lan_ip != state.lan_ip)
+        }
+        None => true,
+    };
+    if !supervisor_alive || !child_alive || !tun_present || heartbeat_age > 10 || network_changed {
+        GatewayHealth::Stale
+    } else {
+        GatewayHealth::Running
+    }
+}
+
+/// Typed snapshot of the legacy state file. The file schema remains readable by
+/// old binaries; `block_quic` is optional and defaults to false when absent.
+pub(crate) fn transport_snapshot() -> Result<Option<GatewaySnapshot>> {
+    Ok(read_state().map(|state| snapshot_from_state(&state)))
+}
+
+/// Typed status view for UI/control callers. The legacy human-readable
+/// `gateway status` command remains in [`status`] and keeps its diagnostics.
+pub(crate) fn transport_status() -> Result<GatewayStatus> {
+    let Some(state) = read_state() else {
+        return Ok(GatewayStatus::stopped(TransportId::SingBox));
+    };
+    let health = live_health(&state);
+    let mut snapshot = snapshot_from_state(&state);
+    snapshot.health = health;
+    Ok(GatewayStatus { transport: TransportId::SingBox, health, snapshot: Some(snapshot) })
+}
+
 pub fn status() -> Result<()> {
     // CLI output may be piped to `head`/`grep -q`; use normal SIGPIPE behavior
     // instead of Rust's panic-on-EPIPE (release builds abort on panic).
@@ -1746,7 +1840,26 @@ mod tests {
             previous_forwarding: "0".into(),
             config: "/tmp/proxybot-test/singbox.json".into(),
             log_dir: "/tmp/proxybot-test".into(),
+            block_quic: false,
         }
+    }
+
+    #[test]
+    fn typed_snapshot_maps_state_and_legacy_state_defaults_policy() {
+        let mut state = test_state("running");
+        state.block_quic = true;
+        let snapshot = snapshot_from_state(&state);
+        assert_eq!(snapshot.transport, TransportId::SingBox);
+        assert_eq!(snapshot.health, GatewayHealth::Running);
+        assert!(snapshot.policy.block_quic);
+        assert_eq!(snapshot.lifecycle.unwrap().instance_id, "test-instance");
+        assert!(snapshot.peers.is_empty(), "peer enrichment belongs to the adapter");
+
+        let mut legacy = serde_json::to_value(&state).unwrap();
+        legacy.as_object_mut().unwrap().remove("block_quic");
+        let parsed: State = serde_json::from_value(legacy).unwrap();
+        assert!(!parsed.block_quic);
+        assert!(!snapshot_from_state(&parsed).policy.block_quic);
     }
 
     fn fake_stop(

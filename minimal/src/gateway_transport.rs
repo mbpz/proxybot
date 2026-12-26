@@ -1,0 +1,868 @@
+//! Transport-neutral Gateway boundary and the explicit sing-box/TUN adapter.
+//!
+//! GW-R1 defines the contract only: [`SingBoxTransport`] is the current
+//! compatibility backend and the legacy default. [`WireGuardTransportStub`]
+//! reserves the typed contract for the native WireGuard backend (GW-R2); it
+//! reports unavailable and is never selected by the CLI. Switching the default
+//! remains a MIN-26 GA decision.
+
+use crate::gateway_run;
+use crate::launchd;
+use crate::singbox_config;
+use anyhow::{bail, Result};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::net::IpAddr;
+use std::path::PathBuf;
+
+/// Current default until the MIN-26 GA decision. Do not flip to WireGuard in R1.
+#[allow(dead_code)]
+pub const LEGACY_DEFAULT_TRANSPORT: TransportId = TransportId::SingBox;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TransportId {
+    SingBox,
+    WireGuard,
+}
+
+/// A capability is a property of the transport contract, not a statement that
+/// a not-yet-implemented backend is available. See [`TransportCapabilities`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Capability {
+    RequiresRoot,
+    UsesTun,
+    UsesPf,
+    UsesLaunchd,
+    RequiresExternalBinary,
+    SupportsBlockQuic,
+    /// Target contract for native WireGuard (GW-R2); not available in GW-R1.
+    SupportsUnprivileged,
+    /// Target contract for WireGuard public-key/tunnel-address identity.
+    SupportsTransportConfirmedIdentity,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct TransportCapabilities {
+    items: BTreeSet<Capability>,
+}
+
+impl TransportCapabilities {
+    pub fn new(items: impl IntoIterator<Item = Capability>) -> Self {
+        Self {
+            items: items.into_iter().collect(),
+        }
+    }
+
+    pub fn contains(&self, capability: Capability) -> bool {
+        self.items.contains(&capability)
+    }
+
+    /// The current compatibility backend: root, TUN/pf, launchd, and external
+    /// sing-box binary; all peer identity metadata is inferred from TUN source
+    /// IP, never transport-confirmed.
+    pub fn singbox() -> Self {
+        Self::new([
+            Capability::RequiresRoot,
+            Capability::UsesTun,
+            Capability::UsesPf,
+            Capability::UsesLaunchd,
+            Capability::RequiresExternalBinary,
+            Capability::SupportsBlockQuic,
+        ])
+    }
+
+    /// Declared target contract for native WireGuard. In GW-R1 this only
+    /// documents the future backend contract; [`WireGuardTransportStub`]
+    /// always fails preflight/start and has no runtime implementation.
+    pub fn wireguard_contract() -> Self {
+        Self::new([
+            Capability::SupportsUnprivileged,
+            Capability::SupportsTransportConfirmedIdentity,
+            Capability::SupportsBlockQuic,
+        ])
+    }
+
+    pub fn for_transport(id: TransportId) -> Self {
+        match id {
+            TransportId::SingBox => Self::singbox(),
+            TransportId::WireGuard => Self::wireguard_contract(),
+        }
+    }
+}
+
+impl FromIterator<Capability> for TransportCapabilities {
+    fn from_iter<T: IntoIterator<Item = Capability>>(iter: T) -> Self {
+        Self::new(iter)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PeerIdentity {
+    /// No source identity is known (for example an unregistered TUN source).
+    Unknown,
+    /// Identity inferred from TUN source IP/CIDR metadata. This is not proof of
+    /// a device or user and remains the current sing-box behaviour.
+    InferredSourceIp,
+    /// Identity confirmed by the transport handshake (future WireGuard peer
+    /// public key and tunnel address). Not produced by SingBoxTransport.
+    TransportConfirmed,
+}
+
+/// Transport-neutral peer metadata consumed by UI/storage. `transport_peer_id`
+/// is an opaque transport-confirmed identifier; for native WireGuard it will
+/// carry the client public key. TUN source-IP peers leave it unset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PeerContext {
+    pub transport: TransportId,
+    #[serde(default)]
+    pub transport_peer_id: Option<String>,
+    #[serde(default)]
+    pub tunnel_addr: Option<IpAddr>,
+    #[serde(default)]
+    pub source_ip: Option<IpAddr>,
+    pub identity: PeerIdentity,
+    #[serde(default)]
+    pub display_name: Option<String>,
+}
+
+impl PeerContext {
+    pub fn unknown(transport: TransportId) -> Self {
+        Self {
+            transport,
+            transport_peer_id: None,
+            tunnel_addr: None,
+            source_ip: None,
+            identity: PeerIdentity::Unknown,
+            display_name: None,
+        }
+    }
+
+    pub fn inferred_source_ip(transport: TransportId, source_ip: IpAddr) -> Self {
+        Self {
+            source_ip: Some(source_ip),
+            identity: PeerIdentity::InferredSourceIp,
+            ..Self::unknown(transport)
+        }
+    }
+
+    /// Type-level reservation for the future WireGuard backend. GW-R1 never
+    /// produces this from a real backend and does not claim WireGuard support.
+    #[allow(dead_code)]
+    pub fn wireguard_transport_confirmed(
+        public_key: impl Into<String>,
+        tunnel_addr: IpAddr,
+    ) -> Self {
+        Self {
+            transport: TransportId::WireGuard,
+            transport_peer_id: Some(public_key.into()),
+            tunnel_addr: Some(tunnel_addr),
+            source_ip: None,
+            identity: PeerIdentity::TransportConfirmed,
+            display_name: None,
+        }
+    }
+
+    pub fn with_display_name(mut self, display_name: impl Into<String>) -> Self {
+        self.display_name = Some(display_name.into());
+        self
+    }
+}
+
+/// Transport-neutral traffic policy. R1 supports the existing block-QUIC
+/// switch; later policy fields belong here, not in backend-specific structs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrafficPolicy {
+    #[serde(default)]
+    pub block_quic: bool,
+}
+
+impl TrafficPolicy {
+    pub const fn new(block_quic: bool) -> Self {
+        Self { block_quic }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GatewayHealth {
+    Stopped,
+    Starting,
+    Running,
+    Stopping,
+    Exited,
+    RecoveryFailed,
+    Stale,
+    /// A transport contract is declared but no implementation is available.
+    Unsupported,
+    Unknown,
+}
+
+impl GatewayHealth {
+    pub fn from_persisted_state(value: &str) -> Self {
+        match value {
+            "stopped" => Self::Stopped,
+            "starting" => Self::Starting,
+            "running" => Self::Running,
+            "stopping" => Self::Stopping,
+            "exited" => Self::Exited,
+            "recovery_failed" => Self::RecoveryFailed,
+            "stale" => Self::Stale,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayLifecycleSnapshot {
+    pub instance_id: String,
+    pub supervisor_pid: u32,
+    pub child_pid: Option<u32>,
+    pub started_at: i64,
+    pub last_heartbeat_at: i64,
+    pub exit_code: Option<i32>,
+    pub exit_signal: Option<i32>,
+    pub exit_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayRecoverySnapshot {
+    pub status: String,
+    pub errors: Vec<String>,
+}
+
+/// Typed, transport-neutral snapshot for UI/storage. It deliberately has no
+/// sing-box config, TUN name, pf anchor, or WireGuard key types.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewaySnapshot {
+    pub transport: TransportId,
+    pub capabilities: TransportCapabilities,
+    pub health: GatewayHealth,
+    pub policy: TrafficPolicy,
+    pub peers: Vec<PeerContext>,
+    pub lifecycle: Option<GatewayLifecycleSnapshot>,
+    pub recovery: GatewayRecoverySnapshot,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayStatus {
+    pub transport: TransportId,
+    pub health: GatewayHealth,
+    pub snapshot: Option<GatewaySnapshot>,
+}
+
+impl GatewayStatus {
+    pub fn stopped(transport: TransportId) -> Self {
+        Self {
+            transport,
+            health: GatewayHealth::Stopped,
+            snapshot: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreflightReport {
+    pub transport: TransportId,
+    pub ready: bool,
+    pub capabilities: TransportCapabilities,
+    pub issues: Vec<String>,
+}
+
+impl PreflightReport {
+    pub fn ready(transport: TransportId, capabilities: TransportCapabilities) -> Self {
+        Self {
+            transport,
+            ready: true,
+            capabilities,
+            issues: Vec::new(),
+        }
+    }
+
+    pub fn not_ready(
+        transport: TransportId,
+        capabilities: TransportCapabilities,
+        issue: impl Into<String>,
+    ) -> Self {
+        Self {
+            transport,
+            ready: false,
+            capabilities,
+            issues: vec![issue.into()],
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "event", rename_all = "snake_case")]
+pub enum TransportEvent {
+    Started {
+        transport: TransportId,
+        instance_id: Option<String>,
+    },
+    Stopped {
+        transport: TransportId,
+    },
+    StateChanged {
+        transport: TransportId,
+        health: GatewayHealth,
+    },
+    RecoveryFailed {
+        transport: TransportId,
+        errors: Vec<String>,
+    },
+}
+
+impl TransportEvent {
+    pub fn transport(&self) -> TransportId {
+        match self {
+            Self::Started { transport, .. }
+            | Self::Stopped { transport }
+            | Self::StateChanged { transport, .. }
+            | Self::RecoveryFailed { transport, .. } => *transport,
+        }
+    }
+}
+
+/// The single seam new Gateway features must use. At most one transport may be
+/// active for an instance; implementations enforce this in preflight/start.
+pub trait GatewayTransport: Send + Sync {
+    fn id(&self) -> TransportId;
+    fn capabilities(&self) -> TransportCapabilities;
+    fn preflight(&self, policy: &TrafficPolicy) -> Result<PreflightReport>;
+    fn start(&self, policy: &TrafficPolicy) -> Result<TransportEvent>;
+    fn stop(&self) -> Result<TransportEvent>;
+    fn status(&self) -> Result<GatewayStatus>;
+    fn snapshot(&self) -> Result<Option<GatewaySnapshot>>;
+}
+
+/// Backend-specific launch settings stay in the adapter, not in the contract.
+#[derive(Debug, Clone)]
+pub struct SingBoxOptions {
+    pub singbox: Option<PathBuf>,
+    pub tun: String,
+    pub client_ip: Option<String>,
+    pub devices: Option<PathBuf>,
+}
+
+impl Default for SingBoxOptions {
+    fn default() -> Self {
+        Self {
+            singbox: None,
+            tun: "utun6".into(),
+            client_ip: None,
+            devices: None,
+        }
+    }
+}
+
+/// Explicit adapter for the existing sing-box + TUN + pf + launchd path.
+#[derive(Debug, Clone, Default)]
+pub struct SingBoxTransport {
+    options: SingBoxOptions,
+}
+
+impl SingBoxTransport {
+    pub fn new(options: SingBoxOptions) -> Self {
+        Self { options }
+    }
+
+    /// Preserve the existing human-readable `gateway status` output while the
+    /// typed contract is available through [`GatewayTransport::status`].
+    pub fn print_status(&self) -> Result<()> {
+        // Exercise the typed status path as well as the legacy rendering.
+        let _ = self.status()?;
+        gateway_run::status()
+    }
+
+    pub fn install_service(&self, args: launchd::InstallServiceArgs) -> Result<()> {
+        launchd::install(args)
+    }
+
+    pub fn uninstall_service(&self) -> Result<()> {
+        launchd::uninstall()
+    }
+
+    fn peer_contexts(&self) -> Vec<PeerContext> {
+        if let Some(path) = self.options.devices.as_deref() {
+            return singbox_config::load_devices(path)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|device| {
+                    let ip = device.client_ip.parse::<IpAddr>().ok()?;
+                    Some(
+                        PeerContext::inferred_source_ip(TransportId::SingBox, ip)
+                            .with_display_name(device.device_key),
+                    )
+                })
+                .collect();
+        }
+        self.options
+            .client_ip
+            .as_deref()
+            .and_then(|value| value.parse::<IpAddr>().ok())
+            .map(|ip| vec![PeerContext::inferred_source_ip(TransportId::SingBox, ip)])
+            .unwrap_or_default()
+    }
+
+    fn enrich_snapshot(&self, snapshot: &mut GatewaySnapshot) {
+        snapshot.peers = self.peer_contexts();
+    }
+}
+
+impl GatewayTransport for SingBoxTransport {
+    fn id(&self) -> TransportId {
+        TransportId::SingBox
+    }
+
+    fn capabilities(&self) -> TransportCapabilities {
+        TransportCapabilities::singbox()
+    }
+
+    fn preflight(&self, policy: &TrafficPolicy) -> Result<PreflightReport> {
+        let capabilities = self.capabilities();
+        if policy.block_quic && !capabilities.contains(Capability::SupportsBlockQuic) {
+            return Ok(PreflightReport::not_ready(
+                self.id(),
+                capabilities,
+                "block_quic is not supported by this transport",
+            ));
+        }
+        match gateway_run::preflight_singbox(self.options.singbox.as_deref()) {
+            Ok(()) => Ok(PreflightReport::ready(self.id(), capabilities)),
+            Err(error) => Ok(PreflightReport::not_ready(
+                self.id(),
+                capabilities,
+                format!("{error:#}"),
+            )),
+        }
+    }
+
+    fn start(&self, policy: &TrafficPolicy) -> Result<TransportEvent> {
+        // `gateway_run::start` remains authoritative: it owns the start lock,
+        // stale-state reconciliation and recovery ordering. Calling the
+        // side-effect-free preflight first would incorrectly reject a start
+        // that must first report or reconcile a failed previous instance.
+        gateway_run::start(
+            policy.block_quic,
+            self.options.singbox.clone(),
+            self.options.tun.clone(),
+            self.options.client_ip.clone(),
+            self.options.devices.clone(),
+        )?;
+        let instance_id = self
+            .snapshot()?
+            .and_then(|snapshot| snapshot.lifecycle)
+            .map(|lifecycle| lifecycle.instance_id);
+        Ok(TransportEvent::Started {
+            transport: self.id(),
+            instance_id,
+        })
+    }
+
+    fn stop(&self) -> Result<TransportEvent> {
+        gateway_run::stop()?;
+        Ok(TransportEvent::Stopped {
+            transport: self.id(),
+        })
+    }
+
+    fn status(&self) -> Result<GatewayStatus> {
+        let mut status = gateway_run::transport_status()?;
+        if let Some(snapshot) = status.snapshot.as_mut() {
+            self.enrich_snapshot(snapshot);
+        }
+        Ok(status)
+    }
+
+    fn snapshot(&self) -> Result<Option<GatewaySnapshot>> {
+        let mut snapshot = gateway_run::transport_snapshot()?;
+        if let Some(snapshot) = snapshot.as_mut() {
+            self.enrich_snapshot(snapshot);
+        }
+        Ok(snapshot)
+    }
+}
+
+/// Contract-only placeholder for the future Rust WireGuard data plane
+/// (MIN-17). It has no key handling, socket, or traffic path and must not be
+/// selected as a default or presented as a working backend.
+#[derive(Debug, Clone, Copy, Default)]
+#[allow(dead_code)]
+pub struct WireGuardTransportStub;
+
+#[allow(dead_code)]
+const WIREGUARD_NOT_IMPLEMENTED: &str =
+    "WireGuard transport is not implemented in GW-R1 (MIN-16); native data plane is MIN-17";
+
+impl GatewayTransport for WireGuardTransportStub {
+    fn id(&self) -> TransportId {
+        TransportId::WireGuard
+    }
+
+    fn capabilities(&self) -> TransportCapabilities {
+        TransportCapabilities::for_transport(TransportId::WireGuard)
+    }
+
+    fn preflight(&self, _policy: &TrafficPolicy) -> Result<PreflightReport> {
+        Ok(PreflightReport::not_ready(
+            TransportId::WireGuard,
+            self.capabilities(),
+            WIREGUARD_NOT_IMPLEMENTED,
+        ))
+    }
+
+    fn start(&self, _policy: &TrafficPolicy) -> Result<TransportEvent> {
+        bail!("{WIREGUARD_NOT_IMPLEMENTED}")
+    }
+
+    fn stop(&self) -> Result<TransportEvent> {
+        bail!("{WIREGUARD_NOT_IMPLEMENTED}")
+    }
+
+    fn status(&self) -> Result<GatewayStatus> {
+        Ok(GatewayStatus {
+            transport: TransportId::WireGuard,
+            health: GatewayHealth::Unsupported,
+            snapshot: None,
+        })
+    }
+
+    fn snapshot(&self) -> Result<Option<GatewaySnapshot>> {
+        Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    #[test]
+    fn singbox_is_the_legacy_default_and_declares_its_capabilities() {
+        assert_eq!(LEGACY_DEFAULT_TRANSPORT, TransportId::SingBox);
+        let transport = SingBoxTransport::default();
+        assert_eq!(transport.id(), TransportId::SingBox);
+        assert_eq!(transport.options.tun, "utun6");
+        let caps = transport.capabilities();
+        for expected in [
+            Capability::RequiresRoot,
+            Capability::UsesTun,
+            Capability::UsesPf,
+            Capability::UsesLaunchd,
+            Capability::RequiresExternalBinary,
+            Capability::SupportsBlockQuic,
+        ] {
+            assert!(caps.contains(expected), "missing {expected:?}");
+        }
+        assert!(!caps.contains(Capability::SupportsTransportConfirmedIdentity));
+        assert!(!caps.contains(Capability::SupportsUnprivileged));
+        let object: &dyn GatewayTransport = &transport;
+        assert_eq!(object.id(), TransportId::SingBox);
+    }
+
+    #[test]
+    fn peer_contexts_keep_unknown_inferred_and_transport_confirmed_distinct() {
+        let unknown = PeerContext::unknown(TransportId::SingBox);
+        assert_eq!(unknown.identity, PeerIdentity::Unknown);
+        assert_eq!(unknown.source_ip, None);
+        assert_eq!(unknown.transport_peer_id, None);
+
+        let inferred =
+            PeerContext::inferred_source_ip(TransportId::SingBox, "192.0.2.10".parse().unwrap());
+        assert_eq!(inferred.identity, PeerIdentity::InferredSourceIp);
+        assert!(inferred.source_ip.is_some());
+        assert_eq!(inferred.transport_peer_id, None);
+        assert_eq!(inferred.tunnel_addr, None);
+
+        let wg = PeerContext::wireguard_transport_confirmed(
+            "peer-public-key",
+            "fd00::2".parse().unwrap(),
+        );
+        assert_eq!(wg.transport, TransportId::WireGuard);
+        assert_eq!(wg.identity, PeerIdentity::TransportConfirmed);
+        assert_eq!(wg.transport_peer_id.as_deref(), Some("peer-public-key"));
+        assert_eq!(wg.tunnel_addr, Some("fd00::2".parse().unwrap()));
+        assert_eq!(wg.source_ip, None);
+        let json = serde_json::to_string(&wg).unwrap();
+        assert_eq!(serde_json::from_str::<PeerContext>(&json).unwrap(), wg);
+    }
+
+    #[test]
+    fn singbox_peer_metadata_is_inferred_never_transport_confirmed() {
+        let transport = SingBoxTransport::new(SingBoxOptions {
+            client_ip: Some("192.0.2.20".into()),
+            ..SingBoxOptions::default()
+        });
+        let peers = transport.peer_contexts();
+        assert_eq!(peers.len(), 1);
+        assert_eq!(peers[0].identity, PeerIdentity::InferredSourceIp);
+        assert_eq!(peers[0].transport_peer_id, None);
+        assert_eq!(peers[0].tunnel_addr, None);
+    }
+
+    #[derive(Debug)]
+    struct FakeState {
+        health: GatewayHealth,
+        policy: TrafficPolicy,
+        peers: Vec<PeerContext>,
+        events: Vec<TransportEvent>,
+        snapshot: Option<GatewaySnapshot>,
+        fail_preflight: Option<String>,
+        fail_start: Option<String>,
+        active: bool,
+    }
+
+    struct FakeTransport {
+        id: TransportId,
+        capabilities: TransportCapabilities,
+        inner: Mutex<FakeState>,
+    }
+
+    impl FakeTransport {
+        fn new(id: TransportId, capabilities: TransportCapabilities) -> Self {
+            Self {
+                id,
+                capabilities,
+                inner: Mutex::new(FakeState {
+                    health: GatewayHealth::Stopped,
+                    policy: TrafficPolicy::default(),
+                    peers: Vec::new(),
+                    events: Vec::new(),
+                    snapshot: None,
+                    fail_preflight: None,
+                    fail_start: None,
+                    active: false,
+                }),
+            }
+        }
+
+        fn events(&self) -> Vec<TransportEvent> {
+            self.inner.lock().unwrap().events.clone()
+        }
+
+        fn set_failure(&self, preflight: Option<&str>, start: Option<&str>) {
+            let mut inner = self.inner.lock().unwrap();
+            inner.fail_preflight = preflight.map(str::to_string);
+            inner.fail_start = start.map(str::to_string);
+        }
+    }
+
+    impl GatewayTransport for FakeTransport {
+        fn id(&self) -> TransportId {
+            self.id
+        }
+
+        fn capabilities(&self) -> TransportCapabilities {
+            self.capabilities.clone()
+        }
+
+        fn preflight(&self, policy: &TrafficPolicy) -> Result<PreflightReport> {
+            let inner = self.inner.lock().unwrap();
+            if let Some(error) = &inner.fail_preflight {
+                return Ok(PreflightReport::not_ready(
+                    self.id,
+                    self.capabilities.clone(),
+                    error.clone(),
+                ));
+            }
+            if policy.block_quic && !self.capabilities.contains(Capability::SupportsBlockQuic) {
+                return Ok(PreflightReport::not_ready(
+                    self.id,
+                    self.capabilities.clone(),
+                    "block_quic is not supported by this transport",
+                ));
+            }
+            Ok(PreflightReport::ready(self.id, self.capabilities.clone()))
+        }
+
+        fn start(&self, policy: &TrafficPolicy) -> Result<TransportEvent> {
+            let report = self.preflight(policy)?;
+            if !report.ready {
+                bail!("{}", report.issues.join("; "));
+            }
+            let mut inner = self.inner.lock().unwrap();
+            if inner.active {
+                bail!("a transport is already active for this Gateway instance");
+            }
+            if let Some(error) = &inner.fail_start {
+                bail!("{error}");
+            }
+            inner.active = true;
+            inner.health = GatewayHealth::Running;
+            inner.policy = *policy;
+            let event = TransportEvent::Started {
+                transport: self.id,
+                instance_id: Some("fake-instance".into()),
+            };
+            inner.events.push(event.clone());
+            inner.snapshot = Some(GatewaySnapshot {
+                transport: self.id,
+                capabilities: self.capabilities.clone(),
+                health: GatewayHealth::Running,
+                policy: *policy,
+                peers: inner.peers.clone(),
+                lifecycle: Some(GatewayLifecycleSnapshot {
+                    instance_id: "fake-instance".into(),
+                    supervisor_pid: 1,
+                    child_pid: None,
+                    started_at: 0,
+                    last_heartbeat_at: 0,
+                    exit_code: None,
+                    exit_signal: None,
+                    exit_reason: None,
+                }),
+                recovery: GatewayRecoverySnapshot {
+                    status: "not_needed".into(),
+                    errors: Vec::new(),
+                },
+            });
+            Ok(event)
+        }
+
+        fn stop(&self) -> Result<TransportEvent> {
+            let mut inner = self.inner.lock().unwrap();
+            let was_active = inner.active;
+            inner.active = false;
+            inner.health = GatewayHealth::Stopped;
+            let event = TransportEvent::Stopped { transport: self.id };
+            if was_active {
+                inner.events.push(event.clone());
+            }
+            if let Some(snapshot) = inner.snapshot.as_mut() {
+                snapshot.health = GatewayHealth::Stopped;
+                snapshot.lifecycle = None;
+            }
+            Ok(event)
+        }
+
+        fn status(&self) -> Result<GatewayStatus> {
+            let inner = self.inner.lock().unwrap();
+            Ok(GatewayStatus {
+                transport: self.id,
+                health: inner.health,
+                snapshot: inner.snapshot.clone(),
+            })
+        }
+
+        fn snapshot(&self) -> Result<Option<GatewaySnapshot>> {
+            Ok(self.inner.lock().unwrap().snapshot.clone())
+        }
+    }
+
+    #[test]
+    fn fake_transport_lifecycle_capabilities_and_snapshot() {
+        let transport = FakeTransport::new(
+            TransportId::SingBox,
+            TransportCapabilities::new([Capability::SupportsBlockQuic]),
+        );
+        let policy = TrafficPolicy::new(true);
+        assert!(transport.preflight(&policy).unwrap().ready);
+        assert_eq!(transport.status().unwrap().health, GatewayHealth::Stopped);
+
+        let started = transport.start(&policy).unwrap();
+        assert_eq!(started.transport(), TransportId::SingBox);
+        assert!(matches!(
+            started,
+            TransportEvent::Started {
+                instance_id: Some(_),
+                ..
+            }
+        ));
+        assert!(
+            transport.start(&policy).is_err(),
+            "only one active transport is allowed"
+        );
+
+        let status = transport.status().unwrap();
+        assert_eq!(status.health, GatewayHealth::Running);
+        let snapshot = transport.snapshot().unwrap().unwrap();
+        assert_eq!(snapshot.transport, TransportId::SingBox);
+        assert_eq!(snapshot.health, GatewayHealth::Running);
+        assert_eq!(snapshot.policy, policy);
+        assert!(snapshot
+            .capabilities
+            .contains(Capability::SupportsBlockQuic));
+        assert!(snapshot.lifecycle.is_some());
+        assert_eq!(snapshot.recovery.status, "not_needed");
+
+        let stopped = transport.stop().unwrap();
+        assert_eq!(
+            stopped,
+            TransportEvent::Stopped {
+                transport: TransportId::SingBox
+            }
+        );
+        assert_eq!(transport.status().unwrap().health, GatewayHealth::Stopped);
+        assert_eq!(
+            transport.snapshot().unwrap().unwrap().health,
+            GatewayHealth::Stopped
+        );
+        assert!(transport.stop().is_ok(), "stop is idempotent");
+        assert_eq!(
+            transport.events(),
+            vec![
+                started,
+                TransportEvent::Stopped {
+                    transport: TransportId::SingBox
+                }
+            ]
+        );
+    }
+
+    #[test]
+    fn fake_transport_reports_capability_preflight_failure_without_activating() {
+        let transport = FakeTransport::new(TransportId::SingBox, TransportCapabilities::default());
+        let report = transport.preflight(&TrafficPolicy::new(true)).unwrap();
+        assert!(!report.ready);
+        assert!(report
+            .issues
+            .iter()
+            .any(|issue| issue.contains("block_quic")));
+
+        let error = transport.start(&TrafficPolicy::new(true)).unwrap_err();
+        assert!(format!("{error:#}").contains("block_quic"));
+        assert_eq!(transport.status().unwrap().health, GatewayHealth::Stopped);
+        assert!(transport.snapshot().unwrap().is_none());
+        assert!(transport.events().is_empty());
+    }
+
+    #[test]
+    fn fake_transport_surfaces_preflight_and_start_errors() {
+        let transport = FakeTransport::new(
+            TransportId::SingBox,
+            TransportCapabilities::new([Capability::SupportsBlockQuic]),
+        );
+        transport.set_failure(Some("preflight denied"), Some("spawn failed"));
+        let report = transport.preflight(&TrafficPolicy::default()).unwrap();
+        assert!(!report.ready);
+        assert_eq!(report.issues, vec!["preflight denied".to_string()]);
+        let error = transport.start(&TrafficPolicy::default()).unwrap_err();
+        assert!(format!("{error:#}").contains("preflight denied"));
+        transport.set_failure(None, Some("spawn failed"));
+        let error = transport.start(&TrafficPolicy::default()).unwrap_err();
+        assert!(format!("{error:#}").contains("spawn failed"));
+        assert_eq!(transport.status().unwrap().health, GatewayHealth::Stopped);
+        assert!(transport.events().is_empty());
+    }
+
+    #[test]
+    fn wireguard_stub_is_explicitly_unavailable_and_not_the_default() {
+        let stub = WireGuardTransportStub;
+        assert_eq!(stub.id(), TransportId::WireGuard);
+        assert!(stub
+            .capabilities()
+            .contains(Capability::SupportsTransportConfirmedIdentity));
+        let report = stub.preflight(&TrafficPolicy::default()).unwrap();
+        assert!(!report.ready);
+        assert!(report.issues[0].contains("not implemented"));
+        assert!(stub.start(&TrafficPolicy::default()).is_err());
+        assert!(stub.stop().is_err());
+        assert_eq!(stub.status().unwrap().health, GatewayHealth::Unsupported);
+        assert!(stub.snapshot().unwrap().is_none());
+        assert_ne!(LEGACY_DEFAULT_TRANSPORT, TransportId::WireGuard);
+    }
+}
