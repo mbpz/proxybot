@@ -123,6 +123,12 @@ always stops the local ProxyBot server it started. The sequence:
 - `minimal/gateway-launchd-test.sh` (the non-interactive launchd lifecycle,
   bad install, no autostart, start/stop, child kill/no auto-restart, forwarding,
   utun6 and Mac internet checks);
+- before the injected start, section B asserts the state left by section A is
+  `stopped`/absent and that no recorded supervisor/sing-box PID or matching
+  process is alive, archives `/tmp/proxybot-gateway` into the artifact log
+  directory, and removes only that owned state directory so
+  `PROXYBOT_RECOVERY_FAIL=1` is inherited by the new supervisor rather than
+  consumed by stale-state cleanup;
 - direct `PROXYBOT_RECOVERY_FAIL=1` start → non-zero stop → preserved
   `recovery_failed`/injected error/status retry hint → successful retry →
   idempotent repeated stop, plus running TUN/pf-anchor/forwarding checks;

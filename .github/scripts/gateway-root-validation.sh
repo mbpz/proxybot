@@ -20,7 +20,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG_DIR="${GATEWAY_ROOT_LOG_DIR:-/tmp/proxybot-gateway-root-$(date +%Y%m%d-%H%M%S)}"
 BIN="${PROXYBOT_BIN:-$ROOT/minimal/target/release/proxybot}"
 SINGBOX="${PROXYBOT_SINGBOX_BIN:-}"
-STATE_FILE="/tmp/proxybot-gateway/state.json"
+STATE_DIR="/tmp/proxybot-gateway"
+STATE_FILE="$STATE_DIR/state.json"
 PLIST="/Library/LaunchDaemons/com.proxybot.gateway.plist"
 LABEL="com.proxybot.gateway"
 ANCHORS="com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr"
@@ -248,6 +249,73 @@ fi
 section "B. PROXYBOT_RECOVERY_FAIL=1 failure, retry and repeated stop"
 run_timeout 60 "$BIN" gateway stop >"$LOG_DIR/recovery-pre-stop.log" 2>&1 || true
 run_timeout 60 "$BIN" gateway uninstall-service >"$LOG_DIR/recovery-pre-uninstall.log" 2>&1 || true
+
+# Section A leaves an owned, stopped instance state behind. Remove that old
+# state only after confirming nothing from it is running; otherwise
+# `gateway start` would consume the injected env while cleaning the old state
+# and fail before spawning the new supervisor (making section B test the wrong
+# path). This is an isolated ephemeral host and CLEANUP_OWNED is required.
+if [ "$CLEANUP_OWNED" != "1" ] || [ "$STATE_DIR" != "/tmp/proxybot-gateway" ]; then
+  fail "B reset: refusing to remove state without owned isolated-host guards"
+  exit 1
+fi
+if python3 - "$STATE_FILE" <<'PY'
+import json, os, sys
+p = sys.argv[1]
+if not os.path.exists(p):
+    raise SystemExit(0)
+d = json.load(open(p))
+print("pre-injection state:", d.get("state"))
+assert d.get("state") == "stopped", d.get("state")
+PY
+then
+  pass "B reset: pre-injection state is stopped or absent"
+else
+  fail "B reset: pre-injection state is not stopped/absent"
+  exit 1
+fi
+OLD_PIDS="$(python3 - "$STATE_FILE" <<'PY'
+import json, os, sys
+p = sys.argv[1]
+if os.path.exists(p):
+    d = json.load(open(p))
+    for key in ("supervisor_pid", "singbox_pid"):
+        pid = d.get(key)
+        if pid:
+            print(pid)
+PY
+)"
+for pid in $OLD_PIDS; do
+  if kill -0 "$pid" 2>/dev/null; then
+    fail "B reset: recorded pid $pid is still alive; refusing to remove state"
+    exit 1
+  fi
+done
+pass "B reset: no recorded supervisor/singbox process is alive"
+if pgrep -f 'proxybot gateway supervise' >/dev/null 2>&1 \
+  || pgrep -f 'proxybot gateway service' >/dev/null 2>&1 \
+  || pgrep -f 'sing-box run -c /tmp/proxybot-gateway' >/dev/null 2>&1; then
+  fail "B reset: a gateway/supervise/sing-box process is still present"
+  pgrep -fl 'proxybot gateway|sing-box run -c /tmp/proxybot-gateway' 2>/dev/null || true
+  exit 1
+fi
+pass "B reset: no gateway/supervisor/sing-box process remains"
+if [ -d "$STATE_DIR" ]; then
+  rm -rf "$LOG_DIR/gateway-state-before-injection"
+  if ! cp -R "$STATE_DIR" "$LOG_DIR/gateway-state-before-injection"; then
+    fail "B reset: could not archive $STATE_DIR"
+    exit 1
+  fi
+  if ! rm -rf "$STATE_DIR"; then
+    fail "B reset: could not remove $STATE_DIR"
+    exit 1
+  fi
+fi
+if [ -e "$STATE_DIR" ]; then
+  fail "B reset: $STATE_DIR still exists after removal"
+  exit 1
+fi
+pass "B reset: archived and removed owned stopped state before injected start"
 
 run_timeout 90 env PROXYBOT_RECOVERY_FAIL=1 PROXYBOT_SINGBOX_BIN="$SINGBOX" \
   "$BIN" gateway start --singbox "$SINGBOX" >"$LOG_DIR/recovery-start.log" 2>&1
