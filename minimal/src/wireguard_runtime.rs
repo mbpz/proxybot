@@ -577,6 +577,12 @@ impl Worker {
             status.server_public_key = loaded.server_public_key.clone();
             status.last_heartbeat_at_ms = now_ms();
             status.last_error = peer_limit_error.clone();
+            status.peers = peers
+                .iter()
+                .map(|peer| WireGuardPeerStatus {
+                    context: peer.context(),
+                })
+                .collect();
             let instance_id = status.instance_id.clone();
             status.push_event(crate::gateway_transport::TransportEvent::Started {
                 transport: crate::gateway_transport::TransportId::WireGuard,
@@ -1691,6 +1697,11 @@ mod tests {
         )
         .unwrap();
         let server_addr = runtime.status().listen_addr.unwrap();
+        assert_eq!(
+            runtime.status().peers.len(),
+            2,
+            "initial snapshot must already publish authorized peer contexts"
+        );
 
         let mut alice_client = TestClient::new(&alice, server_addr, 31);
         let mut bob_client = TestClient::new(&bob, server_addr, 32);
