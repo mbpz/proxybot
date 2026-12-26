@@ -1,0 +1,14 @@
+[package]
+name = "proxybot-desktop-spike"
+version = "0.0.1"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Local pinned source verification manifest.
+# Rune rev pin: fe9b5cfd5409a32d66958d3ecad4645197ae2c75
+# Final git manifest template: desktop/Cargo.git.toml
+rune = { path = "/tmp/rune-research/crates/rune", default-features = false, features = ["full-runtime", "headless", "tooling", "text-edit", "text-full", "virtual-list", "png", "json", "cpu-boot", "a11y-tree", "metal-backend"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }

@@ -1,0 +1,28 @@
+command: /usr/bin/time -l env PB2_SPIKE_EXIT_AFTER_MS=6500 PB2_SPIKE_STATUS_FILE=... proxybot-desktop-spike (debug)
+time_to_status_file_s=0.2
+wrapper_pid=35829 child_pid=35831
+sample_2s: 35831   9.2 199696 00:03 (pid %cpu rss_kb etime)
+sample_4s: 35831  27.7 201104 00:05 (pid %cpu rss_kb etime)
+wrapper_rc=0 total_wall_s=6.726
+--- /usr/bin/time -l ---
+        6.60 real         1.09 user         0.09 sys
+           206471168  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               13851  page reclaims
+                  16  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                5224  involuntary context switches
+          7280945868  instructions retired
+          4098265357  cycles elapsed
+           186352768  peak memory footprint
+--- status ---
+{"rune_rev":"fe9b5cfd5409a32d66958d3ecad4645197ae2c75","dark":false,"draft_bytes":48,"event_count":27,"last_event":"tokio auto-exit","bridge_closed":true,"produced":27,"dropped_full":0,"received":28,"tasks_started":1,"tasks_stopped":true,"setup_ms":61,"first_poll_ms":117,"bridge_tick_ms":250,"rune_cpu_first":"","rune_gpu_backend":""}
+

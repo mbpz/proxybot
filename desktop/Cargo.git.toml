@@ -1,0 +1,16 @@
+[package]
+name = "proxybot-desktop-spike"
+version = "0.0.1"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Commit-ready upstream pin template for the MIN-32 Rune spike.
+# The local build in this environment used Cargo.toml with the same package/features
+# pointing at the verified pinned sparse source, because Cargo's full git fetch did
+# not complete on the slow network. Regenerate Cargo.lock from this manifest when
+# the immutable git fetch is available.
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["full-runtime", "headless", "tooling", "text-edit", "text-full", "virtual-list", "png", "json", "cpu-boot", "a11y-tree", "metal-backend"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }

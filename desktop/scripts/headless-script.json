@@ -1,0 +1,9 @@
+{
+  "events": [
+    {"t": 0.10, "type": "tap", "key": "draft-input"},
+    {"t": 0.25, "type": "type", "text": "\n脚本输入：你好 Rune", "every": 0.02},
+    {"t": 0.75, "type": "tap", "key": "theme-toggle"},
+    {"t": 0.95, "type": "wheel", "key": "rows-scroll", "dy": -1200},
+    {"t": 1.15, "type": "tap", "key": "copy-button"}
+  ]
+}

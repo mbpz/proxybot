@@ -151,6 +151,10 @@ on phones must be removed manually. System Keychain removal may require
   limits. It is not covered by the Core HTTP-proxy support claim.
 - **Signing:** macOS archives are checksum-verified but not Developer ID signed
   or notarized. Gatekeeper behavior depends on how the archive is downloaded.
+- **Native desktop spike (MIN-32 / PB2-D0, Rune):** conditional-go for a bounded
+  follow-up only; not part of the shipping app, not integrated into `minimal/`, and not
+  verified on Windows or with a real OS IME/system clipboard. See
+  [desktop/README.md](desktop/README.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md).
 
 Detailed support boundaries are in [status](docs/status.md) and the
 [release checklist](docs/release-checklist.md).
@@ -171,6 +175,7 @@ sh minimal/rc-smoke-test.sh          # clean-install/HTTP/HTTPS/uninstall smoke
 - [Gateway Beta](docs/gateway-beta.md)
 - [Status and known limitations](docs/status.md)
 - [Architecture decisions](docs/adr/README.md)
+- [Native desktop spike (Rune, MIN-32)](desktop/README.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)
 - [Third-party and distribution notes](docs/legal/sing-box.md)
 
 ## License

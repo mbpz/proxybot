@@ -1,0 +1,32 @@
+app_work_path=/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-29333/ProxyBot Rune Spike.app
+ProxyBot Rune Spike.app/Contents/_CodeSignature/CodeResources
+ProxyBot Rune Spike.app/Contents/Info.plist
+ProxyBot Rune Spike.app/Contents/MacOS/proxybot-desktop-spike
+--- Info.plist ---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>ProxyBot Rune Spike</string>
+	<key>CFBundleExecutable</key>
+	<string>proxybot-desktop-spike</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.proxybot.rune-spike</string>
+	<key>CFBundleName</key>
+	<string>ProxyBot Rune Spike</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.0.1</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+</dict>
+</plist>
+--- binary ---
+/tmp/rune-spike-target/debug/proxybot-desktop-spike: Mach-O 64-bit executable arm64
+1aa30d734b0098ac460c2d0402ae7a65ad61e8fa155f51777954bf798ff2b869  /tmp/rune-spike-target/debug/proxybot-desktop-spike

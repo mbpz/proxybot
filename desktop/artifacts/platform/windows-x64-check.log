@@ -1,0 +1,48 @@
+$ rustc --version --verbose
+rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: aarch64-apple-darwin
+release: 1.100.1
+LLVM version: 23.1.8
+$ rustup --version
+(eval):5: command not found: rustup
+$ rustc --print target-libdir --target x86_64-pc-windows-msvc
+/opt/homebrew/Cellar/rust/1.100.1/lib/rustlib/x86_64-pc-windows-msvc/lib
+$ test -d "$(rustc --print target-libdir --target x86_64-pc-windows-msvc)"
+missing
+$ cargo check --target x86_64-pc-windows-msvc --manifest-path desktop/Cargo.toml
+    Checking rune-alloc v0.1.0 (/tmp/rune-research/crates/rune-alloc)
+    Checking rune-json v0.1.0 (/tmp/rune-research/crates/rune-json)
+    Checking rune-win32 v0.1.0 (/tmp/rune-research/crates/rune-win32)
+    Checking procwatch v0.1.0 (/tmp/rune-research/crates/procwatch)
+    Checking rune-deflate v0.1.0 (/tmp/rune-research/crates/rune-deflate)
+    Checking rune-unicode v0.1.0 (/tmp/rune-research/crates/rune-unicode)
+    Checking bytemuck v1.25.2
+    Checking raw-window-handle v0.6.2
+    Checking rune-justify v0.1.0 (/tmp/rune-research/crates/rune-justify)
+    Checking rune-layout v0.0.1 (/tmp/rune-research/crates/rune-layout)
+error[E0463]: can't find crate for `std`
+  |
+  = note: the `x86_64-pc-windows-msvc` target may not be installed
+  = help: consider downloading the target with `rustup target add x86_64-pc-windows-msvc`
+
+error[E0463]: can't find crate for `core`
+  |
+  = note: the `x86_64-pc-windows-msvc` target may not be installed
+  = help: consider downloading the target with `rustup target add x86_64-pc-windows-msvc`
+
+For more information about this error, try `rustc --explain E0463`.
+error: could not compile `rune-win32` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `rune-alloc` (lib) due to 1 previous error
+error: could not compile `raw-window-handle` (lib) due to 1 previous error
+error: could not compile `rune-justify` (lib) due to 1 previous error
+error: could not compile `procwatch` (lib) due to 1 previous error
+error: could not compile `rune-json` (lib) due to 1 previous error
+error: could not compile `rune-unicode` (lib) due to 1 previous error
+error: could not compile `bytemuck` (lib) due to 1 previous error
+error: could not compile `rune-deflate` (lib) due to 1 previous error
+error: could not compile `rune-layout` (lib) due to 1 previous error
+cargo_check_windows_rc=101

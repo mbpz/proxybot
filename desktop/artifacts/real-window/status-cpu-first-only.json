@@ -1,0 +1,1 @@
+{"rune_rev":"fe9b5cfd5409a32d66958d3ecad4645197ae2c75","dark":false,"draft_bytes":48,"event_count":17,"last_event":"tokio auto-exit","bridge_closed":true,"produced":17,"dropped_full":0,"received":18,"tasks_started":1,"tasks_stopped":true,"setup_ms":58,"first_poll_ms":113,"bridge_tick_ms":250,"rune_cpu_first":"only","rune_gpu_backend":""}

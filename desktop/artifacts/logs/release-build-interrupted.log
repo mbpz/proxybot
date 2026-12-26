@@ -1,0 +1,332 @@
+   Compiling libc v0.2.192
+   Compiling rune-alloc v0.1.0 (/tmp/rune-research/crates/rune-alloc)
+   Compiling rune-json v0.1.0 (/tmp/rune-research/crates/rune-json)
+   Compiling rune-objc v0.1.0 (/tmp/rune-research/crates/rune-objc)
+   Compiling rune-deflate v0.1.0 (/tmp/rune-research/crates/rune-deflate)
+   Compiling rune-unicode v0.1.0 (/tmp/rune-research/crates/rune-unicode)
+   Compiling bytemuck v1.25.2
+   Compiling raw-window-handle v0.6.2
+   Compiling rune-justify v0.1.0 (/tmp/rune-research/crates/rune-justify)
+   Compiling rune-layout v0.0.1 (/tmp/rune-research/crates/rune-layout)
+   Compiling proc-macro2 v1.0.109
+   Compiling quote v1.0.47
+   Compiling rune-motion v0.1.0 (/tmp/rune-research/crates/rune-motion)
+   Compiling rune-codecs v0.1.0 (/tmp/rune-research/crates/rune-codecs)
+   Compiling rune-font v0.1.0 (/tmp/rune-research/crates/rune-font)
+warning: value assigned to `last_bad` is never read
+   --> /tmp/rune-research/crates/rune-layout/src/flex/auto_height.rs:351:17
+    |
+351 |                 last_bad = false;
+    |                 ^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+358 |         last_bad = false;
+    |         ---------------- `last_bad` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling unicode-ident v1.0.27
+   Compiling procwatch v0.1.0 (/tmp/rune-research/crates/procwatch)
+   Compiling rune-preview v0.0.1 (/tmp/rune-research/crates/rune-preview)
+   Compiling pin-project-lite v0.2.19
+warning: type `PartialCommitLog` is more private than the item `LayoutStore::partial`
+   --> /tmp/rune-research/crates/rune-layout/src/store/mod.rs:170:5
+    |
+170 |     pub(super) partial: PartialCommitLog,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `LayoutStore::partial` is reachable at visibility `pub(crate)`
+    |
+note: but type `PartialCommitLog` is only usable at visibility `pub(in crate::store)`
+   --> /tmp/rune-research/crates/rune-layout/src/store/partial.rs:152:1
+    |
+152 | pub(super) struct PartialCommitLog {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `FullCommitUndo` is more private than the item `LayoutStore::full_undo`
+   --> /tmp/rune-research/crates/rune-layout/src/store/mod.rs:181:5
+    |
+181 |     pub(super) full_undo: FullCommitUndo,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `LayoutStore::full_undo` is reachable at visibility `pub(crate)`
+    |
+note: but type `FullCommitUndo` is only usable at visibility `pub(in crate::store)`
+   --> /tmp/rune-research/crates/rune-layout/src/store/partial.rs:47:1
+    |
+ 47 | pub(super) struct FullCommitUndo {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `clear_and_release` is never used
+   --> /tmp/rune-research/crates/rune-layout/src/cache/pool.rs:371:19
+    |
+148 | impl CacheOverflowPool {
+    | ---------------------- method in this implementation
+...
+371 |     pub(crate) fn clear_and_release(&mut self) {
+    |                   ^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling syn v3.0.10
+warning: variable does not need to be mutable
+   --> /tmp/rune-research/crates/rune-font/src/glyf.rs:120:13
+    |
+120 |         let mut guard = FontIdGuard { scratch: self, prev };
+    |             ----^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling rune-core v0.0.1 (/tmp/rune-research/crates/rune-core)
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> /tmp/rune-research/crates/rune-core/src/hosted_surface.rs:32:14
+   |
+32 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
+   |              ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+32 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
+32 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
+   |
+
+   Compiling tokio-macros v2.7.2
+   Compiling tokio v1.55.0
+   Compiling rune-shape v0.0.1 (/tmp/rune-research/crates/rune-shape)
+warning: `rune-layout` (lib) generated 4 warnings
+   Compiling rune-text-types v0.0.1 (/tmp/rune-research/crates/rune-text-types)
+   Compiling rune-paint v0.0.1 (/tmp/rune-research/crates/rune-paint)
+   Compiling rune-svg v0.0.1 (/tmp/rune-research/crates/rune-svg)
+warning: `rune-font` (lib) generated 1 warning (run `cargo fix --lib -p rune-font` to apply 1 suggestion)
+   Compiling rune-gpu v0.0.1 (/tmp/rune-research/crates/rune-gpu)
+   Compiling rune-present v0.0.1 (/tmp/rune-research/crates/rune-present)
+   Compiling rune-vector v0.0.1 (/tmp/rune-research/crates/rune-vector)
+   Compiling rune-text-fonts v0.0.1 (/tmp/rune-research/crates/rune-text-fonts)
+   Compiling rune-edit v0.0.1 (/tmp/rune-research/crates/rune-edit)
+   Compiling rune-image v0.0.1 (/tmp/rune-research/crates/rune-image)
+warning: unused import: `fail_close_state`
+  --> /tmp/rune-research/crates/rune-image/src/image.rs:24:113
+   |
+24 | pub(crate) use finish::{FailCloseGuard, PendingPixels, PendingReady, fail_close_notify_all, fail_close_prepare, fail_close_state};
+   |                                                                                                                 ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: associated function `from_attachments` is never used
+  --> /tmp/rune-research/crates/rune-gpu/src/bundle/check.rs:60:19
+   |
+33 | impl PassContext {
+   | ---------------- associated function in this implementation
+...
+60 |     pub(crate) fn from_attachments(
+   |                   ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling rune-a11y v0.0.1 (/tmp/rune-research/crates/rune-a11y)
+   Compiling rune-window v0.0.1 (/tmp/rune-research/crates/rune-window)
+warning: `rune-core` (lib) generated 1 warning (run `cargo fix --lib -p rune-core` to apply 1 suggestion)
+warning: function `decode_with_limits_alive` is never used
+   --> /tmp/rune-research/crates/rune-image/src/decode.rs:606:15
+    |
+606 | pub(crate) fn decode_with_limits_alive(bytes: Arc<[u8]>, limits: ImageLimits, alive: &dyn Fn() -> bool) -> Option<Result<Decoded, I...
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling rune-text-raster v0.0.1 (/tmp/rune-research/crates/rune-text-raster)
+   Compiling rune-transfer v0.0.1 (/tmp/rune-research/crates/rune-transfer)
+   Compiling rune-staging v0.0.1 (/tmp/rune-research/crates/rune-staging)
+warning: constant in pattern `kCTFontTableHvgl` should have an upper case name
+   --> /tmp/rune-research/crates/rune-text-raster/src/raster/apple_hvgl.rs:292:17
+    |
+292 |                 kCTFontTableHvgl => has_hvgl = true,
+    |                 ^^^^^^^^^^^^^^^^ help: convert the identifier to upper case: `K_CTFONT_TABLE_HVGL`
+    |
+    = note: `#[warn(non_upper_case_globals)]` (part of `#[warn(nonstandard_style)]`) on by default
+
+warning: constant in pattern `kCTFontTableGlyf` should have an upper case name
+   --> /tmp/rune-research/crates/rune-text-raster/src/raster/apple_hvgl.rs:293:17
+    |
+293 |                 kCTFontTableGlyf | kCTFontTableCFF | kCTFontTableCFF2 => return false,
+    |                 ^^^^^^^^^^^^^^^^ help: convert the identifier to upper case: `K_CTFONT_TABLE_GLYF`
+
+warning: constant in pattern `kCTFontTableCFF` should have an upper case name
+   --> /tmp/rune-research/crates/rune-text-raster/src/raster/apple_hvgl.rs:293:36
+    |
+293 |                 kCTFontTableGlyf | kCTFontTableCFF | kCTFontTableCFF2 => return false,
+    |                                    ^^^^^^^^^^^^^^^ help: convert the identifier to upper case: `K_CTFONT_TABLE_CFF`
+
+warning: constant in pattern `kCTFontTableCFF2` should have an upper case name
+   --> /tmp/rune-research/crates/rune-text-raster/src/raster/apple_hvgl.rs:293:54
+    |
+293 |                 kCTFontTableGlyf | kCTFontTableCFF | kCTFontTableCFF2 => return false,
+    |                                                      ^^^^^^^^^^^^^^^^ help: convert the identifier to upper case: `K_CTFONT_TABLE_CFF2`
+
+   Compiling rune-el v0.0.1 (/tmp/rune-research/crates/rune-el)
+warning: unused import: `SUPPORTED_PLATFORM`
+  --> /tmp/rune-research/crates/rune-el/src/open_path/trash.rs:11:13
+   |
+11 | use super::{SUPPORTED_PLATFORM, has_embedded_nul};
+   |             ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling rune-text v0.0.1 (/tmp/rune-research/crates/rune-text)
+   Compiling rune-render-core v0.0.1 (/tmp/rune-research/crates/rune-render-core)
+warning: unused imports: `decode_ui_punct_at` and `scan_plain_ascii_or_ui_punct`
+  --> /tmp/rune-research/crates/rune-text/src/engine/ascii_table/mod.rs:47:82
+   |
+47 |     PUNCT_CHARS, PUNCT_VIRTUAL_MASK, PunctSeed, UI_PUNCT_COUNT, decode_punct_at, decode_ui_punct_at,
+   |                                                                                  ^^^^^^^^^^^^^^^^^^
+48 |     is_format_ignorable_punct, punct_tok, scan_plain_ascii_or_punct, scan_plain_ascii_or_ui_punct, scan_punct_bits, scan_run_ascii,
+   |                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `fast_ltr::StyleMetricsHint`
+  --> /tmp/rune-research/crates/rune-text/src/engine/shaper/mod.rs:44:16
+   |
+44 | pub(super) use fast_ltr::StyleMetricsHint;
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `layout_spans`
+  --> /tmp/rune-research/crates/rune-text/src/layout/span.rs:22:5
+   |
+22 |     layout_spans, merge_features, pill_index, resolve_layout_spans,
+   |     ^^^^^^^^^^^^
+
+warning: unused import: `HangingIndent`
+  --> /tmp/rune-research/crates/rune-text/src/paragraphs/layout/place.rs:10:63
+   |
+10 |     Alignment, Block, BrokenParagraph, CodeBlockLayout, Flow, HangingIndent, Keep, LineLayout,
+   |                                                               ^^^^^^^^^^^^^
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> /tmp/rune-research/crates/rune-text/src/engine/ascii_table/mod.rs:90:10
+   |
+90 |         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| cur.checked_add(1))
+   |          ^^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+   |
+90 -         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| cur.checked_add(1))
+90 +         .try_update(Ordering::Relaxed, Ordering::Relaxed, |cur| cur.checked_add(1))
+   |
+
+warning: `rune-gpu` (lib) generated 1 warning
+warning: value assigned to `needs_compact_sync` is never read
+   --> /tmp/rune-research/crates/rune-render-core/src/upload/write.rs:395:38
+    |
+395 |         let mut needs_compact_sync = false;
+    |                                      ^^^^^ this value is reassigned later and never used
+...
+461 |                 needs_compact_sync = !can_bypass;
+    |                 -------------------------------- `needs_compact_sync` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `effective_compression_features` is never used
+   --> /tmp/rune-research/crates/rune-render-core/src/upload/compressed.rs:239:19
+    |
+236 | impl Renderer {
+    | ------------- method in this implementation
+...
+239 |     pub(crate) fn effective_compression_features(&self, device: &rune_gpu::Device) -> rune_gpu::Features {
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rune-image` (lib) generated 2 warnings (run `cargo fix --lib -p rune-image` to apply 1 suggestion)
+warning: value assigned to `pp_wb` is never read
+   --> /tmp/rune-research/crates/rune-text/src/engine/analyze.rs:359:14
+    |
+359 |         let (mut pp_wb, mut p_wb, mut prev_cr, mut i) = (WB_OTHER, WB_OTHER, false, 0_usize);
+    |              ^^^^^^^^^ this value is reassigned later and never used
+...
+371 |                 (pp_wb, p_wb) = (p_wb, ASCII_WB[usize::from(b)]);
+    |                  ----- `pp_wb` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `pp_wb` is never read
+   --> /tmp/rune-research/crates/rune-text/src/engine/analyze.rs:365:18
+    |
+365 |                 (pp_wb, p_wb, prev_cr) = (p_wb, if b == b'\r' { WB_CR } else { WB_LF }, b == b'\r');
+    |                  ^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+
+warning: `rune-text-raster` (lib) generated 4 warnings
+warning: value assigned to `**final_certified_ascii` is never read
+   --> /tmp/rune-research/crates/rune-text/src/layout/shape/rich.rs:279:9
+    |
+279 |         **final_certified_ascii = None;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+313 |         **final_certified_ascii = sys.engine_scratch.shaper.take_last_certified_ascii_table();
+    |         ------------------------------------------------------------------------------------- `**final_certified_ascii` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+   --> /tmp/rune-research/crates/rune-text/src/layout/shape/rich.rs:520:13
+    |
+520 |         let mut guard = DeferCjkGuard { ts: self, prev };
+    |             ----^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `chain_press_into` is never used
+  --> /tmp/rune-research/crates/rune-el/src/el/handlers/into_press.rs:26:23
+   |
+26 | #[doc(hidden)] pub fn chain_press_into<M>(
+   |                       ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `app_drag_pointer`, `input_visual`, `virtual_selection`, and `keymap_snapshot` are never read
+   --> /tmp/rune-research/crates/rune-el/src/el/tx/cold.rs:437:13
+    |
+116 |         struct TxColdLocalRef<'a> {
+    |                -------------- fields in this struct
+...
+437 |             app_drag_pointer: Option<[f32; 2]>,
+    |             ^^^^^^^^^^^^^^^^
+...
+440 |             input_visual: Option<Rc<super::InputVisualSnapshot>>,
+    |             ^^^^^^^^^^^^
+...
+444 |             virtual_selection: Option<Rc<crate::runtime::selectable::LazyVirtualSelection>>,
+    |             ^^^^^^^^^^^^^^^^^
+445 |             /// Active focus chain's keymap snapshot during handler execution.
+446 |             keymap_snapshot: Option<Rc<super::KeymapSnapshot>>,
+    |             ^^^^^^^^^^^^^^^
+    |
+    = note: this warning originates in the macro `tx_cold_fields` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: type `PillBreakScratch` is more private than the item `LineBreakFixupScratch::pill_scratch`
+   --> /tmp/rune-research/crates/rune-text/src/layout/line_break.rs:118:5
+    |
+118 |     pub(super) pill_scratch: pills::PillBreakScratch,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `LineBreakFixupScratch::pill_scratch` is reachable at visibility `pub(in crate::layout)`
+    |
+note: but type `PillBreakScratch` is only usable at visibility `pub(in crate::layout::line_break)`
+   --> /tmp/rune-research/crates/rune-text/src/layout/line_break/pills.rs:25:1
+    |
+ 25 | pub(super) struct PillBreakScratch {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: method `can_defer_bounded_printable` is never used
+   --> /tmp/rune-research/crates/rune-text/src/paragraphs/lazy/fixed_wrap_bounds.rs:176:34
+    |
+145 | impl FixedWrapCfg {
+    | ----------------- method in this implementation
+...
+176 |     pub(in crate::paragraphs) fn can_defer_bounded_printable(
+    |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rune-render-core` (lib) generated 2 warnings
