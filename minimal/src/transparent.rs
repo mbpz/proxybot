@@ -10,11 +10,13 @@ use crate::gateway_handoff::{HandoffPeer, HandoffRuntime, HANDOFF_HEADER_CANONIC
 use anyhow::{Context, Result};
 use std::io;
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 const MAX_PEEK: usize = 16 * 1024;
+const MAX_TRANSPARENT_CONNECTIONS: usize = 256;
 const WIREGUARD_PREAMBLE: &str = "PBWG1 ";
 const WIREGUARD_PREAMBLE_MAGIC: &[u8] = b"PBWG1";
 
@@ -23,10 +25,23 @@ pub async fn serve(
     proxy: SocketAddr,
     handoff: Option<HandoffRuntime>,
 ) -> Result<()> {
+    serve_with_tls_port(listen, proxy, handoff, 443).await
+}
+
+/// Same transparent adapter with an explicit CONNECT port for the TLS branch.
+/// Production always uses `serve` (443); tests use this to run an offline local
+/// HTTPS upstream without binding privileged port 443.
+pub async fn serve_with_tls_port(
+    listen: SocketAddr,
+    proxy: SocketAddr,
+    handoff: Option<HandoffRuntime>,
+    tls_port: u16,
+) -> Result<()> {
     let listener = TcpListener::bind(listen)
         .await
         .with_context(|| format!("bind transparent listener on {listen}"))?;
     tracing::info!(%listen, %proxy, "transparent adapter listening");
+    let limiter = Arc::new(tokio::sync::Semaphore::new(MAX_TRANSPARENT_CONNECTIONS));
     loop {
         let (stream, peer) = match listener.accept().await {
             Ok(value) => value,
@@ -35,9 +50,15 @@ pub async fn serve(
                 continue;
             }
         };
+        let Ok(permit) = limiter.clone().try_acquire_owned() else {
+            tracing::warn!(%peer, "transparent connection limit reached; dropping client");
+            drop(stream);
+            continue;
+        };
         let handoff = handoff.clone();
         tokio::spawn(async move {
-            if let Err(error) = handle(stream, proxy, handoff.as_ref()).await {
+            let _permit = permit;
+            if let Err(error) = handle(stream, proxy, handoff.as_ref(), tls_port).await {
                 tracing::debug!(%peer, %error, "transparent connection closed");
             }
         });
@@ -48,6 +69,7 @@ async fn handle(
     mut client: TcpStream,
     proxy: SocketAddr,
     handoff: Option<&HandoffRuntime>,
+    tls_port: u16,
 ) -> io::Result<()> {
     let mut head = [0_u8; MAX_PEEK];
     let mut peeked = 0;
@@ -130,7 +152,7 @@ async fn handle(
             tracing::debug!("TLS connection without SNI; skipping");
             return Ok(());
         };
-        return tls_via_proxy(client, proxy, &sni, &hello, peer_token.as_deref()).await;
+        return tls_via_proxy(client, proxy, &sni, &hello, peer_token.as_deref(), tls_port).await;
     }
 
     if looks_like_http(&head[..peeked.min(head.len())]) {
@@ -146,10 +168,11 @@ async fn tls_via_proxy(
     sni: &str,
     hello: &[u8],
     peer_token: Option<&str>,
+    tls_port: u16,
 ) -> io::Result<()> {
     let mut upstream = TcpStream::connect(proxy).await?;
     let mut connect = format!(
-        "CONNECT {sni}:443 HTTP/1.1\r\nHost: {sni}:443\r\nProxy-Connection: keep-alive\r\n"
+        "CONNECT {sni}:{tls_port} HTTP/1.1\r\nHost: {sni}:{tls_port}\r\nProxy-Connection: keep-alive\r\n"
     );
     if let Some(token) = peer_token {
         connect.push_str(&format!("{HANDOFF_HEADER_CANONICAL}: {token}\r\n"));
@@ -379,6 +402,157 @@ mod tests {
             find_header_end(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n"),
             Some(27)
         );
+    }
+
+    #[tokio::test]
+    async fn wireguard_preamble_requires_verified_wireguard_peer_token() {
+        use crate::gateway_handoff::{HandoffPeer, HandoffSigner, HandoffVerifier};
+        use std::time::Instant;
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+        use tokio::time::{timeout, Duration};
+
+        let dir = std::env::temp_dir().join(format!(
+            "proxybot-preamble-security-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let key_file = dir.join("handoff.json");
+        let signer =
+            HandoffSigner::generate_instance_lifetime("preamble-test", 1, "test-net").unwrap();
+        signer.write_key_file(&key_file, None).unwrap();
+        let runtime = HandoffRuntime::with_key_file(&key_file);
+        let proxy_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let proxy_addr = proxy_listener.local_addr().unwrap();
+        let reserved = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let listen_addr = reserved.local_addr().unwrap();
+        drop(reserved);
+        let server_runtime = runtime.clone();
+        let server_task = tokio::spawn(async move {
+            let _ = serve(listen_addr, proxy_addr, Some(server_runtime)).await;
+        });
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            match TcpStream::connect(listen_addr).await {
+                Ok(probe) => {
+                    drop(probe);
+                    break;
+                }
+                Err(_) if Instant::now() < deadline => {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+                Err(error) => panic!("transparent server did not start: {error}"),
+            }
+        }
+
+        // Forged token: the preamble is rejected and no upstream connection is made.
+        let mut forged = TcpStream::connect(listen_addr).await.unwrap();
+        forged
+            .write_all(
+                b"PBWG1 v1.forged.bad\r\nGET http://example.test/ HTTP/1.1\r\nHost: example.test\r\n\r\n",
+            )
+            .await
+            .unwrap();
+        assert!(
+            timeout(Duration::from_millis(200), proxy_listener.accept())
+                .await
+                .is_err(),
+            "forged preamble must not reach the proxy"
+        );
+
+        // A valid token for a different transport kind is not a WireGuard peer.
+        let tun_token = signer
+            .sign(HandoffPeer::tun_source_ip("192.168.3.10".parse().unwrap(), None))
+            .unwrap();
+        let mut wrong_transport = TcpStream::connect(listen_addr).await.unwrap();
+        wrong_transport
+            .write_all(
+                format!(
+                    "PBWG1 {tun_token}\r\nGET http://example.test/ HTTP/1.1\r\nHost: example.test\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+        assert!(
+            timeout(Duration::from_millis(200), proxy_listener.accept())
+                .await
+                .is_err(),
+            "non-WireGuard token must not pass the WireGuard preamble"
+        );
+
+        // A valid WireGuard peer token is forwarded exactly once and raw client
+        // spoofed provenance headers remain stripped.
+        let wireguard_token = signer
+            .sign(HandoffPeer::wireguard_peer(
+                "wg-preamble-public-key",
+                "10.7.0.21".parse().unwrap(),
+                Some("WG preamble".into()),
+            ))
+            .unwrap();
+        let mut client = TcpStream::connect(listen_addr).await.unwrap();
+        client
+            .write_all(
+                format!(
+                    "PBWG1 {wireguard_token}\r\nGET http://example.test/wg HTTP/1.1\r\nHost: example.test\r\nX-ProxyBot-Source: forged\r\nX-ProxyBot-Confidence: confirmed\r\nConnection: close\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+        let (mut upstream, _) = timeout(Duration::from_secs(2), proxy_listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let mut request = Vec::new();
+        let mut chunk = [0u8; 4096];
+        loop {
+            let length = timeout(Duration::from_secs(2), upstream.read(&mut chunk))
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(length > 0);
+            request.extend_from_slice(&chunk[..length]);
+            if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                break;
+            }
+        }
+        let text = String::from_utf8_lossy(&request);
+        assert!(!text.to_ascii_lowercase().contains("x-proxybot-source"));
+        assert_eq!(
+            text.to_ascii_lowercase()
+                .matches("x-proxybot-handoff:")
+                .count(),
+            1
+        );
+        assert!(text.contains(&format!("X-ProxyBot-Handoff: {wireguard_token}\r\n")));
+        upstream
+            .write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+            )
+            .await
+            .unwrap();
+        let mut reply = Vec::new();
+        let _ = timeout(Duration::from_secs(2), client.read_to_end(&mut reply)).await;
+        assert!(String::from_utf8_lossy(&reply).contains("200 OK"));
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let verified = HandoffVerifier::new(&key_file)
+            .verify_token(&wireguard_token, now)
+            .unwrap();
+        assert!(matches!(
+            verified.peer(),
+            HandoffPeer::WireGuardPeer { transport_peer_id, tunnel_addr, .. }
+                if transport_peer_id == "wg-preamble-public-key"
+                    && *tunnel_addr == "10.7.0.21".parse::<std::net::IpAddr>().unwrap()
+        ));
+        server_task.abort();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

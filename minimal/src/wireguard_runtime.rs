@@ -638,14 +638,16 @@ impl Worker {
         let mut iface_config = IfaceConfig::new(HardwareAddress::Ip);
         iface_config.random_seed = ((now_ms() as u64) << 1) ^ u64::from(std::process::id());
         let mut iface = Interface::new(iface_config, &mut device, SmolInstant::from_millis(0));
+        let mut address_result = Ok(());
         iface.update_ip_addrs(|addrs| {
-            addrs
+            address_result = addrs
                 .push(IpCidr::new(
                     IpAddress::Ipv4(loaded.server_ip),
                     loaded.server_prefix,
                 ))
-                .expect("one server address fits in smoltcp interface");
+                .map_err(|_| anyhow!("add WireGuard server address to smoltcp interface"));
         });
+        address_result?;
         iface.set_any_ip(true);
         let _ = iface.routes_mut().add_default_ipv4_route(loaded.server_ip);
 
@@ -1833,6 +1835,94 @@ mod tests {
         }
     }
 
+    /// Synchronous Read/Write bridge over one smoltcp socket, used by a real
+    /// rustls client to drive an end-to-end TLS MITM through WireGuard.
+    struct TestClientIo<'a> {
+        client: &'a mut TestClient,
+        handle: smoltcp::iface::SocketHandle,
+    }
+
+    impl std::io::Read for TestClientIo<'_> {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            if buffer.is_empty() {
+                return Ok(0);
+            }
+            let deadline = Instant::now() + Duration::from_secs(8);
+            loop {
+                {
+                    let socket = self.client.sockets.get_mut::<tcp::Socket>(self.handle);
+                    if socket.can_recv() {
+                        return socket
+                            .recv_slice(buffer)
+                            .map_err(|error| std::io::Error::other(format!("{error:?}")));
+                    }
+                    if matches!(
+                        socket.state(),
+                        tcp::State::Closed
+                            | tcp::State::CloseWait
+                            | tcp::State::TimeWait
+                            | tcp::State::Listen
+                    ) {
+                        return Ok(0);
+                    }
+                }
+                if Instant::now() >= deadline {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::TimedOut,
+                        "WireGuard TLS read timed out",
+                    ));
+                }
+                self.client.pump();
+                thread::sleep(Duration::from_millis(2));
+            }
+        }
+    }
+
+    impl std::io::Write for TestClientIo<'_> {
+        fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+            if buffer.is_empty() {
+                return Ok(0);
+            }
+            let deadline = Instant::now() + Duration::from_secs(8);
+            loop {
+                {
+                    let socket = self.client.sockets.get_mut::<tcp::Socket>(self.handle);
+                    if socket.can_send() {
+                        let written = socket
+                            .send_slice(buffer)
+                            .map_err(|error| std::io::Error::other(format!("{error:?}")))?;
+                        if written > 0 {
+                            self.client.pump();
+                            return Ok(written);
+                        }
+                    }
+                    if matches!(
+                        socket.state(),
+                        tcp::State::Closed | tcp::State::TimeWait | tcp::State::Listen
+                    ) {
+                        return Err(std::io::Error::new(
+                            std::io::ErrorKind::BrokenPipe,
+                            "WireGuard TCP socket closed",
+                        ));
+                    }
+                }
+                if Instant::now() >= deadline {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::TimedOut,
+                        "WireGuard TLS write timed out",
+                    ));
+                }
+                self.client.pump();
+                thread::sleep(Duration::from_millis(2));
+            }
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.client.pump();
+            Ok(())
+        }
+    }
+
     #[test]
     fn real_handshake_and_tcp_loop_reach_typed_handoff() {
         let (dir, path, mut manager) = peer_state();
@@ -2054,6 +2144,268 @@ mod tests {
         );
         drop(restarted);
         drop(dir);
+    }
+
+    #[test]
+    fn tcp_connection_limit_is_enforced_for_extra_connections() {
+        let (_dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("limit-peer", Some("127.0.0.1")).unwrap();
+        let target_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let target = target_listener.local_addr().unwrap();
+        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+        let target_thread = std::thread::spawn(move || {
+            let (stream, _) = target_listener.accept().unwrap();
+            let _ = release_rx.recv();
+            drop(stream);
+        });
+        let handoff = Arc::new(RecordingHandoff {
+            target,
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let mut config = runtime_config(&path, target, None);
+        config.max_tcp_connections = 1;
+        let runtime = WireGuardRuntime::start(config, handoff).unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 74);
+        let first = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, 40_020);
+        let second = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, 40_021);
+        let deadline = Instant::now() + Duration::from_secs(4);
+        while Instant::now() < deadline {
+            client.pump();
+            if runtime.status().tcp_active == 1 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(runtime.status().tcp_active, 1);
+        // Pump both pending SYN handshakes for a while; the second connection
+        // must never raise the active connection count above the configured cap.
+        let extra_deadline = Instant::now() + Duration::from_millis(400);
+        while Instant::now() < extra_deadline {
+            client.pump();
+            assert_eq!(runtime.status().tcp_active, 1);
+            thread::sleep(Duration::from_millis(2));
+        }
+        let status = runtime.status();
+        assert_eq!(status.tcp_accepted, 1);
+        assert_eq!(status.tcp_active, 1);
+        let first_state = client.sockets.get_mut::<tcp::Socket>(first).state();
+        let second_state = client.sockets.get_mut::<tcp::Socket>(second).state();
+        assert_eq!(
+            usize::from(first_state == tcp::State::Established)
+                + usize::from(second_state == tcp::State::Established),
+            1,
+            "exactly one connection should be established: first={first_state:?} second={second_state:?}"
+        );
+        let _ = release_tx.send(());
+        let _ = target_thread.join();
+        drop(runtime);
+    }
+
+    #[test]
+    #[ignore = "R10 manual concurrency/stability benchmark: run with --release --ignored --nocapture"]
+    fn r10_wireguard_concurrent_connection_benchmark() {
+        let (_dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("r10-concurrent", Some("127.0.0.1")).unwrap();
+        let target_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let target = target_listener.local_addr().unwrap();
+        target_listener.set_nonblocking(true).unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        let target_thread = thread::spawn(move || {
+            while !stop_thread.load(Ordering::Relaxed) {
+                match target_listener.accept() {
+                    Ok((mut stream, _)) => {
+                        thread::spawn(move || {
+                            let _ = stream.set_nonblocking(false);
+                            let mut request = Vec::new();
+                            let mut buffer = [0u8; 1024];
+                            while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                                match stream.read(&mut buffer) {
+                                    Ok(0) | Err(_) => break,
+                                    Ok(length) => request.extend_from_slice(&buffer[..length]),
+                                }
+                            }
+                            let _ = stream.write_all(
+                                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+                            );
+                        });
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(1));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+        let handoff = Arc::new(RecordingHandoff {
+            target,
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let mut config = runtime_config(&path, target, None);
+        config.max_tcp_connections = 32;
+        let runtime = WireGuardRuntime::start(config, handoff).unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 75);
+        const CONNECTIONS: usize = 24;
+        let mut handles = Vec::new();
+        for index in 0..CONNECTIONS {
+            let handle = client.tcp_connect(
+                Ipv4Addr::new(93, 184, 216, 34),
+                80,
+                41_000 + index as u16,
+            );
+            handles.push(handle);
+            client.pump_until(Duration::from_secs(4), |client| {
+                client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+            });
+        }
+        let started = Instant::now();
+        for (index, handle) in handles.iter().enumerate() {
+            client
+                .sockets
+                .get_mut::<tcp::Socket>(*handle)
+                .send_slice(
+                    format!(
+                        "GET /concurrent-{index} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+                    )
+                    .as_bytes(),
+                )
+                .unwrap();
+        }
+        let mut responses = vec![Vec::<u8>::new(); CONNECTIONS];
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            client.pump();
+            let mut all_done = true;
+            for (index, handle) in handles.iter().enumerate() {
+                let socket = client.sockets.get_mut::<tcp::Socket>(*handle);
+                while socket.can_recv() {
+                    let mut buffer = [0u8; 256];
+                    if let Ok(length) = socket.recv_slice(&mut buffer) {
+                        responses[index].extend_from_slice(&buffer[..length]);
+                    } else {
+                        break;
+                    }
+                }
+                if !responses[index].windows(2).any(|window| window == b"ok") {
+                    all_done = false;
+                }
+            }
+            if all_done {
+                break;
+            }
+            assert!(Instant::now() < deadline, "concurrent benchmark timed out");
+            thread::sleep(Duration::from_millis(2));
+        }
+        let elapsed = started.elapsed();
+        let status = runtime.status();
+        eprintln!(
+            "R10 WireGuard concurrent smoke: connections={CONNECTIONS} elapsed_ms={:.1} connections_per_sec={:.1} tcp_accepted={} tcp_active={} tcp_dropped={}",
+            elapsed.as_secs_f64() * 1000.0,
+            CONNECTIONS as f64 / elapsed.as_secs_f64(),
+            status.tcp_accepted,
+            status.tcp_active,
+            status.tcp_dropped
+        );
+        assert!(status.tcp_accepted >= CONNECTIONS as u64);
+        assert!(status.tcp_active <= 32);
+        stop.store(true, Ordering::Relaxed);
+        let _ = target_thread.join();
+        drop(runtime);
+    }
+
+    struct SlowSinkStream;
+
+    impl std::io::Read for SlowSinkStream {
+        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "slow sink read",
+            ))
+        }
+    }
+
+    impl std::io::Write for SlowSinkStream {
+        fn write(&mut self, _buffer: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "slow sink write",
+            ))
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl HandoffStream for SlowSinkStream {
+        fn set_nonblocking_mode(&mut self, _nonblocking: bool) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    struct NeverDrainHandoff;
+
+    impl PeerHandoff for NeverDrainHandoff {
+        fn connect(&self, _request: &HandoffRequest) -> std::io::Result<Box<dyn HandoffStream>> {
+            Ok(Box::new(SlowSinkStream))
+        }
+    }
+
+    #[test]
+    fn slow_handoff_sink_backpressures_wireguard_without_unbounded_queue_growth() {
+        let (_dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("slow-peer", Some("127.0.0.1")).unwrap();
+        let runtime = WireGuardRuntime::start(
+            runtime_config(&path, SocketAddr::from(([127, 0, 0, 1], 1)), None),
+            Arc::new(NeverDrainHandoff),
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 76);
+        let handle = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, 42_000);
+        client.pump_until(Duration::from_secs(4), |client| {
+            client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+        });
+        client.pump_until(Duration::from_secs(4), |_| runtime.status().tcp_accepted == 1);
+
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut sent = 0usize;
+        let payload = [b'x'; 16 * 1024];
+        while Instant::now() < deadline && sent < 2 * 1024 * 1024 {
+            let write = {
+                let socket = client.sockets.get_mut::<tcp::Socket>(handle);
+                if socket.can_send() {
+                    socket.send_slice(&payload).unwrap_or(0)
+                } else {
+                    0
+                }
+            };
+            sent += write;
+            client.pump();
+            if write == 0 && sent > 0 {
+                // Once the bounded queues are full there is no progress; keep
+                // pumping a few rounds to let TCP windows update.
+                for _ in 0..20 {
+                    client.pump();
+                    if client.sockets.get_mut::<tcp::Socket>(handle).can_send() {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(1));
+                }
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        assert!(
+            sent < 2 * 1024 * 1024,
+            "slow sink should apply backpressure well before 2 MiB (sent {sent})"
+        );
+        let status = runtime.status();
+        assert_eq!(status.tcp_active, 1);
+        assert!(status.tcp_dropped == 0);
+        assert_eq!(status.http_captured, 1);
+        drop(runtime);
     }
 
     #[test]
@@ -2645,6 +2997,299 @@ mod tests {
     }
 
     #[test]
+    fn wireguard_typed_handoff_reaches_real_hudsucker_tls_mitm_with_confirmed_device() {
+        use std::io::{Read as _, Write as _};
+
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("tls-e2e-wg", Some("127.0.0.1")).unwrap();
+        let peer_public_key = delivery.peer().public_key.clone().unwrap();
+        let peer_tunnel_ip = delivery.peer().tunnel_ip;
+
+        let handoff_path = dir.path.join("handoff.json");
+        let signer = crate::gateway_handoff::HandoffSigner::generate_instance_lifetime(
+            "wg-tls-e2e-instance",
+            1,
+            "wg-tls-e2e-network",
+        )
+        .unwrap();
+        signer.write_key_file(&handoff_path, None).unwrap();
+        let verifier = crate::gateway_handoff::HandoffRuntime::with_key_file(&handoff_path);
+
+        let capture_db = dir.path.join("history-tls.sqlite");
+        let store = Arc::new(crate::store::Store::open(&capture_db).unwrap());
+        let (events, _) = tokio::sync::broadcast::channel::<String>(64);
+        let capture_state = Arc::new(crate::capture::CaptureState {
+            store: store.clone(),
+            events,
+            rules: Arc::new(tokio::sync::RwLock::new(crate::rules::Rules::default())),
+            passthrough: Arc::new(tokio::sync::RwLock::new(Vec::new())),
+            handoff: verifier.clone(),
+        });
+
+        let ca_material = crate::ca::load_or_create(&dir.path.join("tls-e2e-ca")).unwrap();
+        let ca_body: String = ca_material
+            .cert_pem
+            .lines()
+            .filter(|line| !line.starts_with("-----"))
+            .collect();
+        let ca_der = {
+            use base64::Engine as _;
+            base64::engine::general_purpose::STANDARD
+                .decode(ca_body)
+                .unwrap()
+        };
+        let hudsucker_issuer = crate::ca::issuer(&ca_material).unwrap();
+        let authority = hudsucker::certificate_authority::RcgenAuthority::new(
+            hudsucker_issuer,
+            24 * 3600,
+            hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+        );
+
+        // Local HTTPS upstream, signed by the same test CA used by Hudsucker.
+        let upstream_key = hudsucker::rcgen::KeyPair::from_pem(&ca_material.key_pem).unwrap();
+        let upstream_issuer =
+            hudsucker::rcgen::Issuer::from_ca_cert_pem(&ca_material.cert_pem, upstream_key)
+                .unwrap();
+        let server_key = hudsucker::rcgen::KeyPair::generate().unwrap();
+        let mut server_params =
+            hudsucker::rcgen::CertificateParams::new(vec!["localhost".to_string()]).unwrap();
+        server_params
+            .distinguished_name
+            .push(hudsucker::rcgen::DnType::CommonName, "ProxyBot R10 TLS upstream");
+        server_params
+            .extended_key_usages
+            .push(hudsucker::rcgen::ExtendedKeyUsagePurpose::ServerAuth);
+        let server_cert = server_params.signed_by(&server_key, &upstream_issuer).unwrap();
+        let server_cert_der = server_cert.der().clone();
+        let server_key_der = hudsucker::rustls::pki_types::PrivateKeyDer::Pkcs8(
+            hudsucker::rustls::pki_types::PrivatePkcs8KeyDer::from(server_key.serialize_der()),
+        );
+        let server_config = Arc::new(
+            hudsucker::rustls::ServerConfig::builder_with_provider(Arc::new(
+                hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![server_cert_der.clone()], server_key_der)
+            .unwrap(),
+        );
+        let upstream_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let upstream_port = upstream_listener.local_addr().unwrap().port();
+        let upstream_thread = thread::spawn(move || {
+            let (stream, _) = upstream_listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let connection = hudsucker::rustls::ServerConnection::new(server_config).unwrap();
+            let mut tls = hudsucker::rustls::StreamOwned::new(connection, stream);
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 4096];
+            loop {
+                match tls.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(length) => {
+                        request.extend_from_slice(&buffer[..length]);
+                        if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                            break;
+                        }
+                    }
+                    Err(error) => panic!("test TLS upstream read failed: {error}"),
+                }
+            }
+            let request_text = String::from_utf8_lossy(&request).into_owned();
+            let body = "tls-wireguard-ok";
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            tls.write_all(response.as_bytes()).unwrap();
+            tls.flush().unwrap();
+            tls.conn.send_close_notify();
+            let _ = tls.conn.write_tls(&mut tls.sock);
+            let _ = tls.sock.flush();
+            request_text
+        });
+
+        let tokio_runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let hudsucker_listener = tokio_runtime
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let hudsucker_addr = hudsucker_listener.local_addr().unwrap();
+        let mut upstream_roots = hudsucker::rustls::RootCertStore::empty();
+        upstream_roots
+            .add(hudsucker::rustls::pki_types::CertificateDer::from(
+                ca_der.clone(),
+            ))
+            .unwrap();
+        let upstream_tls_config =
+            hudsucker::rustls::ClientConfig::builder_with_provider(Arc::new(
+                hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(upstream_roots)
+            .with_no_client_auth();
+        let upstream_connector = hyper_rustls::HttpsConnectorBuilder::new()
+            .with_tls_config(upstream_tls_config)
+            .https_or_http()
+            .enable_http1()
+            .build();
+        let proxy = hudsucker::Proxy::builder()
+            .with_listener(hudsucker_listener)
+            .with_ca(authority)
+            .with_http_connector(upstream_connector)
+            .with_http_handler(crate::capture::CaptureHandler::new(capture_state.clone()))
+            .with_websocket_handler(crate::capture::CaptureHandler::new(capture_state.clone()))
+            .build()
+            .unwrap();
+        let proxy_task = tokio_runtime.spawn(async move {
+            let _ = proxy.start().await;
+        });
+
+        let reserved = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let transparent_addr = reserved.local_addr().unwrap();
+        drop(reserved);
+        let transparent_verifier = verifier.clone();
+        let transparent_task = tokio_runtime.spawn(async move {
+            let _ = crate::transparent::serve_with_tls_port(
+                transparent_addr,
+                hudsucker_addr,
+                Some(transparent_verifier),
+                upstream_port,
+            )
+            .await;
+        });
+        let probe_deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            match TcpStream::connect_timeout(&transparent_addr, Duration::from_millis(100)) {
+                Ok(probe) => {
+                    drop(probe);
+                    break;
+                }
+                Err(_) if Instant::now() < probe_deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => panic!("transparent adapter did not start: {error}"),
+            }
+        }
+
+        let runtime = WireGuardRuntime::start(
+            runtime_config(&path, transparent_addr, None),
+            Arc::new(LocalTransparentHandoff::with_signer(
+                transparent_addr,
+                Arc::new(signer),
+            )),
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client = TestClient::new(&delivery, server_addr, 73);
+        let handle = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 443, 40_013);
+        client.pump_until(Duration::from_secs(4), |client| {
+            client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+        });
+
+        let mut client_roots = hudsucker::rustls::RootCertStore::empty();
+        client_roots
+            .add(hudsucker::rustls::pki_types::CertificateDer::from(
+                ca_der.clone(),
+            ))
+            .unwrap();
+        let client_config =
+            hudsucker::rustls::ClientConfig::builder_with_provider(Arc::new(
+                hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(client_roots)
+            .with_no_client_auth();
+        let server_name =
+            hudsucker::rustls::pki_types::ServerName::try_from("localhost").unwrap();
+        let connection =
+            hudsucker::rustls::ClientConnection::new(Arc::new(client_config), server_name).unwrap();
+        let mut tls = hudsucker::rustls::StreamOwned::new(
+            connection,
+            TestClientIo {
+                client: &mut client,
+                handle,
+            },
+        );
+        tls.write_all(
+            b"GET /wireguard-tls HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+        )
+        .unwrap();
+        tls.flush().unwrap();
+        let mut response = Vec::new();
+        let mut buffer = [0u8; 2048];
+        loop {
+            match tls.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(length) => {
+                    response.extend_from_slice(&buffer[..length]);
+                    if response.windows(16).any(|window| window == b"tls-wireguard-ok") {
+                        break;
+                    }
+                }
+                Err(error) => {
+                    assert!(
+                        !response.is_empty() || error.kind() == std::io::ErrorKind::UnexpectedEof,
+                        "TLS client read failed: {error}"
+                    );
+                    break;
+                }
+            }
+        }
+        assert!(
+            String::from_utf8_lossy(&response).contains("tls-wireguard-ok"),
+            "decrypted HTTP response missing: {}",
+            String::from_utf8_lossy(&response)
+        );
+        drop(tls);
+
+        let upstream_request = upstream_thread.join().unwrap();
+        assert!(upstream_request.contains("GET /wireguard-tls"), "{upstream_request}");
+        let wait_deadline = Instant::now() + Duration::from_secs(4);
+        let rows = loop {
+            let rows = store.list(&crate::store::ListFilter::default()).unwrap();
+            if rows.iter().any(|row| row.path == "/wireguard-tls") || Instant::now() >= wait_deadline {
+                break rows;
+            }
+            thread::sleep(Duration::from_millis(20));
+        };
+        let row = rows
+            .iter()
+            .find(|row| row.path == "/wireguard-tls")
+            .expect("TLS MITM request captured");
+        assert_eq!(row.source_type, "gateway");
+        assert_eq!(row.identity_source, "wireguard_peer");
+        assert_eq!(row.confidence, "confirmed");
+        let device_id = row.device_id.clone().expect("confirmed TLS device_id");
+        let device = store
+            .device_registry()
+            .get_device(&device_id)
+            .unwrap()
+            .expect("TLS device row");
+        assert_eq!(
+            device.transport,
+            crate::device_registry::DeviceTransport::WireGuard
+        );
+        assert_eq!(device.confidence, "confirmed");
+        assert_eq!(device.public_key.as_deref(), Some(peer_public_key.as_str()));
+        assert_eq!(device.tunnel_addr, Some(IpAddr::V4(peer_tunnel_ip)));
+
+        drop(runtime);
+        transparent_task.abort();
+        proxy_task.abort();
+        tokio_runtime.shutdown_background();
+        drop(dir);
+    }
+
+    #[test]
     fn local_transparent_handoff_is_a_real_local_tcp_connection() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
@@ -2670,6 +3315,37 @@ mod tests {
         stream.read_exact(&mut response).unwrap();
         assert_eq!(&response, b"pong");
         server.join().unwrap();
+    }
+
+    #[test]
+    fn malformed_packet_classifiers_are_boundary_safe() {
+        let server_ip = Ipv4Addr::new(10, 7, 0, 1);
+        for length in 0..=64 {
+            let zeros = vec![0u8; length];
+            assert_eq!(classify_ipv4_packet(&zeros, server_ip), Ipv4PolicyClass::BlockedOther);
+            assert_eq!(ipv6_udp_destination_port(&zeros), None);
+        }
+        for header_len_words in 0..=15u8 {
+            for declared_len in 0..80usize {
+                let mut packet = vec![0u8; declared_len];
+                if let Some(first) = packet.first_mut() {
+                    *first = 0x40 | (header_len_words & 0x0f);
+                }
+                if packet.len() > 9 {
+                    packet[9] = 17;
+                }
+                // Must never panic regardless of IHL/total length mismatch.
+                let _ = classify_ipv4_packet(&packet, server_ip);
+            }
+        }
+        for truncated in 0..80usize {
+            let mut record = vec![0u8; truncated];
+            if record.len() >= 2 {
+                record[0] = 0x16;
+                record[1] = 0x03;
+            }
+            let _ = crate::transparent::parse_sni(&record);
+        }
     }
 
     #[test]

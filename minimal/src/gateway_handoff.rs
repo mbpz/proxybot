@@ -63,7 +63,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 pub const HANDOFF_HEADER: &str = "x-proxybot-handoff";
 pub const HANDOFF_HEADER_CANONICAL: &str = "X-ProxyBot-Handoff";
-pub const DEFAULT_HANDOFF_KEY_FILE: &str = "/tmp/proxybot-gateway/handoff.json";
+const DEFAULT_HANDOFF_KEY_FILE_NAME: &str = "gateway-handoff.json";
 pub const HANDOFF_KEY_FILE_VERSION: u32 = 1;
 pub const TOKEN_VERSION: &str = "v1";
 pub const CLOCK_SKEW_MS: i64 = 60_000;
@@ -160,7 +160,9 @@ pub fn default_handoff_file_path() -> PathBuf {
     if let Some(path) = std::env::var_os("PROXYBOT_HANDOFF_KEY_FILE") {
         return PathBuf::from(path);
     }
-    PathBuf::from(DEFAULT_HANDOFF_KEY_FILE)
+    // Keep the HMAC key inside the user-private application data directory
+    // rather than a predictable path under world-writable /tmp.
+    crate::platform::data_dir().join(DEFAULT_HANDOFF_KEY_FILE_NAME)
 }
 
 /// Transport family for a handoff. `SingBox` is the current TUN gateway;
@@ -1042,7 +1044,9 @@ fn redact_tokens_in_text(input: &str) -> String {
                 }
             }
         }
-        let ch = input[index..].chars().next().expect("valid char boundary");
+        let Some(ch) = input[index..].chars().next() else {
+            break;
+        };
         out.push(ch);
         index += ch.len_utf8();
     }
@@ -1846,5 +1850,44 @@ mod tests {
         assert!(redacted.contains("x-proxybot-handoff: [redacted]"));
         assert!(!redacted.contains("v1.bad.bad"));
         assert!(redacted.contains("[redacted-handoff-token]"));
+    }
+
+    #[test]
+    #[ignore = "R10 manual benchmark: run with --release --ignored --nocapture"]
+    fn r10_handoff_sign_verify_microbenchmark() {
+        let dir = TestDir::new("r10-bench");
+        let signer =
+            HandoffSigner::generate_instance_lifetime("r10-bench-instance", 1, "r10-bench-net")
+                .unwrap();
+        let path = write_signer(&dir, &signer);
+        let verifier = HandoffVerifier::new(&path);
+        let peer = HandoffPeer::wireguard_peer(
+            "wg-r10-bench-public-key",
+            "10.7.0.33".parse().unwrap(),
+            Some("R10 bench".into()),
+        );
+        for _ in 0..50 {
+            let token = signer.sign(peer.clone()).unwrap();
+            assert!(verifier.verify_token(&token, now()).is_ok());
+        }
+        let count = 2_000usize;
+        let started = std::time::Instant::now();
+        for _ in 0..count {
+            let token = signer.sign(peer.clone()).unwrap();
+            let verified = verifier.verify_token(&token, now()).unwrap();
+            assert!(matches!(
+                verified.peer(),
+                HandoffPeer::WireGuardPeer { transport_peer_id, .. }
+                    if transport_peer_id == "wg-r10-bench-public-key"
+            ));
+        }
+        let elapsed = started.elapsed();
+        let micros = elapsed.as_secs_f64() * 1_000_000.0 / count as f64;
+        let per_second = count as f64 / elapsed.as_secs_f64();
+        eprintln!(
+            "R10 handoff microbenchmark: count={count} total_ms={:.2} avg_sign_verify_us={micros:.1} ops_per_sec={per_second:.0} (includes key-file read per verify)",
+            elapsed.as_secs_f64() * 1000.0
+        );
+        assert!(micros < 1_000_000.0, "sign+verify unexpectedly pathological");
     }
 }
