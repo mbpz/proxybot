@@ -29,6 +29,7 @@ pub(crate) struct ClientIdentity {
     connection_id: String,
     identity_source: String,
     confidence: String,
+    device_id: Option<String>,
 }
 
 pub struct CaptureState {
@@ -119,9 +120,10 @@ impl CaptureHandler {
     /// `CaptureState::handoff.register_in_memory`.
     #[allow(dead_code)]
     pub fn with_verified_handoff(state: Arc<CaptureState>, verified: VerifiedHandoff) -> Self {
+        let identity = resolve_verified_identity(&state, &verified, "in-memory-handoff");
         let connection = ConnectionMetadata {
             source_type: Some(verified.source_type().into()),
-            identity: identity_from_verified(&verified, "in-memory-handoff"),
+            identity,
             ..ConnectionMetadata::default()
         };
         Self {
@@ -144,7 +146,34 @@ fn identity_from_verified(
         connection_id: connection_id.to_string(),
         identity_source: verified.identity_source().as_str().into(),
         confidence: verified.confidence().as_str().into(),
+        device_id: None,
     })
+}
+
+/// Resolve the typed handoff into a registry device without ever guessing from
+/// source IP reuse, host, port or time. Revoked devices are deliberately
+/// demoted to unknown capture identity (no device_id, no confirmed marker).
+fn resolve_verified_identity(
+    state: &Arc<CaptureState>,
+    verified: &VerifiedHandoff,
+    connection_id: &str,
+) -> Option<ClientIdentity> {
+    let mut identity = identity_from_verified(verified, connection_id)?;
+    match state
+        .store
+        .device_registry()
+        .observe_verified(verified, now_ms())
+    {
+        Ok(crate::device_registry::DeviceResolution::Active(device)) => {
+            identity.device_id = Some(device.device_id);
+        }
+        Ok(crate::device_registry::DeviceResolution::Revoked(_)) => return None,
+        Ok(crate::device_registry::DeviceResolution::Unknown) => {}
+        Err(error) => {
+            tracing::warn!(%error, "device registry observation failed; leaving request unregistered");
+        }
+    }
+    Some(identity)
 }
 
 impl HttpHandler for CaptureHandler {
@@ -228,11 +257,8 @@ impl HttpHandler for CaptureHandler {
                 // identity-unknown.
                 self.connection.source_type = Some(verified.source_type().into());
                 if is_connect {
-                    if let Some(identity) =
-                        identity_from_verified(&verified, &ctx.client_addr.to_string())
-                    {
-                        self.connection.identity = Some(identity);
-                    }
+                    self.connection.identity =
+                        resolve_verified_identity(&state, &verified, &ctx.client_addr.to_string());
                 }
             }
         }
@@ -344,7 +370,9 @@ impl HttpHandler for CaptureHandler {
                     }),
                 source_type,
                 peer_ip: Some(client_ip.clone()),
-                device_id: None,
+                device_id: identity
+                    .as_ref()
+                    .and_then(|identity| identity.device_id.clone()),
                 connection_id: identity
                     .as_ref()
                     .map(|identity| identity.connection_id.clone())
@@ -1079,6 +1107,45 @@ mod metadata_tests {
         stream
     }
 
+    fn reserve_loopback() -> std::net::SocketAddr {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        drop(listener);
+        addr
+    }
+
+    async fn local_connect_get(
+        proxy_addr: std::net::SocketAddr,
+        local_addr: std::net::SocketAddr,
+        upstream: std::net::SocketAddr,
+        path: &str,
+    ) -> String {
+        let socket = tokio::net::TcpSocket::new_v4().unwrap();
+        socket.set_reuseaddr(true).unwrap();
+        socket.bind(local_addr).unwrap();
+        let mut stream = socket.connect(proxy_addr).await.unwrap();
+        stream
+            .write_all(
+                format!("CONNECT {upstream} HTTP/1.1\r\nHost: {upstream}\r\n\r\n").as_bytes(),
+            )
+            .await
+            .unwrap();
+        assert!(read_headers(&mut stream).await.starts_with("HTTP/1.1 200"));
+        stream
+            .write_all(
+                format!("GET {path} HTTP/1.1\r\nHost: {upstream}\r\nConnection: close\r\n\r\n")
+                    .as_bytes(),
+            )
+            .await
+            .unwrap();
+        let response = read_response(&mut stream).await;
+        assert!(
+            response.contains("200 OK"),
+            "unexpected response: {response}"
+        );
+        response
+    }
+
     async fn gateway_connect_request(
         proxy: std::net::SocketAddr,
         upstream: std::net::SocketAddr,
@@ -1131,13 +1198,27 @@ mod metadata_tests {
             .as_deref()
             .is_some_and(|value| value.starts_with("127.0.0.1:")));
         assert_eq!(first.peer_ip.as_deref(), Some("127.0.0.1"));
-        assert_eq!(first.device_id, None);
+        let inferred_device = first
+            .device_id
+            .clone()
+            .expect("inferred TUN device is registered");
+        let device = proxy
+            .store
+            .device_registry()
+            .get_device(&inferred_device)
+            .unwrap()
+            .expect("inferred registry row exists");
+        assert_eq!(device.identity_source, "tun_source_ip");
+        assert_eq!(device.confidence, "inferred");
+        assert_eq!(device.source_ip, Some("192.168.3.190".parse().unwrap()));
+        assert_eq!(device.public_key, None);
 
         for row in rows.iter().filter(|row| row.path.starts_with("/plain-")) {
             assert_eq!(row.source_type, "gateway");
             assert_eq!(row.client_ip, None);
             assert_eq!(row.identity_source, "unknown");
             assert_eq!(row.confidence, "unknown");
+            assert_eq!(row.device_id, None);
         }
     }
 
@@ -1342,8 +1423,108 @@ mod metadata_tests {
         assert_eq!(row.client_ip.as_deref(), Some("10.7.0.9"));
         assert_eq!(row.identity_source, "wireguard_peer");
         assert_eq!(row.confidence, "confirmed");
-        assert_eq!(row.device_id, None);
+        let device_id = row
+            .device_id
+            .clone()
+            .expect("confirmed WireGuard device registered");
+        let device = proxy
+            .store
+            .device_registry()
+            .get_device(&device_id)
+            .unwrap()
+            .expect("confirmed registry row exists");
+        assert_eq!(device.confidence, "confirmed");
+        assert_eq!(device.identity_source, "wireguard_peer");
+        assert_eq!(device.public_key.as_deref(), Some("wg-peer-public-key"));
+        assert_eq!(device.tunnel_addr, Some("10.7.0.9".parse().unwrap()));
         assert_eq!(proxy.state.handoff.in_memory_len(), 0);
+    }
+
+    #[tokio::test]
+    async fn two_wireguard_peers_same_host_stay_distinct_and_revoked_peer_is_demoted() {
+        let upstream = spawn_upstream().await;
+        let proxy = TestProxy::start("wg-registry-multi").await;
+        let verified_a = proxy.issue_verified(HandoffPeer::wireguard_peer(
+            "wg-multi-a",
+            "10.7.0.11".parse().unwrap(),
+            Some("WG A".into()),
+        ));
+        let verified_b = proxy.issue_verified(HandoffPeer::wireguard_peer(
+            "wg-multi-b",
+            "10.7.0.12".parse().unwrap(),
+            Some("WG B".into()),
+        ));
+        let local_a = reserve_loopback();
+        let local_b = reserve_loopback();
+        proxy
+            .state
+            .handoff
+            .register_in_memory(local_a.to_string(), verified_a.clone())
+            .unwrap();
+        proxy
+            .state
+            .handoff
+            .register_in_memory(local_b.to_string(), verified_b.clone())
+            .unwrap();
+        let (response_a, response_b) = tokio::join!(
+            local_connect_get(proxy.addr, local_a, upstream, "/same-host-a"),
+            local_connect_get(proxy.addr, local_b, upstream, "/same-host-b")
+        );
+        assert!(response_a.contains("/same-host-a"));
+        assert!(response_b.contains("/same-host-b"));
+        let rows = proxy.wait_rows(2).await;
+        let row_a = rows.iter().find(|row| row.path == "/same-host-a").unwrap();
+        let row_b = rows.iter().find(|row| row.path == "/same-host-b").unwrap();
+        let device_a = row_a.device_id.clone().expect("peer A has a device");
+        let device_b = row_b.device_id.clone().expect("peer B has a device");
+        assert_ne!(device_a, device_b);
+        let registry = proxy.store.device_registry();
+        let record_a = registry.get_device(&device_a).unwrap().unwrap();
+        let record_b = registry.get_device(&device_b).unwrap().unwrap();
+        assert_eq!(record_a.public_key.as_deref(), Some("wg-multi-a"));
+        assert_eq!(record_b.public_key.as_deref(), Some("wg-multi-b"));
+        assert_eq!(record_a.tunnel_addr, Some("10.7.0.11".parse().unwrap()));
+        assert_eq!(record_b.tunnel_addr, Some("10.7.0.12".parse().unwrap()));
+        for row in [row_a, row_b] {
+            assert_eq!(row.host, upstream.ip().to_string());
+            assert_eq!(row.source_type, "gateway");
+            assert_eq!(row.identity_source, "wireguard_peer");
+            assert_eq!(row.confidence, "confirmed");
+        }
+
+        registry.revoke_device(&device_a).unwrap();
+        let local_revoked = reserve_loopback();
+        proxy
+            .state
+            .handoff
+            .register_in_memory(local_revoked.to_string(), verified_a)
+            .unwrap();
+        let local_b_again = reserve_loopback();
+        proxy
+            .state
+            .handoff
+            .register_in_memory(local_b_again.to_string(), verified_b)
+            .unwrap();
+        let (revoked_response, b_response) = tokio::join!(
+            local_connect_get(proxy.addr, local_revoked, upstream, "/revoked-a"),
+            local_connect_get(proxy.addr, local_b_again, upstream, "/same-host-b-again")
+        );
+        assert!(revoked_response.contains("/revoked-a"));
+        assert!(b_response.contains("/same-host-b-again"));
+        let rows = proxy.wait_rows(4).await;
+        let revoked = rows.iter().find(|row| row.path == "/revoked-a").unwrap();
+        assert_eq!(revoked.source_type, "gateway");
+        assert_eq!(revoked.client_ip, None);
+        assert_eq!(revoked.identity_source, "unknown");
+        assert_eq!(revoked.confidence, "unknown");
+        assert_eq!(revoked.device_id, None);
+        let b_again = rows
+            .iter()
+            .find(|row| row.path == "/same-host-b-again")
+            .unwrap();
+        assert_eq!(b_again.device_id.as_deref(), Some(device_b.as_str()));
+        assert_eq!(b_again.identity_source, "wireguard_peer");
+        assert_eq!(b_again.confidence, "confirmed");
     }
 
     #[test]
@@ -1376,6 +1557,7 @@ mod metadata_tests {
         assert_eq!(identity.client_ip, "10.7.0.10");
         assert_eq!(identity.identity_source, "wireguard_peer");
         assert_eq!(identity.confidence, "confirmed");
+        assert!(identity.device_id.is_some());
         let _ = std::fs::remove_file(&path);
     }
 }

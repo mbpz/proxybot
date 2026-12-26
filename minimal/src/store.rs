@@ -576,9 +576,15 @@ impl Store {
             "CREATE INDEX IF NOT EXISTS idx_requests_source ON requests(source_type);
              CREATE INDEX IF NOT EXISTS idx_requests_identity ON requests(source_type, client_ip, identity_source, confidence);",
         )?;
+        crate::device_registry::migrate(&conn)?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
         })
+    }
+
+    /// Shared SQLite connection view for the MIN-21 device registry.
+    pub fn device_registry(&self) -> crate::device_registry::DeviceRegistry {
+        crate::device_registry::DeviceRegistry::new(self.conn.clone())
     }
 
     pub fn insert(&self, captured: &Captured) -> Result<RequestSummary> {
@@ -654,10 +660,10 @@ impl Store {
         let conn = self.conn.lock().expect("store mutex poisoned");
         let mut stmt = conn.prepare(
             r#"SELECT client_ip, source_type, identity_source, confidence,
-                      COUNT(*), MAX(ts), NULL
+                      COUNT(*), MAX(ts), device_id
                FROM requests
                WHERE client_ip IS NOT NULL
-               GROUP BY client_ip, source_type, identity_source, confidence
+               GROUP BY client_ip, source_type, identity_source, confidence, device_id
                ORDER BY MAX(ts) DESC"#,
         )?;
         let sources = stmt

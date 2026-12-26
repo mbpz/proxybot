@@ -1,5 +1,6 @@
 //! Local web UI and JSON API.
 
+use crate::device_registry::DeviceRecord;
 use crate::rules::Rules;
 use crate::store::{
     HarMetadata, ListFilter, PageCursor, RequestPage, RequestSummary, Store, TlsHost,
@@ -63,6 +64,11 @@ pub async fn serve(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
         .route("/api/setup", get(setup))
         .route("/api/requests", get(list))
         .route("/api/devices", get(sources))
+        .route("/api/registry/devices", get(registry_devices))
+        .route("/api/registry/devices/{id}", get(registry_device))
+        .route("/api/registry/devices/{id}/rename", post(registry_rename))
+        .route("/api/registry/devices/{id}/revoke", post(registry_revoke))
+        .route("/api/registry/devices/{id}/delete", post(registry_delete))
         .route("/api/requests/{id}", get(detail))
         .route("/api/stream", get(stream))
         .route("/api/ws/hosts", get(ws_hosts))
@@ -188,6 +194,88 @@ async fn sources(
     State(state): State<WebState>,
 ) -> Result<Json<crate::store::SourceGroups>, (StatusCode, String)> {
     state.store.sources().map(Json).map_err(internal_error)
+}
+
+
+fn registry_error(error: anyhow::Error) -> (StatusCode, String) {
+    let message = format!("{error:#}");
+    let status = if message.contains("not found") {
+        StatusCode::NOT_FOUND
+    } else if message.contains("already in use") {
+        StatusCode::CONFLICT
+    } else {
+        StatusCode::BAD_REQUEST
+    };
+    (status, message)
+}
+
+async fn registry_devices(
+    State(state): State<WebState>,
+) -> Result<Json<Vec<DeviceRecord>>, (StatusCode, String)> {
+    state
+        .store
+        .device_registry()
+        .list_devices()
+        .map(Json)
+        .map_err(registry_error)
+}
+
+async fn registry_device(
+    State(state): State<WebState>,
+    Path(id): Path<String>,
+) -> Result<Json<DeviceRecord>, (StatusCode, String)> {
+    match state.store.device_registry().get_device(&id) {
+        Ok(Some(device)) => Ok(Json(device)),
+        Ok(None) => Err((StatusCode::NOT_FOUND, format!("device not found: {id}"))),
+        Err(error) => Err(registry_error(error)),
+    }
+}
+
+#[derive(Deserialize)]
+struct RenameDeviceRequest {
+    display_name: String,
+    #[serde(default)]
+    notes: Option<String>,
+}
+
+async fn registry_rename(
+    State(state): State<WebState>,
+    Path(id): Path<String>,
+    Json(body): Json<RenameDeviceRequest>,
+) -> Result<Json<DeviceRecord>, (StatusCode, String)> {
+    state
+        .store
+        .device_registry()
+        .rename_device(&id, &body.display_name, body.notes.as_deref())
+        .map(Json)
+        .map_err(registry_error)
+}
+
+async fn registry_revoke(
+    State(state): State<WebState>,
+    Path(id): Path<String>,
+) -> Result<Json<DeviceRecord>, (StatusCode, String)> {
+    state
+        .store
+        .device_registry()
+        .revoke_device(&id)
+        .map(Json)
+        .map_err(registry_error)
+}
+
+async fn registry_delete(
+    State(state): State<WebState>,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let deleted = state
+        .store
+        .device_registry()
+        .delete_device(&id)
+        .map_err(registry_error)?;
+    if !deleted {
+        return Err((StatusCode::NOT_FOUND, format!("device not found: {id}")));
+    }
+    Ok(Json(serde_json::json!({"deleted": true, "device_id": id})))
 }
 
 async fn detail(

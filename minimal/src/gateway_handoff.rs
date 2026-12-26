@@ -360,6 +360,25 @@ impl VerifiedHandoff {
         self.claims.confidence
     }
 
+    /// Stable gateway instance that issued this handoff.
+    pub fn instance_id(&self) -> &str {
+        &self.claims.instance_id
+    }
+
+    /// Monotonic gateway generation within the instance.
+    pub fn generation(&self) -> u64 {
+        self.claims.generation
+    }
+
+    /// Gateway network/interface generation label (not a device identity).
+    pub fn network(&self) -> &str {
+        &self.claims.network
+    }
+
+    pub fn display_name(&self) -> Option<&str> {
+        self.claims.peer.display_name()
+    }
+
     pub fn client_ip(&self) -> Option<IpAddr> {
         match &self.claims.peer {
             HandoffPeer::TunSourceIp { client_ip, .. } => Some(*client_ip),
