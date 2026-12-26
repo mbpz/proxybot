@@ -1,0 +1,166 @@
+# ProxyBot
+
+[English](README.md) | **简体中文**
+
+[![Minimal CLI CI](https://github.com/mbpz/proxybot/actions/workflows/minimal-ci.yml/badge.svg)](https://github.com/mbpz/proxybot/actions/workflows/minimal-ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Latest CLI release](https://img.shields.io/github/v/release/mbpz/proxybot?filter=minimal-v*&label=cli)](https://github.com/mbpz/proxybot/releases)
+
+ProxyBot 是一款面向移动端和测试设备的轻量级 MITM 流量调试工具。一个 Rust
+二进制文件同时提供显式 HTTP 代理、本地 Web UI、本地生成的 CA，以及可选的
+macOS Gateway Beta（TUN + sing-box）。
+
+请仅在你拥有或获准测试的设备、应用和网络上使用 ProxyBot。抓包流量、私钥和
+证书均属于敏感信息。
+
+## 功能
+
+- **HTTP/HTTPS 抓包** — 为 macOS 和 Windows x64 提供显式代理，无需管理员权限。
+- **实时 Web UI** — 实时请求列表、按方法/状态/来源筛选、解密后的请求和响应头与
+  Body、WebSocket 帧，以及 TLS/SNI 诊断。
+- **抓包工具** — SQLite 历史记录、按当前窗口或精确主机导出 HAR，以及在 macOS
+  上复制为 `sh`/`zsh` 可用的 cURL 命令。
+- **规则** — 通过可编辑的 YAML 按域名后缀归类应用，并提供固定证书应用的直通列表。
+- **Gateway Beta** — 为不支持 HTTP 代理的设备提供透明 TUN 抓包，仅支持 macOS。
+
+## 安装
+
+**macOS** — 下载匹配的发布包，校验 SHA-256，并安装到 `~/.local/bin`：
+
+```bash
+curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
+proxybot --version
+```
+
+**Windows x64** — 从[最新 Release](https://github.com/mbpz/proxybot/releases)下载
+ZIP 和 `.sha256`，校验后解压，并运行 `proxybot.exe start`。完整 PowerShell
+命令见 [Windows 安装说明](minimal/README.md#windows-x64)。
+
+## 快速开始
+
+```bash
+proxybot start
+```
+
+ProxyBot 会打印需要使用的地址：
+
+```text
+Web UI          http://127.0.0.1:8899
+Explicit proxy  <LAN IP>:8088
+CA page         http://<LAN IP>:8090/
+```
+
+1. 将测试设备连接到同一网络，把 HTTP 代理设为 `<LAN IP>:8088`。
+2. 在设备上打开 `http://<LAN IP>:8090/` 并安装 ProxyBot CA。
+3. iOS 还需在 **Settings → General → About → Certificate Trust Settings** 中
+   开启完全信任；Android 则将其安装为用户 CA。
+4. 访问 `https://example.com`，请求会出现在 **Live** 标签页中。
+
+显式代理不会修改宿主机的路由。ProxyBot 停止后，只影响配置了该代理的应用。
+
+## Web UI
+
+- **Live** — 查看请求，按应用、主机、路径、方法、状态或来源筛选，并打开解密后的
+  请求/响应详情。
+- **WebSocket** — 按主机查看捕获的 WebSocket 帧。
+- **TLS** — 查看被拦截的 SNI 尝试、直通状态，以及握手失败的排查提示。
+- **Rules** — 编辑应用归类规则，保存后立即重新加载。
+- **Setup** — 查看代理与 CA 配置说明，下载 CA 或扫描二维码。
+
+## Gateway Beta（macOS）
+
+Gateway 通过 TUN 接口、sing-box 和 Hudsucker 转发设备流量，适合无法使用 HTTP
+代理的设备或应用。
+
+前置条件：macOS、用于 TUN/pf 的 root 权限，以及用户自行提供的兼容 sing-box
+v1.14.4 的二进制文件，需使用 `-tags with_gvisor` 构建。ProxyBot 不捆绑 sing-box。
+
+```bash
+# 终端 1：Gateway 后端使用的普通 HTTP 代理
+proxybot start
+
+# 终端 2：可选，安装仅显式启动的 LaunchDaemon
+sudo proxybot gateway install-service --singbox /path/to/sing-box
+sudo proxybot gateway start
+proxybot gateway status
+```
+
+在设备的 Wi-Fi 设置中，将**网关**设为 Mac 的局域网 IP，并关闭 HTTP 代理。
+停止并移除服务：
+
+```bash
+sudo proxybot gateway stop
+sudo proxybot gateway uninstall-service
+```
+
+Gateway 目前为 Beta。它不会解密 UDP、QUIC 或 DNS，无法拦截使用证书固定的应用，
+也不会在 Wi-Fi 或 IP 变化后自动重配网络。Gateway 未运行时，请将设备恢复为自动
+获取网络配置。详见 [Gateway 指南](docs/gateway-beta.md)。
+
+## 常用命令
+
+| 命令 | 用途 |
+| --- | --- |
+| `proxybot start` | 启动显式 HTTP 代理和 Web UI。支持 `--no-open`、`--lan-ip`、`--proxy-port`、`--web-port`、`--ca-port` 和 `--data-dir`。 |
+| `proxybot gateway start \| stop \| status` | 管理 macOS Gateway Beta。 |
+| `proxybot gateway install-service \| uninstall-service` | 安装或移除仅显式启动的 LaunchDaemon。 |
+| `proxybot rules path \| show \| reset` | 查看或重置应用归类规则。 |
+| `proxybot update [--version X]` | macOS：下载、校验并替换 CLI 二进制文件。 |
+| `proxybot uninstall [--purge] [--yes]` | macOS：移除二进制文件，并可选删除抓包数据和匹配的已信任 CA。 |
+| `proxybot list` | 输出完整命令参考，包括诊断工具。 |
+
+## 数据与 CA
+
+```text
+macOS:   ~/Library/Application Support/ProxyBot/
+Windows: %LOCALAPPDATA%\ProxyBot\
+```
+
+数据目录包含 `ca.key`、`ca.pem`、`history.sqlite` 和 `rules/`。可使用
+`--data-dir <dir>` 或 `PROXYBOT_DATA_DIR` 覆盖。切勿分享 `ca.key`、抓取到的
+负载或访问令牌。
+
+CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述文件或 Android
+用户信任。在 macOS 上，`proxybot uninstall --purge --yes` 会从匹配的钥匙串中
+删除已验证的 ProxyBot CA，但手机上的描述文件和信任设置需要手动移除。从系统
+钥匙串删除证书可能需要 `sudo`。
+
+## 状态与限制
+
+- **最新版本：** ProxyBot CLI **2.1.1**，提供 macOS arm64/x64 和 Windows x64
+  发布包。详见[发布说明](docs/status/2026-12-26-release-2.1.1.md)。
+- **HTTP 代理**是受支持的核心模式，只能捕获遵循代理配置的应用。使用证书固定的
+  应用可能拒绝拦截，可将其加入直通列表。
+- **Windows x64**提供 CLI、显式 HTTP 代理、Web UI、规则和 HAR 导出，但尚未完成
+  物理设备验收；托管 CI 不等同于实机验证。
+- **Gateway Beta**仅支持 macOS，并存在额外的路由与兼容性限制，不属于核心 HTTP
+  代理的支持承诺。
+- **签名：** macOS 发布包已做校验和验证，但未使用 Developer ID 签名，也未公证。
+  Gatekeeper 的行为取决于压缩包的下载方式。
+
+完整支持边界见[状态说明](docs/status.md)和[发布检查清单](docs/release-checklist.md)。
+
+## 开发
+
+```bash
+sh minimal/dev-run.sh start          # 构建并运行 HTTP 代理
+sh minimal/dev-install.sh            # 构建并安装到 ~/.local/bin
+cargo test --manifest-path minimal/Cargo.toml
+sh minimal/package.sh                # 构建本地发布包
+sh minimal/rc-smoke-test.sh          # 全新安装、HTTP/HTTPS 和卸载冒烟测试
+```
+
+## 文档
+
+- [CLI 参考与平台说明](minimal/README.md)
+- [Gateway Beta](docs/gateway-beta.md)
+- [状态与已知限制](docs/status.md)
+- [架构决策](docs/adr/README.md)
+- [第三方组件与分发说明](docs/legal/sing-box.md)
+
+## 许可证
+
+ProxyBot 基于 [MIT License](LICENSE) 发布。Gateway Beta 使用用户单独安装且未经
+修改的 GPL-3.0 `sing-box`，ProxyBot 不分发或再分发该程序。详见
+[minimal/THIRD_PARTY.md](minimal/THIRD_PARTY.md) 和
+[docs/legal/sing-box.md](docs/legal/sing-box.md)。
