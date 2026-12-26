@@ -437,3 +437,36 @@ artifact **`gateway-root-validation-51898438567-1`** 已下载并核对于
 - **MIN-11 本身未在本 commit 中改终态**；仍由监督依据独立审计决定。当前明确
   保留的未验证项：独立外部干净 Mac、macOS 系统钥匙串/System trust CA 安装删除、
   交互 sleep/wake/Wi-Fi/CIDR/真实手机 Gateway 路由、真实微信/银行/固定证书应用。
+
+---
+
+# MIN-11 外部干净 ARM64 VM 与 macOS 系统信任验收完成（2026-12-26）
+
+本段替代上一段“MIN-11 终态未定”和“独立外部干净 Mac/系统钥匙串待验证”的
+工作口径；上一段作为同步时点的历史记录保留。
+
+- **成功证据**：GitHub-hosted ephemeral macOS 26.7.3 build 25G342 ARM64 VM，
+  uid 501 `runner`，workflow run **`51904935024`**，head
+  `c40bde238bb8b16f600446a483483546f5287e11`，completed/**success**；已下载
+  审阅 artifact `m11-clean-host-validation-51904935024-1`，summary
+  **PASS=87 FAIL=0**、`VALIDATION_RESULT: PASS`、`RESIDUAL_CHECK: PASS`。
+  文档：`docs/status/2026-12-26-min11-clean-host-validation.md`。
+- **覆盖**：从公开 GitHub Release 下载 2.1.1 arm64 tar/install/uninstall，
+  `.sha256` 与 Release API digest 均匹配；临时 HOME/prefix/data 用发布
+  `install.sh` 安装并确认 2.1.1；显式 HTTP/HTTPS、dashboard/API/CA 下载；
+  SecureTransport `/usr/bin/curl` 信任前 rc60、System Keychain 加入本次唯一 CA
+  后 post-trust 200 且 ProxyBot 解密入库；默认 uninstall 保留 history/rules/
+  CA/key(mode600) 与已信任 CA；产品自身 `uninstall.sh --purge --yes` 删除
+  binary/share/data、精确 CA 指纹与 admin trust，查询成功 count=0，叶子不再
+  受信任；原有 5 张 System keychain 证书仍在，harness cleanup 未代删 CA/trust，
+  仅上传脱敏日志。
+- **历史运行不计为产品失败**：`51901243297` 排队时取消；`51901676304` 暴露
+  harness trust 命令无界超时后取消；`51903360253` 因 GitHub 15 分钟无 macOS
+  runner 被取消。`c40bde2` 加硬超时与阶段标记后同一 main 运行成功。
+- **范围边界**：这是外部一次性 macOS ARM64 VM，不是物理 Mac；交互
+  sleep/wake、Wi-Fi/CIDR、真实手机经 Gateway、物理 Mac Gateway 和物理外机
+  Gatekeeper/签名仍未验证；MIN-9 Windows x64 物理与 MIN-10 macOS Intel 实机
+  因硬件不可用 Canceled，未通过。不晋级 Gateway Beta。
+- **Linear MIN-11**：上述证据关闭发布干净主机安装与 macOS System-keychain
+  信任缺口，结合 `3945cb9` 升级 100/100 + fresh 32/32、`b482625` 真实 Mi 10、
+  `a690350` root Gateway 54/0 及文档同步，MIN-11 标记 **Done**；设计限制保留。

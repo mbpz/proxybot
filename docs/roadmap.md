@@ -50,6 +50,14 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
   `51898438567`): capability PASS, launchd PASS=22 FAIL=0, recovery failure/retry
   and crash-after-uninstall PASS; total PASS=54 FAIL=0. Not physical Mac;
   interactive sleep/wake, Wi-Fi/CIDR and real-phone Gateway remain uncovered.
+- 2.1.1 external clean-host and macOS System-keychain trust path: hosted
+  ephemeral macOS 26.7.3 ARM64 VM run `51904935024` on `main@c40bde2`,
+  **PASS=87 FAIL=0**. Published arm64 install assets/digests verified; clean
+  temporary install; explicit HTTP/HTTPS; dashboard/CA; SecureTransport curl
+  untrusted→200 after System-keychain trust; ProxyBot decrypted capture;
+  default uninstall retained data/CA; product `--purge --yes` removed cert,
+  admin trust and data with residual check PASS. Evidence:
+  `docs/status/2026-12-26-min11-clean-host-validation.md`. Not a physical Mac.
 
 ## Gated / not verified
 
@@ -61,12 +69,12 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
 - UDP/QUIC/DNS decryption and full DNS policy.
 - More than two device tests.
 - Certificate-pinned apps.
-- Independent external clean Mac and macOS system-keychain/system-trust CA
-  installation/removal remain unverified. Isolated local arm64 validation of
-  published 2.0.0 assets is PARTIAL PASS (`docs/status/device-validation-2026-12-25.md`:
-  60/60 clean install/proxy/retention, 66/66 0.1.13→2.0.0); 2.1.1 isolated
-  upgrade is 100/100 plus fresh 32/32 (`docs/status/2026-12-26-upgrade-0.1.13-to-2.1.1.md`);
-  none closes external clean Mac or system-trust gates.
+- External clean ARM64 published-install and macOS System-keychain trust are
+  covered on a disposable hosted VM (`51904935024`, PASS=87/0), not on a
+  physical Mac. Isolated local arm64 validation of published 2.0.0 assets is
+  PARTIAL PASS (`docs/status/device-validation-2026-12-25.md`: 60/60 clean
+  install/proxy/retention, 66/66 0.1.13→2.0.0); 2.1.1 isolated upgrade is
+  100/100 plus fresh 32/32 (`docs/status/2026-12-26-upgrade-0.1.13-to-2.1.1.md`).
 - Interactive sleep/wake, Wi-Fi/CIDR switching, real-phone Gateway routing and
   physical-Mac Gateway validation remain unverified; the Mi 10 evidence is
   explicit proxy only, not Gateway.
@@ -91,10 +99,11 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
    automated non-interactive root subset passed run `51898438567`. MIN-9
    (Windows physical) and MIN-10 (Intel physical) lanes are canceled due
    unavailable hardware, not pending.
-2. External clean Mac/system-keychain acceptance on published 2.1.1 assets;
-   local isolated 0.1.13→2.1.1 upgrade (100/100 + fresh 32/32) and real Mi 10
-   explicit-proxy evidence already recorded.
-3. Expand lifecycle fault injection and release packaging checks.
+2. Expand lifecycle fault injection and release packaging checks. Clean-host
+   published install/System-keychain acceptance passed on hosted VM run
+   `51904935024`; local upgrade and real Mi 10 explicit-proxy evidence are also
+   recorded.
+3. Complete signing/notarization and physical external-Mac Gatekeeper checks.
 5. Revisit the ingress adapter only if an ADR-0013 trigger is met (shared-NAT
    attribution, per-connection ingress identity or stable device auth).
 6. Complete macOS signing/notarization and qualified GPL-3.0 review before

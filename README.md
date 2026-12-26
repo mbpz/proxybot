@@ -25,9 +25,14 @@ non-root; not external clean Mac/system keychain); real Mi 10 same-LAN explicit
 proxy HTTP/HTTPS with Android user CA (Chrome succeeded; MIUI HTTPS limitation);
 and a GitHub-hosted ephemeral macOS ARM64 VM root Gateway subset PASS=54/0 (not
 physical Mac; interactive sleep/wake/Wi-Fi/CIDR/phone Gateway uncovered).
+The external clean ARM64 published install and macOS System-keychain trust path
+also passed on a disposable hosted VM: run `51904935024`, **PASS=87 FAIL=0**
+(explicit HTTP/HTTPS, System-trusted SecureTransport capture, uninstall data/CA
+retention and product purge certificate/admin-trust/data cleanup; not a physical
+Mac). See [hosted clean-host evidence](docs/status/2026-12-26-min11-clean-host-validation.md).
 Windows x64 physical (MIN-9) and macOS Intel (MIN-10) lanes were canceled by the
 user because hardware is unavailable — not passed and not pending. Independent
-external clean Mac and macOS system-keychain checks remain open. The published
+physical-Mac interactive Gateway/signing checks remain open. The published
 2.0.0 and 2.1.1 macOS archives are checksum-verified only: not Developer ID
 signed and not notarized; see
 [Signing and distribution status](#signing-and-distribution-status).
@@ -232,9 +237,11 @@ proxybot uninstall --purge --yes
   not external clean Mac/system keychain); real Mi 10 explicit-proxy 2.1.1
   HTTP/HTTPS succeeded with Android user CA/Chrome (MIUI HTTPS limitation); the
   hosted ephemeral root VM non-interactive Gateway subset passed 54/0 (not a
-  physical Mac). Windows physical (MIN-9) and Intel physical (MIN-10) lanes were
-  canceled due unavailable hardware, not passed; external clean Mac, macOS
-  system-keychain and interactive/physical-Mac Gateway checks remain open.
+  physical Mac); hosted clean ARM64 published-install/System-keychain trust
+  passed `PASS=87/0` on disposable VM run `51904935024` (not a physical Mac).
+  Windows physical (MIN-9) and Intel physical (MIN-10) lanes were canceled due
+  unavailable hardware, not passed; interactive/physical-Mac Gateway and
+  physical-Mac signing/Gatekeeper checks remain open.
 - Explicit HTTP proxy is the supported Core mode and is verified on iPhone
   Safari/WeChat on macOS (2.0.0) and with the real Mi 10 on 2.1.1 (Chrome HTTPS
   with Android user CA; MIUI limitation). Windows x64 physical-device lane is

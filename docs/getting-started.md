@@ -13,7 +13,7 @@ and does not change the computer's routing.
 
 | Platform | Published release | Hosted CI | Physical-device acceptance |
 | --- | --- | --- | --- |
-| macOS arm64/x64 | 2.1.1 archives in `minimal-v2.1.1` | Passed (`51889312128`; release run `51890630390`) | Local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32 (temp HOME/CA); real Mi 10 explicit-proxy evidence with MIUI limitation; external clean Mac/system-keychain pending; Intel physical lane Canceled (MIN-10, not passed) |
+| macOS arm64/x64 | 2.1.1 archives in `minimal-v2.1.1` | Passed (`51889312128`; release run `51890630390`) | Hosted clean ARM64 VM published-install/System-keychain trust **PASS=87/0** (not physical Mac); local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32; real Mi 10 explicit-proxy with MIUI limitation; physical-Mac interactive Gateway/signing open; Intel physical lane Canceled (MIN-10, not passed) |
 | Windows x64 | 2.1.1 ZIP in `minimal-v2.1.1` | Passed (`51889312128`): tests, package, web UI/CA/HTTP smoke | Canceled — hardware unavailable (MIN-9, not passed); no physical device proxy/CA/firewall checks |
 
 **2.1.1 is published** as `minimal-v2.1.1` (GitHub Release `ProxyBot CLI
@@ -32,8 +32,12 @@ not Gateway phone path); GitHub-hosted ephemeral macOS 26.7.3 ARM64 VM root
 Gateway subset PASS=54/0 (not physical Mac; interactive sleep/wake/Wi-Fi/CIDR/
 phone Gateway uncovered). Windows physical (MIN-9) and Intel physical (MIN-10)
 lanes were canceled due unavailable hardware — not passed and not pending.
-External clean Mac/system-keychain and interactive physical-Mac Gateway remain
-open. See `docs/status/2026-12-26-release-2.1.1.md`.
+Hosted clean ARM64 VM run `51904935024` additionally passed published install,
+System-keychain CA trust, captured HTTPS and product uninstall cleanup
+(**PASS=87/0**, not a physical Mac). Interactive physical-Mac Gateway and
+physical-Mac signing/Gatekeeper remain open. See
+`docs/status/2026-12-26-min11-clean-host-validation.md` and
+`docs/status/2026-12-26-release-2.1.1.md`.
 
 Hosted CI runs on hosted runners; it does not replace physical-device acceptance.
 

@@ -15,8 +15,10 @@ For published 2.1.1, Windows x64 passed hosted CI tests, packaging, and
 server/CA/HTTP smoke checks, but the physical Windows x64 lane (MIN-9) was
 canceled because hardware is unavailable — not passed and not pending. Real
 Mi 10 explicit-proxy 2.1.1 evidence exists (Chrome HTTPS with Android user CA;
-MIUI limitation), not Gateway phone routing or macOS system trust. Gateway Beta
-is macOS only.
+MIUI limitation), not Gateway phone routing. Hosted clean macOS ARM64 VM run
+`51904935024` additionally passed published install, real System-keychain trust,
+HTTPS capture and product uninstall cleanup (**PASS=87/0**; disposable VM, not
+a physical Mac). Gateway Beta is macOS only.
 
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI

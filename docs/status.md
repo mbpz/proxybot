@@ -69,7 +69,7 @@ physical-device evidence. `minimal-v2.0.0` was not modified.
 
 | Mode | Status | Notes |
 | --- | --- | --- |
-| Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device evidence** | iPhone Safari/WeChat verified on 2.0.0; 2.1.1 additionally tested with a real Mi 10 over same-LAN explicit proxy (Chrome HTTPS with Android user CA; MIUI HTTPS limitation). No external clean Mac or macOS system-keychain trust verification; no admin. |
+| Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device evidence** | iPhone Safari/WeChat verified on 2.0.0; 2.1.1 additionally tested with a real Mi 10 over same-LAN explicit proxy (Chrome HTTPS with Android user CA; MIUI HTTPS limitation). Hosted clean ARM64 VM run `51904935024` verified published 2.1.1 assets, real macOS System-keychain trust, captured HTTPS, and uninstall cleanup (**PASS=87 FAIL=0**); it is not a physical Mac. No admin for explicit proxy. |
 | Explicit HTTP proxy (Windows x64) | **Published + hosted CI passed; physical-device lane Canceled (MIN-9, not passed)** | 2.1.1 ZIP is published and 2.0.0 remains published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke. Physical Windows x64 hardware was confirmed unavailable; the lane is Canceled, not passed and not pending. Copy-as-cURL is hidden on Windows until PowerShell quoting is verified. |
 | Gateway (TUN + sing-box) | **macOS Beta** | Not a Core support claim; see limitations. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed the non-interactive launchd/TUN/pf/recovery/crash-after-uninstall subset (`PASS=54 FAIL=0`). Interactive sleep/Wi-Fi/CIDR/phone and physical-Mac validation remain pending; this does not promote Gateway Beta. The Mi 10 evidence is explicit proxy only, not the Gateway phone path. |
 | Passive sniff | Experimental / macOS only | Metadata only; no decryption |
@@ -105,9 +105,13 @@ physical-device evidence. `minimal-v2.0.0` was not modified.
   verification; isolated local 0.1.13→2.1.1 upgrade and fresh-install evidence
   (below); real Mi 10 explicit-proxy evidence (below); and the non-interactive
   GitHub-hosted ephemeral macOS root validation run `51898438567` (below).
-  **Still open:** independent external clean Mac, macOS system-keychain/system
-  trust, interactive sleep/wake/Wi-Fi/CIDR/phone Gateway phases and physical-Mac
-  Gateway validation. Windows x64 (MIN-9) and macOS Intel (MIN-10) physical
+  The external clean ARM64 published-install and macOS System-keychain trust
+  gap was then exercised on a disposable hosted VM by run `51904935024`
+  (**PASS=87 FAIL=0**; `docs/status/2026-12-26-min11-clean-host-validation.md`).
+  **Still open outside that VM scope:** interactive sleep/wake/Wi-Fi/CIDR/
+  phone Gateway phases, physical-Mac Gateway validation, and physical external
+  Mac signing/Gatekeeper acceptance. Windows x64 (MIN-9) and macOS Intel
+  (MIN-10) physical
   lanes are Canceled due unavailable hardware, not passed. See the release
   checklist and the MIN-3 status record.
 
@@ -132,6 +136,32 @@ physical-device evidence. `minimal-v2.0.0` was not modified.
 - **Canceled hardware lanes:** MIN-9 (Windows x64 physical device) and MIN-10
   (macOS Intel real machine) were canceled by the user because hardware is
   unavailable — not product failures, not passed, and no longer pending.
+
+## Hosted clean-host and macOS System-trust validation (2026-12-26)
+
+- **`docs/status/2026-12-26-min11-clean-host-validation.md`:** GitHub-hosted
+  ephemeral macOS 26.7.3 build 25G342 ARM64 VM, uid 501, run `51904935024` on
+  `main@c40bde2`, completed **success**; inspected artifact
+  `m11-clean-host-validation-51904935024-1` reports **PASS=87 FAIL=0** and
+  `VALIDATION_RESULT: PASS`.
+- Downloaded published 2.1.1 arm64 tar/install/uninstall assets and matched
+  both `.sha256` sidecars and GitHub Release API digests; installed into a
+  fresh temporary HOME/prefix/data directory with published `install.sh`.
+  Explicit HTTP and HTTPS were captured; dashboard/API/CA download passed.
+- `/usr/bin/curl` (SecureTransport) failed with rc 60 before trust, then after
+  `sudo security add-trusted-cert -d -r trustRoot -k
+  /Library/Keychains/System.keychain` returned 200 with `Example Domain` over
+  the explicit proxy and ProxyBot captured/decrypted the HTTPS request.
+  `security verify-cert` changed untrusted→trusted; the generated CA was unique.
+- Default uninstall kept history/rules/CA/key (`ca.key` mode 600) and the
+  trusted CA. Product `uninstall.sh --purge --yes` removed binary/share/data,
+  removed the exact CA fingerprint, left admin trust-settings count 0, and the
+  leaf was no longer trusted. All 5 pre-existing System-keychain certificates
+  remained; harness cleanup did not need to remove the CA/trust.
+- **Boundary:** this is an external disposable macOS ARM64 VM, not a physical
+  Mac. It closes the published clean-host install and macOS System-keychain
+  trust gap for 2.1.1; it does not cover interactive Gateway network phases,
+  physical-Mac/phone Gateway routing, or Gatekeeper/signing acceptance.
 
 ## Hosted ephemeral root Gateway validation (2026-12-26)
 
@@ -194,19 +224,21 @@ interactive sleep/Wi-Fi/phone and physical-Mac checks remain pending).
 
 ## Not verified / not supported
 
-- External clean macOS ARM64 acceptance (separate outside host/user), macOS
-  system-keychain/system-trust CA installation/removal and interactive physical
-  Mac Gateway phases remain unverified. The isolated local 2.1.1 upgrade and
-  hosted ephemeral root VM run are not external physical-Mac acceptance.
+- Physical-Mac interactive Gateway phases and physical external-Mac
+  Gatekeeper/signing acceptance remain unverified. The external clean ARM64
+  published-install and macOS System-keychain trust path is covered on a
+  disposable hosted VM by run `51904935024` (**PASS=87/0**); that VM is not a
+  physical Mac or a Gateway Beta promotion.
 - Interactive Gateway phases still require an isolated interactive root host:
   sleep/wake, Wi-Fi/CIDR switch, real-phone Gateway routing/browsing, automatic
   network reconfiguration; these were not covered by the ephemeral workflow.
   The Mi 10 evidence is explicit proxy only. See
   `docs/status/2026-12-25-min3-gateway-recovery.md`.
 - 2.1.1 physical-device acceptance: physical phone explicit-proxy HTTP/HTTPS is
-  covered by the Mi 10 record (MIUI HTTPS limitation); independent external
-  clean Mac and macOS system-keychain trust are not. Windows x64 (MIN-9) and
-  macOS Intel (MIN-10) physical-device lanes are Canceled due unavailable
+  covered by the Mi 10 record (MIUI HTTPS limitation). External clean ARM64
+  published install and macOS System-keychain trust are covered by hosted VM
+  run `51904935024` (**PASS=87/0**), not by a physical Mac. Windows x64 (MIN-9)
+  and macOS Intel (MIN-10) physical-device lanes are Canceled due unavailable
   hardware, not passed.
 - Automatic network reconfiguration on Wi-Fi/IP change; launchd does not repair
   network state. `gateway status` reports stale/unknown and requires explicit
@@ -215,9 +247,9 @@ interactive sleep/Wi-Fi/phone and physical-Mac checks remain pending).
   hardware is unavailable; it was not passed and the published ZIP/hosted CI
   remain non-device evidence only.
 - macOS Intel physical-device lane (MIN-10) was Canceled by the user because
-  hardware is unavailable; it was not passed. Separate external clean Mac and
-  macOS system-keychain trust acceptance remain unverified; the isolated local
-  arm64 checks and real Mi 10 explicit-proxy evidence do not close those gates.
+  hardware is unavailable; it was not passed. External clean ARM64 and macOS
+  System-keychain trust are covered on the disposable hosted VM above; local
+  isolated arm64 and real Mi 10 records remain separate evidence.
 - Multiple devices behind one source IP/NAT and exact TUN ingress
   `connection_id` / connection correlation. Adapter deferred in ADR-0013
   (`connection_id` is proxy-side diagnostic only; static source-IP metadata is

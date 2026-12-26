@@ -161,8 +161,12 @@ Separate workstreams not claimed by this document: real Mi 10 explicit-proxy
 HTTP/HTTPS evidence exists in `docs/status/2026-12-26-physical-android-phone-validation.md`
 (explicit proxy only, not Gateway phone path); Windows x64 physical (MIN-9) and
 macOS Intel physical (MIN-10) lanes were Canceled by the user due unavailable
-hardware — not passed and not pending. External clean Mac, macOS system-keychain
-trust, and interactive sleep/Wi-Fi/CIDR/physical-Mac Gateway checks remain open.
+hardware — not passed and not pending. The separate external clean ARM64
+published-install and macOS System-keychain trust gap was later exercised on a
+disposable hosted VM by run `51904935024` (**PASS=87/0**;
+`docs/status/2026-12-26-min11-clean-host-validation.md`). Interactive
+sleep/Wi-Fi/CIDR and physical-Mac Gateway checks remain open; the clean-host VM
+is not a physical Mac.
 
 ## Hardening follow-up (2026-12-26)
 

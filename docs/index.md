@@ -22,7 +22,9 @@ not Gateway phone path); GitHub-hosted ephemeral macOS 26.7.3 ARM64 VM root
 Gateway subset PASS=54/0 (not physical Mac; interactive sleep/wake/Wi-Fi/CIDR/
 phone Gateway uncovered). Windows x64 physical (MIN-9) and macOS Intel (MIN-10)
 lanes were canceled due unavailable hardware — not passed and not pending.
-Independent external clean Mac and macOS system-keychain trust remain open.
+Hosted clean ARM64 VM run `51904935024` passed published-install and macOS
+System-keychain trust/uninstall cleanup (**PASS=87/0**, not a physical Mac);
+interactive physical-Mac Gateway and signing/Gatekeeper remain open.
 Published 2.0.0 and 2.1.1 macOS archives are checksum-verified but unsigned and
 not notarized.
 

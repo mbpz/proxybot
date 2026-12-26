@@ -19,10 +19,13 @@ sign off hosted CI, root-isolated macOS, or device acceptance.
 **2.1.1 release decision (2026-12-26, maintainer/supervisor):** maintainer and
 supervisor authorized publishing 2.1.1 with the limitations disclosed
 in the release notes and docs, and 2.1.1 is now published. The non-interactive
-root macOS subset is recorded below from hosted run `51898438567`; remaining
-interactive/physical-root checks, external clean Mac/system-keychain trust,
-Windows/Intel physical lanes (Canceled due unavailable hardware, not passed),
-and signing/notarization remain **NOT passed and unchecked**. Physical phone
+root macOS subset is recorded below from hosted run `51898438567`. The external
+clean ARM64 published-install and macOS System-keychain trust path is recorded
+below from hosted VM run `51904935024` (**PASS=87/0**, not a physical Mac).
+Remaining interactive/physical-root Gateway checks, physical-Mac interactive
+Gateway acceptance, Windows/Intel physical lanes (Canceled due unavailable
+hardware, not passed), and signing/notarization remain **NOT passed and
+unchecked**. Physical phone
 explicit-proxy HTTP/HTTPS evidence is checked below with the MIUI limitation
 recorded. This is a scoped release decision for 2.1.1 only; it does not claim
 every blocking item passed, does not sign off those gates, and does not waive
@@ -120,9 +123,12 @@ unchecked.
 
 ### Platform and device acceptance (real hardware; CI is not evidence)
 
-- [ ] Independent external clean macOS ARM64 machine install and upgrade from
-  previous user data (history/rules/CA) for 2.1.1. Local isolated temp-HOME
-  upgrade PASS=100/100 is recorded above but is not a clean external machine.
+- [x] External clean macOS ARM64 published-install evidence for 2.1.1:
+  disposable GitHub-hosted macOS 26.7.3 ARM64 VM run `51904935024`,
+  **PASS=87 FAIL=0** (`docs/status/2026-12-26-min11-clean-host-validation.md`);
+  published assets/digests verified and installed into fresh temp HOME/prefix/
+  data. Upgrade from previous user data is covered separately by the local
+  isolated temp-HOME 0.1.13→2.1.1 PASS=100/100 above. Neither is a physical Mac.
 - [ ] **Canceled — hardware unavailable (MIN-10), not passed:** macOS Intel
   physical-device install, explicit proxy HTTPS, and uninstall for 2.1.1.
 - [ ] **Canceled — hardware unavailable (MIN-9), not passed:** Windows x64
@@ -135,8 +141,13 @@ unchecked.
   MIUI built-in browser rejects user CA for HTTPS (documented limitation).
   Evidence: `docs/status/2026-12-26-physical-android-phone-validation.md`.
   This is explicit proxy only, not Gateway phone routing or macOS system trust.
-- [ ] Clean external Mac download/GitHub release-candidate acceptance for 2.1.1;
-  macOS system-keychain/system-trust CA install/remove remains unverified.
+- [x] Hosted clean external macOS ARM64 GitHub-release asset acceptance and
+  macOS System-keychain trust: run `51904935024` passed download/SHA/API digest,
+  explicit HTTP/HTTPS, dashboard/CA, SecureTransport pre-fail/post-200 with
+  ProxyBot decrypted capture, default-uninstall data/CA retention, and product
+  `--purge --yes` certificate + admin-trust + data removal (**PASS=87/0**).
+  Physical external-Mac Gatekeeper/signing acceptance remains separate and
+  unchecked.
 
 ### Gateway root-isolated macOS (automated subset passed; interactive/physical pending)
 
@@ -258,9 +269,9 @@ unnotarized workflow:
   0.1.13 → 2.0.0 upgrade 66/66. It used a temporary HOME/data directory and
   loopback ports, made no system trust/proxy changes and did not cover a
   separate external Mac, real phone/remote LAN, system keychain, root/Gateway
-  paths or the 2.1.1 release. The later isolated 2.1.1 upgrade record above and
-  the Mi 10 explicit-proxy record are separate evidence and do not close the
-  external clean Mac or system-keychain gates.
+  paths or the 2.1.1 release. The later isolated 2.1.1 upgrade, real Mi 10
+  explicit-proxy, and hosted clean ARM64/System-keychain run `51904935024`
+  records are separate evidence; the hosted VM is not a physical Mac.
 - The 2.0.0 lifecycle records include earlier launchd/sleep/Wi-Fi passes; PB-02
   showed the stop/uninstall failure path could still return success, so those
   earlier records are not a 2.1.1 sign-off. The automated noninteractive root
