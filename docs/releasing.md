@@ -14,8 +14,11 @@ Cargo.lock carry that same version.
 
 Existing release tags and releases are immutable history. In particular, do not
 move, delete, or rewrite `minimal-v2.0.0`. The earlier 2.0.1 candidate was
-never published and is superseded by 2.1.0; do not create a `minimal-v2.0.1`
-tag. The next release target is the annotated **`minimal-v2.1.0`** tag at the
+never published and is superseded by 2.1.1; do not create a `minimal-v2.0.1`
+tag. The pushed `minimal-v2.1.0` tag is also preserved and must not be moved or
+deleted; its release run `51887485377` failed in the arm64 `macos-14` build
+before runner allocation, so it has no GitHub Release and is superseded by
+2.1.1. The next release target is the annotated **`minimal-v2.1.1`** tag at the
 final CI-tested version commit; latest published release remains 2.0.0 until
 that workflow succeeds.
 
@@ -42,8 +45,8 @@ no release, tag, or push step.
 3. Commit and push `main`; wait for Minimal CLI CI to pass on that commit.
 4. Create an annotated tag at the tested commit and push only that tag:
    ```bash
-   git tag -a minimal-v2.1.0 -m "ProxyBot CLI 2.1.0"
-   git push origin minimal-v2.1.0
+   git tag -a minimal-v2.1.1 -m "ProxyBot CLI 2.1.1"
+   git push origin minimal-v2.1.1
    ```
    The tag push is the sole publishing entry point for
    `minimal-release.yml`.
@@ -59,7 +62,7 @@ no release, tag, or push step.
 7. Verify the downloaded asset checksum and run the smoke test against the
    GitHub asset:
    ```bash
-   gh release download minimal-v2.1.0 -D /tmp/release
+   gh release download minimal-v2.1.1 -D /tmp/release
    cd /tmp/release
    shasum -a 256 -c proxybot-min-aarch64-apple-darwin.tar.gz.sha256
    ```

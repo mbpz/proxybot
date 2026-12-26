@@ -1,8 +1,9 @@
 # ProxyBot status
 
-Last updated: 2026-12-26 (prepared source version **2.1.0**; the 2.0.1 candidate
-was never published and is superseded by 2.1.0; latest published CLI release
-remains **2.0.0**, tag `minimal-v2.0.0`)
+Last updated: 2026-12-26 (prepared source version **2.1.1**; the 2.0.1 candidate
+was never published, and the pushed `minimal-v2.1.0` tag produced no GitHub
+Release; both are superseded by 2.1.1. Latest published CLI release remains
+**2.0.0**, tag `minimal-v2.0.0`)
 
 This is the single status overview. Phase records live under `docs/status/`.
 Evidence levels stay separate: published assets, hosted CI results, local
@@ -16,7 +17,7 @@ physical-device evidence.
   ZIP, SHA-256 files, `install.sh` and `uninstall.sh`.
 - **Hosted CI passed** — GitHub Actions on hosted runners: 2.0.0 run
   `41450530110` passed macOS/Windows tests, package build/manifest/checksum and
-  Windows web UI/CA/HTTP proxy smoke; 2.1.0 candidate run `51883317657` on
+  Windows web UI/CA/HTTP proxy smoke; 2.1.1 candidate run `51883317657` on
   `1b13a9b` passed both macOS and Windows jobs including Rust tests, package,
   archive/CLI verification and the paginated-API Windows smoke. Hosted CI is not
   physical-device acceptance.
@@ -24,7 +25,7 @@ physical-device evidence.
   evidence (see the entries and `docs/status/` records below). Windows x64
   physical-device acceptance is still pending.
 - **Local verification** — this worktree's non-root macOS ARM64 checks (see the
-  2.1.0 candidate section). It is distinct from hosted CI, root-isolated macOS
+  2.1.1 candidate section). It is distinct from hosted CI, root-isolated macOS
   acceptance and physical-device acceptance.
 
 Local macOS ARM64 package smoke evidence for 2.0.0 (18/18) is recorded in
@@ -34,38 +35,44 @@ install/explicit proxy/uninstall data retention passed 60/60 checks and the
 0.1.13 → 2.0.0 upgrade passed 66/66 checks (PARTIAL PASS, non-root, temporary
 HOME/data directory). It does not close the separate external-Mac, real-phone,
 system-keychain or root/Gateway gates. macOS Intel real-hardware acceptance also
-remains pending. The 2.1.0 candidate has its own local evidence below and is
+remains pending. The 2.1.1 candidate has its own local evidence below and is
 **not published**.
 
 ## Release status
 
 | CLI version | State | Evidence |
 | --- | --- | --- |
-| 2.1.0 | **Prepared local version commit; hosted CI run `51883317657` passed the pre-version-bump `1b13a9b`, but CI on the final 2.1.0 version commit is pending; not tagged or published** | Local macOS 27.3.1 arm64 (uid 501, non-root): `cargo test` 55/55, clippy `-D warnings`, cURL Node tests 12/12, TLS hints 5/5, UI regression 3/3, release-tag validator PASS=10; local 2.1.0 package smoke 18/18. See `docs/status/2026-12-26-release-2.1.0.md`. |
+| 2.1.1 | **Prepared local recovery candidate; hosted CI run `51883317657` passed the pre-version-bump `1b13a9b`, but CI on the final 2.1.1 version commit is pending; not tagged or published** | Local macOS 27.3.1 arm64 (uid 501, non-root): `cargo test` 55/55, clippy `-D warnings`, cURL Node tests 12/12, TLS hints 5/5, UI regression 3/3, release-tag validator PASS=11; local 2.1.1 package smoke 18/18. See `docs/status/2026-12-26-release-2.1.1.md`. |
+| 2.1.0 | **Tag `minimal-v2.1.0` pushed and preserved, but NO GitHub Release; release run `51887485377` passed validate/Windows x64/macOS x64, arm64 `macos-14` build cancelled twice before runner allocation, publish skipped; superseded by 2.1.1** | GitHub Release/assets not created; see `docs/status/2026-12-26-release-2.1.0.md` failure audit. |
 | 2.0.0 | **Published** as `minimal-v2.0.0` at tag commit `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183` | Hosted Minimal CLI CI run `41450530110`, tag CI run `41451429358`, tag release run `41451429010`; published macOS arm64/x64 tarballs and Windows x64 ZIP with SHA-256 files. Physical Windows/Intel/clean-Mac acceptance was not completed. |
 
-2.1.0 is **not published**. It is the formal version of the main 2.1 work plus
-the P1 stability/hardening batch; the earlier 2.0.1 candidate was never tagged
-or published and is superseded. The pre-version-bump source `1b13a9b` passed
-hosted CI run `51883317657` (macOS and Windows, including Rust tests,
-package/archive verification and Windows `Smoke test Windows servers` against
-the paginated `/api/requests` response); Pages run `51883317666` passed. The
-final 2.1.0 version commit still needs its own hosted CI run before tagging.
-Earlier Windows failures were test/workflow contract issues fixed by `72db720`
-and `1b13a9b`. Hosted CI is still not physical-device evidence.
-`minimal-v2.0.0` was not modified.
+2.1.1 is **not published**. It is the recovery release candidate: functional
+behavior is the same as 2.1.0, with the macOS arm64 release runner fixed from
+the cancelled `macos-14` label to supported `macos-latest` (macOS x64 keeps
+`macos-15-intel`). The pushed **`minimal-v2.1.0`** tag is preserved and not
+moved/deleted; release run `51887485377` passed validate, Windows x64 and macOS
+x64 but arm64 was cancelled twice before runner allocation and publish was
+skipped, so no GitHub Release exists for 2.1.0. The earlier 2.0.1 candidate was
+never tagged or published. The pre-version-bump source `1b13a9b` passed hosted
+CI run `51883317657` (macOS and Windows, including Rust tests, package/archive
+verification and Windows `Smoke test Windows servers` against the paginated
+`/api/requests` response); Pages run `51883317666` passed. The final 2.1.1
+version commit still needs its own hosted CI run before tagging. Earlier
+Windows failures were test/workflow contract issues fixed by `72db720` and
+`1b13a9b`. Hosted CI is still not physical-device evidence. `minimal-v2.0.0`
+was not modified.
 
 ## Capture modes
 
 | Mode | Status | Notes |
 | --- | --- | --- |
-| Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device verified** | iPhone Safari/WeChat verified; no admin. The 2.1.0 candidate is not published and has not been rerun on a physical device. |
-| Explicit HTTP proxy (Windows x64) | **Published release + hosted CI passed; physical-device acceptance pending** | 2.0.0 ZIP published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke; real-device proxy/CA trust/HTTPS/firewall/uninstall checks remain open. The 2.1.0 candidate is not published; copy-as-cURL is hidden on Windows until PowerShell quoting is verified. |
-| Gateway (TUN + sing-box) | **macOS Beta** | Not a Core support claim; see limitations. 2.1.0 local fault-injection tests pass; root-isolated macOS validation is still pending. |
+| Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device verified** | iPhone Safari/WeChat verified; no admin. The 2.1.1 candidate is not published and has not been rerun on a physical device. |
+| Explicit HTTP proxy (Windows x64) | **Published release + hosted CI passed; physical-device acceptance pending** | 2.0.0 ZIP published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke; real-device proxy/CA trust/HTTPS/firewall/uninstall checks remain open. The 2.1.1 candidate is not published; copy-as-cURL is hidden on Windows until PowerShell quoting is verified. |
+| Gateway (TUN + sing-box) | **macOS Beta** | Not a Core support claim; see limitations. 2.1.1 local fault-injection tests pass; root-isolated macOS validation is still pending. |
 | Passive sniff | Experimental / macOS only | Metadata only; no decryption |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | Historical research only; not the gateway implementation |
 
-## 2.1.0 candidate local verification (2026-12-26, non-root macOS ARM64)
+## 2.1.1 candidate local verification (2026-12-26, non-root macOS ARM64)
 
 - **MIN-2 / PB-01:** per-argument POSIX `sh`/`zsh` quoting with explicit shell
   selection; real-shell argv tests cover quotes, newlines, `$()`, backticks,
@@ -78,27 +85,27 @@ and `1b13a9b`. Hosted CI is still not physical-device evidence.
   real pf, TUN, forwarding or launchd.
 - **MIN-4 / PB-03:** tag-push-only release workflow binds validate/build/publish
   to one resolved annotated-tag commit and re-checks the tag before publish;
-  separate read-only trial-build workflow. Validator tests PASS=10.
+  separate read-only trial-build workflow. Validator tests PASS=11 (including arm64 runner-label guard).
 - **Integration on 2.1 base:** the candidate is rebased onto the unreleased 2.1
   line (`11966dc`): connection-scoped metadata, filtered SSE + stable cursor
   pagination, streaming full-window/exact-host HAR and UI/TLS fixes are retained
   and covered by the merged Rust suite (55/55) and frontend tests (TLS hints
   5/5, UI regression 3/3). The 2.1 work is consolidated into the
-  `[2.1.0]` changelog entry; 2.0.0 tag/release history is untouched.
-- **Packaging:** local `sh minimal/package.sh` builds a 2.1.0 macOS arm64 archive and
-  `proxybot --version` reports `proxybot 2.1.0`; `sh minimal/rc-smoke-test.sh`
+  `[2.1.0]`/`[2.1.1]` changelog history; 2.0.0 tag/release history is untouched.
+- **Packaging:** local `sh minimal/package.sh` builds a 2.1.1 macOS arm64 archive and
+  `proxybot --version` reports `proxybot 2.1.1`; `sh minimal/rc-smoke-test.sh`
   covers local archive checksum/install/HTTP/HTTPS/uninstall (18/18). The local
   archive SHA-256 is
-  `bd03e3ffff612d8e9ed26f330029be104b6d54f7a42b0e75b859e4790edc71c5`
+  `d9836bf7c7f695cdc3dd00cc4cac21de1ce0baafc4164c82355d5d96876bccd8`
   (not a published asset).
-- **Not executed for 2.1.0:** tag publication and Release-asset verification; root-isolated
+- **Not executed for 2.1.1:** tag publication and Release-asset verification; root-isolated
   macOS Gateway checks; physical macOS ARM64 clean/upgrade, Intel, Windows and
   phone acceptance. See the release checklist and the MIN-3 status record.
 
 ## Gateway beta verified
 
 Recorded behavior from 2.0.0/earlier acceptance runs plus local automated tests;
-the root-isolated 2.1.0 revalidation remains pending (PB-02 changed
+the root-isolated 2.1.1 revalidation remains pending (PB-02 changed
 stop/uninstall failure behavior).
 
 - TUN ingress and sing-box sniff/routing.
@@ -112,7 +119,7 @@ stop/uninstall failure behavior).
 - Device metadata: `client_ip` and `identity_source=tun_source_ip` with
   `confidence=inferred`; `device_id` remains NULL; `connection_id` is proxy-side.
 - Gateway stop restored pf/forwarding and Mac networking in recorded 2.0.0 test
-  runs; 2.1.0 local fault-injection tests verify failure/retry state transitions
+  runs; 2.1.1 local fault-injection tests verify failure/retry state transitions
   without touching real system state.
 - Source/device UI: source dropdown grouping by `client_ip`, unknown-identity
   filter, identity labels, detail navigation and pagination; 2.0 browser
@@ -130,15 +137,15 @@ stop/uninstall failure behavior).
 
 ## Not verified / not supported
 
-- 2.1.0 tag publication, Release assets and downloaded-asset checksum
+- 2.1.1 tag publication, Release assets and downloaded-asset checksum
   verification (hosted CI passed for candidate `1b13a9b`, but it is not tagged
   or published).
-- 2.1.0 root-isolated macOS Gateway acceptance: real pf anchors, TUN,
+- 2.1.1 root-isolated macOS Gateway acceptance: real pf anchors, TUN,
   `net.inet.ip.forwarding=0`, Mac/phone network recovery, launchd
   install/start/crash/uninstall and recovery-failure/retry/crash-uninstall
   injection. Commands are recorded in
   `docs/status/2026-12-25-min3-gateway-recovery.md`.
-- 2.1.0 physical-device acceptance: macOS ARM64 clean/upgrade, macOS Intel,
+- 2.1.1 physical-device acceptance: macOS ARM64 clean/upgrade, macOS Intel,
   Windows x64 (proxy, CA page/trust, trusted-CA HTTPS, firewall/private-network
   prompt and uninstall), and physical phone HTTP/HTTPS. Hosted CI is not device
   evidence.
@@ -159,7 +166,7 @@ stop/uninstall failure behavior).
   `inferred` and must not be associated by time/domain/port similarity).
 - Full DNS policy/leak verification.
 - Certificate-pinned apps; UDP/QUIC decryption.
-- Browser UI clipboard interaction was not manually exercised for 2.1.0; the
+- Browser UI clipboard interaction was not manually exercised for 2.1.1; the
   serializer/argv behavior is covered by local Node real-shell tests.
 - Bundling, redistributing or modifying sing-box, or commercial/external
   distribution requiring GPL review. Current Beta keeps sing-box user-supplied
@@ -190,7 +197,7 @@ stop/uninstall failure behavior).
   redistribute or modify it. Gateway checks binary path and runs `sing-box check`;
   the documented v1.14.4 baseline is not enforced as an exact runtime version.
   Release archives are checksum-verified only; the published 2.0.0 and prepared
-  2.1.0 macOS assets are unsigned and not notarized (ADR-0014).
+  2.1.1 macOS assets are unsigned and not notarized (ADR-0014).
 - `confidence` is an association-strength label, not device authentication.
 
 ## Roadmap gates
@@ -204,5 +211,5 @@ Before a public Gateway release:
    bundling, modification or commercial/external distribution.
 3. Device list/filter UI (P4.4), preserving unknown/inferred semantics.
 4. launchd/sleep/Wi-Fi lifecycle gates (recorded tests above; automatic network
-   reconfiguration still out of scope) and 2.1.0 root-isolated revalidation.
+   reconfiguration still out of scope) and 2.1.1 root-isolated revalidation.
 5. Release/package/clean-environment checklist.

@@ -167,4 +167,24 @@ then
 fi
 pass "Windows smoke reads paginated /api/requests items"
 
+if ! python3 - "$ROOT" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+root = Path(sys.argv[1])
+for name in ("minimal-release.yml", "minimal-trial-build.yml"):
+    text = (root / ".github/workflows" / name).read_text()
+    if re.search(r"(?m)^\s*-\s*runner:\s*macos-14\s*$", text):
+        raise SystemExit(f"{name} still uses unavailable macos-14 arm64 runner")
+    if not re.search(r"(?m)^\s*-\s*runner:\s*macos-latest\s*\n\s*target:\s*aarch64-apple-darwin\b", text):
+        raise SystemExit(f"{name} arm64 build must use supported macos-latest runner")
+    if not re.search(r"(?m)^\s*-\s*runner:\s*macos-15-intel\s*\n\s*target:\s*x86_64-apple-darwin\b", text):
+        raise SystemExit(f"{name} x64 build must keep the tested macos-15-intel runner")
+PY
+then
+  fail "arm64 release/trial runner label guard failed"
+fi
+pass "arm64 release/trial builds use supported macos-latest runner"
+
 echo "RELEASE-VALIDATION RESULT: PASS=$PASS"

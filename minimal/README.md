@@ -3,14 +3,17 @@
 The active lightweight ProxyBot implementation: **one binary**, a local web UI,
 and an explicit HTTP-proxy mode on macOS and Windows x64. The latest published
 release is 2.0.0, which ships macOS arm64/x64 archives and a Windows x64 ZIP.
-A **2.1.0 candidate** (Cargo version 2.1.0; prepared locally, not yet tagged or
+A **2.1.1 candidate** (Cargo version 2.1.1; prepared locally, not yet tagged or
 published) consolidates the 2.1 work with P1 fixes and supersedes the
-unpublished 2.0.1 candidate; see
-[`docs/status/2026-12-26-release-2.1.0.md`](../docs/status/2026-12-26-release-2.1.0.md).
+unpublished 2.0.1 candidate. The pushed `minimal-v2.1.0` tag is preserved but
+produced no GitHub Release (run `51887485377`: arm64 `macos-14` cancelled twice
+before runner allocation, publish skipped); 2.1.1 fixes the runner label and
+supersedes it. See
+[`docs/status/2026-12-26-release-2.1.1.md`](../docs/status/2026-12-26-release-2.1.1.md).
 
 For published 2.0.0, Windows x64 passed hosted CI tests, packaging, and
 server/CA/HTTP smoke checks; physical-device acceptance is still pending. The
-final 2.1.0 version commit's CI is still pending. Gateway Beta is macOS only.
+final 2.1.1 version commit's CI is still pending. Gateway Beta is macOS only.
 
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI
@@ -258,7 +261,7 @@ baseline v1.14.4; exact version/revision/build tags are documented, not enforced
 at runtime—gateway startup checks the binary path and runs `sing-box check`).
 
 Release archives are checksum-verified only. Published 2.0.0 and prepared
-2.1.0 macOS assets are **unsigned and not notarized**; the release workflow has
+2.1.1 macOS assets are **unsigned and not notarized**; the release workflow has
 no codesign/notarize step. Gatekeeper behavior depends on download path, quarantine attributes and
 host/MDM policy; clean external Mac launch is not claimed until signing and
 notarization are added. Commercial/external distribution requires qualified

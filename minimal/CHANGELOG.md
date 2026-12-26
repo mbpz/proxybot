@@ -1,11 +1,51 @@
 # ProxyBot minimal changelog
 
-## [2.1.0] — 2026-12-26
+## [2.1.1] — 2026-12-26
 
-Formal 2.1.0 release: 2.1 quality work plus the P1 stability batch that was
-prepared as the unpublished 2.0.1 candidate. The 2.0.1 candidate was never
-tagged or published; its fixes are included here. See
-`docs/status/2026-12-26-release-2.1.0.md`.
+Release-engineering patch; functional behavior is the same as 2.1.0. This is
+the actual release candidate after the 2.1.0 tag's release workflow failed to
+produce a GitHub Release. See `docs/status/2026-12-26-release-2.1.1.md`.
+
+### Fixed
+
+- macOS arm64 release and trial builds now use the supported `macos-latest`
+  runner label instead of `macos-14`, which was cancelled twice before runner
+  allocation in the 2.1.0 release run `51887485377`. macOS x64 keeps the tested
+  `macos-15-intel` label, Windows keeps `windows-latest`, and tag validation,
+  commit binding, build/publish checks and publication permissions are
+  unchanged.
+
+### Changed
+
+- CLI version is 2.1.1, sourced from `minimal/Cargo.toml` and synchronized in
+  `minimal/Cargo.lock`; the `proxybot update --version` help example uses the
+  compiled package version.
+
+### Notes
+
+- The pushed **`minimal-v2.1.0`** tag is preserved and is not moved or deleted.
+  Its release run `51887485377` passed validate, Windows x64 and macOS x64 but
+  the arm64 build twice received no runner (immediate cancellation, empty
+  runner name, no steps), so publish was skipped and **no GitHub Release
+  exists for 2.1.0**.
+- 2.1.1 supersedes 2.1.0 as the actual release candidate. Latest published
+  release remains **2.0.0** until the tag-only 2.1.1 release succeeds.
+- Gateway remains macOS Beta, macOS assets are unsigned/unnotarized (ADR-0014),
+  and physical Windows/Intel/phone plus root-isolated macOS acceptance remain
+  unverified and unchecked.
+
+## [2.1.0] — 2026-12-26 (tag pushed; no Release; superseded by 2.1.1)
+
+2.1 quality work plus the P1 stability batch that was prepared as the
+unpublished 2.0.1 candidate. The 2.0.1 candidate was never tagged or published;
+its fixes are carried into 2.1.1.
+
+The `minimal-v2.1.0` tag was pushed and is preserved (not moved or deleted), but
+release run `51887485377` produced no GitHub Release: validate, Windows x64 and
+macOS x64 passed; the arm64 build was cancelled twice before runner allocation
+(macos-14, no steps); publish was skipped. 2.1.1 replaces it as the release
+candidate. See `docs/status/2026-12-26-release-2.1.0.md` for the historical
+failure record.
 
 ### Fixed
 

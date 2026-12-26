@@ -7,18 +7,22 @@ UI/CA startup and explicit HTTP proxy smoke; hosted CI is not physical-device
 acceptance. Explicit HTTP proxy is the supported Core mode on macOS; Windows x64
 physical-device acceptance remains a support gate. Gateway is macOS Beta.
 
-A **2.1.0** release candidate is prepared locally, combining the 2.1 quality
-work with the P1 stability/hardening batch; the earlier 2.0.1 candidate was
-never published and is superseded. Hosted CI run `51883317657` passed the
-pre-version-bump `1b13a9b`; CI on the final 2.1.0 version commit is pending, and
-2.1.0 is not tagged or published. Local/hosted verification and remaining gates
-are in `docs/status/2026-12-26-release-2.1.0.md` and
-`docs/release-checklist.md`.
+A **2.1.1** recovery release candidate is prepared locally, combining the 2.1
+quality work with the P1 stability/hardening batch and fixing the macOS arm64
+runner label; the earlier 2.0.1 candidate was never published. The pushed
+`minimal-v2.1.0` tag is preserved but produced no GitHub Release: release run
+`51887485377` passed validate/Windows x64/macOS x64, while the arm64 `macos-14`
+build was cancelled twice before runner allocation and publish was skipped.
+2.1.1 supersedes it as the actual release candidate. Hosted CI run
+`51883317657` passed the pre-version-bump `1b13a9b`; CI on the final 2.1.1
+version commit is pending, and 2.1.1 is not tagged or published. Local/hosted
+verification and remaining gates are in
+`docs/status/2026-12-26-release-2.1.1.md` and `docs/release-checklist.md`.
 
 ## Verified
 
 The bullets below are historical 2.0.0/earlier acceptance records unless marked
-local; they are not a 2.1.0 sign-off (see the 2.1.0 pending gates above).
+local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
 
 - HTTP/HTTPS capture through an explicit proxy with local CA.
 - WebSocket frames, SQLite history, HAR export, rules.
@@ -28,7 +32,7 @@ local; they are not a 2.1.0 sign-off (see the 2.1.0 pending gates above).
 - Source/unknown filtering UI and offset pagination (2.0, browser verified);
   cursor pagination and filtered live updates are 2.1 local tests.
 - Sleep/wake, Wi-Fi loss/reconnect, cross-network stale detection and cleanup.
-- 2.1.0 local candidate (non-root macOS arm64): safe per-argument copy-as-cURL,
+- 2.1.1 local candidate (non-root macOS arm64): safe per-argument copy-as-cURL,
   Gateway recovery failure/retry fault injection, tag-commit-bound release
   workflow, merged 2.1 code/tests, package smoke. These are local results, not
   hosted CI or physical-device acceptance.
@@ -49,25 +53,25 @@ local; they are not a 2.1.0 sign-off (see the 2.1.0 pending gates above).
   PARTIAL PASS in `docs/status/device-validation-2026-12-25.md` (60/60 clean
   install/proxy/retention checks and 66/66 0.1.13 → 2.0.0 upgrade checks); it
   does not close the external-hardware gates.
-- 0.1.13 → 2.1.0 and clean macOS ARM64 upgrade acceptance for the 2.1.0
+- 0.1.13 → 2.1.1 and clean macOS ARM64 upgrade acceptance for the 2.1.1
   candidate.
 - Signed/notarized macOS distribution and Gatekeeper acceptance on a clean
-  external Mac; published 2.0.0 and prepared 2.1.0 macOS assets are checksum-verified but
+  external Mac; published 2.0.0 and prepared 2.1.1 macOS assets are checksum-verified but
   unsigned and unnotarized. Commercial/external distribution also requires qualified
   GPL-3.0 review and signing/notarization gates (ADR-0014,
   `docs/legal/sing-box.md`).
 - Windows x64 physical-device acceptance (proxy, CA page/trust, trusted-CA
   HTTPS, firewall and uninstall checks) before a Windows support claim; the
   published ZIP and hosted CI are not device acceptance.
-- 2.1.0 tag publication, published asset checksum verification and root-isolated
+- 2.1.1 tag publication, published asset checksum verification and root-isolated
   macOS Gateway validation (pf/TUN/forwarding/launchd).
 
 ## Next
 
 1. Run root-isolated macOS Gateway checks and recovery-failure injection for the
-   2.1.0 candidate; complete Windows/Intel/phone physical-device acceptance.
-2. Push the final 2.1.0 version commit and wait for its hosted CI; then push
-   annotated `minimal-v2.1.0` and verify published asset checksums.
+   2.1.1 candidate; complete Windows/Intel/phone physical-device acceptance.
+2. Push the final 2.1.1 version commit and wait for its hosted CI; then push
+   annotated `minimal-v2.1.1` and verify published asset checksums.
 3. External Mac release-candidate acceptance on the GitHub release assets.
 4. Upgrade validation from 0.1.13 and the previous data directory.
 5. Expand lifecycle fault injection and release packaging checks.

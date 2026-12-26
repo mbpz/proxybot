@@ -227,3 +227,68 @@ push，尚无其 hosted CI run**，因此 checklist 的 exact-final-commit CI �
    HANDOFF，并按监督授权更新 Linear MIN-4/MIN-12；只勾实际完成项，root/实机/
    签名仍未完成项保持未完成并如实披露。
 4. 不要手工 trial build 发布，不改写任何已有 tag/Release。
+
+---
+
+# 2.1.1 发布恢复交接（2026-12-26）
+
+**状态：** 本地恢复准备完成；**未 push、未创建/移动 tag、未发布 Release**。
+监督决定：不删除/移动已推送的 **`minimal-v2.1.0`**，不手工造 Release；采用补丁
+版本 **2.1.1** 作为实际发布候选，修复 arm64 release runner 标签后重新走
+tag-only release，并保留 2.1.0 失败审计记录。最新已发布版本仍为 2.0.0
+（`minimal-v2.0.0`，commit `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183`）。
+
+**2.1.0 失败事实（保留记录）：** `minimal-v2.1.0` 已推送，release run
+`51887485377` 中 validate 成功、Windows x64 成功、macOS x64 成功；但 Build
+arm64（labels `["macos-14"]`）两次在分配 runner 前立即 cancelled（runner_name
+空、无 steps），publish skipped，**无 GitHub Release、无 Release 资产**。tag
+保持不动，不能当作已发布。
+
+**2.1.1 变更：**
+
+- `.github/workflows/minimal-release.yml` 与 `minimal-trial-build.yml` 的
+  arm64 runner 从 `macos-14` 改为受支持且 CI 已成功使用的 `macos-latest`；
+  x64 继续 `macos-15-intel`，Windows 继续 `windows-latest`；tag/commit 绑定、
+  构建/发布权限和步骤不变。
+- `.github/scripts/test-validate-release-tag.sh` 新增 runner-label 守卫：
+  断言 release/trial workflow 的 aarch64 使用 `macos-latest`、x64 使用
+  `macos-15-intel`，且不再出现 `macos-14`；validator 现 PASS=11。
+- `minimal/Cargo.toml` 与 `minimal/Cargo.lock`（`proxybot-min`）升为 **2.1.1**；
+  `minimal/CHANGELOG.md` 新增 `[2.1.1] — 2026-12-26`（发布工程修复、功能同
+  2.1.0），`[2.1.0]` 保留为 tag pushed/no Release/superseded 记录。
+- 新增 `docs/status/2026-12-26-release-2.1.1.md` 作为当前恢复候选发布说明；
+  旧 `docs/status/2026-12-26-release-2.1.0.md` 顶部标为历史失败记录；
+  `docs/status/2026-12-25-release-2.0.1.md` 仍为未发布/被取代历史。
+- 更新 `docs/status.md`（增加 2.1.0 tag 保留但无 Release 行）、`docs/roadmap.md`、
+  `docs/release-checklist.md`、README/minimal README、中英文 index/getting-started、
+  `docs/releasing.md`、`docs/gateway-beta.md`、`docs/legal/sing-box.md`、
+  `minimal/THIRD_PARTY.md`；当前未发布前 latest published 仍为 2.0.0，目标 tag
+  `minimal-v2.1.1`，最终 2.1.1 版本 commit CI 尚未运行。
+- 维护者/监督对 2.1.0 的发布决定延续到 2.1.1 恢复候选：允许在如实披露限制
+  的前提下发布，但 Gateway Beta、unsigned/unnotarized、root 隔离/Windows/
+  Intel/phone 实机等未验证项继续保持 NOT passed / 未勾选，不构成签收或豁免。
+
+**本地验证（macOS 27.3.1 arm64，uid 501 非 root）：**
+
+| 检查 | 结果 |
+| --- | --- |
+| `cargo test --locked --offline` | 55/55 通过 |
+| `cargo clippy --locked --offline --all-targets -- -D warnings` | 通过 |
+| `node --test minimal/web/curl.test.mjs` | 12/12 通过 |
+| `node minimal/web/tls-hints.test.cjs` | 5 通过 |
+| `node minimal/web/ui-regression.test.cjs` | 3 通过 |
+| `bash .github/scripts/test-validate-release-tag.sh` | PASS=11 |
+| `CARGO_NET_OFFLINE=true ... sh minimal/package.sh` | 本地 2.1.1 包；`proxybot --version` = `proxybot 2.1.1` |
+| `sh minimal/rc-smoke-test.sh` | 18/18 通过；本地包 SHA-256 `d9836bf7c7f695cdc3dd00cc4cac21de1ce0baafc4164c82355d5d96876bccd8`（非发布资产） |
+| `mkdocs build --strict` / workflow YAML 解析 | 通过 |
+
+**后续步骤（尚未执行）：**
+
+1. 监督快审后 push 2.1.1 恢复 commit 到 `origin/main`，等待该精确 commit 的
+   Minimal CLI CI macOS/Windows 全成功。
+2. 在该 CI-tested commit 上 push annotated **`minimal-v2.1.1`**（不要触碰
+   `minimal-v2.1.0` / `minimal-v2.0.0`），等待 tag-only release workflow
+   validate/build（arm64 使用 macos-latest）/publish 全部成功。
+3. 下载并核对所有 Release 资产 SHA-256，记录 tag/commit、run URL、资产哈希、
+   Pages 结果；更新 docs/status、checklist、HANDOFF、Linear MIN-4/MIN-12。
+   只勾实际完成项，root/实机/签名等未验证项保持未勾选并如实披露。

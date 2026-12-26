@@ -51,7 +51,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14
+          # macos-14 was cancelled before runner allocation for the 2.1.0
+          # release; use the supported label exercised by minimal-ci.
+          - runner: macos-latest
             target: aarch64-apple-darwin
             arch: arm64
           - runner: macos-15-intel

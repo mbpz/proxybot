@@ -22,5 +22,5 @@ sing-box or any other third-party binary.
 Rust crates are pinned in `minimal/Cargo.lock`. Their licenses are available from
 the crates in that lockfile; no third-party native binary is included in the
 release archive. Release archives include `LICENSE` and this notice; published
-macOS 2.0.0 archives and the prepared 2.1.0 candidate are checksum-verified only
+macOS 2.0.0 archives and the prepared 2.1.1 candidate are checksum-verified only
 and unsigned/unnotarized; see `docs/legal/sing-box.md`.
