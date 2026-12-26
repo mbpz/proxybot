@@ -1,3 +1,3 @@
-sandbox_extension_issue_file_to_process failed for /var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-29333/ProxyBot Rune Spike.app: 1 (Operation not permitted)
-2026-12-26 20:30:30.148 proxybot-desktop-spike[29367:3166286] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/com.proxybot.rune-spike.savedState
+sandbox_extension_issue_file_to_process failed for /var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-65141/ProxyBot Rune Spike.app: 1 (Operation not permitted)
+2026-12-26 20:58:41.778 proxybot-desktop-spike[65175:3298929] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/com.proxybot.rune-spike.savedState
 bundle_launch_rc=0

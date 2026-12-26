@@ -1,0 +1,6 @@
+{
+  "events": [
+    {"t": 0.30, "type": "tap", "key": "theme-toggle"},
+    {"t": 0.80, "type": "tap", "key": "quit-button"}
+  ]
+}

@@ -1,8 +1,8 @@
-headless snapshot determinism (debug binary, same args twice, --at 0.6):
-772a85748895480ff3ea0884c1f69fb970dbb036f2cf7f93b028e9cdf3b16c72  /tmp/pb2-det-a.png
-772a85748895480ff3ea0884c1f69fb970dbb036f2cf7f93b028e9cdf3b16c72  /tmp/pb2-det-b.png
-c02c8752d075b71aeef7b55a2bab6474900e63a464481f46807a5f0e9dd97dd6  /tmp/pb2-det-a.json
-c02c8752d075b71aeef7b55a2bab6474900e63a464481f46807a5f0e9dd97dd6  /tmp/pb2-det-b.json
-rune: 37 frames at 60 fps, gpu init 11.8 ms, first frame 101.99 ms, frame cpu mean 0.249 ms p50 0.029 p95 0.603 max 101.986, 679 instances
-rune: frame cpu p99 101.986 ms, over budget 0 of 36 frames after the first (16.67 ms a frame at 60 fps)
-rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 36 (the window draws none; forced cpu p50 0.029 p95 0.244 ms), layout nodes 64, glyphs 672
+headless snapshot determinism (MIN-43 debug binary, same args twice, --at 0.6):
+234308fd0bb99526728c9961128a0fe2dd7c7914f9e564843e284cb141bfb2f5  /tmp/pb2-det-a.png
+234308fd0bb99526728c9961128a0fe2dd7c7914f9e564843e284cb141bfb2f5  /tmp/pb2-det-b.png
+4b0828e4f138caa1b13163cf0392ea5ac622ca2e5df16c0412404a4aada20994  /tmp/pb2-det-a.json
+4b0828e4f138caa1b13163cf0392ea5ac622ca2e5df16c0412404a4aada20994  /tmp/pb2-det-b.json
+rune: 37 frames at 60 fps, gpu init 5.7 ms, first frame 70.87 ms, frame cpu mean 0.157 ms p50 0.027 p95 0.092 max 70.871, 667 instances
+rune: frame cpu p99 70.871 ms, over budget 0 of 36 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 36 (the window draws none; forced cpu p50 0.027 p95 0.040 ms), layout nodes 64, glyphs 660

@@ -1,0 +1,13 @@
+{
+  "events": [
+    {"t": 0.80, "type": "tap", "key": "theme-toggle"},
+    {"t": 1.20, "focus_key": "draft-input", "ring": false},
+    {"t": 1.40, "type": "type", "text": "中文真实窗口输入 ✓", "every": 0.05},
+    {"t": 2.60, "type": "wheel", "key": "rows-scroll", "dy": -900},
+    {"t": 2.70, "type": "wheel", "key": "rows-scroll", "dy": -900},
+    {"t": 2.80, "type": "wheel", "key": "rows-scroll", "dy": -900},
+    {"t": 2.90, "type": "wheel", "key": "rows-scroll", "dy": -900},
+    {"t": 3.40, "type": "tap", "key": "copy-button"},
+    {"t": 4.20, "type": "tap", "key": "paste-button"}
+  ]
+}

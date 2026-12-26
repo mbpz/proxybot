@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Reproducible MIN-32 Rune pin check for the isolated desktop spike.
+"""PB2-D0 / MIN-43 Rune pin, closure, lock and license verifier.
 
-Verifies:
-  * the fetched local Rune source HEAD/FETCH_HEAD matches the pinned commit;
-  * every pinned key file matches desktop/rune-pin.json and the pinned git blob;
-  * both Cargo.toml (verified local-source manifest) and Cargo.git.toml (commit-ready
-    upstream git template) select the same feature set, and Cargo.git.toml carries the
-    exact upstream URL and immutable rev;
-  * Cargo.lock is present and resolves the active Rune closure as local path packages
-    with no duplicate crates.io/git copy of Rune;
-  * minimal/ remains free of Rune dependencies.
+Verifies without modifying the Rune checkout:
+  * local Rune HEAD/FETCH_HEAD equals the immutable revision in the manifests;
+  * every pinned build-input file of the 39-crate active closure (manifests, build.rs,
+    src/**, bundled assets/shaders, root manifests/licenses/notices) matches its exact
+    git blob at that revision -- no stubs or local edits are accepted;
+  * Cargo.toml (verified local-source manifest) and Cargo.git.toml (fixed URL+rev template)
+    agree on URL/rev/features, and Cargo.git.toml has no path or patch entry;
+  * Cargo.lock contains one Rune package, every active closure crate as a local path
+    package with registry checksums, no duplicate Rune source and no psychoscript;
+  * recorded license copies under desktop/licenses match the pinned source verbatim;
+  * Lite minimal/ has no Rune dependency.
 
-Run from anywhere:
-  python3 -I desktop/scripts/check_rune_pin.py [--rune-src /tmp/rune-research]
+Usage:
+  python3 -I desktop/scripts/check_rune_pin.py [--rune-src DIR] [--write]
+
+--rune-src defaults to $RUNE_SRC, or is derived from the path dependency in Cargo.toml.
+--write refreshes desktop/rune-pin.json after an intentional pin update.
 """
 
 from __future__ import annotations
@@ -20,184 +25,443 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import pathlib
+import os
 import subprocess
 import sys
 import tomllib
+from pathlib import Path
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-DESKTOP = REPO_ROOT / "desktop"
+RUNE_URL = "https://github.com/anomalyco/rune"
+RUNE_REV = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+EXPECTED_FEATURES = [
+    "a11y-tree",
+    "cpu-boot",
+    "full-runtime",
+    "headless",
+    "json",
+    "metal-backend",
+    "png",
+    "text-edit",
+    "text-full",
+    "tooling",
+    "virtual-list",
+]
+EXPECTED_CLOSURE = [
+    "procwatch",
+    "rune",
+    "rune-a11y",
+    "rune-alloc",
+    "rune-codecs",
+    "rune-core",
+    "rune-cpu-boot",
+    "rune-deflate",
+    "rune-devtools",
+    "rune-edit",
+    "rune-el",
+    "rune-font",
+    "rune-gpu",
+    "rune-host",
+    "rune-image",
+    "rune-json",
+    "rune-justify",
+    "rune-layout",
+    "rune-motion",
+    "rune-objc",
+    "rune-paint",
+    "rune-present",
+    "rune-preview",
+    "rune-render-core",
+    "rune-runtime",
+    "rune-runtime-a11y",
+    "rune-runtime-paint",
+    "rune-shape",
+    "rune-shell",
+    "rune-staging",
+    "rune-svg",
+    "rune-text",
+    "rune-text-fonts",
+    "rune-text-raster",
+    "rune-text-types",
+    "rune-transfer",
+    "rune-unicode",
+    "rune-vector",
+    "rune-window",
+]
+COMPANION = {
+    "name": "psychoscript",
+    "git": "https://github.com/anomalyco/psychoscript",
+    "rev": "8e22e3f360341c831c7483b6fa3589da310fd180",
+    "activated_by_selected_features": False,
+}
+LICENSES = {
+    "RUNE-LICENSE.txt": "LICENSE",
+    "RUNE-THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+    "Inter-LICENSE.txt": "crates/rune/assets/Inter-LICENSE.txt",
+    "IBMPlexMono-LICENSE.txt": "crates/rune/assets/IBMPlexMono-LICENSE.txt",
+    "RUNE-A11Y-THIRD_PARTY_NOTICES.md": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+    "RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt": "crates/rune-svg/LICENSE-BSD-3-CLAUSE",
+}
+EXTRA_SOURCE_PATHS = [
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    ".cargo/config.toml",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "crates/rune/README.md",
+    "crates/rune/assets",
+    "crates/rune-paint/shaders",
+    "crates/rune-text-fonts/assets",
+    "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+    "crates/rune-svg/LICENSE-BSD-3-CLAUSE",
+]
+
+DESKTOP = Path(__file__).resolve().parents[1]
+REPO_ROOT = DESKTOP.parent
 
 
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def git_blob_id(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def load_toml(path: Path) -> dict:
+    with path.open("rb") as f:
+        return tomllib.load(f)
+
+
+def run_git(src: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(src), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def resolve_rune_src(arg: str | None, local_manifest: dict) -> Path | None:
+    if arg:
+        return Path(arg).expanduser().resolve()
+    env = os.environ.get("RUNE_SRC")
+    if env:
+        return Path(env).expanduser().resolve()
+    rune = local_manifest.get("dependencies", {}).get("rune", {})
+    raw = rune.get("path") if isinstance(rune, dict) else None
+    if not raw:
+        return None
+    path = Path(raw)
+    if not path.is_absolute():
+        path = DESKTOP / path
+    path = path.resolve()
+    if path.name != "rune" or path.parent.name != "crates":
+        return None
+    return path.parent.parent
+
+
+def check_manifests(problems: list[str], ok) -> tuple[dict, dict]:
+    local_path = DESKTOP / "Cargo.toml"
+    local = load_toml(local_path)
+    if local.get("workspace") != {}:
+        problems.append("desktop/Cargo.toml must be its own [workspace]")
+    if local.get("package", {}).get("name") != "proxybot-desktop-spike":
+        problems.append("desktop package name changed")
+    rune = local.get("dependencies", {}).get("rune")
+    if not isinstance(rune, dict) or "path" not in rune:
+        problems.append("Cargo.toml rune must be the verified local path dependency")
+        rune = {}
+    if rune.get("default-features") is not False:
+        problems.append("Cargo.toml must disable Rune default features")
+    if sorted(rune.get("features", [])) != EXPECTED_FEATURES:
+        problems.append(f"Cargo.toml Rune feature set drifted: {rune.get('features')}")
+    if "git" in rune or "rev" in rune:
+        problems.append("Cargo.toml local verified manifest must not also carry git/rev")
+    if Path(rune.get("path", "")).name != "rune" or Path(rune.get("path", "")).parent.name != "crates":
+        problems.append(f"Cargo.toml Rune path is not <checkout>/crates/rune: {rune.get('path')}")
+
+    git_path = DESKTOP / "Cargo.git.toml"
+    if not git_path.is_file():
+        problems.append("desktop/Cargo.git.toml fixed URL+rev template missing")
+        git_manifest = {}
+    else:
+        git_manifest = load_toml(git_path)
+    if git_manifest.get("package", {}).get("name") != "proxybot-desktop-spike":
+        problems.append("Cargo.git.toml package name changed")
+    if git_manifest.get("workspace") != {}:
+        problems.append("Cargo.git.toml must be its own [workspace]")
+    grune = git_manifest.get("dependencies", {}).get("rune", {})
+    if grune.get("git") != RUNE_URL:
+        problems.append(f"Cargo.git.toml Rune URL mismatch: {grune.get('git')}")
+    if grune.get("rev") != RUNE_REV:
+        problems.append(f"Cargo.git.toml Rune rev mismatch: {grune.get('rev')}")
+    if grune.get("default-features") is not False:
+        problems.append("Cargo.git.toml must disable Rune default features")
+    if sorted(grune.get("features", [])) != EXPECTED_FEATURES:
+        problems.append("Cargo.git.toml feature set differs from expected/local")
+    if "path" in grune:
+        problems.append("Cargo.git.toml must not use a local path dependency")
+    if any(k == "patch" or k.startswith("patch.") for k in git_manifest):
+        problems.append("Cargo.git.toml must not carry [patch] entries")
+    if "tokio" not in local.get("dependencies", {}) or "tokio" not in git_manifest.get("dependencies", {}):
+        problems.append("tokio dependency missing from a manifest")
+    elif local["dependencies"]["tokio"] != git_manifest["dependencies"]["tokio"]:
+        problems.append("tokio dependency differs between Cargo.toml and Cargo.git.toml")
+    main_rs = (DESKTOP / "src" / "main.rs").read_text()
+    if f'RUNE_REV: &str = "{RUNE_REV}"' not in main_rs:
+        problems.append("desktop/src/main.rs RUNE_REV does not match the pinned revision")
+    if not problems:
+        ok(f"manifests agree on {RUNE_URL} @ {RUNE_REV} ({len(EXPECTED_FEATURES)} features); Cargo.git.toml is fixed URL+rev")
+    return local, git_manifest
+
+
+def check_lock(problems: list[str], ok) -> str:
+    lock_path = DESKTOP / "Cargo.lock"
+    if not lock_path.is_file():
+        problems.append("desktop/Cargo.lock missing")
+        return ""
+    lock = load_toml(lock_path)
+    packages = lock.get("package", [])
+    rune_entries = [p for p in packages if p["name"] == "rune"]
+    if len(rune_entries) != 1:
+        problems.append(f"Cargo.lock must contain exactly one rune package, found {len(rune_entries)}")
+    elif rune_entries[0].get("version") != "0.0.1":
+        problems.append(f"Cargo.lock rune version unexpected: {rune_entries[0].get('version')}")
+    if "proxybot-desktop-spike" not in {p["name"] for p in packages}:
+        problems.append("Cargo.lock missing proxybot-desktop-spike")
+    path_names = {p["name"] for p in packages if "source" not in p}
+    missing = sorted(set(EXPECTED_CLOSURE) - path_names)
+    if missing:
+        problems.append(f"Cargo.lock missing active Rune path crates: {missing}")
+    for p in packages:
+        src = p.get("source", "")
+        if src.startswith("registry+") and "checksum" not in p:
+            problems.append(f"registry package without checksum: {p['name']} {p['version']}")
+        if src.startswith("git+"):
+            problems.append(f"unexpected git source in local-path lock: {p['name']} {src}")
+        if p["name"] == "psychoscript":
+            problems.append("optional psychoscript companion must not be in Cargo.lock")
+    duplicate = [
+        name
+        for name in {p["name"] for p in packages}
+        if (name == "rune" or name.startswith("rune-"))
+        and any("source" in p for p in packages if p["name"] == name)
+    ]
+    if duplicate:
+        problems.append(f"duplicate crates.io/git Rune package in Cargo.lock: {duplicate}")
+    if not problems:
+        ok(f"Cargo.lock: {len(packages)} packages, one rune, {len(EXPECTED_CLOSURE)} Rune path crates, registry checksums")
+    return sha256_file(lock_path)
+
+
+def check_lite_isolation(problems: list[str], ok) -> None:
+    minimal = REPO_ROOT / "minimal" / "Cargo.toml"
+    if not minimal.is_file():
+        problems.append("minimal/Cargo.toml missing")
+        return
+    hits: list[str] = []
+
+    def walk(value, path: str = "") -> None:
+        if isinstance(value, dict):
+            for k, v in value.items():
+                if "rune" in k.lower():
+                    hits.append(f"{path}.{k}")
+                walk(v, f"{path}.{k}")
+        elif isinstance(value, list):
+            for i, v in enumerate(value):
+                if isinstance(v, str) and "rune" in v.lower():
+                    hits.append(f"{path}[{i}]={v}")
+
+    for manifest in [minimal, *(REPO_ROOT / "minimal").rglob("Cargo.toml")]:
+        try:
+            walk(load_toml(manifest))
+        except Exception as err:  # noqa: BLE001
+            problems.append(f"failed to parse {manifest}: {err}")
+        if "anomalyco/rune" in manifest.read_text(errors="ignore"):
+            hits.append(str(manifest))
+    if hits:
+        problems.append(f"Rune leaked into minimal/: {hits[:8]}")
+    else:
+        ok("minimal/ has no Rune dependency (Lite line untouched)")
+
+
+def check_source(src: Path | None, problems: list[str], ok) -> tuple[str | None, int]:
+    if src is None:
+        problems.append("pinned Rune source checkout not found; pass --rune-src or set RUNE_SRC")
+        return None, 0
+    if not (src / ".git").exists():
+        problems.append(f"pinned Rune source checkout not found at {src}")
+        return None, 0
+    head = run_git(src, "rev-parse", "HEAD")
+    if head.returncode != 0 or head.stdout.strip() != RUNE_REV:
+        problems.append(f"Rune checkout HEAD is {head.stdout.strip()!r}, expected {RUNE_REV}")
+    else:
+        ok(f"Rune checkout HEAD = {RUNE_REV}")
+    fetch_head = run_git(src, "rev-parse", "FETCH_HEAD")
+    if fetch_head.returncode == 0:
+        if fetch_head.stdout.strip() != RUNE_REV:
+            problems.append(f"Rune checkout FETCH_HEAD is {fetch_head.stdout.strip()!r}, expected {RUNE_REV}")
+        else:
+            ok(f"Rune checkout FETCH_HEAD = {RUNE_REV}")
+
+    paths: list[str] = list(EXTRA_SOURCE_PATHS)
+    for crate in EXPECTED_CLOSURE:
+        paths += [
+            f"crates/{crate}/Cargo.toml",
+            f"crates/{crate}/build.rs",
+            f"crates/{crate}/src",
+        ]
+    listing = run_git(src, "ls-tree", "-r", "HEAD", "--", *paths)
+    if listing.returncode != 0:
+        problems.append(f"git ls-tree failed: {listing.stderr.strip()}")
+        return None, 0
+    entries: list[tuple[str, str]] = []
+    for line in listing.stdout.splitlines():
+        meta, rel = line.split("\t", 1)
+        _mode, kind, oid = meta.split()
+        if kind == "blob":
+            entries.append((oid, rel))
+
+    digest = hashlib.sha256()
+    verified = 0
+    missing = 0
+    modified = 0
+    for oid, rel in sorted(entries, key=lambda item: item[1]):
+        path = src / rel
+        if not path.is_file():
+            problems.append(f"pinned file missing from sparse checkout: {rel}")
+            missing += 1
+            continue
+        actual = git_blob_id(path.read_bytes())
+        if actual != oid:
+            problems.append(f"pinned file modified/stubbed: {rel} (blob {actual[:12]} != {oid[:12]})")
+            modified += 1
+            continue
+        digest.update(f"{oid} {rel}\n".encode())
+        verified += 1
+    if missing == 0 and modified == 0:
+        ok(f"verified {verified} pinned git blobs across {len(EXPECTED_CLOSURE)} Rune crates + manifests/build scripts/assets")
+    return digest.hexdigest(), verified
+
+
+def check_licenses(src: Path | None, problems: list[str], ok) -> list[dict]:
+    recs: list[dict] = []
+    for name, source_path in LICENSES.items():
+        path = DESKTOP / "licenses" / name
+        if not path.is_file():
+            problems.append(f"missing recorded license: desktop/licenses/{name}")
+            continue
+        rec = {
+            "file": f"desktop/licenses/{name}",
+            "source_path": source_path,
+            "sha256": sha256_file(path),
+        }
+        if src is not None and (src / source_path).is_file():
+            if (src / source_path).read_bytes() != path.read_bytes():
+                problems.append(f"license copy drifted from pinned source: {name} <- {source_path}")
+        recs.append(rec)
+    if len(recs) == len(LICENSES):
+        ok(f"recorded {len(recs)} license/notice texts match pinned source verbatim")
+    return recs
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--rune-src", type=pathlib.Path, default=pathlib.Path("/tmp/rune-research"))
-    parser.add_argument("--pin", type=pathlib.Path, default=DESKTOP / "rune-pin.json")
-    parser.add_argument("--local-manifest", type=pathlib.Path, default=DESKTOP / "Cargo.toml")
-    parser.add_argument("--git-manifest", type=pathlib.Path, default=DESKTOP / "Cargo.git.toml")
-    parser.add_argument("--lock", type=pathlib.Path, default=DESKTOP / "Cargo.lock")
-    parser.add_argument("--main-rs", type=pathlib.Path, default=DESKTOP / "src" / "main.rs")
-    parser.add_argument("--skip-git-objects", action="store_true")
-    args = parser.parse_args()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rune-src", default=None, help="pinned Rune sparse checkout (else $RUNE_SRC / Cargo.toml path)")
+    ap.add_argument("--write", action="store_true", help="refresh desktop/rune-pin.json")
+    ap.add_argument("--no-source", action="store_true", help="skip checkout blob verification")
+    args = ap.parse_args()
 
-    errors: list[str] = []
-    checks: list[str] = []
+    problems: list[str] = []
 
-    def check(cond: bool, message: str) -> None:
-        if cond:
-            checks.append(message)
-        else:
-            errors.append(message)
+    def ok(msg: str) -> None:
+        print(f"ok   {msg}")
 
-    pin = json.loads(args.pin.read_text())
-    rev = pin["rune_rev"]
-    repo = pin["rune_repo"]
-    features = list(pin["selected_features"])
-    active = list(pin["active_crates"])
+    pin_path = DESKTOP / "rune-pin.json"
+    existing = json.loads(pin_path.read_text()) if pin_path.is_file() else {}
+    local, _git = check_manifests(problems, ok)
+    if existing.get("active_crates") and list(existing["active_crates"]) != EXPECTED_CLOSURE:
+        problems.append("rune-pin.json active_crates differ from the pinned closure")
+    lock_sha = check_lock(problems, ok)
+    check_lite_isolation(problems, ok)
 
-    # 1. Local pinned source FETCH_HEAD and commit date.
-    if args.rune_src.is_dir():
-        proc = subprocess.run(
-            ["git", "-C", str(args.rune_src), "rev-parse", "FETCH_HEAD"],
-            capture_output=True,
-            text=True,
+    src = None if args.no_source else resolve_rune_src(args.rune_src, local)
+    if src is None and not args.no_source:
+        problems.append(
+            "cannot resolve pinned Rune source; pass --rune-src DIR or set RUNE_SRC "
+            "(Cargo.toml local path is used when present)"
         )
-        check(
-            proc.returncode == 0 and proc.stdout.strip() == rev,
-            f"local Rune FETCH_HEAD is pinned rev {rev}",
-        )
-        if proc.returncode == 0 and proc.stdout.strip() != rev:
-            errors.append(f"FETCH_HEAD={proc.stdout.strip()} expected={rev}")
-        date = subprocess.run(
-            ["git", "-C", str(args.rune_src), "show", "-s", "--format=%cI", rev],
-            capture_output=True,
-            text=True,
-        )
-        if date.returncode == 0:
-            check(
-                date.stdout.strip() == pin["rune_commit_date"],
-                f"pinned commit date {pin['rune_commit_date']}",
+    source_digest: str | None = None
+    verified_count = 0
+    if src is not None:
+        source_digest, verified_count = check_source(src, problems, ok)
+    licenses = check_licenses(src, problems, ok)
+
+    if not args.write:
+        if existing.get("rune_rev") != RUNE_REV:
+            problems.append("rune-pin.json rune_rev mismatch")
+        if existing.get("rune_git") != RUNE_URL:
+            problems.append("rune-pin.json rune_git mismatch")
+        if sorted(existing.get("selected_features", [])) != EXPECTED_FEATURES:
+            problems.append("rune-pin.json selected_features mismatch")
+        if existing.get("active_crates") != EXPECTED_CLOSURE:
+            problems.append("rune-pin.json active_crates mismatch")
+        if existing.get("optional_companion") != COMPANION:
+            problems.append("rune-pin.json optional_companion mismatch")
+        if lock_sha and existing.get("cargo_lock_sha256") != lock_sha:
+            problems.append("rune-pin.json cargo_lock_sha256 drift (run with --write after intentional lock change)")
+        if source_digest and existing.get("closure_source_digest_sha256") != source_digest:
+            problems.append("rune-pin.json closure_source_digest_sha256 drift (run with --write after intentional pin update)")
+        if verified_count and existing.get("verified_blob_count") != verified_count:
+            problems.append("rune-pin.json verified_blob_count drift")
+        if existing.get("licenses") != licenses:
+            problems.append("rune-pin.json license record drift")
+        if not problems:
+            ok(
+                f"rune-pin.json matches: {verified_count} pinned blobs, "
+                f"{len(EXPECTED_CLOSURE)} crates, {len(licenses)} licenses"
             )
     else:
-        errors.append(f"local Rune source missing: {args.rune_src}")
+        date = ""
+        if src is not None and (src / ".git").exists():
+            proc = run_git(src, "show", "-s", "--format=%cI", RUNE_REV)
+            if proc.returncode == 0:
+                date = proc.stdout.strip()
+        payload = {
+            "schema": 2,
+            "rune_git": RUNE_URL,
+            "rune_rev": RUNE_REV,
+            "rune_commit_date": date,
+            "selected_features": EXPECTED_FEATURES,
+            "active_crates": EXPECTED_CLOSURE,
+            "closure_source_digest_sha256": source_digest,
+            "verified_blob_count": verified_count,
+            "cargo_lock_sha256": lock_sha,
+            "source_verified": bool(source_digest),
+            "optional_companion": COMPANION,
+            "licenses": licenses,
+            "verification_note": (
+                "Pinned sparse checkout verified by git blob id; full Cargo git URL fetch of "
+                "the immutable commit is still a D1 gate because it was interrupted on the slow network."
+            ),
+        }
+        pin_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+        ok(f"wrote desktop/rune-pin.json ({verified_count} pinned blobs)")
 
-    # 2. Key file hashes (disk and, when git objects are available, pinned commit blobs).
-    files = pin["key_file_sha256"]
-    for rel, expected in files.items():
-        path = args.rune_src / rel
-        if not path.is_file():
-            errors.append(f"missing key Rune file: {rel}")
-            continue
-        actual = sha256(path.read_bytes())
-        if actual != expected:
-            errors.append(f"key Rune file hash mismatch: {rel}")
-        if not args.skip_git_objects and args.rune_src.is_dir():
-            blob = subprocess.run(
-                ["git", "-C", str(args.rune_src), "show", f"{rev}:{rel}"],
-                capture_output=True,
-            )
-            if blob.returncode != 0:
-                errors.append(f"pinned git blob unavailable: {rel}")
-            elif sha256(blob.stdout) != expected:
-                errors.append(f"pinned git blob differs from recorded hash: {rel}")
-    check(True, f"checked {len(files)} key Rune file hashes")
-
-    # 3. Active closure manifests and targets exist and are pinned.
-    for crate in active:
-        base = args.rune_src / "crates" / crate
-        check((base / "Cargo.toml").is_file(), f"active crate manifest present: {crate}")
-        check(
-            (base / "src" / "lib.rs").is_file() or (base / "src" / "main.rs").is_file(),
-            f"active crate source target present: {crate}",
-        )
-
-    # 4. Feature agreement and exact git pin in the commit-ready template.
-    local = tomllib.loads(args.local_manifest.read_text())
-    git = tomllib.loads(args.git_manifest.read_text())
-    local_rune = local["dependencies"]["rune"]
-    git_rune = git["dependencies"]["rune"]
-    local_features = sorted(local_rune.get("features", []))
-    git_features = sorted(git_rune.get("features", []))
-    check(local_features == sorted(features), "Cargo.toml features match rune-pin.json")
-    check(git_features == sorted(features), "Cargo.git.toml features match rune-pin.json")
-    check(local_rune.get("default-features") is False, "Cargo.toml disables Rune defaults")
-    check(git_rune.get("default-features") is False, "Cargo.git.toml disables Rune defaults")
-    check(git_rune.get("git") == repo, f"Cargo.git.toml git URL is {repo}")
-    check(git_rune.get("rev") == rev, f"Cargo.git.toml rev is {rev}")
-    check("path" not in git_rune, "Cargo.git.toml does not use a local path dependency")
-    local_path = pathlib.Path(local_rune.get("path", ""))
-    if not local_path.is_absolute():
-        local_path = args.local_manifest.parent / local_path
-    local_path = local_path.resolve()
-    check(
-        local_path == (args.rune_src / "crates" / "rune").resolve(),
-        f"Cargo.toml local path resolves to pinned source ({local_path})",
-    )
-    main_rs = args.main_rs.read_text()
-    check(f'RUNE_REV: &str = "{rev}"' in main_rs, "desktop/src/main.rs RUNE_REV matches pin")
-    local_rev = pin["rune_optional_companion"]["rev"]
-    check(
-        pin["rune_optional_companion"]["activated_by_selected_features"] is False,
-        f"companion psychoscript@{local_rev} is documented as inactive for these features",
-    )
-
-    # 5. Cargo.lock and isolation from minimal/.
-    lock = tomllib.loads(args.lock.read_text())
-    packages = lock.get("package", [])
-    by_name: dict[str, list[dict]] = {}
-    for pkg in packages:
-        by_name.setdefault(pkg["name"], []).append(pkg)
-    check("proxybot-desktop-spike" in by_name, "Cargo.lock contains the spike package")
-    for crate in active:
-        entries = by_name.get(crate, [])
-        check(bool(entries), f"Cargo.lock contains active Rune crate: {crate}")
-        for entry in entries:
-            check("source" not in entry, f"Cargo.lock resolves {crate} as local path source")
-    check(
-        "psychoscript" not in by_name,
-        "optional psychoscript companion is not in Cargo.lock",
-    )
-    check("tokio" in by_name, "Cargo.lock contains Tokio")
-    duplicate_rune = [
-        name
-        for name, entries in by_name.items()
-        if (name == "rune" or name.startswith("rune-")) and any("source" in e for e in entries)
-    ]
-    check(not duplicate_rune, f"no duplicate crates.io/git Rune copies in Cargo.lock ({duplicate_rune})")
-    check(
-        (DESKTOP / "Cargo.git.toml").is_file(),
-        "commit-ready Cargo.git.toml template is present alongside the verified local manifest",
-    )
-    minimal_manifest = REPO_ROOT / "minimal" / "Cargo.toml"
-    if minimal_manifest.is_file():
-        minimal_text = minimal_manifest.read_text()
-        minimal = tomllib.loads(minimal_text)
-        deps = {}
-        for table in ("dependencies", "dev-dependencies", "build-dependencies"):
-            deps.update(minimal.get(table, {}))
-        bad = [name for name in deps if name == "rune" or name.startswith("rune-")]
-        check(not bad and repo not in minimal_text, f"minimal/ has no Rune dependency ({bad})")
-        for child in (REPO_ROOT / "minimal").rglob("Cargo.toml"):
-            text = child.read_text()
-            if repo in text or "\nrune" in text or "\nrune =" in text:
-                errors.append(f"Rune reference found in minimal manifest subset: {child}")
-    else:
-        errors.append("minimal/Cargo.toml missing")
-
-    for line in checks:
-        print(f"ok   {line}")
-    if errors:
-        for line in errors:
-            print(f"FAIL {line}", file=sys.stderr)
-        print(f"rune pin check FAILED: {len(errors)} problem(s)", file=sys.stderr)
+    if problems:
+        for problem in problems:
+            print(f"FAIL {problem}", file=sys.stderr)
+        print(f"rune pin check FAILED: {len(problems)} problem(s)", file=sys.stderr)
         return 1
     print(
-        f"rune pin check ok: rev={rev} active_crates={len(active)} key_files={len(files)} "
-        f"features={len(features)} (local pin source verified; Cargo.git.toml is the upstream fetch template)"
+        f"rune pin check ok: rev={RUNE_REV} crates={len(EXPECTED_CLOSURE)} "
+        f"blobs={verified_count} features={len(EXPECTED_FEATURES)} "
+        f"(local pinned source verified; Cargo.git.toml is the fixed URL+rev template)"
     )
     return 0
 

@@ -19,7 +19,9 @@ pub const RUNE_REV: &str = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75";
 pub const BRIDGE_CAPACITY: usize = 8;
 pub const VIRTUAL_ROW_COUNT: usize = 10_000;
 pub const BRIDGE_POLL_BATCH: usize = 4;
-pub const BRIDGE_TICK_MS: u64 = 250;
+/// Default heartbeat interval. Set `PB2_SPIKE_HEARTBEAT_MS=0` for a genuinely idle
+/// window (the bridge task still waits cancellably on its shutdown channel).
+pub const DEFAULT_HEARTBEAT_MS: u64 = 250;
 
 static PROCESS_START: OnceLock<Instant> = OnceLock::new();
 
@@ -33,7 +35,6 @@ fn elapsed_ms() -> u64 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BridgeEvent {
     Heartbeat { seq: u64 },
-    Exit,
 }
 
 #[derive(Default)]
@@ -51,16 +52,39 @@ struct EventBridge {
     join: Option<tokio::task::JoinHandle<()>>,
 }
 
-impl Drop for EventBridge {
-    fn drop(&mut self) {
+impl EventBridge {
+    /// Explicitly signal cancellation, wait for the Tokio task to finish (bounded at 2 s),
+    /// and drop the runtime. Returns true only when the task joined cleanly.
+    fn shutdown(&mut self) -> bool {
         if let Some(cancel) = self.cancel.take() {
             let _ = cancel.send(());
         }
-        if let (Some(runtime), Some(join)) = (self.runtime.as_ref(), self.join.take()) {
-            runtime.block_on(async {
-                let _ = tokio::time::timeout(Duration::from_secs(2), join).await;
-            });
-        }
+        let Some(runtime) = self.runtime.take() else {
+            return false;
+        };
+        let Some(mut join) = self.join.take() else {
+            drop(runtime);
+            return false;
+        };
+        let joined = runtime.block_on(async {
+            match tokio::time::timeout(Duration::from_secs(2), &mut join).await {
+                Ok(Ok(())) => true,
+                Ok(Err(_)) => false,
+                Err(_) => {
+                    join.abort();
+                    let _ = tokio::time::timeout(Duration::from_millis(200), &mut join).await;
+                    false
+                }
+            }
+        });
+        drop(runtime);
+        joined
+    }
+}
+
+impl Drop for EventBridge {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
     }
 }
 
@@ -71,15 +95,29 @@ pub struct State {
     pub last_event: String,
     pub event_count: u64,
     pub bridge_closed: bool,
+    pub bridge_joined: bool,
+    pub phase: &'static str,
+    pub quit_cleanup_count: u32,
     pub setup_ms: u64,
     pub first_poll_ms: u64,
     pub stats: Arc<BridgeStats>,
     rx: Option<Receiver<BridgeEvent>>,
     bridge: Option<EventBridge>,
+    started_at: Instant,
+    auto_exit_ms: Option<u64>,
+    exit_requested: bool,
+    heartbeat_ms: u64,
 }
 
 impl Default for State {
     fn default() -> Self {
+        let auto_exit_ms = std::env::var("PB2_SPIKE_EXIT_AFTER_MS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok());
+        let heartbeat_ms = std::env::var("PB2_SPIKE_HEARTBEAT_MS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(DEFAULT_HEARTBEAT_MS);
         Self {
             dark: false,
             draft: TextEdit::new("你好，ProxyBot！\n第一行中文输入测试"),
@@ -87,11 +125,34 @@ impl Default for State {
             last_event: "none".into(),
             event_count: 0,
             bridge_closed: false,
+            bridge_joined: false,
+            phase: "starting",
+            quit_cleanup_count: 0,
             setup_ms: 0,
             first_poll_ms: 0,
             stats: Arc::new(BridgeStats::default()),
             rx: None,
             bridge: None,
+            started_at: Instant::now(),
+            auto_exit_ms,
+            exit_requested: false,
+            heartbeat_ms,
+        }
+    }
+}
+
+impl Drop for State {
+    fn drop(&mut self) {
+        // Headless tests and orderly shutdowns may drop state without running the quit hook;
+        // make sure the bridge is still explicitly cancelled and joined.
+        if let Some(mut bridge) = self.bridge.take() {
+            let joined = bridge.shutdown();
+            self.rx = None;
+            self.bridge_joined = joined;
+            self.bridge_closed = joined && self.stats.tasks_stopped.load(Ordering::SeqCst);
+            if self.phase != "stopped" {
+                self.phase = "dropped";
+            }
         }
     }
 }
@@ -105,27 +166,29 @@ impl State {
         let (cancel_tx, mut cancel_rx) = tokio::sync::oneshot::channel::<()>();
         let stats = Arc::clone(&self.stats);
         let stats_task = Arc::clone(&stats);
+        let heartbeat_ms = self.heartbeat_ms;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)
             .enable_time()
             .thread_name("pb2-tokio-bridge")
             .build()
             .map_err(|e| format!("tokio runtime build failed: {e}"))?;
-        let auto_exit = std::env::var("PB2_SPIKE_EXIT_AFTER_MS")
-            .ok()
-            .and_then(|v| v.parse::<u64>().ok())
-            .map(Duration::from_millis);
         let join = runtime.spawn(async move {
             stats_task.tasks_started.fetch_add(1, Ordering::SeqCst);
-            let mut ticker = tokio::time::interval(Duration::from_millis(bridge_tick_ms()));
+            let period = if heartbeat_ms == 0 {
+                // Idle mode: no periodic events and no status redraws; the task remains
+                // alive on a long timer and is still woken immediately by cancellation.
+                Duration::from_secs(86_400)
+            } else {
+                Duration::from_millis(heartbeat_ms)
+            };
+            let mut ticker = tokio::time::interval(period);
             ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-            let exit_at = auto_exit.map(|d| tokio::time::Instant::now() + d);
+            ticker.tick().await; // consume Tokio's immediate first tick
             let mut seq = 0u64;
             loop {
                 tokio::select! {
-                    _ = &mut cancel_rx => {
-                        break;
-                    }
+                    _ = &mut cancel_rx => break,
                     _ = ticker.tick() => {
                         seq += 1;
                         stats_task.produced.fetch_add(1, Ordering::SeqCst);
@@ -136,16 +199,6 @@ impl State {
                                 waker();
                             }
                             Err(TrySendError::Closed(_)) => break,
-                        }
-                        if let Some(deadline) = exit_at
-                            && tokio::time::Instant::now() >= deadline
-                        {
-                            tokio::select! {
-                                _ = &mut cancel_rx => {}
-                                _ = tx.send(BridgeEvent::Exit) => {}
-                            }
-                            waker();
-                            break;
                         }
                     }
                 }
@@ -187,13 +240,22 @@ impl State {
             return;
         };
         let s = &self.stats;
+        let auto_exit = self
+            .auto_exit_ms
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "null".into());
         let json = format!(
-            "{{\"rune_rev\":\"{RUNE_REV}\",\"dark\":{},\"draft_bytes\":{},\"event_count\":{},\"last_event\":\"{}\",\"bridge_closed\":{},\"produced\":{},\"dropped_full\":{},\"received\":{},\"tasks_started\":{},\"tasks_stopped\":{},\"setup_ms\":{},\"first_poll_ms\":{},\"bridge_tick_ms\":{},\"rune_cpu_first\":\"{}\",\"rune_gpu_backend\":\"{}\"}}\n",
+            "{{\"rune_rev\":\"{RUNE_REV}\",\"phase\":\"{}\",\"dark\":{},\"draft_bytes\":{},\"draft_text\":\"{}\",\"event_count\":{},\"last_event\":\"{}\",\"bridge_closed\":{},\"bridge_running\":{},\"bridge_joined\":{},\"quit_cleanup_count\":{},\"produced\":{},\"dropped_full\":{},\"received\":{},\"tasks_started\":{},\"tasks_stopped\":{},\"setup_ms\":{},\"first_poll_ms\":{},\"heartbeat_ms\":{},\"auto_exit_ms\":{},\"uptime_ms\":{},\"rune_cpu_first\":\"{}\",\"rune_gpu_backend\":\"{}\"}}\n",
+            self.phase,
             self.dark,
             self.draft.text.len(),
+            escape_json(&self.draft.text),
             self.event_count,
             escape_json(&self.last_event),
             self.bridge_closed,
+            self.bridge_running(),
+            self.bridge_joined,
+            self.quit_cleanup_count,
             s.produced.load(Ordering::SeqCst),
             s.dropped_full.load(Ordering::SeqCst),
             s.received.load(Ordering::SeqCst),
@@ -201,11 +263,17 @@ impl State {
             s.tasks_stopped.load(Ordering::SeqCst),
             self.setup_ms,
             self.first_poll_ms,
-            bridge_tick_ms(),
+            self.heartbeat_ms,
+            auto_exit,
+            self.started_at.elapsed().as_millis(),
             escape_json(&std::env::var("RUNE_CPU_FIRST").unwrap_or_default()),
             escape_json(&std::env::var("RUNE_GPU_BACKEND").unwrap_or_default()),
         );
-        let _ = std::fs::write(path, json);
+        let path = std::path::PathBuf::from(path);
+        let tmp = path.with_extension("tmp");
+        if std::fs::write(&tmp, json).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
     }
 }
 
@@ -225,28 +293,49 @@ fn escape_json(s: &str) -> String {
     out
 }
 
-fn bridge_tick_ms() -> u64 {
-    std::env::var("PB2_SPIKE_BRIDGE_TICK_MS")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
-        .filter(|v| *v >= 50)
-        .unwrap_or(BRIDGE_TICK_MS)
-}
-
 fn setup(state: &mut State, waker: Waker) {
     state.setup_ms = elapsed_ms();
+    state.phase = "running";
+    let timer_waker = waker.clone();
     if let Err(err) = state.start_bridge(waker) {
         state.last_event = format!("bridge start error: {err}");
+    }
+    // Auto-exit timer: a detached std::thread only wakes the UI at the deadline; it does
+    // not emit frames before then, so an idle window stays genuinely idle. The poll pass
+    // calls tx.quit(), which runs the same App::on_quit cleanup hook as the Quit button.
+    if let Some(ms) = state.auto_exit_ms {
+        let _ = std::thread::Builder::new()
+            .name("pb2-auto-exit".into())
+            .spawn(move || {
+                std::thread::sleep(Duration::from_millis(ms));
+                timer_waker();
+            });
     }
     state.refresh_status();
     state.write_status_file();
 }
 
 fn poll(state: &mut State, _dt: f64, tx: &mut Tx) -> bool {
+    let mut changed = false;
     if state.first_poll_ms == 0 {
         state.first_poll_ms = elapsed_ms();
+        changed = true;
     }
-    let mut changed = false;
+    if let Some(ms) = state.auto_exit_ms
+        && !state.exit_requested
+        && state.started_at.elapsed() >= Duration::from_millis(ms)
+    {
+        state.exit_requested = true;
+        state.phase = "quitting";
+        state.last_event = format!("auto-exit requested after {ms}ms");
+        state.refresh_status();
+        state.write_status_file();
+        tx.quit();
+        return true;
+    }
+    if state.exit_requested {
+        return false;
+    }
     let mut events = Vec::new();
     if let Some(rx) = state.rx.as_mut() {
         for _ in 0..BRIDGE_POLL_BATCH {
@@ -271,11 +360,6 @@ fn poll(state: &mut State, _dt: f64, tx: &mut Tx) -> bool {
                 state.last_event = format!("tokio heartbeat #{seq}");
                 changed = true;
             }
-            BridgeEvent::Exit => {
-                state.last_event = "tokio auto-exit".into();
-                changed = true;
-                tx.quit();
-            }
         }
     }
     if changed {
@@ -284,6 +368,27 @@ fn poll(state: &mut State, _dt: f64, tx: &mut Tx) -> bool {
         tx.instant();
     }
     changed
+}
+
+/// Runs on the real app quit/close path (Rune's fast exit does not drop state). Explicitly
+/// cancels and joins the Tokio task, then writes the final status snapshot so exit evidence
+/// proves cleanup through App::on_quit, not timer self-termination.
+fn quit_cleanup(state: &mut State, _tx: &mut Tx) {
+    if state.quit_cleanup_count > 0 {
+        return;
+    }
+    let joined = if let Some(mut bridge) = state.bridge.take() {
+        bridge.shutdown()
+    } else {
+        false
+    };
+    state.rx = None;
+    state.bridge_joined = joined;
+    state.bridge_closed = joined && state.stats.tasks_stopped.load(Ordering::SeqCst);
+    state.phase = "stopped";
+    state.quit_cleanup_count = 1;
+    state.refresh_status();
+    state.write_status_file();
 }
 
 fn view(s: &State, _cx: &mut Cx<State>) -> El {
@@ -401,7 +506,13 @@ fn view(s: &State, _cx: &mut Cx<State>) -> El {
         .radius(8.0)
         .fill(t.card)
         .border(1.0, t.card_border)
-        .on_press(|_: &mut State, tx: &mut Tx| tx.quit())
+        .on_press(|s: &mut State, tx: &mut Tx| {
+            s.exit_requested = true;
+            s.last_event = "quit button".into();
+            s.refresh_status();
+            s.write_status_file();
+            tx.quit();
+        })
         .child(text("退出").font(TextStyle::new(13.0, 500.0)).color(t.text));
 
     let status = text(format!(
@@ -491,10 +602,16 @@ pub fn app_spec() -> AppSpec<State> {
     }
 }
 
+fn build_app() -> App<State> {
+    App::new(app_spec())
+        .cpu_first(rune::CpuFirst::Auto)
+        .on_quit(quit_cleanup)
+        .on_close(quit_cleanup)
+}
+
 fn main() {
     let _ = PROCESS_START.set(Instant::now());
-    let app = App::new(app_spec()).cpu_first(rune::CpuFirst::Auto);
-    if let Err(err) = app.try_run() {
+    if let Err(err) = build_app().try_run() {
         eprintln!("proxybot-desktop-spike: {err}");
         std::process::exit(1);
     }
@@ -507,7 +624,7 @@ mod tests {
     use std::time::Instant;
 
     fn headless() -> Runtime<State> {
-        App::new(app_spec()).headless_runtime((920.0, 720.0), Env::new(false, 1.0))
+        build_app().headless_runtime((920.0, 720.0), Env::new(false, 1.0))
     }
 
     #[test]
@@ -557,6 +674,32 @@ mod tests {
             "IME commit reaches TextEdit: {:?}",
             rt.state.draft_text()
         );
+    }
+
+    #[test]
+    fn quit_hook_explicitly_cancels_and_joins_the_bridge() {
+        let mut rt = headless();
+        rt.frame(0.0);
+        let stats = Arc::clone(&rt.state.stats);
+        assert_eq!(stats.tasks_started.load(Ordering::SeqCst), 1);
+        assert!(rt.state.bridge_running());
+        assert_eq!(rt.state.quit_cleanup_count, 0);
+
+        // The button queues Shell::Quit through tx.quit(); the host delivers that shell
+        // request as an accepted quit, which runs the same App::on_quit hook.
+        rt.click("quit-button");
+        assert_eq!(
+            rt.request_quit(rune::QuitReason::User),
+            rune::QuitResponse::Quit
+        );
+
+        assert_eq!(rt.state.quit_cleanup_count, 1);
+        assert!(rt.state.bridge_joined);
+        assert!(rt.state.bridge_closed);
+        assert!(!rt.state.bridge_running());
+        assert_eq!(rt.state.phase, "stopped");
+        assert_eq!(stats.tasks_started.load(Ordering::SeqCst), 1);
+        assert!(stats.tasks_stopped.load(Ordering::SeqCst));
     }
 
     #[test]

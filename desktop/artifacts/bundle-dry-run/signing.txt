@@ -1,28 +1,28 @@
 $ codesign --force --sign - <app>
-/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-29333/ProxyBot Rune Spike.app: replacing existing signature
+/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-65141/ProxyBot Rune Spike.app: replacing existing signature
 $ codesign --verify --deep --strict --verbose=2 <app>
-/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-29333/ProxyBot Rune Spike.app: valid on disk
-/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-29333/ProxyBot Rune Spike.app: satisfies its Designated Requirement
+/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-65141/ProxyBot Rune Spike.app: valid on disk
+/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-65141/ProxyBot Rune Spike.app: satisfies its Designated Requirement
 codesign_verify_rc=0
 $ codesign -dv --verbose=4 <app>
-Executable=/private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/pb2-rune-bundle-dry-run-29333/ProxyBot Rune Spike.app/Contents/MacOS/proxybot-desktop-spike
+Executable=/private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/pb2-rune-bundle-dry-run-65141/ProxyBot Rune Spike.app/Contents/MacOS/proxybot-desktop-spike
 Identifier=com.proxybot.rune-spike
 Format=app bundle with Mach-O thin (arm64)
-CodeDirectory v=20400 size=305968 flags=0x2(adhoc) hashes=9555+3 location=embedded
+CodeDirectory v=20400 size=305904 flags=0x2(adhoc) hashes=9553+3 location=embedded
 VersionPlatform=1
 VersionMin=720896
 VersionSDK=1770240
 Hash type=sha256 size=32
-CandidateCDHash sha256=1f8fe56b176072d3f01c3f52c5355349dbe95a70
-CandidateCDHashFull sha256=1f8fe56b176072d3f01c3f52c5355349dbe95a705dc7c866caa25e813ca911ed
+CandidateCDHash sha256=49ef54815002c09b0243a27d4ae281d1290f1c96
+CandidateCDHashFull sha256=49ef54815002c09b0243a27d4ae281d1290f1c96e04425192f4a659db3db8569
 Hash choices=sha256
-CMSDigest=1f8fe56b176072d3f01c3f52c5355349dbe95a705dc7c866caa25e813ca911ed
+CMSDigest=49ef54815002c09b0243a27d4ae281d1290f1c96e04425192f4a659db3db8569
 CMSDigestType=2
 Executable Segment base=0
-Executable Segment limit=71680000
+Executable Segment limit=71663616
 Executable Segment flags=0x1
 Page size=16384
-CDHash=1f8fe56b176072d3f01c3f52c5355349dbe95a70
+CDHash=49ef54815002c09b0243a27d4ae281d1290f1c96
 Signature=adhoc
 Info.plist entries=9
 TeamIdentifier=not set
@@ -31,5 +31,5 @@ Internal requirements count=0 size=12
 Total signatures=1
 Chosen signature=1
 $ spctl --assess --type execute --verbose=4 <app>
-/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-29333/ProxyBot Rune Spike.app: rejected
+/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T//pb2-rune-bundle-dry-run-65141/ProxyBot Rune Spike.app: rejected
 spctl_assess_rc=3

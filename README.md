@@ -151,9 +151,10 @@ on phones must be removed manually. System Keychain removal may require
   limits. It is not covered by the Core HTTP-proxy support claim.
 - **Signing:** macOS archives are checksum-verified but not Developer ID signed
   or notarized. Gatekeeper behavior depends on how the archive is downloaded.
-- **Native desktop spike (MIN-32 / PB2-D0, Rune):** conditional-go for a bounded
-  follow-up only; not part of the shipping app, not integrated into `minimal/`, and not
-  verified on Windows or with a real OS IME/system clipboard. See
+- **Native desktop spike (MIN-32 / MIN-43 / PB2-D0, Rune):** conditional-go for D1
+  discovery only, with D3 held; not part of the shipping app, not integrated into
+  `minimal/`, and not verified on Windows, with real OS IME, physical clipboard,
+  release performance or distribution signing. See
   [desktop/README.md](desktop/README.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md).
 
 Detailed support boundaries are in [status](docs/status.md) and the

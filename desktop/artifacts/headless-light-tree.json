@@ -553,7 +553,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "bridge-status",
-      "text": "tokio bridge: events=1 dropped_full=0 received=1 bridge_closed=false | rows=10000 virtualized\nbridge: running | last: tokio heartbeat #1 | cpu_first_env=unset",
+      "text": "tokio bridge: events=0 dropped_full=0 received=0 bridge_closed=false | rows=10000 virtualized\nbridge: running | last: none | cpu_first_env=unset",
       "color": "#606369ff",
       "textStyle": {
         "size": 12.0,
@@ -564,14 +564,14 @@
         "family": "System Font"
       },
       "textSize": [
-        540.63,
+        544.61,
         30.0
       ],
       "baseline": 289.75,
       "inkBounds": [
         16.0,
         277.75,
-        540.62,
+        544.61,
         30.0
       ]
     },
@@ -2300,7 +2300,7 @@
           30.0
         ],
         "key": "bridge-status",
-        "name": "tokio bridge: events=1 dropped_full=0 received=1 bridge_closed=false | rows=10000 virtualized\nbridge: running | last: tokio heartbeat #1 | cpu_first_env=unset",
+        "name": "tokio bridge: events=0 dropped_full=0 received=0 bridge_closed=false | rows=10000 virtualized\nbridge: running | last: none | cpu_first_env=unset",
         "role": "label"
       },
       {
