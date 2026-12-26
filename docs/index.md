@@ -14,10 +14,17 @@ cancelled twice before runner allocation, publish skipped). 2.1.1 supersedes
 it and fixes the arm64 runner label. See
 `docs/status/2026-12-26-release-2.1.1.md`.
 
-Hosted CI and tag verification are not physical-device acceptance. macOS
-explicit-proxy and tested Gateway paths have real-device evidence under 2.0.0;
-Windows x64 physical-device acceptance remains pending. Published 2.0.0 and
-2.1.1 macOS archives are checksum-verified but unsigned and not notarized.
+Hosted CI and tag verification are not physical-device acceptance. 2.1.1
+evidence: isolated local 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32 (temp
+HOME/CA, non-root; not external clean Mac/system keychain); real Mi 10 same-LAN
+explicit proxy HTTP/HTTPS with Android user CA/Chrome (MIUI HTTPS limitation;
+not Gateway phone path); GitHub-hosted ephemeral macOS 26.7.3 ARM64 VM root
+Gateway subset PASS=54/0 (not physical Mac; interactive sleep/wake/Wi-Fi/CIDR/
+phone Gateway uncovered). Windows x64 physical (MIN-9) and macOS Intel (MIN-10)
+lanes were canceled due unavailable hardware — not passed and not pending.
+Independent external clean Mac and macOS system-keychain trust remain open.
+Published 2.0.0 and 2.1.1 macOS archives are checksum-verified but unsigned and
+not notarized.
 
 ProxyBot is one Rust CLI plus a local web UI. It starts an explicit HTTP proxy,
 terminates TLS with a local CA, records HTTP/HTTPS/WebSocket traffic, and can
@@ -60,7 +67,7 @@ Then:
 
 | Mode | Status | Device setup | Admin |
 | --- | --- | --- | --- |
-| HTTP proxy | **Supported / default** (macOS device-verified; Windows release + CI passed, physical-device acceptance pending) | Wi-Fi HTTP proxy `<computer>:8088` | No |
+| HTTP proxy | **Supported / default** (macOS + real Mi 10 explicit-proxy evidence; Windows release + CI passed, physical-device lane Canceled — not passed) | Wi-Fi HTTP proxy `<computer>:8088` | No |
 | Gateway Beta | macOS Beta | Wi-Fi gateway `<Mac>`, proxy off | Yes |
 
 The HTTP proxy does not change host routing. On macOS, Gateway uses TUN + sing-box + pf

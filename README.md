@@ -19,12 +19,17 @@ Release** (release run `51887485377` had arm64 `macos-14` cancelled twice
 before runner allocation and publish skipped). 2.1.1 supersedes both and fixes
 the arm64 runner label. See [2.1.1 release notes](docs/status/2026-12-26-release-2.1.1.md).
 
-Hosted CI and tag verification are not physical-device acceptance. Real-device
-acceptance is recorded for macOS explicit-proxy and tested Gateway paths under
-2.0.0; Windows x64 physical-device acceptance (proxy, CA trust, HTTPS, firewall
-and uninstall), macOS Intel, and clean external-machine checks remain pending.
-The published 2.0.0 and 2.1.1 macOS archives are checksum-verified only: not
-Developer ID signed and not notarized; see
+Hosted CI and tag verification are not physical-device acceptance. Recorded
+evidence: isolated local 2.1.1 upgrade 100/100 + fresh 32/32 (temp HOME/CA,
+non-root; not external clean Mac/system keychain); real Mi 10 same-LAN explicit
+proxy HTTP/HTTPS with Android user CA (Chrome succeeded; MIUI HTTPS limitation);
+and a GitHub-hosted ephemeral macOS ARM64 VM root Gateway subset PASS=54/0 (not
+physical Mac; interactive sleep/wake/Wi-Fi/CIDR/phone Gateway uncovered).
+Windows x64 physical (MIN-9) and macOS Intel (MIN-10) lanes were canceled by the
+user because hardware is unavailable — not passed and not pending. Independent
+external clean Mac and macOS system-keychain checks remain open. The published
+2.0.0 and 2.1.1 macOS archives are checksum-verified only: not Developer ID
+signed and not notarized; see
 [Signing and distribution status](#signing-and-distribution-status).
 
 One CLI binary starts an explicit HTTP proxy, a local web UI, a locally generated
@@ -42,7 +47,7 @@ local web UI. Gateway Beta is available on macOS only.
 
 | Mode | Status | Device setup | Admin |
 | --- | --- | --- | --- |
-| HTTP proxy | **Supported / default** (macOS device-verified; Windows release + CI passed, physical-device acceptance pending) | Wi-Fi HTTP proxy `<computer>:8088` | No |
+| HTTP proxy | **Supported / default** (macOS + real Mi 10 explicit-proxy evidence; Windows release + CI passed, physical-device lane Canceled — not passed) | Wi-Fi HTTP proxy `<computer>:8088` | No |
 | Gateway Beta | macOS Beta | Wi-Fi gateway `<Mac>`, proxy off | Yes (TUN/pf) |
 
 Gateway currently requires a user-supplied sing-box built with `-tags with_gvisor`;
@@ -222,11 +227,18 @@ proxybot uninstall --purge --yes
 - Historical published release 2.0.0 remains unchanged (`minimal-v2.0.0`).
   The pushed `minimal-v2.1.0` tag is preserved but has no GitHub Release
   (`51887485377`: arm64 `macos-14` cancelled twice before runner allocation,
-  publish skipped). Gateway remains macOS Beta, and physical
-  Windows/Intel/phone and root-isolated macOS checks for 2.1.1 are not done.
+  publish skipped). Gateway remains macOS Beta. Isolated local 0.1.13→2.1.1
+  upgrade passed 100/100 and fresh 2.1.1+purge 32/32 (temp HOME/CA, non-root;
+  not external clean Mac/system keychain); real Mi 10 explicit-proxy 2.1.1
+  HTTP/HTTPS succeeded with Android user CA/Chrome (MIUI HTTPS limitation); the
+  hosted ephemeral root VM non-interactive Gateway subset passed 54/0 (not a
+  physical Mac). Windows physical (MIN-9) and Intel physical (MIN-10) lanes were
+  canceled due unavailable hardware, not passed; external clean Mac, macOS
+  system-keychain and interactive/physical-Mac Gateway checks remain open.
 - Explicit HTTP proxy is the supported Core mode and is verified on iPhone
-  Safari/WeChat on macOS. Windows x64 physical-device CA/HTTPS/firewall
-  acceptance is still pending.
+  Safari/WeChat on macOS (2.0.0) and with the real Mi 10 on 2.1.1 (Chrome HTTPS
+  with Android user CA; MIUI limitation). Windows x64 physical-device lane is
+  canceled due unavailable hardware; not passed.
 - Gateway Beta passed recorded lifecycle and two-device source-IP tests on
   macOS, but remains a Beta support claim. launchd manages explicit service
   lifecycle only; automatic network reconfiguration on Wi-Fi/IP change is out

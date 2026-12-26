@@ -405,3 +405,35 @@ artifact **`gateway-root-validation-51898438567-1`** 已下载并核对于
   Mac/手机验收，也不使 Gateway Beta 晋级；交互 sleep/wake、Wi-Fi/CIDR 切换、
   真实手机浏览仍需手工隔离 root host。Checklist 只勾选匹配 automate 证据的
   root 项，其余保持未勾选；本批仅文档更新，无代码/workflow/tag 变化。
+
+---
+
+# 2.1.1 证据同步与口径收口（2026-12-26，仅文档）
+
+本段收口此前散落的 2.1.1 验收口径，替代上文较早的“待做”描述：
+
+- **隔离本机 0.1.13→2.1.1 升级**（commit `3945cb9`，
+  `docs/status/2026-12-26-upgrade-0.1.13-to-2.1.1.md`）：macOS 27.3.1 arm64
+  Apple M4，uid 501 非 root，临时 HOME/prefix/data-dir 与临时 CA；发布资产校验，
+  升级 **PASS=100/0**，fresh 2.1.1+purge **PASS=32/0**。旧历史/规则/passthrough
+  与 CA key+PEM/指纹/600 权限保留；新 HTTP/HTTPS、HAR、SQLite integrity、
+  uninstall 数据保留均通过。仍是**隔离本机**，不是独立外部干净 Mac，也不是
+  macOS 系统钥匙串/System trust CA 安装删除。
+- **真实 Xiaomi Mi 10（Android 13，non-emulator）显式代理**
+  （`docs/status/2026-12-26-physical-android-phone-validation.md`）：同 LAN、
+  ProxyBot 2.1.1；Chrome + Android 用户 CA 完成 HTTP/HTTPS MITM/响应解密；
+  MIUI 内置浏览器 HTTP 成功但 HTTPS 拒绝用户 CA，限制保留。该证据是
+  **explicit LAN proxy only**，不是 Gateway TUN/pf/手机路由路径，也不是
+  macOS 系统信任。
+- **GitHub-hosted ephemeral macOS 26.7.3 ARM64 VM root Gateway**
+  （run `51898438567`，artifact `gateway-root-validation-51898438567-1`）：
+  capability PASS；`gateway-launchd-test.sh` PASS=22 FAIL=0；恢复失败首次 stop
+  非零→retry→stopped/errors empty；crash-after-uninstall 注入失败→retry；
+  总 **PASS=54/0**；不是物理 Mac，交互 sleep/wake、Wi-Fi/CIDR、真实手机 Gateway
+  未覆盖；首次 run `51897575052` 为测试编排 stale-state 修正历史，非产品失败。
+- **MIN-9（Windows x64 物理设备）与 MIN-10（macOS Intel 实机）**：用户确认
+  硬件不可提供，已 **Canceled**（非产品失败；不是通过，也不再列为 pending/
+  In Progress）。当前文档中所有引用同步为 Canceled。
+- **MIN-11 本身未在本 commit 中改终态**；仍由监督依据独立审计决定。当前明确
+  保留的未验证项：独立外部干净 Mac、macOS 系统钥匙串/System trust CA 安装删除、
+  交互 sleep/wake/Wi-Fi/CIDR/真实手机 Gateway 路由、真实微信/银行/固定证书应用。

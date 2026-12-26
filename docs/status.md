@@ -23,8 +23,9 @@ physical-device evidence.
   UI/CA/HTTP proxy smoke; pre-bump 2.1.x run `51883317657` on `1b13a9b` also
   passed. Hosted CI is not physical-device acceptance.
 - **Physical-device accepted** — exercised on real hardware/device with recorded
-  evidence (see the entries and `docs/status/` records below). Windows x64
-  physical-device acceptance is still pending.
+  evidence (see the entries and `docs/status/` records below). The Windows x64
+  physical-device lane (MIN-9) and macOS Intel lane (MIN-10) were canceled by
+  the user because that hardware is unavailable; neither is passed or pending.
 - **Local verification** — this worktree's non-root macOS ARM64 checks (see the
   2.1.1 section). It is distinct from hosted CI, root-isolated macOS
   acceptance and physical-device acceptance.
@@ -35,15 +36,16 @@ validation record in `docs/status/device-validation-2026-12-25.md`: clean
 install/explicit proxy/uninstall data retention passed 60/60 checks and the
 0.1.13 → 2.0.0 upgrade passed 66/66 checks (PARTIAL PASS, non-root, temporary
 HOME/data directory). It does not close the separate external-Mac, real-phone,
-system-keychain or root/Gateway gates. macOS Intel real-hardware acceptance also
-remains pending. The 2.1.1 local evidence below is retained as release-prep
+system-keychain or root/Gateway gates. The macOS Intel physical lane (MIN-10)
+and Windows x64 physical lane (MIN-9) were canceled due unavailable hardware,
+not passed. The 2.1.1 local evidence below is retained as release-prep
 evidence; 2.1.1 is now published as `minimal-v2.1.1`.
 
 ## Release status
 
 | CLI version | State | Evidence |
 | --- | --- | --- |
-| 2.1.1 | **Published** as `minimal-v2.1.1` at tag commit `5eba36e8d6875162e2dd4b2a7c78db3be9f474fe` (tag object `11f20e0a3e3f3075d87e547ce17b2e450b8c5398`) | Hosted CI run `51889312128` passed macOS/Windows; Pages `51889312113`; release run `51890630390` succeeded (arm64 first queue cancelled, same-job rerun succeeded), 10 assets verified. Hosted ephemeral root validation run `51898438567` passed `PASS=54 FAIL=0` (non-interactive launchd/pf/TUN/recovery/crash subset; not physical Mac/phone/Beta promotion). Local `cargo test` 55/55, clippy, cURL 12/12, TLS 5/5, UI 3/3, validator PASS=11, local package smoke 18/18. See `docs/status/2026-12-26-release-2.1.1.md`. |
+| 2.1.1 | **Published** as `minimal-v2.1.1` at tag commit `5eba36e8d6875162e2dd4b2a7c78db3be9f474fe` (tag object `11f20e0a3e3f3075d87e547ce17b2e450b8c5398`) | Hosted CI run `51889312128` passed macOS/Windows; Pages `51889312113`; release run `51890630390` succeeded (arm64 first queue cancelled, same-job rerun succeeded), 10 assets verified. Hosted ephemeral root validation run `51898438567` passed `PASS=54 FAIL=0` (non-interactive launchd/pf/TUN/recovery/crash subset; not physical Mac/phone/Beta promotion). Isolated 0.1.13→2.1.1 upgrade PASS=100/100 + fresh 2.1.1+purge 32/32 (temp HOME/CA, non-root); real Mi 10 explicit-proxy HTTP/HTTPS evidence with Chrome user-CA success and MIUI limitation. Local `cargo test` 55/55, clippy, cURL 12/12, TLS 5/5, UI 3/3, validator PASS=11, local package smoke 18/18. See `docs/status/2026-12-26-release-2.1.1.md`. |
 | 2.1.0 | **Tag `minimal-v2.1.0` pushed and preserved, but NO GitHub Release; release run `51887485377` passed validate/Windows x64/macOS x64, arm64 `macos-14` build cancelled twice before runner allocation, publish skipped; superseded by 2.1.1** | GitHub Release/assets not created; see `docs/status/2026-12-26-release-2.1.0.md` failure audit. |
 | 2.0.0 | **Published** as `minimal-v2.0.0` at tag commit `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183` | Hosted Minimal CLI CI run `41450530110`, tag CI run `41451429358`, tag release run `41451429010`; published macOS arm64/x64 tarballs and Windows x64 ZIP with SHA-256 files. Physical Windows/Intel/clean-Mac acceptance was not completed. |
 
@@ -67,9 +69,9 @@ physical-device evidence. `minimal-v2.0.0` was not modified.
 
 | Mode | Status | Notes |
 | --- | --- | --- |
-| Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device verified** | iPhone Safari/WeChat verified; no admin. 2.1.1 is published; it has not been rerun on a physical device. |
-| Explicit HTTP proxy (Windows x64) | **Published release + hosted CI passed; physical-device acceptance pending** | 2.1.1 ZIP is published and 2.0.0 remains published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke; real-device proxy/CA trust/HTTPS/firewall/uninstall checks remain open. Copy-as-cURL is hidden on Windows until PowerShell quoting is verified. |
-| Gateway (TUN + sing-box) | **macOS Beta** | Not a Core support claim; see limitations. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed the non-interactive launchd/TUN/pf/recovery/crash-after-uninstall subset (`PASS=54 FAIL=0`). Interactive sleep/Wi-Fi/CIDR/phone and physical-Mac validation remain pending; this does not promote Gateway Beta. |
+| Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device evidence** | iPhone Safari/WeChat verified on 2.0.0; 2.1.1 additionally tested with a real Mi 10 over same-LAN explicit proxy (Chrome HTTPS with Android user CA; MIUI HTTPS limitation). No external clean Mac or macOS system-keychain trust verification; no admin. |
+| Explicit HTTP proxy (Windows x64) | **Published + hosted CI passed; physical-device lane Canceled (MIN-9, not passed)** | 2.1.1 ZIP is published and 2.0.0 remains published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke. Physical Windows x64 hardware was confirmed unavailable; the lane is Canceled, not passed and not pending. Copy-as-cURL is hidden on Windows until PowerShell quoting is verified. |
+| Gateway (TUN + sing-box) | **macOS Beta** | Not a Core support claim; see limitations. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed the non-interactive launchd/TUN/pf/recovery/crash-after-uninstall subset (`PASS=54 FAIL=0`). Interactive sleep/Wi-Fi/CIDR/phone and physical-Mac validation remain pending; this does not promote Gateway Beta. The Mi 10 evidence is explicit proxy only, not the Gateway phone path. |
 | Passive sniff | Experimental / macOS only | Metadata only; no decryption |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | Historical research only; not the gateway implementation |
 
@@ -100,11 +102,36 @@ physical-device evidence. `minimal-v2.0.0` was not modified.
   `d9836bf7c7f695cdc3dd00cc4cac21de1ce0baafc4164c82355d5d96876bccd8`
   (not a published asset).
 - **Completed for 2.1.1:** hosted CI, tag/release workflow and 10-asset SHA-256
-  verification; plus the non-interactive GitHub-hosted ephemeral macOS root
-  validation run `51898438567` (see below). **Not executed for 2.1.1:** physical
-  macOS ARM64 clean/upgrade, Intel, Windows and phone acceptance; interactive
-  sleep/Wi-Fi/CIDR/phone Gateway phases. See the release checklist and the
-  MIN-3 status record.
+  verification; isolated local 0.1.13→2.1.1 upgrade and fresh-install evidence
+  (below); real Mi 10 explicit-proxy evidence (below); and the non-interactive
+  GitHub-hosted ephemeral macOS root validation run `51898438567` (below).
+  **Still open:** independent external clean Mac, macOS system-keychain/system
+  trust, interactive sleep/wake/Wi-Fi/CIDR/phone Gateway phases and physical-Mac
+  Gateway validation. Windows x64 (MIN-9) and macOS Intel (MIN-10) physical
+  lanes are Canceled due unavailable hardware, not passed. See the release
+  checklist and the MIN-3 status record.
+
+## Isolated 0.1.13→2.1.1 upgrade and physical Mi 10 evidence (2026-12-26)
+
+- **Upgrade (`docs/status/2026-12-26-upgrade-0.1.13-to-2.1.1.md`):** local
+  isolated macOS 27.3.1 arm64 Apple M4 host, uid 501 non-root, temporary
+  HOME/prefix/data-dir and loopback ports. Published 0.1.13 and 2.1.1 assets
+  verified; 0.1.13→2.1.1 upgrade **PASS=100 FAIL=0**; fresh 2.1.1 install+purge
+  **PASS=32 FAIL=0**. Old history/rules/passthrough and CA PEM/key hashes,
+  fingerprint and mode 600 preserved; new HTTP/HTTPS, HAR, SQLite integrity and
+  uninstall data retention passed. This is **not** an independent external clean
+  Mac and does not test macOS system-keychain/system trust (only temporary CA
+  files and `curl --cacert`).
+- **Physical phone (`docs/status/2026-12-26-physical-android-phone-validation.md`):**
+  real Xiaomi Mi 10, Android 13, non-emulator, same LAN explicit proxy to
+  ProxyBot 2.1.1; MIUI built-in HTTP capture worked, its HTTPS path rejected the
+  Android user CA (documented compatibility limitation); temporary Chrome with
+  Android user CA completed HTTPS `example.com` MITM/decryption. This is
+  explicit-proxy evidence only: it is **not** the macOS Gateway/TUN phone path
+  and **not** macOS system trust. Cleanup and data-retention checks are recorded.
+- **Canceled hardware lanes:** MIN-9 (Windows x64 physical device) and MIN-10
+  (macOS Intel real machine) were canceled by the user because hardware is
+  unavailable — not product failures, not passed, and no longer pending.
 
 ## Hosted ephemeral root Gateway validation (2026-12-26)
 
@@ -167,29 +194,30 @@ interactive sleep/Wi-Fi/phone and physical-Mac checks remain pending).
 
 ## Not verified / not supported
 
-- Physical-device acceptance for 2.1.1 remains outstanding (macOS ARM64
-  clean/upgrade, macOS Intel, Windows x64, physical phone). The hosted ephemeral
-  root run `51898438567` covers only the non-interactive launchd/pf/TUN/
-  forwarding/recovery/crash-after-uninstall subset, not physical devices.
+- External clean macOS ARM64 acceptance (separate outside host/user), macOS
+  system-keychain/system-trust CA installation/removal and interactive physical
+  Mac Gateway phases remain unverified. The isolated local 2.1.1 upgrade and
+  hosted ephemeral root VM run are not external physical-Mac acceptance.
 - Interactive Gateway phases still require an isolated interactive root host:
-  sleep/wake, Wi-Fi/CIDR switch, real-phone browsing, automatic network
-  reconfiguration; these were not covered by the ephemeral workflow. See
+  sleep/wake, Wi-Fi/CIDR switch, real-phone Gateway routing/browsing, automatic
+  network reconfiguration; these were not covered by the ephemeral workflow.
+  The Mi 10 evidence is explicit proxy only. See
   `docs/status/2026-12-25-min3-gateway-recovery.md`.
-- 2.1.1 physical-device acceptance: macOS ARM64 clean/upgrade, macOS Intel,
-  Windows x64 (proxy, CA page/trust, trusted-CA HTTPS, firewall/private-network
-  prompt and uninstall), and physical phone HTTP/HTTPS. Hosted CI is not device
-  evidence.
+- 2.1.1 physical-device acceptance: physical phone explicit-proxy HTTP/HTTPS is
+  covered by the Mi 10 record (MIUI HTTPS limitation); independent external
+  clean Mac and macOS system-keychain trust are not. Windows x64 (MIN-9) and
+  macOS Intel (MIN-10) physical-device lanes are Canceled due unavailable
+  hardware, not passed.
 - Automatic network reconfiguration on Wi-Fi/IP change; launchd does not repair
   network state. `gateway status` reports stale/unknown and requires explicit
   restart.
-- Windows x64 physical-device acceptance (proxy, CA page/trust, trusted-CA
-  HTTPS, firewall/private-network prompt and uninstall instructions). The
-  published ZIP and hosted CI do not constitute device acceptance.
-- macOS Intel physical-device install, separate external clean Mac and
-  real-phone/remote-LAN/system-keychain acceptance for the published 2.0.0
-  assets. The isolated local arm64 2.0.0 validation in
-  `docs/status/device-validation-2026-12-25.md` is PARTIAL PASS only and does
-  not close these gates.
+- Windows x64 physical-device lane (MIN-9) was Canceled by the user because
+  hardware is unavailable; it was not passed and the published ZIP/hosted CI
+  remain non-device evidence only.
+- macOS Intel physical-device lane (MIN-10) was Canceled by the user because
+  hardware is unavailable; it was not passed. Separate external clean Mac and
+  macOS system-keychain trust acceptance remain unverified; the isolated local
+  arm64 checks and real Mi 10 explicit-proxy evidence do not close those gates.
 - Multiple devices behind one source IP/NAT and exact TUN ingress
   `connection_id` / connection correlation. Adapter deferred in ADR-0013
   (`connection_id` is proxy-side diagnostic only; static source-IP metadata is

@@ -4,10 +4,10 @@
 
 | 平台 | 已发布 | 托管 CI | 实机验收 |
 | --- | --- | --- | --- |
-| macOS arm64/x64 | 2.1.1 归档（`minimal-v2.1.1`） | 通过（`51889312128`；release run `51890630390`） | 2.1.1 尚未重跑实机；2.0.0 历史显式代理/Gateway 记录仅作参考；干净外部 Mac / Intel 安装仍待验证 |
-| Windows x64 | 2.1.1 ZIP（`minimal-v2.1.1`） | 通过（`51889312128`）：测试、打包、Web/CA/HTTP 冒烟 | 待完成：实机代理、CA 页面/信任、HTTPS、防火墙与卸载检查 |
+| macOS arm64/x64 | 2.1.1 归档（`minimal-v2.1.1`） | 通过（`51889312128`；release run `51890630390`） | 隔离本机 0.1.13→2.1.1 升级 100/100 + fresh 32/32（临时 HOME/CA）；真实 Mi 10 显式代理证据（MIUI 限制保留）；外部干净 Mac/系统钥匙串待验证；Intel 实机线 Canceled（MIN-10，未通过） |
+| Windows x64 | 2.1.1 ZIP（`minimal-v2.1.1`） | 通过（`51889312128`）：测试、打包、Web/CA/HTTP 冒烟 | Canceled — 硬件不可用（MIN-9，未通过）；未做实机代理/CA/防火墙检查 |
 
-**2.1.1 已发布**为 `minimal-v2.1.1`（GitHub Release `ProxyBot CLI v2.1.1`，2026-12-26T03:49:54Z 发布），包含 macOS arm64/x64 与 Windows x64 包。托管 CI run `51889312128`、Pages run `51889312113`、tag release run `51890630390` 均成功（arm64 首次因 macOS 容量排队 15 分钟后取消，同一 job 重跑成功）；全部 10 个资产与 `.sha256` 及 GitHub API digest 核对通过。它取代从未发布的 2.0.1 候选及保留但无 GitHub Release 的 `minimal-v2.1.0` tag（run `51887485377` 中 arm64 `macos-14` 两次在分配 runner 前取消，publish 跳过）。2.1.1 的 Windows/Intel/物理手机实机验收和 root 隔离 macOS Gateway 验证仍待完成。详见 `docs/status/2026-12-26-release-2.1.1.md`。
+**2.1.1 已发布**为 `minimal-v2.1.1`（GitHub Release `ProxyBot CLI v2.1.1`，2026-12-26T03:49:54Z 发布），包含 macOS arm64/x64 与 Windows x64 包。托管 CI run `51889312128`、Pages run `51889312113`、tag release run `51890630390` 均成功（arm64 首次因 macOS 容量排队 15 分钟后取消，同一 job 重跑成功）；全部 10 个资产与 `.sha256` 及 GitHub API digest 核对通过。它取代从未发布的 2.0.1 候选及保留但无 GitHub Release 的 `minimal-v2.1.0` tag（run `51887485377` 中 arm64 `macos-14` 两次在分配 runner 前取消，publish 跳过）。2.1.1 证据：隔离本机 0.1.13→2.1.1 升级 PASS=100/100、fresh 2.1.1+purge PASS=32/32（临时 HOME/CA，非 root；不等同外部干净 Mac/系统钥匙串）；真实 Mi 10 同 LAN 显式代理 HTTP/HTTPS，Chrome + Android 用户 CA 成功、MIUI HTTPS 限制保留（不等同 Gateway 手机路径）；GitHub-hosted ephemeral macOS 26.7.3 ARM64 VM root Gateway 子集 PASS=54/0（不是物理 Mac；sleep/wake、Wi-Fi/CIDR、真实手机 Gateway 未覆盖）。Windows 实机（MIN-9）与 Intel 实机（MIN-10）因硬件不可用已取消，未通过且不再列为待做。外部干净 Mac/系统钥匙串、交互式物理 Mac Gateway 仍待验证。详见 `docs/status/2026-12-26-release-2.1.1.md`。
 
 托管 CI 运行在托管 runner 上，不等同于实机验收。
 
@@ -28,9 +28,9 @@ proxybot --version
 
 默认安装到 `~/.local/bin`。
 
-Windows x64：2.0.0 CLI Release 已发布 `proxybot-min-x86_64-pc-windows-msvc.zip`
+Windows x64：2.1.1 CLI Release 已发布 `proxybot-min-x86_64-pc-windows-msvc.zip`
 及对应 `.sha256`；托管 CI 已通过测试、打包、Web/CA 启动与显式 HTTP 代理冒烟，
-但实机验收仍待完成。用 PowerShell `Get-FileHash -Algorithm SHA256` 核对后解压，
+但 Windows x64 实机线（MIN-9）因硬件不可用已取消——未通过且不再列为待做。用 PowerShell `Get-FileHash -Algorithm SHA256` 核对后解压，
 运行 `proxybot.exe start`。完整命令和验收边界见[英文安装指南](../getting-started.md)。
 
 ## HTTP Proxy

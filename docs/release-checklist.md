@@ -20,11 +20,13 @@ sign off hosted CI, root-isolated macOS, or device acceptance.
 supervisor authorized publishing 2.1.1 with the limitations disclosed
 in the release notes and docs, and 2.1.1 is now published. The non-interactive
 root macOS subset is recorded below from hosted run `51898438567`; remaining
-interactive/physical-root checks, Windows/Intel/physical-phone device acceptance,
-and signing/notarization remain **NOT passed and unchecked**. This is a scoped
-release decision for 2.1.1 only; it does not claim every blocking item passed,
-does not sign off those gates, and does not waive the requirements for future
-releases. Gateway remains Beta.
+interactive/physical-root checks, external clean Mac/system-keychain trust,
+Windows/Intel physical lanes (Canceled due unavailable hardware, not passed),
+and signing/notarization remain **NOT passed and unchecked**. Physical phone
+explicit-proxy HTTP/HTTPS evidence is checked below with the MIUI limitation
+recorded. This is a scoped release decision for 2.1.1 only; it does not claim
+every blocking item passed, does not sign off those gates, and does not waive
+the requirements for future releases. Gateway remains Beta.
 
 ## 2.1.1 release — local verification completed before publishing (2026-12-26)
 
@@ -65,6 +67,15 @@ non-root):
   HTTPS/uninstall (18/18). Local archive SHA-256
   `d9836bf7c7f695cdc3dd00cc4cac21de1ce0baafc4164c82355d5d96876bccd8`
   (not a published asset).
+- [x] **Isolated 0.1.13→2.1.1 upgrade (local only):** published 0.1.13 and
+  2.1.1 assets verified; local macOS 27.3.1 arm64 uid 501 non-root with temp
+  HOME/prefix/temp CA/data-dir: upgrade **PASS=100 FAIL=0**, fresh 2.1.1+purge
+  **PASS=32 FAIL=0**. Old history/rule/passthrough/CA PEM+key hash/fingerprint/
+  mode 600 preserved; new HTTP/HTTPS, HAR, SQLite integrity and uninstall data
+  retention passed. Evidence:
+  `docs/status/2026-12-26-upgrade-0.1.13-to-2.1.1.md`. This is not an external
+  clean Mac and does not verify macOS system-keychain/system trust (`curl
+  --cacert`/temp CA only).
 - [x] **Release notes/changelog:** 2.1.1 changelog and
   `docs/status/2026-12-26-release-2.1.1.md` label Gateway Beta and list limits/
   outstanding evidence; the 2.1.0 tag failure is retained as preserved,
@@ -109,16 +120,23 @@ unchecked.
 
 ### Platform and device acceptance (real hardware; CI is not evidence)
 
-- [ ] macOS ARM64 clean-machine install and upgrade from previous user data
-  (history/rules/CA) for 2.1.1.
-- [ ] macOS Intel physical-device install, explicit proxy HTTPS, and uninstall
-  for 2.1.1.
-- [ ] Windows x64 physical device: unzip/start, proxy/CA HTTPS capture, private
-  network Firewall prompt/handling, uninstall and data retention. Historical
-  Windows CI (`41450530110`, 2.0.0) is not physical-device evidence.
-- [ ] Physical phone via explicit proxy records HTTP and HTTPS after trusting
-  the CA for 2.1.1.
-- [ ] Clean external Mac download/GitHub release-candidate acceptance for 2.1.1.
+- [ ] Independent external clean macOS ARM64 machine install and upgrade from
+  previous user data (history/rules/CA) for 2.1.1. Local isolated temp-HOME
+  upgrade PASS=100/100 is recorded above but is not a clean external machine.
+- [ ] **Canceled — hardware unavailable (MIN-10), not passed:** macOS Intel
+  physical-device install, explicit proxy HTTPS, and uninstall for 2.1.1.
+- [ ] **Canceled — hardware unavailable (MIN-9), not passed:** Windows x64
+  physical device (unzip/start, proxy/CA HTTPS capture, firewall prompt,
+  uninstall/data retention). Historical Windows CI (`41450530110`, 2.0.0) is
+  not physical-device evidence.
+- [x] Physical phone via explicit proxy records HTTP and HTTPS after trusting
+  the CA for 2.1.1: real Xiaomi Mi 10 Android 13, same LAN, ProxyBot 2.1.1;
+  Chrome with Android user CA completed HTTPS MITM/decryption and HTTP capture.
+  MIUI built-in browser rejects user CA for HTTPS (documented limitation).
+  Evidence: `docs/status/2026-12-26-physical-android-phone-validation.md`.
+  This is explicit proxy only, not Gateway phone routing or macOS system trust.
+- [ ] Clean external Mac download/GitHub release-candidate acceptance for 2.1.1;
+  macOS system-keychain/system-trust CA install/remove remains unverified.
 
 ### Gateway root-isolated macOS (automated subset passed; interactive/physical pending)
 
@@ -240,7 +258,9 @@ unnotarized workflow:
   0.1.13 → 2.0.0 upgrade 66/66. It used a temporary HOME/data directory and
   loopback ports, made no system trust/proxy changes and did not cover a
   separate external Mac, real phone/remote LAN, system keychain, root/Gateway
-  paths or the 2.1.1 release.
+  paths or the 2.1.1 release. The later isolated 2.1.1 upgrade record above and
+  the Mi 10 explicit-proxy record are separate evidence and do not close the
+  external clean Mac or system-keychain gates.
 - The 2.0.0 lifecycle records include earlier launchd/sleep/Wi-Fi passes; PB-02
   showed the stop/uninstall failure path could still return success, so those
   earlier records are not a 2.1.1 sign-off. The automated noninteractive root

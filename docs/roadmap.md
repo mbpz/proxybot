@@ -5,8 +5,9 @@ Current CLI release: **2.1.1**, published as `minimal-v2.1.1` on 2026-12-26
 checksums. Hosted CI run `51889312128` passed macOS/Windows tests and Pages run
 `51889312113` succeeded; hosted CI is not physical-device acceptance. The
 previous `minimal-v2.0.0` release remains published/unchanged. Explicit HTTP
-proxy is the supported Core mode on macOS; Windows x64 physical-device
-acceptance remains a support gate. Gateway is macOS Beta.
+proxy is the supported Core mode on macOS; Windows x64 physical-device (MIN-9)
+and macOS Intel physical-device (MIN-10) lanes were canceled by the user because
+hardware is unavailable — not passed and not pending. Gateway is macOS Beta.
 
 **2.1.1** combines the 2.1 quality work with the P1 stability/hardening batch
 and fixes the macOS arm64 runner label; the earlier 2.0.1 candidate was never
@@ -36,6 +37,19 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
   Gateway recovery failure/retry fault injection, tag-commit-bound release
   workflow, merged 2.1 code/tests, package smoke. These are local results, not
   hosted CI or physical-device acceptance.
+- 2.1.1 isolated upgrade (local Apple M4, macOS 27.3.1 arm64, uid 501 non-root,
+  temp HOME/CA/prefix/data-dir): 0.1.13→2.1.1 PASS=100/100 and fresh 2.1.1+purge
+  PASS=32/32; old history/rules/passthrough/CA remains usable; new HTTP/HTTPS,
+  HAR, integrity and uninstall retention recorded. Not external clean Mac or
+  macOS system-keychain trust.
+- 2.1.1 real Xiaomi Mi 10 (Android 13, same LAN) explicit proxy evidence: Chrome
+  with Android user CA completed HTTP/HTTPS MITM/decryption; MIUI built-in
+  browser HTTPS rejects user CA (documented limitation). Not Gateway phone path
+  or macOS system trust.
+- 2.1.1 hosted ephemeral macOS 26.7.3 ARM64 VM root Gateway subset (run
+  `51898438567`): capability PASS, launchd PASS=22 FAIL=0, recovery failure/retry
+  and crash-after-uninstall PASS; total PASS=54 FAIL=0. Not physical Mac;
+  interactive sleep/wake, Wi-Fi/CIDR and real-phone Gateway remain uncovered.
 
 ## Gated / not verified
 
@@ -47,22 +61,23 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
 - UDP/QUIC/DNS decryption and full DNS policy.
 - More than two device tests.
 - Certificate-pinned apps.
-- Separate external clean Mac, macOS Intel real-machine install, and
-  real-phone/remote-LAN/system-keychain acceptance for the published 2.0.0
-  assets. Isolated local arm64 validation of the published 2.0.0 assets is
-  PARTIAL PASS in `docs/status/device-validation-2026-12-25.md` (60/60 clean
-  install/proxy/retention checks and 66/66 0.1.13 → 2.0.0 upgrade checks); it
-  does not close the external-hardware gates.
-- 0.1.13 → 2.1.1 and clean macOS ARM64 upgrade acceptance for the 2.1.1
-  release.
+- Independent external clean Mac and macOS system-keychain/system-trust CA
+  installation/removal remain unverified. Isolated local arm64 validation of
+  published 2.0.0 assets is PARTIAL PASS (`docs/status/device-validation-2026-12-25.md`:
+  60/60 clean install/proxy/retention, 66/66 0.1.13→2.0.0); 2.1.1 isolated
+  upgrade is 100/100 plus fresh 32/32 (`docs/status/2026-12-26-upgrade-0.1.13-to-2.1.1.md`);
+  none closes external clean Mac or system-trust gates.
+- Interactive sleep/wake, Wi-Fi/CIDR switching, real-phone Gateway routing and
+  physical-Mac Gateway validation remain unverified; the Mi 10 evidence is
+  explicit proxy only, not Gateway.
 - Signed/notarized macOS distribution and Gatekeeper acceptance on a clean
   external Mac; published 2.0.0 and 2.1.1 macOS assets are checksum-verified but
   unsigned and unnotarized. Commercial/external distribution also requires qualified
   GPL-3.0 review and signing/notarization gates (ADR-0014,
   `docs/legal/sing-box.md`).
-- Windows x64 physical-device acceptance (proxy, CA page/trust, trusted-CA
-  HTTPS, firewall and uninstall checks) before a Windows support claim; the
-  published ZIP and hosted CI are not device acceptance.
+- Windows x64 physical-device lane (MIN-9) and macOS Intel physical-device lane
+  (MIN-10) were canceled by the user due unavailable hardware — not passed and
+  not pending; published ZIP/CI are not device acceptance.
 - Automated non-interactive root macOS Gateway subset for 2.1.1 (launchd/pf/TUN/
   forwarding/recovery/crash-after-uninstall) passed hosted ephemeral run
   `51898438567` (`PASS=54 FAIL=0`); interactive sleep/Wi-Fi/CIDR/phone and
@@ -71,14 +86,15 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
 
 ## Next
 
-1. Complete interactive sleep/wake, Wi-Fi/CIDR and real-phone Gateway checks
-   for 2.1.1 on an isolated interactive root host; complete Windows/Intel/phone
-   physical-device acceptance. The automated non-interactive root subset passed
-   run `51898438567`.
-2. External Mac release-candidate acceptance on the published 2.1.1 GitHub
-   release assets.
-3. Upgrade validation from 0.1.13 and the previous data directory.
-4. Expand lifecycle fault injection and release packaging checks.
+1. Complete interactive sleep/wake, Wi-Fi/CIDR, real-phone Gateway routing and
+   physical-Mac Gateway checks on an isolated interactive root host. The
+   automated non-interactive root subset passed run `51898438567`. MIN-9
+   (Windows physical) and MIN-10 (Intel physical) lanes are canceled due
+   unavailable hardware, not pending.
+2. External clean Mac/system-keychain acceptance on published 2.1.1 assets;
+   local isolated 0.1.13→2.1.1 upgrade (100/100 + fresh 32/32) and real Mi 10
+   explicit-proxy evidence already recorded.
+3. Expand lifecycle fault injection and release packaging checks.
 5. Revisit the ingress adapter only if an ADR-0013 trigger is met (shared-NAT
    attribution, per-connection ingress identity or stable device auth).
 6. Complete macOS signing/notarization and qualified GPL-3.0 review before

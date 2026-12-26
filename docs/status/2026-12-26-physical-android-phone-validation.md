@@ -55,9 +55,14 @@ rejects user-installed CAs while Chrome trusts them.
 
 ## Limits / remaining acceptance
 
-This closes the physical-phone explicit-proxy HTTP/HTTPS and user-CA path on
-the local same-LAN Mac for 2.1.1. It does not complete all of MIN-11: a
-separate external clean Mac, OS keychain/system-CA install/remove, root /
-pf / TUN / forwarding / Gateway validation, real WeChat/banking or pinned
-apps that may ignore user CAs, and the 0.1.13-to-2.1.1 upgrade still need
-separate evidence. It is not Windows physical-device acceptance (MIN-9).
+This closes the physical-phone explicit-proxy HTTP/HTTPS and Android user-CA
+path on the local same-LAN Mac for 2.1.1. It is **explicit LAN proxy only**, not
+the macOS Gateway/TUN/pf/forwarding phone path, not macOS system-keychain trust,
+and not an independent external clean Mac. It also does not cover real
+WeChat/banking or pinned apps that may ignore user CAs, or the OS keychain/
+system-CA install/remove path. The isolated local 0.1.13→2.1.1 upgrade is
+recorded separately in `docs/status/2026-12-26-upgrade-0.1.13-to-2.1.1.md`
+(PASS=100/100; fresh 2.1.1+purge PASS=32/32). Windows x64 physical (MIN-9) and
+macOS Intel physical (MIN-10) lanes were canceled by the user due unavailable
+hardware — not passed; this phone record is not Windows physical-device
+acceptance.

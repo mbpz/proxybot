@@ -13,8 +13,8 @@ and does not change the computer's routing.
 
 | Platform | Published release | Hosted CI | Physical-device acceptance |
 | --- | --- | --- | --- |
-| macOS arm64/x64 | 2.1.1 archives in `minimal-v2.1.1` | Passed (`51889312128`; release run `51890630390`) | 2.1.1 not rerun on a physical device; 2.0.0 historical explicit-proxy/Gateway evidence only; clean external Mac / Intel install pending |
-| Windows x64 | 2.1.1 ZIP in `minimal-v2.1.1` | Passed (`51889312128`): tests, package, web UI/CA/HTTP smoke | Pending: device proxy, CA page/trust, HTTPS, firewall and uninstall checks |
+| macOS arm64/x64 | 2.1.1 archives in `minimal-v2.1.1` | Passed (`51889312128`; release run `51890630390`) | Local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32 (temp HOME/CA); real Mi 10 explicit-proxy evidence with MIUI limitation; external clean Mac/system-keychain pending; Intel physical lane Canceled (MIN-10, not passed) |
+| Windows x64 | 2.1.1 ZIP in `minimal-v2.1.1` | Passed (`51889312128`): tests, package, web UI/CA/HTTP smoke | Canceled — hardware unavailable (MIN-9, not passed); no physical device proxy/CA/firewall checks |
 
 **2.1.1 is published** as `minimal-v2.1.1` (GitHub Release `ProxyBot CLI
 v2.1.1`, published 2026-12-26T03:49:54Z) for macOS arm64/x64 and Windows x64.
@@ -24,9 +24,16 @@ minutes due to macOS capacity; the same job rerun succeeded); all 10 assets
 matched `.sha256` files and GitHub API digests. It supersedes the unpublished
 2.0.1 candidate and the preserved `minimal-v2.1.0` tag, which has no GitHub
 Release (release run `51887485377` was cancelled twice on arm64 `macos-14`
-before runner allocation, publish skipped). Physical Windows/Intel/phone
-acceptance and root-isolated macOS Gateway validation for 2.1.1 are still
-pending. See `docs/status/2026-12-26-release-2.1.1.md`.
+before runner allocation, publish skipped). Evidence for 2.1.1: isolated local
+0.1.13→2.1.1 upgrade PASS=100/100 plus fresh 2.1.1+purge PASS=32/32 (temp
+HOME/CA, non-root; not external clean Mac/system keychain); real Mi 10 same-LAN
+explicit-proxy HTTP/HTTPS with Android user CA/Chrome (MIUI HTTPS limitation;
+not Gateway phone path); GitHub-hosted ephemeral macOS 26.7.3 ARM64 VM root
+Gateway subset PASS=54/0 (not physical Mac; interactive sleep/wake/Wi-Fi/CIDR/
+phone Gateway uncovered). Windows physical (MIN-9) and Intel physical (MIN-10)
+lanes were canceled due unavailable hardware — not passed and not pending.
+External clean Mac/system-keychain and interactive physical-Mac Gateway remain
+open. See `docs/status/2026-12-26-release-2.1.1.md`.
 
 Hosted CI runs on hosted runners; it does not replace physical-device acceptance.
 
@@ -55,10 +62,11 @@ sh minimal/dev-install.sh
 
 ## Install on Windows x64
 
-The published 2.0.0 CLI release includes
+The published 2.1.1 CLI release includes
 `proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file. Hosted CI
 passed tests, archive/checksum checks, web UI/CA startup and explicit HTTP proxy
-capture; physical-device acceptance is still pending. In PowerShell:
+capture; the physical Windows x64 lane (MIN-9) was canceled because hardware is
+unavailable — not passed and not pending. In PowerShell:
 
 ```powershell
 $zip = 'proxybot-min-x86_64-pc-windows-msvc.zip'
@@ -70,9 +78,10 @@ Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs\ProxyBot" -Forc
 
 Allow access on private networks when Windows Firewall asks. The Windows build
 implements the explicit HTTP proxy mode only. Hosted CI is not physical-device
-acceptance: test the device proxy, CA page download/trust, HTTPS capture,
-firewall prompt and uninstall path on a real machine before treating Windows as
-device-accepted. Data is stored in `%LOCALAPPDATA%\ProxyBot`.
+acceptance: the Windows physical lane was canceled due unavailable hardware, not
+passed. Do not treat Windows as device-accepted; the device proxy, CA page
+trust, HTTPS capture, firewall prompt and uninstall path were not verified on a
+real Windows machine. Data is stored in `%LOCALAPPDATA%\ProxyBot`.
 
 ## Start capture
 

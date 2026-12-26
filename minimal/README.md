@@ -12,8 +12,11 @@ allocation, publish skipped); 2.1.1 fixes the runner label and supersedes it.
 See [`docs/status/2026-12-26-release-2.1.1.md`](../docs/status/2026-12-26-release-2.1.1.md).
 
 For published 2.1.1, Windows x64 passed hosted CI tests, packaging, and
-server/CA/HTTP smoke checks; physical-device acceptance is still pending.
-Gateway Beta is macOS only.
+server/CA/HTTP smoke checks, but the physical Windows x64 lane (MIN-9) was
+canceled because hardware is unavailable — not passed and not pending. Real
+Mi 10 explicit-proxy 2.1.1 evidence exists (Chrome HTTPS with Android user CA;
+MIUI limitation), not Gateway phone routing or macOS system trust. Gateway Beta
+is macOS only.
 
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI
@@ -24,7 +27,7 @@ phone --Wi-Fi gateway-----> Mac TUN  --> Gateway Beta (macOS only)
 
 | Mode | Status | Device setting | Admin |
 | --- | --- | --- | --- |
-| Explicit HTTP proxy | **Supported / default on macOS; Windows release published + CI passed, physical-device acceptance pending** | Wi-Fi HTTP proxy `<computer>:8088` | No |
+| Explicit HTTP proxy | **Supported / default on macOS; Windows release + CI passed, physical-device lane Canceled (hardware unavailable; not passed)** | Wi-Fi HTTP proxy `<computer>:8088` | No |
 | Gateway (TUN + sing-box) | **Beta / macOS only** | Wi-Fi gateway `<Mac>`, HTTP proxy off | Yes (TUN/pf) |
 | Passive sniff | Experimental / macOS only | none (same interface) | Yes (BPF) |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | do not use | — |
@@ -125,8 +128,9 @@ The script downloads the matching macOS archive, verifies SHA-256, and installs
 The published 2.1.1 CLI release includes
 `proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file. Hosted CI on
 `windows-latest` passed tests, archive/checksum checks, web UI/CA startup and
-explicit HTTP proxy capture; physical-device acceptance is still pending. In
-PowerShell, verify the archive, extract it, and run the binary:
+explicit HTTP proxy capture; the physical Windows x64 lane (MIN-9) is canceled
+because hardware is unavailable — not passed and not pending. In PowerShell,
+verify the archive, extract it, and run the binary:
 
 ```powershell
 $zip = 'proxybot-min-x86_64-pc-windows-msvc.zip'

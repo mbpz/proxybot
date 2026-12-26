@@ -157,8 +157,12 @@ Acceptance mapping and observed result for run `51898438567`:
 | crash-after-uninstall, retained `recovery_failed`, retry | C: kill -9 supervisor confirmed gone/stale running; injected uninstall non-zero 1, plist/job removed, retained error; retry uninstall=0 and clean network |
 | sleep/wake, Wi-Fi switch/CIDR change, phone browsing | **Not covered by ephemeral workflow** — still requires the manual lifecycle scripts on an isolated interactive root host |
 
-Also required before release: physical-device/phone, Windows, and Intel
-acceptance are separate workstreams and are not claimed by this document.
+Separate workstreams not claimed by this document: real Mi 10 explicit-proxy
+HTTP/HTTPS evidence exists in `docs/status/2026-12-26-physical-android-phone-validation.md`
+(explicit proxy only, not Gateway phone path); Windows x64 physical (MIN-9) and
+macOS Intel physical (MIN-10) lanes were Canceled by the user due unavailable
+hardware — not passed and not pending. External clean Mac, macOS system-keychain
+trust, and interactive sleep/Wi-Fi/CIDR/physical-Mac Gateway checks remain open.
 
 ## Hardening follow-up (2026-12-26)
 
