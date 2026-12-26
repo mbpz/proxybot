@@ -2409,6 +2409,90 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "R10b slow-sink soak: run minimal/r10b-daemon-soak.sh or --ignored r10b_"]
+    fn r10b_slow_sink_rounds_soak() {
+        let _r10b_serial = r10b_serial_guard();
+        let process_pid = std::process::id();
+        let baseline = r10b_sample_process(process_pid);
+        let rounds = std::env::var("R10B_SLOW_SINK_ROUNDS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(3)
+            .max(1);
+        let mut sent_per_round = Vec::new();
+        for round in 0..rounds {
+            let (_dir, path, mut manager) = peer_state();
+            let delivery = manager.add_peer("r10b-slow-sink", Some("127.0.0.1")).unwrap();
+            let runtime = WireGuardRuntime::start(
+                runtime_config(&path, SocketAddr::from(([127, 0, 0, 1], 1)), None),
+                Arc::new(NeverDrainHandoff),
+            )
+            .unwrap();
+            let server_addr = runtime.status().listen_addr.unwrap();
+            let mut client = TestClient::new(&delivery, server_addr, 400 + round as u32);
+            let handle = client.tcp_connect(
+                Ipv4Addr::new(93, 184, 216, 34),
+                80,
+                46_000 + round as u16,
+            );
+            client.pump_until(Duration::from_secs(4), |client| {
+                client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+            });
+            client.pump_until(Duration::from_secs(4), |_| {
+                runtime.status().tcp_accepted == 1
+            });
+            let started = Instant::now();
+            let deadline = started + Duration::from_millis(800);
+            let mut sent = 0usize;
+            let payload = [b'x'; 16 * 1024];
+            while Instant::now() < deadline && sent < 2 * 1024 * 1024 {
+                let write = {
+                    let socket = client.sockets.get_mut::<tcp::Socket>(handle);
+                    if socket.can_send() {
+                        socket.send_slice(&payload).unwrap_or(0)
+                    } else {
+                        0
+                    }
+                };
+                sent += write;
+                client.pump();
+                thread::sleep(Duration::from_millis(1));
+            }
+            assert!(
+                sent < 2 * 1024 * 1024,
+                "slow sink round {round} allowed unbounded send {sent}"
+            );
+            let status = runtime.status();
+            assert_eq!(status.tcp_active, 1);
+            assert_eq!(status.tcp_dropped, 0);
+            sent_per_round.push(sent);
+            drop(runtime);
+        }
+        let final_sample = r10b_sample_process(process_pid);
+        eprintln!(
+            "R10B-SLOW-SOAK rounds={rounds} sent_bytes={sent_per_round:?} baseline={baseline:?} final={final_sample:?}"
+        );
+        assert!(
+            final_sample.rss_kb <= baseline.rss_kb + 64 * 1024,
+            "slow sink soak RSS growth: baseline={} final={}",
+            baseline.rss_kb,
+            final_sample.rss_kb
+        );
+        assert!(
+            final_sample.fds <= baseline.fds + 24,
+            "slow sink soak fd growth: baseline={} final={}",
+            baseline.fds,
+            final_sample.fds
+        );
+        assert!(
+            final_sample.threads <= baseline.threads + 16,
+            "slow sink soak thread growth: baseline={} final={}",
+            baseline.threads,
+            final_sample.threads
+        );
+    }
+
+    #[test]
     fn minimal_dns_udp53_relay_works_through_tunnel() {
         let (dir, path, mut manager) = peer_state();
         let delivery = manager.add_peer("dns-client", Some("127.0.0.1")).unwrap();
@@ -2804,6 +2888,1069 @@ mod tests {
         drop(runtime);
         server_task.abort();
         tokio_runtime.shutdown_background();
+        drop(dir);
+    }
+
+    static R10B_SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn r10b_serial_guard() -> std::sync::MutexGuard<'static, ()> {
+        R10B_SERIAL
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn r10b_binary() -> PathBuf {
+        if let Some(path) = std::env::var_os("PROXYBOT_BIN") {
+            return PathBuf::from(path);
+        }
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        for profile in ["release", "debug"] {
+            let candidate = manifest.join("target").join(profile).join("proxybot");
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+        panic!("build `cargo build --release --manifest-path minimal/Cargo.toml` or set PROXYBOT_BIN");
+    }
+
+    fn r10b_free_tcp_port() -> u16 {
+        std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port()
+    }
+
+    fn r10b_free_udp_port() -> u16 {
+        std::net::UdpSocket::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port()
+    }
+
+    fn r10b_http_ready(port: u16, path: &str) -> bool {
+        let mut stream = match TcpStream::connect_timeout(
+            &SocketAddr::from(([127, 0, 0, 1], port)),
+            Duration::from_millis(150),
+        ) {
+            Ok(stream) => stream,
+            Err(_) => return false,
+        };
+        if stream
+            .write_all(format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").as_bytes())
+            .is_err()
+        {
+            return false;
+        }
+        let mut response = [0u8; 256];
+        matches!(stream.read(&mut response), Ok(length) if length > 0 && response[..length].starts_with(b"HTTP/1.1 200"))
+    }
+
+    fn r10b_start_http_upstream() -> (SocketAddr, Arc<AtomicBool>, thread::JoinHandle<()>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        let join = thread::spawn(move || {
+            while !stop_thread.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        thread::spawn(move || {
+                            let _ = stream.set_nonblocking(false);
+                            let mut request = Vec::new();
+                            let mut chunk = [0u8; 1024];
+                            while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                                match stream.read(&mut chunk) {
+                                    Ok(0) | Err(_) => break,
+                                    Ok(length) => request.extend_from_slice(&chunk[..length]),
+                                }
+                            }
+                            let _ = stream.write_all(
+                                b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\nr10b-ok",
+                            );
+                        });
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(1));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+        (addr, stop, join)
+    }
+
+    fn r10b_http_through_daemon(
+        delivery: &PeerDelivery,
+        server_addr: SocketAddr,
+        upstream_addr: SocketAddr,
+        path: &str,
+        local_port: u16,
+        index: u32,
+    ) -> String {
+        let mut client = TestClient::new(delivery, server_addr, index);
+        let handle = client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, local_port);
+        client.pump_until(Duration::from_secs(6), |client| {
+            client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+        });
+        client
+            .sockets
+            .get_mut::<tcp::Socket>(handle)
+            .send_slice(
+                format!("GET {path} HTTP/1.1\r\nHost: {upstream_addr}\r\nConnection: close\r\n\r\n")
+                    .as_bytes(),
+            )
+            .unwrap();
+        let mut response = Vec::new();
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            client.pump();
+            let socket = client.sockets.get_mut::<tcp::Socket>(handle);
+            let mut buffer = [0u8; 2048];
+            while socket.can_recv() {
+                match socket.recv_slice(&mut buffer) {
+                    Ok(length) if length > 0 => response.extend_from_slice(&buffer[..length]),
+                    _ => break,
+                }
+            }
+            if response.windows(7).any(|window| window == b"r10b-ok") {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "daemon HTTP capture timed out for {path}: {}",
+                String::from_utf8_lossy(&response)
+            );
+            thread::sleep(Duration::from_millis(2));
+        }
+        let response = String::from_utf8_lossy(&response).into_owned();
+        assert!(response.contains("200 OK"), "response: {response}");
+        client.sockets.get_mut::<tcp::Socket>(handle).close();
+        let close_deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < close_deadline {
+            client.pump();
+            if matches!(
+                client.sockets.get_mut::<tcp::Socket>(handle).state(),
+                tcp::State::Closed | tcp::State::TimeWait
+            ) {
+                break;
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+        response
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    struct R10bSample {
+        rss_kb: u64,
+        cpu_percent: f64,
+        fds: usize,
+        threads: usize,
+    }
+
+    fn r10b_sample_process(pid: u32) -> R10bSample {
+        let ps = std::process::Command::new("ps")
+            .args(["-o", "rss=,%cpu=", "-p", &pid.to_string()])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&ps.stdout);
+        let mut fields = text.split_whitespace();
+        let rss_kb = fields.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let cpu_percent = fields.next().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+        let lsof = std::process::Command::new("lsof")
+            .args(["-p", &pid.to_string(), "-Fn"])
+            .output()
+            .unwrap();
+        let fds = String::from_utf8_lossy(&lsof.stdout)
+            .lines()
+            .filter(|line| line.starts_with('f'))
+            .count();
+        let threads_ps = std::process::Command::new("ps")
+            .args(["-M", "-p", &pid.to_string()])
+            .output()
+            .unwrap();
+        let threads = String::from_utf8_lossy(&threads_ps.stdout)
+            .lines()
+            .count()
+            .saturating_sub(1);
+        R10bSample {
+            rss_kb,
+            cpu_percent,
+            fds,
+            threads,
+        }
+    }
+
+    fn r10b_dns_upstream() -> (SocketAddr, Arc<AtomicBool>, thread::JoinHandle<()>) {
+        let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let addr = socket.local_addr().unwrap();
+        socket.set_nonblocking(true).unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_thread = stop.clone();
+        let join = thread::spawn(move || {
+            let mut query = [0u8; 512];
+            while !stop_thread.load(Ordering::Relaxed) {
+                match socket.recv_from(&mut query) {
+                    Ok((length, client)) => {
+                        let mut response = query[..length].to_vec();
+                        if response.len() >= 4 {
+                            response[2] = 0x81;
+                            response[3] = 0x80;
+                        }
+                        let _ = socket.send_to(&response, client);
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(1));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+        (addr, stop, join)
+    }
+
+    struct R10bCleanup {
+        binary: PathBuf,
+        data_dir: PathBuf,
+        key_path: PathBuf,
+        proxy: Option<std::process::Child>,
+        daemon_pid: Option<u32>,
+    }
+
+    impl Drop for R10bCleanup {
+        fn drop(&mut self) {
+            if self.daemon_pid.is_some() {
+                let _ = std::process::Command::new(&self.binary)
+                    .args(["gateway", "stop"])
+                    .env("PROXYBOT_DATA_DIR", &self.data_dir)
+                    .env("PROXYBOT_HANDOFF_KEY_FILE", &self.key_path)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+            }
+            if let Some(proxy) = self.proxy.as_mut() {
+                let _ = proxy.kill();
+                let _ = proxy.wait();
+            }
+        }
+    }
+
+    fn r10b_pid_alive(pid: u32) -> bool {
+        unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
+    }
+
+    #[test]
+    #[ignore = "R10b real detached daemon process E2E: run minimal/r10b-daemon-soak.sh or build release binary and run with --ignored"]
+    fn r10b_detached_daemon_key_lifecycle_process_e2e() {
+        let _r10b_serial = r10b_serial_guard();
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let binary = r10b_binary();
+        let dir = TestDir::new();
+        let data_dir = dir.path.join("data");
+        fs::create_dir_all(&data_dir).unwrap();
+        let key_path = data_dir.join("gateway-handoff.json");
+        let peers_dir = data_dir.join("wireguard");
+        fs::create_dir_all(&peers_dir).unwrap();
+        let peers_path = peers_dir.join("peers.json");
+        let server_config = WireGuardServerConfig {
+            listen_port: r10b_free_udp_port(),
+            ..WireGuardServerConfig::default()
+        };
+        let mut manager = WireGuardPeerManager::open_or_init(&peers_path, server_config).unwrap();
+        let delivery = manager.add_peer("r10b-peer", Some("127.0.0.1")).unwrap();
+        let peer_id = delivery.peer().id.clone();
+        let peer_public_key = delivery.peer().public_key.clone().unwrap();
+        let tunnel_ip = delivery.peer().tunnel_ip;
+        let (upstream_addr, upstream_stop, upstream_thread) = r10b_start_http_upstream();
+
+        let proxy_port = r10b_free_tcp_port();
+        let transparent_port = r10b_free_tcp_port();
+        let web_port = r10b_free_tcp_port();
+        let ca_port = r10b_free_tcp_port();
+        let proxy_log_path = dir.path.join("proxy.log");
+        let proxy_log = std::fs::File::create(&proxy_log_path).unwrap();
+        let proxy_log_err = proxy_log.try_clone().unwrap();
+        let proxy = std::process::Command::new(&binary)
+            .args(["start", "--data-dir"])
+            .arg(&data_dir)
+            .args([
+                "--proxy-port",
+                &proxy_port.to_string(),
+                "--transparent-port",
+                &transparent_port.to_string(),
+                "--web-port",
+                &web_port.to_string(),
+                "--ca-port",
+                &ca_port.to_string(),
+                "--lan-ip",
+                "127.0.0.1",
+                "--no-open",
+            ])
+            .env("PROXYBOT_DATA_DIR", &data_dir)
+            .env("PROXYBOT_HANDOFF_KEY_FILE", &key_path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::from(proxy_log))
+            .stderr(std::process::Stdio::from(proxy_log_err))
+            .spawn()
+            .unwrap();
+        let mut cleanup = R10bCleanup {
+            binary: binary.clone(),
+            data_dir: data_dir.clone(),
+            key_path: key_path.clone(),
+            proxy: Some(proxy),
+            daemon_pid: None,
+        };
+
+        let wait_deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            if r10b_http_ready(web_port, "/api/setup")
+                && TcpStream::connect_timeout(
+                    &SocketAddr::from(([127, 0, 0, 1], transparent_port)),
+                    Duration::from_millis(100),
+                )
+                .is_ok()
+            {
+                break;
+            }
+            if Instant::now() >= wait_deadline {
+                let log = fs::read_to_string(&proxy_log_path).unwrap_or_default();
+                panic!("proxy process did not become ready:\n{log}");
+            }
+            if let Ok(Some(status)) = cleanup.proxy.as_mut().unwrap().try_wait() {
+                let log = fs::read_to_string(&proxy_log_path).unwrap_or_default();
+                panic!("proxy exited before ready ({status}):\n{log}");
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+
+        let start_daemon = |expected_new: bool| -> (u32, String, SocketAddr, String) {
+            let output = std::process::Command::new(&binary)
+                .args([
+                    "gateway",
+                    "start",
+                    "--transport",
+                    "wireguard",
+                    "--wg-state",
+                    &peers_path.display().to_string(),
+                    "--wg-handoff",
+                    &format!("127.0.0.1:{transparent_port}"),
+                    "--wg-bind",
+                    "127.0.0.1",
+                    "--wg-dns-upstream",
+                    "127.0.0.1:9",
+                ])
+                .env("PROXYBOT_DATA_DIR", &data_dir)
+                .env("PROXYBOT_HANDOFF_KEY_FILE", &key_path)
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "gateway start failed (new={expected_new}): stdout={} stderr={}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let state_path = data_dir.join("wireguard-daemon").join("state.json");
+            let state_text = fs::read_to_string(&state_path).unwrap();
+            let state: serde_json::Value = serde_json::from_str(&state_text).unwrap();
+            let pid = state["pid"].as_u64().unwrap() as u32;
+            let instance = state["instance_id"].as_str().unwrap().to_string();
+            let addr: SocketAddr = state["listen_addr"].as_str().unwrap().parse().unwrap();
+            (pid, instance, addr, state_text)
+        };
+
+        // ---- first daemon instance: 0600/0700 permissions + capture ----
+        let (pid1, instance1, udp1, state_text1) = start_daemon(true);
+        let cleanup_state_path = data_dir.join("wireguard-daemon").join("state.json");
+        cleanup.daemon_pid = Some(pid1);
+        assert!(r10b_pid_alive(pid1));
+        let state1: serde_json::Value = serde_json::from_str(&state_text1).unwrap();
+        assert_eq!(state1["health"], "running");
+        assert!(state1["peers"].as_array().unwrap().iter().any(|peer| {
+            peer["transport_peer_id"].as_str() == Some(peer_public_key.as_str())
+                && peer["identity"] == "transport_confirmed"
+        }));
+        assert_eq!(
+            fs::metadata(&key_path).unwrap().permissions().mode() & 0o777,
+            0o600,
+            "handoff key file must be 0600"
+        );
+        assert_eq!(
+            fs::metadata(&data_dir).unwrap().permissions().mode() & 0o777,
+            0o700,
+            "handoff key parent directory must be 0700"
+        );
+        let daemon_dir = data_dir.join("wireguard-daemon");
+        assert_eq!(
+            fs::metadata(&daemon_dir).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::metadata(&cleanup_state_path)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+        let old_key_bytes = fs::read(&key_path).unwrap();
+        let old_key_text = String::from_utf8(old_key_bytes.clone()).unwrap();
+        let old_key_json: serde_json::Value = serde_json::from_str(&old_key_text).unwrap();
+        let old_instance = old_key_json["instance_id"].as_str().unwrap().to_string();
+        let old_secret = old_key_json["key"].as_str().unwrap().to_string();
+        assert!(!old_secret.is_empty());
+        let daemon_log_path = daemon_dir.join("daemon.log");
+        let daemon_log_text = fs::read_to_string(&daemon_log_path).unwrap_or_default();
+        assert!(!state_text1.contains(&old_secret), "state must not leak handoff key");
+        assert!(!daemon_log_text.contains(&old_secret), "log must not leak handoff key");
+        assert!(!state_text1.contains("PBWG1"), "state must not contain handoff token");
+        assert!(!daemon_log_text.contains("PBWG1"), "log must not contain handoff token");
+        let old_signer = crate::gateway_handoff::HandoffSigner::from_file(&key_path).unwrap();
+        let old_token = old_signer
+            .sign(crate::gateway_handoff::HandoffPeer::wireguard_peer(
+                peer_public_key.clone(),
+                IpAddr::V4(tunnel_ip),
+                Some("r10b-peer".into()),
+            ))
+            .unwrap();
+        let old_verifier =
+            crate::gateway_handoff::HandoffRuntime::with_key_file(&key_path);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        assert!(old_verifier.verify_token(&old_token, now).is_ok());
+
+        r10b_http_through_daemon(
+            &delivery,
+            udp1,
+            upstream_addr,
+            "/r10b-process-first",
+            43_001,
+            81,
+        );
+        let history_path = data_dir.join("history.sqlite");
+        let wait_deadline = Instant::now() + Duration::from_secs(10);
+        let (store1, first_row) = loop {
+            if let Ok(store) = crate::store::Store::open(&history_path) {
+                if let Ok(rows) = store.list(&crate::store::ListFilter::default()) {
+                    if let Some(row) = rows
+                        .iter()
+                        .find(|row| row.path == "/r10b-process-first")
+                        .cloned()
+                    {
+                        break (store, row);
+                    }
+                }
+            }
+            assert!(Instant::now() < wait_deadline, "first capture row missing");
+            thread::sleep(Duration::from_millis(50));
+        };
+        assert_eq!(first_row.source_type, "gateway");
+        assert_eq!(first_row.identity_source, "wireguard_peer");
+        assert_eq!(first_row.confidence, "confirmed");
+        let first_device_id = first_row.device_id.clone().expect("confirmed device id");
+        let first_device = store1
+            .device_registry()
+            .get_device(&first_device_id)
+            .unwrap()
+            .expect("confirmed device row");
+        assert_eq!(first_device.confidence, "confirmed");
+        assert_eq!(first_device.identity_source, "wireguard_peer");
+        assert_eq!(first_device.public_key.as_deref(), Some(peer_public_key.as_str()));
+        assert_eq!(first_device.tunnel_addr, Some(IpAddr::V4(tunnel_ip)));
+        let first_session_count = first_device.session_count;
+
+        // ---- stop: key removed, pid gone, state gone, UDP port released ----
+        let stop_output = std::process::Command::new(&binary)
+            .args(["gateway", "stop"])
+            .env("PROXYBOT_DATA_DIR", &data_dir)
+            .env("PROXYBOT_HANDOFF_KEY_FILE", &key_path)
+            .output()
+            .unwrap();
+        assert!(
+            stop_output.status.success(),
+            "gateway stop failed: {}",
+            String::from_utf8_lossy(&stop_output.stderr)
+        );
+        cleanup.daemon_pid = None;
+        let stop_deadline = Instant::now() + Duration::from_secs(10);
+        while r10b_pid_alive(pid1) && Instant::now() < stop_deadline {
+            thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!r10b_pid_alive(pid1), "daemon pid {pid1} still alive/orphaned");
+        assert!(!key_path.exists(), "handoff key file must be removed on stop");
+        assert!(!cleanup_state_path.exists(), "daemon state must be removed");
+        let udp_probe = std::net::UdpSocket::bind(udp1);
+        assert!(udp_probe.is_ok(), "UDP port {udp1} not released: {udp_probe:?}");
+        drop(udp_probe);
+        let after_stop_now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        assert!(crate::gateway_handoff::HandoffRuntime::with_key_file(&key_path)
+            .verify_token(&old_token, after_stop_now)
+            .is_err());
+        let _ = fs::remove_file(&key_path); // already gone; defensive
+
+        // ---- restart: new key/instance, old token rejected, same confirmed device ----
+        let (pid2, instance2, udp2, state_text2) = start_daemon(false);
+        cleanup.daemon_pid = Some(pid2);
+        assert_ne!(pid2, pid1);
+        assert_ne!(instance2, instance1);
+        assert_ne!(instance2, old_instance);
+        assert!(key_path.exists());
+        assert_eq!(
+            fs::metadata(&key_path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        let new_key_bytes = fs::read(&key_path).unwrap();
+        assert_ne!(new_key_bytes, old_key_bytes);
+        let new_verifier = crate::gateway_handoff::HandoffRuntime::with_key_file(&key_path);
+        let restart_now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        assert!(
+            new_verifier.verify_token(&old_token, restart_now).is_err(),
+            "old handoff token must be rejected after daemon restart/key rotation"
+        );
+        assert!(!state_text2.contains(&old_secret));
+
+        r10b_http_through_daemon(
+            &delivery,
+            udp2,
+            upstream_addr,
+            "/r10b-process-second",
+            43_002,
+            82,
+        );
+        let wait_deadline = Instant::now() + Duration::from_secs(10);
+        let second_row = loop {
+            if let Ok(store) = crate::store::Store::open(&history_path) {
+                if let Ok(rows) = store.list(&crate::store::ListFilter::default()) {
+                    if let Some(row) = rows
+                        .iter()
+                        .find(|row| row.path == "/r10b-process-second")
+                        .cloned()
+                    {
+                        break (store, row);
+                    }
+                }
+            }
+            assert!(Instant::now() < wait_deadline, "restart capture row missing");
+            thread::sleep(Duration::from_millis(50));
+        };
+        let (store2, second_row) = second_row;
+        assert_eq!(second_row.identity_source, "wireguard_peer");
+        assert_eq!(second_row.confidence, "confirmed");
+        assert_eq!(
+            second_row.device_id.as_deref(),
+            Some(first_device_id.as_str()),
+            "WireGuard public key identity must be stable across daemon restart"
+        );
+        let second_device = store2
+            .device_registry()
+            .get_device(&first_device_id)
+            .unwrap()
+            .unwrap();
+        assert!(
+            second_device.session_count > first_session_count,
+            "restart observation must update the same registry device session count"
+        );
+
+        // ---- live peer key rotation: old peer key rejected, new delivery captures ----
+        let rotated = manager
+            .rotate_peer_key(&peer_id, Some("127.0.0.1"))
+            .unwrap();
+        let rotated_public = rotated.peer().public_key.clone().unwrap();
+        assert_ne!(rotated_public, peer_public_key);
+        thread::sleep(Duration::from_millis(700));
+        let state2_text = fs::read_to_string(&cleanup_state_path).unwrap();
+        let state2: serde_json::Value = serde_json::from_str(&state2_text).unwrap();
+        let server_public = state2["server_public_key"].as_str().unwrap().to_string();
+        let old_private = decode_key_base64(delivery.device_private_key_base64()).unwrap();
+        send_handshake_init_expect_no_reply(old_private, &server_public, udp2);
+        thread::sleep(Duration::from_millis(80));
+        r10b_http_through_daemon(
+            &rotated,
+            udp2,
+            upstream_addr,
+            "/r10b-process-rotated",
+            43_003,
+            83,
+        );
+        let wait_deadline = Instant::now() + Duration::from_secs(10);
+        let rotated_row = loop {
+            if let Ok(store) = crate::store::Store::open(&history_path) {
+                if let Ok(rows) = store.list(&crate::store::ListFilter::default()) {
+                    if let Some(row) = rows
+                        .iter()
+                        .find(|row| row.path == "/r10b-process-rotated")
+                        .cloned()
+                    {
+                        break row;
+                    }
+                }
+            }
+            assert!(Instant::now() < wait_deadline, "rotated peer capture missing");
+            thread::sleep(Duration::from_millis(50));
+        };
+        assert_eq!(rotated_row.confidence, "confirmed");
+        assert_ne!(
+            rotated_row.device_id.as_deref(),
+            Some(first_device_id.as_str()),
+            "rotated peer public key must be a new confirmed device, even if tunnel IP is reused"
+        );
+
+        // ---- server key rotation requires restart; old device config rejected ----
+        let rotation = manager.rotate_server_key().unwrap();
+        thread::sleep(Duration::from_millis(700));
+        let state3_text = fs::read_to_string(&cleanup_state_path).unwrap();
+        let state3: serde_json::Value = serde_json::from_str(&state3_text).unwrap();
+        assert!(
+            state3["last_error"]
+                .as_str()
+                .unwrap_or("")
+                .contains("server key rotated"),
+            "running daemon must report server key rotation until restart: {state3_text}"
+        );
+        let stop_output = std::process::Command::new(&binary)
+            .args(["gateway", "stop"])
+            .env("PROXYBOT_DATA_DIR", &data_dir)
+            .env("PROXYBOT_HANDOFF_KEY_FILE", &key_path)
+            .output()
+            .unwrap();
+        assert!(stop_output.status.success());
+        cleanup.daemon_pid = None;
+        let stop_deadline = Instant::now() + Duration::from_secs(10);
+        while r10b_pid_alive(pid2) && Instant::now() < stop_deadline {
+            thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!r10b_pid_alive(pid2), "daemon pid {pid2} still alive/orphaned");
+        assert!(!key_path.exists());
+        assert!(!cleanup_state_path.exists());
+        let udp_probe = std::net::UdpSocket::bind(udp2);
+        assert!(udp_probe.is_ok(), "UDP port {udp2} not released after second stop");
+        drop(udp_probe);
+
+        let (pid3, instance3, udp3, state_text3) = start_daemon(false);
+        cleanup.daemon_pid = Some(pid3);
+        assert_ne!(pid3, pid2);
+        assert_ne!(instance3, instance2);
+        let state4: serde_json::Value = serde_json::from_str(&state_text3).unwrap();
+        assert_eq!(
+            state4["server_public_key"].as_str(),
+            Some(rotation.server_public_key.as_str())
+        );
+        let rotated_private = decode_key_base64(rotated.device_private_key_base64()).unwrap();
+        // The old device config embeds the previous server public key; the
+        // restarted daemon with its rotated server key cannot decrypt or answer.
+        send_handshake_init_expect_no_reply(rotated_private, &server_public, udp3);
+        thread::sleep(Duration::from_millis(80));
+        let reissued = manager
+            .reissue_peer(&peer_id, Some("127.0.0.1"))
+            .unwrap();
+        thread::sleep(Duration::from_millis(700));
+        r10b_http_through_daemon(
+            &reissued,
+            udp3,
+            upstream_addr,
+            "/r10b-process-server-rotated",
+            43_004,
+            84,
+        );
+        let wait_deadline = Instant::now() + Duration::from_secs(10);
+        let final_row = loop {
+            if let Ok(store) = crate::store::Store::open(&history_path) {
+                if let Ok(rows) = store.list(&crate::store::ListFilter::default()) {
+                    if let Some(row) = rows
+                        .iter()
+                        .find(|row| row.path == "/r10b-process-server-rotated")
+                        .cloned()
+                    {
+                        break row;
+                    }
+                }
+            }
+            assert!(Instant::now() < wait_deadline, "reissued peer capture missing");
+            thread::sleep(Duration::from_millis(50));
+        };
+        assert_eq!(final_row.identity_source, "wireguard_peer");
+        assert_eq!(final_row.confidence, "confirmed");
+        assert!(final_row.device_id.is_some());
+
+        // ---- final stop cleanup ----
+        let stop_output = std::process::Command::new(&binary)
+            .args(["gateway", "stop"])
+            .env("PROXYBOT_DATA_DIR", &data_dir)
+            .env("PROXYBOT_HANDOFF_KEY_FILE", &key_path)
+            .output()
+            .unwrap();
+        assert!(stop_output.status.success());
+        cleanup.daemon_pid = None;
+        let stop_deadline = Instant::now() + Duration::from_secs(10);
+        while r10b_pid_alive(pid3) && Instant::now() < stop_deadline {
+            thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!r10b_pid_alive(pid3), "daemon pid {pid3} still alive/orphaned");
+        assert!(!key_path.exists());
+        assert!(!cleanup_state_path.exists());
+        let udp_probe = std::net::UdpSocket::bind(udp3);
+        assert!(udp_probe.is_ok(), "UDP port {udp3} not released after final stop");
+        drop(udp_probe);
+
+        if let Some(mut proxy) = cleanup.proxy.take() {
+            let _ = proxy.kill();
+            let _ = proxy.wait();
+        }
+        upstream_stop.store(true, Ordering::Relaxed);
+        let _ = upstream_thread.join();
+        drop(dir);
+    }
+
+    #[test]
+    #[ignore = "R10b moderate soak with live detached daemon: run minimal/r10b-daemon-soak.sh or --ignored r10b_"]
+    fn r10b_detached_daemon_soak_with_resource_sampling() {
+        let _r10b_serial = r10b_serial_guard();
+        let rounds: usize = std::env::var("R10B_SOAK_ROUNDS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(16)
+            .max(2);
+        let pause_ms: u64 = std::env::var("R10B_SOAK_SLEEP_MS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(60);
+        let binary = r10b_binary();
+        let dir = TestDir::new();
+        let data_dir = dir.path.join("data");
+        fs::create_dir_all(&data_dir).unwrap();
+        let key_path = data_dir.join("gateway-handoff.json");
+        let peers_dir = data_dir.join("wireguard");
+        fs::create_dir_all(&peers_dir).unwrap();
+        let peers_path = peers_dir.join("peers.json");
+        let server_config = WireGuardServerConfig {
+            listen_port: r10b_free_udp_port(),
+            ..WireGuardServerConfig::default()
+        };
+        let mut manager = WireGuardPeerManager::open_or_init(&peers_path, server_config).unwrap();
+        let delivery = manager.add_peer("r10b-soak-peer", Some("127.0.0.1")).unwrap();
+        let peer_id = delivery.peer().id.clone();
+        let (upstream_addr, upstream_stop, upstream_thread) = r10b_start_http_upstream();
+        let (dns_addr, dns_stop, dns_thread) = r10b_dns_upstream();
+        let proxy_port = r10b_free_tcp_port();
+        let transparent_port = r10b_free_tcp_port();
+        let web_port = r10b_free_tcp_port();
+        let ca_port = r10b_free_tcp_port();
+        let proxy_log_path = dir.path.join("proxy.log");
+        let proxy_log = std::fs::File::create(&proxy_log_path).unwrap();
+        let proxy_log_err = proxy_log.try_clone().unwrap();
+        let proxy = std::process::Command::new(&binary)
+            .args(["start", "--data-dir"])
+            .arg(&data_dir)
+            .args([
+                "--proxy-port",
+                &proxy_port.to_string(),
+                "--transparent-port",
+                &transparent_port.to_string(),
+                "--web-port",
+                &web_port.to_string(),
+                "--ca-port",
+                &ca_port.to_string(),
+                "--lan-ip",
+                "127.0.0.1",
+                "--no-open",
+            ])
+            .env("PROXYBOT_DATA_DIR", &data_dir)
+            .env("PROXYBOT_HANDOFF_KEY_FILE", &key_path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::from(proxy_log))
+            .stderr(std::process::Stdio::from(proxy_log_err))
+            .spawn()
+            .unwrap();
+        let mut cleanup = R10bCleanup {
+            binary: binary.clone(),
+            data_dir: data_dir.clone(),
+            key_path: key_path.clone(),
+            proxy: Some(proxy),
+            daemon_pid: None,
+        };
+        let wait_deadline = Instant::now() + Duration::from_secs(20);
+        while !(r10b_http_ready(web_port, "/api/setup")
+            && TcpStream::connect_timeout(
+                &SocketAddr::from(([127, 0, 0, 1], transparent_port)),
+                Duration::from_millis(100),
+            )
+            .is_ok())
+        {
+            if Instant::now() >= wait_deadline {
+                let log = fs::read_to_string(&proxy_log_path).unwrap_or_default();
+                panic!("soak proxy did not become ready:\n{log}");
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        let start = std::process::Command::new(&binary)
+            .args([
+                "gateway",
+                "start",
+                "--transport",
+                "wireguard",
+                "--wg-state",
+                &peers_path.display().to_string(),
+                "--wg-handoff",
+                &format!("127.0.0.1:{transparent_port}"),
+                "--wg-bind",
+                "127.0.0.1",
+                "--wg-dns-upstream",
+                &dns_addr.to_string(),
+            ])
+            .env("PROXYBOT_DATA_DIR", &data_dir)
+            .env("PROXYBOT_HANDOFF_KEY_FILE", &key_path)
+            .output()
+            .unwrap();
+        assert!(
+            start.status.success(),
+            "soak daemon start failed: {}",
+            String::from_utf8_lossy(&start.stderr)
+        );
+        let state_path = data_dir.join("wireguard-daemon").join("state.json");
+        let initial_state: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&state_path).unwrap()).unwrap();
+        let daemon_pid = initial_state["pid"].as_u64().unwrap() as u32;
+        cleanup.daemon_pid = Some(daemon_pid);
+        let udp_addr: SocketAddr = initial_state["listen_addr"].as_str().unwrap().parse().unwrap();
+        let server_public = initial_state["server_public_key"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let proxy_pid = cleanup.proxy.as_ref().unwrap().id();
+        let baseline_daemon = r10b_sample_process(daemon_pid);
+        let baseline_proxy = r10b_sample_process(proxy_pid);
+        eprintln!(
+            "R10B-SOAK baseline daemon={baseline_daemon:?} proxy={baseline_proxy:?}"
+        );
+
+        let history_path = data_dir.join("history.sqlite");
+        let soak_started = Instant::now();
+        for round in 0..rounds {
+            let mut client = TestClient::new(&delivery, udp_addr, 200 + round as u32);
+            let tcp_handle = client.tcp_connect(
+                Ipv4Addr::new(93, 184, 216, 34),
+                80,
+                44_000 + round as u16,
+            );
+            client.pump_until(Duration::from_secs(6), |client| {
+                client
+                    .sockets
+                    .get_mut::<tcp::Socket>(tcp_handle)
+                    .state()
+                    == tcp::State::Established
+            });
+            let path = format!("/r10b-soak-{round}");
+            client
+                .sockets
+                .get_mut::<tcp::Socket>(tcp_handle)
+                .send_slice(
+                    format!(
+                        "GET {path} HTTP/1.1\r\nHost: {upstream_addr}\r\nConnection: close\r\n\r\n"
+                    )
+                    .as_bytes(),
+                )
+                .unwrap();
+            let mut response = Vec::new();
+            let response_deadline = Instant::now() + Duration::from_secs(8);
+            loop {
+                client.pump();
+                let socket = client.sockets.get_mut::<tcp::Socket>(tcp_handle);
+                let mut buffer = [0u8; 2048];
+                while socket.can_recv() {
+                    match socket.recv_slice(&mut buffer) {
+                        Ok(length) if length > 0 => {
+                            response.extend_from_slice(&buffer[..length])
+                        }
+                        _ => break,
+                    }
+                }
+                if response.windows(7).any(|window| window == b"r10b-ok") {
+                    break;
+                }
+                assert!(
+                    Instant::now() < response_deadline,
+                    "soak HTTP response timeout round {round}"
+                );
+                thread::sleep(Duration::from_millis(2));
+            }
+
+            let mut dns_socket = udp::Socket::new(
+                udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
+                udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
+            );
+            dns_socket.bind(53_000 + round as u16).unwrap();
+            let dns_handle = client.sockets.add(dns_socket);
+            send_client_dns_query(&mut client, dns_handle);
+            let mut dns_response = Vec::new();
+            let dns_deadline = Instant::now() + Duration::from_secs(4);
+            loop {
+                client.pump();
+                let socket = client.sockets.get_mut::<udp::Socket>(dns_handle);
+                if let Ok((data, _)) = socket.recv() {
+                    dns_response = data.to_vec();
+                }
+                if !dns_response.is_empty() {
+                    break;
+                }
+                assert!(
+                    Instant::now() < dns_deadline,
+                    "soak DNS timeout round {round}"
+                );
+                thread::sleep(Duration::from_millis(2));
+            }
+            assert_eq!(&dns_response[..4], &[0x12, 0x34, 0x81, 0x80]);
+            client.sockets.get_mut::<tcp::Socket>(tcp_handle).close();
+            let close_deadline = Instant::now() + Duration::from_secs(2);
+            while Instant::now() < close_deadline {
+                client.pump();
+                if matches!(
+                    client.sockets.get_mut::<tcp::Socket>(tcp_handle).state(),
+                    tcp::State::Closed | tcp::State::TimeWait
+                ) {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+            drop(client);
+            if pause_ms > 0 {
+                thread::sleep(Duration::from_millis(pause_ms));
+            }
+            if round == 0 || round + 1 == rounds {
+                eprintln!(
+                    "R10B-SOAK round={} daemon={:?} proxy={:?}",
+                    round + 1,
+                    r10b_sample_process(daemon_pid),
+                    r10b_sample_process(proxy_pid)
+                );
+            }
+        }
+        let elapsed = soak_started.elapsed();
+        thread::sleep(Duration::from_millis(400));
+        let final_state: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&state_path).unwrap()).unwrap();
+        let final_daemon = r10b_sample_process(daemon_pid);
+        let final_proxy = r10b_sample_process(proxy_pid);
+        eprintln!(
+            "R10B-SOAK final rounds={rounds} elapsed_ms={:.0} daemon={final_daemon:?} proxy={final_proxy:?} daemon_cpu={:.1}% proxy_cpu={:.1}% state_counters=http_captured={} tcp_accepted={} tcp_active={} tcp_dropped={} dns_queries={} dns_relayed={} dns_failures={}",
+            elapsed.as_secs_f64() * 1000.0,
+            final_daemon.cpu_percent,
+            final_proxy.cpu_percent,
+            final_state["http_captured"],
+            final_state["tcp_accepted"],
+            final_state["tcp_active"],
+            final_state["tcp_dropped"],
+            final_state["dns_queries"],
+            final_state["dns_relayed"],
+            final_state["dns_failures"]
+        );
+        assert!(final_state["http_captured"].as_u64().unwrap() >= rounds as u64);
+        assert!(final_state["tcp_accepted"].as_u64().unwrap() >= rounds as u64);
+        assert!(final_state["dns_queries"].as_u64().unwrap() >= rounds as u64);
+        assert!(final_state["dns_relayed"].as_u64().unwrap() >= rounds as u64);
+        assert_eq!(final_state["dns_failures"].as_u64().unwrap(), 0);
+        assert_eq!(final_state["tcp_dropped"].as_u64().unwrap(), 0);
+        assert!(final_state["tcp_active"].as_u64().unwrap() <= 64);
+        let rss_growth_daemon = final_daemon.rss_kb.saturating_sub(baseline_daemon.rss_kb);
+        let rss_growth_proxy = final_proxy.rss_kb.saturating_sub(baseline_proxy.rss_kb);
+        assert!(
+            rss_growth_daemon < 32 * 1024,
+            "daemon RSS grew {rss_growth_daemon} KiB during {rounds} rounds"
+        );
+        assert!(
+            rss_growth_proxy < 64 * 1024,
+            "proxy RSS grew {rss_growth_proxy} KiB during {rounds} rounds"
+        );
+        assert!(
+            final_daemon.fds <= baseline_daemon.fds + 16,
+            "daemon fd growth: baseline={} final={}",
+            baseline_daemon.fds,
+            final_daemon.fds
+        );
+        assert!(
+            final_proxy.fds <= baseline_proxy.fds + 32,
+            "proxy fd growth: baseline={} final={}",
+            baseline_proxy.fds,
+            final_proxy.fds
+        );
+        assert!(
+            final_daemon.threads <= baseline_daemon.threads + 8,
+            "daemon thread growth: baseline={} final={}",
+            baseline_daemon.threads,
+            final_daemon.threads
+        );
+        assert!(
+            final_proxy.threads <= baseline_proxy.threads + 16,
+            "proxy thread growth: baseline={} final={}",
+            baseline_proxy.threads,
+            final_proxy.threads
+        );
+
+        // The proxy persisted every soak request through the confirmed path.
+        let soak_store = crate::store::Store::open(&history_path).unwrap();
+        let soak_rows = soak_store.list(&crate::store::ListFilter::default()).unwrap();
+        let captured: Vec<_> = soak_rows
+            .iter()
+            .filter(|row| row.path.starts_with("/r10b-soak-"))
+            .collect();
+        assert!(captured.len() >= rounds, "captured soak rows: {}", captured.len());
+        assert!(captured.iter().all(|row| {
+            row.source_type == "gateway"
+                && row.identity_source == "wireguard_peer"
+                && row.confidence == "confirmed"
+                && row.device_id.is_some()
+        }));
+
+        // Peer revoke at the end of the soak: old key must stop working.
+        manager.revoke_peer(&peer_id).unwrap();
+        let revoke_deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            let state: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(&state_path).unwrap()).unwrap();
+            if state["peers"].as_array().is_some_and(|peers| peers.is_empty()) {
+                break;
+            }
+            assert!(Instant::now() < revoke_deadline, "soak peer revoke not reloaded");
+            thread::sleep(Duration::from_millis(50));
+        }
+        let old_private = decode_key_base64(delivery.device_private_key_base64()).unwrap();
+        send_handshake_init_expect_no_reply(old_private, &server_public, udp_addr);
+        let stop = std::process::Command::new(&binary)
+            .args(["gateway", "stop"])
+            .env("PROXYBOT_DATA_DIR", &data_dir)
+            .env("PROXYBOT_HANDOFF_KEY_FILE", &key_path)
+            .output()
+            .unwrap();
+        assert!(stop.status.success());
+        cleanup.daemon_pid = None;
+        let stop_deadline = Instant::now() + Duration::from_secs(10);
+        while r10b_pid_alive(daemon_pid) && Instant::now() < stop_deadline {
+            thread::sleep(Duration::from_millis(50));
+        }
+        assert!(!r10b_pid_alive(daemon_pid));
+        assert!(!key_path.exists());
+        assert!(!state_path.exists());
+        let udp_probe = std::net::UdpSocket::bind(udp_addr);
+        assert!(udp_probe.is_ok(), "soak UDP port not released");
+        drop(udp_probe);
+        if let Some(mut proxy) = cleanup.proxy.take() {
+            let _ = proxy.kill();
+            let _ = proxy.wait();
+        }
+        upstream_stop.store(true, Ordering::Relaxed);
+        let _ = upstream_thread.join();
+        dns_stop.store(true, Ordering::Relaxed);
+        let _ = dns_thread.join();
         drop(dir);
     }
 
@@ -3286,6 +4433,370 @@ mod tests {
         transparent_task.abort();
         proxy_task.abort();
         tokio_runtime.shutdown_background();
+        drop(dir);
+    }
+
+    #[test]
+    #[ignore = "R10b TLS MITM soak: run minimal/r10b-daemon-soak.sh or --ignored r10b_"]
+    fn r10b_tls_mitm_soak_with_resource_sampling() {
+        let _r10b_serial = r10b_serial_guard();
+        use std::io::{Read as _, Write as _};
+
+        let rounds: usize = std::env::var("R10B_TLS_SOAK_ROUNDS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(12)
+            .max(2);
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("r10b-tls-soak-peer", Some("127.0.0.1")).unwrap();
+        let handoff_path = dir.path.join("handoff.json");
+        let signer = crate::gateway_handoff::HandoffSigner::generate_instance_lifetime(
+            "r10b-tls-soak-instance",
+            1,
+            "r10b-tls-soak-network",
+        )
+        .unwrap();
+        signer.write_key_file(&handoff_path, None).unwrap();
+        let verifier = crate::gateway_handoff::HandoffRuntime::with_key_file(&handoff_path);
+        let store = Arc::new(
+            crate::store::Store::open(&dir.path.join("history-tls-soak.sqlite")).unwrap(),
+        );
+        let (events, _) = tokio::sync::broadcast::channel::<String>(64);
+        let capture_state = Arc::new(crate::capture::CaptureState {
+            store: store.clone(),
+            events,
+            rules: Arc::new(tokio::sync::RwLock::new(crate::rules::Rules::default())),
+            passthrough: Arc::new(tokio::sync::RwLock::new(Vec::new())),
+            handoff: verifier.clone(),
+        });
+        let ca_material = crate::ca::load_or_create(&dir.path.join("tls-soak-ca")).unwrap();
+        let ca_body: String = ca_material
+            .cert_pem
+            .lines()
+            .filter(|line| !line.starts_with("-----"))
+            .collect();
+        let ca_der = {
+            use base64::Engine as _;
+            base64::engine::general_purpose::STANDARD
+                .decode(ca_body)
+                .unwrap()
+        };
+        let authority = hudsucker::certificate_authority::RcgenAuthority::new(
+            crate::ca::issuer(&ca_material).unwrap(),
+            24 * 3600,
+            hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+        );
+        let upstream_key = hudsucker::rcgen::KeyPair::from_pem(&ca_material.key_pem).unwrap();
+        let upstream_issuer =
+            hudsucker::rcgen::Issuer::from_ca_cert_pem(&ca_material.cert_pem, upstream_key)
+                .unwrap();
+        let server_key = hudsucker::rcgen::KeyPair::generate().unwrap();
+        let mut server_params =
+            hudsucker::rcgen::CertificateParams::new(vec!["localhost".to_string()]).unwrap();
+        server_params
+            .distinguished_name
+            .push(hudsucker::rcgen::DnType::CommonName, "ProxyBot R10b TLS soak upstream");
+        server_params
+            .extended_key_usages
+            .push(hudsucker::rcgen::ExtendedKeyUsagePurpose::ServerAuth);
+        let server_cert = server_params.signed_by(&server_key, &upstream_issuer).unwrap();
+        let server_cert_der = server_cert.der().clone();
+        let server_key_der = hudsucker::rustls::pki_types::PrivateKeyDer::Pkcs8(
+            hudsucker::rustls::pki_types::PrivatePkcs8KeyDer::from(server_key.serialize_der()),
+        );
+        let server_config = Arc::new(
+            hudsucker::rustls::ServerConfig::builder_with_provider(Arc::new(
+                hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![server_cert_der.clone()], server_key_der)
+            .unwrap(),
+        );
+        let upstream_listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let upstream_port = upstream_listener.local_addr().unwrap().port();
+        upstream_listener.set_nonblocking(true).unwrap();
+        let upstream_stop = Arc::new(AtomicBool::new(false));
+        let upstream_stop_thread = upstream_stop.clone();
+        let upstream_thread = thread::spawn(move || {
+            while !upstream_stop_thread.load(Ordering::Relaxed) {
+                match upstream_listener.accept() {
+                    Ok((stream, _)) => {
+                        stream.set_nonblocking(false).unwrap();
+                        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                        let connection =
+                            hudsucker::rustls::ServerConnection::new(server_config.clone())
+                                .unwrap();
+                        let mut tls = hudsucker::rustls::StreamOwned::new(connection, stream);
+                        let mut request = Vec::new();
+                        let mut buffer = [0u8; 4096];
+                        loop {
+                            match tls.read(&mut buffer) {
+                                Ok(0) => break,
+                                Ok(length) => {
+                                    request.extend_from_slice(&buffer[..length]);
+                                    if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                                        break;
+                                    }
+                                }
+                                Err(_) => break,
+                            }
+                        }
+                        let body = "tls-wireguard-ok";
+                        let response = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        );
+                        let _ = tls.write_all(response.as_bytes());
+                        let _ = tls.flush();
+                        tls.conn.send_close_notify();
+                        let _ = tls.conn.write_tls(&mut tls.sock);
+                        let _ = tls.sock.flush();
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(1));
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+        let tokio_runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let hudsucker_listener = tokio_runtime
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let hudsucker_addr = hudsucker_listener.local_addr().unwrap();
+        let mut upstream_roots = hudsucker::rustls::RootCertStore::empty();
+        upstream_roots
+            .add(hudsucker::rustls::pki_types::CertificateDer::from(
+                ca_der.clone(),
+            ))
+            .unwrap();
+        let upstream_tls_config =
+            hudsucker::rustls::ClientConfig::builder_with_provider(Arc::new(
+                hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(upstream_roots)
+            .with_no_client_auth();
+        let upstream_connector = hyper_rustls::HttpsConnectorBuilder::new()
+            .with_tls_config(upstream_tls_config)
+            .https_or_http()
+            .enable_http1()
+            .build();
+        let proxy = hudsucker::Proxy::builder()
+            .with_listener(hudsucker_listener)
+            .with_ca(authority)
+            .with_http_connector(upstream_connector)
+            .with_http_handler(crate::capture::CaptureHandler::new(capture_state.clone()))
+            .with_websocket_handler(crate::capture::CaptureHandler::new(capture_state.clone()))
+            .build()
+            .unwrap();
+        let proxy_task = tokio_runtime.spawn(async move {
+            let _ = proxy.start().await;
+        });
+        let reserved = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let transparent_addr = reserved.local_addr().unwrap();
+        drop(reserved);
+        let transparent_verifier = verifier.clone();
+        let transparent_task = tokio_runtime.spawn(async move {
+            let _ = crate::transparent::serve_with_tls_port(
+                transparent_addr,
+                hudsucker_addr,
+                Some(transparent_verifier),
+                upstream_port,
+            )
+            .await;
+        });
+        let probe_deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            match TcpStream::connect_timeout(&transparent_addr, Duration::from_millis(100)) {
+                Ok(probe) => {
+                    drop(probe);
+                    break;
+                }
+                Err(_) if Instant::now() < probe_deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => panic!("TLS soak adapter did not start: {error}"),
+            }
+        }
+        let runtime = WireGuardRuntime::start(
+            runtime_config(&path, transparent_addr, None),
+            Arc::new(LocalTransparentHandoff::with_signer(
+                transparent_addr,
+                Arc::new(signer),
+            )),
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+        let mut client_roots = hudsucker::rustls::RootCertStore::empty();
+        client_roots
+            .add(hudsucker::rustls::pki_types::CertificateDer::from(
+                ca_der.clone(),
+            ))
+            .unwrap();
+        let client_config = Arc::new(
+            hudsucker::rustls::ClientConfig::builder_with_provider(Arc::new(
+                hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(client_roots)
+            .with_no_client_auth(),
+        );
+
+        let process_pid = std::process::id();
+        let mut baseline = None;
+        let soak_started = Instant::now();
+        for round in 0..rounds {
+            let mut client = TestClient::new(&delivery, server_addr, 300 + round as u32);
+            let handle = client.tcp_connect(
+                Ipv4Addr::new(93, 184, 216, 34),
+                443,
+                45_000 + round as u16,
+            );
+            client.pump_until(Duration::from_secs(6), |client| {
+                client.sockets.get_mut::<tcp::Socket>(handle).state() == tcp::State::Established
+            });
+            let server_name =
+                hudsucker::rustls::pki_types::ServerName::try_from("localhost").unwrap();
+            let connection = hudsucker::rustls::ClientConnection::new(
+                client_config.clone(),
+                server_name,
+            )
+            .unwrap();
+            let mut tls = hudsucker::rustls::StreamOwned::new(
+                connection,
+                TestClientIo {
+                    client: &mut client,
+                    handle,
+                },
+            );
+            tls.write_all(
+                format!(
+                    "GET /r10b-tls-soak-{round} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+                )
+                .as_bytes(),
+            )
+            .unwrap();
+            tls.flush().unwrap();
+            let mut response = Vec::new();
+            let mut buffer = [0u8; 2048];
+            let read_deadline = Instant::now() + Duration::from_secs(8);
+            loop {
+                match tls.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(length) => {
+                        response.extend_from_slice(&buffer[..length]);
+                        if response
+                            .windows(16)
+                            .any(|window| window == b"tls-wireguard-ok")
+                        {
+                            break;
+                        }
+                    }
+                    Err(error) => {
+                        assert!(
+                            !response.is_empty()
+                                || error.kind() == std::io::ErrorKind::UnexpectedEof,
+                            "TLS soak read failed round {round}: {error}"
+                        );
+                        break;
+                    }
+                }
+                assert!(
+                    Instant::now() < read_deadline,
+                    "TLS soak response timeout round {round}"
+                );
+            }
+            assert!(
+                String::from_utf8_lossy(&response).contains("tls-wireguard-ok"),
+                "TLS soak response missing round {round}"
+            );
+            drop(tls);
+            client.sockets.get_mut::<tcp::Socket>(handle).close();
+            let close_deadline = Instant::now() + Duration::from_secs(2);
+            while Instant::now() < close_deadline {
+                client.pump();
+                if matches!(
+                    client.sockets.get_mut::<tcp::Socket>(handle).state(),
+                    tcp::State::Closed | tcp::State::TimeWait
+                ) {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+            if round == 0 {
+                baseline = Some(r10b_sample_process(process_pid));
+            }
+        }
+        let elapsed = soak_started.elapsed();
+        thread::sleep(Duration::from_millis(300));
+        let final_sample = r10b_sample_process(process_pid);
+        let baseline = baseline.unwrap();
+        let rows = store.list(&crate::store::ListFilter::default()).unwrap();
+        let tls_rows: Vec<_> = rows
+            .iter()
+            .filter(|row| row.path.starts_with("/r10b-tls-soak-"))
+            .collect();
+        assert_eq!(tls_rows.len(), rounds);
+        assert!(tls_rows.iter().all(|row| {
+            row.source_type == "gateway"
+                && row.identity_source == "wireguard_peer"
+                && row.confidence == "confirmed"
+                && row.device_id.is_some()
+        }));
+        let device_id = tls_rows[0].device_id.clone().unwrap();
+        let device = store
+            .device_registry()
+            .get_device(&device_id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(device.confidence, "confirmed");
+        assert!(device.session_count >= rounds as u64);
+        let status = runtime.status();
+        assert!(status.https_captured >= rounds as u64);
+        assert_eq!(status.tcp_dropped, 0);
+        eprintln!(
+            "R10B-TLS-SOAK rounds={rounds} elapsed_ms={:.0} baseline={baseline:?} final={final_sample:?} captured_rows={} session_count={} https_captured={} tcp_active={} tcp_dropped={}",
+            elapsed.as_secs_f64() * 1000.0,
+            tls_rows.len(),
+            device.session_count,
+            status.https_captured,
+            status.tcp_active,
+            status.tcp_dropped
+        );
+        assert!(
+            final_sample.rss_kb <= baseline.rss_kb + 64 * 1024,
+            "TLS soak process RSS growth: baseline={} final={}",
+            baseline.rss_kb,
+            final_sample.rss_kb
+        );
+        assert!(
+            final_sample.fds <= baseline.fds + 24,
+            "TLS soak process fd growth: baseline={} final={}",
+            baseline.fds,
+            final_sample.fds
+        );
+        assert!(
+            final_sample.threads <= baseline.threads + 16,
+            "TLS soak process thread growth: baseline={} final={}",
+            baseline.threads,
+            final_sample.threads
+        );
+        drop(runtime);
+        transparent_task.abort();
+        proxy_task.abort();
+        tokio_runtime.shutdown_background();
+        upstream_stop.store(true, Ordering::Relaxed);
+        let _ = upstream_thread.join();
         drop(dir);
     }
 
