@@ -26,6 +26,7 @@ Older ADRs describe the former Tauri app where ADR-0012 supersedes them.
 | [0014](0014-distribution-licensing-and-macos-signing.md) | Distribution licensing boundary and macOS signing | Accepted (engineering boundary; not legal advice) |
 | [0015](0015-gateway-transport-boundary.md) | GatewayTransport boundary and dual-backend contract | Proposed |
 | [0016](0016-wireguard-transport-data-plane.md) | Rust-native WireGuard transport data plane (GW-R2) | Proposed |
+| [0017](0017-gateway-device-registry.md) | Gateway device registry and confirmed/inferred identities | Proposed |
 
 ## When to write an ADR
 
