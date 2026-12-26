@@ -3,7 +3,7 @@
 > Historical note: this evidence was gathered while the **2.0.1 candidate** was
 > being prepared. That candidate was never published and is superseded by the
 > 2.1.x release line (the 2.1.0 tag produced no Release; 2.1.1 is the current
-> recovery candidate); the fixes and verification summarized here remain part
+> published release); the fixes and verification summarized here remain part
 > of 2.1.x. Current release status is tracked in
 > `docs/status/2026-12-26-release-2.1.1.md`.
 

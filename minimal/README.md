@@ -2,18 +2,18 @@
 
 The active lightweight ProxyBot implementation: **one binary**, a local web UI,
 and an explicit HTTP-proxy mode on macOS and Windows x64. The latest published
-release is 2.0.0, which ships macOS arm64/x64 archives and a Windows x64 ZIP.
-A **2.1.1 candidate** (Cargo version 2.1.1; prepared locally, not yet tagged or
-published) consolidates the 2.1 work with P1 fixes and supersedes the
-unpublished 2.0.1 candidate. The pushed `minimal-v2.1.0` tag is preserved but
-produced no GitHub Release (run `51887485377`: arm64 `macos-14` cancelled twice
-before runner allocation, publish skipped); 2.1.1 fixes the runner label and
-supersedes it. See
-[`docs/status/2026-12-26-release-2.1.1.md`](../docs/status/2026-12-26-release-2.1.1.md).
+release is **2.1.1**, which ships macOS arm64/x64 archives and a Windows x64
+ZIP (GitHub Release `ProxyBot CLI v2.1.1`, tag `minimal-v2.1.1` -> `5eba36e`;
+hosted CI `51889312128`, release run `51890630390`, all 10 assets verified).
+It consolidates the 2.1 work with P1 fixes and supersedes the unpublished 2.0.1
+candidate. The pushed `minimal-v2.1.0` tag is preserved but produced no GitHub
+Release (run `51887485377`: arm64 `macos-14` cancelled twice before runner
+allocation, publish skipped); 2.1.1 fixes the runner label and supersedes it.
+See [`docs/status/2026-12-26-release-2.1.1.md`](../docs/status/2026-12-26-release-2.1.1.md).
 
-For published 2.0.0, Windows x64 passed hosted CI tests, packaging, and
-server/CA/HTTP smoke checks; physical-device acceptance is still pending. The
-final 2.1.1 version commit's CI is still pending. Gateway Beta is macOS only.
+For published 2.1.1, Windows x64 passed hosted CI tests, packaging, and
+server/CA/HTTP smoke checks; physical-device acceptance is still pending.
+Gateway Beta is macOS only.
 
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI
@@ -112,7 +112,7 @@ Other options:
 
 ```bash
 sh minimal/install.sh
-PROXYBOT_VERSION=2.0.0 sh minimal/install.sh
+PROXYBOT_VERSION=2.1.1 sh minimal/install.sh
 PROXYBOT_LOCAL_BINARY=minimal/target/release/proxybot sh minimal/install.sh
 PROXYBOT_PREFIX=/usr/local/bin sh minimal/install.sh
 ```
@@ -122,7 +122,7 @@ The script downloads the matching macOS archive, verifies SHA-256, and installs
 
 ### Windows x64
 
-The published 2.0.0 CLI release includes
+The published 2.1.1 CLI release includes
 `proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file. Hosted CI on
 `windows-latest` passed tests, archive/checksum checks, web UI/CA startup and
 explicit HTTP proxy capture; physical-device acceptance is still pending. In
@@ -260,8 +260,8 @@ sing-box, which is GPL-3.0 and supplied separately by the operator (tested
 baseline v1.14.4; exact version/revision/build tags are documented, not enforced
 at runtime—gateway startup checks the binary path and runs `sing-box check`).
 
-Release archives are checksum-verified only. Published 2.0.0 and prepared
-2.1.1 macOS assets are **unsigned and not notarized**; the release workflow has
+Release archives are checksum-verified only. Published 2.0.0 and 2.1.1 macOS
+assets are **unsigned and not notarized**; the release workflow has
 no codesign/notarize step. Gatekeeper behavior depends on download path, quarantine attributes and
 host/MDM policy; clean external Mac launch is not claimed until signing and
 notarization are added. Commercial/external distribution requires qualified

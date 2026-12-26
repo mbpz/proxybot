@@ -5,8 +5,9 @@ The prepared 2.0.1 candidate was never tagged or published and is superseded by
 The pushed `minimal-v2.1.0` tag is preserved but produced no GitHub Release:
 release run `51887485377` passed validate/Windows x64/macOS x64, while the arm64
 `macos-14` build was cancelled twice before runner allocation and publish was
-skipped. This checklist covers the prepared 2.1.1 recovery release; latest
-published remains 2.0.0.
+skipped. This checklist covers the published 2.1.1 release (the pushed 2.1.0 tag remains
+unreleased). 2.1.1 is the current published release; 2.0.0 remains previously
+published.
 
 Gateway is Beta. The items below are the evidence/release gates, not a wish
 list; normally every blocking gate must pass before a general-availability
@@ -16,14 +17,14 @@ physical-device evidence.** Items checked below as local verification do not
 sign off hosted CI, root-isolated macOS, or device acceptance.
 
 **2.1.1 release decision (2026-12-26, maintainer/supervisor):** maintainer and
-supervisor explicitly authorized publishing 2.1.1 with the limitations disclosed
-in the release notes and docs while root-isolated macOS Gateway validation,
+supervisor authorized publishing 2.1.1 with the limitations disclosed
+in the release notes and docs, and 2.1.1 is now published, while root-isolated macOS Gateway validation,
 Windows/Intel/physical-phone device acceptance, and signing/notarization remain
 **NOT passed and unchecked**. This is a scoped release decision for 2.1.1 only;
 it does not claim every blocking item passed, does not sign off those gates, and
 does not waive the requirements for future releases. Gateway remains Beta.
 
-## 2.1.1 candidate — local verification completed (2026-12-26)
+## 2.1.1 release — local verification completed before publishing (2026-12-26)
 
 Checked from local worktree evidence only (macOS 27.3.1 arm64, uid 501,
 non-root):
@@ -64,20 +65,20 @@ non-root):
   (not a published asset).
 - [x] **Release notes/changelog:** 2.1.1 changelog and
   `docs/status/2026-12-26-release-2.1.1.md` label Gateway Beta and list limits/
-  outstanding evidence; 2.0.1 is retained only as an unpublished, superseded
-  historical record.
+  outstanding evidence; the 2.1.0 tag failure is retained as preserved,
+  unreleased history and 2.0.1 remains an unpublished, superseded record.
 - [x] **Historical release facts preserved:** `minimal-v2.0.0` tag object
   `249e5a5757c1fc87a22eb0b59dc7ac774da534e1`, commit
   `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183`; no tag or Release was moved or
   deleted by this work. The pushed `minimal-v2.1.0` tag is also preserved
   (unreleased); its failed run is recorded above.
 
-## 2.1.1 verification gates — NOT complete (items below remain NOT passed)
+## 2.1.1 remaining gates — NOT complete (publication complete; device/root/signing NOT passed)
 
-The maintainer-approved 2.1.1 release decision above permits publication with
-these disclosed gaps; the gaps are not signed off and stay unchecked.
-
-Unchecked items are not signed off by the local verification above.
+Publication, hosted CI, tag and asset verification are complete and checked
+below. The maintainer-approved 2.1.1 release decision permitted publication
+with the remaining disclosed gaps; those gaps are not signed off and stay
+unchecked.
 
 ### Hosted CI and publication
 
@@ -86,21 +87,22 @@ Unchecked items are not signed off by the local verification above.
   macOS x64; the arm64 build with `macos-14` was cancelled twice before runner
   allocation and publish was skipped. No GitHub Release/assets exist for 2.1.0.
   Do not delete or move the pushed tag.
-- [ ] Minimal CLI CI passes on the exact final 2.1.1 version commit (hosted
-  macOS and Windows jobs). **Not yet run:** the version/docs preparation commit
-  has not been pushed. Pre-version-bump head `1b13a9b` passed run
-  `51883317657` on macOS and Windows (Rust tests, package/archive/CLI
-  verification and paginated `/api/requests` smoke); Pages run `51883317666`
-  passed. That earlier run is not a substitute for CI on the final version
-  commit, and CI is not physical-device evidence.
-- [ ] Annotated `minimal-v2.1.1` tag points at the final CI-tested release
-  commit; validate/build/publish jobs use that same resolved commit SHA and
-  publish re-verifies the tag.
-- [ ] GitHub Release published from that tag with macOS arm64/x64 tarballs,
-  Windows x64 ZIP, installers and SHA-256 files; downloaded assets re-verified;
-  tag commit, run URLs, asset hashes and evidence levels recorded in
-  `docs/status/`. Not run.
-- [ ] Release notes/changelog published with the real evidence level and support
+- [x] Minimal CLI CI passes on the exact final 2.1.1 version commit `5eba36e`
+  (hosted macOS and Windows jobs): run `51889312128` success; Pages run
+  `51889312113` success. Pre-version-bump run `51883317657` on `1b13a9b` also
+  passed historically. CI is not physical-device evidence.
+- [x] Annotated `minimal-v2.1.1` tag (object `11f20e0a...`) points at the final
+  CI-tested release commit `5eba36e8d6875162e2dd4b2a7c78db3be9f474fe`; tag
+  release run `51890630390` validate/build/publish succeeded (arm64 first queue
+  attempt cancelled after 15 minutes due capacity; same-job rerun succeeded),
+  with publish re-verification of the tag and resolved commit.
+- [x] GitHub Release `ProxyBot CLI v2.1.1` published from tag `minimal-v2.1.1`
+  (draft false, prerelease false, published `2026-12-26T03:49:54Z`); 10 assets
+  downloaded and verified against `.sha256` files and GitHub API digests; sizes,
+  hashes, archive contents and binary version checks recorded in
+  `docs/status/2026-12-26-release-2.1.1.md`. Windows `.sha256` CRLF requires
+  `tr -d '\r'` for Unix `shasum -c`; digest itself verified.
+- [x] Release notes/changelog published with the real evidence level and support
   boundaries.
 
 ### Platform and device acceptance (real hardware; CI is not evidence)
@@ -179,12 +181,13 @@ executed in this non-root environment. Required commands are listed in
 
 ## macOS distribution and signing
 
-Published 2.0.0 and prepared 2.1.1 macOS assets use the unsigned,
+Published 2.0.0 and 2.1.1 macOS assets use the unsigned,
 unnotarized workflow:
 
-- [x] Release workflow builds checksum-verified macOS arm64/x64 archives (CI
-  run `41450530110`; release run `41451429010`).
-- [x] Current support/docs label the published 2.0.0 and prepared 2.1.1 macOS
+- [x] Release workflow builds checksum-verified macOS arm64/x64 archives:
+  current 2.1.1 hosted CI `51889312128` and release run `51890630390`; historical
+  2.0.0 CI `41450530110` / release run `41451429010`.
+- [x] Current support/docs label the published 2.0.0 and 2.1.1 macOS
   assets as unsigned and not notarized (ADR-0014, `docs/legal/sing-box.md`).
 - [ ] Developer ID Application signing with hardened runtime configured in the
   release workflow for the next release.
@@ -211,7 +214,7 @@ unnotarized workflow:
   0.1.13 → 2.0.0 upgrade 66/66. It used a temporary HOME/data directory and
   loopback ports, made no system trust/proxy changes and did not cover a
   separate external Mac, real phone/remote LAN, system keychain, root/Gateway
-  paths or the 2.1.1 candidate.
+  paths or the 2.1.1 release.
 - The 2.0.0 lifecycle records include earlier launchd/sleep/Wi-Fi passes; PB-02
   showed the stop/uninstall failure path could still return success, so those
   records are not a 2.1.1 sign-off and the 2.1.1 root-isolated gates remain

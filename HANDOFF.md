@@ -292,3 +292,78 @@ arm64（labels `["macos-14"]`）两次在分配 runner 前立即 cancelled（run
 3. 下载并核对所有 Release 资产 SHA-256，记录 tag/commit、run URL、资产哈希、
    Pages 结果；更新 docs/status、checklist、HANDOFF、Linear MIN-4/MIN-12。
    只勾实际完成项，root/实机/签名等未验证项保持未勾选并如实披露。
+
+---
+
+# 2.1.1 发布结果与证据交接（2026-12-26）
+
+**状态：** **已发布**。当前最新 GitHub Release 为 **`ProxyBot CLI v2.1.1`**，
+tag **`minimal-v2.1.1`**（annotated tag object
+`11f20e0a3e3f3075d87e547ce17b2e450b8c5398`）指向
+`5eba36e8d6875162e2dd4b2a7c78db3be9f474fe`（`5eba36e`），draft false、prerelease
+false，published `2026-12-26T03:49:54Z`：
+<https://github.com/mbpz/proxybot/releases/tag/minimal-v2.1.1>。
+
+此前 `minimal-v2.1.0` tag 仍保留但无 GitHub Release（run `51887485377`：validate、
+Windows x64、macOS x64 成功；arm64 `macos-14` 两次在分配 runner 前取消，publish
+skipped），不得写成已发布；`minimal-v2.0.0` 未改动；从未发布的 `2.0.1` 候选保持
+历史记录。
+
+**发布验证事实：**
+
+- Hosted Minimal CLI CI run `51889312128` completed success（macOS + Windows）；
+  Pages run `51889312113` success。
+- Tag release run `51890630390` completed success：validate success；Build
+  Windows x64 成功；Build x64（`macos-15-intel`）成功；Build arm64
+  （`macos-latest`）首次因 macOS 容量排队约 15 分钟后被 cancel，**同一 job
+  rerun 后成功**；Publish CLI release success。
+- 资产已下载到 `/private/tmp/proxybot-release-2.1.1`，全部 10 个资产的
+  `.sha256` 与 GitHub API digest 均匹配：
+
+| 资产 | bytes | SHA-256 |
+| --- | ---: | --- |
+| `proxybot-min-aarch64-apple-darwin.tar.gz` | 4391008 | `f572995e89eee658b672d50313e62625b4c73bf6663d503e563992725d1e352d` |
+| `proxybot-min-x86_64-apple-darwin.tar.gz` | 4760872 | `972ca91eff2cb29adda1c148bdfd1f4e8f23da61024091123c36490e0d4f1053` |
+| `proxybot-min-x86_64-pc-windows-msvc.zip` | 4218038 | `343133200ef801dcd31c0b1eb917ab4418e352f6921388bf1a51b08e39a37630` |
+| `install.sh` | 4444 | `703f9505950b255f1e5b8eeab1cd18ad1b3d7fc28f380a1e6cc806f016627dc3` |
+| `uninstall.sh` | 658 | `08d55626d98b89e0adf8de66eb257f6a763fa543fc4b04adb375d3549c281ecd` |
+
+其余 5 个 `.sha256` sidecar 的自身 SHA-256 与 API digest 也匹配。Windows ZIP 的
+`.sha256` 为 CRLF，Unix `shasum -c` 需先 `tr -d '\r'` 才能按文件名读取；轻微
+非阻断平台格式注意事项，digest 已验证，不影响发布结论。
+
+- 归档：macOS arm64/x64 tar 均含 `proxybot`、`LICENSE`、`THIRD_PARTY.md`、
+  `uninstall.sh`，无 `sing-box`；Windows ZIP 含 `proxybot.exe`、`LICENSE`、
+  `THIRD_PARTY.md`。`file` 确认为 Mach-O arm64 / x86_64 与 PE32+ x86-64。
+- 下载的 arm64 包内 `proxybot --version` = `proxybot 2.1.1`；x64 通过 Rosetta
+  `--version` 也为 `proxybot 2.1.1`。
+
+**文档更新（最终证据 commit，仅文档，不改代码/版本/tag）：**
+
+- `docs/status/2026-12-26-release-2.1.1.md` 改为已发布说明，加入 GitHub Release
+  元数据、run URL/状态、资产表、归档/二进制检查、Windows `.sha256` CRLF 说明、
+  2.1.0 保留失败记录及未验收限制；`docs/status.md`、`docs/roadmap.md`、
+  `docs/release-checklist.md`、README/minimal README、中英文 index/getting-started、
+  `docs/releasing.md`、`docs/gateway-beta.md`、`docs/legal/sing-box.md`、
+  `minimal/THIRD_PARTY.md` 均更新为“当前已发布 2.1.1”，保留 2.1.0 tag 失败历史。
+- Checklist 已勾选仅已获得的 hosted CI、tag/release workflow、Release 发布、
+  10 资产下载与 `.sha256`/API digest 校验和发布文档项；root 隔离 macOS Gateway、
+  Windows/Intel/物理手机实机、签名/公证等仍未勾选，不冒充通过。
+- 本地发布前验证仍保留：cargo 55/55、clippy、Node cURL 12/12、TLS 5/5、
+  UI 3/3、validator PASS=11、`mkdocs --strict`、本地 2.1.1 包/18 smoke、
+  `proxybot --version 2.1.1`。本地包 SHA-256
+  `d9836bf7c7f695cdc3dd00cc4cac21de1ce0baafc4164c82355d5d96876bccd8` 是发布前
+  本地构建，不是发布资产。
+
+**仍需完成（不因发布而签收）：**
+
+- root 隔离 macOS Gateway validation（pf/TUN/forwarding、launchd lifecycle、
+  recovery failure/retry）仍待执行；命令见
+  `docs/status/2026-12-25-min3-gateway-recovery.md`。
+- 2.1.1 实机验收：macOS ARM64 clean/upgrade、macOS Intel、Windows x64
+  proxy/CA/HTTPS/firewall/uninstall、物理手机；2.0.0 device-validation 仅历史
+  PARTIAL，不代表 2.1.1。
+- macOS 签名/公证与干净外部 Mac Gatekeeper、Windows Authenticode 仍待完成；
+  published 2.0.0/2.1.1 macOS 资产 unsigned/unnotarized。
+- Linear MIN-4/MIN-12 仍需按监督授权更新最终发布证据，并明确保留未验收项；
+  不得把 root/实机/签名写成通过。

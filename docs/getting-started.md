@@ -13,19 +13,20 @@ and does not change the computer's routing.
 
 | Platform | Published release | Hosted CI | Physical-device acceptance |
 | --- | --- | --- | --- |
-| macOS arm64/x64 | 2.0.0 archives in `minimal-v2.0.0` | Passed (`41450530110`) | Explicit proxy (iPhone Safari/WeChat) and tested Gateway paths verified; clean external Mac / Intel install pending |
-| Windows x64 | 2.0.0 ZIP in `minimal-v2.0.0` | Passed (`41450530110`): tests, package, web UI/CA/HTTP smoke | Pending: device proxy, CA page/trust, HTTPS, firewall and uninstall checks |
+| macOS arm64/x64 | 2.1.1 archives in `minimal-v2.1.1` | Passed (`51889312128`; release run `51890630390`) | 2.1.1 not rerun on a physical device; 2.0.0 historical explicit-proxy/Gateway evidence only; clean external Mac / Intel install pending |
+| Windows x64 | 2.1.1 ZIP in `minimal-v2.1.1` | Passed (`51889312128`): tests, package, web UI/CA/HTTP smoke | Pending: device proxy, CA page/trust, HTTPS, firewall and uninstall checks |
 
-The **2.1.1** recovery candidate (Cargo version 2.1.1) is prepared locally but
-not yet tagged or published; it supersedes the unpublished 2.0.1 candidate and
-switches the macOS arm64 release runner to supported `macos-latest`. The pushed
-`minimal-v2.1.0` tag is preserved but produced no GitHub Release (release run
-`51887485377`: validate, Windows x64 and macOS x64 passed; arm64 `macos-14`
-cancelled twice before runner allocation; publish skipped). Hosted CI run
-`51883317657` passed macOS and Windows on the pre-version-bump `1b13a9b`; CI on
-the final 2.1.1 version commit, Release assets, physical Windows/Intel/phone
-acceptance and root-isolated macOS Gateway validation are still pending. See
-`docs/status/2026-12-26-release-2.1.1.md`.
+**2.1.1 is published** as `minimal-v2.1.1` (GitHub Release `ProxyBot CLI
+v2.1.1`, published 2026-12-26T03:49:54Z) for macOS arm64/x64 and Windows x64.
+Hosted CI run `51889312128`, Pages run `51889312113` and tag release run
+`51890630390` succeeded (the arm64 job was cancelled once while queued for 15
+minutes due to macOS capacity; the same job rerun succeeded); all 10 assets
+matched `.sha256` files and GitHub API digests. It supersedes the unpublished
+2.0.1 candidate and the preserved `minimal-v2.1.0` tag, which has no GitHub
+Release (release run `51887485377` was cancelled twice on arm64 `macos-14`
+before runner allocation, publish skipped). Physical Windows/Intel/phone
+acceptance and root-isolated macOS Gateway validation for 2.1.1 are still
+pending. See `docs/status/2026-12-26-release-2.1.1.md`.
 
 Hosted CI runs on hosted runners; it does not replace physical-device acceptance.
 

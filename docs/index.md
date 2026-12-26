@@ -2,21 +2,22 @@
 
 **A lightweight MITM traffic debugger for mobile developers.**
 
-The latest published CLI is 2.0.0 as `minimal-v2.0.0` for macOS arm64/x64 and
-Windows x64 with SHA-256 checksums. A **2.1.1** candidate (Cargo version 2.1.1)
-is prepared locally but not yet tagged or published; it supersedes the
-unpublished 2.0.1 candidate, fixes the macOS arm64 runner label, and still
-awaits final version-commit CI. The pushed `minimal-v2.1.0` tag is preserved
-but produced no GitHub Release (run `51887485377`: arm64 `macos-14` cancelled
-twice before runner allocation, publish skipped). See
+The current published CLI is **2.1.1** as **`minimal-v2.1.1`** (GitHub Release
+`ProxyBot CLI v2.1.1`, published 2026-12-26T03:49:54Z) for macOS arm64/x64 and
+Windows x64 with verified SHA-256 checksums. All 10 release assets matched
+`.sha256` files and GitHub API digests. Hosted CI run `51889312128` passed
+macOS/Windows tests; Pages run `51889312113` succeeded. The previous
+`minimal-v2.0.0` release remains published and unchanged. The earlier 2.0.1
+candidate was never published; the pushed `minimal-v2.1.0` tag is preserved
+but produced no GitHub Release (release run `51887485377`: arm64 `macos-14`
+cancelled twice before runner allocation, publish skipped). 2.1.1 supersedes
+it and fixes the arm64 runner label. See
 `docs/status/2026-12-26-release-2.1.1.md`.
 
-The 2.0.0 release's hosted CI run `41450530110` passed macOS/Windows tests,
-packaging, and Windows web UI/CA/HTTP proxy smoke; hosted CI is not
-physical-device acceptance. macOS
-explicit-proxy and tested Gateway paths have real-device evidence; Windows x64
-physical-device acceptance remains pending. Published 2.0.0 and prepared 2.1.1
-macOS archives are checksum-verified but unsigned and not notarized.
+Hosted CI and tag verification are not physical-device acceptance. macOS
+explicit-proxy and tested Gateway paths have real-device evidence under 2.0.0;
+Windows x64 physical-device acceptance remains pending. Published 2.0.0 and
+2.1.1 macOS archives are checksum-verified but unsigned and not notarized.
 
 ProxyBot is one Rust CLI plus a local web UI. It starts an explicit HTTP proxy,
 terminates TLS with a local CA, records HTTP/HTTPS/WebSocket traffic, and can
@@ -32,7 +33,7 @@ optionally run a Gateway Beta for full-device TCP testing.
 
     ProxyBot is MIT-licensed. Gateway Beta uses a separately installed, unmodified GPL-3.0
     sing-box that ProxyBot does not bundle or modify; the operator supplies it and is responsible
-    for GPL compliance. Published 2.0.0 and prepared 2.1.1 macOS archives are checksum-verified but unsigned and not
+    for GPL compliance. Published 2.0.0 and 2.1.1 macOS archives are checksum-verified but unsigned and not
     notarized; Gatekeeper behavior depends on download path and host policy. See
     [distribution, GPL and signing boundary](legal/sing-box.md) and ADR-0014 before bundling,
     modifying or commercial/external distribution.

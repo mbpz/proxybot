@@ -151,9 +151,8 @@ Before bundling, modifying, or offering commercial/external support:
   archives it with notices, and publishes SHA-256 checksums.
 - There is no Developer ID signing, hardened-runtime configuration, notarization
   or stapling step, and no signing credentials/workflow secret references.
-- Published macOS 2.0.0 assets were produced by this unsigned workflow; the
-  prepared 2.1.1 candidate uses the same workflow. Treat them as
-  checksum-verified but **unsigned and not notarized**.
+- Published macOS 2.0.0 and 2.1.1 assets were produced by this unsigned
+  workflow. Treat them as checksum-verified but **unsigned and not notarized**.
 - There is no `.app` or DMG bundle; the artifact is a CLI binary in a tarball.
   Windows packaging also has no Authenticode signing step.
 
