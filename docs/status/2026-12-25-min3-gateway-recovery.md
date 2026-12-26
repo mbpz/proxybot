@@ -93,3 +93,31 @@ curl -sS -m 8 -o /dev/null -w '%{http_code}\n' https://example.com
 
 Also required before release: physical-device/phone, Windows, and Intel
 acceptance are separate workstreams and are not claimed by this document.
+
+## Hardening follow-up (2026-12-26)
+
+- Supervisor state now records the supervisor command line and process start
+  token; legacy state without those fields falls back to the unique
+  `--instance <id>` / `gateway service` command check. The recorded child
+  identity remains the instance-specific sing-box config path.
+- Every signal to a state-recorded PID (TERM and SIGKILL, stale/forced/start
+  cleanup) re-verifies that identity immediately before signalling; the
+  TERM-to-SIGKILL escalation re-checks again after the grace wait. Foreign or
+  reused PIDs are never signalled, and a killed owned process that survives is
+  reported as a retryable `recovery_failed` diagnostic rather than success.
+- When a live supervisor reports `recovery_failed` and exits, the same `stop`
+  now also attempts remaining sing-box cleanup and network recovery and
+  aggregates those errors with the supervisor diagnostics. A stop only marks
+  `stopped` after every cleanup step succeeds; otherwise state stays
+  `recovery_failed` and a later stop retries. A state file claiming
+  `stopped`/success is not trusted alone: the recorded sing-box PID is checked
+  independently and cleaned/restored if still owned.
+- Added regression tests for foreign PID no-signal, command/start mismatch,
+  matching termination, TERM-to-KILL ownership change, kill failure while
+  owned, same-stop cleanup after supervisor failure, state-file
+  `stopped` with live child, and idempotent retry convergence.
+
+Local verification after this hardening: `cargo test --locked --offline`
+52 passed; `cargo clippy --locked --offline --all-targets -- -D warnings`
+passed. Real pf/TUN/launchd/root validation remains outstanding as listed
+above.

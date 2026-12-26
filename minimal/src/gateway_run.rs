@@ -1154,6 +1154,40 @@ fn fail_stop_verification(
     Err(stop_failure(state))
 }
 
+/// Clean up anything still owned by the instance after the supervisor is
+/// gone. Always attempts independent child cleanup and network recovery, even
+/// when an earlier step already recorded an error, and never trusts a state
+/// file alone to prove the recorded sing-box PID has exited.
+fn cleanup_stop_state(
+    system: &mut dyn StopSystem,
+    state: &mut State,
+    mut errors: Vec<String>,
+) -> Result<()> {
+    match system.child_ownership(state) {
+        Ok(ProcessOwnership::Owned) => match system.terminate_child(state) {
+            Ok(()) => match system.child_ownership(state) {
+                Ok(ProcessOwnership::Owned) => errors.push(format!(
+                    "sing-box pid {:?} is still alive and owned by this instance after terminate",
+                    state.singbox_pid
+                )),
+                Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => {}
+                Err(error) => errors.push(format!(
+                    "verify sing-box pid {:?} after terminate: {error:#}",
+                    state.singbox_pid
+                )),
+            },
+            Err(error) => errors.push(format!("terminate sing-box: {error:#}")),
+        },
+        Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => {}
+        Err(error) => errors.push(format!(
+            "verify sing-box pid {:?} identity: {error:#}",
+            state.singbox_pid
+        )),
+    }
+    errors.extend(system.restore_network(state));
+    apply_stop_outcome(system, state, errors)
+}
+
 fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result<()> {
     let Some(mut state) = system.read_state() else {
         println!("gateway is not running");
@@ -1230,15 +1264,34 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
         if current.recovery_status == "success" && current.state != "recovery_failed" {
             match wait_for_supervisor_exit(system, &current, timings.kill_grace, timings.poll) {
                 SupervisorWait::Exited => {
-                    if current.state != "stopped" {
-                        current.state = "stopped".into();
-                        current.recovery_errors.clear();
-                        if let Err(error) = system.write_state(&current) {
-                            bail!("gateway stopped, but failed to persist stopped state: {error:#}");
+                    // Do not trust a success state file alone: confirm the
+                    // recorded sing-box PID is no longer ours before reporting
+                    // a clean stop.
+                    match system.child_ownership(&current) {
+                        Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => {
+                            if current.state != "stopped" {
+                                current.state = "stopped".into();
+                                current.recovery_errors.clear();
+                                if let Err(error) = system.write_state(&current) {
+                                    bail!("gateway stopped, but failed to persist stopped state: {error:#}");
+                                }
+                            }
+                            println!("gateway stopped (recovery: success)");
+                            return Ok(());
+                        }
+                        Ok(ProcessOwnership::Owned) => {
+                            return cleanup_stop_state(system, &mut current, errors);
+                        }
+                        Err(error) => {
+                            let mut cleanup_errors = errors;
+                            cleanup_errors.push(format!(
+                                "verify sing-box pid {:?} identity: {error:#}",
+                                current.singbox_pid
+                            ));
+                            cleanup_errors.extend(system.restore_network(&current));
+                            return apply_stop_outcome(system, &mut current, cleanup_errors);
                         }
                     }
-                    println!("gateway stopped (recovery: success)");
-                    return Ok(());
                 }
                 SupervisorWait::Error(message) => {
                     return fail_stop_verification(system, &mut current, message);
@@ -1246,20 +1299,18 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
                 SupervisorWait::StillOwned => {}
             }
         } else {
-            // The supervisor reported recovery_failed. Preserve its persisted
-            // retry diagnostics and return them instead of claiming success.
+            // The supervisor reported recovery_failed. Finish the remaining
+            // process cleanup and network recovery in this same stop attempt,
+            // aggregate with the supervisor's diagnostics, and remain
+            // retryable until every step succeeds.
             let mut wait_errors = Vec::new();
             ensure_supervisor_exited(system, &current, timings, &mut wait_errors);
             current.recovery_errors.extend(wait_errors);
             if current.recovery_errors.is_empty() {
                 current.recovery_errors.push("supervisor reported recovery_failed".into());
             }
-            if let Err(error) = system.write_state(&current) {
-                current
-                    .recovery_errors
-                    .push(format!("persist recovery_failed state: {error:#}"));
-            }
-            return Err(stop_failure(&current));
+            let prior_errors = current.recovery_errors.clone();
+            return cleanup_stop_state(system, &mut current, prior_errors);
         }
         state = current;
     }
@@ -1269,9 +1320,14 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
     // The supervisor may have written a newer state (for example its
     // sing-box_pid) after our last poll; use the freshest record before
     // terminating orphan processes.
-    if let Some(latest) = system.read_state() {
+    if let Some(mut latest) = system.read_state() {
         if latest.state == "recovery_failed" {
-            return Err(stop_failure(&latest));
+            let mut prior = latest.recovery_errors.clone();
+            ensure_supervisor_exited(system, &latest, timings, &mut prior);
+            if prior.is_empty() {
+                prior.push("supervisor reported recovery_failed".into());
+            }
+            return cleanup_stop_state(system, &mut latest, prior);
         }
         state = latest;
     }
@@ -1301,11 +1357,7 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
             ));
         }
     }
-    if let Err(error) = system.terminate_child(&state) {
-        errors.push(format!("terminate sing-box: {error:#}"));
-    }
-    errors.extend(system.restore_network(&state));
-    apply_stop_outcome(system, &mut state, errors)
+    cleanup_stop_state(system, &mut state, errors)
 }
 
 fn stop_stale(system: &mut dyn StopSystem, mut state: State) -> Result<()> {
@@ -1335,11 +1387,7 @@ fn stop_stale(system: &mut dyn StopSystem, mut state: State) -> Result<()> {
     if let Err(error) = system.write_state(&state) {
         errors.push(format!("persist recovering state: {error:#}"));
     }
-    if let Err(error) = system.terminate_child(&state) {
-        errors.push(format!("terminate sing-box: {error:#}"));
-    }
-    errors.extend(system.restore_network(&state));
-    apply_stop_outcome(system, &mut state, errors)
+    cleanup_stop_state(system, &mut state, errors)
 }
 
 fn apply_stop_outcome(
@@ -1515,7 +1563,9 @@ mod tests {
     enum OnTerm {
         StayAlive,
         GracefulStop,
+        GracefulStopChildAlive,
         GracefulRecoveryFailed,
+        GracefulRecoveryFailedChildAlive,
         ExitWithoutTerminal,
     }
 
@@ -1611,6 +1661,14 @@ mod tests {
                     self.supervisor_alive = false;
                     self.child_alive = false;
                 }
+                OnTerm::GracefulStopChildAlive => {
+                    if let Some(state) = self.state.as_mut() {
+                        state.state = "stopped".into();
+                        state.recovery_status = "success".into();
+                        state.recovery_errors.clear();
+                    }
+                    self.supervisor_alive = false;
+                }
                 OnTerm::GracefulRecoveryFailed => {
                     if let Some(state) = self.state.as_mut() {
                         state.state = "recovery_failed".into();
@@ -1620,6 +1678,15 @@ mod tests {
                     }
                     self.supervisor_alive = false;
                     self.child_alive = false;
+                }
+                OnTerm::GracefulRecoveryFailedChildAlive => {
+                    if let Some(state) = self.state.as_mut() {
+                        state.state = "recovery_failed".into();
+                        state.recovery_status = "failed".into();
+                        state.recovery_errors =
+                            vec!["supervisor: restore forwarding failed".into()];
+                    }
+                    self.supervisor_alive = false;
                 }
                 OnTerm::ExitWithoutTerminal => {
                     self.supervisor_alive = false;
@@ -1724,7 +1791,7 @@ mod tests {
 
         stop_with_system(&mut fake, test_timings()).unwrap();
         assert_eq!(fake.restore_calls, 2, "stopped state is idempotent");
-        assert_eq!(fake.terminate_calls, 2);
+        assert_eq!(fake.terminate_calls, 1, "no signal to an already exited child");
     }
 
     #[test]
@@ -1793,13 +1860,72 @@ mod tests {
         let state = fake.state.as_ref().unwrap();
         assert_eq!(state.state, "recovery_failed");
         assert_eq!(fake.signals, vec![false]);
-        assert_eq!(fake.restore_calls, 0);
+        assert_eq!(
+            fake.restore_calls, 1,
+            "the same stop must retry remaining network recovery"
+        );
+        assert!(state.recovery_errors.iter().any(|error| error.contains("supervisor:")));
 
         stop_with_system(&mut fake, test_timings()).unwrap();
         let state = fake.state.as_ref().unwrap();
         assert_eq!(state.state, "stopped");
         assert_eq!(state.recovery_status, "success");
+        assert_eq!(fake.restore_calls, 2);
+    }
+
+    #[test]
+    fn supervisor_recovery_failure_cleans_live_child_in_same_stop() {
+        let mut fake = fake_stop(
+            test_state("running"),
+            true,
+            true,
+            OnTerm::GracefulRecoveryFailedChildAlive,
+        );
+        let error = stop_with_system(&mut fake, test_timings()).unwrap_err();
+        assert!(format!("{error:#}").contains("supervisor: restore forwarding failed"));
+        assert_eq!(fake.signals, vec![false]);
+        assert_eq!(fake.terminate_calls, 1, "live child was cleaned in this stop");
+        assert!(!fake.child_alive);
+        assert_eq!(fake.restore_calls, 1, "network recovery retried in this stop");
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "recovery_failed");
+        assert!(state.recovery_errors.iter().any(|error| error.contains("supervisor:")));
+
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(state.recovery_status, "success");
+        assert_eq!(fake.restore_calls, 2);
+    }
+
+    #[test]
+    fn supervisor_success_with_live_child_is_reconciled_and_restored() {
+        let mut fake = fake_stop(
+            test_state("running"),
+            true,
+            true,
+            OnTerm::GracefulStopChildAlive,
+        );
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        assert_eq!(fake.signals, vec![false]);
+        assert_eq!(fake.terminate_calls, 1, "state file success is not trusted alone");
+        assert!(!fake.child_alive);
         assert_eq!(fake.restore_calls, 1);
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(state.recovery_status, "success");
+    }
+
+    #[test]
+    fn state_file_stopped_with_live_child_is_reconciled() {
+        let mut fake = fake_stop(test_state("stopped"), false, true, OnTerm::StayAlive);
+        stop_with_system(&mut fake, test_timings()).unwrap();
+        assert_eq!(fake.terminate_calls, 1);
+        assert!(!fake.child_alive);
+        assert_eq!(fake.restore_calls, 1);
+        let state = fake.state.as_ref().unwrap();
+        assert_eq!(state.state, "stopped");
+        assert_eq!(state.recovery_status, "success");
     }
 
     #[test]
