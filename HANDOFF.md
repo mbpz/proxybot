@@ -367,3 +367,41 @@ skipped），不得写成已发布；`minimal-v2.0.0` 未改动；从未发布�
   published 2.0.0/2.1.1 macOS 资产 unsigned/unnotarized。
 - Linear MIN-4/MIN-12 仍需按监督授权更新最终发布证据，并明确保留未验收项；
   不得把 root/实机/签名写成通过。
+
+---
+
+# GitHub hosted root Gateway validation（2026-12-26）
+
+**结果：** `workflow_dispatch` run **`51898438567`** completed/success，head
+`88ed0adb18adb4c9b45419fd8f6956ff43767be9`（工作流树等同 `efadbf5`+main docs），
+artifact **`gateway-root-validation-51898438567-1`** 已下载并核对于
+`/private/tmp/gateway-root-validation-88ed`。
+
+- 环境是 GitHub-hosted **ephemeral macOS 26.7.3 ARM64 VM**
+  (`RELEASE_ARM64_VMAPPLE`, build 25G342)，不是物理 Mac；`sudo -n` 后 uid 0。
+  ProxyBot 2.1.1；测试用 sing-box v1.14.4 revision `c005f353...`，Go 1.26.10，
+  tags `with_gvisor,with_quic`。
+- `CAPABILITY_RESULT: PASS`（root/sudo、pf query/anchor、launchd system、
+  default route、tun-probe 创建 utun、sing-box version、ProxyBot API、初始
+  forwarding=0、utun6 初始不存在）。
+- Section A `minimal/gateway-launchd-test.sh`：`TEST COMPLETE PASS=22 FAIL=0`
+  （真实 TUN/pf/forwarding/launchd 生命周期、stop/crash/no-auto-restart/
+  uninstall/internet）。
+- Section B：先验证/归档/删除停止的 owned state；注入
+  `PROXYBOT_RECOVERY_FAIL=1` start 后 running、utun6/forwarding=1/anchor rules；
+  首次 stop 非零1且保留 `recovery_failed`+injected error+retry hint，
+  supervisor/sing-box 消失；重试 stop 0→`stopped`/errors empty；anchors 空、
+  utun6 无、forwarding0、Mac HTTPS200；重复 stop 幂等。
+- Section C：kill -9 supervisor 确认消失/留下 stale running；注入
+  `uninstall-service` 非零1但移除 plist/unload job并保留 `recovery_failed`；
+  重试 uninstall 0；anchors 空、utun6 无、forwarding0、Mac HTTPS200。
+- 总计 `PASS=54 FAIL=0` / `VALIDATION_RESULT: PASS`；最终 artifact state
+  `stopped`/recovery success/errors[]，cleanup 记录 forwarding `0 -> 0`。
+- **首次 harness 失败历史：** run `51897575052` 的 Section B 因 Section A 遗留
+  owned stopped state 被注入 env 的旧状态清理提前消费而失败；这是测试编排问题，
+  不是产品/Gateway 失败；`88ed0ad` 增加验证 idle/无残留 PID 后归档清理，重跑
+  `51898438567` 全通过。
+- **覆盖边界：** 上述是 ephemeral VM 的 non-interactive root subset，不是物理
+  Mac/手机验收，也不使 Gateway Beta 晋级；交互 sleep/wake、Wi-Fi/CIDR 切换、
+  真实手机浏览仍需手工隔离 root host。Checklist 只勾选匹配 automate 证据的
+  root 项，其余保持未勾选；本批仅文档更新，无代码/workflow/tag 变化。

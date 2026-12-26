@@ -69,92 +69,93 @@ These are fake-system unit tests. They do not touch this Mac's real
 `/Library/LaunchDaemons`, launchd jobs, TUN interface, pf anchors, or
 `net.inet.ip.forwarding`.
 
-## Still required on an isolated root macOS host
+## Isolated root macOS validation
 
-Not executed in this environment (uid 501, no root, no isolated host):
+### GitHub-hosted ephemeral macOS root run (2026-12-26) — PASS
+
+- **Run:** `workflow_dispatch` run **`51898438567`** completed/success; head
+  `88ed0adb18adb4c9b45419fd8f6956ff43767be9` (final workflow tree equals
+  `efadbf5` plus the current main docs). Artifact
+  **`gateway-root-validation-51898438567-1`** was downloaded and inspected at
+  `/private/tmp/gateway-root-validation-88ed`.
+- **Environment:** GitHub-hosted ephemeral Apple VM
+  `Darwin ... RELEASE_ARM64_VMAPPLE arm64`, macOS **26.7.3** build **25G342**;
+  not a physical Mac. After `sudo -n`, uid 0 (root). ProxyBot **2.1.1**;
+  test-only sing-box **v1.14.4** revision
+  `c005f35300ce76427dc285481ec5695f5b179cd2`, Go 1.26.10, tags
+  `with_gvisor,with_quic` (not bundled/published).
+- **Capability probe:** `CAPABILITY_RESULT: PASS` — root/sudo, pfctl query,
+  pf anchor load/flush, launchd system domain, default route, root
+  `tun-probe` created a utun, sing-box version, ProxyBot API, `utun6`
+  initially absent, initial `net.inet.ip.forwarding=0`.
+- **A — launchd lifecycle:** `minimal/gateway-launchd-test.sh` reported
+  `TEST COMPLETE PASS=22 FAIL=0`: bad install rejected/no plist, install without
+  autostart, launchd job loaded, explicit start, repeated start rejected,
+  exactly one supervisor, kill -9 sing-box → exited with no automatic restart,
+  explicit restart, stop → stopped/no restart, forwarding 0, utun6 removed,
+  uninstall removed plist/unloaded job, forwarding clean/no utun6, Mac internet.
+- **B — recovery injection/retry:** after asserting the Section A state was
+  `stopped`/absent and no recorded supervisor/sing-box PID or matching process
+  was alive, the owned `/tmp/proxybot-gateway` state was archived and removed
+  (artifact `gateway-state-before-injection`). Injected
+  `PROXYBOT_RECOVERY_FAIL=1` start reached `running` with `utun6`,
+  forwarding=1 and `com.apple/proxybot-tun` anchor rules. First stop returned
+  **non-zero 1**, retained `recovery_failed` with the injected error and status
+  retry hint, and supervisor/sing-box were gone. Retry stop returned **0** and
+  converged to `stopped` with empty `recovery_errors`; anchors were empty,
+  utun6 removed, forwarding 0, Mac HTTPS 200. Repeated stop was idempotent.
+- **C — crash-after-uninstall/retry:** service install/start with one
+  supervisor; kill -9 supervisor confirmed it disappeared and left stale
+  `running`. Injected `uninstall-service` returned **non-zero 1**, still
+  removed the plist and unloaded the launchd job, and retained
+  `recovery_failed` + injected error. Retry `uninstall-service` without
+  injection returned **0**; anchors empty, utun6 removed, forwarding 0, Mac
+  HTTPS 200.
+- **Overall:** `PASS=54 FAIL=0` and `VALIDATION_RESULT: PASS`. Final cleanup
+  state: `state=stopped`, `recovery_status=success`, `recovery_errors=[]`;
+  cleanup log shows `net.inet.ip.forwarding: 0 -> 0`, no plist, no utun6 and
+  empty anchors.
+- **First harness attempt (history, not a product failure):** run
+  `51897575052` failed in Section B. Section A left an owned stopped state in
+  `/tmp/proxybot-gateway`; `PROXYBOT_RECOVERY_FAIL=1 gateway start` consumed the
+  env var while recovering that old state and failed before spawning the new
+  supervisor. The fix archived/removed the verified-idle owned state before the
+  injected start (commit `88ed0ad`), after which run `51898438567` passed. Do not
+  record run `51897575052` as a product/Gateway failure.
+- **Scope limit:** this hosted ephemeral VM proves the non-interactive root
+  lifecycle/pf/TUN/forwarding/recovery/crash-after-uninstall gates only. It is
+  **not** a physical Mac, not physical-phone/Windows/Intel acceptance, and not a
+  Gateway Beta promotion. Sleep/wake, Wi-Fi/CIDR switch and real-phone browsing
+  are still outside automated coverage and remain manual isolated-host checks.
+
+### Still manual on an isolated interactive root host
+
+The non-interactive `gateway-launchd-test.sh` and the injected recovery/crash
+paths are now covered by hosted run `51898438567`. The interactive stages still
+need an authorized physical/isolated macOS host (a script cannot safely choose
+another Wi-Fi or confirm phone browsing on an ephemeral runner):
 
 ```bash
-# Gateway lifecycle, TUN/pf/forwarding and Mac network regression:
+# Interactive sleep/wake, Wi-Fi off/on, different network, manual phone checks:
 sudo sh minimal/gateway-lifecycle-test.sh
-sudo sh minimal/gateway-launchd-test.sh
 sudo sh minimal/gateway-service-lifecycle-test.sh
-
-# Failure/retry injection with a controlled supervisor environment:
-# Ensure no LaunchDaemon is installed first (`sudo proxybot gateway
-# uninstall-service`) so `gateway start` spawns the direct supervisor; a
-# launchd-started service does not inherit this shell's env var. Otherwise set
-# the variable on the launchd job or exercise the stale-supervisor stop path.
-sudo env PROXYBOT_RECOVERY_FAIL=1 proxybot gateway start
-sudo proxybot gateway stop; echo "exit=$?"   # expect non-zero, state recovery_failed
-proxybot gateway status                       # expect recovery_failed + errors + retry hint
-sudo proxybot gateway stop; echo "exit=$?"   # expect exit 0, state stopped
-pfctl -a com.apple/proxybot-tun -sr           # expect empty
-ifconfig utun6 2>&1                           # expect no utun6
-sysctl -n net.inet.ip.forwarding              # expect 0
-curl -sS -m 8 -o /dev/null -w '%{http_code}\n' https://example.com
-
-# Crash-after-uninstall path (isolated host): kill -9 the supervisor, leave
-# stale state, then `sudo proxybot gateway uninstall-service`; if recovery is
-# injected to fail, confirm non-zero with retained recovery_failed, then retry.
 ```
 
-### Dispatch-only hosted root validation workflow (not yet run)
+The earlier manual recovery command sequence (`PROXYBOT_RECOVERY_FAIL=1`
+start/stop/retry, `pfctl`/`ifconfig`/`sysctl`/curl checks and crash-after-uninstall)
+is retained in the workflow sections above and in the artifact logs; rerun it
+only on an isolated host.
 
-A separate read-only workflow `.github/workflows/gateway-root-validation.yml`
-(and orchestrator `.github/scripts/gateway-root-validation.sh`) is prepared for
-an ephemeral GitHub-hosted macOS runner with passwordless `sudo`. It is
-`workflow_dispatch` only, checks out the exact dispatched `github.sha`, has
-`contents: read`, never publishes/tags/releases, and uploads logs as an
-artifact even on failure. It performs explicit capability probes first
-(launchd system domain, `pfctl` query + harmless anchor load, root
-`proxybot tun-probe`, sing-box version, default route, ProxyBot API and
-`utun6` absence). If a probe fails the workflow fails with
-`CAPABILITY_RESULT: FAIL`; it does not report a pass or leave a job hanging.
+Acceptance mapping and observed result for run `51898438567`:
 
-When capability probes pass it runs, with bounded perl-alarm timeouts and an
-EXIT trap that stops/uninstalls the gateway, flushes ProxyBot pf anchors and
-restores initial forwarding. Destructive cleanup is guarded by
-`CLEANUP_OWNED`: it is enabled (and a `cleanup-owned` artifact marker written)
-only after all capability/preconditions succeed, so a failed precondition on a
-non-disposable host never stops a pre-existing service or deletes its plist/
-anchors/forwarding. The workflow cleanup step honors the same marker; it only
-always stops the local ProxyBot server it started. The sequence:
-
-- `minimal/gateway-launchd-test.sh` (the non-interactive launchd lifecycle,
-  bad install, no autostart, start/stop, child kill/no auto-restart, forwarding,
-  utun6 and Mac internet checks);
-- before the injected start, section B asserts the state left by section A is
-  `stopped`/absent and that no recorded supervisor/sing-box PID or matching
-  process is alive, archives `/tmp/proxybot-gateway` into the artifact log
-  directory, and removes only that owned state directory so
-  `PROXYBOT_RECOVERY_FAIL=1` is inherited by the new supervisor rather than
-  consumed by stale-state cleanup;
-- direct `PROXYBOT_RECOVERY_FAIL=1` start → non-zero stop → preserved
-  `recovery_failed`/injected error/status retry hint → successful retry →
-  idempotent repeated stop, plus running TUN/pf-anchor/forwarding checks;
-- launchd service crash-after-uninstall: kill -9 supervisor, run
-  `uninstall-service` with injected recovery failure (expect non-zero,
-  retained diagnostics, but plist/bootout still attempted), then retry without
-  injection and verify clean anchors/utun6/forwarding/Mac HTTPS.
-
-The interactive sleep/Wi-Fi/different-network/phone portions of
-`gateway-lifecycle-test.sh` and `gateway-service-lifecycle-test.sh` are **not**
-run by this ephemeral workflow; they remain manual isolated-host checks.
-Local non-root dry-run (`bash .github/scripts/gateway-root-validation.sh
---dry-run`) and non-root refusal were verified, but the workflow has **not
-been dispatched/pushed yet**, so it is not evidence of root acceptance and all
-MIN-3 root items remain unchecked.
-
-Acceptance mapping for the dispatch-only workflow:
-
-| MIN-3 requirement | Workflow evidence when it runs successfully |
+| MIN-3 requirement | Run 51898438567 evidence |
 | --- | --- |
-| launchd install/start/stop/crash/no-auto-restart/uninstall, bad install, repeated start, single supervisor | `minimal/gateway-launchd-test.sh` output (`PASS`/`FAIL` counters in artifact) |
-| real TUN/pf anchor/forwarding + Mac network restored | capability `tun-probe`/pf-anchor-load probes; running checks (`utun6`, forwarding=1, `com.apple.proxybot-tun` non-empty); post-stop checks in `check_clean_network` (anchors empty, utun6 gone, forwarding=0, HTTPS 200) |
-| `PROXYBOT_RECOVERY_FAIL=1` visible/retryable failure | B. first stop non-zero, state `recovery_failed` with injected error, status retry hint, supervisor/sing-box gone, retry stop=0 and state `stopped` |
-| repeated stop | B. repeated stop after convergence returns 0 |
-| crash-after-uninstall, retained `recovery_failed`, retry | C. kill -9 supervisor while service running, injected `uninstall-service` non-zero with plist/job cleanup attempted, retained state/error, retry uninstall=0 and clean network |
-| sleep/wake, Wi-Fi switch/CIDR change, phone browsing | **Not covered by ephemeral workflow**; still requires `gateway-lifecycle-test.sh` / `gateway-service-lifecycle-test.sh` on an isolated interactive root host |
+| launchd install/start/stop/crash/no-auto-restart/uninstall, bad install, repeated start, single supervisor | A `gateway-launchd-test.sh`: `PASS=22 FAIL=0` |
+| real TUN/pf anchor/forwarding + Mac network restored | capability probes + running checks (`utun6`, forwarding=1, anchor rules) + post-stop checks (anchors empty, utun6 gone, forwarding=0, HTTPS 200) in B/C |
+| `PROXYBOT_RECOVERY_FAIL=1` visible/retryable failure | B: first stop non-zero 1, `recovery_failed` + injected error, retry hint, supervisor/sing-box gone, retry stop=0 → `stopped`/errors empty |
+| repeated stop | B: repeated stop returned 0 |
+| crash-after-uninstall, retained `recovery_failed`, retry | C: kill -9 supervisor confirmed gone/stale running; injected uninstall non-zero 1, plist/job removed, retained error; retry uninstall=0 and clean network |
+| sleep/wake, Wi-Fi switch/CIDR change, phone browsing | **Not covered by ephemeral workflow** — still requires the manual lifecycle scripts on an isolated interactive root host |
 
 Also required before release: physical-device/phone, Windows, and Intel
 acceptance are separate workstreams and are not claimed by this document.
@@ -194,5 +195,7 @@ acceptance are separate workstreams and are not claimed by this document.
 
 Local verification after this hardening: `cargo test --locked --offline`
 55 passed; `cargo clippy --locked --offline --all-targets -- -D warnings`
-passed. Real pf/TUN/launchd/root validation remains outstanding as listed
-above.
+passed. The subsequent GitHub-hosted ephemeral macOS root run `51898438567`
+then passed the non-interactive pf/TUN/launchd/recovery/crash-after-uninstall
+subset; interactive sleep/Wi-Fi/phone and physical-Mac validation remain
+outstanding as listed above.

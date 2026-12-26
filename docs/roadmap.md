@@ -63,14 +63,18 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
 - Windows x64 physical-device acceptance (proxy, CA page/trust, trusted-CA
   HTTPS, firewall and uninstall checks) before a Windows support claim; the
   published ZIP and hosted CI are not device acceptance.
-- Root-isolated macOS Gateway validation (pf/TUN/forwarding/launchd) for 2.1.1;
-  tag publication and published-asset checksum verification are complete and
-  recorded in the 2.1.1 release notes.
+- Automated non-interactive root macOS Gateway subset for 2.1.1 (launchd/pf/TUN/
+  forwarding/recovery/crash-after-uninstall) passed hosted ephemeral run
+  `51898438567` (`PASS=54 FAIL=0`); interactive sleep/Wi-Fi/CIDR/phone and
+  physical-Mac validation remain outstanding. Tag publication and asset
+  checksum verification are complete in the 2.1.1 release notes.
 
 ## Next
 
-1. Run root-isolated macOS Gateway checks and recovery-failure injection for
-   2.1.1; complete Windows/Intel/phone physical-device acceptance.
+1. Complete interactive sleep/wake, Wi-Fi/CIDR and real-phone Gateway checks
+   for 2.1.1 on an isolated interactive root host; complete Windows/Intel/phone
+   physical-device acceptance. The automated non-interactive root subset passed
+   run `51898438567`.
 2. External Mac release-candidate acceptance on the published 2.1.1 GitHub
    release assets.
 3. Upgrade validation from 0.1.13 and the previous data directory.

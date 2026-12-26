@@ -43,7 +43,7 @@ evidence; 2.1.1 is now published as `minimal-v2.1.1`.
 
 | CLI version | State | Evidence |
 | --- | --- | --- |
-| 2.1.1 | **Published** as `minimal-v2.1.1` at tag commit `5eba36e8d6875162e2dd4b2a7c78db3be9f474fe` (tag object `11f20e0a3e3f3075d87e547ce17b2e450b8c5398`) | Hosted CI run `51889312128` passed macOS/Windows; Pages `51889312113`; release run `51890630390` succeeded (arm64 first queue cancelled, same-job rerun succeeded), 10 assets verified. Local `cargo test` 55/55, clippy, cURL 12/12, TLS 5/5, UI 3/3, validator PASS=11, local package smoke 18/18. See `docs/status/2026-12-26-release-2.1.1.md`. |
+| 2.1.1 | **Published** as `minimal-v2.1.1` at tag commit `5eba36e8d6875162e2dd4b2a7c78db3be9f474fe` (tag object `11f20e0a3e3f3075d87e547ce17b2e450b8c5398`) | Hosted CI run `51889312128` passed macOS/Windows; Pages `51889312113`; release run `51890630390` succeeded (arm64 first queue cancelled, same-job rerun succeeded), 10 assets verified. Hosted ephemeral root validation run `51898438567` passed `PASS=54 FAIL=0` (non-interactive launchd/pf/TUN/recovery/crash subset; not physical Mac/phone/Beta promotion). Local `cargo test` 55/55, clippy, cURL 12/12, TLS 5/5, UI 3/3, validator PASS=11, local package smoke 18/18. See `docs/status/2026-12-26-release-2.1.1.md`. |
 | 2.1.0 | **Tag `minimal-v2.1.0` pushed and preserved, but NO GitHub Release; release run `51887485377` passed validate/Windows x64/macOS x64, arm64 `macos-14` build cancelled twice before runner allocation, publish skipped; superseded by 2.1.1** | GitHub Release/assets not created; see `docs/status/2026-12-26-release-2.1.0.md` failure audit. |
 | 2.0.0 | **Published** as `minimal-v2.0.0` at tag commit `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183` | Hosted Minimal CLI CI run `41450530110`, tag CI run `41451429358`, tag release run `41451429010`; published macOS arm64/x64 tarballs and Windows x64 ZIP with SHA-256 files. Physical Windows/Intel/clean-Mac acceptance was not completed. |
 
@@ -69,7 +69,7 @@ physical-device evidence. `minimal-v2.0.0` was not modified.
 | --- | --- | --- |
 | Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device verified** | iPhone Safari/WeChat verified; no admin. 2.1.1 is published; it has not been rerun on a physical device. |
 | Explicit HTTP proxy (Windows x64) | **Published release + hosted CI passed; physical-device acceptance pending** | 2.1.1 ZIP is published and 2.0.0 remains published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke; real-device proxy/CA trust/HTTPS/firewall/uninstall checks remain open. Copy-as-cURL is hidden on Windows until PowerShell quoting is verified. |
-| Gateway (TUN + sing-box) | **macOS Beta** | Not a Core support claim; see limitations. 2.1.1 local fault-injection tests pass; root-isolated macOS validation is still pending. |
+| Gateway (TUN + sing-box) | **macOS Beta** | Not a Core support claim; see limitations. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed the non-interactive launchd/TUN/pf/recovery/crash-after-uninstall subset (`PASS=54 FAIL=0`). Interactive sleep/Wi-Fi/CIDR/phone and physical-Mac validation remain pending; this does not promote Gateway Beta. |
 | Passive sniff | Experimental / macOS only | Metadata only; no decryption |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | Historical research only; not the gateway implementation |
 
@@ -100,14 +100,43 @@ physical-device evidence. `minimal-v2.0.0` was not modified.
   `d9836bf7c7f695cdc3dd00cc4cac21de1ce0baafc4164c82355d5d96876bccd8`
   (not a published asset).
 - **Completed for 2.1.1:** hosted CI, tag/release workflow and 10-asset SHA-256
-  verification. **Not executed for 2.1.1:** root-isolated macOS Gateway checks;
-  physical macOS ARM64 clean/upgrade, Intel, Windows and phone acceptance. See the release checklist and the MIN-3 status record.
+  verification; plus the non-interactive GitHub-hosted ephemeral macOS root
+  validation run `51898438567` (see below). **Not executed for 2.1.1:** physical
+  macOS ARM64 clean/upgrade, Intel, Windows and phone acceptance; interactive
+  sleep/Wi-Fi/CIDR/phone Gateway phases. See the release checklist and the
+  MIN-3 status record.
+
+## Hosted ephemeral root Gateway validation (2026-12-26)
+
+- Run **`51898438567`** (`workflow_dispatch`, head
+  `88ed0adb18adb4c9b45419fd8f6956ff43767be9`) completed/success; artifact
+  **`gateway-root-validation-51898438567-1`** inspected at
+  `/private/tmp/gateway-root-validation-88ed`.
+- Environment: GitHub-hosted ephemeral Apple VM (macOS 26.7.3 build 25G342,
+  ARM64 `RELEASE_ARM64_VMAPPLE`), uid 0 after sudo; ProxyBot 2.1.1; test-only
+  sing-box v1.14.4 revision `c005f353...`, Go 1.26.10, tags
+  `with_gvisor,with_quic`.
+- `CAPABILITY_RESULT: PASS` (pf/anchor, launchd, tun-probe, route, API, initial
+  forwarding=0). Section A `gateway-launchd-test.sh` `PASS=22 FAIL=0`; Section
+  B injected recovery first stop non-zero 1 → `recovery_failed` + error/retry
+  hint → retry stop 0/`stopped`/errors empty; repeated stop idempotent; Section
+  C kill -9 supervisor/stale state → injected uninstall non-zero 1 but
+  plist/job removed and diagnostics retained → retry uninstall 0. Overall
+  `PASS=54 FAIL=0`, `VALIDATION_RESULT: PASS`; final state `stopped`/recovery
+  success/errors empty, anchors empty, utun6 gone, forwarding 0, Mac HTTPS 200.
+- First harness attempt run `51897575052` failed in Section B because stale
+  owned state from Section A consumed the injected env before a new supervisor
+  started; this was test-orchestration only, fixed by archiving/removing the
+  verified-idle owned state (`88ed0ad`), and is not a product/Gateway failure.
+- **Not equivalent to physical Mac/phone acceptance or Gateway Beta promotion.**
+  Sleep/wake, Wi-Fi/CIDR switching, real-phone browsing and physical Mac
+  validation remain manual/unchecked.
 
 ## Gateway beta verified
 
-Recorded behavior from 2.0.0/earlier acceptance runs plus local automated tests;
-the root-isolated 2.1.1 revalidation remains pending (PB-02 changed
-stop/uninstall failure behavior).
+Recorded behavior from 2.0.0/earlier acceptance runs plus local automated tests
+and the hosted ephemeral root run above (non-interactive lifecycle/recovery only;
+interactive sleep/Wi-Fi/phone and physical-Mac checks remain pending).
 
 - TUN ingress and sing-box sniff/routing.
 - HTTPS MITM through Hudsucker, including upstream SNI rewrite.
@@ -138,18 +167,14 @@ stop/uninstall failure behavior).
 
 ## Not verified / not supported
 
-- 2.1.1 root-isolated macOS Gateway and physical-device acceptance remain
-  outstanding; tag/release publication and downloaded-asset checksum
-  verification are complete and recorded in the release notes.
-- 2.1.1 root-isolated macOS Gateway acceptance: real pf anchors, TUN,
-  `net.inet.ip.forwarding=0`, Mac/phone network recovery, launchd
-  install/start/crash/uninstall and recovery-failure/retry/crash-uninstall
-  injection. Commands are recorded in
-  `docs/status/2026-12-25-min3-gateway-recovery.md`. A dispatch-only read-only
-  workflow `.github/workflows/gateway-root-validation.yml` is prepared for an
-  ephemeral hosted macOS runner, but it has not been dispatched/run and does
-  not yet supply evidence; the interactive sleep/Wi-Fi/phone phases still
-  require a manual isolated root host.
+- Physical-device acceptance for 2.1.1 remains outstanding (macOS ARM64
+  clean/upgrade, macOS Intel, Windows x64, physical phone). The hosted ephemeral
+  root run `51898438567` covers only the non-interactive launchd/pf/TUN/
+  forwarding/recovery/crash-after-uninstall subset, not physical devices.
+- Interactive Gateway phases still require an isolated interactive root host:
+  sleep/wake, Wi-Fi/CIDR switch, real-phone browsing, automatic network
+  reconfiguration; these were not covered by the ephemeral workflow. See
+  `docs/status/2026-12-25-min3-gateway-recovery.md`.
 - 2.1.1 physical-device acceptance: macOS ARM64 clean/upgrade, macOS Intel,
   Windows x64 (proxy, CA page/trust, trusted-CA HTTPS, firewall/private-network
   prompt and uninstall), and physical phone HTTP/HTTPS. Hosted CI is not device
@@ -215,6 +240,7 @@ Before a public Gateway release:
    qualified legal review and signing/notarization remain required before
    bundling, modification or commercial/external distribution.
 3. Device list/filter UI (P4.4), preserving unknown/inferred semantics.
-4. launchd/sleep/Wi-Fi lifecycle gates (recorded tests above; automatic network
-   reconfiguration still out of scope) and 2.1.1 root-isolated revalidation.
+4. Interactive launchd/sleep/Wi-Fi lifecycle gates (automatic network
+   reconfiguration still out of scope); the automated noninteractive root
+   subset passed run `51898438567`, while interactive/physical checks remain.
 5. Release/package/clean-environment checklist.

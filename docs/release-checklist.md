@@ -18,11 +18,13 @@ sign off hosted CI, root-isolated macOS, or device acceptance.
 
 **2.1.1 release decision (2026-12-26, maintainer/supervisor):** maintainer and
 supervisor authorized publishing 2.1.1 with the limitations disclosed
-in the release notes and docs, and 2.1.1 is now published, while root-isolated macOS Gateway validation,
-Windows/Intel/physical-phone device acceptance, and signing/notarization remain
-**NOT passed and unchecked**. This is a scoped release decision for 2.1.1 only;
-it does not claim every blocking item passed, does not sign off those gates, and
-does not waive the requirements for future releases. Gateway remains Beta.
+in the release notes and docs, and 2.1.1 is now published. The non-interactive
+root macOS subset is recorded below from hosted run `51898438567`; remaining
+interactive/physical-root checks, Windows/Intel/physical-phone device acceptance,
+and signing/notarization remain **NOT passed and unchecked**. This is a scoped
+release decision for 2.1.1 only; it does not claim every blocking item passed,
+does not sign off those gates, and does not waive the requirements for future
+releases. Gateway remains Beta.
 
 ## 2.1.1 release — local verification completed before publishing (2026-12-26)
 
@@ -118,32 +120,50 @@ unchecked.
   the CA for 2.1.1.
 - [ ] Clean external Mac download/GitHub release-candidate acceptance for 2.1.1.
 
-### Gateway root-isolated macOS (blocking)
+### Gateway root-isolated macOS (automated subset passed; interactive/physical pending)
 
-Local MIN-3/2.1.1 fake-system tests passed, but real system validation was not
-executed in this non-root environment. Required commands are listed in
-`docs/status/2026-12-25-min3-gateway-recovery.md`.
-A dispatch-only read-only workflow `.github/workflows/gateway-root-validation.yml`
-is prepared for an ephemeral hosted macOS runner (capability probes + bounded
-launchd/recovery/crash-after-uninstall validation + artifact logs). It has not
-been dispatched yet; its results must be recorded before any root item is
-checked. The interactive sleep/Wi-Fi/phone scripts still require manual
-isolated-host execution.
+**Automated root evidence — run `51898438567` (2026-12-26):** GitHub-hosted
+ephemeral macOS 26.7.3 ARM64 VM (`RELEASE_ARM64_VMAPPLE`, not a physical Mac),
+artifact `gateway-root-validation-51898438567-1` inspected. `CAPABILITY_RESULT:
+PASS`; Section A `gateway-launchd-test.sh` `TEST COMPLETE PASS=22 FAIL=0`;
+Sections B/C recovery/crash checks all passed; overall `PASS=54 FAIL=0`,
+`VALIDATION_RESULT: PASS`; final cleanup state `stopped`, recovery success,
+errors empty. First harness attempt run `51897575052` failed in Section B due to
+stale owned state consuming the injected env (orchestration issue, fixed in
+`88ed0ad`); it is **not** a product failure and rerun `51898438567` passed.
+This evidence does not cover physical Macs/phones or promote Gateway Beta.
 
-- [ ] launchd: service lifecycle (install/start/stop/crash/no-restart/uninstall)
-  and service-mode sleep/wake/Wi-Fi/manual-stop regression for 2.1.1.
-- [ ] Sleep/wake: no stale TUN or pf after wake; state/status accurate.
+- [x] launchd automated lifecycle for 2.1.1: bad install rejected/no plist,
+  install without autostart, explicit start, repeated start rejected with
+  exactly one supervisor, kill -9 sing-box → exited/no auto-restart, explicit
+  restart, stop → stopped/no restart, uninstall removed plist/unloaded job,
+  forwarding 0/utun6 gone/Mac internet. Evidence: A PASS=22 FAIL=0, run
+  `51898438567`.
+- [ ] service-mode sleep/wake/Wi-Fi/manual-stop regression (interactive; not
+  covered by the ephemeral workflow).
+- [ ] Sleep/wake: no stale TUN or pf after wake; state/status accurate
+  (interactive; not covered).
 - [ ] Wi-Fi switch/IP change: gateway reports stale/unknown and requires explicit
-  recovery (no automatic reconfiguration).
-- [ ] Recovery failure is visible/retryable and non-zero; never reports clean
-  stopped: injected `PROXYBOT_RECOVERY_FAIL=1` run, retry to `stopped`,
-  `recovery_failed` diagnostics preserved, repeated stop.
-- [ ] Uninstall removes ProxyBot resources and restores system network settings
-  (launchd service/plist and temporary-prefix tests); crash-after-uninstall and
-  bootout/plist/network failure reporting.
-- [ ] Isolated macOS check after recovery: pf anchors flushed, TUN gone,
-  `net.inet.ip.forwarding=0`, Mac/phone network normal.
-- [ ] Repeated/concurrent start is safe.
+  recovery (no automatic reconfiguration; interactive; not covered).
+- [x] Recovery failure is visible/retryable and non-zero; never reports clean
+  stopped: injected `PROXYBOT_RECOVERY_FAIL=1` first stop exited 1, state
+  `recovery_failed` + injected error + status retry hint, supervisor/sing-box
+  gone; retry stop exit 0 → `stopped`/errors empty; repeated stop idempotent.
+  Evidence: B, run `51898438567`.
+- [x] Crash-after-uninstall with injected recovery failure + retry: kill -9
+  supervisor confirmed gone and stale `running`; injected `uninstall-service`
+  exited 1, still removed plist/unloaded launchd job and retained
+  `recovery_failed`; retry exit 0 and clean state. Evidence: C, run
+  `51898438567`.
+- [ ] Temporary-prefix uninstall tests and independent real bootout/plist/
+  network failure injection beyond the automated crash path.
+- [x] Automated isolated recovery check: ProxyBot pf anchors empty, utun6 gone,
+  `net.inet.ip.forwarding=0`, Mac HTTPS 200 after retry and after crash/uninstall
+  retry. Evidence: B/C, run `51898438567`. Physical-phone network normal is not
+  covered.
+- [x] Repeated start is rejected/reaches no second supervisor in automated A.
+- [ ] Concurrent start stress and real-phone reachability during recovery
+  (interactive/not covered).
 
 ### Gateway data behavior
 
@@ -223,5 +243,6 @@ unnotarized workflow:
   paths or the 2.1.1 release.
 - The 2.0.0 lifecycle records include earlier launchd/sleep/Wi-Fi passes; PB-02
   showed the stop/uninstall failure path could still return success, so those
-  records are not a 2.1.1 sign-off and the 2.1.1 root-isolated gates remain
-  unchecked.
+  earlier records are not a 2.1.1 sign-off. The automated noninteractive root
+  subset is checked above from run `51898438567`; remaining interactive/
+  physical/signing gates stay unchecked.
