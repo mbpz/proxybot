@@ -251,6 +251,59 @@ test("ambiguous or mismatched Host headers fail closed", () => {
   }
 });
 
+test("bare IPv6 destinations are bracketed in the URL authority", () => {
+  const base = {
+    method: "GET",
+    scheme: "http",
+    path: "/v6",
+    req_body: null,
+    req_body_state: "none",
+  };
+  const cases = [
+    {
+      name: "bare IPv6 without Host header",
+      detail: { ...base, host: "::1", req_headers: [] },
+      url: "http://[::1]/v6",
+      hostHeader: null,
+    },
+    {
+      name: "bare IPv6 with matching bracketed Host and port",
+      detail: { ...base, host: "::1", req_headers: [["Host", "[::1]:8080"]] },
+      url: "http://[::1]:8080/v6",
+      hostHeader: "Host: [::1]:8080",
+    },
+    {
+      name: "bare IPv6 with matching bracketed Host without port",
+      detail: { ...base, host: "::1", req_headers: [["Host", "[::1]"]] },
+      url: "http://[::1]/v6",
+      hostHeader: "Host: [::1]",
+    },
+    {
+      name: "already bracketed IPv6 is not double bracketed",
+      detail: { ...base, host: "[::1]", req_headers: [] },
+      url: "http://[::1]/v6",
+      hostHeader: null,
+    },
+  ];
+  for (const item of cases) {
+    const built = curl.buildCurlArgv(item.detail);
+    assert.equal(built.ok, true, `${item.name}: ${built.error}`);
+    const urlIndex = built.argv.indexOf("--url");
+    assert.equal(built.argv[urlIndex + 1], item.url, item.name);
+    if (item.hostHeader !== null) {
+      assert.ok(built.argv.includes(item.hostHeader), item.name);
+    }
+  }
+  const mismatch = curl.buildCurlArgv({
+    ...base,
+    host: "::1",
+    req_headers: [["Host", "[::2]:8080"]],
+  });
+  assert.equal(mismatch.ok, false);
+  assert.match(mismatch.error, /differs from destination host/);
+  assert.equal("command" in mismatch, false);
+});
+
 const curlAvailable = spawnSync("curl", ["--version"], { stdio: "ignore" }).status === 0;
 
 test(
@@ -260,6 +313,7 @@ test(
     const trickyHeader = "single ' double \" $(echo PWNED) `echo PWNED` \\ backslash";
     const trickyBody = "line1\n'single' \"double\" $(echo PWNED) `echo PWNED` \\ end";
     const requestPath = "/items/a'b?filter[foo]=1&literal={a,b}&dollar=$&tick=`echo%20PWNED`&backslash=%5C";
+    const curlHome = mkdtempSync(join(tmpdir(), "proxybot-curl-home-"));
     let received = null;
     const server = http.createServer((request, response) => {
       let body = "";
@@ -298,7 +352,14 @@ test(
       };
       const built = curl.buildCurlCommand(detail, "sh");
       assert.equal(built.ok, true, built.error);
-      const env = { ...process.env, NO_PROXY: "*", no_proxy: "*" };
+      const env = {
+        ...process.env,
+        HOME: curlHome,
+        CURL_HOME: curlHome,
+        XDG_CONFIG_HOME: curlHome,
+        NO_PROXY: "*",
+        no_proxy: "*",
+      };
       for (const key of ["http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"]) {
         delete env[key];
       }
@@ -312,6 +373,7 @@ test(
       assert.equal(received.body, trickyBody);
     } finally {
       await new Promise((resolve) => server.close(resolve));
+      rmSync(curlHome, { recursive: true, force: true });
     }
   },
 );

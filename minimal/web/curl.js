@@ -92,6 +92,13 @@
     return value;
   }
 
+  function urlAuthorityHost(host) {
+    const value = String(host);
+    if (value.startsWith("[") && value.endsWith("]")) return value;
+    if (value.includes(":")) return `[${value}]`;
+    return value;
+  }
+
   function buildCurlArgv(detail) {
     if (!detail || typeof detail !== "object") return fail("request detail is unavailable");
     const { method, scheme, host, path, req_headers: headers, req_body: body } = detail;
@@ -116,7 +123,8 @@
     if (hostHeaders.length > 1) {
       return fail("multiple Host headers cannot be replayed unambiguously; refusing to copy");
     }
-    let authority = host;
+    const authorityHost = urlAuthorityHost(host);
+    let authority = authorityHost;
     if (hostHeaders.length === 1) {
       const hostValue = hostHeaders[0];
       if (hostValue.length === 0) {
@@ -134,7 +142,7 @@
           `Host header "${hostValue}" differs from destination host "${host}"; destination authority/port is ambiguous, refusing to copy`,
         );
       }
-      if (parsedHost.port !== null) authority = `${host}:${parsedHost.port}`;
+      if (parsedHost.port !== null) authority = `${authorityHost}:${parsedHost.port}`;
     }
 
     // --globoff keeps literal []/{} URL characters from turning into curl URL

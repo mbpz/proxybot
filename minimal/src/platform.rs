@@ -2,6 +2,16 @@ use std::ffi::OsStr;
 use std::net::UdpSocket;
 use std::path::{Path, PathBuf};
 
+/// `ps` formats start timestamps using the caller's locale and timezone. Use
+/// one canonical environment for both process identity capture and checks.
+pub(crate) fn configure_ps_command(command: &mut std::process::Command) {
+    command
+        .env("LC_ALL", "C")
+        .env("LANG", "C")
+        .env("LC_TIME", "C")
+        .env("TZ", "UTC");
+}
+
 pub fn data_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("PROXYBOT_DATA_DIR") {
         return PathBuf::from(dir);

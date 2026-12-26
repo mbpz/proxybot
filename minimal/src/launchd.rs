@@ -314,7 +314,10 @@ pub fn start_service() -> Result<()> {
     // Refuse to kick a second instance over a live supervisor.
     if let Some(state) = read_state() {
         if let Some(pid) = state.get("supervisor_pid").and_then(|v| v.as_u64()) {
-            if Command::new("ps").args(["-p", &pid.to_string(), "-o", "pid="]).output().map(|o| o.status.success() && !o.stdout.is_empty()).unwrap_or(false)
+            let mut ps = Command::new("ps");
+            ps.args(["-p", &pid.to_string(), "-o", "pid="]);
+            crate::platform::configure_ps_command(&mut ps);
+            if ps.output().map(|o| o.status.success() && !o.stdout.is_empty()).unwrap_or(false)
                 && state.get("state").and_then(|v| v.as_str()) == Some("running")
             {
                 bail!("gateway already running");

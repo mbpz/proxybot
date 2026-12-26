@@ -116,8 +116,18 @@ acceptance are separate workstreams and are not claimed by this document.
   matching termination, TERM-to-KILL ownership change, kill failure while
   owned, same-stop cleanup after supervisor failure, state-file
   `stopped` with live child, and idempotent retry convergence.
+- Follow-up blocker fix: all `ps` reads now force `LC_ALL=C`, `LANG=C`,
+  `LC_TIME=C`, `TZ=UTC` through one shared command helper so supervisor start
+  tokens are canonical across user locale/timezone (capture and verification
+  use the same path). `ps` failure or a missing field for a still-existing PID
+  is a verification error (`recovery_failed`, retryable), never `Gone`;
+  `pid_exists` uses `kill(pid, 0)` instead of localized `ps` output. Tests
+  cover the command environment override, locale-formatted start-token mismatch
+  and an optional actual `ps` subprocess comparison under different external
+  locale/TZ (the local sandbox blocks `ps`, so that subprocess comparison runs
+  only where process spawning is permitted).
 
 Local verification after this hardening: `cargo test --locked --offline`
-53 passed; `cargo clippy --locked --offline --all-targets -- -D warnings`
+55 passed; `cargo clippy --locked --offline --all-targets -- -D warnings`
 passed. Real pf/TUN/launchd/root validation remains outstanding as listed
 above.

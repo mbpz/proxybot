@@ -36,8 +36,9 @@ implementation evidence; see `docs/status/2026-12-25-release-2.0.1.md`.
   producing a partial command. `--globoff` and curl's empty-header syntax are
   used. A matching captured `Host` header and its explicit non-default port are
   preserved in the URL/header; mismatched, malformed or multiple `Host` headers
-  fail closed with a clear reason. The copy entry is hidden on Windows until a
-  verified PowerShell format exists.
+  fail closed with a clear reason. Bare IPv6 destinations are bracketed in the
+  URL authority (with and without a captured Host header/port). The copy entry
+  is hidden on Windows until a verified PowerShell format exists.
 - **Gateway recovery truthfulness (`PB-02`):** `gateway stop`, the supervisor,
   and `gateway uninstall-service` now distinguish process exit, launchd cleanup
   and network recovery. Recovery failures return non-zero, persist
@@ -45,6 +46,9 @@ implementation evidence; see `docs/status/2026-12-25-release-2.0.1.md`.
   only a complete cleanup marks `stopped`. Remaining cleanup steps are still
   attempted after one fails. Bootout/plist/service-inspection failures are no
   longer swallowed, and stale state is re-read before orphan termination.
+  Process ownership reads `ps` with a canonical C/UTC environment so locale and
+  timezone cannot change the supervisor start token; a missing identity field
+  for a live PID is a retryable verification error, never reported as `Gone`.
 - **Release tag binding (`PB-03`):** `minimal-v*` tag push is the only publish
   entry point. Validation, macOS/Windows builds and publication use the same
   resolved and verified annotated-tag commit SHA; publish re-checks the tag

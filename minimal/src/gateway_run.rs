@@ -146,20 +146,31 @@ enum ProcessOwnership {
     Foreign,
 }
 
+fn configure_ps_command(command: &mut Command) {
+    crate::platform::configure_ps_command(command);
+}
+
+fn ps_command(pid: u32, field: &str) -> Command {
+    let mut command = Command::new("ps");
+    command.args(["-p", &pid.to_string(), "-o", field]);
+    configure_ps_command(&mut command);
+    command
+}
+
+fn pid_exists(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    let result = unsafe { libc::kill(pid as libc::pid_t, 0) };
+    result == 0
+        || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+}
+
 fn ps_field(pid: u32, field: &str) -> Result<Option<String>> {
-    let out = Command::new("ps")
-        .args(["-p", &pid.to_string(), "-o", field])
-        .output()
-        .context("run ps")?;
+    let out = ps_command(pid, field).output().context("run ps")?;
     if !out.status.success() {
-        let stdout = String::from_utf8_lossy(&out.stdout);
         let stderr = String::from_utf8_lossy(&out.stderr);
-        let stderr_lower = stderr.to_ascii_lowercase();
-        if stdout.trim().is_empty()
-            && (stderr.trim().is_empty()
-                || stderr_lower.contains("no such process")
-                || stderr_lower.contains("process id"))
-        {
+        if !pid_exists(pid) {
             return Ok(None);
         }
         bail!(
@@ -169,11 +180,17 @@ fn ps_field(pid: u32, field: &str) -> Result<Option<String>> {
         );
     }
     let value = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    Ok(if value.is_empty() { None } else { Some(value) })
+    if value.is_empty() {
+        if pid_exists(pid) {
+            bail!("ps -p {pid} -o {field} returned no value for an existing process");
+        }
+        return Ok(None);
+    }
+    Ok(Some(value))
 }
 
 fn alive(pid: u32) -> bool {
-    ps_field(pid, "pid=").ok().flatten().is_some()
+    pid_exists(pid)
 }
 
 /// Verify that a recorded PID still carries the identity captured when the
@@ -2137,6 +2154,87 @@ mod tests {
                 Some("other-start"),
             ),
             ProcessOwnership::Foreign
+        );
+        assert_eq!(
+            classify_supervisor_ownership(
+                "proxybot gateway supervise --instance i",
+                "Sat Dec 26 09:41:21 2026",
+                "i",
+                "proxybot gateway supervise --instance i",
+                Some("六 12月/26 09:41:21 2026"),
+            ),
+            ProcessOwnership::Foreign,
+            "locale/TZ-dependent ps output must not be compared against canonical capture"
+        );
+    }
+
+    #[test]
+    fn ps_commands_force_deterministic_locale_and_timezone() {
+        let mut command = Command::new("ps");
+        command
+            .env("LC_ALL", "zh_CN.UTF-8")
+            .env("LANG", "zh_CN.UTF-8")
+            .env("LC_TIME", "zh_CN.UTF-8")
+            .env("TZ", "Asia/Shanghai");
+        configure_ps_command(&mut command);
+        let envs: std::collections::HashMap<String, Option<String>> = command
+            .get_envs()
+            .map(|(key, value)| {
+                (
+                    key.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        assert_eq!(envs.get("LC_ALL").and_then(|value| value.as_deref()), Some("C"));
+        assert_eq!(envs.get("LANG").and_then(|value| value.as_deref()), Some("C"));
+        assert_eq!(envs.get("LC_TIME").and_then(|value| value.as_deref()), Some("C"));
+        assert_eq!(envs.get("TZ").and_then(|value| value.as_deref()), Some("UTC"));
+
+        let ps = ps_command(1, "lstart=");
+        let ps_envs: std::collections::HashMap<String, Option<String>> = ps
+            .get_envs()
+            .map(|(key, value)| {
+                (
+                    key.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        assert_eq!(ps_envs.get("LC_ALL").and_then(|value| value.as_deref()), Some("C"));
+        assert_eq!(ps_envs.get("TZ").and_then(|value| value.as_deref()), Some("UTC"));
+    }
+
+    #[test]
+    fn ps_start_token_is_stable_with_different_external_locale_and_timezone() {
+        let pid = std::process::id().to_string();
+        let run = |locale: &str, timezone: &str| {
+            let mut command = Command::new("ps");
+            command.args(["-p", &pid, "-o", "lstart="]);
+            command
+                .env("LC_ALL", locale)
+                .env("LANG", locale)
+                .env("LC_TIME", locale)
+                .env("TZ", timezone);
+            configure_ps_command(&mut command);
+            command.output()
+        };
+        let zh = match run("zh_CN.UTF-8", "Asia/Shanghai") {
+            Ok(output) => output,
+            // Some sandboxes deny spawning ps; the environment-construction
+            // test above still verifies the deterministic override locally.
+            Err(_) => return,
+        };
+        let fr = match run("fr_FR.UTF-8", "Europe/Paris") {
+            Ok(output) => output,
+            Err(_) => return,
+        };
+        if !zh.status.success() || !fr.status.success() {
+            return;
+        }
+        assert_eq!(
+            String::from_utf8_lossy(&zh.stdout).trim(),
+            String::from_utf8_lossy(&fr.stdout).trim()
         );
     }
 

@@ -40,7 +40,7 @@ remains pending. The 2.0.1 candidate has its own local evidence below and is
 
 | CLI version | State | Evidence |
 | --- | --- | --- |
-| 2.0.1 | **Prepared locally; rebased onto `11966dc` unreleased 2.1 base; not pushed, tagged or published; hosted CI not run** | Local macOS 27.3.1 arm64 (uid 501, non-root): `cargo test` 53/53, clippy `-D warnings`, cURL Node tests 10/10, TLS hints 5/5, UI regression 3/3, release-tag validator PASS=9; local package/smoke evidence below. See `docs/status/2026-12-25-release-2.0.1.md`. |
+| 2.0.1 | **Prepared locally; rebased onto `11966dc` unreleased 2.1 base; not pushed, tagged or published; hosted CI not run** | Local macOS 27.3.1 arm64 (uid 501, non-root): `cargo test` 55/55, clippy `-D warnings`, cURL Node tests 11/11, TLS hints 5/5, UI regression 3/3, release-tag validator PASS=9; local package/smoke evidence below. See `docs/status/2026-12-25-release-2.0.1.md`. |
 | 2.0.0 | **Published** as `minimal-v2.0.0` at tag commit `1fa466efb6fde588f4eef7f0fcf3c6e606b0e183` | Hosted Minimal CLI CI run `41450530110`, tag CI run `41451429358`, tag release run `41451429010`; published macOS arm64/x64 tarballs and Windows x64 ZIP with SHA-256 files. Physical Windows/Intel/clean-Mac acceptance was not completed. |
 
 2.0.1 is **not published**. Local results are not hosted CI or physical-device
@@ -61,7 +61,7 @@ evidence. `minimal-v2.0.0` was not modified.
 - **MIN-2 / PB-01:** per-argument POSIX `sh`/`zsh` quoting with explicit shell
   selection; real-shell argv tests cover quotes, newlines, `$()`, backticks,
   backslashes and glob characters; unencodable/incomplete bodies fail closed;
-  Windows copy hidden. Node tests 10/10.
+  Windows copy hidden. Node tests 11/11.
 - **MIN-3 / PB-02:** `gateway stop`/supervisor/`uninstall-service` preserve
   `recovery_failed` + aggregated diagnostics, return non-zero, continue
   remaining cleanup and only mark `stopped` after successful retry; fake-system
@@ -73,7 +73,7 @@ evidence. `minimal-v2.0.0` was not modified.
 - **Integration on 2.1 base:** the candidate is rebased onto the unreleased 2.1
   line (`11966dc`): connection-scoped metadata, filtered SSE + stable cursor
   pagination, streaming full-window/exact-host HAR and UI/TLS fixes are retained
-  and covered by the merged Rust suite (53/53) and frontend tests (TLS hints
+  and covered by the merged Rust suite (55/55) and frontend tests (TLS hints
   5/5, UI regression 3/3). The 2.1 work remains labeled `[Unreleased]` in the
   changelog; 2.0.0 tag/release history is untouched.
 - **Packaging:** local `sh minimal/package.sh` builds a 2.0.1 macOS arm64 archive;

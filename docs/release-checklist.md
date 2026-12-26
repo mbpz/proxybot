@@ -18,13 +18,13 @@ non-root):
   non-UTF-8 bodies, and decoded-body rewrites fail closed with no partial
   command; Windows copy is hidden. Matching non-default Host/port is preserved,
   ambiguous Host headers fail closed, legacy schema migration and local real
-  curl server tests pass. Node tests 10/10. Evidence: commit `682d683`,
+  curl server tests pass. Node tests 11/11. Evidence: commit `682d683`,
   hardening `b8c8c3e`, `minimal/web/curl.test.mjs`.
 - [x] **MIN-3 / PB-02:** stop/supervisor/uninstall-service preserve
   `recovery_failed` plus aggregated diagnostics, return non-zero on failure,
   continue remaining cleanup, retry to `stopped` only after recovery, and report
   launchd bootout/plist/service-inspection failures. Fake-system fault-injection
-  tests pass (merged Rust suite 53/53). Evidence: commit `c43aad2`, hardening `c07a707`/`19083a2`,
+  tests pass (merged Rust suite 55/55). Evidence: commit `c43aad2`, hardening `c07a707`/`19083a2`,
   `docs/status/2026-12-25-min3-gateway-recovery.md`.
 - [x] **MIN-4 / PB-03:** release is tag-push only; validation/build/publish bind
   the same resolved annotated-tag commit and re-check it before publish; manual
@@ -35,7 +35,7 @@ non-root):
 - [x] **Integration on 2.1 base:** rebased onto `11966dc`; connection-scoped
   metadata, filtered SSE + stable `(ts, id)` cursor pagination, streaming
   full-window/exact-host HAR and TLS/UI fixes remain alongside the 2.0.1
-  changes. Merged Rust suite 53/53; TLS hints 5/5; UI regression 3/3.
+  changes. Merged Rust suite 55/55; TLS hints 5/5; UI regression 3/3.
 - [x] **Single-source version:** CLI is 2.0.1 in `minimal/Cargo.toml`, synced in
   `minimal/Cargo.lock`; `cargo test --locked` passes; the update help example
   uses the compiled package version.

@@ -172,7 +172,10 @@ fn listener_matches_exe(port: u16, exe: &Path) -> bool {
     };
     let exe = exe.display().to_string();
     for pid in String::from_utf8_lossy(&output.stdout).split_whitespace() {
-        if let Ok(command) = Command::new("ps").args(["-p", pid, "-o", "command="]).output() {
+        let mut ps = Command::new("ps");
+        ps.args(["-p", pid, "-o", "command="]);
+        crate::platform::configure_ps_command(&mut ps);
+        if let Ok(command) = ps.output() {
             if String::from_utf8_lossy(&command.stdout).contains(&exe) {
                 return true;
             }

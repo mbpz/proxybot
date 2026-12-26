@@ -105,20 +105,21 @@ HAR、TLS/UI 修正与本批 2.0.1 稳定性改动；文档证据口径已合并
 | `19083a2` | MIN-3：supervisor 报告 `recovery_failed` 退出后同次 stop 继续清理子进程与网络恢复；独立确认 child 已退出，失败保持可重试，成功才 stopped |
 | `b8c8c3e` | MIN-2：旧 schema 迁移 fixture、本地真实 curl HTTP server 集成测试、非默认端口/匹配 Host 保留、歧义 Host fail-closed 与限制说明 |
 | `384746e` | MIN-4：macOS CI 固定 setup-python 3.12；记录 tag 不可变/保护 ruleset 为外部维护者门禁 |
-| 本提交 | 文档/证据计数与本地包 SHA 更新（最终验证 53/53 Rust、10/10 cURL Node、TLS 5/5、UI 3/3、validator PASS=9、smoke 18/18） |
+| `b5a6339` | 文档/证据计数与本地包 SHA 更新（该提交时 53/53 Rust、10/10 cURL Node） |
+| 本提交 | B1：所有 `ps` 读取固定 C/UTC 环境（capture/校验同路径），lstart 缺失/ps 错误不误报 Gone；`ps` 环境与归属回归测试；IPv6 authority 方括号修复、curlrc 隔离测试与文档（最终 55/55 Rust、11/11 cURL Node、TLS 5/5、UI 3/3、validator PASS=9、smoke 18/18） |
 
 **本地验证（macOS 27.3.1 arm64，uid 501 非 root）：**
 
 | 检查 | 结果 |
 | --- | --- |
-| `CARGO_HOME="$PWD/.cache-cargo" cargo test --locked --offline --manifest-path minimal/Cargo.toml` | 53/53 通过（含 Claude 的 metadata/游标/HAR 测试、cURL 相关 store 测试；Gateway 故障注入均为 fake-system，不触碰真实 pf/TUN/launchd） |
+| `CARGO_HOME="$PWD/.cache-cargo" cargo test --locked --offline --manifest-path minimal/Cargo.toml` | 55/55 通过（含 Claude 的 metadata/游标/HAR 测试、cURL 相关 store 测试；Gateway 故障注入均为 fake-system，不触碰真实 pf/TUN/launchd） |
 | `CARGO_HOME="$PWD/.cache-cargo" cargo clippy --locked --offline --manifest-path minimal/Cargo.toml --all-targets -- -D warnings` | 通过 |
-| `node --test minimal/web/curl.test.mjs` | 10/10 通过（含真实 sh/zsh 传给 PATH 中 curl shim 的 argv 测试） |
+| `node --test minimal/web/curl.test.mjs` | 11/11 通过（含真实 sh/zsh 传给 PATH 中 curl shim 的 argv 测试） |
 | `node minimal/web/tls-hints.test.cjs` | 5 通过 |
 | `node minimal/web/ui-regression.test.cjs` | 3 通过 |
 | `bash .github/scripts/test-validate-release-tag.sh` | PASS=9 |
 | `CARGO_NET_OFFLINE=true CARGO_HOME="$PWD/.cache-cargo" sh minimal/package.sh` | 生成 2.0.1 macOS arm64 本地包（非发布资产） |
-| `sh minimal/rc-smoke-test.sh` | 18/18 通过（集成后本地 2.0.1 包；SHA-256 `8fc63220e343a59bc211a4b0ab84994fb83d9c0713653da517c72457f9fa03d1`） |
+| `sh minimal/rc-smoke-test.sh` | 18/18 通过（集成后本地 2.0.1 包；SHA-256 `21122acd8605f6a5b5bfa8f5e8031abad7917c52bb9085604b98c22f6c387a10`） |
 
 **证据文档：**
 
