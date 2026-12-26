@@ -52,6 +52,12 @@ WEB_PORT=18899
 CA_PORT=18090
 UPSTREAM_PORT=19080
 SAFE_PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+SECURITY_QUERY_TIMEOUT="${M11_SECURITY_QUERY_TIMEOUT:-10}"
+SECURITY_MUTATE_TIMEOUT="${M11_SECURITY_MUTATE_TIMEOUT:-20}"
+VERIFY_CERT_TIMEOUT="${M11_VERIFY_CERT_TIMEOUT:-15}"
+OPENSSL_TIMEOUT="${M11_OPENSSL_TIMEOUT:-15}"
+PRODUCT_UNINSTALL_TIMEOUT="${M11_PRODUCT_UNINSTALL_TIMEOUT:-30}"
+INSTALL_TIMEOUT="${M11_INSTALL_TIMEOUT:-60}"
 HTTP_FIXTURE="m11-clean-host-http-ok-2026-12-26"
 HTTP_HOST="127.0.0.1"
 HTTPS_HOST="example.com"
@@ -146,13 +152,117 @@ cn_sha1_hashes() {
   printf '%s\n' "$1" | awk '/SHA-1 hash:/{print $3}' | tr 'a-f' 'A-F' | grep -E '^[0-9A-F]{40}$' || true
 }
 
-all_system_kc_sha1() {
-  sudo -n /usr/bin/security find-certificate -a -Z /Library/Keychains/System.keychain 2>/dev/null \
-    | awk '/SHA-1 hash:/{print $3}' | tr 'a-f' 'A-F' | grep -E '^[0-9A-F]{40}$' | sort -u || true
+run_with_timeout() {
+  # macOS lacks GNU timeout. Fork/exec under Perl with an alarm; return 124 on
+  # timeout (matching timeout(1)) and preserve child stdout/stderr directly.
+  local secs="$1"
+  shift
+  /usr/bin/perl -e '
+use strict;
+no warnings "exec";
+my $secs = shift;
+my $pid = fork();
+if (!defined $pid) { warn "timeout-wrapper fork failed: $!\n"; exit 125; }
+if ($pid == 0) {
+  setpgrp(0, 0);
+  exec { $ARGV[0] } @ARGV;
+  print STDERR "timeout-wrapper exec failed for $ARGV[0]: $!\n";
+  exit 127;
+}
+my $timed_out = 0;
+eval {
+  local $SIG{ALRM} = sub { die "TIMEOUT\n"; };
+  alarm $secs;
+  waitpid($pid, 0);
+  alarm 0;
+};
+if ($@ && $@ =~ /TIMEOUT/) {
+  $timed_out = 1;
+  kill "TERM", -$pid;
+  my $i = 0;
+  while ($i < 10) {
+    my $r = waitpid($pid, 1);
+    last if $r == $pid || $r == -1;
+    select(undef, undef, undef, 0.1);
+    $i++;
+  }
+  kill "KILL", -$pid;
+  waitpid($pid, 0);
+}
+if ($timed_out) { exit 124; }
+my $st = $?;
+if ($st == -1) { exit 125; }
+if ($st & 127) { exit 128 + ($st & 127); }
+exit($st >> 8);
+' "$secs" "$@"
 }
 
-system_proxybot_cn_raw() {
-  /usr/bin/security find-certificate -c "ProxyBot Local CA" -a -Z /Library/Keychains/System.keychain 2>/dev/null || true
+query_system_proxybot_cn() {
+  # Sets CN_QUERY_STATUS=ok|fail, CN_QUERY_RAW, CN_QUERY_ERROR.
+  # A successful query with no matching cert is ok with empty raw; command
+  # failure/timeout is fail and is never treated as an empty keychain.
+  CN_QUERY_STATUS="fail"
+  CN_QUERY_RAW=""
+  CN_QUERY_ERROR="not-run"
+  local out_file="$STATE_DIR/cn-query.out"
+  local err_file="$STATE_DIR/cn-query.err"
+  local rc=0 detail=""
+  mkdir -p "$STATE_DIR" 2>/dev/null || return 1
+  : >"$out_file" 2>/dev/null || return 1
+  : >"$err_file" 2>/dev/null || return 1
+  run_with_timeout "$SECURITY_QUERY_TIMEOUT" /usr/bin/security find-certificate \
+    -c "ProxyBot Local CA" -a -Z /Library/Keychains/System.keychain \
+    >"$out_file" 2>"$err_file"
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    CN_QUERY_STATUS="ok"
+    CN_QUERY_RAW="$(cat "$out_file" 2>/dev/null || true)"
+    CN_QUERY_ERROR=""
+    rm -f "$out_file" "$err_file" 2>/dev/null || true
+    return 0
+  fi
+  if [ "$rc" -eq 124 ]; then
+    CN_QUERY_ERROR="timeout after ${SECURITY_QUERY_TIMEOUT}s"
+  else
+    detail="$(head -1 "$err_file" 2>/dev/null || true)"
+    CN_QUERY_ERROR="rc=$rc ${detail:-no stderr}"
+  fi
+  echo "QUERY_FAIL: System keychain ProxyBot Local CA query $CN_QUERY_ERROR" >&2
+  rm -f "$out_file" "$err_file" 2>/dev/null || true
+  return 1
+}
+
+query_all_system_kc_sha1_to_file() {
+  # Writes sorted SHA-1 hashes (one per line) to target only when the security
+  # query succeeds; sets ALL_KC_QUERY_STATUS=ok|fail and ALL_KC_QUERY_ERROR.
+  local target="$1"
+  local raw_file="$STATE_DIR/all-kc-query.raw"
+  local err_file="$STATE_DIR/all-kc-query.err"
+  local rc=0 detail=""
+  ALL_KC_QUERY_STATUS="fail"
+  ALL_KC_QUERY_ERROR="not-run"
+  mkdir -p "$STATE_DIR" 2>/dev/null || return 1
+  : >"$raw_file" 2>/dev/null || return 1
+  : >"$err_file" 2>/dev/null || return 1
+  run_with_timeout "$SECURITY_QUERY_TIMEOUT" sudo -n /usr/bin/security find-certificate \
+    -a -Z /Library/Keychains/System.keychain >"$raw_file" 2>"$err_file"
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    ALL_KC_QUERY_STATUS="ok"
+    ALL_KC_QUERY_ERROR=""
+    awk '/SHA-1 hash:/{print $3}' "$raw_file" | tr 'a-f' 'A-F' | grep -E '^[0-9A-F]{40}$' | sort -u > "$target" || true
+    rm -f "$raw_file" "$err_file" 2>/dev/null || true
+    return 0
+  fi
+  if [ "$rc" -eq 124 ]; then
+    ALL_KC_QUERY_ERROR="timeout after ${SECURITY_QUERY_TIMEOUT}s"
+  else
+    detail="$(head -1 "$err_file" 2>/dev/null || true)"
+    ALL_KC_QUERY_ERROR="rc=$rc ${detail:-no stderr}"
+  fi
+  echo "QUERY_FAIL: System keychain certificate list $ALL_KC_QUERY_ERROR" >&2
+  rm -f "$raw_file" "$err_file" 2>/dev/null || true
+  return 1
 }
 
 query_admin_proxybot_trust() {
@@ -168,11 +278,9 @@ query_admin_proxybot_trust() {
   mkdir -p "$STATE_DIR" 2>/dev/null || return 1
   : >"$out_file" 2>/dev/null || return 1
   : >"$err_file" 2>/dev/null || return 1
-  if sudo -n /usr/bin/security dump-trust-settings -d >"$out_file" 2>"$err_file"; then
-    rc=0
-  else
-    rc=$?
-  fi
+  run_with_timeout "$SECURITY_QUERY_TIMEOUT" sudo -n /usr/bin/security \
+    dump-trust-settings -d >"$out_file" 2>"$err_file"
+  rc=$?
   if [ "$rc" -eq 0 ]; then
     ADMIN_TRUST_QUERY_STATUS="ok"
     ADMIN_TRUST_QUERY_COUNT="$(grep -c 'ProxyBot Local CA' "$out_file" 2>/dev/null || true)"
@@ -190,10 +298,15 @@ query_admin_proxybot_trust() {
     rm -f "$out_file" "$err_file" 2>/dev/null || true
     return 0
   fi
-  detail="$(head -1 "$err_file" 2>/dev/null || true)"
+  if [ "$rc" -eq 124 ]; then
+    ADMIN_TRUST_QUERY_ERROR="timeout after ${SECURITY_QUERY_TIMEOUT}s"
+  else
+    detail="$(head -1 "$err_file" 2>/dev/null || true)"
+    ADMIN_TRUST_QUERY_ERROR="rc=$rc ${detail:-no stderr}"
+  fi
   ADMIN_TRUST_QUERY_STATUS="fail"
   ADMIN_TRUST_QUERY_COUNT="unknown"
-  ADMIN_TRUST_QUERY_ERROR="rc=$rc ${detail:-no stderr}"
+  echo "QUERY_FAIL: admin trust settings $ADMIN_TRUST_QUERY_ERROR" >&2
   rm -f "$out_file" "$err_file" 2>/dev/null || true
   return 1
 }
@@ -227,7 +340,8 @@ remove_owned_system_ca() {
   # Remove only the certificate/trust entry belonging to this run's CA.
   local fp="${CA_FP_SHA1:-}"
   local own="${OWN_CA_PEM:-}"
-  local raw="" matches="" subj=""
+  local matches="" subj="" attempted=0 own_cert_ready=0 need_trust_removal=0
+  local cn_ok=0 cn_has_own=0 admin_ok=0 admin_count="unknown" rc=0
 
   if [ -z "$fp" ] && [ -f "$STATE_DIR/ca_fp_sha1.txt" ]; then
     fp="$(cat "$STATE_DIR/ca_fp_sha1.txt" 2>/dev/null || true)"
@@ -235,31 +349,78 @@ remove_owned_system_ca() {
   if [ -z "$own" ] && [ -f "$STATE_DIR/own_ca_path.txt" ]; then
     own="$(cat "$STATE_DIR/own_ca_path.txt" 2>/dev/null || true)"
   fi
-
+  if [ -f "$STATE_DIR/ca_trust_add_attempted.txt" ]; then
+    attempted=1
+  fi
   if [ -n "$own" ] && [ -f "$own" ] && printf '%s\n' "$own" | grep -q '/m11-clean-host\.'; then
-    subj="$(/usr/bin/openssl x509 -in "$own" -noout -subject 2>/dev/null || true)"
+    subj="$(run_with_timeout 5 /usr/bin/openssl x509 -in "$own" -noout -subject 2>/dev/null || true)"
     if printf '%s\n' "$subj" | grep -q 'ProxyBot Local CA'; then
-      if sudo -n /usr/bin/security remove-trusted-cert -d "$own" >>"$LOG_DIR/cleanup.log" 2>&1; then
-        HARNESS_CLEANUP_REMOVED_TRUST="yes"
-      fi
+      own_cert_ready=1
     fi
   fi
-
   if ! printf '%s\n' "$fp" | grep -Eq '^[0-9A-F]{40}$'; then
     return 0
   fi
 
-  raw="$(system_proxybot_cn_raw)"
-  matches="$(cn_sha1_hashes "$raw")"
-  if printf '%s\n' "$matches" | grep -qx "$fp"; then
-    echo "CLEANUP: deleting owned System keychain certificate $fp (fingerprint match only)" >>"$LOG_DIR/cleanup.log" 2>&1
-    if sudo -n /usr/bin/security delete-certificate -Z "$fp" /Library/Keychains/System.keychain >>"$LOG_DIR/cleanup.log" 2>&1; then
-      HARNESS_CLEANUP_REMOVED_CA="yes"
+  # Only attempt admin trust removal when this run actually attempted the add,
+  # and skip it when both the keychain certificate and trust entry are already
+  # confirmed absent (bounded queries).
+  if [ "$attempted" = "1" ] && [ "$own_cert_ready" = "1" ]; then
+    need_trust_removal=1
+    if query_system_proxybot_cn; then
+      cn_ok=1
+      if cn_sha1_hashes "$CN_QUERY_RAW" | grep -qx "$fp"; then
+        cn_has_own=1
+      fi
+    fi
+    if query_admin_proxybot_trust; then
+      admin_ok=1
+      admin_count="$ADMIN_TRUST_QUERY_COUNT"
+    fi
+    if [ "$cn_ok" = "1" ] && [ "$cn_has_own" = "0" ] && [ "$admin_ok" = "1" ] && [ "$admin_count" = "0" ]; then
+      need_trust_removal=0
+      echo "CLEANUP: own CA certificate and admin trust entry confirmed absent; skipping remove-trusted-cert" >>"$LOG_DIR/cleanup.log" 2>&1
+    fi
+  fi
+  if [ "$need_trust_removal" = "1" ]; then
+    echo "TRUST_STAGE=cleanup_remove_trust timeout=${SECURITY_MUTATE_TIMEOUT}s"
+    echo "CLEANUP: attempting remove-trusted-cert for owned CA (timeout=${SECURITY_MUTATE_TIMEOUT}s)" >>"$LOG_DIR/cleanup.log" 2>&1
+    run_with_timeout "$SECURITY_MUTATE_TIMEOUT" sudo -n /usr/bin/security remove-trusted-cert \
+      -d "$own" >>"$LOG_DIR/cleanup.log" 2>&1
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      HARNESS_CLEANUP_REMOVED_TRUST="yes"
+    elif [ "$rc" -eq 124 ]; then
+      echo "CLEANUP_TIMEOUT: remove-trusted-cert exceeded ${SECURITY_MUTATE_TIMEOUT}s" >>"$LOG_DIR/cleanup.log" 2>&1
+    else
+      echo "CLEANUP_NOTE: remove-trusted-cert returned rc=$rc (may indicate no current trust setting)" >>"$LOG_DIR/cleanup.log" 2>&1
     fi
   fi
 
-  raw="$(system_proxybot_cn_raw)"
-  if cn_sha1_hashes "$raw" | grep -qx "$fp"; then
+  if ! query_system_proxybot_cn; then
+    echo "CLEANUP_WARNING: System keychain certificate query failed ($CN_QUERY_ERROR); cannot confirm or delete by fingerprint" >>"$LOG_DIR/cleanup.log" 2>&1
+    return 1
+  fi
+  matches="$(cn_sha1_hashes "$CN_QUERY_RAW")"
+  if printf '%s\n' "$matches" | grep -qx "$fp"; then
+    echo "TRUST_STAGE=cleanup_delete_cert timeout=${SECURITY_MUTATE_TIMEOUT}s"
+    echo "CLEANUP: deleting owned System keychain certificate $fp (fingerprint match only, timeout=${SECURITY_MUTATE_TIMEOUT}s)" >>"$LOG_DIR/cleanup.log" 2>&1
+    run_with_timeout "$SECURITY_MUTATE_TIMEOUT" sudo -n /usr/bin/security delete-certificate \
+      -Z "$fp" /Library/Keychains/System.keychain >>"$LOG_DIR/cleanup.log" 2>&1
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      HARNESS_CLEANUP_REMOVED_CA="yes"
+    elif [ "$rc" -eq 124 ]; then
+      echo "CLEANUP_TIMEOUT: delete-certificate exceeded ${SECURITY_MUTATE_TIMEOUT}s" >>"$LOG_DIR/cleanup.log" 2>&1
+    else
+      echo "CLEANUP_WARNING: delete-certificate returned rc=$rc" >>"$LOG_DIR/cleanup.log" 2>&1
+    fi
+  fi
+  if ! query_system_proxybot_cn; then
+    echo "CLEANUP_WARNING: System keychain certificate query failed after cleanup ($CN_QUERY_ERROR)" >>"$LOG_DIR/cleanup.log" 2>&1
+    return 1
+  fi
+  if cn_sha1_hashes "$CN_QUERY_RAW" | grep -qx "$fp"; then
     echo "CLEANUP_WARNING: owned System keychain certificate still present after cleanup ($fp)" >>"$LOG_DIR/cleanup.log" 2>&1
     return 1
   fi
@@ -298,6 +459,7 @@ write_summary() {
     echo "CA_FINGERPRINT_SHA1: ${CA_FP_SHA1:-none}"
     echo "CA_FINGERPRINT_SHA256: ${CA_FP_SHA256:-none}"
     echo "WORK_ROOT_CLEANED: $([ -n "$WORK_ROOT" ] && [ ! -e "$WORK_ROOT" ] && echo yes || echo no)"
+    echo "TIMEOUT_BUDGETS: security_query=${SECURITY_QUERY_TIMEOUT}s security_mutate=${SECURITY_MUTATE_TIMEOUT}s verify_cert=${VERIFY_CERT_TIMEOUT}s openssl=${OPENSSL_TIMEOUT}s product_uninstall=${PRODUCT_UNINSTALL_TIMEOUT}s install=${INSTALL_TIMEOUT}s"
     echo "PASS=$PASS FAIL=$FAIL"
     echo "VALIDATION_RESULT: $FINAL_RESULT"
   } > "$summary"
@@ -312,6 +474,7 @@ cleanup_run() {
   trap - EXIT INT TERM
   set +e
   mkdir -p "$LOG_DIR" 2>/dev/null
+  echo "TRUST_STAGE=cleanup"
   echo "cleanup starting (exit_code=$rc)" >>"$LOG_DIR/cleanup.log" 2>&1
 
   if [ -n "$PROXY_PID" ]; then
@@ -349,23 +512,35 @@ cleanup_run() {
     fp="$(cat "$STATE_DIR/ca_fp_sha1.txt" 2>/dev/null || true)"
   fi
   if printf '%s\n' "$fp" | grep -Eq '^[0-9A-F]{40}$'; then
-    if cn_sha1_hashes "$(system_proxybot_cn_raw)" | grep -qx "$fp"; then
+    echo "TRUST_STAGE=cleanup_verify_owned_ca"
+    if query_system_proxybot_cn; then
+      if cn_sha1_hashes "$CN_QUERY_RAW" | grep -qx "$fp"; then
+        residual_ok=0
+        echo "RESIDUAL: owned CA fingerprint still present ($fp)" >>"$LOG_DIR/cleanup.log" 2>&1
+      fi
+    else
       residual_ok=0
-      echo "RESIDUAL: owned CA fingerprint still present ($fp)" >>"$LOG_DIR/cleanup.log" 2>&1
+      echo "RESIDUAL: System keychain ProxyBot Local CA query failed after cleanup ($CN_QUERY_ERROR)" >>"$LOG_DIR/cleanup.log" 2>&1
     fi
     if [ -f "$INITIAL_KC_FILE" ]; then
+      echo "TRUST_STAGE=cleanup_verify_other_certs"
       local current_file="$WORK_ROOT/current-system-kc.txt"
       [ -d "$WORK_ROOT" ] || current_file="/tmp/m11-current-kc-$$.txt"
-      all_system_kc_sha1 > "$current_file" 2>/dev/null
-      while IFS= read -r h; do
-        [ -n "$h" ] || continue
-        if ! grep -qx "$h" "$current_file"; then
-          residual_ok=0
-          echo "RESIDUAL: pre-existing System keychain certificate missing after cleanup ($h)" >>"$LOG_DIR/cleanup.log" 2>&1
-        fi
-      done < "$INITIAL_KC_FILE"
+      if query_all_system_kc_sha1_to_file "$current_file"; then
+        while IFS= read -r h; do
+          [ -n "$h" ] || continue
+          if ! grep -qx "$h" "$current_file"; then
+            residual_ok=0
+            echo "RESIDUAL: pre-existing System keychain certificate missing after cleanup ($h)" >>"$LOG_DIR/cleanup.log" 2>&1
+          fi
+        done < "$INITIAL_KC_FILE"
+      else
+        residual_ok=0
+        echo "RESIDUAL: System keychain certificate list query failed after cleanup ($ALL_KC_QUERY_ERROR)" >>"$LOG_DIR/cleanup.log" 2>&1
+      fi
       rm -f "$current_file" 2>/dev/null
     fi
+    echo "TRUST_STAGE=cleanup_verify_admin_trust"
     local trust_query_ok=0 trust_left="unknown"
     if query_admin_proxybot_trust; then
       trust_query_ok=1
@@ -416,27 +591,41 @@ cleanup_run() {
 }
 
 cleanup_only() {
+  echo "TRUST_STAGE=cleanup_only"
   echo "cleanup-only mode: using state in $STATE_DIR"
-  mkdir -p "$LOG_DIR" 2>/dev/null || true
-  stop_owned_pid_file "$STATE_DIR/proxybot.pid" INT
-  stop_owned_pid_file "$STATE_DIR/upstream.pid" TERM
+  mkdir -p "$LOG_DIR" "$STATE_DIR" 2>/dev/null || true
+  local co_rc=0
+  stop_owned_pid_file "$STATE_DIR/proxybot.pid" INT || co_rc=1
+  stop_owned_pid_file "$STATE_DIR/upstream.pid" TERM || co_rc=1
   if [ -f "$STATE_DIR/ca_fp_sha1.txt" ] || [ -f "$STATE_DIR/own_ca_path.txt" ]; then
-    remove_owned_system_ca || {
+    echo "TRUST_STAGE=cleanup_only_remove_owned_ca"
+    if ! remove_owned_system_ca; then
       echo "cleanup-only: owned CA could not be confirmed absent" >&2
-      exit 1
-    }
+      co_rc=1
+    fi
   else
     echo "cleanup-only: no owned CA state recorded; nothing to delete"
   fi
   if [ -f "$STATE_DIR/work_root.txt" ]; then
+    echo "TRUST_STAGE=cleanup_only_remove_work_root"
     local wr
     wr="$(cat "$STATE_DIR/work_root.txt" 2>/dev/null || true)"
     if [ -n "$wr" ] && printf '%s\n' "$wr" | grep -q '/m11-clean-host\.' && [ -d "$wr" ]; then
       rm -rf "$wr" 2>/dev/null || true
     fi
   fi
-  echo "cleanup-only completed"
-  exit 0
+  if [ ! -f "$LOG_DIR/summary.txt" ]; then
+    {
+      echo "M11_CLEAN_HOST_VALIDATION_SUMMARY"
+      echo "TRUST_STAGE: cleanup_only"
+      echo "VALIDATION_RESULT: FAIL (validation step ended before summary; cleanup-only ran)"
+      echo "CLEANUP_ONLY_RESULT: $([ "$co_rc" -eq 0 ] && echo PASS || echo FAIL)"
+      echo "RUNNER_OS: $(sw_vers -productName 2>/dev/null || echo unknown) $(sw_vers -productVersion 2>/dev/null || echo unknown)"
+      echo "RUNNER_ARCH: $(uname -m 2>/dev/null || echo unknown)"
+    } > "$LOG_DIR/summary.txt"
+  fi
+  echo "cleanup-only completed rc=$co_rc"
+  exit "$co_rc"
 }
 
 if [ "$MODE" = "cleanup-only" ]; then
@@ -463,11 +652,12 @@ TMPISO="$WORK_ROOT/tmp"
 mkdir -p "$HOME_ISO" "$PREFIX" "$DATA" "$ASSETS" "$INSPECT" "$CONTENT" "$TMPISO"
 
 section "preconditions and capability probes"
+echo "TRUST_STAGE=preflight"
 { id; sw_vers; uname -srm; arch; echo "python=$(python3 --version 2>&1)"; /usr/bin/curl -V | head -2; /usr/bin/openssl version; } | tee "$LOG_DIR/os-probe.txt"
 
 [ "$(uname -s)" = "Darwin" ] || capability_fail "requires macOS"
 [ "$(uname -m)" = "arm64" ] || capability_fail "requires macOS arm64 (got $(uname -m))"
-for cmd in /usr/bin/curl /usr/bin/shasum /usr/bin/openssl /usr/bin/security /usr/bin/sudo /bin/sh /usr/bin/tar /usr/sbin/lsof /usr/bin/awk /usr/bin/mktemp /usr/bin/install /usr/bin/stat /usr/bin/file; do
+for cmd in /usr/bin/curl /usr/bin/shasum /usr/bin/openssl /usr/bin/security /usr/bin/sudo /usr/bin/perl /bin/sh /usr/bin/tar /usr/sbin/lsof /usr/bin/awk /usr/bin/mktemp /usr/bin/install /usr/bin/stat /usr/bin/file; do
   [ -x "$cmd" ] || capability_fail "required tool missing: $cmd"
 done
 PYTHON_BIN="$(command -v python3 2>/dev/null || true)"
@@ -483,31 +673,42 @@ else
   note "/usr/bin/curl does not advertise SecureTransport; will attempt security verify-cert: $CURL_VERSION_LINE"
 fi
 
-if sudo -n true >"$LOG_DIR/sudo-probe.log" 2>&1; then
+echo "TRUST_STAGE=preflight_sudo"
+if run_with_timeout 10 sudo -n true >"$LOG_DIR/sudo-probe.log" 2>&1; then
   pass_check "passwordless sudo is available"
 else
-  capability_fail "passwordless sudo unavailable"
+  SUDO_RC=$?
+  capability_fail "passwordless sudo unavailable or timed out (rc=$SUDO_RC)"
 fi
 
-if sudo -n /usr/bin/security find-certificate -a -Z /Library/Keychains/System.keychain > "$WORK_ROOT/system-kc-probe.raw" 2>"$LOG_DIR/system-kc-probe.err"; then
-  pass_check "System keychain is readable through sudo security"
+if query_all_system_kc_sha1_to_file "$INITIAL_KC_FILE"; then
+  pass_check "System keychain is readable through sudo security (bounded)"
 else
-  capability_fail "System keychain is not readable through sudo security"
+  capability_fail "System keychain is not readable through sudo security: $ALL_KC_QUERY_ERROR"
 fi
-awk '/SHA-1 hash:/{print $3}' "$WORK_ROOT/system-kc-probe.raw" | tr 'a-f' 'A-F' | grep -E '^[0-9A-F]{40}$' | sort -u > "$INITIAL_KC_FILE"
 INITIAL_KC_COUNT="$(grep -c . "$INITIAL_KC_FILE" 2>/dev/null || true)"
 INITIAL_KC_COUNT="${INITIAL_KC_COUNT:-0}"
 note "initial System keychain SHA-1 certificate count: $INITIAL_KC_COUNT"
 
-PREEXISTING_CN_RAW="$(system_proxybot_cn_raw)"
-if cn_sha1_hashes "$PREEXISTING_CN_RAW" | grep -q .; then
-  capability_fail "pre-existing ProxyBot Local CA in System keychain; refusing ambiguous test"
-fi
-PREEXISTING_LOGIN_RAW="$(/usr/bin/security find-certificate -c "ProxyBot Local CA" -a -Z "$HOME_ISO/Library/Keychains/login.keychain-db" 2>/dev/null || true)"
-if cn_sha1_hashes "$PREEXISTING_LOGIN_RAW" | grep -q .; then
-  note "pre-existing isolated login keychain had a ProxyBot Local CA entry"
+if query_system_proxybot_cn; then
+  if cn_sha1_hashes "$CN_QUERY_RAW" | grep -q .; then
+    capability_fail "pre-existing ProxyBot Local CA in System keychain; refusing ambiguous test"
+  fi
 else
-  note "no pre-existing ProxyBot Local CA in System keychain or isolated login keychain"
+  capability_fail "System keychain ProxyBot Local CA query failed: $CN_QUERY_ERROR"
+fi
+if [ -f "$HOME_ISO/Library/Keychains/login.keychain-db" ]; then
+  run_with_timeout "$SECURITY_QUERY_TIMEOUT" /usr/bin/security find-certificate -c "ProxyBot Local CA" -a -Z "$HOME_ISO/Library/Keychains/login.keychain-db" >"$STATE_DIR/login-cn.out" 2>"$STATE_DIR/login-cn.err"
+  LOGIN_QUERY_RC=$?
+  if [ "$LOGIN_QUERY_RC" -eq 0 ] && cn_sha1_hashes "$(cat "$STATE_DIR/login-cn.out" 2>/dev/null || true)" | grep -q .; then
+    note "pre-existing isolated login keychain had a ProxyBot Local CA entry"
+  elif [ "$LOGIN_QUERY_RC" -eq 0 ]; then
+    note "no pre-existing ProxyBot Local CA in isolated login keychain"
+  else
+    note "isolated login keychain query returned rc=$LOGIN_QUERY_RC"
+  fi
+else
+  note "no isolated login keychain file; no pre-existing ProxyBot Local CA there"
 fi
 if query_admin_proxybot_trust; then
   PRE_ADMIN_TRUST_QUERY="$ADMIN_TRUST_QUERY_STATUS"
@@ -533,6 +734,7 @@ CAPABILITY_RESULT="PASS (macOS arm64, passwordless sudo, System keychain readabl
 echo "CAPABILITY_RESULT: $CAPABILITY_RESULT"
 
 section "published asset download and verification"
+echo "TRUST_STAGE=assets"
 API_URL="https://api.github.com/repos/${RELEASE_REPO}/releases/tags/${RELEASE_TAG}"
 BASE_URL="https://github.com/${RELEASE_REPO}/releases/download/${RELEASE_TAG}"
 if [ -n "${GITHUB_TOKEN:-}" ]; then
@@ -597,6 +799,7 @@ printf '%s\n' "$ARCH_FILE_TYPE" | grep -q 'Mach-O 64-bit executable arm64' || ab
 pass_check "published archive manifest/arm64 binary verified"
 
 section "clean isolated install and start"
+echo "TRUST_STAGE=install_start"
 printf '%s\n' "$HTTP_FIXTURE" > "$CONTENT/hello.txt"
 "$PYTHON_BIN" -I -m http.server "$UPSTREAM_PORT" --bind 127.0.0.1 --directory "$CONTENT" >"$LOG_DIR/upstream.log" 2>&1 &
 UPSTREAM_PID=$!
@@ -612,13 +815,19 @@ done
 [ "$UPSTREAM_OK" = "1" ] || abort_fail "local HTTP upstream did not become ready"
 pass_check "local HTTP upstream ready on 127.0.0.1:$UPSTREAM_PORT"
 
-if env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" \
+echo "TRUST_STAGE=install timeout=${INSTALL_TIMEOUT}s"
+run_with_timeout "$INSTALL_TIMEOUT" env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" \
   PROXYBOT_LOCAL_ARCHIVE="$ASSETS/$ASSET_TAR" PROXYBOT_PREFIX="$PREFIX" \
-  /bin/sh "$ASSETS/install.sh" >"$LOG_DIR/install.log" 2>&1; then
+  /bin/sh "$ASSETS/install.sh" >"$LOG_DIR/install.log" 2>&1
+INSTALL_RC=$?
+if [ "$INSTALL_RC" -eq 0 ]; then
   pass_check "published install.sh completed"
 else
   cat "$LOG_DIR/install.log"
-  abort_fail "published install.sh failed"
+  if [ "$INSTALL_RC" -eq 124 ]; then
+    abort_fail "published install.sh timed out after ${INSTALL_TIMEOUT}s"
+  fi
+  abort_fail "published install.sh failed (rc=$INSTALL_RC)"
 fi
 grep -q 'Checksum verified\.' "$LOG_DIR/install.log" && pass_check "published install.sh verified checksum" || fail_check "install.sh did not print Checksum verified"
 grep -q 'Installed proxybot 2.1.1' "$LOG_DIR/install.log" && pass_check "published install.sh reported proxybot 2.1.1" || fail_check "install.sh did not report version 2.1.1"
@@ -695,6 +904,7 @@ echo "CA_FINGERPRINT_SHA1=$CA_FP_SHA1"
 echo "CA_FINGERPRINT_SHA256=$CA_FP_SHA256"
 
 section "dashboard and CA page"
+echo "TRUST_STAGE=dashboard_ca"
 IDX_CODE="$(/usr/bin/curl -sS -m 10 -o "$WORK_ROOT/index.html" -w '%{http_code}' "http://127.0.0.1:$WEB_PORT/" || true)"
 [ "$IDX_CODE" = "200" ] && grep -q 'ProxyBot' "$WORK_ROOT/index.html" && pass_check "dashboard index 200 contains ProxyBot" || fail_check "dashboard index code=$IDX_CODE"
 for endpoint in /api/requests /api/rules /api/devices /api/tls/hosts /api/ws/hosts /api/qr.svg /api/har/summary /tls-hints.js /curl.js; do
@@ -783,6 +993,7 @@ PY
 }
 
 section "explicit HTTP capture"
+echo "TRUST_STAGE=http_capture"
 HTTP_CODE="$(env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" \
   /usr/bin/curl -sS -m 20 --proxy "http://127.0.0.1:$PROXY_PORT" --noproxy '' \
   -o "$WORK_ROOT/http.body" -w '%{http_code}' "http://127.0.0.1:$UPSTREAM_PORT/hello.txt" 2>"$WORK_ROOT/http.err" || true)"
@@ -824,20 +1035,30 @@ else
 fi
 
 fetch_leaf() {
-  local out="$1"
-  /usr/bin/openssl s_client -proxy "127.0.0.1:$PROXY_PORT" -connect "$HTTPS_HOST:443" \
-    -servername "$HTTPS_HOST" -showcerts </dev/null > "$WORK_ROOT/sclient.out" 2>"$WORK_ROOT/sclient.err" || true
+  local out="$1" rc=0
+  run_with_timeout "$OPENSSL_TIMEOUT" /usr/bin/openssl s_client -proxy "127.0.0.1:$PROXY_PORT" -connect "$HTTPS_HOST:443" \
+    -servername "$HTTPS_HOST" -showcerts </dev/null > "$WORK_ROOT/sclient.out" 2>"$WORK_ROOT/sclient.err"
+  rc=$?
+  if [ "$rc" -eq 124 ]; then
+    echo "TIMEOUT: openssl s_client exceeded ${OPENSSL_TIMEOUT}s" >&2
+  fi
   awk '/-----BEGIN CERTIFICATE-----/{flag=1} flag{print} /-----END CERTIFICATE-----/{if(flag){exit}}' \
     "$WORK_ROOT/sclient.out" > "$out"
   grep -q 'BEGIN CERTIFICATE' "$out" 2>/dev/null
 }
 
 verify_cert_leaf() {
-  local leaf="$1" out="$2"
-  /usr/bin/security verify-cert -c "$leaf" -p ssl -n "$HTTPS_HOST" -L >"$out" 2>&1
+  local leaf="$1" out="$2" rc=0
+  run_with_timeout "$VERIFY_CERT_TIMEOUT" /usr/bin/security verify-cert -c "$leaf" -p ssl -n "$HTTPS_HOST" -L >"$out" 2>&1
+  rc=$?
+  if [ "$rc" -eq 124 ]; then
+    echo "TIMEOUT: security verify-cert exceeded ${VERIFY_CERT_TIMEOUT}s" >&2
+  fi
+  return "$rc"
 }
 
 section "HTTPS system-trust verification"
+echo "TRUST_STAGE=pretrust"
 LEAF_PRE="$WORK_ROOT/leaf-pre.pem"
 LEAF_POST="$WORK_ROOT/leaf-post.pem"
 PRETRUST_VERIFY_AVAILABLE=0
@@ -858,10 +1079,16 @@ if fetch_leaf "$LEAF_PRE"; then
     fail_check "unexpected pre-trust leaf issuer: $LEAF_PRE_ISSUER"
   fi
   PRETRUST_VERIFY_AVAILABLE=1
-  if verify_cert_leaf "$LEAF_PRE" "$WORK_ROOT/verify-pre.out"; then
+  verify_cert_leaf "$LEAF_PRE" "$WORK_ROOT/verify-pre.out"
+  PRE_VERIFY_RC=$?
+  if [ "$PRE_VERIFY_RC" -eq 0 ]; then
     SECURITY_VERIFY_CERT_PRE="trusted-unexpected"
     PRETRUST_VERIFY_UNTRUSTED=0
     note "diagnostic: security verify-cert reported trusted before CA add (non-authoritative when SecureTransport curl is available)"
+  elif [ "$PRE_VERIFY_RC" -eq 124 ]; then
+    SECURITY_VERIFY_CERT_PRE="timeout"
+    PRETRUST_VERIFY_UNTRUSTED=0
+    note "diagnostic: security verify-cert timed out before CA add"
   else
     SECURITY_VERIFY_CERT_PRE="untrusted-expected"
     PRETRUST_VERIFY_UNTRUSTED=1
@@ -891,39 +1118,62 @@ if [ "$SYSTEM_TRUST_CLIENT" = "curl-securetransport" ]; then
 fi
 
 section "add CA to disposable System keychain"
-if sudo -n /usr/bin/security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$DATA/ca.pem" >"$LOG_DIR/add-trusted-cert.log" 2>&1; then
+echo "TRUST_STAGE=keychain_add_start"
+echo "TRUST_STAGE=keychain_add timeout=${SECURITY_MUTATE_TIMEOUT}s"
+printf 'attempted\n' > "$STATE_DIR/ca_trust_add_attempted.txt"
+run_with_timeout "$SECURITY_MUTATE_TIMEOUT" sudo -n /usr/bin/security add-trusted-cert \
+  -d -r trustRoot -k /Library/Keychains/System.keychain "$DATA/ca.pem" >"$LOG_DIR/add-trusted-cert.log" 2>&1
+ADD_CERT_RC=$?
+if [ "$ADD_CERT_RC" -eq 0 ]; then
   SYSTEM_KEYCHAIN_ADD="PASS"
   pass_check "sudo security add-trusted-cert added CA to System keychain"
 else
   SYSTEM_KEYCHAIN_ADD="FAIL"
   CAPABILITY_OK=0
-  CAPABILITY_RESULT="FAIL (sudo security add-trusted-cert failed)"
-  fail_check "sudo security add-trusted-cert failed: $(head -2 "$LOG_DIR/add-trusted-cert.log" 2>/dev/null | tr '\n' ' ')"
+  if [ "$ADD_CERT_RC" -eq 124 ]; then
+    CAPABILITY_RESULT="FAIL (sudo security add-trusted-cert timed out after ${SECURITY_MUTATE_TIMEOUT}s)"
+    fail_check "sudo security add-trusted-cert timed out after ${SECURITY_MUTATE_TIMEOUT}s"
+  else
+    CAPABILITY_RESULT="FAIL (sudo security add-trusted-cert failed rc=$ADD_CERT_RC)"
+    fail_check "sudo security add-trusted-cert failed rc=$ADD_CERT_RC: $(head -2 "$LOG_DIR/add-trusted-cert.log" 2>/dev/null | tr '\n' ' ')"
+  fi
   exit 2
 fi
 sleep 1
-
-KC_CN_RAW="$(system_proxybot_cn_raw)"
-OUR_FP_COUNT="$(cn_sha1_hashes "$KC_CN_RAW" | grep -cx "$CA_FP_SHA1" || true)"
-CN_TOTAL_COUNT="$(cn_sha1_hashes "$KC_CN_RAW" | grep -c . || true)"
-OUR_FP_COUNT="${OUR_FP_COUNT:-0}"
-CN_TOTAL_COUNT="${CN_TOTAL_COUNT:-0}"
-echo "SYSTEM_KEYCHAIN_OUR_FP_COUNT=$OUR_FP_COUNT"
-echo "SYSTEM_KEYCHAIN_CN_TOTAL=$CN_TOTAL_COUNT"
-if [ "$OUR_FP_COUNT" = "1" ] && [ "$CN_TOTAL_COUNT" = "1" ]; then
-  FINGERPRINT_UNIQUE="PASS"
-  pass_check "System keychain contains exactly one ProxyBot Local CA with this run's fingerprint"
+echo "TRUST_STAGE=keychain_verify_fingerprint"
+if query_system_proxybot_cn; then
+  KC_CN_RAW="$CN_QUERY_RAW"
+  OUR_FP_COUNT="$(cn_sha1_hashes "$KC_CN_RAW" | grep -cx "$CA_FP_SHA1" || true)"
+  CN_TOTAL_COUNT="$(cn_sha1_hashes "$KC_CN_RAW" | grep -c . || true)"
+  OUR_FP_COUNT="${OUR_FP_COUNT:-0}"
+  CN_TOTAL_COUNT="${CN_TOTAL_COUNT:-0}"
+  echo "SYSTEM_KEYCHAIN_OUR_FP_COUNT=$OUR_FP_COUNT"
+  echo "SYSTEM_KEYCHAIN_CN_TOTAL=$CN_TOTAL_COUNT"
+  if [ "$OUR_FP_COUNT" = "1" ] && [ "$CN_TOTAL_COUNT" = "1" ]; then
+    FINGERPRINT_UNIQUE="PASS"
+    pass_check "System keychain contains exactly one ProxyBot Local CA with this run's fingerprint"
+  else
+    FINGERPRINT_UNIQUE="FAIL"
+    fail_check "System keychain CA fingerprint/uniqueness mismatch (our=$OUR_FP_COUNT total_cn=$CN_TOTAL_COUNT)"
+  fi
 else
   FINGERPRINT_UNIQUE="FAIL"
-  fail_check "System keychain CA fingerprint/uniqueness mismatch (our=$OUR_FP_COUNT total_cn=$CN_TOTAL_COUNT)"
+  OUR_FP_COUNT="unknown"
+  CN_TOTAL_COUNT="unknown"
+  fail_check "System keychain CA query failed after add: $CN_QUERY_ERROR"
 fi
-AFTER_ADD_COUNT="$(all_system_kc_sha1 | grep -c . || true)"
-AFTER_ADD_COUNT="${AFTER_ADD_COUNT:-0}"
-echo "SYSTEM_KEYCHAIN_INITIAL_CERTS=$INITIAL_KC_COUNT AFTER_ADD_CERTS=$AFTER_ADD_COUNT"
-if [ "$AFTER_ADD_COUNT" -eq $((INITIAL_KC_COUNT + 1)) ]; then
-  pass_check "System keychain certificate count increased by exactly one"
+if query_all_system_kc_sha1_to_file "$WORK_ROOT/after-add-kc.txt"; then
+  AFTER_ADD_COUNT="$(grep -c . "$WORK_ROOT/after-add-kc.txt" 2>/dev/null || true)"
+  AFTER_ADD_COUNT="${AFTER_ADD_COUNT:-0}"
+  echo "SYSTEM_KEYCHAIN_INITIAL_CERTS=$INITIAL_KC_COUNT AFTER_ADD_CERTS=$AFTER_ADD_COUNT"
+  if [ "$AFTER_ADD_COUNT" -eq $((INITIAL_KC_COUNT + 1)) ]; then
+    pass_check "System keychain certificate count increased by exactly one"
+  else
+    fail_check "System keychain count delta unexpected (initial=$INITIAL_KC_COUNT after=$AFTER_ADD_COUNT)"
+  fi
 else
-  fail_check "System keychain count delta unexpected (initial=$INITIAL_KC_COUNT after=$AFTER_ADD_COUNT)"
+  AFTER_ADD_COUNT="unknown"
+  fail_check "System keychain certificate list query failed after add: $ALL_KC_QUERY_ERROR"
 fi
 if query_admin_proxybot_trust; then
   POST_ADMIN_TRUST_QUERY="$ADMIN_TRUST_QUERY_STATUS"
@@ -980,13 +1230,20 @@ else
   fi
 fi
 
+echo "TRUST_STAGE=posttrust_verify"
 if fetch_leaf "$LEAF_POST"; then
   LEAF_POST_ISSUER="$(/usr/bin/openssl x509 -in "$LEAF_POST" -noout -issuer 2>/dev/null || true)"
   echo "POSTTRUST_LEAF_ISSUER=$LEAF_POST_ISSUER"
-  if verify_cert_leaf "$LEAF_POST" "$WORK_ROOT/verify-post.out"; then
+  verify_cert_leaf "$LEAF_POST" "$WORK_ROOT/verify-post.out"
+  POST_VERIFY_RC=$?
+  if [ "$POST_VERIFY_RC" -eq 0 ]; then
     POSTTRUST_VERIFY_TRUSTED=1
     SECURITY_VERIFY_CERT_POST="trusted"
     note "diagnostic: security verify-cert trusted MITM leaf after System keychain CA add"
+  elif [ "$POST_VERIFY_RC" -eq 124 ]; then
+    POSTTRUST_VERIFY_TRUSTED=0
+    SECURITY_VERIFY_CERT_POST="timeout"
+    note "diagnostic: security verify-cert timed out after System keychain CA add"
   else
     POSTTRUST_VERIFY_TRUSTED=0
     SECURITY_VERIFY_CERT_POST="untrusted"
@@ -1046,6 +1303,7 @@ else
 fi
 
 section "stop ProxyBot and verify data"
+echo "TRUST_STAGE=stop"
 kill -INT "$PROXY_PID" 2>/dev/null || true
 wait "$PROXY_PID"
 PROXY_STOP_RC=$?
@@ -1080,11 +1338,16 @@ fi
 [ "$(/usr/bin/stat -f '%Lp' "$DATA/ca.key" 2>/dev/null || true)" = "600" ] && pass_check "ca.key mode 600 before uninstall" || fail_check "ca.key mode changed before uninstall"
 
 section "product default uninstall: data and trusted CA retention"
-if env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" PROXYBOT_DATA_DIR="$DATA" \
-  /bin/sh "$PREFIX/share/proxybot/uninstall.sh" </dev/null >"$LOG_DIR/uninstall-default.log" 2>&1; then
+echo "TRUST_STAGE=default_uninstall timeout=${PRODUCT_UNINSTALL_TIMEOUT}s"
+run_with_timeout "$PRODUCT_UNINSTALL_TIMEOUT" env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" PROXYBOT_DATA_DIR="$DATA" \
+  /bin/sh "$PREFIX/share/proxybot/uninstall.sh" </dev/null >"$LOG_DIR/uninstall-default.log" 2>&1
+DEFAULT_UNINSTALL_RC=$?
+if [ "$DEFAULT_UNINSTALL_RC" -eq 0 ]; then
   pass_check "default uninstall.sh exited 0"
+elif [ "$DEFAULT_UNINSTALL_RC" -eq 124 ]; then
+  fail_check "default uninstall.sh timed out after ${PRODUCT_UNINSTALL_TIMEOUT}s"
 else
-  fail_check "default uninstall.sh failed"
+  fail_check "default uninstall.sh failed (rc=$DEFAULT_UNINSTALL_RC)"
 fi
 grep -q 'kept user data' "$LOG_DIR/uninstall-default.log" && pass_check "default uninstall reported kept user data" || fail_check "default uninstall did not report kept user data"
 grep -q "kept trusted CA 'ProxyBot Local CA'" "$LOG_DIR/uninstall-default.log" && pass_check "default uninstall reported kept trusted CA" || fail_check "default uninstall did not report kept trusted CA"
@@ -1102,45 +1365,61 @@ else
   DEFAULT_RETENTION="FAIL"
   fail_check "default uninstall did not preserve expected data/CA"
 fi
-KC_AFTER_DEFAULT_RAW="$(system_proxybot_cn_raw)"
-if cn_sha1_hashes "$KC_AFTER_DEFAULT_RAW" | grep -qx "$CA_FP_SHA1"; then
-  DEFAULT_CA_RETAINED="PASS"
-  pass_check "default uninstall retained trusted CA in System keychain"
+if query_system_proxybot_cn; then
+  if cn_sha1_hashes "$CN_QUERY_RAW" | grep -qx "$CA_FP_SHA1"; then
+    DEFAULT_CA_RETAINED="PASS"
+    pass_check "default uninstall retained trusted CA in System keychain"
+  else
+    DEFAULT_CA_RETAINED="FAIL"
+    fail_check "default uninstall removed/changed CA despite non-purge mode"
+  fi
 else
   DEFAULT_CA_RETAINED="FAIL"
-  fail_check "default uninstall removed/changed CA despite non-purge mode"
+  fail_check "System keychain CA query failed after default uninstall: $CN_QUERY_ERROR"
 fi
 if [ -f "$LEAF_POST" ]; then
-  if verify_cert_leaf "$LEAF_POST" "$WORK_ROOT/verify-default-retain.out"; then
+  verify_cert_leaf "$LEAF_POST" "$WORK_ROOT/verify-default-retain.out"
+  RETAIN_VERIFY_RC=$?
+  if [ "$RETAIN_VERIFY_RC" -eq 0 ]; then
     pass_check "System trust still verifies MITM leaf after default uninstall"
+  elif [ "$RETAIN_VERIFY_RC" -eq 124 ]; then
+    fail_check "security verify-cert timed out after default uninstall"
   else
-    fail_check "System trust no longer verifies leaf after default uninstall"
+    fail_check "System trust no longer verifies leaf after default uninstall (rc=$RETAIN_VERIFY_RC)"
   fi
 else
   note "post-trust leaf unavailable; relying on System keychain certificate presence after default uninstall"
 fi
 
 section "reinstall published 2.1.1 for destructive product uninstall test"
-if env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" \
+echo "TRUST_STAGE=reinstall timeout=${INSTALL_TIMEOUT}s"
+run_with_timeout "$INSTALL_TIMEOUT" env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" \
   PROXYBOT_LOCAL_ARCHIVE="$ASSETS/$ASSET_TAR" PROXYBOT_PREFIX="$PREFIX" \
-  /bin/sh "$ASSETS/install.sh" >"$LOG_DIR/reinstall.log" 2>&1; then
+  /bin/sh "$ASSETS/install.sh" >"$LOG_DIR/reinstall.log" 2>&1
+REINSTALL_RC=$?
+if [ "$REINSTALL_RC" -eq 0 ]; then
   pass_check "reinstall with published install.sh completed"
 else
   cat "$LOG_DIR/reinstall.log"
-  abort_fail "reinstall failed"
+  if [ "$REINSTALL_RC" -eq 124 ]; then
+    abort_fail "reinstall timed out after ${INSTALL_TIMEOUT}s"
+  fi
+  abort_fail "reinstall failed (rc=$REINSTALL_RC)"
 fi
 [ "$(env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" "$PREFIX/proxybot" --version 2>/dev/null || true)" = "proxybot 2.1.1" ] && pass_check "reinstalled version is 2.1.1" || fail_check "reinstalled version mismatch"
 [ "$(/usr/bin/shasum -a 256 "$PREFIX/proxybot" | awk '{print $1}')" = "$ARCH_BIN_SHA" ] && pass_check "reinstalled binary matches published archive" || fail_check "reinstalled binary hash mismatch"
 [ "$(/usr/bin/shasum -a 256 "$DATA/ca.pem" | awk '{print $1}')" = "$CA_PEM_SHA" ] && pass_check "data CA unchanged before destructive uninstall" || fail_check "data CA changed before destructive uninstall"
 
 section "product maintenance uninstall --purge --yes: CA cleanup and data deletion"
-PRODUCT_PURGE_RC=1
-if env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" PROXYBOT_DATA_DIR="$DATA" \
-  /bin/sh "$PREFIX/share/proxybot/uninstall.sh" --purge --yes </dev/null >"$LOG_DIR/uninstall-purge.log" 2>&1; then
-  PRODUCT_PURGE_RC=0
+echo "TRUST_STAGE=product_purge timeout=${PRODUCT_UNINSTALL_TIMEOUT}s"
+run_with_timeout "$PRODUCT_UNINSTALL_TIMEOUT" env -i PATH="$SAFE_PATH" HOME="$HOME_ISO" TMPDIR="$TMPISO" PROXYBOT_DATA_DIR="$DATA" \
+  /bin/sh "$PREFIX/share/proxybot/uninstall.sh" --purge --yes </dev/null >"$LOG_DIR/uninstall-purge.log" 2>&1
+PRODUCT_PURGE_RC=$?
+if [ "$PRODUCT_PURGE_RC" -eq 0 ]; then
   pass_check "product uninstall --purge --yes exited 0"
+elif [ "$PRODUCT_PURGE_RC" -eq 124 ]; then
+  fail_check "product uninstall --purge --yes timed out after ${PRODUCT_UNINSTALL_TIMEOUT}s"
 else
-  PRODUCT_PURGE_RC=$?
   fail_check "product uninstall --purge --yes failed (rc=$PRODUCT_PURGE_RC)"
 fi
 grep -q "removed ProxyBot CA from /Library/Keychains/System.keychain" "$LOG_DIR/uninstall-purge.log" && pass_check "product uninstall log reported System keychain CA removal" || fail_check "product uninstall log did not report System keychain CA removal"
@@ -1155,19 +1434,28 @@ else
   fail_check "product purge left user data directory"
 fi
 
-KC_AFTER_PURGE_RAW="$(system_proxybot_cn_raw)"
-if cn_sha1_hashes "$KC_AFTER_PURGE_RAW" | grep -qx "$CA_FP_SHA1"; then
-  PRODUCT_CA_CERT_GONE=0
-  fail_check "product purge left the owned CA in System keychain"
+if query_system_proxybot_cn; then
+  if cn_sha1_hashes "$CN_QUERY_RAW" | grep -qx "$CA_FP_SHA1"; then
+    PRODUCT_CA_CERT_GONE=0
+    fail_check "product purge left the owned CA in System keychain"
+  else
+    PRODUCT_CA_CERT_GONE=1
+    pass_check "product purge removed the owned CA from System keychain (fingerprint absent)"
+  fi
 else
-  PRODUCT_CA_CERT_GONE=1
-  pass_check "product purge removed the owned CA from System keychain (fingerprint absent)"
+  PRODUCT_CA_CERT_GONE="UNKNOWN"
+  fail_check "System keychain ProxyBot Local CA query failed after product purge: $CN_QUERY_ERROR; cannot treat certificate as gone"
 fi
 TRUST_AFTER_PURGE_STATUS="unverified"
 if [ -f "$LEAF_POST" ]; then
-  if verify_cert_leaf "$LEAF_POST" "$WORK_ROOT/verify-after-purge.out"; then
+  verify_cert_leaf "$LEAF_POST" "$WORK_ROOT/verify-after-purge.out"
+  PURGE_VERIFY_RC=$?
+  if [ "$PURGE_VERIFY_RC" -eq 0 ]; then
     TRUST_AFTER_PURGE_STATUS="still-trusted"
     fail_check "System trust still verifies MITM leaf after product CA removal"
+  elif [ "$PURGE_VERIFY_RC" -eq 124 ]; then
+    TRUST_AFTER_PURGE_STATUS="verify-timeout"
+    fail_check "security verify-cert timed out after product CA removal"
   else
     TRUST_AFTER_PURGE_STATUS="untrusted"
     pass_check "System verify-cert no longer trusts MITM leaf after product CA removal"
@@ -1188,7 +1476,9 @@ else
   echo "POST_PURGE_TRUST_SETTINGS_QUERY=fail detail=$ADMIN_TRUST_QUERY_ERROR"
   fail_check "admin trust settings query failed after product purge: $ADMIN_TRUST_QUERY_ERROR"
 fi
-if [ "$PRODUCT_PURGE_RC" = "0" ] && [ "$PRODUCT_CA_CERT_GONE" = "1" ] && [ "$TRUST_AFTER_PURGE_STATUS" != "still-trusted" ] && [ "$PRODUCT_TRUST_SETTINGS_QUERY" = "ok" ] && [ "$PRODUCT_TRUST_SETTINGS_COUNT" = "0" ]; then
+TRUST_AFTER_PURGE_CLEAN=0
+case "$TRUST_AFTER_PURGE_STATUS" in untrusted|unverified) TRUST_AFTER_PURGE_CLEAN=1 ;; esac
+if [ "$PRODUCT_PURGE_RC" = "0" ] && [ "$PRODUCT_CA_CERT_GONE" = "1" ] && [ "$TRUST_AFTER_PURGE_CLEAN" = "1" ] && [ "$PRODUCT_TRUST_SETTINGS_QUERY" = "ok" ] && [ "$PRODUCT_TRUST_SETTINGS_COUNT" = "0" ]; then
   PRODUCT_CA_CLEANUP="PASS"
   pass_check "product uninstall CA cleanup verified (no owned cert/trust residual; harness cleanup did not substitute)"
 else
@@ -1197,17 +1487,22 @@ else
 fi
 
 # Verify no non-owned System keychain certificates were lost.
-all_system_kc_sha1 > "$WORK_ROOT/final-system-kc-sha1.txt"
-MISSING_INITIAL=0
-while IFS= read -r h; do
-  [ -n "$h" ] || continue
-  if ! grep -qx "$h" "$WORK_ROOT/final-system-kc-sha1.txt"; then
-    MISSING_INITIAL=$((MISSING_INITIAL+1))
-  fi
-done < "$INITIAL_KC_FILE"
-[ "$MISSING_INITIAL" = "0" ] && pass_check "all pre-existing System keychain certificates remain present" || fail_check "$MISSING_INITIAL pre-existing System keychain certificate(s) missing"
+echo "TRUST_STAGE=final_verify_other_certs"
+if query_all_system_kc_sha1_to_file "$WORK_ROOT/final-system-kc-sha1.txt"; then
+  MISSING_INITIAL=0
+  while IFS= read -r h; do
+    [ -n "$h" ] || continue
+    if ! grep -qx "$h" "$WORK_ROOT/final-system-kc-sha1.txt"; then
+      MISSING_INITIAL=$((MISSING_INITIAL+1))
+    fi
+  done < "$INITIAL_KC_FILE"
+  [ "$MISSING_INITIAL" = "0" ] && pass_check "all pre-existing System keychain certificates remain present" || fail_check "$MISSING_INITIAL pre-existing System keychain certificate(s) missing"
+else
+  fail_check "System keychain certificate list query failed at end: $ALL_KC_QUERY_ERROR"
+fi
 
 section "stop upstream and final cleanup prep"
+echo "TRUST_STAGE=final_cleanup_prep"
 if [ -n "$UPSTREAM_PID" ] && kill -0 "$UPSTREAM_PID" 2>/dev/null; then
   kill -TERM "$UPSTREAM_PID" 2>/dev/null || true
   i=0
