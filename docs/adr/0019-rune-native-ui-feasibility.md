@@ -1,10 +1,11 @@
 # 0019. Native desktop UI feasibility: Rune spike (PB2-D0 / MIN-32 + MIN-43 + MIN-47 gate)
 
-- **Status:** Proposed — **Conditional-Go for D1 only; D3 held; not accepted for
-  shipping.** Neither unconditional Go nor No-Go.
+- **Status:** Proposed — **Conditional-Go for D1; D3 modular shell and macOS arm64 entry
+  gate implemented on a review branch (MIN-34); not accepted for shipping.** Neither
+  unconditional Go nor No-Go.
 - **Date:** 2026-12-26 (MIN-32 initial; MIN-43 review remediation folded into this single
-  ADR-0019); MIN-47 gate update 2026-12-27
-- **Related:** MIN-32, MIN-43, MIN-47, PB2-D0, PB2-D1, ADR-0004, ADR-0006, ADR-0012, ADR-0014
+  ADR-0019); MIN-47 gate update 2026-12-27; MIN-34 D3 entry-gate/shell update 2026-12-27
+- **Related:** MIN-32, MIN-34, MIN-43, MIN-47, PB2-D0, PB2-D1, PB2-D3, ADR-0004, ADR-0006, ADR-0012, ADR-0014
 
 ## Context
 
@@ -93,12 +94,21 @@ spike builds/tests **without** `RUNE_BUILD_REV` or
   HEAD with no tracked edits. Reproduce with `desktop/scripts/git-source-gate.sh`;
   evidence in `docs/status/evidence/min47/` and
   `docs/status/2026-12-27-min47-rune-git-source-windows-gate.md`.
-- **D3 gates:** release-build performance budgets (cold start, idle CPU/RSS, virtual
-  list scroll, binary/packaging size); Windows x64 **real-window** smoke (compile
-  precheck PASS in MIN-47; runtime still unverified); real OS IME, physical
-  clipboard/drag/selection, accessibility, resize/multi-window; Developer ID
-  signing/notarization and supported bundle/installer flow; pinned toolchain 1.99.1
-  validation; full dependency/license gate; soak/memory behavior.
+- **D3 entry gate / modular shell (MIN-34 branch from `main@3562649`, pending review):**
+  release-budget measurements pass locally on macOS arm64 for cold start, idle
+  CPU/RSS, real-window scripted input-to-encoded latency, virtual-list scroll
+  CPU/RSS and binary size (`desktop/scripts/release-perf-gate.py`,
+  `docs/status/evidence/min34/`); `desktop/src/main.rs` split into `RuneUi` adapter,
+  app/state, Tokio bridge, navigation, theme/tokens, components, dialogs/toasts,
+  diagnostics/lifecycle and redaction modules with typed bridge/cleanup/redaction
+  contracts (`docs/desktop-shell-contract.md`). D4/D5 full feature UI and real
+  engine wiring remain out of scope for MIN-34.
+- **D3 remaining gates:** Windows x64 **real-window** smoke (compile precheck PASS
+  in MIN-47; runtime still BLOCKED/unverified); real OS IME, physical
+  clipboard/drag/selection, accessibility/VoiceOver, resize/multi-window (BLOCKED in
+  MIN-34 environment); Developer ID signing/notarization and supported
+  bundle/installer flow; pinned toolchain 1.99.1 validation; full dependency/license
+  gate; long-lived soak/memory behavior beyond the measured idle/scripted runs.
 
 ### `RuneUi` adapter fallback conditions
 
@@ -175,6 +185,17 @@ measurements below are **debug** builds; no release measurement is claimed.
   (`docs/status/evidence/min47/windows-check-desktop.log`,
   `windows-check-core.log`). The historical D0 E0463 log remains at
   `desktop/artifacts/platform/windows-x64-check.log`.
+- **D3 macOS arm64 release entry gate (MIN-34, pending review): PASS locally** —
+  pinned release shell budgets: cold start `setup_ms` max 71 ms / `first_poll_ms`
+  max 115 ms; idle 16 s CPU 0.17 s, 8→16 s marginal 0.00 s, RSS 174.3 MiB
+  (growth +160 KiB); real-window scripted input-to-encoded p95 12.44 ms / max
+  16.73 ms; virtual-list scroll p95 1.03 ms with 0/96 over-budget frames, 33
+  mounted rows, RSS 128.6 MiB; release binary 44.27 MiB. Baseline pinned release
+  spike retained under `docs/status/evidence/min34/baseline-release/`; final gate
+  `MIN34_RELEASE_PERF_GATE_PASS` under `docs/status/evidence/min34/`
+  (`perf-summary.json`). Windows real-window, physical OS IME/Cmd/VoiceOver and
+  signing/notarization remain BLOCKED/unverified; D3 shell is on a separate review
+  branch and is not integrated into `minimal/`.
 - **Gates:** desktop tests 7/7, clippy `-D warnings` (`--no-deps`), fmt, headless gate,
   pin; minimal tests 150 passed / 6 ignored and clippy pass
   (`desktop/artifacts/logs/final-gates.log`); MIN-47 clean git-source build + Windows

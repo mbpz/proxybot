@@ -1,0 +1,3007 @@
+{
+  "t": 0.6,
+  "anim_t": 0.6000000000000002,
+  "viewport": [
+    920.0,
+    720.0
+  ],
+  "scale": 1.0,
+  "dark_system": false,
+  "reduced_motion": false,
+  "time_scale": 1.0,
+  "animating": false,
+  "elements": [
+    {
+      "path": "#0",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        920.0,
+        720.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f0f1f4ff",
+      "baseline": 36.0
+    },
+    {
+      "path": "#0/#0",
+      "role": "group",
+      "rect": [
+        16.0,
+        16.0,
+        888.0,
+        30.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 36.0
+    },
+    {
+      "path": "#0/#0/#0",
+      "role": "text",
+      "rect": [
+        16.0,
+        23.0,
+        248.66,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "ProxyBot 原生客户端 Spike · Rune 可行性",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        248.66,
+        16.25
+      ],
+      "baseline": 36.0,
+      "inkBounds": [
+        16.0,
+        23.0,
+        248.66,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/#0/theme-toggle",
+      "role": "button",
+      "rect": [
+        791.47,
+        16.0,
+        112.53,
+        30.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "theme-toggle",
+      "label": "切换到深色主题",
+      "borderColor": "#0000001a",
+      "baseline": 36.0
+    },
+    {
+      "path": "#0/#0/theme-toggle/#0",
+      "role": "text",
+      "rect": [
+        803.47,
+        23.0,
+        88.53,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "切换到深色主题",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 500.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        88.53,
+        16.25
+      ],
+      "baseline": 36.0,
+      "inkBounds": [
+        803.47,
+        23.0,
+        88.52,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/#1",
+      "role": "text",
+      "rect": [
+        16.0,
+        56.25,
+        888.0,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "可编辑多行输入 / 中文 IME / 复制粘贴",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 500.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        213.41,
+        16.25
+      ],
+      "baseline": 69.25,
+      "inkBounds": [
+        16.0,
+        56.25,
+        213.41,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/draft-input",
+      "role": "textbox",
+      "rect": [
+        16.0,
+        82.5,
+        888.0,
+        105.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "draft-input",
+      "label": "草稿输入",
+      "text": "你好，ProxyBot！\n第一行中文输入测试",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 15.0,
+        "weight": 400.0,
+        "lineHeight": 18.75,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        131.33,
+        37.5
+      ],
+      "baseline": 105.5,
+      "inkBounds": [
+        26.0,
+        90.5,
+        131.32,
+        37.5
+      ]
+    },
+    {
+      "path": "#0/draft-preview",
+      "role": "text",
+      "rect": [
+        16.0,
+        197.5,
+        888.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "draft-preview",
+      "text": "当前草稿（48 字节）：你好，ProxyBot！\n第一行中文输入测试",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 400.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        221.48,
+        30.0
+      ],
+      "baseline": 209.5,
+      "inkBounds": [
+        16.0,
+        197.5,
+        221.47,
+        30.0
+      ]
+    },
+    {
+      "path": "#0/#4",
+      "role": "group",
+      "rect": [
+        16.0,
+        237.5,
+        888.0,
+        30.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 257.5
+    },
+    {
+      "path": "#0/#4/copy-button",
+      "role": "button",
+      "rect": [
+        16.0,
+        237.5,
+        74.59,
+        30.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "copy-button",
+      "label": "复制草稿",
+      "borderColor": "#0000001a",
+      "baseline": 257.5
+    },
+    {
+      "path": "#0/#4/copy-button/#0",
+      "role": "text",
+      "rect": [
+        28.0,
+        244.5,
+        50.59,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "复制草稿",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 500.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        50.59,
+        16.25
+      ],
+      "baseline": 257.5,
+      "inkBounds": [
+        28.0,
+        244.5,
+        50.58,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/#4/paste-button",
+      "role": "button",
+      "rect": [
+        98.59,
+        237.5,
+        87.23,
+        30.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "paste-button",
+      "label": "粘贴到草稿",
+      "borderColor": "#0000001a",
+      "baseline": 257.5
+    },
+    {
+      "path": "#0/#4/paste-button/#0",
+      "role": "text",
+      "rect": [
+        110.59,
+        244.5,
+        63.23,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "粘贴到草稿",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 500.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        63.23,
+        16.25
+      ],
+      "baseline": 257.5,
+      "inkBounds": [
+        110.59,
+        244.5,
+        63.23,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/#4/quit-button",
+      "role": "button",
+      "rect": [
+        193.83,
+        237.5,
+        49.3,
+        30.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "quit-button",
+      "label": "退出",
+      "borderColor": "#0000001a",
+      "baseline": 257.5
+    },
+    {
+      "path": "#0/#4/quit-button/#0",
+      "role": "text",
+      "rect": [
+        205.83,
+        244.5,
+        25.3,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "退出",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 500.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        25.3,
+        16.25
+      ],
+      "baseline": 257.5,
+      "inkBounds": [
+        205.83,
+        244.5,
+        25.29,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/bridge-status",
+      "role": "text",
+      "rect": [
+        16.0,
+        277.75,
+        888.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-status",
+      "text": "tokio bridge: events=0 dropped_full=0 received=0 bridge_closed=false | rows=10000 virtualized\nbridge: running | last: none | cpu_first_env=unset",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 400.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        544.61,
+        30.0
+      ],
+      "baseline": 289.75,
+      "inkBounds": [
+        16.0,
+        277.75,
+        544.61,
+        30.0
+      ]
+    },
+    {
+      "path": "#0/rows-scroll",
+      "role": "group",
+      "rect": [
+        16.0,
+        317.75,
+        888.0,
+        386.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "rows-scroll",
+      "baseline": 337.63,
+      "clips": true
+    },
+    {
+      "path": "#0/rows-scroll/rows",
+      "role": "group",
+      "rect": [
+        16.0,
+        317.75,
+        888.0,
+        690.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "rows",
+      "baseline": 337.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-0",
+      "role": "group",
+      "rect": [
+        24.0,
+        317.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-0",
+      "baseline": 337.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-0/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        324.63,
+        300.78,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00000 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.78,
+        16.25
+      ],
+      "baseline": 337.63,
+      "inkBounds": [
+        30.0,
+        324.63,
+        300.77,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-1",
+      "role": "group",
+      "rect": [
+        24.0,
+        347.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-1",
+      "baseline": 367.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-1/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        354.63,
+        298.61,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00001 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.61,
+        16.25
+      ],
+      "baseline": 367.63,
+      "inkBounds": [
+        30.0,
+        354.63,
+        298.61,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-2",
+      "role": "group",
+      "rect": [
+        24.0,
+        377.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-2",
+      "baseline": 397.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-2/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        384.63,
+        300.44,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00002 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.44,
+        16.25
+      ],
+      "baseline": 397.63,
+      "inkBounds": [
+        30.0,
+        384.63,
+        300.43,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-3",
+      "role": "group",
+      "rect": [
+        24.0,
+        407.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-3",
+      "baseline": 427.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-3/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        414.63,
+        300.73,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00003 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.73,
+        16.25
+      ],
+      "baseline": 427.63,
+      "inkBounds": [
+        30.0,
+        414.63,
+        300.73,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-4",
+      "role": "group",
+      "rect": [
+        24.0,
+        437.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-4",
+      "baseline": 457.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-4/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        444.63,
+        300.95,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00004 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.95,
+        16.25
+      ],
+      "baseline": 457.63,
+      "inkBounds": [
+        30.0,
+        444.63,
+        300.95,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-5",
+      "role": "group",
+      "rect": [
+        24.0,
+        467.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-5",
+      "baseline": 487.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-5/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        474.63,
+        300.63,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00005 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.63,
+        16.25
+      ],
+      "baseline": 487.63,
+      "inkBounds": [
+        30.0,
+        474.63,
+        300.62,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-6",
+      "role": "group",
+      "rect": [
+        24.0,
+        497.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-6",
+      "baseline": 517.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-6/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        504.63,
+        300.86,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00006 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.86,
+        16.25
+      ],
+      "baseline": 517.63,
+      "inkBounds": [
+        30.0,
+        504.63,
+        300.86,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-7",
+      "role": "group",
+      "rect": [
+        24.0,
+        527.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-7",
+      "baseline": 547.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-7/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        534.63,
+        299.73,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00007 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        299.73,
+        16.25
+      ],
+      "baseline": 547.63,
+      "inkBounds": [
+        30.0,
+        534.63,
+        299.73,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-8",
+      "role": "group",
+      "rect": [
+        24.0,
+        557.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-8",
+      "baseline": 577.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-8/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        564.63,
+        300.89,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00008 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.89,
+        16.25
+      ],
+      "baseline": 577.63,
+      "inkBounds": [
+        30.0,
+        564.63,
+        300.88,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-9",
+      "role": "group",
+      "rect": [
+        24.0,
+        587.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-9",
+      "baseline": 607.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-9/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        594.63,
+        300.86,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00009 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.86,
+        16.25
+      ],
+      "baseline": 607.63,
+      "inkBounds": [
+        30.0,
+        594.63,
+        300.86,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-10",
+      "role": "group",
+      "rect": [
+        24.0,
+        617.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-10",
+      "baseline": 637.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-10/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        624.63,
+        298.61,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00010 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.61,
+        16.25
+      ],
+      "baseline": 637.63,
+      "inkBounds": [
+        30.0,
+        624.63,
+        298.61,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-11",
+      "role": "group",
+      "rect": [
+        24.0,
+        647.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-11",
+      "baseline": 667.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-11/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        654.63,
+        296.45,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00011 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        296.45,
+        16.25
+      ],
+      "baseline": 667.63,
+      "inkBounds": [
+        30.0,
+        654.63,
+        296.45,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-12",
+      "role": "group",
+      "rect": [
+        24.0,
+        677.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-12",
+      "baseline": 697.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-12/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        684.63,
+        298.28,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00012 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.28,
+        16.25
+      ],
+      "baseline": 697.63,
+      "inkBounds": [
+        30.0,
+        684.63,
+        298.27,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-13",
+      "role": "group",
+      "rect": [
+        24.0,
+        707.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-13",
+      "baseline": 727.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-13/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        714.63,
+        298.58,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00013 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.58,
+        16.25
+      ],
+      "baseline": 727.63,
+      "inkBounds": [
+        30.0,
+        714.63,
+        298.57,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-14",
+      "role": "group",
+      "rect": [
+        24.0,
+        737.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-14",
+      "baseline": 757.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-14/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        744.63,
+        298.8,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00014 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.8,
+        16.25
+      ],
+      "baseline": 757.63,
+      "inkBounds": [
+        30.0,
+        744.63,
+        298.79,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-15",
+      "role": "group",
+      "rect": [
+        24.0,
+        767.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-15",
+      "baseline": 787.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-15/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        774.63,
+        298.47,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00015 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.47,
+        16.25
+      ],
+      "baseline": 787.63,
+      "inkBounds": [
+        30.0,
+        774.63,
+        298.46,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-16",
+      "role": "group",
+      "rect": [
+        24.0,
+        797.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-16",
+      "baseline": 817.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-16/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        804.63,
+        298.7,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00016 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.7,
+        16.25
+      ],
+      "baseline": 817.63,
+      "inkBounds": [
+        30.0,
+        804.63,
+        298.7,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-17",
+      "role": "group",
+      "rect": [
+        24.0,
+        827.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-17",
+      "baseline": 847.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-17/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        834.63,
+        297.83,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00017 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        297.83,
+        16.25
+      ],
+      "baseline": 847.63,
+      "inkBounds": [
+        30.0,
+        834.63,
+        297.82,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-18",
+      "role": "group",
+      "rect": [
+        24.0,
+        857.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-18",
+      "baseline": 877.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-18/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        864.63,
+        298.73,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00018 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.73,
+        16.25
+      ],
+      "baseline": 877.63,
+      "inkBounds": [
+        30.0,
+        864.63,
+        298.72,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-19",
+      "role": "group",
+      "rect": [
+        24.0,
+        887.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-19",
+      "baseline": 907.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-19/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        894.63,
+        298.7,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00019 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.7,
+        16.25
+      ],
+      "baseline": 907.63,
+      "inkBounds": [
+        30.0,
+        894.63,
+        298.7,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-20",
+      "role": "group",
+      "rect": [
+        24.0,
+        917.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-20",
+      "baseline": 937.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-20/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        924.63,
+        300.44,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00020 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.44,
+        16.25
+      ],
+      "baseline": 937.63,
+      "inkBounds": [
+        30.0,
+        924.63,
+        300.43,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-21",
+      "role": "group",
+      "rect": [
+        24.0,
+        947.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-21",
+      "baseline": 967.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-21/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        954.63,
+        298.28,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00021 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        298.28,
+        16.25
+      ],
+      "baseline": 967.63,
+      "inkBounds": [
+        30.0,
+        954.63,
+        298.27,
+        16.25
+      ]
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-22",
+      "role": "group",
+      "rect": [
+        24.0,
+        977.75,
+        872.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-22",
+      "baseline": 997.63
+    },
+    {
+      "path": "#0/rows-scroll/rows/row-22/#0",
+      "role": "text",
+      "rect": [
+        30.0,
+        984.63,
+        300.09,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00022 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        300.09,
+        16.25
+      ],
+      "baseline": 997.63,
+      "inkBounds": [
+        30.0,
+        984.63,
+        300.08,
+        16.25
+      ]
+    }
+  ],
+  "warnings": [],
+  "title": "ProxyBot Rune Spike",
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      920.0,
+      720.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          16.0,
+          23.0,
+          248.7,
+          16.3
+        ],
+        "name": "ProxyBot 原生客户端 Spike · Rune 可行性",
+        "role": "label"
+      },
+      {
+        "actions": [
+          "click",
+          "focus"
+        ],
+        "bounds": [
+          791.5,
+          16.0,
+          112.5,
+          30.3
+        ],
+        "key": "theme-toggle",
+        "name": "切换到深色主题",
+        "role": "button"
+      },
+      {
+        "bounds": [
+          16.0,
+          56.3,
+          888.0,
+          16.3
+        ],
+        "name": "可编辑多行输入 / 中文 IME / 复制粘贴",
+        "role": "label"
+      },
+      {
+        "actions": [
+          "click",
+          "focus",
+          "set-value",
+          "replace-selected-text",
+          "set-text-selection"
+        ],
+        "bounds": [
+          16.0,
+          82.5,
+          888.0,
+          105.0
+        ],
+        "key": "draft-input",
+        "name": "草稿输入",
+        "role": "multiline-text-input",
+        "selection": [
+          2,
+          9,
+          2,
+          9
+        ],
+        "value": "你好，ProxyBot！\n第一行中文输入测试"
+      },
+      {
+        "bounds": [
+          16.0,
+          197.5,
+          888.0,
+          30.0
+        ],
+        "key": "draft-preview",
+        "name": "当前草稿（48 字节）：你好，ProxyBot！\n第一行中文输入测试",
+        "role": "label"
+      },
+      {
+        "actions": [
+          "click",
+          "focus"
+        ],
+        "bounds": [
+          16.0,
+          237.5,
+          74.6,
+          30.3
+        ],
+        "key": "copy-button",
+        "name": "复制草稿",
+        "role": "button"
+      },
+      {
+        "actions": [
+          "click",
+          "focus"
+        ],
+        "bounds": [
+          98.6,
+          237.5,
+          87.3,
+          30.3
+        ],
+        "key": "paste-button",
+        "name": "粘贴到草稿",
+        "role": "button"
+      },
+      {
+        "actions": [
+          "click",
+          "focus"
+        ],
+        "bounds": [
+          193.8,
+          237.5,
+          49.3,
+          30.3
+        ],
+        "key": "quit-button",
+        "name": "退出",
+        "role": "button"
+      },
+      {
+        "bounds": [
+          16.0,
+          277.8,
+          888.0,
+          30.0
+        ],
+        "key": "bridge-status",
+        "name": "tokio bridge: events=0 dropped_full=0 received=0 bridge_closed=false | rows=10000 virtualized\nbridge: running | last: none | cpu_first_env=unset",
+        "role": "label"
+      },
+      {
+        "actions": [
+          "scroll-up",
+          "scroll-down",
+          "set-scroll-offset"
+        ],
+        "bounds": [
+          16.0,
+          317.8,
+          888.0,
+          386.3
+        ],
+        "children": [
+          {
+            "actions": [
+              "scroll-into-view"
+            ],
+            "bounds": [
+              16.0,
+              317.8,
+              888.0,
+              690.0
+            ],
+            "children": [
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  317.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      324.6,
+                      300.8,
+                      16.3
+                    ],
+                    "name": "00000 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-0",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  347.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      354.6,
+                      298.6,
+                      16.3
+                    ],
+                    "name": "00001 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-1",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  377.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      384.6,
+                      300.4,
+                      16.3
+                    ],
+                    "name": "00002 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-2",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  407.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      414.6,
+                      300.8,
+                      16.3
+                    ],
+                    "name": "00003 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-3",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  437.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      444.6,
+                      301.0,
+                      16.3
+                    ],
+                    "name": "00004 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-4",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  467.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      474.6,
+                      300.6,
+                      16.3
+                    ],
+                    "name": "00005 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-5",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  497.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      504.6,
+                      300.9,
+                      16.3
+                    ],
+                    "name": "00006 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-6",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  527.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      534.6,
+                      299.8,
+                      16.3
+                    ],
+                    "name": "00007 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-7",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  557.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      564.6,
+                      300.9,
+                      16.3
+                    ],
+                    "name": "00008 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-8",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  587.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      594.6,
+                      300.9,
+                      16.3
+                    ],
+                    "name": "00009 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-9",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  617.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      624.6,
+                      298.6,
+                      16.3
+                    ],
+                    "name": "00010 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-10",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  647.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      654.6,
+                      296.5,
+                      16.3
+                    ],
+                    "name": "00011 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-11",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  677.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      684.6,
+                      298.3,
+                      16.3
+                    ],
+                    "name": "00012 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-12",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  707.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      714.6,
+                      298.6,
+                      16.3
+                    ],
+                    "name": "00013 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-13",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  737.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      744.6,
+                      298.8,
+                      16.3
+                    ],
+                    "name": "00014 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-14",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  767.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      774.6,
+                      298.5,
+                      16.3
+                    ],
+                    "name": "00015 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-15",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  797.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      804.6,
+                      298.7,
+                      16.3
+                    ],
+                    "name": "00016 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-16",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  827.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      834.6,
+                      297.8,
+                      16.3
+                    ],
+                    "name": "00017 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-17",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  857.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      864.6,
+                      298.8,
+                      16.3
+                    ],
+                    "name": "00018 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-18",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  887.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      894.6,
+                      298.7,
+                      16.3
+                    ],
+                    "name": "00019 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-19",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  917.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      924.6,
+                      300.4,
+                      16.3
+                    ],
+                    "name": "00020 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-20",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  947.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      954.6,
+                      298.3,
+                      16.3
+                    ],
+                    "name": "00021 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-21",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-into-view"
+                ],
+                "bounds": [
+                  24.0,
+                  977.8,
+                  872.0,
+                  30.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      30.0,
+                      984.6,
+                      300.1,
+                      16.3
+                    ],
+                    "name": "00022 · 虚拟列表行 · 中文可读性检查 · virtual_rows",
+                    "role": "label"
+                  }
+                ],
+                "key": "row-22",
+                "role": "group"
+              }
+            ],
+            "key": "rows",
+            "role": "group",
+            "setSize": 10000
+          }
+        ],
+        "key": "rows-scroll",
+        "role": "scroll-view",
+        "scroll": [
+          0.0,
+          0.0,
+          299613.8
+        ],
+        "states": [
+          "clips"
+        ]
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "ProxyBot Rune Spike",
+    "role": "window"
+  }
+}

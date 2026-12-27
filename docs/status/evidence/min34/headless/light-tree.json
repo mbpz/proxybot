@@ -1,0 +1,4453 @@
+{
+  "t": 0.6,
+  "anim_t": 0.6000000000000002,
+  "viewport": [
+    920.0,
+    720.0
+  ],
+  "scale": 1.0,
+  "dark_system": false,
+  "reduced_motion": false,
+  "time_scale": 1.0,
+  "animating": false,
+  "elements": [
+    {
+      "path": "app-root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        920.0,
+        720.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f0f1f4ff",
+      "key": "app-root",
+      "baseline": 33.0
+    },
+    {
+      "path": "app-root/app-header",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        920.0,
+        51.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "app-header",
+      "borderColor": "#0000001a",
+      "baseline": 33.0
+    },
+    {
+      "path": "app-root/app-header/app-title",
+      "role": "text",
+      "rect": [
+        16.0,
+        13.0,
+        340.75,
+        25.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "app-title",
+      "text": "ProxyBot 原生客户端 · Rune 生产外壳",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 20.0,
+        "weight": 700.0,
+        "lineHeight": 25.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        340.75,
+        25.0
+      ],
+      "baseline": 33.0,
+      "inkBounds": [
+        16.0,
+        13.0,
+        340.74,
+        25.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-header/#1",
+      "role": "group",
+      "rect": [
+        617.53,
+        12.0,
+        286.47,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/theme-toggle",
+      "role": "button",
+      "rect": [
+        617.53,
+        12.0,
+        105.72,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "theme-toggle",
+      "label": "切换到深色主题",
+      "borderColor": "#0000001a",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/theme-toggle/#0",
+      "role": "text",
+      "rect": [
+        629.53,
+        18.0,
+        81.72,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "切换到深色主题",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        81.72,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        629.53,
+        18.0,
+        81.71,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-header/#1/copy-diagnostics-button",
+      "role": "button",
+      "rect": [
+        731.25,
+        12.0,
+        117.39,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "copy-diagnostics-button",
+      "label": "复制脱敏诊断信息",
+      "borderColor": "#0000001a",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/copy-diagnostics-button/#0",
+      "role": "text",
+      "rect": [
+        743.25,
+        18.0,
+        93.39,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "复制诊断（脱敏）",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        93.39,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        743.25,
+        18.0,
+        93.39,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-header/#1/quit-button",
+      "role": "button",
+      "rect": [
+        856.64,
+        12.0,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#c51d28ff",
+      "key": "quit-button",
+      "label": "退出 ProxyBot",
+      "borderColor": "#0000001a",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/quit-button/#0",
+      "role": "text",
+      "rect": [
+        868.64,
+        18.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "退出",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        868.64,
+        18.0,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body",
+      "role": "group",
+      "rect": [
+        0.0,
+        51.0,
+        920.0,
+        669.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "app-body",
+      "baseline": 75.0
+    },
+    {
+      "path": "app-root/app-body/sidebar",
+      "role": "group",
+      "rect": [
+        0.0,
+        51.0,
+        190.0,
+        669.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "sidebar",
+      "borderColor": "#0000001a",
+      "baseline": 75.0
+    },
+    {
+      "path": "app-root/app-body/sidebar/#0",
+      "role": "text",
+      "rect": [
+        12.0,
+        63.0,
+        166.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "导航",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 75.0,
+      "inkBounds": [
+        12.0,
+        63.0,
+        23.35,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-traffic",
+      "role": "button",
+      "rect": [
+        12.0,
+        86.0,
+        166.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1570d1ff",
+      "key": "nav-traffic",
+      "label": "导航到Traffic · 流量",
+      "borderColor": "#0000001a",
+      "baseline": 107.0
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-traffic/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        94.0,
+        108.38,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "流量  Traffic · 流量",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        108.38,
+        16.25
+      ],
+      "baseline": 107.0,
+      "inkBounds": [
+        20.0,
+        94.0,
+        108.37,
+        16.25
+      ]
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-devices",
+      "role": "button",
+      "rect": [
+        12.0,
+        126.25,
+        166.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "nav-devices",
+      "label": "导航到Devices · 设备",
+      "borderColor": "#0000001a",
+      "baseline": 147.25
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-devices/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        134.25,
+        117.58,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "设备  Devices · 设备",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        117.58,
+        16.25
+      ],
+      "baseline": 147.25,
+      "inkBounds": [
+        20.0,
+        134.25,
+        117.58,
+        16.25
+      ]
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-gateway",
+      "role": "button",
+      "rect": [
+        12.0,
+        166.5,
+        166.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "nav-gateway",
+      "label": "导航到Gateway · 网关",
+      "borderColor": "#0000001a",
+      "baseline": 187.5
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-gateway/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        174.5,
+        121.86,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "网关  Gateway · 网关",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        121.86,
+        16.25
+      ],
+      "baseline": 187.5,
+      "inkBounds": [
+        20.0,
+        174.5,
+        121.86,
+        16.25
+      ]
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-setup",
+      "role": "button",
+      "rect": [
+        12.0,
+        206.75,
+        166.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "nav-setup",
+      "label": "导航到Setup · 设置与诊断",
+      "borderColor": "#0000001a",
+      "baseline": 227.75
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-setup/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        214.75,
+        142.97,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "设置  Setup · 设置与诊断",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        142.97,
+        16.25
+      ],
+      "baseline": 227.75,
+      "inkBounds": [
+        20.0,
+        214.75,
+        142.96,
+        16.25
+      ]
+    },
+    {
+      "path": "app-root/app-body/sidebar/bridge-status",
+      "role": "text",
+      "rect": [
+        12.0,
+        247.0,
+        166.0,
+        71.88
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-status",
+      "text": "bridge: running | events=2 dropped=0 coalesced=0 peak=2\nconnection: 已连接 | operation: 空闲",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        164.97,
+        71.88
+      ],
+      "baseline": 258.0,
+      "inkBounds": [
+        12.0,
+        247.0,
+        166.0,
+        71.88
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content",
+      "role": "group",
+      "rect": [
+        190.0,
+        51.0,
+        730.0,
+        669.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "main-content",
+      "baseline": 80.31
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar",
+      "role": "group",
+      "rect": [
+        206.0,
+        63.0,
+        698.0,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-toolbar",
+      "baseline": 80.31
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary",
+      "role": "group",
+      "rect": [
+        206.0,
+        69.31,
+        488.56,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-summary",
+      "baseline": 80.31
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary/operation-status",
+      "role": "text",
+      "rect": [
+        206.0,
+        69.31,
+        488.56,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "operation-status",
+      "text": "已连接 · 空闲 · 流量列表占位：元数据虚拟列表，不包含请求/响应 Body 或认证头。",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        415.03,
+        14.38
+      ],
+      "baseline": 80.31,
+      "inkBounds": [
+        206.0,
+        69.31,
+        415.02,
+        14.38
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1",
+      "role": "group",
+      "rect": [
+        702.56,
+        63.0,
+        201.44,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 81.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button",
+      "role": "button",
+      "rect": [
+        702.56,
+        63.0,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "refresh-button",
+      "label": "刷新",
+      "borderColor": "#0000001a",
+      "baseline": 81.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button/#0",
+      "role": "text",
+      "rect": [
+        714.56,
+        69.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "刷新",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 81.0,
+      "inkBounds": [
+        714.56,
+        69.0,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/cancel-button",
+      "role": "button",
+      "rect": [
+        753.92,
+        63.0,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "cancel-button",
+      "label": "取消",
+      "borderColor": "#0000001a",
+      "baseline": 81.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/cancel-button/#0",
+      "role": "text",
+      "rect": [
+        765.92,
+        69.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "取消",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 81.0,
+      "inkBounds": [
+        765.92,
+        69.0,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/disconnect-button",
+      "role": "button",
+      "rect": [
+        805.28,
+        63.0,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "disconnect-button",
+      "label": "断开",
+      "borderColor": "#0000001a",
+      "baseline": 81.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/disconnect-button/#0",
+      "role": "text",
+      "rect": [
+        817.28,
+        69.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "断开",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 81.0,
+      "inkBounds": [
+        817.28,
+        69.0,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/reconnect-button",
+      "role": "button",
+      "rect": [
+        856.64,
+        63.0,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "reconnect-button",
+      "label": "重连",
+      "borderColor": "#0000001a",
+      "baseline": 81.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/reconnect-button/#0",
+      "role": "text",
+      "rect": [
+        868.64,
+        69.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "重连",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 81.0,
+      "inkBounds": [
+        868.64,
+        69.0,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic",
+      "role": "group",
+      "rect": [
+        206.0,
+        102.0,
+        698.0,
+        606.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "page-traffic",
+      "baseline": 121.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0",
+      "role": "group",
+      "rect": [
+        206.0,
+        102.0,
+        698.0,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 121.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/page-title",
+      "role": "text",
+      "rect": [
+        206.0,
+        106.13,
+        90.39,
+        18.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "page-title",
+      "text": "Traffic · 流量",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 15.0,
+        "weight": 600.0,
+        "lineHeight": 18.75,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        90.39,
+        18.75
+      ],
+      "baseline": 121.13,
+      "inkBounds": [
+        206.0,
+        106.13,
+        90.38,
+        18.75
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/danger-clear-button",
+      "role": "button",
+      "rect": [
+        763.27,
+        102.0,
+        140.73,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#c51d28ff",
+      "key": "danger-clear-button",
+      "label": "清除流量（危险操作）",
+      "borderColor": "#0000001a",
+      "baseline": 120.0
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/danger-clear-button/#0",
+      "role": "text",
+      "rect": [
+        775.27,
+        108.0,
+        116.73,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "清除流量（危险操作）",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        116.73,
+        15.0
+      ],
+      "baseline": 120.0,
+      "inkBounds": [
+        775.27,
+        108.0,
+        116.73,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-ready",
+      "role": "text",
+      "rect": [
+        206.0,
+        137.0,
+        698.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-ready",
+      "text": "快照 r1 · 10000 条元数据占位行（无 Body/Headers/Token）",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        327.09,
+        15.0
+      ],
+      "baseline": 149.0,
+      "inkBounds": [
+        206.0,
+        137.0,
+        327.09,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card",
+      "role": "group",
+      "rect": [
+        206.0,
+        160.0,
+        698.0,
+        148.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "input-card",
+      "borderColor": "#0000001a",
+      "baseline": 180.0
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#0",
+      "role": "text",
+      "rect": [
+        218.0,
+        168.0,
+        674.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "可编辑多行输入 / 中文 IME / 复制粘贴自检（占位）",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        267.03,
+        15.0
+      ],
+      "baseline": 180.0,
+      "inkBounds": [
+        218.0,
+        168.0,
+        267.03,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/draft-input",
+      "role": "textbox",
+      "rect": [
+        218.0,
+        187.0,
+        674.0,
+        64.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f0f1f4ff",
+      "key": "draft-input",
+      "label": "草稿输入",
+      "text": "你好，ProxyBot！\n第一行中文输入测试",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 14.0,
+        "weight": 400.0,
+        "lineHeight": 17.5,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        122.58,
+        35.0
+      ],
+      "baseline": 207.0,
+      "inkBounds": [
+        226.0,
+        193.0,
+        122.57,
+        35.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/draft-preview",
+      "role": "text",
+      "rect": [
+        218.0,
+        255.0,
+        674.0,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "draft-preview",
+      "text": "当前草稿：48 字节（状态/日志不写入正文）",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        222.66,
+        14.38
+      ],
+      "baseline": 266.0,
+      "inkBounds": [
+        218.0,
+        255.0,
+        222.64,
+        14.38
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3",
+      "role": "group",
+      "rect": [
+        218.0,
+        273.38,
+        674.0,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 291.38
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3/copy-button",
+      "role": "button",
+      "rect": [
+        218.0,
+        273.38,
+        70.7,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "copy-button",
+      "label": "复制草稿",
+      "borderColor": "#0000001a",
+      "baseline": 291.38
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3/copy-button/#0",
+      "role": "text",
+      "rect": [
+        230.0,
+        279.38,
+        46.7,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "复制草稿",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        46.7,
+        15.0
+      ],
+      "baseline": 291.38,
+      "inkBounds": [
+        230.0,
+        279.38,
+        46.69,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3/paste-button",
+      "role": "button",
+      "rect": [
+        296.7,
+        273.38,
+        82.38,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "paste-button",
+      "label": "粘贴到草稿",
+      "borderColor": "#0000001a",
+      "baseline": 291.38
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3/paste-button/#0",
+      "role": "text",
+      "rect": [
+        308.7,
+        279.38,
+        58.38,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "粘贴到草稿",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        58.38,
+        15.0
+      ],
+      "baseline": 291.38,
+      "inkBounds": [
+        308.7,
+        279.38,
+        58.37,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll",
+      "role": "group",
+      "rect": [
+        206.0,
+        316.38,
+        698.0,
+        391.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "rows-scroll",
+      "borderColor": "#0000001a",
+      "baseline": 335.56,
+      "clips": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows",
+      "role": "group",
+      "rect": [
+        206.0,
+        316.38,
+        698.0,
+        690.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "rows",
+      "baseline": 335.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-0",
+      "role": "group",
+      "rect": [
+        214.0,
+        316.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-0",
+      "baseline": 335.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-0/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        323.56,
+        411.0,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00001 · GET api.placeholder.invalid · /api/item/0 · 404 · 3ms · gateway",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        411.0,
+        15.63
+      ],
+      "baseline": 335.56,
+      "inkBounds": [
+        220.0,
+        323.56,
+        410.99,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-1",
+      "role": "group",
+      "rect": [
+        214.0,
+        346.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-1",
+      "baseline": 365.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-1/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        353.56,
+        441.94,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00002 · POST cdn.placeholder.invalid · /api/item/1 · 200 · 4ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        441.94,
+        15.63
+      ],
+      "baseline": 365.56,
+      "inkBounds": [
+        220.0,
+        353.56,
+        441.93,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-2",
+      "role": "group",
+      "rect": [
+        214.0,
+        376.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-2",
+      "baseline": 395.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-2/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        383.56,
+        430.53,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00003 · GET api.placeholder.invalid · /api/item/2 · 200 · 5ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        430.53,
+        15.63
+      ],
+      "baseline": 395.56,
+      "inkBounds": [
+        220.0,
+        383.56,
+        430.52,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-3",
+      "role": "group",
+      "rect": [
+        214.0,
+        406.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-3",
+      "baseline": 425.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-3/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        413.56,
+        435.61,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00004 · GET cdn.placeholder.invalid · /api/item/3 · 200 · 6ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        435.61,
+        15.63
+      ],
+      "baseline": 425.56,
+      "inkBounds": [
+        220.0,
+        413.56,
+        435.61,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-4",
+      "role": "group",
+      "rect": [
+        214.0,
+        436.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-4",
+      "baseline": 455.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-4/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        443.56,
+        420.23,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00005 · POST api.placeholder.invalid · /api/item/4 · 200 · 7ms · gateway",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        420.23,
+        15.63
+      ],
+      "baseline": 455.56,
+      "inkBounds": [
+        220.0,
+        443.56,
+        420.23,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-5",
+      "role": "group",
+      "rect": [
+        214.0,
+        466.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-5",
+      "baseline": 485.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-5/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        473.56,
+        435.44,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00006 · GET cdn.placeholder.invalid · /api/item/5 · 200 · 8ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        435.44,
+        15.63
+      ],
+      "baseline": 485.56,
+      "inkBounds": [
+        220.0,
+        473.56,
+        435.44,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-6",
+      "role": "group",
+      "rect": [
+        214.0,
+        496.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-6",
+      "baseline": 515.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-6/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        503.56,
+        430.22,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00007 · GET api.placeholder.invalid · /api/item/6 · 200 · 9ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        430.22,
+        15.63
+      ],
+      "baseline": 515.56,
+      "inkBounds": [
+        220.0,
+        503.56,
+        430.21,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-7",
+      "role": "group",
+      "rect": [
+        214.0,
+        526.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-7",
+      "baseline": 545.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-7/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        533.56,
+        449.31,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00008 · POST cdn.placeholder.invalid · /api/item/7 · 200 · 10ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        449.31,
+        15.63
+      ],
+      "baseline": 545.56,
+      "inkBounds": [
+        220.0,
+        533.56,
+        449.31,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-8",
+      "role": "group",
+      "rect": [
+        214.0,
+        556.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-8",
+      "baseline": 575.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-8/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        563.56,
+        416.36,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00009 · GET api.placeholder.invalid · /api/item/8 · 200 · 11ms · gateway",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        416.36,
+        15.63
+      ],
+      "baseline": 575.56,
+      "inkBounds": [
+        220.0,
+        563.56,
+        416.35,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-9",
+      "role": "group",
+      "rect": [
+        214.0,
+        586.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-9",
+      "baseline": 605.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-9/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        593.56,
+        438.88,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00010 · GET cdn.placeholder.invalid · /api/item/9 · 200 · 12ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        438.88,
+        15.63
+      ],
+      "baseline": 605.56,
+      "inkBounds": [
+        220.0,
+        593.56,
+        438.87,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-10",
+      "role": "group",
+      "rect": [
+        214.0,
+        616.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-10",
+      "baseline": 635.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-10/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        623.56,
+        447.22,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00011 · POST api.placeholder.invalid · /api/item/10 · 200 · 13ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        447.22,
+        15.63
+      ],
+      "baseline": 635.56,
+      "inkBounds": [
+        220.0,
+        623.56,
+        447.22,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-11",
+      "role": "group",
+      "rect": [
+        214.0,
+        646.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-11",
+      "baseline": 665.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-11/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        653.56,
+        443.36,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00012 · GET cdn.placeholder.invalid · /api/item/11 · 404 · 14ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        443.36,
+        15.63
+      ],
+      "baseline": 665.56,
+      "inkBounds": [
+        220.0,
+        653.56,
+        443.35,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-12",
+      "role": "group",
+      "rect": [
+        214.0,
+        676.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-12",
+      "baseline": 695.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-12/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        683.56,
+        421.45,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00013 · GET api.placeholder.invalid · /api/item/12 · 200 · 15ms · gateway",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        421.45,
+        15.63
+      ],
+      "baseline": 695.56,
+      "inkBounds": [
+        220.0,
+        683.56,
+        421.44,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-13",
+      "role": "group",
+      "rect": [
+        214.0,
+        706.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-13",
+      "baseline": 725.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-13/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        713.56,
+        453.91,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00014 · POST cdn.placeholder.invalid · /api/item/13 · 200 · 16ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        453.91,
+        15.63
+      ],
+      "baseline": 725.56,
+      "inkBounds": [
+        220.0,
+        713.56,
+        453.9,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-14",
+      "role": "group",
+      "rect": [
+        214.0,
+        736.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-14",
+      "baseline": 755.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-14/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        743.56,
+        439.83,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00015 · GET api.placeholder.invalid · /api/item/14 · 200 · 17ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        439.83,
+        15.63
+      ],
+      "baseline": 755.56,
+      "inkBounds": [
+        220.0,
+        743.56,
+        439.83,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-15",
+      "role": "group",
+      "rect": [
+        214.0,
+        766.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-15",
+      "baseline": 785.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-15/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        773.56,
+        444.97,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00016 · GET cdn.placeholder.invalid · /api/item/15 · 200 · 18ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        444.97,
+        15.63
+      ],
+      "baseline": 785.56,
+      "inkBounds": [
+        220.0,
+        773.56,
+        444.96,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-16",
+      "role": "group",
+      "rect": [
+        214.0,
+        796.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-16",
+      "baseline": 815.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-16/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        803.56,
+        430.14,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00017 · POST api.placeholder.invalid · /api/item/16 · 200 · 19ms · gateway",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        430.14,
+        15.63
+      ],
+      "baseline": 815.56,
+      "inkBounds": [
+        220.0,
+        803.56,
+        430.14,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-17",
+      "role": "group",
+      "rect": [
+        214.0,
+        826.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-17",
+      "baseline": 845.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-17/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        833.56,
+        446.02,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00018 · GET cdn.placeholder.invalid · /api/item/17 · 200 · 20ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        446.02,
+        15.63
+      ],
+      "baseline": 845.56,
+      "inkBounds": [
+        220.0,
+        833.56,
+        446.01,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-18",
+      "role": "group",
+      "rect": [
+        214.0,
+        856.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-18",
+      "baseline": 875.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-18/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        863.56,
+        440.44,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00019 · GET api.placeholder.invalid · /api/item/18 · 200 · 21ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        440.44,
+        15.63
+      ],
+      "baseline": 875.56,
+      "inkBounds": [
+        220.0,
+        863.56,
+        440.42,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-19",
+      "role": "group",
+      "rect": [
+        214.0,
+        886.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-19",
+      "baseline": 905.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-19/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        893.56,
+        456.94,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00020 · POST cdn.placeholder.invalid · /api/item/19 · 200 · 22ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        456.94,
+        15.63
+      ],
+      "baseline": 905.56,
+      "inkBounds": [
+        220.0,
+        893.56,
+        456.93,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-20",
+      "role": "group",
+      "rect": [
+        214.0,
+        916.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-20",
+      "baseline": 935.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-20/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        923.56,
+        425.09,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00021 · GET api.placeholder.invalid · /api/item/20 · 200 · 23ms · gateway",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        425.09,
+        15.63
+      ],
+      "baseline": 935.56,
+      "inkBounds": [
+        220.0,
+        923.56,
+        425.08,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-21",
+      "role": "group",
+      "rect": [
+        214.0,
+        946.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-21",
+      "baseline": 965.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-21/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        953.56,
+        447.73,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00022 · GET cdn.placeholder.invalid · /api/item/21 · 200 · 24ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        447.73,
+        15.63
+      ],
+      "baseline": 965.56,
+      "inkBounds": [
+        220.0,
+        953.56,
+        447.73,
+        15.63
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-22",
+      "role": "group",
+      "rect": [
+        214.0,
+        976.38,
+        682.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "row-22",
+      "baseline": 995.56
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-22/#0",
+      "role": "text",
+      "rect": [
+        220.0,
+        983.56,
+        454.73,
+        15.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "00023 · POST api.placeholder.invalid · /api/item/22 · 404 · 25ms · local_proxy",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        454.73,
+        15.63
+      ],
+      "baseline": 995.56,
+      "inkBounds": [
+        220.0,
+        983.56,
+        454.72,
+        15.63
+      ],
+      "truncate": true
+    }
+  ],
+  "warnings": [],
+  "title": "ProxyBot Rune Shell",
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      920.0,
+      720.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          920.0,
+          720.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              920.0,
+              51.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  16.0,
+                  13.0,
+                  340.8,
+                  25.0
+                ],
+                "key": "app-title",
+                "name": "ProxyBot 原生客户端 · Rune 生产外壳",
+                "role": "label"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  617.5,
+                  12.0,
+                  105.7,
+                  27.0
+                ],
+                "key": "theme-toggle",
+                "name": "切换到深色主题",
+                "role": "button"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  731.3,
+                  12.0,
+                  117.4,
+                  27.0
+                ],
+                "key": "copy-diagnostics-button",
+                "name": "复制脱敏诊断信息",
+                "role": "button"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  856.7,
+                  12.0,
+                  47.4,
+                  27.0
+                ],
+                "key": "quit-button",
+                "name": "退出 ProxyBot",
+                "role": "button"
+              }
+            ],
+            "key": "app-header",
+            "role": "group"
+          },
+          {
+            "bounds": [
+              0.0,
+              51.0,
+              920.0,
+              669.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  0.0,
+                  51.0,
+                  190.0,
+                  669.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      12.0,
+                      63.0,
+                      166.0,
+                      15.0
+                    ],
+                    "name": "导航",
+                    "role": "label"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      86.0,
+                      166.0,
+                      32.3
+                    ],
+                    "key": "nav-traffic",
+                    "name": "导航到Traffic · 流量",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      126.3,
+                      166.0,
+                      32.3
+                    ],
+                    "key": "nav-devices",
+                    "name": "导航到Devices · 设备",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      166.5,
+                      166.0,
+                      32.3
+                    ],
+                    "key": "nav-gateway",
+                    "name": "导航到Gateway · 网关",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      206.8,
+                      166.0,
+                      32.3
+                    ],
+                    "key": "nav-setup",
+                    "name": "导航到Setup · 设置与诊断",
+                    "role": "button"
+                  },
+                  {
+                    "bounds": [
+                      12.0,
+                      247.0,
+                      166.0,
+                      71.9
+                    ],
+                    "key": "bridge-status",
+                    "name": "bridge: running | events=2 dropped=0 coalesced=0 peak=2\nconnection: 已连接 | operation: 空闲",
+                    "role": "label"
+                  }
+                ],
+                "key": "sidebar",
+                "role": "group"
+              },
+              {
+                "bounds": [
+                  190.0,
+                  51.0,
+                  730.0,
+                  669.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      206.0,
+                      63.0,
+                      698.0,
+                      27.0
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          206.0,
+                          69.3,
+                          488.6,
+                          14.4
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              206.0,
+                              69.3,
+                              488.6,
+                              14.4
+                            ],
+                            "key": "operation-status",
+                            "name": "已连接 · 空闲 · 流量列表占位：元数据虚拟列表，不包含请求/响应 Body 或认证头。",
+                            "role": "label"
+                          }
+                        ],
+                        "key": "bridge-summary",
+                        "role": "group"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          702.6,
+                          63.0,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "refresh-button",
+                        "name": "刷新",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          753.9,
+                          63.0,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "cancel-button",
+                        "name": "取消",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          805.3,
+                          63.0,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "disconnect-button",
+                        "name": "断开",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          856.7,
+                          63.0,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "reconnect-button",
+                        "name": "重连",
+                        "role": "button"
+                      }
+                    ],
+                    "key": "bridge-toolbar",
+                    "role": "group"
+                  },
+                  {
+                    "bounds": [
+                      206.0,
+                      102.0,
+                      698.0,
+                      606.0
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          206.0,
+                          106.1,
+                          90.4,
+                          18.8
+                        ],
+                        "key": "page-title",
+                        "name": "Traffic · 流量",
+                        "role": "label"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          763.3,
+                          102.0,
+                          140.8,
+                          27.0
+                        ],
+                        "key": "danger-clear-button",
+                        "name": "清除流量（危险操作）",
+                        "role": "button"
+                      },
+                      {
+                        "bounds": [
+                          206.0,
+                          137.0,
+                          698.0,
+                          15.0
+                        ],
+                        "key": "traffic-ready",
+                        "name": "快照 r1 · 10000 条元数据占位行（无 Body/Headers/Token）",
+                        "role": "label"
+                      },
+                      {
+                        "bounds": [
+                          206.0,
+                          160.0,
+                          698.0,
+                          148.4
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              218.0,
+                              168.0,
+                              674.0,
+                              15.0
+                            ],
+                            "name": "可编辑多行输入 / 中文 IME / 复制粘贴自检（占位）",
+                            "role": "label"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "set-value",
+                              "replace-selected-text",
+                              "set-text-selection"
+                            ],
+                            "bounds": [
+                              218.0,
+                              187.0,
+                              674.0,
+                              64.0
+                            ],
+                            "key": "draft-input",
+                            "name": "草稿输入",
+                            "role": "multiline-text-input",
+                            "selection": [
+                              2,
+                              9,
+                              2,
+                              9
+                            ],
+                            "value": "你好，ProxyBot！\n第一行中文输入测试"
+                          },
+                          {
+                            "bounds": [
+                              218.0,
+                              255.0,
+                              674.0,
+                              14.4
+                            ],
+                            "key": "draft-preview",
+                            "name": "当前草稿：48 字节（状态/日志不写入正文）",
+                            "role": "label"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus"
+                            ],
+                            "bounds": [
+                              218.0,
+                              273.4,
+                              70.7,
+                              27.0
+                            ],
+                            "key": "copy-button",
+                            "name": "复制草稿",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus"
+                            ],
+                            "bounds": [
+                              296.7,
+                              273.4,
+                              82.4,
+                              27.0
+                            ],
+                            "key": "paste-button",
+                            "name": "粘贴到草稿",
+                            "role": "button"
+                          }
+                        ],
+                        "key": "input-card",
+                        "role": "group"
+                      },
+                      {
+                        "actions": [
+                          "scroll-up",
+                          "scroll-down",
+                          "set-scroll-offset"
+                        ],
+                        "bounds": [
+                          206.0,
+                          316.4,
+                          698.0,
+                          391.6
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              206.0,
+                              316.4,
+                              698.0,
+                              690.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  316.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      323.6,
+                                      411.0,
+                                      15.6
+                                    ],
+                                    "name": "00001 · GET api.placeholder.invalid · /api/item/0 · 404 · 3ms · gateway",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-0",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  346.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      353.6,
+                                      441.9,
+                                      15.6
+                                    ],
+                                    "name": "00002 · POST cdn.placeholder.invalid · /api/item/1 · 200 · 4ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-1",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  376.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      383.6,
+                                      430.5,
+                                      15.6
+                                    ],
+                                    "name": "00003 · GET api.placeholder.invalid · /api/item/2 · 200 · 5ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-2",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  406.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      413.6,
+                                      435.6,
+                                      15.6
+                                    ],
+                                    "name": "00004 · GET cdn.placeholder.invalid · /api/item/3 · 200 · 6ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-3",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  436.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      443.6,
+                                      420.3,
+                                      15.6
+                                    ],
+                                    "name": "00005 · POST api.placeholder.invalid · /api/item/4 · 200 · 7ms · gateway",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-4",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  466.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      473.6,
+                                      435.4,
+                                      15.6
+                                    ],
+                                    "name": "00006 · GET cdn.placeholder.invalid · /api/item/5 · 200 · 8ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-5",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  496.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      503.6,
+                                      430.2,
+                                      15.6
+                                    ],
+                                    "name": "00007 · GET api.placeholder.invalid · /api/item/6 · 200 · 9ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-6",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  526.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      533.6,
+                                      449.3,
+                                      15.6
+                                    ],
+                                    "name": "00008 · POST cdn.placeholder.invalid · /api/item/7 · 200 · 10ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-7",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  556.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      563.6,
+                                      416.4,
+                                      15.6
+                                    ],
+                                    "name": "00009 · GET api.placeholder.invalid · /api/item/8 · 200 · 11ms · gateway",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-8",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  586.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      593.6,
+                                      438.9,
+                                      15.6
+                                    ],
+                                    "name": "00010 · GET cdn.placeholder.invalid · /api/item/9 · 200 · 12ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-9",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  616.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      623.6,
+                                      447.2,
+                                      15.6
+                                    ],
+                                    "name": "00011 · POST api.placeholder.invalid · /api/item/10 · 200 · 13ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-10",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  646.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      653.6,
+                                      443.4,
+                                      15.6
+                                    ],
+                                    "name": "00012 · GET cdn.placeholder.invalid · /api/item/11 · 404 · 14ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-11",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  676.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      683.6,
+                                      421.5,
+                                      15.6
+                                    ],
+                                    "name": "00013 · GET api.placeholder.invalid · /api/item/12 · 200 · 15ms · gateway",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-12",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  706.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      713.6,
+                                      453.9,
+                                      15.6
+                                    ],
+                                    "name": "00014 · POST cdn.placeholder.invalid · /api/item/13 · 200 · 16ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-13",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  736.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      743.6,
+                                      439.8,
+                                      15.6
+                                    ],
+                                    "name": "00015 · GET api.placeholder.invalid · /api/item/14 · 200 · 17ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-14",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  766.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      773.6,
+                                      445.0,
+                                      15.6
+                                    ],
+                                    "name": "00016 · GET cdn.placeholder.invalid · /api/item/15 · 200 · 18ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-15",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  796.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      803.6,
+                                      430.2,
+                                      15.6
+                                    ],
+                                    "name": "00017 · POST api.placeholder.invalid · /api/item/16 · 200 · 19ms · gateway",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-16",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  826.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      833.6,
+                                      446.0,
+                                      15.6
+                                    ],
+                                    "name": "00018 · GET cdn.placeholder.invalid · /api/item/17 · 200 · 20ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-17",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  856.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      863.6,
+                                      440.4,
+                                      15.6
+                                    ],
+                                    "name": "00019 · GET api.placeholder.invalid · /api/item/18 · 200 · 21ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-18",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  886.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      893.6,
+                                      456.9,
+                                      15.6
+                                    ],
+                                    "name": "00020 · POST cdn.placeholder.invalid · /api/item/19 · 200 · 22ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-19",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  916.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      923.6,
+                                      425.1,
+                                      15.6
+                                    ],
+                                    "name": "00021 · GET api.placeholder.invalid · /api/item/20 · 200 · 23ms · gateway",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-20",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  946.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      953.6,
+                                      447.8,
+                                      15.6
+                                    ],
+                                    "name": "00022 · GET cdn.placeholder.invalid · /api/item/21 · 200 · 24ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-21",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  976.4,
+                                  682.0,
+                                  30.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      220.0,
+                                      983.6,
+                                      454.8,
+                                      15.6
+                                    ],
+                                    "name": "00023 · POST api.placeholder.invalid · /api/item/22 · 404 · 25ms · local_proxy",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "row-22",
+                                "role": "group"
+                              }
+                            ],
+                            "key": "rows",
+                            "role": "group",
+                            "setSize": 10000
+                          }
+                        ],
+                        "key": "rows-scroll",
+                        "role": "scroll-view",
+                        "scroll": [
+                          0.0,
+                          0.0,
+                          299608.4
+                        ],
+                        "states": [
+                          "clips"
+                        ]
+                      }
+                    ],
+                    "key": "page-traffic",
+                    "role": "group"
+                  }
+                ],
+                "key": "main-content",
+                "role": "group"
+              }
+            ],
+            "key": "app-body",
+            "role": "group"
+          }
+        ],
+        "key": "app-root",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "ProxyBot Rune Shell",
+    "role": "window"
+  }
+}

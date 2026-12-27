@@ -175,11 +175,15 @@ on phones must be removed manually. System Keychain removal may require
   limits. It is not covered by the Core HTTP-proxy support claim.
 - **Signing:** macOS archives are checksum-verified but not Developer ID signed
   or notarized. Gatekeeper behavior depends on how the archive is downloaded.
-- **Native desktop spike (MIN-32 / MIN-43 / PB2-D0, Rune):** conditional-go for D1
-  discovery only, with D3 held; not part of the shipping app, not integrated into
-  `minimal/`, and not verified on Windows, with real OS IME, physical clipboard,
-  release performance or distribution signing. See
-  [desktop/README.md](desktop/README.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md).
+- **Native desktop shell (Rune, PB2-D0 / PB2-D3 / MIN-32/43/47/34):** the pinned-Rune
+  D3 production shell and its entry-gate release budgets are implemented on a separate
+  review branch from `main@3562649`; it is not part of the shipping app, adds no Rune
+  dependency to `minimal/`/core/engine, and is pending supervisor review. Local macOS
+  arm64 release budgets pass; Windows real-window runtime, physical OS IME/Cmd/
+  VoiceOver, distribution signing/notarization and full packaging remain BLOCKED or
+  unverified. See [desktop/README.md](desktop/README.md),
+  [desktop shell contract](docs/desktop-shell-contract.md) and
+  [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md).
 
 Detailed support boundaries are in [status](docs/status.md) and the
 [release checklist](docs/release-checklist.md).
@@ -202,7 +206,7 @@ sh minimal/rc-smoke-test.sh          # clean-install/HTTP/HTTPS/uninstall smoke
 - [Gateway compatibility, migration and rollback](docs/gateway-compatibility-migration.md)
 - [Status and known limitations](docs/status.md)
 - [Architecture decisions](docs/adr/README.md)
-- [Native desktop spike (Rune, MIN-32)](desktop/README.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)
+- [Native desktop shell (Rune, PB2-D3)](desktop/README.md), [shell contract](docs/desktop-shell-contract.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)
 - [Third-party and distribution notes](docs/legal/sing-box.md)
 
 ## License

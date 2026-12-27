@@ -1,0 +1,63 @@
+== NORMALIZED GIT STATUS ==
+ M desktop/README.md
+ M desktop/scripts/headless-gate.sh
+ M desktop/scripts/headless-script.json
+ M docs/desktop-shell-contract.md
+ M docs/status/2026-12-27-min34-rune-shell.md
+ M docs/status/evidence/min34/headless-gate.log
+ M docs/status/evidence/min34/headless-light-time.log
+ M docs/status/evidence/min34/headless-light.log
+ M docs/status/evidence/min34/headless/script-final-tree.json
+ M docs/status/evidence/min34/headless/script-final.png
+ M docs/status/evidence/min34/headless/script-setup-tree.json
+ M docs/status/evidence/min34/headless/script-setup.png
+ M docs/status/evidence/min34/perf-summary.json
+ M docs/status/evidence/min34/real-window/cold-1.json
+ M docs/status/evidence/min34/real-window/cold-2.json
+ M docs/status/evidence/min34/real-window/cold-3.json
+ M docs/status/evidence/min34/real-window/cold-4.json
+ M docs/status/evidence/min34/real-window/cold-5.json
+ M docs/status/evidence/min34/real-window/idle-16000-status.json
+ M docs/status/evidence/min34/real-window/idle-16000-time.log
+ M docs/status/evidence/min34/real-window/idle-8000-status.json
+ M docs/status/evidence/min34/real-window/idle-8000-time.log
+ M docs/status/evidence/min34/real-window/status-window-perf.json
+ M docs/status/evidence/min34/release-perf-gate.txt
+ M docs/status/evidence/min34/scope-boundary.txt
+ M docs/status/evidence/min34/scripted-interaction-time.log
+ M docs/status/evidence/min34/scripted-interaction.log
+ M docs/status/evidence/min34/scroll-bench-time.log
+ M docs/status/evidence/min34/scroll-bench.log
+== PROTECTED PATH BOUNDARY vs main@3562649 (must be empty) ==
+== scope check ==
+SCOPE_BOUNDARY_OK: no crates/core/engine/minimal/CI/desktop manifest-lock-pin-license/historical-artifact changes
+== CHANGED FILE LIST (working tree vs HEAD) ==
+desktop/README.md
+desktop/scripts/headless-gate.sh
+desktop/scripts/headless-script.json
+docs/desktop-shell-contract.md
+docs/status/2026-12-27-min34-rune-shell.md
+docs/status/evidence/min34/headless-gate.log
+docs/status/evidence/min34/headless-light-time.log
+docs/status/evidence/min34/headless-light.log
+docs/status/evidence/min34/headless/script-final-tree.json
+docs/status/evidence/min34/headless/script-final.png
+docs/status/evidence/min34/headless/script-setup-tree.json
+docs/status/evidence/min34/headless/script-setup.png
+docs/status/evidence/min34/perf-summary.json
+docs/status/evidence/min34/real-window/cold-1.json
+docs/status/evidence/min34/real-window/cold-2.json
+docs/status/evidence/min34/real-window/cold-3.json
+docs/status/evidence/min34/real-window/cold-4.json
+docs/status/evidence/min34/real-window/cold-5.json
+docs/status/evidence/min34/real-window/idle-16000-status.json
+docs/status/evidence/min34/real-window/idle-16000-time.log
+docs/status/evidence/min34/real-window/idle-8000-status.json
+docs/status/evidence/min34/real-window/idle-8000-time.log
+docs/status/evidence/min34/real-window/status-window-perf.json
+docs/status/evidence/min34/release-perf-gate.txt
+docs/status/evidence/min34/scope-boundary.txt
+docs/status/evidence/min34/scripted-interaction-time.log
+docs/status/evidence/min34/scripted-interaction.log
+docs/status/evidence/min34/scroll-bench-time.log
+docs/status/evidence/min34/scroll-bench.log

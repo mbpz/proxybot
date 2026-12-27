@@ -1,0 +1,8 @@
+ok   manifests both pin https://github.com/anomalyco/rune @ fe9b5cfd5409a32d66958d3ecad4645197ae2c75 (11 features), no path/patch entries; Cargo.lock has the git-source form
+ok   Cargo.lock: 74 packages, one rune, 50 Rune git packages from https://github.com/anomalyco/rune @ fe9b5cfd5409a32d66958d3ecad4645197ae2c75, registry checksums
+ok   minimal/ has no Rune dependency (Lite line untouched)
+ok   Rune checkout HEAD = fe9b5cfd5409a32d66958d3ecad4645197ae2c75
+ok   verified 7594 pinned git blobs across 39 Rune crates + manifests/build scripts/assets
+ok   recorded 6 license/notice texts match pinned source verbatim
+ok   rune-pin.json matches: 7594 pinned blobs, 39 crates, 6 licenses
+rune pin check ok: rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75 crates=39 blobs=7594 features=11 (pinned cargo git checkout verified; Cargo.lock is the clean git+https source lock)

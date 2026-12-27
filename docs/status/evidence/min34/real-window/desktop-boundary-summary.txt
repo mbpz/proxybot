@@ -1,0 +1,11 @@
+release_window_lsof_probe:
+  lsof -nP -a -p <pid> -iTCP -sTCP:LISTEN -> no rows (exit 1); no listening TCP sockets
+  lsof -nP -p <pid> filtered for history.sqlite/ca.key/ca.pem/profile.lock/profile.json -> no rows
+  pgrep -P <pid> -> no child processes
+  status file after normal auto-exit: phase=stopped, tasks_started=1, tasks_stopped=true,
+    bridge_closed=true, bridge_running=false, bridge_joined=true, quit_cleanup_count=1
+sigkill_probe:
+  kill -9 while running -> wait rc 137, process gone, no children/listeners (shell owned none)
+  status file remains phase=running (stale) because SIGKILL cannot run Drop/on_quit;
+  the shell opens no listener/profile writer; OS reclaims all process resources;
+  deterministic in-process force cleanup and Drop cleanup are covered by Rust tests.

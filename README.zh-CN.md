@@ -143,6 +143,12 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
   代理的支持承诺。
 - **签名：** macOS 发布包已做校验和验证，但未使用 Developer ID 签名，也未公证。
   Gatekeeper 的行为取决于压缩包的下载方式。
+- **原生桌面壳（Rune，PB2-D0 / PB2-D3 / MIN-32/43/47/34）：** 固定 Rune 版本的
+  D3 生产壳与入场性能门禁已在基于 `main@3562649` 的独立复核分支实现，尚未合并
+  入发布应用，`minimal/`、core 与 engine 均不依赖 Rune，当前等待监督复核。本地
+  macOS arm64 发布性能预算通过；Windows 真窗口、物理 OS IME/Cmd/VoiceOver、分发
+  签名/公证与完整打包仍为 BLOCKED/未验证。详见 [desktop/README.md](desktop/README.md)、
+  [桌面壳契约](docs/desktop-shell-contract.md) 和 [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)。
 
 完整支持边界见[状态说明](docs/status.md)和[发布检查清单](docs/release-checklist.md)。
 
@@ -160,6 +166,7 @@ sh minimal/rc-smoke-test.sh          # 全新安装、HTTP/HTTPS 和卸载冒烟
 
 - [CLI 参考与平台说明](minimal/README.md)
 - [Profile 租约、发现与 schema 协议](docs/profile-lease-protocol.md)
+- [Rune 桌面壳契约（PB2-D3）](docs/desktop-shell-contract.md)
 - [Gateway Beta](docs/gateway-beta.md)
 - [状态与已知限制](docs/status.md)
 - [架构决策](docs/adr/README.md)
