@@ -1,0 +1,28 @@
+The pure D5 desktop modules are intentionally not wired into shared desktop files in this phase.
+They were compiled and tested in a disposable external Cargo harness (outside the repository) with:
+
+  WORKTREE="$(git rev-parse --show-toplevel)"
+  H="$(mktemp -d)"
+  mkdir -p "$H/src"
+  cat > "$H/Cargo.toml" <<TOML
+[package]
+name = "d5-harness"
+version = "0.1.0"
+edition = "2021"
+[workspace]
+[lib]
+path = "src/lib.rs"
+[dependencies]
+proxybot-core = { path = "$WORKTREE/crates/proxybot-core" }
+proxybot-engine = { path = "$WORKTREE/crates/proxybot-engine" }
+TOML
+  cat > "$H/src/lib.rs" <<RS
+#![allow(dead_code)]
+#[path = "$WORKTREE/desktop/src/d5_models.rs"]
+pub mod d5_models;
+#[path = "$WORKTREE/desktop/src/d5_render_fixture.rs"]
+pub mod d5_render_fixture;
+RS
+  cargo test --offline --manifest-path "$H/Cargo.toml"
+
+The harness is not added to the repository and does not modify shared desktop files.

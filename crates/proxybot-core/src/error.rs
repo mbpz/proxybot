@@ -34,6 +34,8 @@ pub enum CoreError {
     InvalidDisplayName { message: String },
     /// `MAX_NOTES_CHARS` / NUL rule.
     InvalidNotes { message: String },
+    /// A dangerous typed action was submitted without explicit confirmation.
+    ConfirmationRequired { action: String },
     /// `PUT /api/rules` YAML parse failure. `message` is the underlying detail;
     /// `Display` prepends the Lite wire prefix `invalid rules: `.
     InvalidRules { message: String },
@@ -60,6 +62,7 @@ impl CoreError {
             Self::InvalidCursor
             | Self::InvalidDisplayName { .. }
             | Self::InvalidNotes { .. }
+            | Self::ConfirmationRequired { .. }
             | Self::InvalidRules { .. }
             | Self::InvalidLimit { .. } => CoreErrorKind::InvalidInput,
             Self::RequestNotFound { .. } | Self::DeviceNotFound { .. } => CoreErrorKind::NotFound,
@@ -84,6 +87,9 @@ impl fmt::Display for CoreError {
             | Self::InvalidNotes { message }
             | Self::InvalidLimit { message }
             | Self::Internal { message } => f.write_str(message),
+            Self::ConfirmationRequired { action } => {
+                write!(f, "explicit confirmation is required for {action}")
+            }
             Self::InvalidRules { message } => write!(f, "invalid rules: {message}"),
             Self::Unsupported { feature } => write!(f, "unsupported by core: {feature}"),
             Self::Cancelled => f.write_str("engine cancelled"),

@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::api::{DeleteDeviceResponse, SetupInfo};
-use crate::gateway::GatewayUiStatus;
+use crate::gateway::{GatewayControlOutcome, GatewayControlRequest, GatewayUiStatus};
 use crate::identity::DeviceRecord;
 use crate::observability::{TlsHost, WsFrameRecord, WsHost};
 use crate::request::{ListFilter, PageCursor, RequestDetail, RequestPage, SourceGroups};
@@ -96,6 +96,11 @@ pub enum Command {
     DeleteDevice {
         device_id: String,
     },
+    /// Typed Gateway start/stop. Engine adapters inject the host control
+    /// provider; this command cannot spawn an arbitrary process by itself.
+    GatewayControl {
+        request: GatewayControlRequest,
+    },
 }
 
 impl Command {
@@ -106,6 +111,7 @@ impl Command {
             Self::RenameDevice { .. } => "POST /api/registry/devices/{id}/rename",
             Self::RevokeDevice { .. } => "POST /api/registry/devices/{id}/revoke",
             Self::DeleteDevice { .. } => "POST /api/registry/devices/{id}/delete",
+            Self::GatewayControl { .. } => "ENGINE /gateway/control",
         }
     }
 }
@@ -117,6 +123,7 @@ pub enum CommandResult {
     CapturesCleared,
     Device(Box<DeviceRecord>),
     DeviceDeleted(DeleteDeviceResponse),
+    GatewayControl(GatewayControlOutcome),
 }
 
 /// Query responses, keyed by the query shape the adapter sent.

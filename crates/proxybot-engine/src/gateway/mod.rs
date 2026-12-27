@@ -18,6 +18,7 @@
 //! `doctor` is the non-printing typed compatibility/preflight report.
 
 pub mod handoff;
+pub mod peer_admin;
 pub mod singbox_config;
 pub mod ui;
 pub mod wireguard_peer;
