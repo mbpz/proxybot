@@ -1,0 +1,8 @@
+issue=MIN-60 (parent MIN-56) LAN address selection production fix
+date=2026-12-27
+base_main=aa06882ae030a4e8996b655e4acf01bb87cb9846
+branch=claude/min56-lan
+worktree=.agents/worktrees/claude-min56-lan
+host=macOS 27.3.1 arm64; rustc/cargo 1.100.1
+linear_note=Linear issue comments were not reachable in this shell environment; implementation follows the assigned MIN-60 task brief and existing physical-phone evidence docs.
+scope=only crates/proxybot-engine/src/platform.rs (+ report/evidence); no engine_backend.rs, wireguard_daemon.rs, main/push/Linear/tag/Release modifications; no listening-surface/TLS changes
