@@ -1,0 +1,6 @@
+Current Mac mixed TUN + Wi-Fi snapshot (MAC addresses omitted)
+default_route_interface=en1
+interface=lo0 flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> inet 127.0.0.1 netmask 0xff000000
+interface=en1 flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> inet 192.168.3.207 netmask 0xffffff00 broadcast 192.168.3.255 status: active
+interface=utun5 flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> inet 198.18.0.1 --> 198.18.0.1 netmask 0xfffffffc
+expected_selected_lan_ip=192.168.3.207 (physical Wi-Fi); utun5=198.18.0.1 must be excluded
