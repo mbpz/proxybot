@@ -4,9 +4,10 @@
 - **Branch / worktree:** `dsh/min53-gateway-host` at
   `.agents/worktrees/dsh-min53-gateway-host`.
 - **Base:** clean `main@13a4f9ce8cebbaaec56de245d24c3c4b703db7e8`.
-- **Status:** **engineering work complete, pending supervisor review.** This
-  task creates no tag, Release or publication and does not change `main`,
-  Linear, push state or any existing tag. MIN-53 is not marked Done here.
+- **Status:** **independently reviewed and merged into `main` at `3d13717`.**
+  The supervisor reran the combined Desktop release contract (`PASS=34`) and
+  verified all 44 evidence-manifest entries. No Preview.4 tag or Release was
+  created by this task; publication is a separate step.
 - **Ownership:** `desktop/src/engine_backend.rs`,
   `desktop/src/d5_runtime_tests.rs`, `.github/scripts/desktop_release_package.py`,
   `.github/scripts/desktop_community_release_policy.py`, the community/release
