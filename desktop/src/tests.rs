@@ -2876,6 +2876,115 @@ fn headless_guide_renders_live_setup_ca_page_url_when_setup_reports_one() {
             .display()
             .to_string(),
         gateway_supported: true,
+        lan_ip: "192.168.3.207".into(),
+        quic_policy: "block".into(),
+        proxy_port,
+        transparent_port: 18089,
+        web_port: 18899,
+        ca_port: 18090,
+        ca_url: "http://192.168.3.207:18090/ca.crt".into(),
+        ca_page_url: "http://192.168.3.207:18090/".into(),
+        gateway_active: false,
+    });
+    state.guide_open = true;
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let tree = format!("{:?}", rt.elements());
+    assert!(tree.contains(&format!("192.168.3.207:{proxy_port}")));
+    assert!(tree.contains("http://192.168.3.207:18090/"));
+    assert!(!tree.contains("198.18.0.1"));
+    assert!(tree.contains("在设备浏览器打开"));
+    assert!(rt.find("guide-dynamic-ca").is_some());
+}
+
+#[test]
+fn headless_setup_prompt_and_guide_share_reachable_lan_and_ca_urls() {
+    let profile = TempProfile::new("lan-shared");
+    let config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    let mut state = AppState::with_backend(config, MockEngineBackend::new(0));
+    let mut snapshot = AppSnapshot::empty_loading_placeholder();
+    snapshot.setup.lan_hint = "192.168.3.207".into();
+    snapshot.setup.proxy_port = proxy_port;
+    snapshot.setup.ca_port = 18090;
+    snapshot.profile.label = "profile".into();
+    state.snapshot = SnapshotState::Ready(Box::new(snapshot));
+    state.d5_setup.apply_setup(&proxybot_core::SetupInfo {
+        platform: "macos".into(),
+        data_dir: profile.dir.display().to_string(),
+        passthrough_path: profile
+            .dir
+            .join("rules/passthrough.txt")
+            .display()
+            .to_string(),
+        gateway_supported: true,
+        lan_ip: "192.168.3.207".into(),
+        quic_policy: "block".into(),
+        proxy_port,
+        transparent_port: 18089,
+        web_port: 18899,
+        ca_port: 18090,
+        ca_url: "http://192.168.3.207:18090/ca.crt".into(),
+        ca_page_url: "http://192.168.3.207:18090/".into(),
+        gateway_active: false,
+    });
+    state.route = NavRoute::Setup;
+    state.guide_prompt_dismissed = true;
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let setup_tree = format!("{:?}", rt.elements());
+    assert!(setup_tree.contains("lan=192.168.3.207"));
+    assert!(setup_tree.contains("http://192.168.3.207:18090/"));
+    assert!(setup_tree.contains("http://192.168.3.207:18090/ca.crt"));
+    assert!(!setup_tree.contains("198.18.0.1"));
+    assert!(rt.find("setup-ports").is_some());
+    assert!(rt.find("d5-ca-summary").is_some());
+
+    // Traffic first-open prompt uses the same reachable LAN endpoint.
+    rt.state.route = NavRoute::Traffic;
+    rt.state.guide_prompt_dismissed = false;
+    rt.state.guide_open = false;
+    rt.frame(1.0 / 60.0);
+    let prompt_tree = format!("{:?}", rt.elements());
+    assert!(prompt_tree.contains(&format!("HTTP 代理 192.168.3.207:{proxy_port}")));
+    assert!(prompt_tree.contains("CA 页面：http://192.168.3.207:18090/"));
+    assert!(!prompt_tree.contains("198.18.0.1"));
+
+    // Guide modal uses the exact same LAN IP and CA URL.
+    rt.state.guide_open = true;
+    rt.frame(1.0 / 60.0);
+    let guide_tree = format!("{:?}", rt.elements());
+    assert!(guide_tree.contains(&format!("HTTP 代理：192.168.3.207:{proxy_port}")));
+    assert!(guide_tree.contains("http://192.168.3.207:18090/"));
+    assert!(guide_tree.contains("在设备浏览器打开"));
+    assert!(!guide_tree.contains("198.18.0.1"));
+    assert!(rt.find("guide-dynamic-http").is_some());
+    assert!(rt.find("guide-dynamic-ca").is_some());
+}
+
+#[test]
+fn headless_no_reachable_lan_is_honest_and_never_shows_tun_198_18_as_phone_address() {
+    let profile = TempProfile::new("lan-none");
+    let config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    let mut state = AppState::with_backend(config, MockEngineBackend::new(0));
+    let mut snapshot = AppSnapshot::empty_loading_placeholder();
+    snapshot.setup.lan_hint = "198.18.0.1".into();
+    snapshot.setup.proxy_port = proxy_port;
+    snapshot.setup.ca_port = 18090;
+    snapshot.profile.label = "profile".into();
+    state.snapshot = SnapshotState::Ready(Box::new(snapshot));
+    state.d5_setup.apply_setup(&proxybot_core::SetupInfo {
+        platform: "macos".into(),
+        data_dir: profile.dir.display().to_string(),
+        passthrough_path: profile
+            .dir
+            .join("rules/passthrough.txt")
+            .display()
+            .to_string(),
+        gateway_supported: true,
         lan_ip: "198.18.0.1".into(),
         quic_policy: "block".into(),
         proxy_port,
@@ -2886,13 +2995,39 @@ fn headless_guide_renders_live_setup_ca_page_url_when_setup_reports_one() {
         ca_page_url: "http://198.18.0.1:18090/".into(),
         gateway_active: false,
     });
-    state.guide_open = true;
+    state.route = NavRoute::Setup;
+    state.guide_prompt_dismissed = true;
     let mut rt = RuneUi::headless_with_state(state);
     rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
-    let tree = format!("{:?}", rt.elements());
-    assert!(tree.contains(&format!("198.18.0.1:{proxy_port}")));
-    assert!(tree.contains("http://198.18.0.1:18090/"));
-    assert!(tree.contains("在设备浏览器打开"));
-    assert!(rt.find("guide-dynamic-ca").is_some());
+    let setup_tree = format!("{:?}", rt.elements());
+    assert!(rt.find("setup-lan-hint").is_some());
+    assert!(rt.find("d5-ca-lan-hint").is_some());
+    assert!(setup_tree.contains("未检测到可用局域网地址"));
+    assert!(setup_tree.contains("PROXYBOT_LAN_IP"));
+    assert!(!setup_tree.contains("198.18.0.1"));
+    assert!(!setup_tree.contains("http://:18090"));
+    let ca_summary = rt
+        .find("d5-ca-summary")
+        .map(|element| format!("{element:?}"))
+        .unwrap_or_default();
+    assert!(!ca_summary.contains("198.18.0.1"));
+
+    rt.state.route = NavRoute::Traffic;
+    rt.state.guide_prompt_dismissed = false;
+    rt.state.guide_open = false;
+    rt.frame(1.0 / 60.0);
+    let prompt_tree = format!("{:?}", rt.elements());
+    assert!(prompt_tree.contains("HTTP 代理 未检测到可用局域网 IP"));
+    assert!(prompt_tree.contains("CA 页面：未检测到可用局域网地址"));
+    assert!(!prompt_tree.contains("198.18.0.1"));
+
+    rt.state.guide_open = true;
+    rt.frame(1.0 / 60.0);
+    let guide_tree = format!("{:?}", rt.elements());
+    assert!(guide_tree.contains("未检测到可用局域网地址"));
+    assert!(guide_tree.contains("PROXYBOT_LAN_IP"));
+    assert!(guide_tree.contains("隔空投送"));
+    assert!(!guide_tree.contains("198.18.0.1"));
+    assert!(rt.find("guide-http-step-3").is_some());
 }

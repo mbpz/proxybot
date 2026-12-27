@@ -13,6 +13,7 @@ mod diagnostics;
 mod dialogs;
 mod engine_backend;
 mod guide;
+mod lan;
 mod lifecycle;
 mod navigation;
 mod redaction;

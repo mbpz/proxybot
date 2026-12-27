@@ -1,0 +1,12 @@
+issue=MIN-61 (parent MIN-57) Desktop LAN UI/guide/CA same-source verification
+date=2026-12-27
+base_main=aa06882ae030a4e8996b655e4acf01bb87cb9846 + MIN-60 layered commit 3b57f9d2b15b2c62010dffa631b0b01cce45dc22
+branch=claude/min57-lan-ui
+worktree=.agents/worktrees/claude-min57-lan-ui
+host=macOS 27.3.1 arm64; rustc/cargo 1.100.1
+binary=Mach-O 64-bit executable arm64 release proxybot-desktop-spike
+binary_sha256=e873bc0cdad180e69d8c4bf70d2e132099018a263c7fc1e962f62b828d992554
+binary_size_bytes=58541888
+evidence_mode=headless real arm64 release binary + real engine temp profile; PB2_BIND_LOOPBACK=1 (no expanded listening surface); PB2_CA_PORT showed URL display only; Desktop has no in-app CA HTTP listener in this scope
+linear_note=Linear issue comments were not reachable in this shell environment; implementation follows the assigned MIN-61 brief and existing Xiaomi physical-phone validation docs.
+untouched=desktop/src/engine_backend.rs, desktop/src/d5_runtime_tests.rs, gateway/wireguard_daemon.rs, DeepSeek reports/evidence, release package/policy/preview workflow, main/push/Linear/tag/Release
