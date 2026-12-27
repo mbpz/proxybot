@@ -1,0 +1,26 @@
+MIN-36 / PB2-D5 phase2 blockers and non-claims:
+
+- Shared Desktop bridge/navigation/Rune view wiring is implemented in phase2 on
+  dsh/pb2-d5-native-pages and exercised by desktop tests plus the release-binary
+  D5 headless gate. It is pending supervisor review and is not merged into main.
+- Real platform Gateway start/stop is wired through gateway_control_provider but
+  requires an existing executable PROXYBOT_GATEWAY_HOST_PROGRAM and the existing
+  lease/privilege-enforcing gateway::run / wireguard_daemon paths. This environment
+  does not configure that program; actual root/TUN/pf/launchd/WireGuard daemon
+  start/stop/recovery is BLOCKED/NOT RUN. The real path verified here is the typed
+  Unsupported error with truthful unchanged status (headless gate unsets the env).
+- Physical phone/PC WireGuard QR/config onboarding and handshake remain MIN-24 and
+  are BLOCKED for this task. Only temporary generated local state, one-time
+  PeerDelivery hidden/show/clear and real GatewayPeerAdmin Add were exercised.
+- Live Gateway/TUN/WireGuard traffic producing device observations is not run
+  end-to-end here; the real registry query/commands were exercised on a verified
+  observation seeded through DeviceRegistry.
+- Real reissue/rotate-key/rotate-server and Gateway stop through the real provider
+  are covered at the typed runtime/UI level with deterministic backends; actual
+  host-program operations remain blocked by the root/host-program condition.
+- No manual visual/accessibility sign-off, no signing/notarization/arm64 release
+  acceptance; MIN-38/D6/MIN-23 own those. No main, push, Linear, tag or Release
+  change; MIN-36 is not marked Done.
+- One-time peer config/QR/private keys and CA private keys are never committed:
+  phase2 evidence was scanned for private-key markers and the
+  revealed-config capture was scratch-only and deleted by the gate temp directory.

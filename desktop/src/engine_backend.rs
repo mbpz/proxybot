@@ -19,18 +19,27 @@ use crate::bridge::{
     TrafficDetailView, TrafficExportRequest, TrafficExportResult, TrafficQueryData,
     TrafficQueryRequest, TrafficRow,
 };
+use crate::d5_bridge::{D5DeviceCommandOutcome, D5DeviceData, D5DeviceRequest, D5SetupData};
+use crate::d5_models::D5DeviceCommand;
 use crate::redaction::{RedactedText, redact_text};
 use crate::traffic::{
     BoundedVecWriter, DETAIL_WS_FRAME_LIMIT, HAR_EXPORT_MAX_BYTES, MAX_TRAFFIC_ENGINE_PAGE,
     MAX_TRAFFIC_SCAN_ROWS, cursor_from_row, export_summary_from_metadata,
 };
-use proxybot_core::{Command, CommandResult, PageCursor, Query, QueryResponse, SetupInfo};
+use proxybot_core::{
+    CaCertificate, Command, CommandResult, CoreError, DeviceRecord, GatewayControlAction,
+    GatewayControlOutcome, GatewayControlRequest, GatewayUiStatus, PageCursor, Query,
+    QueryResponse, SetupInfo, SourceGroups, TrafficPolicy, TransportId,
+};
+use proxybot_engine::gateway::peer_admin::{GatewayPeerAdmin, PeerAdminError};
+use proxybot_engine::gateway::wireguard_peer::{PeerSummary, WireGuardServerConfig};
 use proxybot_engine::profile::ProfileError;
 use proxybot_engine::rules::Rules;
 use proxybot_engine::{
     CaptureRuntime, CaptureSink, Engine, EngineConfig, EngineControl, NoHandoff, ProfileLease,
     RuntimeConfig,
 };
+use proxybot_engine::{PeerAdminCommand, PeerAdminResponse};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -289,6 +298,7 @@ impl EngineBackend {
             .with_gateway_status(Arc::new(move || {
                 proxybot_engine::gateway::ui::current_status(&gateway_dir)
             }))
+            .with_gateway_control(gateway_control_provider(data_dir.clone()))
             .with_event_capacity(512)
             .with_profile_lease(lease.clone());
         let database_path = data_dir.join("history.sqlite");
@@ -694,6 +704,189 @@ impl BridgeBackend for EngineBackend {
         })
     }
 
+    fn d5_device(&mut self, request: D5DeviceRequest) -> Result<D5DeviceData, BridgeBackendError> {
+        self.ensure_open()?;
+        let engine = self
+            .inner
+            .as_ref()
+            .and_then(|resources| resources.engine.clone())
+            .ok_or_else(|| BridgeBackendError::new(BackendErrorKind::Backend, "engine not open"))?;
+        match request {
+            D5DeviceRequest::List => {
+                let devices = match engine.query(Query::ListDevices).map_err(map_core_error)? {
+                    QueryResponse::Devices(devices) => {
+                        devices.into_iter().map(clean_device_record).collect()
+                    }
+                    _ => {
+                        return Err(BridgeBackendError::new(
+                            BackendErrorKind::Backend,
+                            "engine returned unexpected ListDevices response",
+                        ));
+                    }
+                };
+                let sources = match engine.query(Query::Sources).map_err(map_core_error)? {
+                    QueryResponse::Sources(sources) => clean_source_groups(sources),
+                    _ => {
+                        return Err(BridgeBackendError::new(
+                            BackendErrorKind::Backend,
+                            "engine returned unexpected Sources response",
+                        ));
+                    }
+                };
+                Ok(D5DeviceData::List { devices, sources })
+            }
+            D5DeviceRequest::Detail { device_id } => match engine
+                .query(Query::Device {
+                    device_id: clean(&device_id),
+                })
+                .map_err(map_core_error)?
+            {
+                QueryResponse::Device(device) => {
+                    Ok(D5DeviceData::Detail(device.map(clean_device_record)))
+                }
+                _ => Err(BridgeBackendError::new(
+                    BackendErrorKind::Backend,
+                    "engine returned unexpected Device response",
+                )),
+            },
+            D5DeviceRequest::Execute(command) => {
+                let is_revoke = matches!(command, D5DeviceCommand::Revoke { .. });
+                let command = match command {
+                    D5DeviceCommand::Rename {
+                        device_id,
+                        display_name,
+                        notes,
+                    } => Command::RenameDevice {
+                        device_id,
+                        display_name,
+                        notes,
+                    },
+                    D5DeviceCommand::Revoke { device_id } => Command::RevokeDevice { device_id },
+                    D5DeviceCommand::Delete { device_id } => Command::DeleteDevice { device_id },
+                };
+                let outcome = match engine.execute(command).map_err(map_core_error)? {
+                    CommandResult::Device(record) => {
+                        let record = clean_device_record(*record);
+                        if is_revoke {
+                            D5DeviceCommandOutcome::Revoked(record)
+                        } else {
+                            D5DeviceCommandOutcome::Renamed(record)
+                        }
+                    }
+                    CommandResult::DeviceDeleted(deleted) => D5DeviceCommandOutcome::Deleted {
+                        device_id: clean(&deleted.device_id),
+                        deleted: deleted.deleted,
+                    },
+                    _ => {
+                        return Err(BridgeBackendError::new(
+                            BackendErrorKind::Backend,
+                            "engine returned unexpected device command result",
+                        ));
+                    }
+                };
+                Ok(D5DeviceData::Command(outcome))
+            }
+        }
+    }
+
+    fn d5_gateway_status(&mut self) -> Result<Option<GatewayUiStatus>, BridgeBackendError> {
+        self.ensure_open()?;
+        let engine = self
+            .inner
+            .as_ref()
+            .and_then(|resources| resources.engine.clone())
+            .ok_or_else(|| BridgeBackendError::new(BackendErrorKind::Backend, "engine not open"))?;
+        match engine.query(Query::GatewayStatus).map_err(map_core_error)? {
+            QueryResponse::GatewayStatus(status) => Ok(Some(clean_gateway_status(status))),
+            _ => Err(BridgeBackendError::new(
+                BackendErrorKind::Backend,
+                "engine returned unexpected GatewayStatus response",
+            )),
+        }
+    }
+
+    fn d5_gateway_control(
+        &mut self,
+        request: GatewayControlRequest,
+    ) -> Result<GatewayControlOutcome, BridgeBackendError> {
+        self.ensure_open()?;
+        let engine = self
+            .inner
+            .as_ref()
+            .and_then(|resources| resources.engine.clone())
+            .ok_or_else(|| BridgeBackendError::new(BackendErrorKind::Backend, "engine not open"))?;
+        let outcome = engine.control_gateway(request).map_err(map_core_error)?;
+        Ok(clean_gateway_control_outcome(outcome))
+    }
+
+    fn d5_setup(&mut self) -> Result<Option<D5SetupData>, BridgeBackendError> {
+        self.ensure_open()?;
+        let engine = self
+            .inner
+            .as_ref()
+            .and_then(|resources| resources.engine.clone())
+            .ok_or_else(|| BridgeBackendError::new(BackendErrorKind::Backend, "engine not open"))?;
+        let setup = match engine.query(Query::Setup).map_err(map_core_error)? {
+            QueryResponse::Setup(setup) => setup,
+            _ => {
+                return Err(BridgeBackendError::new(
+                    BackendErrorKind::Backend,
+                    "engine returned unexpected Setup response",
+                ));
+            }
+        };
+        let ca_certificate = std::fs::read_to_string(self.options.data_dir.join("ca.pem"))
+            .ok()
+            .map(|pem| CaCertificate { pem });
+        let admin = GatewayPeerAdmin::new(
+            self.options.data_dir.join("wireguard").join("peers.json"),
+            WireGuardServerConfig::default(),
+        );
+        let peers = match admin
+            .execute(PeerAdminCommand::List, None, false)
+            .map_err(map_peer_admin_error)?
+        {
+            PeerAdminResponse::Peers(peers) => peers,
+            _ => Vec::new(),
+        };
+        Ok(Some(D5SetupData {
+            setup: clean_setup_info(setup),
+            ca_certificate,
+            peers: peers.into_iter().map(clean_peer_summary).collect(),
+        }))
+    }
+
+    fn d5_peer_admin(
+        &mut self,
+        command: PeerAdminCommand,
+        confirmed: bool,
+    ) -> Result<PeerAdminResponse, BridgeBackendError> {
+        self.ensure_open()?;
+        let admin = GatewayPeerAdmin::new(
+            self.options.data_dir.join("wireguard").join("peers.json"),
+            WireGuardServerConfig::default(),
+        );
+        let lan_ip = self
+            .inner
+            .as_ref()
+            .map(|resources| resources.setup.lan_ip.clone())
+            .filter(|value| !value.is_empty());
+        match admin
+            .execute(command, lan_ip.as_deref(), confirmed)
+            .map_err(map_peer_admin_error)?
+        {
+            PeerAdminResponse::Peers(peers) => Ok(PeerAdminResponse::Peers(
+                peers.into_iter().map(clean_peer_summary).collect(),
+            )),
+            PeerAdminResponse::Peer(peer) => Ok(PeerAdminResponse::Peer(clean_peer_summary(peer))),
+            PeerAdminResponse::Delivery(delivery) => Ok(PeerAdminResponse::Delivery(delivery)),
+            PeerAdminResponse::ServerRotation(rotation) => {
+                Ok(PeerAdminResponse::ServerRotation(rotation))
+            }
+            PeerAdminResponse::EndpointHints(hints) => Ok(PeerAdminResponse::EndpointHints(hints)),
+        }
+    }
+
     fn take_event_stream(&mut self) -> Option<mpsc::Receiver<BridgeBackendEvent>> {
         self.inner
             .as_mut()
@@ -786,6 +979,219 @@ fn map_profile_error(error: &ProfileError) -> BridgeBackendError {
 
 fn map_core_error(error: proxybot_core::CoreError) -> BridgeBackendError {
     BridgeBackendError::new(BackendErrorKind::Storage, error.to_string())
+}
+
+fn map_peer_admin_error(error: PeerAdminError) -> BridgeBackendError {
+    BridgeBackendError::new(BackendErrorKind::Backend, error.to_string())
+}
+
+fn clean_device_record(mut record: DeviceRecord) -> DeviceRecord {
+    record.device_id = clean(&record.device_id);
+    record.display_name = clean(&record.display_name);
+    record.notes = clean(&record.notes);
+    record.identity_source = clean(&record.identity_source);
+    record.confidence = clean(&record.confidence);
+    record.public_key = record.public_key.map(|value| clean(&value));
+    record.network = record.network.map(|value| clean(&value));
+    record.instance_id = record.instance_id.map(|value| clean(&value));
+    record
+}
+
+fn clean_source_groups(mut groups: SourceGroups) -> SourceGroups {
+    for source in &mut groups.sources {
+        source.client_ip = source.client_ip.as_deref().map(clean);
+        source.source_type = clean(&source.source_type);
+        source.identity_source = clean(&source.identity_source);
+        source.confidence = clean(&source.confidence);
+        source.device_id = source.device_id.as_deref().map(clean);
+    }
+    groups
+}
+
+fn clean_setup_info(mut setup: SetupInfo) -> SetupInfo {
+    setup.platform = clean(&setup.platform);
+    setup.data_dir = clean(&setup.data_dir);
+    setup.passthrough_path = clean(&setup.passthrough_path);
+    setup.lan_ip = clean(&setup.lan_ip);
+    setup.quic_policy = clean(&setup.quic_policy);
+    setup.ca_url = clean(&setup.ca_url);
+    setup.ca_page_url = clean(&setup.ca_page_url);
+    setup
+}
+
+fn clean_peer_summary(mut peer: PeerSummary) -> PeerSummary {
+    peer.id = clean(&peer.id);
+    peer.name = clean(&peer.name);
+    peer.public_key = peer.public_key.map(|value| clean(&value));
+    peer.issued_endpoint = clean(&peer.issued_endpoint);
+    peer
+}
+
+fn clean_gateway_status(mut status: GatewayUiStatus) -> GatewayUiStatus {
+    status.source = clean(&status.source);
+    status.transport = status.transport.as_deref().map(clean);
+    status.health = clean(&status.health);
+    status.listen_endpoint = status.listen_endpoint.as_deref().map(clean);
+    status.error = status.error.as_deref().map(clean);
+    status.recovery.status = clean(&status.recovery.status);
+    status.recovery.errors = status
+        .recovery
+        .errors
+        .iter()
+        .map(|value| clean(value))
+        .collect();
+    for entry in &mut status.timeline {
+        entry.kind = clean(&entry.kind);
+        entry.detail = clean(&entry.detail);
+    }
+    for peer in &mut status.peers {
+        peer.transport = clean(&peer.transport);
+        peer.identity = clean(&peer.identity);
+        peer.transport_peer_id = peer.transport_peer_id.as_deref().map(clean);
+        peer.tunnel_addr = peer.tunnel_addr.as_deref().map(clean);
+        peer.source_ip = peer.source_ip.as_deref().map(clean);
+        peer.display_name = peer.display_name.as_deref().map(clean);
+        peer.last_error = peer.last_error.as_deref().map(clean);
+    }
+    if let Some(traffic) = &mut status.traffic {
+        traffic.counters_status = clean(&traffic.counters_status);
+    }
+    status
+}
+
+fn clean_gateway_control_outcome(mut outcome: GatewayControlOutcome) -> GatewayControlOutcome {
+    match &mut outcome {
+        GatewayControlOutcome::Started {
+            instance_id,
+            warnings,
+            ..
+        } => {
+            *instance_id = instance_id.as_deref().map(clean);
+            *warnings = warnings.iter().map(|value| clean(value)).collect();
+        }
+        GatewayControlOutcome::Stopped { warnings, .. } => {
+            *warnings = warnings.iter().map(|value| clean(value)).collect();
+        }
+    }
+    outcome
+}
+
+#[cfg(target_os = "macos")]
+fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayControlProvider {
+    use proxybot_engine::gateway::run::{
+        self, GatewayStartOutcome, GatewayStopOutcome, StartOptions,
+    };
+    use proxybot_engine::gateway::transport::WireGuardOptions;
+    use proxybot_engine::gateway::wireguard_daemon::{self, WireGuardStopOutcome};
+
+    Arc::new(move |request: GatewayControlRequest| {
+        let host_program = std::env::var_os("PROXYBOT_GATEWAY_HOST_PROGRAM")
+            .map(PathBuf::from)
+            .filter(|path| path.is_file())
+            .ok_or_else(|| CoreError::Unsupported {
+                feature: "gateway_control: gateway host program is not configured".into(),
+            })?;
+        fn failure(action: &str, error: impl std::fmt::Display) -> CoreError {
+            CoreError::Unsupported {
+                feature: format!("gateway_control {action} failed: {error}"),
+            }
+        }
+        match (request.action, request.transport) {
+            (GatewayControlAction::Start, TransportId::SingBox) => {
+                let options = StartOptions {
+                    host_program,
+                    block_quic: false,
+                    singbox: std::env::var_os("PROXYBOT_SINGBOX_PROGRAM").map(PathBuf::from),
+                    tun: "utun6".into(),
+                    client_ip: None,
+                    devices: None,
+                };
+                let outcome = run::start(options).map_err(|error| failure("start", error))?;
+                Ok(match outcome {
+                    GatewayStartOutcome::Started {
+                        instance_id,
+                        supervisor_pid,
+                        warnings,
+                        ..
+                    } => GatewayControlOutcome::Started {
+                        transport: TransportId::SingBox,
+                        instance_id: Some(instance_id),
+                        supervisor_pid: Some(supervisor_pid),
+                        delegated_to_launchd: false,
+                        warnings,
+                    },
+                    GatewayStartOutcome::DelegatedToLaunchd {
+                        instance_id,
+                        warnings,
+                    } => GatewayControlOutcome::Started {
+                        transport: TransportId::SingBox,
+                        instance_id,
+                        supervisor_pid: None,
+                        delegated_to_launchd: true,
+                        warnings,
+                    },
+                })
+            }
+            (GatewayControlAction::Start, TransportId::WireGuard) => {
+                let options = WireGuardOptions {
+                    state_path: data_dir.join("wireguard").join("peers.json"),
+                    ..WireGuardOptions::default()
+                };
+                let outcome = wireguard_daemon::start_detached(
+                    &host_program,
+                    options,
+                    &TrafficPolicy::default(),
+                )
+                .map_err(|error| failure("start", error))?;
+                Ok(GatewayControlOutcome::Started {
+                    transport: TransportId::WireGuard,
+                    instance_id: Some(outcome.instance_id),
+                    supervisor_pid: Some(outcome.pid),
+                    delegated_to_launchd: false,
+                    warnings: Vec::new(),
+                })
+            }
+            (GatewayControlAction::Stop, TransportId::SingBox) => {
+                let outcome = run::stop().map_err(|error| failure("stop", error))?;
+                let (already_stopped, stale_recovery) = match outcome {
+                    GatewayStopOutcome::NotRunning | GatewayStopOutcome::AlreadyStopped => {
+                        (true, false)
+                    }
+                    GatewayStopOutcome::Stopped { stale_recovery } => (false, stale_recovery),
+                };
+                Ok(GatewayControlOutcome::Stopped {
+                    transport: TransportId::SingBox,
+                    already_stopped,
+                    stale_recovery,
+                    warnings: Vec::new(),
+                })
+            }
+            (GatewayControlAction::Stop, TransportId::WireGuard) => {
+                let outcome =
+                    wireguard_daemon::stop_detached().map_err(|error| failure("stop", error))?;
+                let (already_stopped, stale_recovery) = match outcome {
+                    WireGuardStopOutcome::NotRunning => (true, false),
+                    WireGuardStopOutcome::StaleOrUnowned => (true, true),
+                    WireGuardStopOutcome::Stopped => (false, false),
+                };
+                Ok(GatewayControlOutcome::Stopped {
+                    transport: TransportId::WireGuard,
+                    already_stopped,
+                    stale_recovery,
+                    warnings: Vec::new(),
+                })
+            }
+        }
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn gateway_control_provider(_data_dir: PathBuf) -> proxybot_engine::GatewayControlProvider {
+    Arc::new(|_request: GatewayControlRequest| {
+        Err(CoreError::Unsupported {
+            feature: "gateway_control: unsupported on this platform".into(),
+        })
+    })
 }
 
 fn map_gateway(status: &proxybot_core::GatewayUiStatus) -> GatewaySummary {

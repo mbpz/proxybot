@@ -1,0 +1,316 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running unittests src/lib.rs (/private/tmp/min50-crates-target/debug/build/proxybot-core/1e919a8aea67c1b1/out/proxybot_core-1e919a8aea67c1b1)
+
+running 3 tests
+test gateway::transport_maturity_tests::maturity_labels_distinguish_beta_compatibility_from_rc_opt_in ... ok
+test error::tests::kind_matches_the_lite_adapter_classes ... ok
+test error::tests::wire_wording_is_preserved ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/contract.rs (/private/tmp/min50-crates-target/debug/build/proxybot-core/e97cfa408e0e444b/out/contract-e97cfa408e0e444b)
+
+running 18 tests
+test device_identity_keys_match_lite_rules ... ok
+test gateway_policy_and_counters_are_truthful ... ok
+test query_and_command_contract_maps_to_existing_lite_routes_and_limits ... ok
+test gateway_view_projects_policy_counters_peers_and_timeline ... ok
+test display_name_and_notes_validation_matches_lite_limits ... ok
+test cursor_pagination_is_stable_under_live_inserts ... ok
+test rules_classify_uses_longest_domain_suffix_like_lite ... ok
+test body_view_omits_absent_optional_fields_and_keeps_hex_preview ... ok
+test small_api_dtos_match_lite_field_names_and_headers ... ok
+test ws_and_tls_observability_dto_shapes_and_limits ... ok
+test setup_dto_matches_captured_lite_response ... ok
+test live_event_envelope_roundtrips_and_filters_like_lite_sse ... ok
+test request_page_and_source_groups_match_captured_lite_responses ... ok
+test schema_and_version_boundary_matches_the_lite_sqlite_baseline ... ok
+test device_records_cover_confirmed_inferred_and_revoked_identities ... ok
+test list_filter_matches_existing_lite_sql_and_live_semantics ... ok
+test request_page_limit_clamps_and_cursor_needs_a_next_row ... ok
+test empty_gateway_ws_tls_and_registry_shapes_match_captured_lite_responses ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/private/tmp/min50-crates-target/debug/build/proxybot-engine/52a94c0779e3764f/out/proxybot_engine-52a94c0779e3764f)
+
+running 183 tests
+test clock::tests::formats_utc_rfc3339_with_milliseconds ... ok
+test api::admission_tests::request_capacity_is_always_at_least_one ... ok
+test d5_tests::typed_gateway_control_requires_confirmation_and_propagates_errors_without_fake_status ... ok
+test api::admission_tests::cancel_rejects_queued_work_without_waiting_for_a_full_queue ... ok
+test api::admission_tests::bounded_queue_rejects_with_busy_and_records_backpressure_metrics ... ok
+test api::admission_tests::worker_panic_marks_failed_and_rejects_all_store_paths_internal ... ok
+test device_registry::tests::legacy_database_without_device_tables_migrates_and_keeps_old_requests ... ok
+test gateway::doctor::tests::explicit_wireguard_is_rc_opt_in_and_requires_peer_state ... ok
+test device_registry::tests::tun_is_inferred_and_reused_ip_in_new_generation_is_a_new_device ... ok
+test gateway::doctor::tests::report_serializes_with_typed_status_and_redacted_metadata_only ... ok
+test device_registry::tests::revoke_blocks_registry_resolution_delete_unlinks_history_and_unknown_has_no_device ... ok
+test gateway::doctor::tests::wireguard_doctor_blocks_block_quic_toggle_like_preflight ... ok
+test device_registry::tests::confirmed_identity_is_keyed_by_public_key_and_survives_restart ... ok
+test api::admission_tests::shutdown_and_join_reject_queued_work_with_closed_and_restart_cleanly ... ok
+test gateway::doctor::tests::default_selection_is_still_singbox_beta_compatibility ... ok
+test gateway::handoff::tests::debug_errors_and_tokens_do_not_expose_the_handoff_key ... ok
+test gateway::doctor::tests::doctor_never_executes_a_user_supplied_singbox_path_or_claims_version_ok ... ok
+test gateway::doctor::tests::missing_or_non_executable_singbox_is_blocked_not_unknown_success ... ok
+test gateway::handoff::tests::in_memory_registry_delivers_typed_handoff_without_headers_and_is_one_shot ... ok
+test gateway::handoff::tests::explicit_ttl_api_still_rejects_expired_tokens ... ok
+test gateway::handoff::tests::r10_handoff_sign_verify_microbenchmark ... ignored, R10 manual benchmark: run with --release --ignored --nocapture
+test d5_tests::real_sqlite_profile_lease_devices_detail_rename_notes_revoke_delete ... ok
+test gateway::doctor::tests::wireguard_doctor_accepts_initialized_state_without_printing_secrets ... ok
+test gateway::handoff::tests::redaction_hides_tokens_and_handoff_headers_from_log_output ... ok
+test gateway::launchd::tests::install_rejects_missing_host_program_injection ... ok
+test gateway::launchd::tests::render_plist_uses_injected_host_program_and_preserves_service_args ... ok
+test gateway::launchd::tests::uninstall_after_crash_keeps_cleanup_and_retries ... ok
+test gateway::launchd::tests::uninstall_is_idempotent_when_service_is_not_installed ... ok
+test gateway::launchd::tests::uninstall_reports_bootout_failure_and_continues_plist_removal ... ok
+test gateway::launchd::tests::uninstall_reports_plist_failure_and_retry_succeeds ... ok
+test gateway::launchd::tests::uninstall_reports_service_inspection_failure_and_still_removes_plist ... ok
+test gateway::launchd::tests::uninstall_reports_service_still_loaded_after_bootout ... ok
+test gateway::handoff::tests::instance_generation_network_and_scope_mismatches_are_rejected ... ok
+test gateway::handoff::tests::key_file_permissions_and_corruption_are_rejected ... ok
+test gateway::handoff::tests::expired_and_future_tokens_and_invalid_claim_combinations_are_rejected ... ok
+test gateway::handoff::tests::instance_lifetime_tokens_survive_24h_until_stop_or_rotation ... ok
+test gateway::lease::tests::concurrent_lease_attempts_grant_exactly_one_owner ... ok
+test gateway::run::tests::child_ownership_requires_recorded_config_argument ... ok
+test gateway::run::tests::child_termination_sequence_fails_if_owned_after_kill ... ok
+test gateway::run::tests::child_termination_sequence_rechecks_before_kill ... ok
+test gateway::handoff::tests::valid_signed_tun_and_wireguard_handoffs_verify_to_typed_contexts ... ok
+test gateway::run::tests::child_termination_sequence_skips_foreign_pid ... ok
+test gateway::run::tests::crashed_supervisor_without_terminal_state_is_forced_and_recoverable ... ok
+test gateway::handoff::tests::runtime_key_file_can_sign_unknown_source_and_verify_tokens ... ok
+test gateway::lease::tests::lease_record_is_sanitized_and_world_accessible ... ok
+test gateway::run::tests::foreign_supervisor_is_not_signalled ... ok
+test gateway::handoff::tests::missing_forged_tampered_and_wrong_key_tokens_are_rejected ... ok
+test gateway::run::tests::legacy_supervisor_state_falls_back_to_instance_or_service_command ... ok
+test gateway::run::tests::live_supervisor_graceful_stop_requires_recovery_success ... ok
+test gateway::run::tests::live_supervisor_failed_recovery_returns_error_and_retries ... ok
+test gateway::run::tests::ownership_verification_error_is_retryable_without_signal ... ok
+test gateway::run::tests::ps_commands_force_deterministic_locale_and_timezone ... ok
+test gateway::run::tests::child_termination_sequence_terminates_owned_pid ... ok
+test gateway::lease::tests::transition_gate_is_exclusive_and_does_not_block_durable_lease ... ok
+test gateway::run::tests::private_helpers_restrict_instance_dir_and_config_modes ... ok
+test gateway::run::tests::signal_if_owned_never_signals_foreign_pid ... ok
+test gateway::run::tests::signal_if_owned_reports_failure_only_while_owned ... ok
+test gateway::run::tests::stale_stop_failure_is_retryable_and_then_idempotent ... ok
+test gateway::run::tests::stale_stop_refreshes_state_before_terminating_orphan ... ok
+test gateway::lease::tests::probe_reports_held_unknown_and_unavailable_without_faking_free ... ok
+test gateway::lease::tests::durable_lease_is_exclusive_and_released_on_drop ... ok
+test gateway::run::tests::start_rejects_missing_host_program_injection ... ok
+test gateway::run::tests::state_file_stopped_with_live_child_is_reconciled ... ok
+test gateway::run::tests::start_rejects_a_concurrent_start_through_the_transition_gate ... ok
+test gateway::run::tests::stopped_state_with_unverified_child_is_not_silently_ok ... ok
+test gateway::run::tests::supervisor_command_uses_injected_host_program_and_preserves_argv ... ok
+test gateway::run::tests::supervisor_ownership_requires_matching_command_and_start ... ok
+test gateway::run::tests::supervisor_recovery_failure_cleans_live_child_in_same_stop ... ok
+test gateway::run::tests::supervisor_success_with_live_child_is_reconciled_and_restored ... ok
+test gateway::run::tests::ps_start_token_is_stable_with_different_external_locale_and_timezone ... ok
+test gateway::run::tests::typed_snapshot_maps_state_and_legacy_state_defaults_policy ... ok
+test gateway::run::tests::stop_continues_cleanup_and_aggregates_process_and_recovery_errors ... ok
+test gateway::singbox_config::tests::rejects_overlapping_cidrs_and_duplicate_keys ... ok
+test gateway::singbox_config::tests::handoff_token_stays_out_of_log_config_sections_and_ui_output ... ok
+test gateway::singbox_config::tests::device_rules_precede_generic_mitm ... ok
+test gateway::transport::tests::default_traffic_observability_claims_nothing ... ok
+test gateway::transport::tests::fake_transport_reports_capability_preflight_failure_without_activating ... ok
+test gateway::transport::tests::fake_transport_surfaces_preflight_and_start_errors ... ok
+test gateway::transport::tests::fake_transport_lifecycle_capabilities_and_snapshot ... ok
+test gateway::transport::tests::handoff_peer_context_converts_without_losing_identity_confidence ... ok
+test gateway::run::tests::recovery_ops_continue_after_individual_failures ... ok
+test gateway::transport::tests::lease_probe_unavailable_is_a_preflight_failure_not_success ... ok
+test gateway::transport::tests::peer_contexts_keep_unknown_inferred_and_transport_confirmed_distinct ... ok
+test gateway::run::tests::start_rejects_a_lease_held_by_the_other_backend ... ok
+test gateway::transport::tests::singbox_is_the_legacy_default_and_declares_its_capabilities ... ok
+test gateway::transport::tests::singbox_peer_metadata_is_inferred_never_transport_confirmed ... ok
+test gateway::transport::tests::singbox_traffic_policy_reports_direct_or_blocked_and_unknown_counters ... ok
+test gateway::transport::tests::wireguard_policy_is_explicitly_fail_closed_and_never_direct_udp ... ok
+test gateway::transport::tests::wireguard_transport_is_opt_in_and_does_not_claim_block_quic ... ok
+test gateway::ui::core_parity_tests::empty_and_unsupported_gateway_statuses_match_core ... ok
+test gateway::ui::core_parity_tests::singbox_snapshot_projection_matches_core ... ok
+test gateway::ui::tests::empty_and_unsupported_status_do_not_claim_a_transport ... ok
+test gateway::ui::tests::singbox_status_reports_policy_and_unknown_counters_without_fabricating_zeros ... ok
+test gateway::ui::tests::stale_wireguard_state_marks_health_and_counters_stale_and_peers_offline ... ok
+test gateway::ui::tests::wireguard_status_exposes_typed_policy_counters_peers_and_timeline ... ok
+test gateway::wireguard_daemon::tests::daemon_command_uses_injected_host_program_and_preserves_argv ... ok
+test gateway::wireguard_daemon::tests::daemon_state_from_runtime_preserves_policy_counters_and_timestamp ... ok
+test gateway::run::tests::forced_stop_recovery_failure_stays_recoverable ... ok
+test gateway::wireguard_daemon::tests::ownership_requires_exact_canonical_command_and_start_time ... ok
+test gateway::wireguard_daemon::tests::daemon_state_json_roundtrips_traffic_and_legacy_state_stays_unknown ... ok
+test gateway::transport::tests::lease_held_by_singbox_blocks_wireguard_preflight_and_start ... ok
+test gateway::wireguard_daemon::tests::start_detached_rejects_missing_host_program_injection ... ok
+test gateway::run::tests::rotates_logs_at_limit ... ok
+test gateway::ui::core_parity_tests::wireguard_status_record_projection_and_freshness_match_core ... ok
+test gateway::transport::tests::lease_held_by_wireguard_blocks_singbox_preflight ... ok
+test gateway::wireguard_daemon::tests::start_detached_fails_fast_when_another_start_transition_is_active ... ok
+test gateway::wireguard_peer::tests::config_validation_rejects_bad_settings ... ok
+test gateway::run::tests::handoff_key_cleanup_only_removes_matching_instance ... ok
+test api::admission_tests::concurrent_join_all_wait_until_worker_exits ... ok
+test gateway::singbox_config::tests::signed_config_tokens_verify_without_embedding_the_key ... ok
+test gateway::wireguard_peer::tests::generated_keys_are_distinct_clamped_and_base64_roundtrip ... ok
+test gateway::wireguard_peer::tests::invalid_keys_are_rejected_without_echoing_input ... ok
+test gateway::wireguard_peer::tests::key_debug_is_redacted ... ok
+test gateway::wireguard_peer::tests::config_conflict_on_load_is_rejected ... ok
+test d5_tests::peer_admin_real_state_one_time_secret_qr_and_confirmation_hygiene ... ok
+test gateway::wireguard_peer::tests::add_peer_generates_standard_config_and_persists_only_server_secret ... ok
+test gateway::wireguard_daemon::tests::private_state_dir_and_files_are_owner_only_and_reject_symlinks ... ok
+test gateway::wireguard_peer::tests::permissions_are_0600_file_and_0700_new_parent_on_unix ... ok
+test gateway::wireguard_peer::tests::peer_debug_and_state_do_not_leak_device_secrets ... ok
+test gateway::wireguard_peer::tests::address_pool_allocation_and_exhaustion ... ok
+test gateway::wireguard_daemon::tests::stop_does_not_signal_a_reused_or_foreign_pid ... ok
+test gateway::wireguard_peer::tests::duplicate_and_invalid_names_and_missing_peers_are_rejected ... ok
+test gateway::wireguard_peer::tests::x25519_public_key_matches_rfc7748_vector ... ok
+test gateway::wireguard_peer::tests::persistence_is_atomic_and_leaves_no_temp_files ... ok
+test gateway::wireguard_peer::tests::qr_svg_and_terminal_are_rendered_for_device_config ... ok
+test gateway::wireguard_runtime::tests::local_transparent_handoff_is_a_real_local_tcp_connection ... ok
+test gateway::wireguard_runtime::tests::malformed_packet_classifiers_are_boundary_safe ... ok
+test gateway::wireguard_peer::tests::default_dns_is_server_tunnel_ip_and_custom_dns_is_respected ... ok
+test gateway::wireguard_peer::tests::reissue_and_rotate_peer_key_invalidate_old_public_key ... ok
+test gateway::wireguard_runtime::tests::r10_wireguard_concurrent_connection_benchmark ... ignored, R10 manual concurrency/stability benchmark: run with --release --ignored --nocapture
+test gateway::wireguard_runtime::tests::r10b_detached_daemon_key_lifecycle_process_e2e ... ignored, R10b real detached daemon process E2E: run minimal/r10b-daemon-soak.sh or build release binary and run with --ignored
+test gateway::wireguard_runtime::tests::r10b_detached_daemon_soak_with_resource_sampling ... ignored, R10b moderate soak with live detached daemon: run minimal/r10b-daemon-soak.sh or --ignored r10b_
+test gateway::wireguard_runtime::tests::r10b_slow_sink_rounds_soak ... ignored, R10b slow-sink soak: run minimal/r10b-daemon-soak.sh or --ignored r10b_
+test gateway::wireguard_runtime::tests::r10b_tls_mitm_soak_with_resource_sampling ... ignored, R10b TLS MITM soak: run minimal/r10b-daemon-soak.sh or --ignored r10b_
+test gateway::wireguard_peer::tests::malformed_or_conflicting_state_is_rejected ... ok
+test gateway::wireguard_runtime::tests::minimal_dns_udp53_relay_works_through_tunnel ... ok
+test gateway::wireguard_peer::tests::rotate_server_key_changes_server_material_and_requires_peer_reissue ... ok
+test gateway::wireguard_peer::tests::runtime_material_lists_active_peers_and_redacts_server_secret ... ok
+test gateway::wireguard_runtime::tests::http_and_https_handoffs_have_separate_captured_counters ... ok
+test gateway::wireguard_peer::tests::endpoint_auto_override_ipv6_and_host_change_hints ... ok
+test gateway::wireguard_peer::tests::restart_preserves_state_and_removes_revoked_keys ... ok
+test gateway::wireguard_runtime::tests::real_handshake_and_tcp_loop_reach_typed_handoff ... ok
+test gateway::wireguard_runtime::tests::multi_peer_handshakes_and_restart_releases_udp_port ... ok
+test gateway::wireguard_runtime::tests::dns_rejects_wrong_source_and_wrong_txid ... ok
+test platform::tests::lan_ip_is_ipv4 ... ok
+test platform::tests::runtime_data_dirs_and_passthrough_paths_are_platform_specific ... ok
+test gateway::wireguard_runtime::tests::restart_does_not_inherit_counters_or_policy_state ... ok
+test gateway::wireguard_runtime::tests::unsupported_udp_quic_and_ipv6_are_dropped_and_counted ... ok
+test profile::tests::discovery_validation_rejects_forged_unknown_secret_and_bad_url_fields ... ok
+test profile::tests::lease_checks_profile_coverage ... ok
+test profile::tests::lock_contention_between_two_handles_is_exclusive ... ok
+test profile::tests::exclusive_lock_busy_reports_validated_occupant_and_releases_on_drop ... ok
+test profile::tests::publish_rejects_metadata_for_another_profile_and_inactive_lease ... ok
+test rules::tests::invalid_yaml_maps_to_stable_invalid_rules_error ... ok
+test rules::tests::parses_classifies_and_preserves_yaml_document_shape ... ok
+test runtime::ca::tests::corrupt_stored_pair_fails_validation ... ok
+test profile::tests::stale_and_corrupt_discovery_is_recovered_but_unsafe_is_rejected ... ok
+test runtime::capture::authority_tests::capture_body_collect_error_returns_err_instead_of_empty_body ... ok
+test profile::tests::publish_is_atomic_private_and_contains_no_secrets ... ok
+test runtime::capture::authority_tests::domain_host_with_port_is_not_duplicated ... ok
+test runtime::capture::authority_tests::ip_host_with_port_does_not_rewrite_upstream ... ok
+test runtime::capture::authority_tests::malformed_host_never_rewrites_upstream ... ok
+test runtime::transparent::tests::detects_http_methods ... ok
+test runtime::transparent::tests::finds_header_end ... ok
+test runtime::transparent::tests::sni_hostname_validation_accepts_dns_and_punycode_only ... ok
+test runtime::ca::tests::creates_validates_and_reloads_a_persistent_ca ... ok
+test gateway::wireguard_runtime::tests::wireguard_tcp_enters_real_transparent_adapter_to_fake_proxy ... ok
+test store::tests::detail_reports_request_body_capture_state ... ok
+test store::tests::filters_by_source_and_unknown_identity ... ok
+test store::tests::har_exact_host_reports_row_limit_and_stored_body_truncation_separately ... ok
+test store::tests::cursor_pagination_is_stable_under_live_inserts ... ok
+test gateway::wireguard_runtime::tests::wireguard_typed_handoff_reaches_real_hudsucker_capture_and_confirmed_registry_device ... ok
+test store::tests::migrates_legacy_schema_without_req_body_state ... ok
+test store::tests::sql_and_live_filter_semantics_agree ... ok
+test store::tests::har_streaming_stops_writing_when_the_sink_fails ... ok
+test runtime::capture::authority_tests::decode_content_marks_the_4_mib_cap_as_truncated ... ok
+test store::tests::har_exports_all_matches_past_the_list_page_limit ... ok
+test gateway::wireguard_runtime::tests::wireguard_typed_handoff_reaches_real_hudsucker_tls_mitm_with_confirmed_device ... ok
+test gateway::wireguard_runtime::tests::tcp_connection_limit_is_enforced_for_extra_connections ... ok
+test gateway::wireguard_runtime::tests::real_handshake_rejects_unknown_and_dynamically_revoked_peer ... ok
+test gateway::wireguard_runtime::tests::slow_dns_upstream_does_not_block_tcp_or_loop ... ok
+test gateway::wireguard_runtime::tests::slow_handoff_sink_backpressures_wireguard_without_unbounded_queue_growth ... ok
+test store::tests::har_export_covers_the_full_local_retention_window ... ok
+
+test result: ok. 177 passed; 0 failed; 6 ignored; 0 measured; 0 filtered out; finished in 10.36s
+
+     Running tests/engine_contract.rs (/private/tmp/min50-crates-target/debug/build/proxybot-engine/3335a4e52957ec99/out/engine_contract-3335a4e52957ec99)
+
+running 5 tests
+test events_are_typed_filtered_and_never_carry_headers_or_bodies ... ok
+test cursor_and_filter_sql_twin_matches_core_predicate ... ok
+test sqlite_schema_matches_core_baseline_and_legacy_database_is_forward_compatible ... ok
+test lifecycle_cancel_shutdown_and_join_reject_follow_up_work ... ok
+test typed_queries_commands_and_errors_map_to_core_contract ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/gateway_compat_contract.rs (/private/tmp/min50-crates-target/debug/build/proxybot-engine/3a931db5199471a8/out/gateway_compat_contract-3a931db5199471a8)
+
+running 1 test
+test switching_backends_preserves_peer_state_registry_sqlite_and_legacy_default ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/gateway_lease_contract.rs (/private/tmp/min50-crates-target/debug/build/proxybot-engine/f07d184a9323c529/out/gateway_lease_contract-f07d184a9323c529)
+
+running 2 tests
+test helper_hold_lease ... ignored
+test lease_is_exclusive_across_processes ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/gateway_runtime_contract.rs (/private/tmp/min50-crates-target/debug/build/proxybot-engine/70636e03fd013bc8/out/gateway_runtime_contract-70636e03fd013bc8)
+
+running 3 tests
+test gateway_handoff_rotate_invalidates_old_tokens_and_in_memory_is_one_shot ... ok
+test peer_rotate_revoke_and_wireguard_transport_shutdown_releases_port ... ok
+test concurrent_wireguard_starts_grant_exactly_one_backend_lease ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/min39_profile.rs (/private/tmp/min50-crates-target/debug/build/proxybot-engine/cfb04af145c351b0/out/min39_profile-cfb04af145c351b0)
+
+running 7 tests
+test legacy_engine_open_also_rejects_incompatible_schema ... ok
+test new_database_publishes_schema_metadata_without_changing_min46_baseline ... ok
+test legacy_database_forward_migrates_transactionally_and_keeps_rows ... ok
+test failed_migration_rolls_back_schema_and_preserves_data ... ok
+test runtime_start_requires_lease_coverage_and_holds_lock_through_shutdown ... ok
+test newer_or_malformed_schema_is_rejected_before_any_write ... ok
+test cancel_safety::cancelled_runtime_start_keeps_lease_until_supervisor_teardown ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/min50_review.rs (/private/tmp/min50-crates-target/debug/build/proxybot-engine/4bb73f476a9e13cd/out/min50_review-4bb73f476a9e13cd)
+
+running 5 tests
+test gateway_status_waiter_bound_rejects_excess_and_cancel_releases_waiters ... ok
+test gateway_status_unconfigured_remains_unsupported ... ok
+test panicking_status_provider_returns_internal_and_leaves_engine_usable ... ok
+test public_device_registry_handle_rejects_after_shutdown_and_cancel ... ok
+test blocking_status_provider_does_not_starve_capture_or_cancel_queued_work ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/min51_review.rs (/private/tmp/min50-crates-target/debug/build/proxybot-engine/29a66226abcffaa2/out/min51_review-29a66226abcffaa2)
+
+running 8 tests
+test sni_parser_rejects_crlf_and_control_bytes_but_accepts_dns_punycode ... ok
+test ca_material_debug_is_redacted ... ok
+test start_failure_releases_the_prebound_proxy_listener ... ok
+test shutdown_closes_active_connect_tunnel ... ok
+test shutdown_closes_active_websocket_tunnel ... ok
+test drop_closes_active_websocket_tunnel_and_releases_ports ... ok
+test shutdown_closes_idle_transparent_and_partial_http_connections ... ok
+test request_body_collect_error_fails_closed_without_upstream_connection ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+     Running tests/runtime_contract.rs (/private/tmp/min50-crates-target/debug/build/proxybot-engine/d7421dfa672de1d3/out/runtime_contract-d7421dfa672de1d3)
+
+running 2 tests
+test runtime_http_and_websocket_capture_with_shutdown_and_port_release ... ok
+test runtime_tls_mitm_capture_and_restart_preserves_history ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+   Doc-tests proxybot_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests proxybot_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

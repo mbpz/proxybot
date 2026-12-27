@@ -1,0 +1,29 @@
+MIN-36 / PB2-D5 phase2 changed/added files (pre-commit worktree)
+ M desktop/src/app.rs
+ M desktop/src/bridge.rs
+ M desktop/src/components.rs
+ M desktop/src/d5_models.rs
+ M desktop/src/d5_render_fixture.rs
+ M desktop/src/engine_backend.rs
+ M desktop/src/lifecycle.rs
+ M desktop/src/main.rs
+ M docs/status/2026-12-27-min36-pb2-d5-native-pages.md
+ M docs/status/evidence/min36/MANIFEST.sha256
+?? desktop/scripts/d5-headless-gate.sh
+?? desktop/scripts/d5-headless-script.json
+?? desktop/src/d5_bridge.rs
+?? desktop/src/d5_runtime_tests.rs
+?? docs/status/evidence/min36/phase2/
+
+--- diffstat (tracked) ---
+ desktop/src/app.rs                                 | 720 ++++++++++++++++-
+ desktop/src/bridge.rs                              | 385 ++++++++-
+ desktop/src/components.rs                          | 881 +++++++++++++++++----
+ desktop/src/d5_models.rs                           |  27 +
+ desktop/src/d5_render_fixture.rs                   |   2 +
+ desktop/src/engine_backend.rs                      | 408 +++++++++-
+ desktop/src/lifecycle.rs                           |   1 +
+ desktop/src/main.rs                                |   5 +
+ .../status/2026-12-27-min36-pb2-d5-native-pages.md | 222 +++++-
+ docs/status/evidence/min36/MANIFEST.sha256         |  75 ++
+ 10 files changed, 2527 insertions(+), 199 deletions(-)

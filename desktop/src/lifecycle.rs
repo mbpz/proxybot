@@ -114,6 +114,7 @@ pub fn force_cleanup(state: &mut AppState) -> bool {
     state.lifecycle.phase = Phase::Closing;
     state.lifecycle.exit_requested = true;
     state.connection = crate::bridge::ConnectionState::Closing;
+    state.clear_d5_sensitive();
     if let Some(kind) = state.operation.pending_kind() {
         state.operation = crate::app::OperationState::Cancelled { kind };
     }

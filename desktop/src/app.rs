@@ -9,6 +9,11 @@ use crate::bridge::{
     BridgeEvent, BridgeShutdownReport, BridgeStatsSnapshot, BridgeSubmitError, ConnectionState,
     EngineBridge, OperationKind, OperationOutcome,
 };
+use crate::d5_bridge::{
+    D5BridgeEvent, D5DeviceCommandOutcome, D5DeviceData, D5DeviceRequest, D5GatewayStatusEvent,
+    D5PeerAdminEvent,
+};
+use crate::d5_models::{D5DangerousAction, DeviceFilter, DevicesPage, GatewayPage, SetupPage};
 use crate::diagnostics::{
     DiagLevel, DiagnosticsState, SharedLatency, StatusDocument, new_shared_latency,
     write_status_file,
@@ -201,29 +206,34 @@ pub struct Toast {
     pub message: RedactedText,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConfirmAction {
     ClearTraffic,
+    D5(D5DangerousAction),
 }
 
 impl ConfirmAction {
-    pub fn title(self) -> &'static str {
+    pub fn title(&self) -> String {
         match self {
-            Self::ClearTraffic => "确认清除全部流量？",
+            Self::ClearTraffic => "确认清除全部流量？".into(),
+            Self::D5(action) => format!("确认{}？", action.label()),
         }
     }
 
-    pub fn detail(self) -> &'static str {
+    pub fn detail(&self) -> String {
         match self {
-            Self::ClearTraffic => {
-                "这是危险操作：将请求后台清除当前捕获的流量记录（真实 Engine/SQLite ClearCaptures）。取消不会产生任何副作用。"
-            }
+            Self::ClearTraffic => "这是危险操作：将请求后台清除当前捕获的流量记录（真实 Engine/SQLite ClearCaptures）。取消不会产生任何副作用。".into(),
+            Self::D5(action) => format!(
+                "这是危险操作：{}。将经类型化 Engine/bridge 命令执行，失败显示真实错误，取消不会产生任何副作用。",
+                action.label()
+            ),
         }
     }
 
-    pub fn confirm_label(self) -> &'static str {
+    pub fn confirm_label(&self) -> String {
         match self {
-            Self::ClearTraffic => "确认清除",
+            Self::ClearTraffic => "确认清除".into(),
+            Self::D5(_) => "确认执行".into(),
         }
     }
 }
@@ -240,11 +250,11 @@ pub struct ConfirmDialog {
 impl ConfirmDialog {
     pub fn new(action: ConfirmAction) -> Self {
         Self {
-            action,
-            title: action.title().into(),
+            title: action.title(),
             detail: RedactedText::new(action.detail()),
-            confirm_label: action.confirm_label().into(),
+            confirm_label: action.confirm_label(),
             cancel_label: "取消".into(),
+            action,
         }
     }
 }
@@ -390,6 +400,13 @@ pub struct AppState {
     pub latency: SharedLatency,
     pub traffic: TrafficUiState,
     pub traffic_filter_draft: TrafficFilterDraft,
+    pub d5_devices: DevicesPage,
+    pub d5_gateway: GatewayPage,
+    pub d5_setup: SetupPage,
+    pub d5_device_rename: TextEdit,
+    pub d5_device_notes: TextEdit,
+    pub d5_peer_name: TextEdit,
+    pub d5_peer_copy_count: u64,
 }
 
 impl Default for AppState {
@@ -401,6 +418,7 @@ impl Default for AppState {
 impl Drop for AppState {
     fn drop(&mut self) {
         self.traffic.clear_sensitive();
+        self.clear_d5_sensitive();
         if let Some(mut bridge) = self.bridge.take() {
             let report = bridge.shutdown();
             self.lifecycle.bridge_joined = report.joined;
@@ -429,6 +447,16 @@ impl AppState {
     fn with_backend_inner<B: BridgeBackend + 'static>(config: AppConfig, backend: B) -> Self {
         let stats = Arc::new(BridgeCounters::default());
         let traffic = TrafficUiState::new(config.bridge.traffic_rows, config.traffic_page_limit);
+        let empty_sources = proxybot_core::SourceGroups {
+            sources: Vec::new(),
+            unknown_count: 0,
+        };
+        let d5_devices = DevicesPage::from_engine(&[], &empty_sources);
+        let d5_gateway = GatewayPage::from_status(
+            &proxybot_core::empty_gateway_status(true, "none", "stopped", None),
+            0,
+        );
+        let d5_setup = SetupPage::from_setup(&empty_setup_info());
         let mut state = Self {
             route: config.initial_route,
             dark: false,
@@ -458,6 +486,13 @@ impl AppState {
             latency: new_shared_latency(),
             traffic,
             traffic_filter_draft: TrafficFilterDraft::default(),
+            d5_devices,
+            d5_gateway,
+            d5_setup,
+            d5_device_rename: TextEdit::new(""),
+            d5_device_notes: TextEdit::new(""),
+            d5_peer_name: TextEdit::new(""),
+            d5_peer_copy_count: 0,
         };
         state.diagnostics.push(
             DiagLevel::Info,
@@ -556,12 +591,23 @@ impl AppState {
         if route != NavRoute::Traffic {
             self.traffic.clear_sensitive();
         }
+        if route != self.route {
+            self.clear_d5_sensitive();
+        }
         self.route = route;
         self.navigate_count = self.navigate_count.saturating_add(1);
         let text = RedactedText::from_trusted_safe(format!("nav: {}", route.title()));
         self.last_event = text.clone();
         self.diagnostics.push(DiagLevel::Info, text.as_str());
+        self.load_d5_for_route(route);
         true
+    }
+
+    /// Drop one-time peer config/QR and CA display data on navigation,
+    /// disconnect, shutdown or exit. PeerDelivery zeroizes on drop.
+    pub fn clear_d5_sensitive(&mut self) {
+        self.d5_setup.clear_peer_delivery();
+        self.d5_setup.clear_ca_certificate();
     }
 
     pub fn toggle_theme(&mut self) -> bool {
@@ -614,6 +660,7 @@ impl AppState {
         };
         match dialog.action {
             ConfirmAction::ClearTraffic => self.request_clear_traffic(),
+            ConfirmAction::D5(action) => self.confirm_d5_action(action),
         }
     }
 
@@ -1065,15 +1112,630 @@ impl AppState {
         self.diagnostics.render(self.diagnostics_summary())
     }
 
-    pub fn apply_bridge_events(&mut self, max: usize) -> bool {
+    fn record_d5_error(&mut self, context: &str, message: &str) {
+        let text = RedactedText::new(format!("{context}：{message}"));
+        self.last_error = Some(text.clone());
+        self.last_event = text.clone();
+        self.add_toast(ToastKind::Error, text.as_str());
+        self.diagnostics.push(DiagLevel::Error, text.as_str());
+    }
+
+    fn submit_d5_command(&mut self, command: BridgeCommand, context: &str) -> bool {
+        if self.is_closing() {
+            self.record_rejection(format!("关闭中：{context}已拒绝"));
+            return false;
+        }
+        if self.connection != ConnectionState::Connected {
+            self.record_rejection(format!(
+                "当前未连接（{}），{context}已拒绝",
+                self.connection.label()
+            ));
+            return false;
+        }
         let Some(bridge) = &self.bridge else {
+            self.record_error(context, &BridgeSubmitError::BackendUnavailable);
             return false;
         };
-        let events = bridge.poll_events(max);
+        match bridge.submit(command) {
+            Ok(()) => {
+                self.last_rejection = None;
+                self.last_event = RedactedText::from_trusted_safe(format!("{context} submitted"));
+                true
+            }
+            Err(error) => {
+                self.record_error(context, &error);
+                false
+            }
+        }
+    }
+
+    pub fn request_d5_devices(&mut self) -> bool {
+        self.submit_d5_command(BridgeCommand::D5Device(D5DeviceRequest::List), "加载设备")
+    }
+
+    pub fn request_d5_device_detail(&mut self, device_id: &str) -> bool {
+        self.submit_d5_command(
+            BridgeCommand::D5Device(D5DeviceRequest::Detail {
+                device_id: device_id.into(),
+            }),
+            "加载设备详情",
+        )
+    }
+
+    pub fn request_d5_gateway_status(&mut self) -> bool {
+        self.submit_d5_command(BridgeCommand::D5GatewayStatus, "刷新 Gateway 状态")
+    }
+
+    pub fn request_d5_setup(&mut self) -> bool {
+        self.submit_d5_command(BridgeCommand::D5Setup, "加载 Setup/CA/Peer")
+    }
+
+    fn load_d5_for_route(&mut self, route: NavRoute) {
+        if self.connection != ConnectionState::Connected || self.bridge.is_none() {
+            return;
+        }
+        match route {
+            NavRoute::Devices => {
+                let _ = self.request_d5_devices();
+            }
+            NavRoute::Gateway => {
+                let _ = self.request_d5_gateway_status();
+            }
+            NavRoute::Setup => {
+                let _ = self.request_d5_setup();
+            }
+            NavRoute::Traffic => {}
+        }
+    }
+
+    pub fn set_d5_device_filter(&mut self, filter: DeviceFilter) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：设备筛选已拒绝");
+            return false;
+        }
+        self.d5_devices.set_filter(filter);
+        true
+    }
+
+    pub fn select_d5_device(&mut self, device_id: &str) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：设备详情已拒绝");
+            return false;
+        }
+        if !self.d5_devices.select(device_id) {
+            self.record_rejection("设备不存在或尚未加载");
+            return false;
+        }
+        let detail = self.d5_devices.detail().cloned();
+        if let Some(detail) = detail {
+            self.d5_device_rename = TextEdit::new(detail.display_name.as_str());
+            self.d5_device_notes = TextEdit::new(detail.notes.as_str());
+        }
+        let _ = self.request_d5_device_detail(device_id);
+        true
+    }
+
+    pub fn request_d5_device_rename(&mut self) -> bool {
+        let Some(device_id) = self
+            .d5_devices
+            .detail()
+            .map(|detail| detail.device_id.clone())
+        else {
+            self.record_rejection("请选择设备后再重命名/编辑备注");
+            return false;
+        };
+        let prepared = self.d5_devices.prepare_rename(
+            &device_id,
+            &self.d5_device_rename.text,
+            Some(self.d5_device_notes.text.as_str()),
+        );
+        match prepared {
+            Ok(command) => self.submit_d5_command(
+                BridgeCommand::D5Device(D5DeviceRequest::Execute(command)),
+                "保存设备名称/备注",
+            ),
+            Err(error) => {
+                let message = RedactedText::new(error.to_string());
+                self.d5_devices.apply_error(message.as_str());
+                self.record_d5_error("保存设备名称/备注", error.to_string().as_str());
+                false
+            }
+        }
+    }
+
+    pub fn open_d5_confirm(&mut self, action: D5DangerousAction) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：危险操作已拒绝");
+            return false;
+        }
+        if self.connection != ConnectionState::Connected {
+            self.record_rejection(format!(
+                "当前未连接（{}），无法打开确认",
+                self.connection.label()
+            ));
+            return false;
+        }
+        self.dialog = Some(ConfirmDialog::new(ConfirmAction::D5(action)));
+        true
+    }
+
+    fn confirm_d5_action(&mut self, action: D5DangerousAction) -> bool {
+        match action {
+            D5DangerousAction::RevokeDevice { ref device_id } => {
+                let device_id = device_id.clone();
+                self.d5_devices.request_confirmation(action.clone());
+                let _ = self.d5_devices.confirm_confirmation();
+                match self.d5_devices.revoke_device(&device_id) {
+                    Ok(command) => self.submit_d5_command(
+                        BridgeCommand::D5Device(D5DeviceRequest::Execute(command)),
+                        "撤销设备",
+                    ),
+                    Err(error) => {
+                        let message = RedactedText::new(error.to_string());
+                        self.d5_devices.apply_error(message.as_str());
+                        self.record_d5_error("撤销设备", error.to_string().as_str());
+                        false
+                    }
+                }
+            }
+            D5DangerousAction::DeleteDevice { ref device_id } => {
+                let device_id = device_id.clone();
+                self.d5_devices.request_confirmation(action.clone());
+                let _ = self.d5_devices.confirm_confirmation();
+                match self.d5_devices.delete_device(&device_id) {
+                    Ok(command) => self.submit_d5_command(
+                        BridgeCommand::D5Device(D5DeviceRequest::Execute(command)),
+                        "删除设备",
+                    ),
+                    Err(error) => {
+                        let message = RedactedText::new(error.to_string());
+                        self.d5_devices.apply_error(message.as_str());
+                        self.record_d5_error("删除设备", error.to_string().as_str());
+                        false
+                    }
+                }
+            }
+            D5DangerousAction::GatewayStart { transport } => {
+                self.d5_gateway.request_confirmation(action.clone());
+                let _ = self.d5_gateway.confirm_confirmation();
+                match self.d5_gateway.start_request(transport) {
+                    Ok(request) => self.submit_d5_command(
+                        BridgeCommand::D5GatewayControl(request),
+                        "Gateway 启动",
+                    ),
+                    Err(error) => {
+                        self.record_d5_error("Gateway 启动", error.to_string().as_str());
+                        false
+                    }
+                }
+            }
+            D5DangerousAction::GatewayStop { transport } => {
+                self.d5_gateway.request_confirmation(action.clone());
+                let _ = self.d5_gateway.confirm_confirmation();
+                match self.d5_gateway.stop_request(transport) {
+                    Ok(request) => self.submit_d5_command(
+                        BridgeCommand::D5GatewayControl(request),
+                        "Gateway 停止",
+                    ),
+                    Err(error) => {
+                        self.record_d5_error("Gateway 停止", error.to_string().as_str());
+                        false
+                    }
+                }
+            }
+            D5DangerousAction::AddPeer { ref name } => {
+                let name = name.clone();
+                self.d5_setup.request_confirmation(action.clone());
+                let _ = self.d5_setup.confirm_confirmation();
+                match self.d5_setup.add_peer_command(&name) {
+                    Ok(command) => self.submit_d5_peer_admin(command),
+                    Err(error) => {
+                        self.record_d5_error("添加 WireGuard peer", error.to_string().as_str());
+                        false
+                    }
+                }
+            }
+            D5DangerousAction::RevokePeer { ref peer_id } => {
+                let peer_id = peer_id.clone();
+                self.d5_setup.request_confirmation(action.clone());
+                let _ = self.d5_setup.confirm_confirmation();
+                match self.d5_setup.revoke_peer_command(&peer_id) {
+                    Ok(command) => self.submit_d5_peer_admin(command),
+                    Err(error) => {
+                        self.record_d5_error("撤销 WireGuard peer", error.to_string().as_str());
+                        false
+                    }
+                }
+            }
+            D5DangerousAction::ReissuePeer { ref peer_id } => {
+                let peer_id = peer_id.clone();
+                self.d5_setup.request_confirmation(action.clone());
+                let _ = self.d5_setup.confirm_confirmation();
+                match self.d5_setup.reissue_peer_command(&peer_id) {
+                    Ok(command) => self.submit_d5_peer_admin(command),
+                    Err(error) => {
+                        self.record_d5_error("重发 WireGuard peer", error.to_string().as_str());
+                        false
+                    }
+                }
+            }
+            D5DangerousAction::RotatePeerKey { ref peer_id } => {
+                let peer_id = peer_id.clone();
+                self.d5_setup.request_confirmation(action.clone());
+                let _ = self.d5_setup.confirm_confirmation();
+                match self.d5_setup.rotate_peer_key_command(&peer_id) {
+                    Ok(command) => self.submit_d5_peer_admin(command),
+                    Err(error) => {
+                        self.record_d5_error("轮换 WireGuard peer key", error.to_string().as_str());
+                        false
+                    }
+                }
+            }
+            D5DangerousAction::RotateServer => {
+                self.d5_setup.request_confirmation(action.clone());
+                let _ = self.d5_setup.confirm_confirmation();
+                match self.d5_setup.rotate_server_command() {
+                    Ok(command) => self.submit_d5_peer_admin(command),
+                    Err(error) => {
+                        self.record_d5_error(
+                            "轮换 WireGuard server key",
+                            error.to_string().as_str(),
+                        );
+                        false
+                    }
+                }
+            }
+        }
+    }
+
+    fn submit_d5_peer_admin(&mut self, command: proxybot_engine::PeerAdminCommand) -> bool {
+        self.submit_d5_command(
+            BridgeCommand::D5PeerAdmin {
+                command,
+                confirmed: true,
+            },
+            "WireGuard peer 管理",
+        )
+    }
+
+    pub fn d5_peer_add(&mut self, name: &str) -> bool {
+        let action = D5DangerousAction::AddPeer {
+            name: name.trim().to_string(),
+        };
+        if name.trim().is_empty() {
+            self.record_rejection("peer 名称不能为空");
+            return false;
+        }
+        self.open_d5_confirm(action)
+    }
+
+    pub fn d5_peer_revoke(&mut self, peer_id: &str) -> bool {
+        self.open_d5_confirm(D5DangerousAction::RevokePeer {
+            peer_id: peer_id.into(),
+        })
+    }
+
+    pub fn d5_peer_reissue(&mut self, peer_id: &str) -> bool {
+        self.open_d5_confirm(D5DangerousAction::ReissuePeer {
+            peer_id: peer_id.into(),
+        })
+    }
+
+    pub fn d5_peer_rotate_key(&mut self, peer_id: &str) -> bool {
+        self.open_d5_confirm(D5DangerousAction::RotatePeerKey {
+            peer_id: peer_id.into(),
+        })
+    }
+
+    pub fn d5_peer_rotate_server(&mut self) -> bool {
+        self.open_d5_confirm(D5DangerousAction::RotateServer)
+    }
+
+    pub fn d5_show_peer_config(&mut self) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：peer 配置显示已拒绝");
+            return false;
+        }
+        let shown = self.d5_setup.show_peer_config().is_some();
+        if shown {
+            self.last_event =
+                RedactedText::from_trusted_safe("peer config explicitly revealed (one-time)");
+            self.add_toast(
+                ToastKind::Warning,
+                "一次性 peer 配置已显示；离开页面或清理将丢弃",
+            );
+        }
+        shown
+    }
+
+    pub fn d5_copy_peer_config_to(&mut self, tx: &mut rune::Tx) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：peer 配置复制已拒绝");
+            return false;
+        }
+        let Some(config) = self.d5_setup.copy_peer_config() else {
+            self.record_rejection("请先显式显示一次性 peer 配置");
+            return false;
+        };
+        let bytes = config.len();
+        tx.copy(config.to_string());
+        self.d5_peer_copy_count = self.d5_peer_copy_count.saturating_add(1);
+        self.last_event =
+            RedactedText::from_trusted_safe(format!("one-time peer config copied ({bytes} bytes)"));
+        self.add_toast(ToastKind::Info, "一次性 peer 配置已复制");
+        true
+    }
+
+    pub fn d5_show_peer_qr(&mut self) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：peer QR 显示已拒绝");
+            return false;
+        }
+        let shown = self.d5_setup.show_peer_qr().is_some();
+        if shown {
+            self.last_event =
+                RedactedText::from_trusted_safe("peer QR explicitly revealed (one-time)");
+            self.add_toast(
+                ToastKind::Warning,
+                "一次性 peer QR 已显示；离开页面或清理将丢弃",
+            );
+        }
+        shown
+    }
+
+    pub fn d5_copy_peer_qr_to(&mut self, tx: &mut rune::Tx) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：peer QR 复制已拒绝");
+            return false;
+        }
+        let Some(qr) = self.d5_setup.copy_peer_qr() else {
+            self.record_rejection("请先显式显示一次性 peer QR");
+            return false;
+        };
+        let bytes = qr.len();
+        tx.copy(qr.to_string());
+        self.d5_peer_copy_count = self.d5_peer_copy_count.saturating_add(1);
+        self.last_event =
+            RedactedText::from_trusted_safe(format!("one-time peer QR copied ({bytes} bytes)"));
+        self.add_toast(ToastKind::Info, "一次性 peer QR 已复制");
+        true
+    }
+
+    pub fn d5_clear_peer_delivery(&mut self) -> bool {
+        let had = self.d5_setup.clear_peer_delivery();
+        if had {
+            self.last_event =
+                RedactedText::from_trusted_safe("one-time peer delivery cleared/zeroized");
+            self.add_toast(ToastKind::Info, "一次性 peer 配置/QR 已清理");
+        }
+        had
+    }
+
+    pub fn d5_show_ca_certificate(&mut self) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：CA 显示已拒绝");
+            return false;
+        }
+        let shown = self.d5_setup.show_ca_certificate().is_some();
+        if shown {
+            self.last_event = RedactedText::from_trusted_safe("CA certificate explicitly shown");
+        }
+        shown
+    }
+
+    pub fn d5_copy_ca_to(&mut self, tx: &mut rune::Tx) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：CA 复制已拒绝");
+            return false;
+        }
+        let Some(pem) = self.d5_setup.copy_ca_certificate() else {
+            self.record_rejection("请先显式显示 CA 证书");
+            return false;
+        };
+        tx.copy(pem.to_string());
+        self.last_event = RedactedText::from_trusted_safe("CA certificate copied");
+        self.add_toast(ToastKind::Info, "CA 证书已复制");
+        true
+    }
+
+    pub fn d5_clear_ca_certificate(&mut self) -> bool {
+        let had = self.d5_setup.clear_ca_certificate();
+        if had {
+            self.last_event = RedactedText::from_trusted_safe("CA certificate cleared");
+        }
+        had
+    }
+
+    fn pull_d5_peer_delivery(&mut self) -> bool {
+        let delivery = self
+            .bridge
+            .as_ref()
+            .and_then(|bridge| bridge.take_one_time_peer_delivery());
+        if let Some(delivery) = delivery {
+            self.d5_setup.reveal_peer_delivery(delivery);
+            self.last_event = RedactedText::from_trusted_safe(
+                "one-time peer delivery received (hidden until explicit show)",
+            );
+            self.add_toast(
+                ToastKind::Info,
+                "一次性 peer 配置/QR 已就绪（默认隐藏；显式显示/复制后请清理）",
+            );
+            true
+        } else {
+            false
+        }
+    }
+
+    fn apply_d5_event(&mut self, event: D5BridgeEvent) -> bool {
+        match event {
+            D5BridgeEvent::Device(data) => match *data {
+                D5DeviceData::List { devices, sources } => {
+                    self.d5_devices = DevicesPage::from_engine(&devices, &sources);
+                    self.last_event = RedactedText::from_trusted_safe(format!(
+                        "devices loaded ({} records)",
+                        devices.len()
+                    ));
+                    true
+                }
+                D5DeviceData::Detail(Some(record)) => {
+                    self.d5_devices.apply_updated(&record);
+                    true
+                }
+                D5DeviceData::Detail(None) => {
+                    let message = RedactedText::from_trusted_safe("设备不存在或已删除");
+                    self.d5_devices.apply_error(message.as_str());
+                    self.record_d5_error("设备详情", message.as_str());
+                    true
+                }
+                D5DeviceData::Command(outcome) => {
+                    let text = match &outcome {
+                        D5DeviceCommandOutcome::Renamed(record) => {
+                            self.d5_devices.apply_updated(record);
+                            format!("device renamed/notes saved: {}", record.device_id)
+                        }
+                        D5DeviceCommandOutcome::Revoked(record) => {
+                            self.d5_devices.apply_updated(record);
+                            format!("device revoked: {}", record.device_id)
+                        }
+                        D5DeviceCommandOutcome::Deleted { device_id, deleted } => {
+                            if *deleted {
+                                self.d5_devices.apply_deleted(device_id);
+                            }
+                            format!("device deleted={deleted}: {device_id}")
+                        }
+                    };
+                    self.last_event = RedactedText::new(text);
+                    true
+                }
+            },
+            D5BridgeEvent::DeviceError { message } => {
+                self.d5_devices.apply_error(message.as_str());
+                self.last_error = Some(message.clone());
+                self.last_event = message.clone();
+                self.add_toast(ToastKind::Error, format!("设备操作失败：{message}"));
+                self.diagnostics
+                    .push(DiagLevel::Error, format!("device error: {message}"));
+                true
+            }
+            D5BridgeEvent::GatewayStatus(event) => match event {
+                D5GatewayStatusEvent::Status(status) => {
+                    self.d5_gateway.apply_status(&status, ui_now_ms());
+                    self.last_event = RedactedText::from_trusted_safe("gateway status updated");
+                    true
+                }
+                D5GatewayStatusEvent::Error { message } => {
+                    self.d5_gateway.apply_error(message.as_str());
+                    self.last_error = Some(message.clone());
+                    self.last_event = message.clone();
+                    self.add_toast(ToastKind::Error, format!("Gateway 状态失败：{message}"));
+                    self.diagnostics
+                        .push(DiagLevel::Error, format!("gateway status error: {message}"));
+                    true
+                }
+            },
+            D5BridgeEvent::GatewayControl(response) => {
+                let response = *response;
+                if let Some(outcome) = &response.outcome {
+                    self.d5_gateway.apply_control_outcome(outcome);
+                    self.last_event = RedactedText::from_trusted_safe(format!(
+                        "gateway control completed: {}",
+                        response.request.action.as_str()
+                    ));
+                    self.add_toast(
+                        ToastKind::Success,
+                        "Gateway 控制命令已完成，正在刷新真实状态",
+                    );
+                }
+                if let Some(error) = &response.error {
+                    self.d5_gateway.apply_error(error.as_str());
+                    self.last_error = Some(error.clone());
+                    self.last_event = error.clone();
+                    self.add_toast(ToastKind::Error, format!("Gateway 控制失败：{error}"));
+                    self.diagnostics
+                        .push(DiagLevel::Error, format!("gateway control error: {error}"));
+                }
+                let _ = self.request_d5_gateway_status();
+                true
+            }
+            D5BridgeEvent::Setup(data) => {
+                if let Some(data) = data {
+                    let data = *data;
+                    self.d5_setup.apply_setup(&data.setup);
+                    self.d5_setup.apply_ca_certificate(data.ca_certificate);
+                    self.d5_setup.apply_peers(&data.peers);
+                    self.last_event = RedactedText::from_trusted_safe(format!(
+                        "setup/CA/peers loaded ({} peers)",
+                        data.peers.len()
+                    ));
+                }
+                true
+            }
+            D5BridgeEvent::SetupError { message } => {
+                self.d5_setup.apply_error(message.as_str());
+                self.last_error = Some(message.clone());
+                self.last_event = message.clone();
+                self.add_toast(ToastKind::Error, format!("Setup 加载失败：{message}"));
+                self.diagnostics
+                    .push(DiagLevel::Error, format!("setup error: {message}"));
+                true
+            }
+            D5BridgeEvent::PeerAdmin(event) => match event {
+                D5PeerAdminEvent::Peers(peers) => {
+                    self.d5_setup.apply_peers(&peers);
+                    self.last_event =
+                        RedactedText::from_trusted_safe(format!("peers loaded: {}", peers.len()));
+                    true
+                }
+                D5PeerAdminEvent::Peer(peer) => {
+                    self.last_event = RedactedText::new(format!("peer updated: {}", peer.id));
+                    let _ = self.request_d5_setup();
+                    true
+                }
+                D5PeerAdminEvent::ServerRotation(rotation) => {
+                    self.last_event = RedactedText::from_trusted_safe(format!(
+                        "server key rotated: generation {}",
+                        rotation.server_key_generation
+                    ));
+                    let _ = self.request_d5_setup();
+                    true
+                }
+                D5PeerAdminEvent::EndpointHints(hints) => {
+                    self.last_event =
+                        RedactedText::from_trusted_safe(format!("endpoint hints: {}", hints.len()));
+                    true
+                }
+                D5PeerAdminEvent::DeliveryReady { peer } => {
+                    self.last_event =
+                        RedactedText::new(format!("one-time peer delivery ready: {}", peer.id));
+                    let _ = self.request_d5_setup();
+                    true
+                }
+                D5PeerAdminEvent::Error { message } => {
+                    self.d5_setup.apply_error(message.as_str());
+                    self.last_error = Some(message.clone());
+                    self.last_event = message.clone();
+                    self.add_toast(
+                        ToastKind::Error,
+                        format!("WireGuard peer 操作失败：{message}"),
+                    );
+                    self.diagnostics
+                        .push(DiagLevel::Error, format!("peer admin error: {message}"));
+                    true
+                }
+            },
+        }
+    }
+
+    pub fn apply_bridge_events(&mut self, max: usize) -> bool {
+        let events = match &self.bridge {
+            Some(bridge) => bridge.poll_events(max),
+            None => return false,
+        };
         let mut changed = false;
         for event in events {
             changed |= self.apply_bridge_event(event);
         }
+        changed |= self.pull_d5_peer_delivery();
         let dropped_total = self.stats.snapshot(0).dropped_full;
         if self.traffic.note_dropped_full(dropped_total) {
             self.last_event = RedactedText::from_trusted_safe(
@@ -1143,6 +1805,7 @@ impl AppState {
                 match state {
                     ConnectionState::Disconnected => {
                         self.traffic.clear_sensitive();
+                        self.clear_d5_sensitive();
                         if let Some(reason) = reason {
                             self.last_error = Some(reason.clone());
                         }
@@ -1170,10 +1833,12 @@ impl AppState {
                                 let _ = self
                                     .submit_traffic_query(TrafficQueryKind::ManualRefresh, None);
                             }
+                            self.load_d5_for_route(self.route);
                         }
                     }
                     ConnectionState::Closing | ConnectionState::Closed => {
                         self.traffic.clear_sensitive();
+                        self.clear_d5_sensitive();
                     }
                     ConnectionState::Connecting => {}
                 }
@@ -1294,11 +1959,13 @@ impl AppState {
                 }
                 changed
             }
+            BridgeEvent::D5(event) => self.apply_d5_event(*event),
         }
     }
 
     pub fn shutdown_bridge(&mut self) -> Option<BridgeShutdownReport> {
         self.traffic.clear_sensitive();
+        self.clear_d5_sensitive();
         let mut bridge = self.bridge.take()?;
         let report = bridge.shutdown();
         self.lifecycle.bridge_joined = report.joined;
@@ -1431,6 +2098,31 @@ impl AppState {
         let doc = self.status_document(rune_rev);
         let _ = write_status_file(path, &doc);
     }
+}
+
+fn empty_setup_info() -> proxybot_core::SetupInfo {
+    proxybot_core::SetupInfo {
+        platform: std::env::consts::OS.into(),
+        data_dir: String::new(),
+        passthrough_path: String::new(),
+        gateway_supported: cfg!(target_os = "macos"),
+        lan_ip: "127.0.0.1".into(),
+        quic_policy: "allow".into(),
+        proxy_port: 0,
+        transparent_port: 0,
+        web_port: 0,
+        ca_port: 0,
+        ca_url: String::new(),
+        ca_page_url: String::new(),
+        gateway_active: false,
+    }
+}
+
+fn ui_now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
+        .unwrap_or(0)
 }
 
 #[derive(Debug, Clone)]
