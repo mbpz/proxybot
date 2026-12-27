@@ -20,7 +20,7 @@ ProxyBot 是不上架 Apple App Store 的开源社区版；macOS 社区产物均
 [`minimal-v2.2.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.2.0)，
 包含 Rust WireGuard Gateway RC opt-in。**ProxyBot Desktop 0.0.1 Preview 2** 已作为
 未签名 prerelease 发布到
-[`desktop-v0.0.1-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.3)。
+[`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4)。
 两者均为不上架 App Store 的开源社区构建，不声称 Apple Developer ID 签名、公证或
 Gatekeeper 通过；历史 2.1.1 早于 Gateway 且保持不变。
 
@@ -71,7 +71,7 @@ ZIP 和 `.sha256`，校验后解压，并运行 `proxybot.exe start`。完整 Po
 命令见 [Windows 安装说明](minimal/README.md#windows-x64)。
 
 **Desktop Preview（macOS arm64）** — 未签名的
-[`desktop-v0.0.1-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.3)
+[`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4)
 社区 Preview 已作为 GitHub prerelease 发布。它不是 Developer ID 签名或公证产物；
 校验、安装与当前平台限制见
 [Desktop 发布说明](docs/desktop-release-notes.md) 和
@@ -227,7 +227,7 @@ Roadmap 用于说明已交付范围和后续可能推进的工作，不构成带
 | --- | --- | --- |
 | Core CLI 与 Web UI | 已具备 Rust MITM 代理、实时 UI、SQLite 历史、WebSocket/TLS 诊断、规则以及 HAR/cURL 导出。`minimal-v2.2.0` 已作为未签名社区版发布。 | 维护与发布反馈修复；没有计划中的不兼容协议变更。 |
 | Gateway（macOS Beta） | Rust 原生 WireGuard Release Candidate 为 opt-in；SingBox Beta 兼容保持默认和显式回退。两者共用全主机后端 lease；2.2.0 包含 `gateway doctor` 及迁移/回滚指引。 | Gateway GA 或默认切换仅是未来候选：仍需物理 iPhone/Android/桌面 WireGuard 证据、长稳/安全结果和特权环境验证。不承诺 GA 日期。 |
-| 原生桌面（Rune） | macOS arm64 未签名社区 [`desktop-v0.0.1-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.3) 已发布并带有效的 ad-hoc bundle 签名：共享 engine 上的 Traffic、Devices、Gateway 和 Setup，已有本机 arm64 Preview 启动/安装证据。Windows x64 仅完成编译验证。 | 根据用户反馈硬化 Preview；Windows 运行时/打包，以及物理 OS 输入与无障碍验证留待后续。 |
+| 原生桌面（Rune） | macOS arm64 未签名社区 [`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4) 已发布，带 ad-hoc 完整性签名、内置 Gateway CLI sidecar 和应用内使用指南：共享 engine 上的 Traffic、Devices、Gateway 和 Setup。Windows x64 仅完成编译验证。 | 根据用户反馈硬化 Preview；Windows 运行时/打包，以及物理 OS 输入与无障碍验证留待后续。 |
 | 共享引擎与本地服务 | Lite 与 Desktop 共享 `proxybot-core`/`proxybot-engine`；每个 profile 由操作系统锁保证单 engine 写者。Preview 使用进程内嵌 engine。 | 探索带认证的本地 engine 服务，让 Lite 与 Desktop 同时附着。该能力属于后续 v0.2 候选，尚未排期。 |
 | 抓包扩展能力 | 当前支持抓包、规则、直通、导出和诊断工具。 | 规则动作、rewrite、mock、replay 和 addon hooks 仍是 Gateway 之后的 backlog 候选。 |
 

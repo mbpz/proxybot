@@ -157,9 +157,10 @@ validation is claimed or performed.
   claimed usable without them.
 - No physical device, phone WireGuard interop, Windows Preview artifact,
   Windows runtime, clean external Mac or release publication.
-- The published `desktop-v0.0.1-preview.3` predates MIN-53 and still has no
-  bundled sidecar/old error. A new Preview build/tag/Release is a separate
-  owner action; this work creates none.
+- `desktop-v0.0.1-preview.4` is the published combined release containing
+  MIN-53 and MIN-54. Historical `preview.3` predates the fix and still has no
+  bundled sidecar. The agent task itself created no tag/Release; the supervisor
+  built and published `preview.4` after review.
 - No `rune-a11y` license-clearance change; the D6-L community policy remains
   notice-preserved (UNKNOWN retained), and no legal advice is claimed.
 
