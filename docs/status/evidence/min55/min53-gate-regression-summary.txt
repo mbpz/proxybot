@@ -1,0 +1,19 @@
+MIN-53 real arm64 packaged App Gateway sidecar evidence
+base commit: 02871b61ee87c913bd83b25edbbe8c5b4d83970a
+tag string (not created/published): desktop-v0.0.1-preview.4
+archive: proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz
+archive sha256: 47c9e1cbc26486ef0de3e665bbbcf4b10cb21d24db27668582eb463fabff2c3d
+archive bytes: 29171360
+sidecar manifest kind: bundled-lite-cli-sidecar
+sidecar manifest sha256: de7cee0714c50ca2ac9b1db798d02d6082c3e7ac6a117b658a3c6fa25ab9c1fe
+sidecar manifest bytes: 10126784
+sidecar tar mode: 0o755
+packager verify: PASS; community policy verify-artifact: PASS; no fake ad-hoc mode
+codesign --verify --deep --strict: PASS rc=0
+codesign tampered sidecar reject: rc=1
+App launch env: PROXYBOT_GATEWAY_HOST_PROGRAM ABSENT (no host env); LaunchServices used
+WireGuard Start: 最近控制结果（仅记录 typed outcome，状态仍需真实查询）：started: instance=wg-1798384666449-84745 launchd=false (daemon via bundled App sidecar; error absent)
+WireGuard Stop: 最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=false stale_recovery=false; daemon pid alive=False; UDP bindable=True
+SingBox start (non-root, no external sing-box): Gateway 控制失败：storage_error: SingBox root + sing-box: set PROXYBOT_SINGBOX_PROGRAM; sudo run bundled CLI gateway start.
+WireGuard no-peer real error: Gateway 控制失败：storage_error: WireGuard peer state not initialized; add a peer in Setup (or run bundled CLI gateway peer add).
+root=False; external sing-box=False; no root/device claim

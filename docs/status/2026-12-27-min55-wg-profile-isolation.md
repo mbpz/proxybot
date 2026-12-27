@@ -5,9 +5,11 @@
 - **Branch / worktree:** `dsh/min55-wg-profile` at
   `.agents/worktrees/dsh-min55-wg-profile`.
 - **Base:** clean `main@aa06882ae030a4e8996b655e4acf01bb87cb9846`.
-- **Status:** **MIN-58 production fix complete; MIN-59 verification pending in
-  this report.** No direct main/push/Linear/tag/Release change; worktree is
-  committed clean and handed to the supervisor for review/merge.
+- **Status:** **MIN-58 production fix committed at
+  `02871b61ee87c913bd83b25edbbe8c5b4d83970a`; MIN-59 independent verification
+  complete in the follow-up commit.** No direct main/push/Linear/tag/Release
+  change; worktree is committed clean and handed to the supervisor for
+  review/merge. The final MIN-59 commit SHA is reported in the handoff.
 - **Ownership:** `desktop/src/engine_backend.rs`,
   `crates/proxybot-engine/src/gateway/wireguard_daemon.rs`, targeted Rust tests
   and this MIN-55 report (plus MIN-59 evidence when added). No cmux LAN/guide
@@ -100,7 +102,8 @@ Raw verification on the final working tree:
 
 - `cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-engine`:
   lib unit tests **186 total: 180 passed, 0 failed, 6 ignored**; integration
-  targets all passed (7, 5, 1, 3, 7, 8, 2 plus contract targets). Targeted
+  and contract targets all passed, 0 failed (including one existing ignored
+  test). Targeted
   `gateway::wireguard_daemon::tests` **11 passed, 0 failed**.
 - `cargo test --locked --manifest-path desktop/Cargo.toml`: **50 bin tests +
   4 d5_model_harness tests passed, 0 failed**.
@@ -113,23 +116,95 @@ Raw verification on the final working tree:
 - `cargo check --locked --target aarch64-apple-darwin --manifest-path
   minimal/Cargo.toml`: PASS.
 
-Raw logs are retained in the MIN-59 evidence directory once the independent
-verification pass is recorded below.
+Raw logs are retained in `docs/status/evidence/min55/` (`min58-engine-tests.txt`,
+`min58-desktop-tests.txt`, clippy/fmt/minimal logs and release build log).
 
 ## 4. MIN-59 independent verification
 
-**PENDING** in this MIN-58 commit. Required next pass (timebox ≤45 minutes):
-real packaged arm64 App using only `PB2_DATA_DIR=A`, A/B/default isolation,
-actual UI `running`→`stopped`, state/handoff/UDP/process cleanup, cross-profile
-mis-stop negative and default regression or explicit UNKNOWN; preserve MIN-53
-gate assertions and sanitize evidence.
+**PASS** with the real arm64 packaged App on the MIN-58 code
+(`02871b61ee87c913bd83b25edbbe8c5b4d83970a`), using the current
+`desktop/scripts/min55-wg-profile-gate.py` and the real
+inventory/packager/verify/community policy with **no fake ad-hoc mode**.
+Directed verification completed inside the 45-minute timebox.
+
+- **Real package:** evidence-only tag string `desktop-v0.0.1-preview.5` (no tag
+  or Release created); archive `proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz`,
+  29,171,361 bytes, SHA-256
+  `a8f784ed09be5aa59b31368ff20eda1651643ba29fed4e27d98c507cd7e5ab42`;
+  bundled sidecar SHA-256
+  `de7cee0714c50ca2ac9b1db798d02d6082c3e7ac6a117b658a3c6fa25ab9c1fe`.
+  Packager verify, community policy and `codesign --verify --deep --strict`
+  PASS; production signing remains ad-hoc/unsigned/not notarized.
+- **A only `PB2_DATA_DIR=A` (`PROXYBOT_DATA_DIR` absent):** real
+  LaunchServices/Rune clicks return `started: instance=wg-… launchd=false`;
+  UI tree converges to `WireGuard (Release Candidate, opt-in) · health=running ·
+  source=wireguard_daemon · endpoint=UDP 0.0.0.0:51820 · block_quic=false`,
+  with `peer MIN-55 A Peer` and timeline `Instance wg-… started`. The daemon
+  state pid/instance/listen endpoint/peer count match the real process and
+  UDP 51820 listener; `ps` shows the bundled App sidecar command with A's
+  `--state <profile-A>/wireguard/peers.json`. A's `wireguard-daemon/state.json`,
+  `daemon.log` and `gateway-handoff.json` exist with private 0700/0600 modes;
+  default profile and B WireGuard metadata have no new state/handoff/key.
+- **B while A is running:** a real B App (only `PB2_DATA_DIR=B`, with B's own
+  peer) reports its own `health=stopped · source=none` and no peer rows. B Stop
+  returns `stopped: already_stopped=true stale_recovery=false`, leaves A's pid,
+  UDP listener, state and handoff intact. B Start returns the real host-wide
+  lease conflict (no fabricated outcome, no second daemon, A/B state unchanged
+  apart from no B state/handoff). This is the intended single-active-transport
+  behavior, not a mis-stop.
+- **A stop/cleanup:** `stopped: already_stopped=false stale_recovery=false`;
+  daemon pid exits, A `wireguard-daemon/state.json` and
+  `gateway-handoff.json` are removed, UDP 51820 is bindable again, profile lock
+  and loopback ports are released after App exit; a fresh A App shows
+  `health=stopped · source=none`; a repeated Stop returns
+  `already_stopped=true` and leaves no state/handoff.
+- **Dual env priority:** App launched with `PB2_DATA_DIR=A` and
+  `PROXYBOT_DATA_DIR=B` resolves A, writes daemon state/handoff/peer state only
+  in A, and the real daemon command uses A's peer state; B has no
+  `wireguard-daemon`/handoff state. Stop with the same dual env cleans A and
+  leaves B metadata unchanged.
+- **Default profile:** metadata-only snapshot (names/size/mtime/mode of
+  WireGuard state/handoff/peers paths, never file contents) is identical before
+  and after the matrix. Real default-profile start/stop was deliberately **not**
+  executed (no fake HOME, no user default-profile modification) and is recorded
+  as **UNKNOWN**; legacy default APIs are unchanged and unit-tested.
+- **MIN-53 regression:** existing
+  `desktop/scripts/min53-gateway-sidecar-gate.py` on the same MIN-58 release
+  binaries PASS (`MIN53_GATEWAY_SIDECAR_GATE: PASS`), preserving its
+  sidecar/no-env/WireGuard/SingBox assertions.
+
+Evidence: `docs/status/evidence/min55/` contains the
+`real-package-evidence.json`, `summary.txt`, nine LaunchServices scenario
+directories (Rune scripts, screenshots, sanitized trees/status, gateway
+elements and launch-services records), MIN-58 raw test/clippy/fmt/minimal/build
+logs, MIN-59 gate run and MIN-53 regression logs plus `MANIFEST.sha256`.
+Temporary profiles (including WireGuard private state/handoff keys) were never
+copied into evidence and were removed; no MIN-59 daemon/app remains. The
+separate pre-existing `/Applications/ProxyBot.app` process was not touched.
+
+**Known observation (not fixed in MIN-59):** the B lease-conflict error toast
+at 920x720 overflows horizontally (`treeWarnings` records 505/552pt), while
+the full typed conflict is present in `launch-status.json`/`launch-tree.json`.
+This does not affect the profile isolation or no-mis-stop result; a UI wording/
+wrap change would belong to a separate bounded UI task.
+
+**Disk/ENOSPC note:** an earlier interrupted attempt to print the large UI
+source diff hit ENOSPC while writing tool output. The cause was the 7.1G
+debug/build cache under our `/private/tmp/min53-target` (disk reached 100%);
+the debug cache was removed, the release binaries were retained, and the
+proof above ran with bounded logs on the recovered 12–15GiB free space. No code
+or test failure caused the interruption.
 
 ## 5. Non-claims / remaining coverage
 
-- No real default-profile destructive test was performed by MIN-58; default
-  regression is a MIN-59 verification item (or must be marked UNKNOWN if it
-  cannot be safely isolated).
+- Real default-profile start/stop remains **UNKNOWN** (not executed to avoid
+  touching the user's real default profile; metadata snapshot unchanged, no
+  fake HOME used). Legacy default CLI/API behavior is unchanged and
+  unit-tested.
+- B lease-conflict toast horizontal overflow is recorded as a UX observation;
+  no MIN-59 production/UI code change was made for it.
 - No root/TUN/pf, SingBox end-to-end, physical device, Developer ID signing,
   notarization, Gatekeeper, stable/GA or release claim is made.
 - No main/push/Linear/tag/Release change; no existing tag moved; no package or
-  workflow change in MIN-58.
+  workflow change in MIN-58/MIN-59 (MIN-59 adds only the verification script,
+  evidence and this report update).

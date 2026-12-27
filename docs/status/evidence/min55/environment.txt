@@ -1,0 +1,16 @@
+date: 2026-12-27T23:19:00+08:00
+branch: dsh/min55-wg-profile
+worktree: <repo>/.agents/worktrees/dsh-min55-wg-profile
+base_commit: aa06882ae030a4e8996b655e4acf01bb87cb9846
+tested_code_commit (MIN-58): 02871b61ee87c913bd83b25edbbe8c5b4d83970a
+main_at_capture: aa06882ae030a4e8996b655e4acf01bb87cb9846
+host_arch: arm64
+os: Darwin 27.3.0
+rustc: 1.100.1 (20ddd017c 2026-11-25)
+cargo: 1.100.1 (3acc79c0c 2026-11-05)
+effective_uid: 501 (non-root)
+external_singbox_installed: false
+tag_string_evidence_only: desktop-v0.0.1-preview.5 (not created/published)
+default_profile_snapshot: metadata only; no default-profile file contents read; real default start/stop not executed = UNKNOWN
+note: MIN-58 commit exists; MIN-59 adds verification script/evidence/report only; no main/push/Linear/tag/Release change
+note: temporary build target <tmp-release-target> used with bounded logs; own 7.1G debug cache removed after earlier ENOSPC, release retained

@@ -1,0 +1,24 @@
+[
+  {
+    "t": 0.8,
+    "type": "tap",
+    "key": "nav-gateway"
+  },
+  {
+    "t": 1.2,
+    "type": "tap",
+    "key": "d5-gateway-start-wireguard"
+  },
+  {
+    "t": 1.4,
+    "type": "tap",
+    "key": "confirm-confirm"
+  },
+  {
+    "t": 1.6,
+    "type": "mark",
+    "name": "toast-1",
+    "key": "toast-1",
+    "wait_s": 30
+  }
+]

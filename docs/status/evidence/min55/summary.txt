@@ -1,0 +1,15 @@
+MIN-55 / MIN-59 WireGuard profile isolation real arm64 packaged App evidence
+base commit: aa06882ae030a4e8996b655e4acf01bb87cb9846
+tested code commit: 02871b61ee87c913bd83b25edbbe8c5b4d83970a
+tag string (NOT created/published): desktop-v0.0.1-preview.5
+archive: proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz
+archive sha256: a8f784ed09be5aa59b31368ff20eda1651643ba29fed4e27d98c507cd7e5ab42
+archive bytes: 29171361
+sidecar sha256: de7cee0714c50ca2ac9b1db798d02d6082c3e7ac6a117b658a3c6fa25ab9c1fe
+packager verify/community policy PASS; no fake ad-hoc mode; codesign deep verify PASS
+A only PB2_DATA_DIR: UI health=running, source=wireguard_daemon, peer row present; daemon state/handoff/log in A only; default and B metadata unchanged
+B while A running: B query stopped/source none, B stop already_stopped=true and A alive/UDP/state/handoff untouched, B start real lease conflict and no second daemon
+A stop: already_stopped=false; daemon/state/handoff removed; UDP bindable; UI stopped; second stop already_stopped=true
+dual env PB2_DATA_DIR=A + PROXYBOT_DATA_DIR=B: daemon state/handoff/peer state in A, not B; stop cleans A and B metadata unchanged
+default profile snapshot (metadata only) unchanged before/after; real default-profile start/stop = UNKNOWN (not executed)
+no root/external sing-box/physical/signing/release claim; no main/push/Linear/tag/Release change

@@ -1,0 +1,1244 @@
+{
+  "artifact": {
+    "archiveBytes": 29171361,
+    "archiveName": "proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz",
+    "archiveSha256": "a8f784ed09be5aa59b31368ff20eda1651643ba29fed4e27d98c507cd7e5ab42",
+    "bundleGatewayHostProgram": {
+      "bytes": 10126784,
+      "executable": true,
+      "kind": "bundled-lite-cli-sidecar",
+      "path": "ProxyBot.app/Contents/Resources/bin/proxybot",
+      "sha256": "de7cee0714c50ca2ac9b1db798d02d6082c3e7ac6a117b658a3c6fa25ab9c1fe"
+    },
+    "manifestFileCount": 437
+  },
+  "baseCommit": "aa06882ae030a4e8996b655e4acf01bb87cb9846",
+  "binaries": {
+    "desktop": {
+      "bytes": 58490192,
+      "cputype": "0x100000c",
+      "filetype": 2,
+      "magic": "0xfeedfacf",
+      "sha256": "0cefd8b59a19a6ac0660034da1107187eb8273c283be098d6d766ae3eafd836f"
+    },
+    "packagedSidecar": {
+      "bytes": 10126784,
+      "cputype": "0x100000c",
+      "filetype": 2,
+      "magic": "0xfeedfacf",
+      "sha256": "de7cee0714c50ca2ac9b1db798d02d6082c3e7ac6a117b658a3c6fa25ab9c1fe"
+    },
+    "packagedSidecarTarMode": "0o755",
+    "sidecarSource": {
+      "bytes": 10126784,
+      "cputype": "0x100000c",
+      "filetype": 2,
+      "magic": "0xfeedfacf",
+      "sha256": "de7cee0714c50ca2ac9b1db798d02d6082c3e7ac6a117b658a3c6fa25ab9c1fe"
+    }
+  },
+  "environment": {
+    "defaultProfile": "<home>/Library/Application Support/ProxyBot",
+    "defaultProfileContentsRead": false,
+    "defaultProfileSnapshotMethod": "metadata only: names/size/mtime/mode of WireGuard state/handoff/peers paths",
+    "defaultProfileStartStop": "UNKNOWN (deliberately not executed against the real default profile; no fake HOME used)",
+    "defaultProfileUnchanged": true,
+    "effectiveUid": 501,
+    "externalSingboxInstalled": false,
+    "hostArch": "arm64",
+    "os": "Darwin 27.3.0",
+    "root": false,
+    "temporaryProfiles": true
+  },
+  "packaging": {
+    "communityPolicyVerify": "PASS",
+    "fakeAdhocMode": false,
+    "inventoryCommunityPolicy": "PASS",
+    "packagerVerify": "PASS"
+  },
+  "scenarios": {
+    "aObserveStopped": {
+      "appEnv": {
+        "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+        "PB2_DATA_DIR": "<profile>",
+        "PROXYBOT_DATA_DIR": "ABSENT",
+        "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+        "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+      },
+      "daemonPidAlive": false,
+      "error": "",
+      "gatewayElements": [
+        {
+          "key": "d5-gateway-summary",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+          "role": "text",
+          "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false"
+        },
+        {
+          "key": "d5-gateway-counters",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+          "role": "text",
+          "text": "counters: unavailable (no traffic view; unknown, not zero)"
+        },
+        {
+          "key": "d5-gateway-recovery",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+          "role": "text",
+          "text": "recovery: status= errors=0 timeline_events=0"
+        },
+        {
+          "key": "d5-gateway-controls",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+          "role": "group",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-start-wireguard",
+          "label": "启动 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-stop-wireguard",
+          "label": "停止 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+          "role": "button",
+          "text": null
+        }
+      ],
+      "gatewayPeers": [],
+      "gatewaySummary": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+      "gatewayTimeline": [],
+      "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+      "openReturnCode": 0,
+      "outcome": "",
+      "passed": true,
+      "ports": {
+        "proxy": 51321,
+        "proxyBindableAfterExit": true,
+        "transparent": 51322,
+        "transparentBindableAfterExit": true
+      },
+      "profileFileNames": [
+        "ca.key",
+        "ca.pem",
+        "history.sqlite",
+        "profile.lock",
+        "rules/passthrough.txt",
+        "rules/rules.yaml",
+        "wireguard-daemon/daemon.log",
+        "wireguard/peers.json"
+      ],
+      "profileLockReleased": true,
+      "profileTemp": true,
+      "statePresent": false,
+      "status": {
+        "backend": "proxybot-engine",
+        "backend_error_kind": null,
+        "bridge_closed": true,
+        "bridge_joined": true,
+        "first_poll_ms": 24,
+        "phase": "stopped",
+        "quit_cleanup_count": 1,
+        "route": "gateway",
+        "setup_ms": 13,
+        "tasks_started": 1,
+        "tasks_stopped": true,
+        "window_height": 720,
+        "window_width": 920
+      },
+      "treeWarnings": []
+    },
+    "aStartRunning": {
+      "appEnv": {
+        "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+        "PB2_DATA_DIR": "<profile>",
+        "PROXYBOT_DATA_DIR": "ABSENT",
+        "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+        "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+      },
+      "daemon": {
+        "health": "running",
+        "instanceId": "wg-1798384681234-85545",
+        "lastError": null,
+        "listenAddr": "0.0.0.0:51820",
+        "peers": 1,
+        "pid": 85545,
+        "pidAlive": true,
+        "statePresent": true,
+        "transport": "wireguard"
+      },
+      "daemonCommand": "<bundled-sidecar> gateway wireguard-daemon --state <profile-a>/wireguard/peers.json --handoff 127.0.0.1:8089 --dns-upstream 1.1.1.1:53 --bind 0.0.0.0",
+      "daemonEndpointVisibleInUi": true,
+      "daemonInstanceVisibleInUi": true,
+      "daemonUdpOwned": true,
+      "defaultProfileUnchangedAfterAStart": true,
+      "error": "",
+      "gatewayElements": [
+        {
+          "key": "d5-gateway-summary",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+          "role": "text",
+          "text": "WireGuard (Release Candidate, opt-in) · health=running · source=wireguard_daemon · endpoint=UDP 0.0.0.0:51820 · block_quic=false"
+        },
+        {
+          "key": "d5-gateway-counters",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+          "role": "text",
+          "text": "counters: status=live age_ms=29 http=0 https=0 dns_queries=0 dns_failures=0 udp_blocked=0 quic_blocked=0 quic_direct=0 ipv6_dropped=0 rejected=0"
+        },
+        {
+          "key": "d5-gateway-recovery",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+          "role": "text",
+          "text": "recovery: status=not_needed errors=0 timeline_events=3"
+        },
+        {
+          "key": "d5-gateway-timeline-0",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-timeline-0",
+          "role": "text",
+          "text": "timeline 1798384681239 · state_updated · Gateway state updated"
+        },
+        {
+          "key": "d5-gateway-timeline-1",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-timeline-1",
+          "role": "text",
+          "text": "timeline 1798384681235 · counters_updated · Traffic counters updated (live)"
+        },
+        {
+          "key": "d5-gateway-timeline-2",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-timeline-2",
+          "role": "text",
+          "text": "timeline 1798384681234 · instance_started · Instance wg-1798384681234-85545 started"
+        },
+        {
+          "key": "d5-gateway-peer-0",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-peer-0",
+          "role": "text",
+          "text": "peer MIN-55 A Peer · identity=confirmed · online=false · handshake_at_ms=never · rx=0 · tx=0 · error=none"
+        },
+        {
+          "key": "d5-gateway-controls",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+          "role": "group",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-start-wireguard",
+          "label": "启动 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-stop-wireguard",
+          "label": "停止 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-last-outcome",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-last-outcome",
+          "role": "text",
+          "text": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：started: instance=wg-1798384681234-85545 launchd=false"
+        }
+      ],
+      "gatewayPeers": [
+        "peer MIN-55 A Peer · identity=confirmed · online=false · handshake_at_ms=never · rx=0 · tx=0 · error=none"
+      ],
+      "gatewaySummary": "WireGuard (Release Candidate, opt-in) · health=running · source=wireguard_daemon · endpoint=UDP 0.0.0.0:51820 · block_quic=false",
+      "gatewayTimeline": [
+        "timeline 1798384681239 · state_updated · Gateway state updated",
+        "timeline 1798384681235 · counters_updated · Traffic counters updated (live)",
+        "timeline 1798384681234 · instance_started · Instance wg-1798384681234-85545 started"
+      ],
+      "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+      "openReturnCode": 0,
+      "outcome": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：started: instance=wg-1798384681234-85545 launchd=false",
+      "passed": true,
+      "ports": {
+        "proxy": 51321,
+        "proxyBindableAfterExit": true,
+        "transparent": 51322,
+        "transparentBindableAfterExit": true
+      },
+      "profileAMetaAfterStart": {
+        "gateway-handoff.json": {
+          "exists": true,
+          "mode": "0o600",
+          "mtime_ns": 1798384681226172129,
+          "size": 251,
+          "type": "file"
+        },
+        "wireguard-daemon": {
+          "entries": [
+            {
+              "mode": "0o600",
+              "mtime_ns": 1798384681201949025,
+              "name": "daemon.log",
+              "size": 0,
+              "type": "file"
+            },
+            {
+              "mode": "0o600",
+              "mtime_ns": 1798384681240154874,
+              "name": "state.json",
+              "size": 2477,
+              "type": "file"
+            }
+          ],
+          "exists": true,
+          "mode": "0o700",
+          "type": "dir"
+        },
+        "wireguard-daemon/daemon.log": {
+          "exists": true,
+          "mode": "0o600",
+          "mtime_ns": 1798384681201949025,
+          "size": 0,
+          "type": "file"
+        },
+        "wireguard-daemon/state.json": {
+          "exists": true,
+          "mode": "0o600",
+          "mtime_ns": 1798384681240154874,
+          "size": 2477,
+          "type": "file"
+        },
+        "wireguard/peers.json": {
+          "exists": true,
+          "mode": "0o600",
+          "mtime_ns": 1798384680994664823,
+          "size": 860,
+          "type": "file"
+        }
+      },
+      "profileBMetaAfterAStart": {
+        "gateway-handoff.json": {
+          "exists": false
+        },
+        "wireguard-daemon": {
+          "exists": false
+        }
+      },
+      "profileFileNames": [
+        "ca.key",
+        "ca.pem",
+        "gateway-handoff.json",
+        "history.sqlite",
+        "profile.lock",
+        "rules/passthrough.txt",
+        "rules/rules.yaml",
+        "wireguard-daemon/daemon.log",
+        "wireguard-daemon/state.json",
+        "wireguard/peers.json"
+      ],
+      "profileLockReleased": true,
+      "profileTemp": true,
+      "status": {
+        "backend": "proxybot-engine",
+        "backend_error_kind": null,
+        "bridge_closed": true,
+        "bridge_joined": true,
+        "first_poll_ms": 28,
+        "phase": "stopped",
+        "quit_cleanup_count": 1,
+        "route": "gateway",
+        "setup_ms": 12,
+        "tasks_started": 1,
+        "tasks_stopped": true,
+        "window_height": 720,
+        "window_width": 920
+      },
+      "treeWarnings": []
+    },
+    "aStop": {
+      "appEnv": {
+        "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+        "PB2_DATA_DIR": "<profile>",
+        "PROXYBOT_DATA_DIR": "ABSENT",
+        "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+        "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+      },
+      "daemonLogMetadataAfterStop": {
+        "exists": true,
+        "mode": "0o600",
+        "mtime_ns": 1798384681201949025,
+        "size": 0,
+        "type": "file"
+      },
+      "daemonPidAliveAfterStop": false,
+      "daemonStatePresentAfterStop": false,
+      "error": "",
+      "gatewayElements": [
+        {
+          "key": "d5-gateway-summary",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+          "role": "text",
+          "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false"
+        },
+        {
+          "key": "d5-gateway-counters",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+          "role": "text",
+          "text": "counters: unavailable (no traffic view; unknown, not zero)"
+        },
+        {
+          "key": "d5-gateway-recovery",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+          "role": "text",
+          "text": "recovery: status= errors=0 timeline_events=0"
+        },
+        {
+          "key": "d5-gateway-controls",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+          "role": "group",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-start-wireguard",
+          "label": "启动 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-stop-wireguard",
+          "label": "停止 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-last-outcome",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-last-outcome",
+          "role": "text",
+          "text": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=false stale_recovery=false"
+        }
+      ],
+      "gatewayPeers": [],
+      "gatewaySummary": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+      "gatewayTimeline": [],
+      "handoffKeyFileRemovedAfterStop": true,
+      "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+      "listenPort": 51820,
+      "listenPortBindableAfterStop": true,
+      "openReturnCode": 0,
+      "outcome": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=false stale_recovery=false",
+      "passed": true,
+      "ports": {
+        "proxy": 51321,
+        "proxyBindableAfterExit": true,
+        "transparent": 51322,
+        "transparentBindableAfterExit": true
+      },
+      "profileFileNames": [
+        "ca.key",
+        "ca.pem",
+        "history.sqlite",
+        "profile.lock",
+        "rules/passthrough.txt",
+        "rules/rules.yaml",
+        "wireguard-daemon/daemon.log",
+        "wireguard/peers.json"
+      ],
+      "profileLockReleased": true,
+      "profileTemp": true,
+      "status": {
+        "backend": "proxybot-engine",
+        "backend_error_kind": null,
+        "bridge_closed": true,
+        "bridge_joined": true,
+        "first_poll_ms": 23,
+        "phase": "stopped",
+        "quit_cleanup_count": 1,
+        "route": "gateway",
+        "setup_ms": 11,
+        "tasks_started": 1,
+        "tasks_stopped": true,
+        "window_height": 720,
+        "window_width": 920
+      },
+      "stoppedDaemonPid": 85545,
+      "treeWarnings": []
+    },
+    "aStopIdempotent": {
+      "appEnv": {
+        "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+        "PB2_DATA_DIR": "<profile>",
+        "PROXYBOT_DATA_DIR": "ABSENT",
+        "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+        "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+      },
+      "error": "",
+      "gatewayElements": [
+        {
+          "key": "d5-gateway-summary",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+          "role": "text",
+          "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false"
+        },
+        {
+          "key": "d5-gateway-counters",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+          "role": "text",
+          "text": "counters: unavailable (no traffic view; unknown, not zero)"
+        },
+        {
+          "key": "d5-gateway-recovery",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+          "role": "text",
+          "text": "recovery: status= errors=0 timeline_events=0"
+        },
+        {
+          "key": "d5-gateway-controls",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+          "role": "group",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-start-wireguard",
+          "label": "启动 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-stop-wireguard",
+          "label": "停止 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-last-outcome",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-last-outcome",
+          "role": "text",
+          "text": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=true stale_recovery=false"
+        }
+      ],
+      "gatewayPeers": [],
+      "gatewaySummary": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+      "gatewayTimeline": [],
+      "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+      "noStateOrHandoff": true,
+      "openReturnCode": 0,
+      "outcome": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=true stale_recovery=false",
+      "passed": true,
+      "ports": {
+        "proxy": 51321,
+        "proxyBindableAfterExit": true,
+        "transparent": 51322,
+        "transparentBindableAfterExit": true
+      },
+      "profileFileNames": [
+        "ca.key",
+        "ca.pem",
+        "history.sqlite",
+        "profile.lock",
+        "rules/passthrough.txt",
+        "rules/rules.yaml",
+        "wireguard-daemon/daemon.log",
+        "wireguard/peers.json"
+      ],
+      "profileLockReleased": true,
+      "profileTemp": true,
+      "status": {
+        "backend": "proxybot-engine",
+        "backend_error_kind": null,
+        "bridge_closed": true,
+        "bridge_joined": true,
+        "first_poll_ms": 23,
+        "phase": "stopped",
+        "quit_cleanup_count": 1,
+        "route": "gateway",
+        "setup_ms": 11,
+        "tasks_started": 1,
+        "tasks_stopped": true,
+        "window_height": 720,
+        "window_width": 920
+      },
+      "treeWarnings": []
+    },
+    "bObserveStoppedWhileARunning": {
+      "aDaemonPidAlive": true,
+      "aStatePresent": true,
+      "appEnv": {
+        "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+        "PB2_DATA_DIR": "<profile>",
+        "PROXYBOT_DATA_DIR": "ABSENT",
+        "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+        "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+      },
+      "bStateAbsent": true,
+      "error": "",
+      "gatewayElements": [
+        {
+          "key": "d5-gateway-summary",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+          "role": "text",
+          "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false"
+        },
+        {
+          "key": "d5-gateway-counters",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+          "role": "text",
+          "text": "counters: unavailable (no traffic view; unknown, not zero)"
+        },
+        {
+          "key": "d5-gateway-recovery",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+          "role": "text",
+          "text": "recovery: status= errors=0 timeline_events=0"
+        },
+        {
+          "key": "d5-gateway-controls",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+          "role": "group",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-start-wireguard",
+          "label": "启动 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-stop-wireguard",
+          "label": "停止 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+          "role": "button",
+          "text": null
+        }
+      ],
+      "gatewayPeers": [],
+      "gatewaySummary": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+      "gatewayTimeline": [],
+      "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+      "openReturnCode": 0,
+      "outcome": "",
+      "passed": true,
+      "ports": {
+        "proxy": 51321,
+        "proxyBindableAfterExit": true,
+        "transparent": 51322,
+        "transparentBindableAfterExit": true
+      },
+      "profileFileNames": [
+        "ca.key",
+        "ca.pem",
+        "history.sqlite",
+        "profile.lock",
+        "rules/passthrough.txt",
+        "rules/rules.yaml",
+        "wireguard/peers.json"
+      ],
+      "profileLockReleased": true,
+      "profileTemp": true,
+      "status": {
+        "backend": "proxybot-engine",
+        "backend_error_kind": null,
+        "bridge_closed": true,
+        "bridge_joined": true,
+        "first_poll_ms": 24,
+        "phase": "stopped",
+        "quit_cleanup_count": 1,
+        "route": "gateway",
+        "setup_ms": 12,
+        "tasks_started": 1,
+        "tasks_stopped": true,
+        "window_height": 720,
+        "window_width": 920
+      },
+      "treeWarnings": []
+    },
+    "bStartLeaseConflict": {
+      "aDaemonPidAlive": true,
+      "aStatePresent": true,
+      "aUdpStillOwnedByA": true,
+      "appEnv": {
+        "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+        "PB2_DATA_DIR": "<profile>",
+        "PROXYBOT_DATA_DIR": "ABSENT",
+        "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+        "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+      },
+      "bHandoffAbsent": true,
+      "bStateAbsent": true,
+      "error": "Gateway 控制失败：storage_error: gateway_control start failed: gateway backend lease is held by WireGuard (Release Candidate, opt-in) (owner wireguard-transport, pid 85545); stop it before starting WireGuard (Release Candidate, opt-in)",
+      "gatewayElements": [
+        {
+          "key": "d5-gateway-summary",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+          "role": "text",
+          "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false"
+        },
+        {
+          "key": "d5-gateway-counters",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+          "role": "text",
+          "text": "counters: unavailable (no traffic view; unknown, not zero)"
+        },
+        {
+          "key": "d5-gateway-recovery",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+          "role": "text",
+          "text": "recovery: status= errors=0 timeline_events=0"
+        },
+        {
+          "key": "d5-gateway-controls",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+          "role": "group",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-start-wireguard",
+          "label": "启动 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-stop-wireguard",
+          "label": "停止 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+          "role": "button",
+          "text": null
+        }
+      ],
+      "gatewayPeers": [],
+      "gatewaySummary": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+      "gatewayTimeline": [],
+      "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+      "noFabricatedOutcome": true,
+      "openReturnCode": 0,
+      "outcome": "",
+      "passed": true,
+      "ports": {
+        "proxy": 51321,
+        "proxyBindableAfterExit": true,
+        "transparent": 51322,
+        "transparentBindableAfterExit": true
+      },
+      "profileFileNames": [
+        "ca.key",
+        "ca.pem",
+        "history.sqlite",
+        "profile.lock",
+        "rules/passthrough.txt",
+        "rules/rules.yaml",
+        "wireguard/peers.json"
+      ],
+      "profileLockReleased": true,
+      "profileTemp": true,
+      "status": {
+        "backend": "proxybot-engine",
+        "backend_error_kind": null,
+        "bridge_closed": true,
+        "bridge_joined": true,
+        "first_poll_ms": 21,
+        "phase": "stopped",
+        "quit_cleanup_count": 1,
+        "route": "gateway",
+        "setup_ms": 11,
+        "tasks_started": 1,
+        "tasks_stopped": true,
+        "window_height": 720,
+        "window_width": 920
+      },
+      "treeWarnings": [
+        "overflow: app-root/toast-stack/toast-1/#0 505.4pt past its parent",
+        "overflow: app-root/toast-stack/toast-1/toast-dismiss-1 552.7pt past its parent"
+      ]
+    },
+    "bStopWhileARunning": {
+      "aDaemonPidAlive": true,
+      "aHandoffPresent": true,
+      "aStatePresent": true,
+      "aUdpStillOwnedByA": true,
+      "appEnv": {
+        "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+        "PB2_DATA_DIR": "<profile>",
+        "PROXYBOT_DATA_DIR": "ABSENT",
+        "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+        "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+      },
+      "bHandoffAbsent": true,
+      "bStateAbsent": true,
+      "error": "",
+      "gatewayElements": [
+        {
+          "key": "d5-gateway-summary",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+          "role": "text",
+          "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false"
+        },
+        {
+          "key": "d5-gateway-counters",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+          "role": "text",
+          "text": "counters: unavailable (no traffic view; unknown, not zero)"
+        },
+        {
+          "key": "d5-gateway-recovery",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+          "role": "text",
+          "text": "recovery: status= errors=0 timeline_events=0"
+        },
+        {
+          "key": "d5-gateway-controls",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+          "role": "group",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-start-wireguard",
+          "label": "启动 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-stop-wireguard",
+          "label": "停止 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-last-outcome",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-last-outcome",
+          "role": "text",
+          "text": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=true stale_recovery=false"
+        }
+      ],
+      "gatewayPeers": [],
+      "gatewaySummary": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+      "gatewayTimeline": [],
+      "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+      "openReturnCode": 0,
+      "outcome": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=true stale_recovery=false",
+      "passed": true,
+      "ports": {
+        "proxy": 51321,
+        "proxyBindableAfterExit": true,
+        "transparent": 51322,
+        "transparentBindableAfterExit": true
+      },
+      "profileFileNames": [
+        "ca.key",
+        "ca.pem",
+        "history.sqlite",
+        "profile.lock",
+        "rules/passthrough.txt",
+        "rules/rules.yaml",
+        "wireguard/peers.json"
+      ],
+      "profileLockReleased": true,
+      "profileTemp": true,
+      "status": {
+        "backend": "proxybot-engine",
+        "backend_error_kind": null,
+        "bridge_closed": true,
+        "bridge_joined": true,
+        "first_poll_ms": 21,
+        "phase": "stopped",
+        "quit_cleanup_count": 1,
+        "route": "gateway",
+        "setup_ms": 11,
+        "tasks_started": 1,
+        "tasks_stopped": true,
+        "window_height": 720,
+        "window_width": 920
+      },
+      "treeWarnings": []
+    },
+    "dualEnvPriorityStart": {
+      "appEnv": {
+        "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+        "PB2_DATA_DIR": "<profile>",
+        "PROXYBOT_DATA_DIR": "<dual-env-b>",
+        "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+        "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+      },
+      "bWireguardMetadataUnchanged": true,
+      "daemon": {
+        "health": "running",
+        "instanceId": "wg-1798384682525-85870",
+        "lastError": null,
+        "listenAddr": "0.0.0.0:51820",
+        "peers": 1,
+        "pid": 85870,
+        "pidAlive": true,
+        "statePresent": true,
+        "transport": "wireguard"
+      },
+      "daemonCommand": "<bundled-sidecar> gateway wireguard-daemon --state <profile-a>/wireguard/peers.json --handoff 127.0.0.1:8089 --dns-upstream 1.1.1.1:53 --bind 0.0.0.0",
+      "daemonStateInPb2Profile": true,
+      "daemonStateInProxybotProfileB": false,
+      "defaultWireguardMetadataUnchanged": true,
+      "error": "",
+      "gatewayElements": [
+        {
+          "key": "d5-gateway-summary",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+          "role": "text",
+          "text": "WireGuard (Release Candidate, opt-in) · health=running · source=wireguard_daemon · endpoint=UDP 0.0.0.0:51820 · block_quic=false"
+        },
+        {
+          "key": "d5-gateway-counters",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+          "role": "text",
+          "text": "counters: status=live age_ms=24 http=0 https=0 dns_queries=0 dns_failures=0 udp_blocked=0 quic_blocked=0 quic_direct=0 ipv6_dropped=0 rejected=0"
+        },
+        {
+          "key": "d5-gateway-recovery",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+          "role": "text",
+          "text": "recovery: status=not_needed errors=0 timeline_events=3"
+        },
+        {
+          "key": "d5-gateway-timeline-0",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-timeline-0",
+          "role": "text",
+          "text": "timeline 1798384682529 · state_updated · Gateway state updated"
+        },
+        {
+          "key": "d5-gateway-timeline-1",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-timeline-1",
+          "role": "text",
+          "text": "timeline 1798384682525 · instance_started · Instance wg-1798384682525-85870 started"
+        },
+        {
+          "key": "d5-gateway-timeline-2",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-timeline-2",
+          "role": "text",
+          "text": "timeline 1798384682525 · counters_updated · Traffic counters updated (live)"
+        },
+        {
+          "key": "d5-gateway-peer-0",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-peer-0",
+          "role": "text",
+          "text": "peer MIN-55 A Peer · identity=confirmed · online=false · handshake_at_ms=never · rx=0 · tx=0 · error=none"
+        },
+        {
+          "key": "d5-gateway-controls",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+          "role": "group",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-start-wireguard",
+          "label": "启动 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-stop-wireguard",
+          "label": "停止 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-last-outcome",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-last-outcome",
+          "role": "text",
+          "text": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：started: instance=wg-1798384682525-85870 launchd=false"
+        }
+      ],
+      "gatewayPeers": [
+        "peer MIN-55 A Peer · identity=confirmed · online=false · handshake_at_ms=never · rx=0 · tx=0 · error=none"
+      ],
+      "gatewaySummary": "WireGuard (Release Candidate, opt-in) · health=running · source=wireguard_daemon · endpoint=UDP 0.0.0.0:51820 · block_quic=false",
+      "gatewayTimeline": [
+        "timeline 1798384682529 · state_updated · Gateway state updated",
+        "timeline 1798384682525 · instance_started · Instance wg-1798384682525-85870 started",
+        "timeline 1798384682525 · counters_updated · Traffic counters updated (live)"
+      ],
+      "handoffInPb2Profile": true,
+      "handoffInProxybotProfileB": false,
+      "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+      "openReturnCode": 0,
+      "outcome": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：started: instance=wg-1798384682525-85870 launchd=false",
+      "passed": true,
+      "ports": {
+        "proxy": 51321,
+        "proxyBindableAfterExit": true,
+        "transparent": 51322,
+        "transparentBindableAfterExit": true
+      },
+      "profileFileNames": [
+        "ca.key",
+        "ca.pem",
+        "gateway-handoff.json",
+        "history.sqlite",
+        "profile.lock",
+        "rules/passthrough.txt",
+        "rules/rules.yaml",
+        "wireguard-daemon/daemon.log",
+        "wireguard-daemon/state.json",
+        "wireguard/peers.json"
+      ],
+      "profileLockReleased": true,
+      "profileTemp": true,
+      "status": {
+        "backend": "proxybot-engine",
+        "backend_error_kind": null,
+        "bridge_closed": true,
+        "bridge_joined": true,
+        "first_poll_ms": 26,
+        "phase": "stopped",
+        "quit_cleanup_count": 1,
+        "route": "gateway",
+        "setup_ms": 12,
+        "tasks_started": 1,
+        "tasks_stopped": true,
+        "window_height": 720,
+        "window_width": 920
+      },
+      "treeWarnings": []
+    },
+    "dualEnvPriorityStop": {
+      "aHandoffAbsent": true,
+      "aStateAbsent": true,
+      "appEnv": {
+        "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+        "PB2_DATA_DIR": "<profile>",
+        "PROXYBOT_DATA_DIR": "<dual-env-b>",
+        "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+        "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+      },
+      "bHandoffAbsent": true,
+      "bStateAbsent": true,
+      "daemonPidAliveAfterStop": false,
+      "error": "",
+      "gatewayElements": [
+        {
+          "key": "d5-gateway-summary",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+          "role": "text",
+          "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false"
+        },
+        {
+          "key": "d5-gateway-counters",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+          "role": "text",
+          "text": "counters: unavailable (no traffic view; unknown, not zero)"
+        },
+        {
+          "key": "d5-gateway-recovery",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+          "role": "text",
+          "text": "recovery: status= errors=0 timeline_events=0"
+        },
+        {
+          "key": "d5-gateway-controls",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+          "role": "group",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-start-wireguard",
+          "label": "启动 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-stop-wireguard",
+          "label": "停止 WireGuard（确认）",
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+          "role": "button",
+          "text": null
+        },
+        {
+          "key": "d5-gateway-last-outcome",
+          "label": null,
+          "path": "app-root/app-body/main-content/gateway-page/d5-gateway-last-outcome",
+          "role": "text",
+          "text": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=false stale_recovery=false"
+        }
+      ],
+      "gatewayPeers": [],
+      "gatewaySummary": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+      "gatewayTimeline": [],
+      "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+      "openReturnCode": 0,
+      "outcome": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=false stale_recovery=false",
+      "passed": true,
+      "ports": {
+        "proxy": 51321,
+        "proxyBindableAfterExit": true,
+        "transparent": 51322,
+        "transparentBindableAfterExit": true
+      },
+      "profileFileNames": [
+        "ca.key",
+        "ca.pem",
+        "history.sqlite",
+        "profile.lock",
+        "rules/passthrough.txt",
+        "rules/rules.yaml",
+        "wireguard-daemon/daemon.log",
+        "wireguard/peers.json"
+      ],
+      "profileLockReleased": true,
+      "profileTemp": true,
+      "status": {
+        "backend": "proxybot-engine",
+        "backend_error_kind": null,
+        "bridge_closed": true,
+        "bridge_joined": true,
+        "first_poll_ms": 23,
+        "phase": "stopped",
+        "quit_cleanup_count": 1,
+        "route": "gateway",
+        "setup_ms": 12,
+        "tasks_started": 1,
+        "tasks_stopped": true,
+        "window_height": 720,
+        "window_width": 920
+      },
+      "stoppedDaemonPid": 85870,
+      "treeWarnings": []
+    }
+  },
+  "schemaVersion": 1,
+  "signing": {
+    "adHocSigned": true,
+    "claim": "ad-hoc credential-free bundle integrity only; not Developer ID/notarized/Gatekeeper",
+    "codesignVerifyReturnCode": 0,
+    "developerIdSigned": false,
+    "gatekeeper": false,
+    "notarized": false,
+    "stapled": false,
+    "unsigned": true
+  },
+  "snapshots": {
+    "defaultAfter": {
+      "paths": {
+        "gateway-handoff.json": {
+          "exists": false
+        },
+        "wireguard-daemon": {
+          "exists": false
+        },
+        "wireguard-daemon/daemon.log": {
+          "exists": false
+        },
+        "wireguard-daemon/state.json": {
+          "exists": false
+        },
+        "wireguard/peers.json": {
+          "exists": false
+        }
+      },
+      "root": "<home>/Library/Application Support/ProxyBot"
+    },
+    "defaultAfterAStart": {
+      "paths": {
+        "gateway-handoff.json": {
+          "exists": false
+        },
+        "wireguard-daemon": {
+          "exists": false
+        },
+        "wireguard-daemon/daemon.log": {
+          "exists": false
+        },
+        "wireguard-daemon/state.json": {
+          "exists": false
+        },
+        "wireguard/peers.json": {
+          "exists": false
+        }
+      },
+      "root": "<home>/Library/Application Support/ProxyBot"
+    },
+    "defaultBefore": {
+      "paths": {
+        "gateway-handoff.json": {
+          "exists": false
+        },
+        "wireguard-daemon": {
+          "exists": false
+        },
+        "wireguard-daemon/daemon.log": {
+          "exists": false
+        },
+        "wireguard-daemon/state.json": {
+          "exists": false
+        },
+        "wireguard/peers.json": {
+          "exists": false
+        }
+      },
+      "root": "<home>/Library/Application Support/ProxyBot"
+    }
+  },
+  "tagOrReleaseCreated": false,
+  "tagString": "desktop-v0.0.1-preview.5",
+  "task": "MIN-55 / MIN-59",
+  "testedCommit": "02871b61ee87c913bd83b25edbbe8c5b4d83970a",
+  "uncovered": [
+    "Real default-profile start/stop regression: UNKNOWN (not executed to avoid modifying/reading user default profile; default metadata snapshot unchanged; legacy default APIs unchanged and unit-tested).",
+    "No root TUN/pf/SingBox start/stop, no physical-device or external-Mac acceptance.",
+    "No release publication: preview.5 tag string is evidence-only and no tag/Release exists."
+  ],
+  "version": "0.0.1",
+  "worktree": "<repo>/.agents/worktrees/dsh-min55-wg-profile"
+}

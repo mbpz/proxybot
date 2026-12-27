@@ -1,0 +1,51 @@
+[
+  {
+    "key": "d5-gateway-summary",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+    "role": "text",
+    "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false"
+  },
+  {
+    "key": "d5-gateway-counters",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+    "role": "text",
+    "text": "counters: unavailable (no traffic view; unknown, not zero)"
+  },
+  {
+    "key": "d5-gateway-recovery",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+    "role": "text",
+    "text": "recovery: status= errors=0 timeline_events=0"
+  },
+  {
+    "key": "d5-gateway-controls",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+    "role": "group",
+    "text": null
+  },
+  {
+    "key": "d5-gateway-start-wireguard",
+    "label": "启动 WireGuard（确认）",
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+    "role": "button",
+    "text": null
+  },
+  {
+    "key": "d5-gateway-stop-wireguard",
+    "label": "停止 WireGuard（确认）",
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+    "role": "button",
+    "text": null
+  },
+  {
+    "key": "d5-gateway-last-outcome",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-last-outcome",
+    "role": "text",
+    "text": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：stopped: already_stopped=false stale_recovery=false"
+  }
+]

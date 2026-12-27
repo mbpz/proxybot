@@ -1,0 +1,14 @@
+    Checking tokio v1.55.0
+    Checking proxybot-core v0.1.0 (<worktree>/crates/proxybot-core)
+    Checking hyper v1.13.1
+    Checking tokio-rustls v0.26.6
+    Checking tokio-util v0.7.20
+    Checking tokio-graceful v0.2.2
+    Checking async-compression v0.4.55
+    Checking tokio-tungstenite v0.30.0
+    Checking hyper-util v0.1.22
+    Checking hyper-tungstenite v0.30.0
+    Checking hyper-rustls v0.27.11
+    Checking hudsucker v0.25.0
+    Checking proxybot-engine v0.1.0 (<worktree>/crates/proxybot-engine)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.67s

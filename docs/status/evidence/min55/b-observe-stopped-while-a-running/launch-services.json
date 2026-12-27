@@ -1,0 +1,94 @@
+{
+  "appEnv": {
+    "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+    "PB2_DATA_DIR": "<profile>",
+    "PROXYBOT_DATA_DIR": "ABSENT",
+    "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT",
+    "PROXYBOT_SINGBOX_PROGRAM": "ABSENT"
+  },
+  "error": "",
+  "gatewayElements": [
+    {
+      "key": "d5-gateway-summary",
+      "label": null,
+      "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+      "role": "text",
+      "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false"
+    },
+    {
+      "key": "d5-gateway-counters",
+      "label": null,
+      "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+      "role": "text",
+      "text": "counters: unavailable (no traffic view; unknown, not zero)"
+    },
+    {
+      "key": "d5-gateway-recovery",
+      "label": null,
+      "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+      "role": "text",
+      "text": "recovery: status= errors=0 timeline_events=0"
+    },
+    {
+      "key": "d5-gateway-controls",
+      "label": null,
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+      "role": "group",
+      "text": null
+    },
+    {
+      "key": "d5-gateway-start-wireguard",
+      "label": "启动 WireGuard（确认）",
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+      "role": "button",
+      "text": null
+    },
+    {
+      "key": "d5-gateway-stop-wireguard",
+      "label": "停止 WireGuard（确认）",
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+      "role": "button",
+      "text": null
+    }
+  ],
+  "gatewayPeers": [],
+  "gatewaySummary": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+  "gatewayTimeline": [],
+  "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --script ...",
+  "openReturnCode": 0,
+  "outcome": "",
+  "passed": true,
+  "ports": {
+    "proxy": 51321,
+    "proxyBindableAfterExit": true,
+    "transparent": 51322,
+    "transparentBindableAfterExit": true
+  },
+  "profileFileNames": [
+    "ca.key",
+    "ca.pem",
+    "history.sqlite",
+    "profile.lock",
+    "rules/passthrough.txt",
+    "rules/rules.yaml",
+    "wireguard/peers.json"
+  ],
+  "profileLockReleased": true,
+  "profileTemp": true,
+  "status": {
+    "backend": "proxybot-engine",
+    "backend_error_kind": null,
+    "bridge_closed": true,
+    "bridge_joined": true,
+    "first_poll_ms": 24,
+    "phase": "stopped",
+    "quit_cleanup_count": 1,
+    "route": "gateway",
+    "setup_ms": 12,
+    "tasks_started": 1,
+    "tasks_stopped": true,
+    "window_height": 720,
+    "window_width": 920
+  },
+  "treeWarnings": []
+}
