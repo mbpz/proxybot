@@ -79,6 +79,15 @@ pub struct AppConfig {
     pub traffic_page_limit: usize,
 }
 
+/// Default public CA page port on Desktop. Non-privileged and aligned with the
+/// Lite CA page default; `PB2_CA_PORT` may override it (including 0 to disable).
+const DEFAULT_CA_PORT: u16 = 8090;
+
+fn ca_port_from_env(raw: Option<&str>) -> u16 {
+    raw.and_then(|value| value.parse::<u16>().ok())
+        .unwrap_or(DEFAULT_CA_PORT)
+}
+
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
@@ -87,7 +96,7 @@ impl Default for AppConfig {
             proxy_port: 8088,
             transparent_port: 8089,
             web_port: 0,
-            ca_port: 0,
+            ca_port: DEFAULT_CA_PORT,
             bind_lan: true,
             auto_exit_ms: None,
             status_file: None,
@@ -148,7 +157,7 @@ impl AppConfig {
             proxy_port: env_u16("PB2_PROXY_PORT").unwrap_or(8088),
             transparent_port: env_u16("PB2_TRANSPARENT_PORT").unwrap_or(8089),
             web_port: env_u16("PB2_WEB_PORT").unwrap_or(0),
-            ca_port: env_u16("PB2_CA_PORT").unwrap_or(0),
+            ca_port: ca_port_from_env(std::env::var("PB2_CA_PORT").ok().as_deref()),
             bind_lan,
             auto_exit_ms: env_u64("PB2_SPIKE_EXIT_AFTER_MS"),
             status_file: std::env::var_os("PB2_SPIKE_STATUS_FILE").map(PathBuf::from),
@@ -2206,5 +2215,23 @@ impl LatencyStatsSnapshot {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         stats.record_frame_at(update_ms, encode_ms, input_to_frame, encoded_at);
+    }
+}
+
+#[cfg(test)]
+mod ca_port_default_tests {
+    use super::*;
+
+    #[test]
+    fn desktop_default_ca_port_is_safe_and_env_overrides_it() {
+        assert_eq!(DEFAULT_CA_PORT, 8090);
+        let default = AppConfig::default();
+        assert_eq!(default.ca_port, 8090);
+        assert_eq!(default.engine_options().ca_port, 8090);
+        assert_eq!(ca_port_from_env(None), 8090);
+        assert_eq!(ca_port_from_env(Some("18090")), 18090);
+        assert_eq!(ca_port_from_env(Some("0")), 0);
+        assert_eq!(ca_port_from_env(Some("not-a-port")), 8090);
+        assert_eq!(ca_port_from_env(Some("99999")), 8090);
     }
 }

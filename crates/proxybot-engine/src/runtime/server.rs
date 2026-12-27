@@ -92,6 +92,10 @@ pub struct RuntimeConfig<H: HandoffProvider> {
     /// start verifies the lease is active and covers `ca_dir` before binding
     /// listeners or generating/loading the CA.
     pub profile_lease: Option<Arc<ProfileLease>>,
+    /// Optional public CA download page bind address. Desktop sets the
+    /// canonical reachable LAN IPv4 + configured CA port; Lite keeps its
+    /// adapter-owned CA page and leaves this `None`.
+    pub ca_page_bind: Option<SocketAddr>,
 }
 
 impl<H: HandoffProvider> RuntimeConfig<H> {
@@ -121,7 +125,13 @@ impl<H: HandoffProvider> RuntimeConfig<H> {
             upstream_tls_roots: Vec::new(),
             join_timeout: DEFAULT_JOIN_TIMEOUT,
             profile_lease: None,
+            ca_page_bind: None,
         }
+    }
+
+    pub fn with_ca_page_bind(mut self, addr: SocketAddr) -> Self {
+        self.ca_page_bind = Some(addr);
+        self
     }
 
     pub fn with_profile_lease(mut self, profile_lease: Arc<ProfileLease>) -> Self {
@@ -154,6 +164,7 @@ struct StartReply<H: HandoffProvider> {
     ca_material: CaMaterial,
     state: Arc<CaptureState<H>>,
     stats: Arc<TransparentStats>,
+    ca_page_addr: Option<SocketAddr>,
 }
 
 /// Tasks created inside the dedicated runtime. They stay on that runtime and
@@ -162,6 +173,7 @@ struct RuntimeStart<H: HandoffProvider> {
     reply: StartReply<H>,
     proxy_task: JoinHandle<Result<(), String>>,
     transparent_task: JoinHandle<Result<(), String>>,
+    ca_page_task: Option<JoinHandle<Result<(), String>>>,
     /// Kept alive from `start_runtime` through supervisor shutdown/teardown so
     /// cancelling `CaptureRuntime::start` cannot release the profile lease
     /// while listeners/CA/tasks are still being constructed or running.
@@ -187,6 +199,7 @@ pub struct CaptureRuntime<H: HandoffProvider> {
     ca_material: CaMaterial,
     state: Arc<CaptureState<H>>,
     stats: Arc<TransparentStats>,
+    ca_page_addr: Option<SocketAddr>,
     shutdown: watch::Sender<bool>,
     supervisor: Option<RuntimeSupervisor>,
     engine_control: Arc<dyn EngineControl>,
@@ -242,6 +255,7 @@ impl<H: HandoffProvider> CaptureRuntime<H> {
             ca_material: reply.ca_material,
             state: reply.state,
             stats: reply.stats,
+            ca_page_addr: reply.ca_page_addr,
             shutdown: shutdown_tx,
             supervisor: Some(RuntimeSupervisor {
                 commands,
@@ -267,6 +281,13 @@ impl<H: HandoffProvider> CaptureRuntime<H> {
     /// PEM certificate served by the host adapter's CA download page.
     pub fn ca_cert_pem(&self) -> &str {
         &self.ca_material.cert_pem
+    }
+
+    /// Actual bound address of the optional public CA page listener, or
+    /// `None` when no page was requested or the bind failed (in which case
+    /// Desktop must not publish CA URLs).
+    pub fn ca_page_addr(&self) -> Option<SocketAddr> {
+        self.ca_page_addr
     }
 
     pub fn capture_state(&self) -> Arc<CaptureState<H>> {
@@ -392,6 +413,7 @@ fn runtime_supervisor_main<H: HandoffProvider>(
         reply,
         proxy_task,
         transparent_task,
+        ca_page_task,
         profile_lease: _runtime_lease,
     } = match started {
         Ok(started) => started,
@@ -413,12 +435,14 @@ fn runtime_supervisor_main<H: HandoffProvider>(
 
     let mut proxy_task = Some(proxy_task);
     let mut transparent_task = Some(transparent_task);
+    let mut ca_page_task = ca_page_task;
     match commands.recv() {
         Ok(request) => {
             let _ = shutdown_tx.send(true);
             let first_error = runtime.block_on(join_network_tasks(
                 &mut proxy_task,
                 &mut transparent_task,
+                &mut ca_page_task,
                 join_timeout,
             ));
             // This aborts detached CONNECT/WebSocket and other tasks that
@@ -460,6 +484,7 @@ async fn start_runtime<H: HandoffProvider>(
         upstream_tls_roots,
         join_timeout: _,
         profile_lease,
+        ca_page_bind,
     } = config;
 
     let proxy_listener = bind_capture_listener(proxy_listen, "explicit proxy").await?;
@@ -470,6 +495,26 @@ async fn start_runtime<H: HandoffProvider>(
 
     let ca_material = ca::load_or_create(&ca_dir)?;
     let issuer = ca::issuer(&ca_material)?;
+    let (ca_page_addr, ca_page_task) = match ca_page_bind {
+        Some(addr) => match crate::runtime::ca_page::bind_public(addr).await {
+            Ok(listener) => {
+                let bound = listener.local_addr()?;
+                let cert_pem = ca_material.cert_pem.clone();
+                let task_shutdown = shutdown_rx.clone();
+                let task = tokio::spawn(async move {
+                    crate::runtime::ca_page::serve_ca_page(listener, cert_pem, task_shutdown)
+                        .await
+                        .map_err(|error| format!("public CA page stopped: {error:#}"))
+                });
+                (Some(bound), Some(task))
+            }
+            Err(error) => {
+                tracing::warn!(%error, "public CA page listener unavailable");
+                (None, None)
+            }
+        },
+        None => (None, None),
+    };
     let authority = RcgenAuthority::new(
         issuer,
         CA_CERT_TTL_SECS,
@@ -537,9 +582,11 @@ async fn start_runtime<H: HandoffProvider>(
             ca_material,
             state,
             stats,
+            ca_page_addr,
         },
         proxy_task,
         transparent_task,
+        ca_page_task,
         profile_lease,
     })
 }
@@ -547,6 +594,7 @@ async fn start_runtime<H: HandoffProvider>(
 async fn join_network_tasks(
     proxy_task: &mut Option<JoinHandle<Result<(), String>>>,
     transparent_task: &mut Option<JoinHandle<Result<(), String>>>,
+    ca_page_task: &mut Option<JoinHandle<Result<(), String>>>,
     timeout: Duration,
 ) -> Option<String> {
     let mut first_error: Option<String> = None;
@@ -586,6 +634,30 @@ async fn join_network_tasks(
                 tracing::warn!(
                     ?timeout,
                     "transparent adapter did not stop within join timeout; aborting task"
+                );
+                handle.abort();
+                let _ = handle.await;
+            }
+        }
+    }
+
+    if let Some(mut handle) = ca_page_task.take() {
+        match tokio::time::timeout(timeout, &mut handle).await {
+            Ok(Ok(Ok(()))) => {}
+            Ok(Ok(Err(message))) => {
+                if first_error.is_none() {
+                    first_error = Some(message);
+                }
+            }
+            Ok(Err(error)) => {
+                if first_error.is_none() {
+                    first_error = Some(format!("public CA page task join failed: {error}"));
+                }
+            }
+            Err(_) => {
+                tracing::warn!(
+                    ?timeout,
+                    "public CA page did not stop within join timeout; aborting task"
                 );
                 handle.abort();
                 let _ = handle.await;

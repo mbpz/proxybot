@@ -1,0 +1,13 @@
+MIN-65 verification summary
+base: 7dbb6f6aa11943dc8108ca17d5986e32cb1056fe (MIN-64 decision; MIN-65 code+test+evidence commit follows)
+engine full release tests: 194 lib tests (188 passed, 0 failed, 6 ignored) + integration/contract targets all passed, 0 failed
+engine ca_page unit tests: 3 passed (bind rules, public-only page/cert/secret 404/port release, slow-client isolation)
+engine min65_ca_page integration: 2 passed (runtime listener restart/port release/cert reuse; failed bind => ca_page_addr None, runtime alive)
+desktop release full tests: 59 bin + 4 d5_model_harness passed, 0 failed (final rerun)
+desktop first full run had 1 timing failure in existing d5_setup_headless_regular_and_narrow_explicit_secret_roundtrip_and_cleanup; isolated rerun and full rerun passed with no code change (logged for transparency)
+engine/desktop release clippy --all-targets -D warnings: PASS; fmt --check: PASS; release checks with tests: PASS
+MIN-65 real packaged arm64 App gate: PASS (no fake ad-hoc, no PB2_CA_PORT env -> default 8090, override, 8090 conflict honest unavailable)
+default CA 8090 served GET / and /ca.crt on real LAN IPv4; Setup reported canonical URL; secret paths /ca.key /wireguard/peers.json /gateway-handoff.json /../ca.pem 404; served cert equals engine temp ca.pem; port bindable after exit
+PB2_CA_PORT override served and Setup reported override port; port released after exit
+8090 conflict: App stayed alive/clean, Setup showed ca=未监听 and empty URLs, no fake URL; blocker held port then released
+temporary ca.key never copied into evidence; evidence abs path/private key scan clean; no root/TUN/pf/SingBox/physical-phone/signing/release/main/push/Linear/tag/Release change

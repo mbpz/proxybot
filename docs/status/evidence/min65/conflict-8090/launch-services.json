@@ -1,0 +1,35 @@
+{
+  "caCertServed": false,
+  "caPageServed": false,
+  "caPublicCertificateSha256": "2872164de936ad56e1bdbe4a2a9efccfb8b6cc2c64c5f63c045bb0863429167b",
+  "certEqualsEngineCaPem": false,
+  "conflictBlockerStillHeldPort": true,
+  "defaultCaPort": 8090,
+  "expectedPort": 8090,
+  "launchEnv": {
+    "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+    "PB2_CA_PORT": "ABSENT (default 8090)",
+    "PB2_DATA_DIR": "<tmp-profile>",
+    "PB2_GATEWAY_CA_PORT": "not used (only PB2_CA_PORT is supported)",
+    "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT"
+  },
+  "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --realtime",
+  "openReturnCode": 0,
+  "passed": true,
+  "portBindableAfterExit": null,
+  "profileCaKeyCopiedToEvidence": false,
+  "profileCaKeyPresent": true,
+  "secretPaths": {},
+  "setupCaSummary": "CA：url= · page= · certificate_visible=false",
+  "setupPorts": "platform=macos · proxy=56593 · transparent=56594 · web=未监听 · ca=未监听 · lan=<lan-ip>",
+  "status": {
+    "backend": "proxybot-engine",
+    "bridge_closed": true,
+    "bridge_joined": true,
+    "phase": "stopped",
+    "quit_cleanup_count": 1,
+    "route": "setup",
+    "tasks_stopped": true
+  },
+  "treeWarnings": []
+}

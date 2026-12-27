@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ProxyBot 公开 CA 证书</title>
+<style>
+  body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f6f8fb; color: #18212f; }
+  main { max-width: 680px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  h2 { font-size: 17px; margin: 26px 0 6px; }
+  p, li { color: #354255; }
+  code { font-family: ui-monospace, Menlo, monospace; background: #e8edf5; padding: 2px 6px; border-radius: 4px; }
+  a.button { display: inline-block; background: #1f6feb; color: #fff; text-decoration: none; padding: 11px 18px; border-radius: 8px; font-weight: 600; margin: 10px 0; }
+  .box { border: 1px solid #d4dce8; background: #fff; border-radius: 10px; padding: 16px 18px; margin-top: 12px; }
+  .muted { color: #65758b; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ProxyBot 公开 CA 证书</h1>
+  <p class="muted">This page is served by ProxyBot on your computer. Keep ProxyBot running while installing the certificate.</p>
+  <div class="box">
+    <p>这里只提供公开 CA 证书（ca.crt）。绝不会提供 ca.key、WireGuard 私钥、peer 配置、handoff secret 或任意其他文件。</p>
+    <a class="button" href="/ca.crt">下载 CA 证书 / Download ca.crt</a>
+    <p class="muted">只安装这个公开 CA 证书；不要分享或传输 ca.key（私钥）。</p>
+  </div>
+  <h2>手动安装 / Manual install</h2>
+  <div class="box">
+    <p><strong>iPhone / iPad：</strong>下载后打开 设置 → 通用 → VPN 与设备管理，安装描述文件；再到 设置 → 通用 → 关于本机 → 证书信任设置，为 “ProxyBot Local CA” 打开完全信任。</p>
+    <p><strong>Android：</strong>下载后打开 设置 → 安全 / 加密与凭据 → 安装证书 → CA 证书，选择下载的 <code>proxybot-ca.crt</code>；再在 信任的凭据 → 用户 中确认 “ProxyBot Local CA”。不同厂商菜单名称可能不同。用户 CA 只对愿意信任它的客户端生效，部分浏览器/证书固定应用可能仍拒绝 HTTPS。</p>
+    <p class="muted">安装/信任只影响该手机对 ProxyBot CA 的信任；完成后可在 ProxyBot 的 Setup 页面核对当前 CA 证书。抓包结束后可在系统设置中移除 “ProxyBot Local CA”。</p>
+  </div>
+</main>
+</body>
+</html>

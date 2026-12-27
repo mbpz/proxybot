@@ -1,0 +1,12 @@
+MIN-65 real packaged arm64 Desktop public CA HTTP evidence
+base commit: 7dbb6f6aa11943dc8108ca17d5986e32cb1056fe
+tag string (NOT created/published): desktop-v0.0.1-preview.6
+archive: proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz
+archive sha256: d3fca6a62c6b3d7902820120f4659e06ca535118d71b10634aa6de9bfd47464c
+sidecar sha256: f4278fbb8702eee4f22734ff3859c6bcff29329d3dff1736fcc048a1374b3615
+packager verify/community policy/codesign: PASS; no fake ad-hoc mode
+default CA port (no PB2_CA_PORT env): 8090; GET / and /ca.crt succeeded on <lan-ip>:8090; Setup reported real url/page; secret paths 404; port released after exit
+PB2_CA_PORT override: 56564; served and Setup reported it; port released
+8090 conflict: App stayed alive/clean, Setup reported ca=未监听 and no CA URL; blocker held port; released after blocker close
+served certificate equals engine temp-profile ca.pem; ca.key/peer/handoff paths never served; temporary ca.key never copied to evidence
+no root/TUN/pf/SingBox/physical-phone/signing/release/main/push/Linear/tag/Release change

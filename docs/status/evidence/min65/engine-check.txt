@@ -1,0 +1,2 @@
+    Checking proxybot-engine v0.1.0 (<worktree>/crates/proxybot-engine)
+    Finished `release` profile [optimized] target(s) in 4.07s

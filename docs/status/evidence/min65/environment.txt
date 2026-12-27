@@ -1,0 +1,15 @@
+date: 2026-12-27T23:50:00+08:00
+branch: dsh/min65-ca-http
+worktree: <repo>/.agents/worktrees/dsh-min65-ca-http
+base_commit: 7dbb6f6aa11943dc8108ca17d5986e32cb1056fe (MIN-64 decision)
+main_at_capture: 38641c02b0624bf112dc158e506688e4b4d0ed2b
+host_arch: arm64
+os: Darwin 27.3.0
+rustc: 1.100.1 (20ddd017c 2026-11-25)
+cargo: 1.100.1 (3acc79c0c 2026-11-05)
+effective_uid: 501 (non-root)
+default_ca_port: 8090 (PB2_CA_PORT may override; 0 disables)
+tag_string_evidence_only: desktop-v0.0.1-preview.6 (not created/published)
+note: MIN-65 changes are uncommitted at evidence capture; final commit SHA reported in handoff
+note: temporary profile ca.key was never copied into evidence; real LAN IP redacted to <lan-ip>
+note: no main/push/Linear/tag/Release change; no release publication

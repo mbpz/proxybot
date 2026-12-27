@@ -1,0 +1,8 @@
+   Compiling proxybot-core v0.1.0 (<worktree>/crates/proxybot-core)
+   Compiling proxybot-engine v0.1.0 (<worktree>/crates/proxybot-engine)
+   Compiling proxybot-desktop-spike v0.0.1 (<worktree>/desktop)
+    Finished `release` profile [optimized] target(s) in 21.00s
+   Compiling proxybot-core v0.1.0 (<worktree>/crates/proxybot-core)
+   Compiling proxybot-engine v0.1.0 (<worktree>/crates/proxybot-engine)
+   Compiling proxybot-min v2.2.0 (<worktree>/minimal)
+    Finished `release` profile [optimized] target(s) in 50.18s
