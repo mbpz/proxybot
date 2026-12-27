@@ -1,6 +1,6 @@
 DESKTOP_RELEASE_INPUTS: OK packages=307 rune_git=50 registry=254 licenses=6 traceable=306 unknown_licenses=1 unknown_registry=0 unknown_rune=1 notice_required=307 unique_texts=202 bundle_files=211 sbom_components=306 lock_sha256=d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead
 wrote docs/status/evidence/min38/d6i/LICENSE (1083 bytes)
-wrote docs/status/evidence/min38/d6i/THIRD_PARTY_INVENTORY.json (659619 bytes)
+wrote docs/status/evidence/min38/d6i/THIRD_PARTY_INVENTORY.json (659712 bytes)
 wrote docs/status/evidence/min38/d6i/THIRD_PARTY_LICENSES.md (652449 bytes)
 wrote docs/status/evidence/min38/d6i/THIRD_PARTY_NOTICES.md (76303 bytes)
 wrote docs/status/evidence/min38/d6i/THIRD_PARTY_SBOM.cdx.json (514521 bytes)

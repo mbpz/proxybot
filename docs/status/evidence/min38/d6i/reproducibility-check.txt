@@ -1,0 +1,12 @@
+MIN-38 D6-I reproducibility check
+command: python3 .github/scripts/desktop_release_inventory.py --output-dir /private/tmp/d6i-repro --verify-output
+generator_rc=0
+generated subset byte comparison with docs/status/evidence/min38/d6i:
+  same THIRD_PARTY_INVENTORY.json
+  same THIRD_PARTY_SBOM.cdx.json
+  same THIRD_PARTY_NOTICES.md
+  same THIRD_PARTY_LICENSES.md
+  same LICENSE
+  same licenses/
+subset_match_rc=0
+note: docs/status/evidence/min38/d6i also contains attached evidence metadata (contract-test.txt, require-clear-gate.txt, inventory-generation.txt, rune-a11y-provenance/, rune-a11y-review.*, remaining-unknown.txt, test-summary.txt, environment.txt, base-commit.txt, scope.txt, reproducibility-check.txt, .gitattributes, MANIFEST.sha256). The strict generator gate must not be relaxed; do not rerun --verify-output in-place in that evidence directory.

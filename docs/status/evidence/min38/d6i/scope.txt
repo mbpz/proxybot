@@ -1,12 +1,37 @@
 MIN-38 D6-I scope (pre-commit worktree)
  M .github/scripts/desktop_release_inventory.py
+ M .github/scripts/desktop_rune_a11y_provenance.json
  M .github/scripts/test-desktop-release-contract.sh
-?? .github/scripts/desktop_license_provenance/texts/rune-a11y/
-?? .github/scripts/desktop_rune_a11y_provenance.json
-?? docs/status/2026-12-27-min38-pb2-d6i-rune-a11y.md
-?? docs/status/evidence/min38/d6i/
+ M docs/status/2026-12-27-min38-pb2-d6i-rune-a11y.md
+ M docs/status/evidence/min38/d6i/MANIFEST.sha256
+ M docs/status/evidence/min38/d6i/THIRD_PARTY_INVENTORY.json
+ M docs/status/evidence/min38/d6i/THIRD_PARTY_NOTICES.md
+ M docs/status/evidence/min38/d6i/contract-test.txt
+ M docs/status/evidence/min38/d6i/environment.txt
+ M docs/status/evidence/min38/d6i/inventory-generation.txt
+ M docs/status/evidence/min38/d6i/require-clear-gate.txt
+ M docs/status/evidence/min38/d6i/rune-a11y-provenance/desktop_rune_a11y_provenance.json
+ M docs/status/evidence/min38/d6i/rune-a11y-review.json
+ M docs/status/evidence/min38/d6i/rune-a11y-review.txt
+ M docs/status/evidence/min38/d6i/scope.txt
+ M docs/status/evidence/min38/d6i/test-summary.txt
+?? docs/status/evidence/min38/d6i/reproducibility-check.txt
 
 --- tracked diffstat ---
- .github/scripts/desktop_release_inventory.py     | 447 ++++++++++++++++++++---
- .github/scripts/test-desktop-release-contract.sh | 214 ++++++++++-
- 2 files changed, 619 insertions(+), 42 deletions(-)
+ .github/scripts/desktop_release_inventory.py       | 185 ++++++++++++++++++---
+ .github/scripts/desktop_rune_a11y_provenance.json  |   8 +-
+ .github/scripts/test-desktop-release-contract.sh   |  88 +++++++---
+ docs/status/2026-12-27-min38-pb2-d6i-rune-a11y.md  |  52 +++++-
+ docs/status/evidence/min38/d6i/MANIFEST.sha256     |  21 +--
+ .../evidence/min38/d6i/THIRD_PARTY_INVENTORY.json  |  16 +-
+ .../evidence/min38/d6i/THIRD_PARTY_NOTICES.md      |   2 +-
+ docs/status/evidence/min38/d6i/contract-test.txt   |   3 +-
+ docs/status/evidence/min38/d6i/environment.txt     |   4 +-
+ .../evidence/min38/d6i/inventory-generation.txt    |   2 +-
+ .../evidence/min38/d6i/require-clear-gate.txt      |   2 +-
+ .../desktop_rune_a11y_provenance.json              |   8 +-
+ .../evidence/min38/d6i/rune-a11y-review.json       |  10 +-
+ .../status/evidence/min38/d6i/rune-a11y-review.txt |   8 +-
+ docs/status/evidence/min38/d6i/scope.txt           |  22 ++-
+ docs/status/evidence/min38/d6i/test-summary.txt    |   6 +-
+ 16 files changed, 341 insertions(+), 96 deletions(-)

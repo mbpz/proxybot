@@ -12,7 +12,7 @@ legal advice and not legal clearance.
 - Lockfile SHA-256: `d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead`
 - Pinned Rune: `https://github.com/anomalyco/rune` @ `fe9b5cfd5409a32d66958d3ecad4645197ae2c75`
 - Pinned registry license provenance: `.github/scripts/desktop_license_provenance.json` sha256=`45e732b2f2d1801933ede9ff5de1021bcb2d8bbaa5a3ca62c048aaaeabb69337`; verified=7; issueCount=0
-- Pinned rune-a11y upstream evidence: `.github/scripts/desktop_rune_a11y_provenance.json` sha256=`30359e14d095ce61a8894a8f0d363d38b31f15574d2dabf660f0fe12cd566900`; errors=0
+- Pinned rune-a11y upstream evidence: `.github/scripts/desktop_rune_a11y_provenance.json` sha256=`ecda1d65d83bef61564c61e8545a26a770bc7d6601c620de7a3c6d1b4f4e6b05`; errors=0
 - Legal advice: false; remaining UNKNOWN blocks `--require-clear`.
 
 ## Pinned Rune obligations (preserved)

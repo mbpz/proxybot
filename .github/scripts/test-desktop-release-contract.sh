@@ -810,27 +810,71 @@ assert any("Chromium provenance status must remain UNVERIFIED" in error for erro
 assert any("SPDX option must be None" in error for error in errors)
 shutil.rmtree(temp, ignore_errors=True)
 
-# End-to-end: a wrong rune-a11y version must be reported, remain UNKNOWN, and
-# block --require-clear (never a silent clear or invented legal conclusion).
-temp, manifest, texts = copy_rune_provenance()
-doc = json.loads(manifest.read_text())
-doc["accesskit"]["commits"][0]["crates"][0]["version"] = "0.25.3"
-manifest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
-original_rune_manifest, original_provenance_dir = mod.RUNE_A11Y_PROVENANCE, mod.PROVENANCE_DIR
-try:
-    mod.RUNE_A11Y_PROVENANCE = manifest
-    mod.PROVENANCE_DIR = texts
-    mutated_inputs = mod.read_inputs()
-    mutated_inv, _, _ = mod.build_outputs(mutated_inputs)
-    assert mutated_inv["summary"]["rune_a11y_provenance_errors"] >= 1
-    assert mutated_inv["runeA11yReview"]["status"] == "UNKNOWN"
-    assert any(e["id"] == "license:rune-a11y@0.0.1" for e in mutated_inv["unknowns"])
-    failures = mod.require_clear_failures(mutated_inv)
-    assert any("rune-a11y provenance issues block stable" in failure for failure in failures)
-finally:
-    mod.RUNE_A11Y_PROVENANCE = original_rune_manifest
-    mod.PROVENANCE_DIR = original_provenance_dir
-    shutil.rmtree(temp, ignore_errors=True)
+# End-to-end: every key geometry/hash/declaration tamper must be reported in
+# provenanceErrors, stay UNKNOWN, and block --require-clear.
+def run_mutated_rune_inventory(mutator):
+    temp, manifest, texts = copy_rune_provenance()
+    doc = json.loads(manifest.read_text())
+    mutator(doc)
+    manifest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    original_rune_manifest, original_provenance_dir = mod.RUNE_A11Y_PROVENANCE, mod.PROVENANCE_DIR
+    try:
+        mod.RUNE_A11Y_PROVENANCE = manifest
+        mod.PROVENANCE_DIR = texts
+        mutated_inputs = mod.read_inputs()
+        mutated_inv, _, _ = mod.build_outputs(mutated_inputs)
+        return mutated_inv, mod.require_clear_failures(mutated_inv)
+    finally:
+        mod.RUNE_A11Y_PROVENANCE = original_rune_manifest
+        mod.PROVENANCE_DIR = original_provenance_dir
+        shutil.rmtree(temp, ignore_errors=True)
+
+def set_geometry_field(field, value):
+    def mutate(doc):
+        doc["kurbo"]["fileBoundary"][0][field] = value
+    return mutate
+
+def set_accesskit_commit_field(field, value):
+    def mutate(doc):
+        doc["accesskit"]["commits"][0][field] = value
+    return mutate
+
+def set_nested(container, field, value):
+    def mutate(doc):
+        doc[container][field] = value
+    return mutate
+
+tamper_cases = [
+    ("wrong accesskit version", lambda doc: doc["accesskit"]["commits"][0]["crates"][0].__setitem__("version", "0.25.3"), "crate versions/vcs paths differ"),
+    ("geometry runeSha256", set_geometry_field("runeSha256", "0" * 64), "kurbo fileBoundary differs"),
+    ("geometry accesskitSha256", set_geometry_field("accesskitSha256", "0" * 64), "kurbo fileBoundary differs"),
+    ("geometry accesskit4811152Sha256", set_geometry_field("accesskit4811152Sha256", "0" * 64), "kurbo fileBoundary differs"),
+    ("geometry accesskitCommit", set_geometry_field("accesskitCommit", "0" * 40), "kurbo fileBoundary differs"),
+    ("geometry accesskitSourceCommit", set_geometry_field("accesskitSourceCommit", "0" * 40), "kurbo fileBoundary differs"),
+    ("geometry note", set_geometry_field("note", "fake"), "kurbo fileBoundary differs"),
+    ("accesskit tags", set_accesskit_commit_field("tags", ["fake"]), "tags differs from the audited metadata"),
+    ("accesskit date", set_accesskit_commit_field("date", "fake"), "date differs from the audited metadata"),
+    ("accesskit subject", set_accesskit_commit_field("subject", "fake"), "subject differs from the audited metadata"),
+    ("accesskit evidence", set_accesskit_commit_field("evidence", ["fake"]), "accesskit commit"),
+    ("accesskit boundary evidence", set_nested("accesskit", "boundaryEvidence", ["fake"]), "accesskit boundaryEvidence"),
+    ("kurbo evidence", set_nested("kurbo", "evidence", ["fake"]), "kurbo evidence"),
+    ("chromium headers", set_nested("chromium", "chromiumHeaderFilesAtAccessKit", ["fake"]), "Chromium header file list differs"),
+    ("chromium evidence", set_nested("chromium", "evidence", ["fake"]), "Chromium provenance evidence"),
+    ("chromium missingEvidence", set_nested("chromium", "missingEvidence", ["fake"]), "Chromium provenance missingEvidence"),
+    ("chromium notice", set_nested("chromium", "noticeInPinnedRune", "fake"), "Chromium pinned Rune notice text differs"),
+    ("chromium licenseName", lambda doc: doc["chromium"]["attribution"].__setitem__("licenseName", "fake"), "Chromium attribution licenseName differs"),
+    ("top missingEvidence", lambda doc: doc.__setitem__("missingEvidence", ["fake"]), "pinned rune-a11y provenance missingEvidence"),
+]
+for label, mutator, needle in tamper_cases:
+    mutated_inv, failures = run_mutated_rune_inventory(mutator)
+    errors = mutated_inv["runeA11yReview"]["provenanceErrors"]
+    assert mutated_inv["runeA11yReview"]["status"] == "UNKNOWN", label
+    assert errors, label
+    assert any(needle in error for error in errors), (label, needle, errors)
+    assert mutated_inv["summary"]["rune_a11y_provenance_errors"] >= 1, label
+    assert any(e["id"] == "license:rune-a11y@0.0.1" for e in mutated_inv["unknowns"]), label
+    assert any("rune-a11y provenance issues block stable" in failure for failure in failures), (label, failures)
+print("negative rune-a11y hardcoded geometry/evidence declaration tests passed")
 
 print("negative license/notice/hash tests passed")
 print("negative provenance tests passed")
@@ -840,7 +884,7 @@ pass "negative license tests: wrong SPDX/missing text/unknown package rejected"
 pass "negative Rune notice tests: missing BSD/OFL/A11y/root notice rejected (rune-a11y stays UNKNOWN)"
 pass "negative notice/hash tests: tampered notices/license text/recorded hash rejected"
 pass "negative provenance tests: missing/stale/wrong-version/hash-tampered/spoofed-source rejected; --require-clear blocks remaining UNKNOWN/errors"
-pass "negative rune-a11y provenance tests: wrong version/missing text/hash/source/notice rejected; Chromium gap and UNKNOWN stay fail-closed"
+pass "negative rune-a11y provenance tests: wrong version/missing text/hash/source/notice and hardcoded geometry/tags/evidence/Chromium headers/missingEvidence tamper rejected; UNKNOWN and --require-clear stay fail-closed"
 
 
 # 4. Preview bundle/archive/manifest + fail-closed negative cases.

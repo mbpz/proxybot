@@ -129,6 +129,88 @@ RUNE_A11Y_KURBO_LICENSE_HASHES = {
         "Apache-2.0",
     ),
 }
+RUNE_A11Y_ACCESSKIT_COMMIT_META = {
+    "f3026222559c7f5f46d8f25cb7404de68eb149f0": {
+        "date": "2026-10-25T21:59:33+01:00",
+        "subject": "chore: release main (#814)",
+        "tags": [
+            "accesskit-v0.25.2",
+            "accesskit_macos-v0.27.2",
+            "accesskit_atspi_common-v0.21.1",
+            "accesskit_unix-v0.24.1",
+            "accesskit_windows-v0.35.2",
+        ],
+        "evidenceMinItems": 3,
+        "evidenceRequired": ["f3026222", "0.25.2", "0.39.3"],
+    },
+    "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8": {
+        "date": "2026-12-06T19:06:16+01:00",
+        "subject": "chore: release main (#850)",
+        "tags": ["accesskit_consumer-v0.39.3", "accesskit_android-v0.10.0"],
+        "evidenceMinItems": 2,
+        "evidenceRequired": ["6d0a5fef", "0.39.3", "0.10.0"],
+    },
+}
+RUNE_A11Y_ACCESSKIT_BOUNDARY_EVIDENCE_REQUIRED = [
+    "5dca124e0",
+    "05577baf4",
+    "5cf19e485",
+    "62f3cd957",
+    "a26c0568d",
+    "8bdbb3717",
+    "not byte-identical",
+]
+RUNE_A11Y_KURBO_EVIDENCE_REQUIRED = [
+    "4811152",
+    "0.8.3",
+    "7a53776d271cfb873b17c618af0298445c88afc52837f3e948fa3fafd131f449",
+    "e1ff4ea0a717b29bc677fdce09d3973f2ef67ec1309a67ef37b73407decdb648",
+    "2f2c37da6a856f1463c593bd2c01d07f237951556c3f72594cb05a2561afa7ed",
+    "8345a63f1e725b89f2857505e32c7268d46be09bb8f1e8ba1e45f43630d8f696",
+    "adapted/trimmed",
+]
+RUNE_A11Y_KURBO_BOUNDARY = {
+    "runePath": "crates/rune-a11y/src/geometry.rs",
+    "runeSha256": "e1ff4ea0a717b29bc677fdce09d3973f2ef67ec1309a67ef37b73407decdb648",
+    "accesskitPath": "accesskit/src/geometry.rs",
+    "accesskitCommit": "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+    "accesskitSha256": "2f2c37da6a856f1463c593bd2c01d07f237951556c3f72594cb05a2561afa7ed",
+    "accesskitSourceCommit": "48111521439b76c1a8687418a4b20f9b705eac6d",
+    "accesskit4811152Sha256": "8345a63f1e725b89f2857505e32c7268d46be09bb8f1e8ba1e45f43630d8f696",
+    "note": "Rune geometry is adapted/trimmed from AccessKit geometry.rs, which bundles a subset of kurbo 0.8.3.",
+}
+RUNE_A11Y_CHROMIUM_HEADER_FILES = [
+    "accesskit/src/lib.rs",
+    "accesskit_consumer/src/iterators.rs",
+    "accesskit_consumer/src/node.rs",
+    "adapters/android/src/adapter.rs",
+    "adapters/android/src/event.rs",
+    "adapters/android/src/node.rs",
+    "adapters/atspi-common/src/adapter.rs",
+    "adapters/atspi-common/src/node.rs",
+    "adapters/macos/src/node.rs",
+    "adapters/windows/src/node.rs",
+]
+RUNE_A11Y_CHROMIUM_EVIDENCE_REQUIRED = [
+    "AccessKit README",
+    "Add the Chromium license",
+    "BSD-style",
+    "not established",
+]
+RUNE_A11Y_CHROMIUM_MISSING_REQUIRED = [
+    "Chromium upstream commit/version",
+    "file/line-level Chromium-derived boundary",
+    "BSD-style",
+    "no Chromium revision",
+]
+RUNE_A11Y_TOP_MISSING_REQUIRED = [
+    "Chromium upstream commit/version",
+    "no combined SPDX expression",
+]
+RUNE_A11Y_CHROMIUM_NOTICE = (
+    "Chromium (accessibility role/attribute abstractions derived via AccessKit) — "
+    "Copyright 2018 The Chromium Authors. Licensed under the BSD-style license."
+)
 
 # Files reviewed for the pinned rune-a11y notice/derivation mapping. The review
 # is evidence for an UNKNOWN decision, not a legal clearance.
@@ -931,9 +1013,6 @@ def load_rune_a11y_provenance(
             "rune-a11y status must remain UNKNOWN until Chromium upstream revision and "
             "complete file boundary are verifiable"
         )
-    if not isinstance(manifest.get("missingEvidence"), list) or not manifest["missingEvidence"]:
-        result["errors"].append("pinned rune-a11y provenance must list missing evidence")
-
     def verify_text(
         item: object,
         label: str,
@@ -983,6 +1062,26 @@ def load_rune_a11y_provenance(
         if item.get("lfSha256") != sha256_text(lf_text) or item.get("lfBytes") != len(lf):
             result["errors"].append(f"{label}: LF hash/bytes differ from stored text")
 
+    def require_claim_list(
+        value: object,
+        label: str,
+        min_items: int,
+        required_substrings: list[str],
+    ) -> None:
+        if (
+            not isinstance(value, list)
+            or len(value) < min_items
+            or any(not isinstance(item, str) or not item.strip() for item in value)
+        ):
+            result["errors"].append(
+                f"{label}: must be a list of at least {min_items} non-empty strings"
+            )
+            return
+        joined = " ".join(value)
+        for needle in required_substrings:
+            if needle not in joined:
+                result["errors"].append(f"{label}: missing required claim {needle!r}")
+
     accesskit = manifest.get("accesskit")
     if not isinstance(accesskit, dict):
         result["errors"].append("accesskit provenance object missing")
@@ -995,17 +1094,29 @@ def load_rune_a11y_provenance(
         if not isinstance(commits, list):
             result["errors"].append("accesskit commits must be a list")
             commits = []
-        seen_commits = set()
+        observed_commit_order = []
         for commit in commits:
             if not isinstance(commit, dict) or not _is_commit_hex(commit.get("commit")):
                 result["errors"].append("accesskit commit must carry a full 40-character SHA")
                 continue
             sha = commit["commit"]
-            seen_commits.add(sha)
+            observed_commit_order.append(sha)
             expected = RUNE_A11Y_ACCESSKIT_CRATES.get(sha)
             if expected is None:
                 result["errors"].append(f"accesskit commit {sha} is not an audited upstream commit")
                 continue
+            meta = RUNE_A11Y_ACCESSKIT_COMMIT_META[sha]
+            for field in ("date", "subject", "tags"):
+                if commit.get(field) != meta[field]:
+                    result["errors"].append(
+                        f"accesskit commit {sha} {field} differs from the audited metadata"
+                    )
+            require_claim_list(
+                commit.get("evidence"),
+                f"accesskit commit {sha} evidence",
+                meta["evidenceMinItems"],
+                meta["evidenceRequired"],
+            )
             crates = commit.get("crates")
             if not isinstance(crates, list):
                 result["errors"].append(f"accesskit commit {sha} crates must be a list")
@@ -1018,8 +1129,10 @@ def load_rune_a11y_provenance(
                 result["errors"].append(
                     f"accesskit commit {sha} crate versions/vcs paths differ from the audited set"
                 )
-        if seen_commits != set(RUNE_A11Y_ACCESSKIT_COMMITS):
-            result["errors"].append("accesskit provenance must pin both audited upstream commits")
+        if observed_commit_order != list(RUNE_A11Y_ACCESSKIT_COMMITS):
+            result["errors"].append(
+                "accesskit provenance must pin both audited upstream commits in order"
+            )
         texts = accesskit.get("licenseTexts")
         if not isinstance(texts, list):
             result["errors"].append("accesskit licenseTexts must be a list")
@@ -1043,6 +1156,12 @@ def load_rune_a11y_provenance(
                 expected_commits=list(RUNE_A11Y_ACCESSKIT_COMMITS),
                 require_license_name=path == "LICENSE.chromium",
             )
+        require_claim_list(
+            accesskit.get("boundaryEvidence"),
+            "accesskit boundaryEvidence",
+            2,
+            RUNE_A11Y_ACCESSKIT_BOUNDARY_EVIDENCE_REQUIRED,
+        )
 
     kurbo = manifest.get("kurbo")
     if not isinstance(kurbo, dict):
@@ -1060,12 +1179,16 @@ def load_rune_a11y_provenance(
             result["errors"].append("kurbo declaredLicenseRaw must remain MIT/Apache-2.0")
         if kurbo.get("spdxExpression") != "MIT OR Apache-2.0" or kurbo.get("spdxOptions") != ["MIT", "Apache-2.0"]:
             result["errors"].append("kurbo SPDX expression/options differ from audited MIT OR Apache-2.0")
-        boundary = kurbo.get("fileBoundary")
-        if not isinstance(boundary, list) or not any(
-            isinstance(item, dict) and item.get("runePath") == "crates/rune-a11y/src/geometry.rs"
-            for item in boundary
-        ):
-            result["errors"].append("kurbo fileBoundary must record rune-a11y src/geometry.rs")
+        if kurbo.get("fileBoundary") != [RUNE_A11Y_KURBO_BOUNDARY]:
+            result["errors"].append(
+                "kurbo fileBoundary differs from the audited geometry hash/source/note mapping"
+            )
+        require_claim_list(
+            kurbo.get("evidence"),
+            "kurbo evidence",
+            4,
+            RUNE_A11Y_KURBO_EVIDENCE_REQUIRED,
+        )
         texts = kurbo.get("licenseTexts")
         if not isinstance(texts, list):
             result["errors"].append("kurbo licenseTexts must be a list")
@@ -1102,6 +1225,10 @@ def load_rune_a11y_provenance(
             )
         if chromium.get("status") != "UNVERIFIED":
             result["errors"].append("Chromium provenance status must remain UNVERIFIED")
+        if chromium.get("noticeInPinnedRune") != RUNE_A11Y_CHROMIUM_NOTICE:
+            result["errors"].append(
+                "Chromium pinned Rune notice text differs from the audited notice"
+            )
         attribution = chromium.get("attribution")
         if not isinstance(attribution, dict):
             result["errors"].append("Chromium attribution object missing")
@@ -1131,12 +1258,32 @@ def load_rune_a11y_provenance(
                 expected_commits=list(RUNE_A11Y_ACCESSKIT_COMMITS),
                 require_license_name=True,
             )
-        if not isinstance(chromium.get("chromiumHeaderFilesAtAccessKit"), list) or not chromium["chromiumHeaderFilesAtAccessKit"]:
-            result["errors"].append("Chromium provenance must list AccessKit files with Chromium headers")
-        if not isinstance(chromium.get("evidence"), list) or not chromium["evidence"]:
-            result["errors"].append("Chromium provenance must record its auditable evidence")
-        if not isinstance(chromium.get("missingEvidence"), list) or not chromium["missingEvidence"]:
-            result["errors"].append("Chromium provenance must list its missing evidence")
+            if attribution.get("licenseName") != "Chromium BSD-style license (LICENSE.chromium)":
+                result["errors"].append(
+                    "Chromium attribution licenseName differs from the audited BSD-style label"
+                )
+        if chromium.get("chromiumHeaderFilesAtAccessKit") != RUNE_A11Y_CHROMIUM_HEADER_FILES:
+            result["errors"].append(
+                "Chromium header file list differs from the audited AccessKit source list"
+            )
+        require_claim_list(
+            chromium.get("evidence"),
+            "Chromium provenance evidence",
+            4,
+            RUNE_A11Y_CHROMIUM_EVIDENCE_REQUIRED,
+        )
+        require_claim_list(
+            chromium.get("missingEvidence"),
+            "Chromium provenance missingEvidence",
+            3,
+            RUNE_A11Y_CHROMIUM_MISSING_REQUIRED,
+        )
+    require_claim_list(
+        manifest.get("missingEvidence"),
+        "pinned rune-a11y provenance missingEvidence",
+        2,
+        RUNE_A11Y_TOP_MISSING_REQUIRED,
+    )
     return result
 
 

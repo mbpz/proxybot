@@ -214,13 +214,12 @@
     },
     "chromiumHeaderFilesAtAccessKit": [
       "accesskit/src/lib.rs",
-      "accesskit/src/lib.rs (Copyright 2018)",
       "accesskit_consumer/src/iterators.rs",
-      "accesskit_consumer/src/node.rs (Copyright 2021)",
+      "accesskit_consumer/src/node.rs",
       "adapters/android/src/adapter.rs",
       "adapters/android/src/event.rs",
       "adapters/android/src/node.rs",
-      "adapters/atspi-common/src/adapter.rs (Copyright 2017)",
+      "adapters/atspi-common/src/adapter.rs",
       "adapters/atspi-common/src/node.rs",
       "adapters/macos/src/node.rs",
       "adapters/windows/src/node.rs"
@@ -229,7 +228,8 @@
       "AccessKit README at f302: \"Significant portions of AccessKit are derived from Chromium and are covered by its BSD-style license (LICENSE.chromium).\"",
       "AccessKit git commit 9ed56791fe0826c1d00956ddecca751236c0482a (2021-06-26) is titled \"Add the Chromium license\" and does not cite a Chromium commit; early schema commit f1dfc904d8f6055fef411906e3dbb923913595eb (2021-06-26) also has no Chromium revision.",
       "Rune pinned THIRD_PARTY_NOTICES says Chromium (accessibility role/attribute abstractions derived via AccessKit) — Copyright 2018 The Chromium Authors; Licensed under the BSD-style license.",
-      "AccessKit source files with Chromium headers are identified above; Rune final files do not carry per-file Chromium headers and are adapted/rewritten, so a complete file-level Chromium boundary is not established."
+      "AccessKit source files with Chromium headers are identified above; Rune final files do not carry per-file Chromium headers and are adapted/rewritten, so a complete file-level Chromium boundary is not established.",
+      "Header copyright years observed in these AccessKit files include 2017 (atspi-common adapter), 2018 (accesskit lib/Android nodes) and 2021 (accesskit_consumer node)."
     ],
     "missingEvidence": [
       "exact Chromium upstream commit/version used by AccessKit for the Chromium-derived accessibility abstractions is not recorded",

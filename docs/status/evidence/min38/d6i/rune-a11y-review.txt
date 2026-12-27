@@ -1,7 +1,7 @@
 MIN-38 D6-I rune-a11y upstream review (UNKNOWN; no legal conclusion/advice)
 status=UNKNOWN legalConclusion=False candidateCombinedSpdxExpression=None
 pinnedRuneRev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75
-provenanceManifest=.github/scripts/desktop_rune_a11y_provenance.json sha256=30359e14d095ce61a8894a8f0d363d38b31f15574d2dabf660f0fe12cd566900 errors=[]
+provenanceManifest=.github/scripts/desktop_rune_a11y_provenance.json sha256=ecda1d65d83bef61564c61e8545a26a770bc7d6601c620de7a3c6d1b4f4e6b05 errors=[]
 workspaceDeclaredLicense=MIT packageManifest=crates/rune-a11y/Cargo.toml packageLicenseField={'workspace': True}
 thirdPartyNotice=crates/rune-a11y/THIRD_PARTY_NOTICES.md
 
@@ -72,13 +72,12 @@ Chromium evidence / unresolved gap:
   raw_sha256=845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308 lf_sha256=845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308 spdx=None licenseName=Chromium BSD-style license (LICENSE.chromium)
 - AccessKit files with Chromium headers (per pinned AccessKit commits):
   - accesskit/src/lib.rs
-  - accesskit/src/lib.rs (Copyright 2018)
   - accesskit_consumer/src/iterators.rs
-  - accesskit_consumer/src/node.rs (Copyright 2021)
+  - accesskit_consumer/src/node.rs
   - adapters/android/src/adapter.rs
   - adapters/android/src/event.rs
   - adapters/android/src/node.rs
-  - adapters/atspi-common/src/adapter.rs (Copyright 2017)
+  - adapters/atspi-common/src/adapter.rs
   - adapters/atspi-common/src/node.rs
   - adapters/macos/src/node.rs
   - adapters/windows/src/node.rs
@@ -86,6 +85,7 @@ Chromium evidence / unresolved gap:
 - evidence: AccessKit git commit 9ed56791fe0826c1d00956ddecca751236c0482a (2021-06-26) is titled "Add the Chromium license" and does not cite a Chromium commit; early schema commit f1dfc904d8f6055fef411906e3dbb923913595eb (2021-06-26) also has no Chromium revision.
 - evidence: Rune pinned THIRD_PARTY_NOTICES says Chromium (accessibility role/attribute abstractions derived via AccessKit) — Copyright 2018 The Chromium Authors; Licensed under the BSD-style license.
 - evidence: AccessKit source files with Chromium headers are identified above; Rune final files do not carry per-file Chromium headers and are adapted/rewritten, so a complete file-level Chromium boundary is not established.
+- evidence: Header copyright years observed in these AccessKit files include 2017 (atspi-common adapter), 2018 (accesskit lib/Android nodes) and 2021 (accesskit_consumer node).
 - MISSING: exact Chromium upstream commit/version used by AccessKit for the Chromium-derived accessibility abstractions is not recorded
 - MISSING: complete file/line-level Chromium-derived boundary in Rune final rune-a11y sources is not established
 - MISSING: the Rune notice calls Chromium "BSD-style" without an SPDX identifier; no Chromium revision or full Chromium file boundary is pinned

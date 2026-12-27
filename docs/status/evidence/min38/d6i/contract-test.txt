@@ -10,6 +10,7 @@ PASS: desktop Cargo.toml/Cargo.lock version mismatch rejected
 inventory/SBOM/license-notice bundle assertions passed
 PASS: deterministic desktop inventory/SBOM (counts derived from Cargo.lock; per-package Rune licenses/notices and UNKNOWN rune-a11y modeled)
 PASS: inventory --require-clear blocks stable while UNKNOWN rune-a11y license/notice remains
+negative rune-a11y hardcoded geometry/evidence declaration tests passed
 negative license/notice/hash tests passed
 negative provenance tests passed
 negative rune-a11y provenance tests passed
@@ -17,7 +18,7 @@ PASS: negative license tests: wrong SPDX/missing text/unknown package rejected
 PASS: negative Rune notice tests: missing BSD/OFL/A11y/root notice rejected (rune-a11y stays UNKNOWN)
 PASS: negative notice/hash tests: tampered notices/license text/recorded hash rejected
 PASS: negative provenance tests: missing/stale/wrong-version/hash-tampered/spoofed-source rejected; --require-clear blocks remaining UNKNOWN/errors
-PASS: negative rune-a11y provenance tests: wrong version/missing text/hash/source/notice rejected; Chromium gap and UNKNOWN stay fail-closed
+PASS: negative rune-a11y provenance tests: wrong version/missing text/hash/source/notice and hardcoded geometry/tags/evidence/Chromium headers/missingEvidence tamper rejected; UNKNOWN and --require-clear stay fail-closed
 package icon source negative tests passed
 PASS: negative package icon source tests: missing/wrong-magic/truncated/empty icon refused
 PASS: package requires an arm64 Mach-O executable; x86_64 Mach-O and script fixtures rejected

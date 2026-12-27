@@ -1,7 +1,7 @@
-date: 2026-12-27T20:20:51+08:00
+date: 2026-12-27T20:27:22+08:00
 branch: dsh/pb2-d6i-rune-a11y
 base_head: abd2c5197562303ab98c55ffba0d41aefd37db02
-worktree: /Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-d6i-rune-a11y
+worktree: <repo>/.agents/worktrees/dsh-pb2-d6i-rune-a11y
 main_at_capture: 99b83073752a95b4325dd6bc7f69769a1f29f513
 rustc: rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
 cargo: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)

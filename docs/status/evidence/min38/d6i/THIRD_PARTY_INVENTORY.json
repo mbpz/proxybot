@@ -14,7 +14,7 @@
       {
         "bytes": 76303,
         "path": "THIRD_PARTY_NOTICES.md",
-        "sha256": "b7117f10fbc56c471b438915d5ad1dcde31c3c5fa51ff9bfe38d42678b1e121d"
+        "sha256": "65f1ab129a9f4b06d2a974e53a8835e18e3d4ebea71c92118e3740197033ff92"
       },
       {
         "bytes": 4456,
@@ -1060,7 +1060,7 @@
     "thirdPartyLicenses": "THIRD_PARTY_LICENSES.md",
     "thirdPartyLicensesSha256": "f732490f8c3fc0e7108fdc58f691881e4bd930171cdeec13e4409853ba140c84",
     "thirdPartyNotices": "THIRD_PARTY_NOTICES.md",
-    "thirdPartyNoticesSha256": "b7117f10fbc56c471b438915d5ad1dcde31c3c5fa51ff9bfe38d42678b1e121d"
+    "thirdPartyNoticesSha256": "65f1ab129a9f4b06d2a974e53a8835e18e3d4ebea71c92118e3740197033ff92"
   },
   "generator": ".github/scripts/desktop_release_inventory.py",
   "licensePolicy": {
@@ -15381,7 +15381,7 @@
     "kurboCommit": "1ca29449bb4e654baa45ee7f9b901d642c1efc1d",
     "kurboVersion": "0.8.3",
     "manifestPath": ".github/scripts/desktop_rune_a11y_provenance.json",
-    "manifestSha256": "30359e14d095ce61a8894a8f0d363d38b31f15574d2dabf660f0fe12cd566900",
+    "manifestSha256": "ecda1d65d83bef61564c61e8545a26a770bc7d6601c620de7a3c6d1b4f4e6b05",
     "status": "UNKNOWN"
   },
   "runeA11yReview": {
@@ -15530,13 +15530,12 @@
       },
       "chromiumHeaderFilesAtAccessKit": [
         "accesskit/src/lib.rs",
-        "accesskit/src/lib.rs (Copyright 2018)",
         "accesskit_consumer/src/iterators.rs",
-        "accesskit_consumer/src/node.rs (Copyright 2021)",
+        "accesskit_consumer/src/node.rs",
         "adapters/android/src/adapter.rs",
         "adapters/android/src/event.rs",
         "adapters/android/src/node.rs",
-        "adapters/atspi-common/src/adapter.rs (Copyright 2017)",
+        "adapters/atspi-common/src/adapter.rs",
         "adapters/atspi-common/src/node.rs",
         "adapters/macos/src/node.rs",
         "adapters/windows/src/node.rs"
@@ -15545,7 +15544,8 @@
         "AccessKit README at f302: \"Significant portions of AccessKit are derived from Chromium and are covered by its BSD-style license (LICENSE.chromium).\"",
         "AccessKit git commit 9ed56791fe0826c1d00956ddecca751236c0482a (2021-06-26) is titled \"Add the Chromium license\" and does not cite a Chromium commit; early schema commit f1dfc904d8f6055fef411906e3dbb923913595eb (2021-06-26) also has no Chromium revision.",
         "Rune pinned THIRD_PARTY_NOTICES says Chromium (accessibility role/attribute abstractions derived via AccessKit) \u2014 Copyright 2018 The Chromium Authors; Licensed under the BSD-style license.",
-        "AccessKit source files with Chromium headers are identified above; Rune final files do not carry per-file Chromium headers and are adapted/rewritten, so a complete file-level Chromium boundary is not established."
+        "AccessKit source files with Chromium headers are identified above; Rune final files do not carry per-file Chromium headers and are adapted/rewritten, so a complete file-level Chromium boundary is not established.",
+        "Header copyright years observed in these AccessKit files include 2017 (atspi-common adapter), 2018 (accesskit lib/Android nodes) and 2021 (accesskit_consumer node)."
       ],
       "missingEvidence": [
         "exact Chromium upstream commit/version used by AccessKit for the Chromium-derived accessibility abstractions is not recorded",
@@ -15664,7 +15664,7 @@
     "provenanceManifest": {
       "errors": [],
       "manifestPath": ".github/scripts/desktop_rune_a11y_provenance.json",
-      "manifestSha256": "30359e14d095ce61a8894a8f0d363d38b31f15574d2dabf660f0fe12cd566900"
+      "manifestSha256": "ecda1d65d83bef61564c61e8545a26a770bc7d6601c620de7a3c6d1b4f4e6b05"
     },
     "reason": "rune-a11y remains UNKNOWN: AccessKit commits and kurbo 0.8.3 license texts are pinned and hash-verified, but Chromium upstream revision and complete Chromium-derived file-level boundary are not verifiable; no combined SPDX expression or legal conclusion",
     "reviewFiles": [
