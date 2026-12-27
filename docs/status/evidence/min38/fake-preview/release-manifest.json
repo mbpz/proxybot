@@ -1,0 +1,221 @@
+{
+  "archive": {
+    "bytes": 28919,
+    "name": "proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz",
+    "sha256": "a60f6bf3f860dc936119d73265128bb111a1eaa7e6580fe60bc2357728b5780a"
+  },
+  "bundle": {
+    "app": "ProxyBot.app",
+    "bundleId": "com.proxybot.desktop",
+    "displayName": "ProxyBot Preview",
+    "executable": "ProxyBot",
+    "version": "0.0.1"
+  },
+  "files": [
+    {
+      "bytes": 1083,
+      "path": "LICENSE",
+      "sha256": "673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c"
+    },
+    {
+      "bytes": 772,
+      "path": "ProxyBot.app/Contents/Info.plist",
+      "sha256": "52fa977e84a09135ac3e096113c5691a28589e6cf93f1bf53910fa3a4264ea7c"
+    },
+    {
+      "bytes": 76,
+      "path": "ProxyBot.app/Contents/MacOS/ProxyBot",
+      "sha256": "fcddac0374b86e29907506c13a516e4b7216b28ad210fd910d14820656c1b7e1"
+    },
+    {
+      "bytes": 1083,
+      "path": "ProxyBot.app/Contents/Resources/LICENSE",
+      "sha256": "673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c"
+    },
+    {
+      "bytes": 343,
+      "path": "ProxyBot.app/Contents/Resources/RELEASE-STATUS.txt",
+      "sha256": "9300349ee70a453d814d6314f6a62698244effebf3d2c38358b96aef74fdf8b1"
+    },
+    {
+      "bytes": 38576,
+      "path": "ProxyBot.app/Contents/Resources/THIRD_PARTY_INVENTORY.json",
+      "sha256": "3fe330f9b5a571e8c982abcc15fd92ac26ea333edcb41c76b90958bc2d887041"
+    },
+    {
+      "bytes": 3603,
+      "path": "ProxyBot.app/Contents/Resources/THIRD_PARTY_NOTICES.md",
+      "sha256": "aff8acbaea163956f466f9c26261097dcd39e12c746b014fe979343433b1ad1a"
+    },
+    {
+      "bytes": 61909,
+      "path": "ProxyBot.app/Contents/Resources/THIRD_PARTY_SBOM.cdx.json",
+      "sha256": "5e352c39c1d9679619b7523f7677c54b902b643924b48263abdca80b50169980"
+    },
+    {
+      "bytes": 116,
+      "path": "ProxyBot.app/Contents/Resources/licenses/.gitattributes",
+      "sha256": "a730b05906a582f7d9995225d61f317bce92c090bf60d64b2c361986168f4df6"
+    },
+    {
+      "bytes": 4456,
+      "path": "ProxyBot.app/Contents/Resources/licenses/IBMPlexMono-LICENSE.txt",
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+    },
+    {
+      "bytes": 4380,
+      "path": "ProxyBot.app/Contents/Resources/licenses/Inter-LICENSE.txt",
+      "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+    },
+    {
+      "bytes": 1332,
+      "path": "ProxyBot.app/Contents/Resources/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md",
+      "sha256": "9d913071222ef70d1c88f162256ff5b0e487eca5cfa70672f06ade2931828966"
+    },
+    {
+      "bytes": 1064,
+      "path": "ProxyBot.app/Contents/Resources/licenses/RUNE-LICENSE.txt",
+      "sha256": "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+    },
+    {
+      "bytes": 1762,
+      "path": "ProxyBot.app/Contents/Resources/licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt",
+      "sha256": "5fb1e4a535731721f4ce7d0518479f928a154abb12147a958e372055bd1639d9"
+    },
+    {
+      "bytes": 7104,
+      "path": "ProxyBot.app/Contents/Resources/licenses/RUNE-THIRD_PARTY_NOTICES.md",
+      "sha256": "69d456bfbaa658332aa83a20f9a3916782a937bbd19c121b5f72931e145b3e3e"
+    },
+    {
+      "bytes": 343,
+      "path": "RELEASE-STATUS.txt",
+      "sha256": "9300349ee70a453d814d6314f6a62698244effebf3d2c38358b96aef74fdf8b1"
+    },
+    {
+      "bytes": 38576,
+      "path": "THIRD_PARTY_INVENTORY.json",
+      "sha256": "3fe330f9b5a571e8c982abcc15fd92ac26ea333edcb41c76b90958bc2d887041"
+    },
+    {
+      "bytes": 3603,
+      "path": "THIRD_PARTY_NOTICES.md",
+      "sha256": "aff8acbaea163956f466f9c26261097dcd39e12c746b014fe979343433b1ad1a"
+    },
+    {
+      "bytes": 61909,
+      "path": "THIRD_PARTY_SBOM.cdx.json",
+      "sha256": "5e352c39c1d9679619b7523f7677c54b902b643924b48263abdca80b50169980"
+    },
+    {
+      "bytes": 116,
+      "path": "licenses/.gitattributes",
+      "sha256": "a730b05906a582f7d9995225d61f317bce92c090bf60d64b2c361986168f4df6"
+    },
+    {
+      "bytes": 4456,
+      "path": "licenses/IBMPlexMono-LICENSE.txt",
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+    },
+    {
+      "bytes": 4380,
+      "path": "licenses/Inter-LICENSE.txt",
+      "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+    },
+    {
+      "bytes": 1332,
+      "path": "licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md",
+      "sha256": "9d913071222ef70d1c88f162256ff5b0e487eca5cfa70672f06ade2931828966"
+    },
+    {
+      "bytes": 1064,
+      "path": "licenses/RUNE-LICENSE.txt",
+      "sha256": "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+    },
+    {
+      "bytes": 1762,
+      "path": "licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt",
+      "sha256": "5fb1e4a535731721f4ce7d0518479f928a154abb12147a958e372055bd1639d9"
+    },
+    {
+      "bytes": 7104,
+      "path": "licenses/RUNE-THIRD_PARTY_NOTICES.md",
+      "sha256": "69d456bfbaa658332aa83a20f9a3916782a937bbd19c121b5f72931e145b3e3e"
+    }
+  ],
+  "licenses": {
+    "inventory": "THIRD_PARTY_INVENTORY.json",
+    "inventorySha256": "3fe330f9b5a571e8c982abcc15fd92ac26ea333edcb41c76b90958bc2d887041",
+    "licenseFiles": [
+      {
+        "path": "licenses/RUNE-LICENSE.txt",
+        "sha256": "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021"
+      },
+      {
+        "path": "licenses/RUNE-THIRD_PARTY_NOTICES.md",
+        "sha256": "69d456bfbaa658332aa83a20f9a3916782a937bbd19c121b5f72931e145b3e3e"
+      },
+      {
+        "path": "licenses/Inter-LICENSE.txt",
+        "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+      },
+      {
+        "path": "licenses/IBMPlexMono-LICENSE.txt",
+        "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+      },
+      {
+        "path": "licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md",
+        "sha256": "9d913071222ef70d1c88f162256ff5b0e487eca5cfa70672f06ade2931828966"
+      },
+      {
+        "path": "licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt",
+        "sha256": "5fb1e4a535731721f4ce7d0518479f928a154abb12147a958e372055bd1639d9"
+      }
+    ],
+    "sbom": "THIRD_PARTY_SBOM.cdx.json",
+    "sbomSha256": "5e352c39c1d9679619b7523f7677c54b902b643924b48263abdca80b50169980",
+    "thirdPartyNotices": "THIRD_PARTY_NOTICES.md",
+    "thirdPartyNoticesSha256": "aff8acbaea163956f466f9c26261097dcd39e12c746b014fe979343433b1ad1a",
+    "unknownTransitiveLicenses": 22
+  },
+  "platforms": {
+    "macos": {
+      "arch": "arm64",
+      "artifact": "proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz",
+      "preview": true,
+      "signing": "unsigned-preview-not-notarized"
+    },
+    "windows": {
+      "arch": "x64",
+      "artifact": null,
+      "note": "Rune bundle Windows capability is unverified; MIN-47 Windows evidence is compile-only; no Windows Preview artifact is produced by this workflow skeleton",
+      "preview": false,
+      "signing": "unsigned-not-configured",
+      "status": "compile-boundary-only-not-a-preview-artifact"
+    }
+  },
+  "release": {
+    "channel": "preview",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "preview": true,
+    "previewNumber": "1",
+    "tag": "desktop-v0.0.1-preview.1",
+    "version": "0.0.1"
+  },
+  "schemaVersion": 1,
+  "signing": {
+    "evidence": null,
+    "gatekeeper": false,
+    "notarized": false,
+    "stapled": false,
+    "status": "unsigned-preview-not-notarized",
+    "unsigned": true
+  },
+  "source": {
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "desktopDirectory": "desktop",
+    "repository": "mbpz/proxybot",
+    "tag": "desktop-v0.0.1-preview.1",
+    "version": "0.0.1"
+  }
+}

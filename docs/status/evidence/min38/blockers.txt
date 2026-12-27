@@ -1,0 +1,17 @@
+MIN-38 / PB2-D6 blockers and non-claims (none of these are passed):
+
+BLOCKED / NOT IMPLEMENTED
+- D3-D5 Desktop productization is incomplete; the locked package remains the spike proxybot-desktop-spike 0.0.1.
+- Real rune bundle / real Desktop Preview build/launch/install/upgrade/uninstall on a clean machine was not executed in D6.
+- Full MIN-47 clean git-source fetch/build gate was not re-run by D6; the light workflow step uses check_rune_pin.py --no-source and the existing MIN-47 PASS is a separate prerequisite record. The Preview workflow binary path follows the current spike package until D3-D5 rename.
+- No real macOS Preview artifact, installer/DMG, or published GitHub Release was produced.
+
+BLOCKED / UNKNOWN
+- Apple Developer ID credentials, real codesign/hardened runtime, notarization/stapler/Gatekeeper receipts and clean external Mac evidence are unavailable. Stable workflow fails closed and performs no signing or publishing.
+- Rune Windows x64 bundle capability is UNKNOWN/unverified. Windows x64 is compile-only; no Windows Preview artifact, runtime, installer or signing evidence exists.
+- 22 transitive registry package licenses are explicitly UNKNOWN in the deterministic inventory/SBOM; the six recorded Rune/Inter/Plex texts are hash-verified but are not legal clearance.
+- Physical iPhone/Android/desktop WireGuard Gateway acceptance per MIN-24 remains separately BLOCKED/UNEXECUTED.
+
+NOT DONE
+- MIN-38 remains In Progress awaiting supervisor review; no tag, no Release, no GA, no MIN-26 default switch, no main/push/Linear change, no modification of existing desktop/ files, minimal release flow or MIN-23 scripts.
+- Stable-gate validates only the declared evidence JSON shape; it is not a cryptographic receipt verifier and must not be treated as proof of real signing.

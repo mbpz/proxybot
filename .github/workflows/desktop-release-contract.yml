@@ -1,0 +1,51 @@
+name: Desktop release contract tests
+
+# Desktop-only contract/skeleton regression. Uses fake bundle/sign tools only:
+# never contacts Apple, never signs/publishes, never reads real secrets, and
+# never touches the Lite (minimal-v*) release workflows.
+on:
+  push:
+    paths:
+      - '.github/scripts/desktop*'
+      - '.github/scripts/validate-desktop-release-tag.sh'
+      - '.github/scripts/test-desktop-release-contract.sh'
+      - '.github/workflows/desktop-*.yml'
+      - 'desktop/rune-pin.json'
+      - 'desktop/Cargo.toml'
+      - 'desktop/Cargo.git.toml'
+      - 'desktop/Cargo.lock'
+      - 'desktop/THIRD_PARTY_NOTICES.md'
+      - 'desktop/licenses/**'
+      - 'desktop/scripts/**'
+      - 'docs/desktop-release-contract.md'
+  pull_request:
+    paths:
+      - '.github/scripts/desktop*'
+      - '.github/scripts/validate-desktop-release-tag.sh'
+      - '.github/scripts/test-desktop-release-contract.sh'
+      - '.github/workflows/desktop-*.yml'
+      - 'desktop/rune-pin.json'
+      - 'desktop/Cargo.toml'
+      - 'desktop/Cargo.git.toml'
+      - 'desktop/Cargo.lock'
+      - 'desktop/THIRD_PARTY_NOTICES.md'
+      - 'desktop/licenses/**'
+      - 'desktop/scripts/**'
+      - 'docs/desktop-release-contract.md'
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: Desktop tag/package/signing contract regression (fake tools only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned PyYAML for workflow YAML security assertions
+        run: python3 -m pip install --disable-pip-version-check pyyaml==6.0.3
+      - name: Run Desktop release contract tests
+        run: bash .github/scripts/test-desktop-release-contract.sh

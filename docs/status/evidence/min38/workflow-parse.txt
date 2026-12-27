@@ -1,0 +1,7 @@
+desktop-preview-release.yml: parsed=yes jobs=validate,supply-chain,build-macos,windows-compile-boundary,publish-preview
+  preview_secrets_references=0
+  preview_trigger_tags=['desktop-v*-preview.*']
+desktop-stable-release.yml: parsed=yes jobs=validate,stable-gate
+  stable_contents_write=False
+  stable_release_action=False
+desktop-release-contract.yml: parsed=yes jobs=contract

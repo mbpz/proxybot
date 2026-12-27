@@ -1,0 +1,281 @@
+name: Desktop Preview release (unsigned preview)
+
+# Independent Desktop channel: desktop-v*-preview.N tags only. Lite remains on
+# minimal-v* (minimal-release.yml) and is never touched by this workflow.
+# Preview artifacts are explicitly UNSIGNED / NOT NOTARIZED; no Apple signing
+# secrets are referenced here. D3-D5 productization and real macOS/Windows
+# runtime/physical gates remain open; this workflow publishes only a clearly
+# labelled Preview prerelease and no stable/GA claim.
+on:
+  push:
+    tags:
+      - 'desktop-v*-preview.*'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Desktop preview tag/version/commit
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      channel: ${{ steps.release.outputs.channel }}
+      commit: ${{ steps.release.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Resolve and validate Desktop preview tag
+        id: release
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF_TYPE" != "tag" ]]; then
+            echo "desktop-preview-release.yml only runs for tag pushes (got $REF_TYPE)" >&2
+            exit 1
+          fi
+          head="$(git rev-parse --verify HEAD)"
+          output="$(bash .github/scripts/validate-desktop-release-tag.sh "$TAG_NAME" desktop/Cargo.toml "$head")"
+          printf '%s\n' "$output" >> "$GITHUB_OUTPUT"
+          channel="$(printf '%s\n' "$output" | sed -n 's/^channel=//p')"
+          if [[ "$channel" != "preview" ]]; then
+            echo "desktop-preview-release.yml only accepts desktop-v*-preview.N tags (got $channel)" >&2
+            exit 1
+          fi
+
+  supply-chain:
+    name: Desktop pin/lock/license inventory gate
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Check MIN-47 Rune pin/lock/license inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          # --no-source checks manifests, git-source lock shape, features and
+          # six recorded license hashes without needing the Rune checkout;
+          # the full MIN-47 clean git-source blob gate remains a prerequisite.
+          python3 -I desktop/scripts/check_rune_pin.py --no-source
+      - name: Generate deterministic desktop dependency inventory/SBOM
+        run: python3 .github/scripts/desktop_release_inventory.py --output-dir "$RUNNER_TEMP/desktop-inventory"
+      - name: Upload desktop inventory/SBOM
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-supply-chain
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_INVENTORY.json
+            ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_SBOM.cdx.json
+
+  build-macos:
+    name: Build macOS arm64 unsigned Preview
+    needs: [validate, supply-chain]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify checkout matches validated preview tag commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse --verify HEAD)"
+          expected="${{ needs.validate.outputs.commit }}"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "checkout $actual differs from validated tag commit $expected" >&2
+            exit 1
+          fi
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/target
+          key: desktop-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock') }}
+          restore-keys: desktop-${{ runner.os }}-arm64-
+      - name: Check MIN-47 Rune pin/lock/license inputs
+        run: python3 -I desktop/scripts/check_rune_pin.py --no-source
+      - name: Build desktop release binary (pinned git source)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
+          cargo build --release --locked --manifest-path desktop/Cargo.toml
+      - name: Generate deterministic desktop inventory/SBOM
+        run: python3 .github/scripts/desktop_release_inventory.py --output-dir "$RUNNER_TEMP/desktop-inventory"
+      - name: Verify Preview is unsigned (no signing secrets read)
+        run: bash .github/scripts/desktop-signing-preflight.sh --preview
+      - name: Package unsigned macOS Preview bundle/archive/manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_release_package.py package \
+            --binary "desktop/target/release/proxybot-desktop-spike" \
+            --tag "${{ needs.validate.outputs.tag }}" \
+            --version "${{ needs.validate.outputs.version }}" \
+            --commit "${{ needs.validate.outputs.commit }}" \
+            --channel preview \
+            --output-dir "$RUNNER_TEMP/desktop-preview-dist" \
+            --inventory-dir "$RUNNER_TEMP/desktop-inventory"
+          python3 .github/scripts/desktop_release_package.py verify \
+            --artifact-dir "$RUNNER_TEMP/desktop-preview-dist" \
+            --channel preview \
+            --expected-tag "${{ needs.validate.outputs.tag }}" \
+            --expected-commit "${{ needs.validate.outputs.commit }}"
+      - name: Upload unsigned Preview artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-preview-macos-arm64
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/desktop-preview-dist/proxybot-desktop-*-preview-*.tar.gz
+            ${{ runner.temp }}/desktop-preview-dist/*.sha256
+            ${{ runner.temp }}/desktop-preview-dist/release-manifest.json
+            ${{ runner.temp }}/desktop-preview-dist/THIRD_PARTY_INVENTORY.json
+            ${{ runner.temp }}/desktop-preview-dist/THIRD_PARTY_SBOM.cdx.json
+            ${{ runner.temp }}/desktop-preview-dist/RELEASE-STATUS.txt
+            ${{ runner.temp }}/desktop-preview-dist/THIRD_PARTY_NOTICES.md
+            ${{ runner.temp }}/desktop-preview-dist/LICENSE
+            ${{ runner.temp }}/desktop-preview-dist/licenses/*
+
+  windows-compile-boundary:
+    name: Windows x64 compile-only boundary (no Preview artifact)
+    needs: [validate, supply-chain]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+      - name: Verify checkout matches validated preview tag commit
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse --verify HEAD).Trim()
+          $expected = '${{ needs.validate.outputs.commit }}'
+          if ($actual -ne $expected) { throw "checkout $actual differs from validated tag commit $expected" }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Windows x64 compile-only check (not a runtime/Preview claim)
+        shell: pwsh
+        run: |
+          cargo check --locked --manifest-path desktop/Cargo.toml
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP/desktop-windows-boundary" | Out-Null
+          @"
+          Windows x64 status: COMPILE_ONLY_NO_PREVIEW_ARTIFACT
+          MIN-47 Windows evidence is compile-only; Windows real runtime/window, packaging and authenticode signing are not claimed.
+          Rune bundle Windows x64 actual capability: UNKNOWN (no Windows Preview artifact is produced or published here).
+          Windows signing: unsigned/not configured.
+          "@ | Set-Content -Encoding utf8 "$env:RUNNER_TEMP/desktop-windows-boundary/windows-status.txt"
+      - name: Upload Windows compile boundary status
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-windows-compile-boundary
+          if-no-files-found: error
+          path: ${{ runner.temp }}/desktop-windows-boundary/windows-status.txt
+
+  publish-preview:
+    name: Publish Desktop Preview prerelease (unsigned)
+    needs: [validate, supply-chain, build-macos, windows-compile-boundary]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify checkout and tag still point at validated commit
+        shell: bash
+        env:
+          TAG: ${{ needs.validate.outputs.tag }}
+          EXPECTED: ${{ needs.validate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse --verify HEAD)"
+          if [[ "$actual" != "$EXPECTED" ]]; then
+            echo "publish checkout $actual differs from validated tag commit $EXPECTED" >&2
+            exit 1
+          fi
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          tag_commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          if [[ "$tag_commit" != "$EXPECTED" ]]; then
+            echo "tag $TAG moved: expected $EXPECTED, got $tag_commit" >&2
+            exit 1
+          fi
+      - name: Collect Desktop Preview artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-preview-*
+          path: release-assets
+          merge-multiple: true
+      - name: Collect Windows compile-boundary status
+        uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-windows-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify Preview manifest, checksums, licenses and unsigned labels
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_release_package.py verify \
+            --artifact-dir release-assets \
+            --channel preview \
+            --expected-tag "${{ needs.validate.outputs.tag }}" \
+            --expected-commit "${{ needs.validate.outputs.commit }}"
+          test -f release-assets/windows-status.txt
+          grep -q 'COMPILE_ONLY_NO_PREVIEW_ARTIFACT' release-assets/windows-status.txt
+      - name: Re-verify tag immediately before publishing
+        shell: bash
+        env:
+          TAG: ${{ needs.validate.outputs.tag }}
+          EXPECTED: ${{ needs.validate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          tag_commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          if [[ "$tag_commit" != "$EXPECTED" ]]; then
+            echo "tag $TAG moved before publish: expected $EXPECTED, got $tag_commit" >&2
+            exit 1
+          fi
+      - name: Publish Desktop Preview prerelease (explicitly unsigned)
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.validate.outputs.tag }}
+          target_commitish: ${{ needs.validate.outputs.commit }}
+          name: "ProxyBot Desktop v${{ needs.validate.outputs.version }} Preview (UNSIGNED, NOT NOTARIZED)"
+          prerelease: true
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          body: |
+            **UNSIGNED PREVIEW — NOT DEVELOPER ID SIGNED, NOT NOTARIZED, NOT STAPLED.**
+
+            This is a Desktop Preview artifact for `desktop-v${{ needs.validate.outputs.version }}-preview.*`.
+            It is **not** a stable/GA release and makes no Apple Gatekeeper, clean-external-Mac,
+            Windows real-runtime, physical-device or D3-D5 completion claim.
+            D6 / Preview release gates remain open; see `docs/desktop-release-contract.md` and the
+            MIN-38 report/evidence in the source commit `${{ needs.validate.outputs.commit }}`.
+            Windows x64 is recorded as compile-only boundary evidence; no Windows Preview artifact
+            or Windows signing is claimed.
+          files: release-assets/*

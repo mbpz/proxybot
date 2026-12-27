@@ -1,0 +1,2389 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "cargo:bumpalo@3.20.4",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "bumpalo",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
+        }
+      ],
+      "purl": "pkg:cargo/bumpalo@3.20.4",
+      "type": "library",
+      "version": "3.20.4"
+    },
+    {
+      "bom-ref": "cargo:bytemuck@1.25.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "bytemuck",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797"
+        }
+      ],
+      "purl": "pkg:cargo/bytemuck@1.25.2",
+      "type": "library",
+      "version": "1.25.2"
+    },
+    {
+      "bom-ref": "cargo:cfg-if@1.0.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "cfg-if",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+        }
+      ],
+      "purl": "pkg:cargo/cfg-if@1.0.5",
+      "type": "library",
+      "version": "1.0.5"
+    },
+    {
+      "bom-ref": "cargo:futures-core@0.3.34",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "futures-core",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
+        }
+      ],
+      "purl": "pkg:cargo/futures-core@0.3.34",
+      "type": "library",
+      "version": "0.3.34"
+    },
+    {
+      "bom-ref": "cargo:futures-task@0.3.34",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "futures-task",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd"
+        }
+      ],
+      "purl": "pkg:cargo/futures-task@0.3.34",
+      "type": "library",
+      "version": "0.3.34"
+    },
+    {
+      "bom-ref": "cargo:futures-util@0.3.34",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "futures-util",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
+        }
+      ],
+      "purl": "pkg:cargo/futures-util@0.3.34",
+      "type": "library",
+      "version": "0.3.34"
+    },
+    {
+      "bom-ref": "cargo:js-sys@0.3.108",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "js-sys",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "33915f1f0a132c7128a9498205a2a52446ad796544e3e3b95dda059c48b7a849"
+        }
+      ],
+      "purl": "pkg:cargo/js-sys@0.3.108",
+      "type": "library",
+      "version": "0.3.108"
+    },
+    {
+      "bom-ref": "cargo:libc@0.2.192",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "libc",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
+        }
+      ],
+      "purl": "pkg:cargo/libc@0.2.192",
+      "type": "library",
+      "version": "0.2.192"
+    },
+    {
+      "bom-ref": "cargo:pin-project-lite@0.2.19",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "pin-project-lite",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+        }
+      ],
+      "purl": "pkg:cargo/pin-project-lite@0.2.19",
+      "type": "library",
+      "version": "0.2.19"
+    },
+    {
+      "bom-ref": "cargo:proc-macro2@1.0.112",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "proc-macro2",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "98498feb02bb59e43915480cf71e8e2f2fa2e787c29705f563aab7b4a7916263"
+        }
+      ],
+      "purl": "pkg:cargo/proc-macro2@1.0.112",
+      "type": "library",
+      "version": "1.0.112"
+    },
+    {
+      "bom-ref": "cargo:quote@1.0.47",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "quote",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
+        }
+      ],
+      "purl": "pkg:cargo/quote@1.0.47",
+      "type": "library",
+      "version": "1.0.47"
+    },
+    {
+      "bom-ref": "cargo:raw-window-handle@0.6.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "raw-window-handle",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
+        }
+      ],
+      "purl": "pkg:cargo/raw-window-handle@0.6.2",
+      "type": "library",
+      "version": "0.6.2"
+    },
+    {
+      "bom-ref": "cargo:rustversion@1.0.23",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "rustversion",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+        }
+      ],
+      "purl": "pkg:cargo/rustversion@1.0.23",
+      "type": "library",
+      "version": "1.0.23"
+    },
+    {
+      "bom-ref": "cargo:slab@0.4.12",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "slab",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+        }
+      ],
+      "purl": "pkg:cargo/slab@0.4.12",
+      "type": "library",
+      "version": "0.4.12"
+    },
+    {
+      "bom-ref": "cargo:syn@3.0.10",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "syn",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+        }
+      ],
+      "purl": "pkg:cargo/syn@3.0.10",
+      "type": "library",
+      "version": "3.0.10"
+    },
+    {
+      "bom-ref": "cargo:tokio-macros@2.7.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "tokio-macros",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+        }
+      ],
+      "purl": "pkg:cargo/tokio-macros@2.7.2",
+      "type": "library",
+      "version": "2.7.2"
+    },
+    {
+      "bom-ref": "cargo:tokio@1.55.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "tokio",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
+        }
+      ],
+      "purl": "pkg:cargo/tokio@1.55.0",
+      "type": "library",
+      "version": "1.55.0"
+    },
+    {
+      "bom-ref": "cargo:unicode-ident@1.0.27",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "unicode-ident",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+        }
+      ],
+      "purl": "pkg:cargo/unicode-ident@1.0.27",
+      "type": "library",
+      "version": "1.0.27"
+    },
+    {
+      "bom-ref": "cargo:wasm-bindgen-macro-support@0.2.131",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "wasm-bindgen-macro-support",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "7ee02243e690d838d8614750216a99a50c90d06273916bfe0fc863c708b95fe1"
+        }
+      ],
+      "purl": "pkg:cargo/wasm-bindgen-macro-support@0.2.131",
+      "type": "library",
+      "version": "0.2.131"
+    },
+    {
+      "bom-ref": "cargo:wasm-bindgen-macro@0.2.131",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "wasm-bindgen-macro",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "d872aa2e0562d356030319721e531a8ed7d9a5993665fdbec34164f39b91b1a8"
+        }
+      ],
+      "purl": "pkg:cargo/wasm-bindgen-macro@0.2.131",
+      "type": "library",
+      "version": "0.2.131"
+    },
+    {
+      "bom-ref": "cargo:wasm-bindgen-shared@0.2.131",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "wasm-bindgen-shared",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "dade1fafdb9d96e4fe7a4797eab844745770c213fed7782d44f9315167bc87b4"
+        }
+      ],
+      "purl": "pkg:cargo/wasm-bindgen-shared@0.2.131",
+      "type": "library",
+      "version": "0.2.131"
+    },
+    {
+      "bom-ref": "cargo:wasm-bindgen@0.2.131",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "wasm-bindgen",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "18e5f814917065b8ddd19846d13f505774b4a5467eecb0bbe8d4b09212855868"
+        }
+      ],
+      "purl": "pkg:cargo/wasm-bindgen@0.2.131",
+      "type": "library",
+      "version": "0.2.131"
+    },
+    {
+      "bom-ref": "cargo:web-sys@0.3.108",
+      "licenses": [
+        {
+          "license": {
+            "name": "UNKNOWN \u2014 transitive metadata not audited"
+          }
+        }
+      ],
+      "name": "web-sys",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:cargo_checksum",
+          "value": "9c9d4be7b2cd23cc3846041f92aad9858065ac34a8c384770c82e5f6a5a2f937"
+        }
+      ],
+      "purl": "pkg:cargo/web-sys@0.3.108",
+      "type": "library",
+      "version": "0.3.108"
+    },
+    {
+      "bom-ref": "rune:procwatch@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "procwatch",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/procwatch@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-a11y@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-a11y",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-a11y@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-alloc@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-alloc",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-alloc@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-codecs@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-codecs",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-codecs@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-core@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-core",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-core@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-cpu-boot@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-cpu-boot",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-cpu-boot@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-dbus@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-dbus",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-dbus@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-deflate@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-deflate",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-deflate@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-devtools@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-devtools",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-devtools@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-edit@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-edit",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-edit@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-el@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-el",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-el@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-font@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-font",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-font@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-gpu@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-gpu",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-gpu@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-host@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-host",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-host@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-image@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-image",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-image@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-json@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-json",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-json@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-justify@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-justify",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-justify@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-layout@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-layout",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-layout@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-media-av@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-media-av",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-media-av@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-media-surface@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-media-surface",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-media-surface@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-motion@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-motion",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-motion@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-objc@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-objc",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-objc@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-paint@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-paint",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-paint@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-present@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-present",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-present@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-preview@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-preview",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-preview@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-render-core@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-render-core",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-render-core@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-render-fx@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-render-fx",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-render-fx@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-runtime-a11y@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-runtime-a11y",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-runtime-a11y@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-runtime-paint@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-runtime-paint",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-runtime-paint@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-runtime@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-runtime",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-runtime@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-shape@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-shape",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-shape@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-shell@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-shell",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-shell@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-staging@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-staging",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-staging@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-svg@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-svg",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-svg@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-text-fonts@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-text-fonts",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-text-fonts@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-text-raster@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-text-raster",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-text-raster@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-text-types@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-text-types",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-text-types@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-text@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-text",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-text@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-time@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-time",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-time@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-transfer@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-transfer",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-transfer@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-unicode@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-unicode",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-unicode@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-unix@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-unix",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-unix@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-vector@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-vector",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-vector@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-vk-ffi@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-vk-ffi",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-vk-ffi@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-wayland@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-wayland",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-wayland@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-win-com@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-win-com",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-win-com@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-win32@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-win32",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-win32@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune-window@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-window",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-window@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    },
+    {
+      "bom-ref": "rune:rune-xkb@0.1.0",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune-xkb",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune-xkb@0.1.0",
+      "type": "library",
+      "version": "0.1.0"
+    },
+    {
+      "bom-ref": "rune:rune@0.0.1",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anomalyco/rune"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "rune",
+      "properties": [
+        {
+          "name": "proxybot:source",
+          "value": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        },
+        {
+          "name": "proxybot:license_status",
+          "value": "declared"
+        },
+        {
+          "name": "proxybot:rune_rev",
+          "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+        }
+      ],
+      "purl": "pkg:cargo/rune@0.0.1",
+      "type": "library",
+      "version": "0.0.1"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "workspace:proxybot-desktop-spike@0.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "proxybot-desktop-spike",
+      "type": "application",
+      "version": "0.0.1"
+    },
+    "properties": [
+      {
+        "name": "proxybot:lockfile_sha256",
+        "value": "65344b6c2c4d982830571088303ea8c02197fcf5529db9fcaba45911fc7b4466"
+      },
+      {
+        "name": "proxybot:rune_rev",
+        "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+      },
+      {
+        "name": "proxybot:inventory_schema",
+        "value": "1"
+      }
+    ],
+    "tools": {
+      "components": [
+        {
+          "name": "proxybot-desktop-release-inventory",
+          "type": "application",
+          "version": "1"
+        }
+      ]
+    }
+  },
+  "specVersion": "1.5",
+  "version": 1
+}

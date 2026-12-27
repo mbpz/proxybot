@@ -1,0 +1,91 @@
+name: Desktop stable release (fail-closed signing gate)
+
+# Independent Desktop stable channel: desktop-vX.Y.Z tags only (preview tags
+# are handled by desktop-preview-release.yml and skipped here). This skeleton
+# intentionally FAILS CLOSED until real Developer ID/hardened-runtime/
+# notarization/stapler/Gatekeeper evidence exists; it never publishes an
+# unsigned artifact as stable and never moves minimal-v* tags.
+on:
+  push:
+    tags:
+      - 'desktop-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Desktop stable tag/version/commit
+    if: ${{ !contains(github.ref_name, '-preview.') }}
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      channel: ${{ steps.release.outputs.channel }}
+      commit: ${{ steps.release.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Resolve and validate Desktop stable tag
+        id: release
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF_TYPE" != "tag" ]]; then
+            echo "desktop-stable-release.yml only runs for tag pushes (got $REF_TYPE)" >&2
+            exit 1
+          fi
+          head="$(git rev-parse --verify HEAD)"
+          output="$(bash .github/scripts/validate-desktop-release-tag.sh "$TAG_NAME" desktop/Cargo.toml "$head")"
+          printf '%s\n' "$output" >> "$GITHUB_OUTPUT"
+          channel="$(printf '%s\n' "$output" | sed -n 's/^channel=//p')"
+          if [[ "$channel" != "stable" ]]; then
+            echo "desktop-stable-release.yml only accepts desktop-vX.Y.Z stable tags (got $channel)" >&2
+            exit 1
+          fi
+
+  stable-gate:
+    name: Fail-closed stable signing/notarization/Gatekeeper gate
+    needs: validate
+    if: ${{ !contains(github.ref_name, '-preview.') }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify stable signing credential names (step-level env only)
+        shell: bash
+        env:
+          DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64: ${{ secrets.DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64 }}
+          DESKTOP_MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DESKTOP_MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          DESKTOP_MACOS_KEYCHAIN_PASSWORD: ${{ secrets.DESKTOP_MACOS_KEYCHAIN_PASSWORD }}
+          DESKTOP_MACOS_SIGNING_IDENTITY: ${{ secrets.DESKTOP_MACOS_SIGNING_IDENTITY }}
+          DESKTOP_APPLE_NOTARY_KEY_ID: ${{ secrets.DESKTOP_APPLE_NOTARY_KEY_ID }}
+          DESKTOP_APPLE_NOTARY_ISSUER_ID: ${{ secrets.DESKTOP_APPLE_NOTARY_ISSUER_ID }}
+          DESKTOP_APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.DESKTOP_APPLE_NOTARY_KEY_P8_BASE64 }}
+        run: bash .github/scripts/desktop-signing-preflight.sh --require-stable
+      - name: Require real signed/notarized/stapled/Gatekeeper evidence
+        shell: bash
+        env:
+          DESKTOP_STABLE_SIGNING_EVIDENCE: ${{ vars.DESKTOP_STABLE_SIGNING_EVIDENCE }}
+        run: |
+          set -euo pipefail
+          # A real stable pipeline must produce verified codesign/notarytool/
+          # stapler/Gatekeeper receipts in a dedicated signing job; this
+          # skeleton has no such receipt and therefore fails closed. The
+          # evidence path is a required operator-supplied verified artifact.
+          python3 .github/scripts/desktop_release_package.py stable-gate \
+            --tag "${{ needs.validate.outputs.tag }}" \
+            --version "${{ needs.validate.outputs.version }}" \
+            --commit "${{ needs.validate.outputs.commit }}" \
+            --evidence "${DESKTOP_STABLE_SIGNING_EVIDENCE:-}"

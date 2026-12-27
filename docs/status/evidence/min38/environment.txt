@@ -1,0 +1,12 @@
+date_utc=2026-12-27T09:59:39Z
+base_commit=02c2875a24a000de7d73465bea57f13af7d1c04a
+branch=dsh/pb2-d6-desktop-release
+worktree=.agents/worktrees/dsh-pb2-d6-desktop-release
+macos=27.3.1
+arch=arm64
+python=Python 3.12.2
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo=cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+desktop_package=proxybot-desktop-spike 0.0.1
+rune_rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75
+cargo_lock_sha256=65344b6c2c4d982830571088303ea8c02197fcf5529db9fcaba45911fc7b4466
