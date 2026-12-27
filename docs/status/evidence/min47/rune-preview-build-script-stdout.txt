@@ -1,0 +1,11 @@
+cargo::rerun-if-changed=build.rs
+cargo::rerun-if-env-changed=RUNE_BUILD_REV
+cargo::rerun-if-env-changed=RUNE_TRACK_GIT_HEAD
+cargo::rerun-if-env-changed=CI
+cargo::rerun-if-env-changed=PROFILE
+cargo::rerun-if-env-changed=GIT_DIR
+cargo::rerun-if-env-changed=GIT_COMMON_DIR
+cargo::rerun-if-env-changed=GIT_WORK_TREE
+cargo::rustc-env=RUNE_BUILD_REV=fe9b5cfd5409a32d66958d3ecad4645197ae2c75
+cargo::rerun-if-env-changed=RUNE_DYLIB_RUSTC_TAG
+cargo::rustc-env=RUNE_DYLIB_ABI_FINGERPRINT=hot-disabled

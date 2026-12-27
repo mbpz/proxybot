@@ -59,7 +59,7 @@
   ],
   "closure_source_digest_sha256": "bbddbc5677cec3825c33f5990ca7afd706291f3049223fa9c614e9c4e4730132",
   "verified_blob_count": 7594,
-  "cargo_lock_sha256": "1141655b20aa2f64372e0a5fd00049bcb55c71bb66c02e909d6fd61b29007bac",
+  "cargo_lock_sha256": "65344b6c2c4d982830571088303ea8c02197fcf5529db9fcaba45911fc7b4466",
   "source_verified": true,
   "optional_companion": {
     "name": "psychoscript",
@@ -99,5 +99,5 @@
       "sha256": "5fb1e4a535731721f4ce7d0518479f928a154abb12147a958e372055bd1639d9"
     }
   ],
-  "verification_note": "Pinned sparse checkout verified by git blob id; full Cargo git URL fetch of the immutable commit is still a D1 gate because it was interrupted on the slow network."
+  "verification_note": "Pinned cargo git checkout (from the immutable git URL+rev clean build) verified by git blob id; Cargo.lock is the generated git+https source lock (50 Rune git packages)."
 }

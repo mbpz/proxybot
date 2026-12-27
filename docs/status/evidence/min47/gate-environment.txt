@@ -1,0 +1,8 @@
+cargo=cargo 1.100.1 (3acc79c0c 2026-11-05)
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+checkout=/tmp/pb2-d1-rune-gate/cargo-home/git/checkouts/rune-c9b805e9ed8a3730/fe9b5cf
+checkout_head=fe9b5cfd5409a32d66958d3ecad4645197ae2c75
+checkout_tracked_dirty_bytes=0
+RUNE_BUILD_REV_env=<unset>
+RUNE_DYLIB_ABI_FINGERPRINT_env=<unset>
+proxy=http://127.0.0.1:7897

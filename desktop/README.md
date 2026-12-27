@@ -1,4 +1,4 @@
-# ProxyBot native desktop spike (MIN-32 + MIN-43)
+# ProxyBot native desktop spike (MIN-32 + MIN-43 + MIN-47)
 
 **Status: Conditional-Go for D1 only — D3 is held; not integrated, not production.**
 
@@ -39,21 +39,33 @@ Supported by current evidence:
 - genuinely idle debug measurements with `PB2_SPIKE_HEARTBEAT_MS=0` (no heartbeat, no
   status-file redraws): 8 s and 16 s runs show zero produced/received events and flat
   CPU/RSS;
+- **D1 hard gate clean git-source build — PASS (MIN-47):** the committed manifest is
+  the fixed `git = "https://github.com/anomalyco/rune"` + `rev = fe9b5cfd…` form and
+  `desktop/Cargo.lock` is its generated git+https lock (50 Rune git packages). In an
+  isolated `CARGO_HOME` + target, `cargo generate-lockfile` (37.94 s),
+  `cargo check --locked` (30.09 s) and `cargo test --locked` (7/7) passed with
+  `RUNE_BUILD_REV`/`RUNE_DYLIB_ABI_FINGERPRINT` unset; the real
+  `rune-preview/build.rs` emitted `RUNE_BUILD_REV=fe9b5cfd…` and
+  `RUNE_DYLIB_ABI_FINGERPRINT=hot-disabled` (not `local-spike-fixture`). Reproduce with
+  `desktop/scripts/git-source-gate.sh`; see
+  `../docs/status/2026-12-27-min47-rune-git-source-windows-gate.md`.
+- **Windows x64 compile precheck — PASS (MIN-47):** an isolated rustup 1.100.1 with
+  `x86_64-pc-windows-msvc` compiled the clean git-source desktop crate (25.00 s, incl.
+  `rune-win32`/`rune-win-com`/`rune-window`) and `crates/proxybot-core`; see
+  `desktop/scripts/windows-target-gate.sh` and the MIN-47 report. This is compile-only,
+  not a Windows runtime or real-window claim.
 - deterministic headless PNG + JSON tree + scripted interaction gate.
 
-Remaining D1/D3 gates and blockers:
+Gate status after MIN-47 (2026-12-27):
 
-1. **Clean git-source build:** `Cargo.git.toml` is the fixed URL + immutable rev
-   template, but the verified local build still uses the path-source `Cargo.toml`
-   against a sparse pinned checkout because the full Cargo git fetch was interrupted
-   on the slow network (~8.4 MB). A clean `cargo generate-lockfile`/build from
-   `Cargo.git.toml` + `Cargo.lock` in normal CI is a **hard D1 gate**.
+1. **Clean git-source build — PASS (MIN-47):** see the evidence bullet above; the D1
+   hard gate is closed.
 2. **Release performance:** all measurements below are **debug** builds. Release cold
    start, idle CPU/RSS, virtual-list scroll budget and binary/packaging size have not
    been measured; hold D3 until measured against an agreed budget.
-3. **Windows x64:** BLOCKED here — no rustup and no `x86_64-pc-windows-msvc` std/core
-   (`E0463`), and Windows-only Rune sources are not in the macOS sparse closure. No
-   Windows compile or real-window run is claimed.
+3. **Windows x64 real runtime:** compile precheck **PASS** (MIN-47, isolated rustup
+   1.100.1 + `x86_64-pc-windows-msvc`); there is still no Windows real-window/scripted
+   smoke, packaging or runtime evidence, so D3 holds.
 4. **Real host interaction:** real OS IME candidate/preedit/commit, physical
    Cmd/Ctrl+C/V/X/A and selection, accessibility/VoiceOver, resize/minimize/multi-monitor
    remain manual gates. The clipboard evidence is a synthetic scripted host
@@ -63,8 +75,8 @@ Remaining D1/D3 gates and blockers:
    notarization, and `rune bundle`/`rune-mac`/`scripts/mac-app` live install was not run.
 6. **Supply chain:** six Rune/asset license/notice texts are copied and verified, but
    the full transitive dependency/license gate is still required before shipping; the
-   pinned toolchain is Rune's 1.99.1 while this host used Homebrew rustc/cargo 1.100.1
-   (no rustup).
+   pinned toolchain is Rune's 1.99.1 while the D0 measurements used Homebrew
+   rustc/cargo 1.100.1 and the MIN-47 gate used isolated rustup rustc/cargo 1.100.1.
 7. **Long-lived production behavior:** soak/memory growth, multiple windows, native menu
    integration and Rune API churn remain unverified.
 
@@ -87,41 +99,43 @@ Remaining D1/D3 gates and blockers:
 | Pinned commit | `fe9b5cfd5409a32d66958d3ecad4645197ae2c75` |
 | Commit date | `2026-12-23T18:24:07-05:00` |
 | Features | `a11y-tree`, `cpu-boot`, `full-runtime`, `headless`, `json`, `metal-backend`, `png`, `text-edit`, `text-full`, `tooling`, `virtual-list` |
-| Active closure | 39 crates (includes `rune-preview` pulled by `tooling`) |
-| Pin evidence | 7,594 git blobs verified against pinned `HEAD`/`FETCH_HEAD`; 6 license/notice copies verified verbatim; 74 lock packages, one Rune package, 39 local path crates |
+| Active closure | 39 crates on macOS (includes `rune-preview` pulled by `tooling`); the git-source lock resolves 50 Rune git packages incl. 11 target-only crates (`rune-win32`, `rune-win-com`, `rune-window`, …) |
+| Pin evidence | 7,594 git blobs verified against the pinned cargo git checkout (clean tracked tree, HEAD = rev); 6 license/notice copies verified verbatim; 74 lock packages: one Rune, 50 Rune git packages at the pinned rev, 23 registry packages with checksums |
 | Optional companion | `psychoscript` @ `8e22e3f360341c831c7483b6fa3589da310fd180` is inactive for these features and absent from `Cargo.lock` |
 
-**Verified build path:** `desktop/Cargo.toml` is the local pinned-source verification
-manifest (path into the sparse checkout of the exact commit); `Cargo.lock` records those
-path packages. It builds and tests with **no** `RUNE_BUILD_REV` or
-`RUNE_DYLIB_ABI_FINGERPRINT` environment overrides because the real
-`crates/rune-preview/build.rs` was restored from the pinned git blob. `Cargo.git.toml`
-is the commit-ready fixed `git = ...` + `rev = ...` template with identical features;
-it is not used to build here because the full Cargo git fetch did not complete on the
-slow network (recorded honestly; see `Cargo.lock` path sources and the log
-`artifacts/logs/cargo-git-fetch-incomplete.log`, which records the interrupted fetch
-entering `Updating git repository`).
+**Verified build path (MIN-47):** both `desktop/Cargo.toml` and the clean-copy copy
+`desktop/Cargo.git.toml` carry the fixed `https://github.com/anomalyco/rune` git URL +
+`rev = fe9b5cfd…` and identical features; `desktop/Cargo.lock` is the generated
+git+https lock. The gate runs in an isolated `CARGO_HOME` + target:
+`desktop/scripts/git-source-gate.sh` (it seeds only the crates.io registry cache and does
+not copy `~/.cargo/git`); `cargo generate-lockfile -vv`, `cargo check --locked` and
+`cargo test --locked` all passed with `RUNE_BUILD_REV` and `RUNE_DYLIB_ABI_FINGERPRINT`
+unset. The real `crates/rune-preview/build.rs` from the git checkout emitted
+`RUNE_BUILD_REV=fe9b5cfd…` and `RUNE_DYLIB_ABI_FINGERPRINT=hot-disabled` into the build
+output — no `local-spike-fixture` or `/tmp` path dependency exists. The full git
+checkout has real source/assets for all crates (no sparse placeholders). See
+`../docs/status/evidence/min47/` and the
+[MIN-47 report](../docs/status/2026-12-27-min47-rune-git-source-windows-gate.md).
 
-Local sparse-checkout placeholders: the active 39 crates contain real pinned source and
-assets; 131 omitted example/test/bench targets and 59 non-active workspace member src
-targets exist as local-only empty files so Cargo can parse the sparse workspace. They
-are never compiled and the closure blob check would fail if any active-closure file
-were a stub (0 missing/modified among 7,594).
-
-The pin checker derives the source root from `--rune-src`, `$RUNE_SRC`, or the local
-`Cargo.toml` path dependency (no hard-coded checkout path in the checker):
+The pin checker derives the source root from `--rune-src`, `$RUNE_SRC`, or auto-discovers
+the pinned checkout under `$CARGO_HOME/git/checkouts/rune-*/*` whose HEAD equals the pin.
+It verifies the 7,594-blob macOS closure, licenses, manifests, and the git-source lock
+shape (50 Rune git packages; no `/tmp` path; registry checksums):
 
 ```bash
+python3 -I desktop/scripts/check_rune_pin.py --rune-src "$RUNE_SRC"
+# or with CARGO_HOME pointing at the checkout/cargo cache, auto-discovery works:
 python3 -I desktop/scripts/check_rune_pin.py
-# optional: python3 -I desktop/scripts/check_rune_pin.py --rune-src "$RUNE_SRC"
 ```
 
 Pin upgrade policy: pin only immutable 40-character commits (never `dev`/branches/tags);
-update `Cargo.git.toml`, `rune-pin.json`, `src/main.rs` (`RUNE_REV`) and the lock
-together; regenerate with `--write`; verify all closure blobs + license copies; rerun
-tests/clippy/fmt/headless gate and macOS + Windows validation; never add Rune to
-`minimal/`. Any companion crate such as `psychoscript` needs its own immutable pin and
-is added only if a selected feature activates it.
+update `Cargo.toml`, `Cargo.git.toml`, `Cargo.lock`, `rune-pin.json`, and
+`src/main.rs` (`RUNE_REV`) together; regenerate the git-source lock in an isolated env
+and run `desktop/scripts/git-source-gate.sh`; regenerate `rune-pin.json` with `--write`;
+verify all closure blobs + license copies; rerun tests/clippy/fmt/headless gate and
+macOS + Windows compile validation; never add Rune to `minimal/`. Any companion crate
+such as `psychoscript` needs its own immutable pin and is added only if a selected
+feature activates it.
 
 ## Licenses and assets
 
@@ -177,10 +191,10 @@ cargo test --locked --manifest-path desktop/Cargo.toml
 cargo build --locked --manifest-path desktop/Cargo.toml
 ```
 
-The build assumes the local sparse pinned checkout already referenced by
-`desktop/Cargo.toml` (or the same files staged at that path). On a normal network,
-replace `desktop/Cargo.toml` with `desktop/Cargo.git.toml`, regenerate `Cargo.lock`, and
-run the same commands; that clean git-source path is an open D1 gate here.
+`desktop/Cargo.toml` now uses the pinned git URL+rev; the first build fetches Rune into
+`$CARGO_HOME` (network needed). For a reproducible isolated verification use
+`desktop/scripts/git-source-gate.sh` (see MIN-47) and keep the two `RUNE_*` override
+variables unset; the real `rune-preview/build.rs` supplies the revision/fingerprint.
 
 ### Real-window commands
 
@@ -263,8 +277,11 @@ module; no full `rune bundle`/`rune-mac` validation is claimed.
 ## Measured evidence (debug build only)
 
 Environment: macOS arm64 (Apple M4, 16 GB, macOS 27.3.1), Homebrew rustc/cargo 1.100.1
-(Rune `rust-toolchain.toml` says 1.99.1; no rustup), debug binary, no RUNE env overrides.
-No release profile was built or measured. Logs are in `desktop/artifacts/logs/`; evidence file hashes are listed in
+for the D0 measurements (Rune `rust-toolchain.toml` says 1.99.1; no rustup on the host
+at D0 time), debug binary, no RUNE env overrides. MIN-47 separately used an isolated
+rustup 1.100.1 for the Windows target and its own evidence under
+`docs/status/evidence/min47/`. No release profile was built or measured. Logs are in
+`desktop/artifacts/logs/`; evidence file hashes are listed in
 `desktop/artifacts/MANIFEST.sha256`.
 
 | Area | Result | Evidence |
@@ -281,10 +298,10 @@ No release profile was built or measured. Logs are in `desktop/artifacts/logs/`;
 | Genuine idle 8 s (`PB2_SPIKE_HEARTBEAT_MS=0`) | 8.15 s real; user 0.23 s + sys 0.05 s; max RSS 204,111,872 B (~194.7 MiB); produced 0, received 0, event_count 0; hook fields true/stopped; setup 69 ms / first poll 111 ms | `real-window/idle-8000-status.json`, `idle-8000-time.log` |
 | Genuine idle 16 s (`PB2_SPIKE_HEARTBEAT_MS=0`) | 16.10 s real; user 0.23 s + sys 0.06 s; max RSS 204,210,176 B (~194.8 MiB); produced 0, received 0, event_count 0; hook fields true/stopped. Marginal over 8 s: +7.95 s wall, +0.01 s CPU (0.01 s timer granularity ≈0.13% of one core), +98,304 B max RSS | `real-window/idle-16000-status.json`, `idle-16000-time.log` |
 | Bundle dry-run (debug) | Ad-hoc signed; `codesign --verify --deep --strict` rc 0; designated requirement satisfied; `TeamIdentifier=not set`; `spctl --assess` rejected rc 3; bundled launch rc 0; hook fields true/stopped; setup 89 ms / first poll 138 ms | `bundle-dry-run/signing.txt`, `inventory.txt`, `launch.log`, `status.json` |
-| Windows x64 | **BLOCKED**: no rustup, target std/core missing (`E0463`), `cargo check --target x86_64-pc-windows-msvc` rc 101; Windows-only Rune sources not in macOS sparse closure | `platform/windows-x64-check.log` |
-| Pin check | 7,594 pinned blobs, 39 crates, 6 license copies, 74 lock packages, Lite `minimal/` clean | `logs/pin-check.log`, `rune-pin.json` |
+| Windows x64 compile (MIN-47) | **PASS**: isolated rustup 1.100.1 + `x86_64-pc-windows-msvc`; clean git-source `cargo check --target x86_64-pc-windows-msvc` for desktop (25.00 s, incl. `rune-win32` / `rune-win-com`) and `crates/proxybot-core`; compile-only, no Windows runtime/window claim | `../docs/status/evidence/min47/windows-check-desktop.log`, `windows-check-core.log` |
+| Pin check | 7,594 pinned blobs, 39 blob-verified macOS crates, 6 license copies, 74 lock packages (50 Rune git packages at the pinned rev), Lite `minimal/` clean | `../docs/status/evidence/min47/pin-check.log`, `rune-pin.json` |
 | Headless regression gate | Passed (light + scripted dark semantic tree assertions) | `logs/headless-gate.log` |
-| Gates | desktop tests 7/7, clippy `-D warnings` (`--no-deps`), fmt, headless gate, pin; minimal tests 150 passed/6 ignored and clippy pass | `logs/final-gates.log` |
+| Gates | desktop tests 7/7, clippy `-D warnings` (`--no-deps`), fmt, headless gate, pin; minimal tests 150 passed/6 ignored and clippy pass; **MIN-47 clean git-source build + Windows x64 compile gate PASS** | `logs/final-gates.log`, `../docs/status/evidence/min47/` |
 
 Notes: debug timings are not production numbers; the 250 ms heartbeat run is an
 active/heartbeat smoke, not idle. The idle runs disable heartbeats and only write status
@@ -314,8 +331,9 @@ checks.
 
 ## Not claimed
 
-No production integration, no Lite release-line change, no `minimal/` code change; no
-Windows compile/run; no Linux/mobile; no real OS IME; no physical Cmd+C/V or rich/image
-clipboard; no screen-reader acceptance; no full `rune bundle`/`rune-mac`/live installer;
-no Developer ID signing/notarization/Gatekeeper acceptance; no release-build
-performance; no complete Cargo git-source build from `Cargo.git.toml` yet.
+No production integration, no Lite release-line change, no `minimal/` code change;
+Windows x64 **compile check only** (no Windows runtime/real-window smoke); no
+Linux/mobile; no real OS IME; no physical Cmd+C/V or rich/image clipboard; no
+screen-reader acceptance; no full `rune bundle`/`rune-mac`/live installer; no Developer
+ID signing/notarization/Gatekeeper acceptance; no release-build performance. The D1
+clean git-source gate passed in MIN-47; D3 still holds.

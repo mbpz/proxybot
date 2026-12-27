@@ -1,0 +1,2 @@
+    Checking proxybot-desktop-spike v0.0.1 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-d1-rune-gate/desktop)
+    Finished `dev` profile [unoptimized] target(s) in 0.58s

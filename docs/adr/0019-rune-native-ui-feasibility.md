@@ -1,10 +1,10 @@
-# 0019. Native desktop UI feasibility: Rune spike (PB2-D0 / MIN-32 + MIN-43)
+# 0019. Native desktop UI feasibility: Rune spike (PB2-D0 / MIN-32 + MIN-43 + MIN-47 gate)
 
 - **Status:** Proposed — **Conditional-Go for D1 only; D3 held; not accepted for
   shipping.** Neither unconditional Go nor No-Go.
 - **Date:** 2026-12-26 (MIN-32 initial; MIN-43 review remediation folded into this single
-  ADR-0019)
-- **Related:** MIN-32, MIN-43, PB2-D0, ADR-0004, ADR-0006, ADR-0012, ADR-0014
+  ADR-0019); MIN-47 gate update 2026-12-27
+- **Related:** MIN-32, MIN-43, MIN-47, PB2-D0, PB2-D1, ADR-0004, ADR-0006, ADR-0012, ADR-0014
 
 ## Context
 
@@ -15,7 +15,9 @@ without committing to a rewrite or touching the Lite release line. MIN-43 is the
 remediation of that spike: real quit-path bridge join evidence, restoring the pinned
 `crates/rune-preview/build.rs`, closure-wide blob pin verification, genuinely idle
 measurements, synthetic system-clipboard round trip, consolidation of evidence/ADR/
-README/manifest/licenses, and cleanup of stale workarounds.
+README/manifest/licenses, and cleanup of stale workarounds. MIN-47 closes the D1
+clean git-source hard gate and records the Windows x64 compile precheck; Windows
+runtime/real-window evidence is still a D3 gate.
 
 Constraints: do not modify `main`, Linear, releases or `minimal/`; do not put Rune in
 `minimal/`; do not change system proxy/pf/forwarding/launchd/keychain/CA state; do not
@@ -52,8 +54,9 @@ spike builds/tests **without** `RUNE_BUILD_REV` or
    `bridge_running=false`, `bridge_joined=true`, `quit_cleanup_count=1`,
    `phase="stopped"`. Headless Drop cancellation remains tested.
 5. **Pin and upgrade policy.** Pin only immutable 40-character commits (never
-   `dev`/branches/tags). Update `desktop/Cargo.git.toml` (fixed URL + rev template),
-   `desktop/rune-pin.json`, `desktop/src/main.rs` (`RUNE_REV`) and the lock together;
+   `dev`/branches/tags). Update `desktop/Cargo.toml` + `desktop/Cargo.git.toml`
+   (fixed git URL + rev), `desktop/Cargo.lock`, `desktop/rune-pin.json`, and
+   `desktop/src/main.rs` (`RUNE_REV`) together;
    verify the full active-closure git blob set (currently 7,594 blobs across 39 crates,
    including `build.rs`, assets and manifests) and the six license/notice copies;
    regenerate checksums with `--write` after an intentional update; rerun tests,
@@ -62,12 +65,15 @@ spike builds/tests **without** `RUNE_BUILD_REV` or
    selected feature activates them. Environment-variable fake fingerprints or
    `local-spike-fixture` values are not a production path.
 6. **Platform boundary.** Verified locally on macOS arm64 with a debug binary and
-   Homebrew rustc/cargo 1.100.1 (Rune `rust-toolchain.toml` pins 1.99.1; no rustup
-   here). Windows x64 is **BLOCKED** (no Windows target std/core; Windows-only Rune
-   sources not in macOS sparse closure), no Windows compile/run is claimed. Linux,
-   mobile, release performance, real OS IME, physical Cmd+C/V, accessibility, full
-   `rune bundle`/`rune-mac`, Developer ID signing/notarization, and long-lived soak
-   remain unverified.
+   rustc/cargo 1.100.1 (Rune `rust-toolchain.toml` pins 1.99.1). **MIN-47:** clean
+   git-source build on macOS (isolated `CARGO_HOME`/target, real
+   `rune-preview/build.rs`, no `RUNE_BUILD_REV`/`RUNE_DYLIB_ABI_FINGERPRINT` override)
+   **PASS**; Windows x64 **compile check PASS** (isolated rustup 1.100.1 +
+   `x86_64-pc-windows-msvc`; clean git-source desktop incl.
+   `rune-win32`/`rune-win-com`, and `crates/proxybot-core`). Windows **runtime /
+   real-window** smoke is still unverified. Linux, mobile, release performance, real
+   OS IME, physical Cmd+C/V, accessibility, full `rune bundle`/`rune-mac`, Developer
+   ID signing/notarization, and long-lived soak remain unverified.
 7. **License boundary.** Rune is MIT; Inter and IBM Plex Mono are SIL OFL 1.1;
    `rune-a11y` and `rune-svg` have their own notices; Tokio is MIT. Six verbatim
    license/notice copies live in `desktop/licenses/` and are checked against the pinned
@@ -76,16 +82,23 @@ spike builds/tests **without** `RUNE_BUILD_REV` or
 
 ### D1/D3 gates and blockers
 
-- **D1 hard gate — clean git-source build:** the local verified build uses path-source
-  `desktop/Cargo.toml` against the pinned sparse checkout; `Cargo.git.toml` is the
-  fixed `https://github.com/anomalyco/rune` + `rev=fe9b5cfd…` template, but a full
-  Cargo git fetch was interrupted on the slow network (~8.4 MB). Regenerate
-  `Cargo.lock` from `Cargo.git.toml` and build in normal CI before D1 is closed.
+- **D1 hard gate — clean git-source build: PASS (MIN-47, 2026-12-27).**
+  `desktop/Cargo.toml` and `desktop/Cargo.git.toml` pin
+  `https://github.com/anomalyco/rune` at `rev=fe9b5cfd…`; `desktop/Cargo.lock` is the
+  generated git+https lock (74 packages, 50 Rune git packages). In an isolated
+  `CARGO_HOME`/target, `cargo generate-lockfile -vv` (37.94 s), `cargo check --locked`
+  (30.09 s) and `cargo test --locked` (7/7) passed with the `RUNE_*` overrides unset;
+  the real `crates/rune-preview/build.rs` emitted `RUNE_BUILD_REV=fe9b5cfd…` and
+  `RUNE_DYLIB_ABI_FINGERPRINT=hot-disabled`; the cargo git checkout is at the pinned
+  HEAD with no tracked edits. Reproduce with `desktop/scripts/git-source-gate.sh`;
+  evidence in `docs/status/evidence/min47/` and
+  `docs/status/2026-12-27-min47-rune-git-source-windows-gate.md`.
 - **D3 gates:** release-build performance budgets (cold start, idle CPU/RSS, virtual
-  list scroll, binary/packaging size); Windows x64 compile + real-window smoke; real
-  OS IME, physical clipboard/drag/selection, accessibility, resize/multi-window;
-  Developer ID signing/notarization and supported bundle/installer flow; pinned
-  toolchain 1.99.1 validation; full dependency/license gate; soak/memory behavior.
+  list scroll, binary/packaging size); Windows x64 **real-window** smoke (compile
+  precheck PASS in MIN-47; runtime still unverified); real OS IME, physical
+  clipboard/drag/selection, accessibility, resize/multi-window; Developer ID
+  signing/notarization and supported bundle/installer flow; pinned toolchain 1.99.1
+  validation; full dependency/license gate; soak/memory behavior.
 
 ### `RuneUi` adapter fallback conditions
 
@@ -113,11 +126,15 @@ Full detail and caveats are in [`desktop/README.md`](../../desktop/README.md). A
 measurements below are **debug** builds; no release measurement is claimed.
 
 - **Pin/build:** `python3 -I desktop/scripts/check_rune_pin.py` → 7,594 pinned git blobs
-  across 39 crates, 74 lock packages, six license/notice copies matching pinned source,
-  `Cargo.git.toml` fixed URL+rev, Lite `minimal/` clean; build/test succeed without
-  `RUNE_BUILD_REV`/`RUNE_DYLIB_ABI_FINGERPRINT` (`desktop/artifacts/logs/pin-check.log`,
-  `desktop/rune-pin.json`, `desktop/licenses/`). Full Cargo git fetch remains
-  incomplete (`desktop/artifacts/logs/cargo-git-fetch-incomplete.log`).
+  across 39 crates, 74 lock packages (50 Rune git packages from the pinned rev), six
+  license/notice copies matching pinned source, `Cargo.toml` + `Cargo.git.toml` fixed
+  URL+rev, Lite `minimal/` clean; build/test succeed without
+  `RUNE_BUILD_REV`/`RUNE_DYLIB_ABI_FINGERPRINT`
+  (`docs/status/evidence/min47/pin-check.log`, `desktop/rune-pin.json`,
+  `desktop/licenses/`). **MIN-47 clean git-source build PASS** (37.94 s lock gen,
+  30.09 s check, 7/7 tests; real `rune-preview/build.rs` emitted the revision/hot-disabled
+  fingerprint; `docs/status/evidence/min47/`). The historical D0 incomplete-fetch log at
+  `desktop/artifacts/logs/cargo-git-fetch-incomplete.log` is superseded.
 - **Runtime tests:** 7/7 pass (`cargo test --locked --manifest-path desktop/Cargo.toml`):
   Chinese/tree rendering, IME preedit+commit/theme, copy + clipboard-read paste,
   virtual-row window/scroll, Tokio delivery + Drop cancellation, bounded queue drops,
@@ -150,12 +167,18 @@ measurements below are **debug** builds; no release measurement is claimed.
   `TeamIdentifier=not set`, `spctl --assess` rejected rc 3, bundled launch rc 0 with
   hook cleanup true/stopped (`desktop/artifacts/bundle-dry-run/`); not Developer ID
   signed/notarized; `scripts/mac-app`/`rune bundle` live flow not run.
-- **Windows x64:** **BLOCKED** — `cargo check --target x86_64-pc-windows-msvc` fails
-  `E0463` missing `core`/`std`, rc 101; no rustup
-  (`desktop/artifacts/platform/windows-x64-check.log`).
+- **Windows x64 compile (MIN-47): PASS** — isolated rustup 1.100.1 +
+  `x86_64-pc-windows-msvc`; clean git-source desktop `cargo check --target
+  x86_64-pc-windows-msvc` 25.00 s (incl. `rune-win32`, `rune-win-com`,
+  `rune-window`) and `crates/proxybot-core` Windows check 3.86 s; both exit 0.
+  Compile-only: no Windows runtime/real-window claim
+  (`docs/status/evidence/min47/windows-check-desktop.log`,
+  `windows-check-core.log`). The historical D0 E0463 log remains at
+  `desktop/artifacts/platform/windows-x64-check.log`.
 - **Gates:** desktop tests 7/7, clippy `-D warnings` (`--no-deps`), fmt, headless gate,
   pin; minimal tests 150 passed / 6 ignored and clippy pass
-  (`desktop/artifacts/logs/final-gates.log`).
+  (`desktop/artifacts/logs/final-gates.log`); MIN-47 clean git-source build + Windows
+  x64 compile precheck PASS (`docs/status/evidence/min47/`).
 
 ## Consequences
 

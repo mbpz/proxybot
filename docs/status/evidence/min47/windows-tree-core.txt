@@ -1,0 +1,12 @@
+proxybot-core v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-d1-rune-gate/crates/proxybot-core)
+└── serde v1.0.230
+    ├── serde_core v1.0.230
+    └── serde_derive v1.0.230 (proc-macro)
+        ├── proc-macro2 v1.0.112
+        │   └── unicode-ident v1.0.27
+        ├── quote v1.0.47
+        │   └── proc-macro2 v1.0.112 (*)
+        └── syn v3.0.10
+            ├── proc-macro2 v1.0.112 (*)
+            ├── quote v1.0.47 (*)
+            └── unicode-ident v1.0.27

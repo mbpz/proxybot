@@ -1,0 +1,16 @@
+# MIN-47 PB2-D1-gate results (all from this worktree / isolated work dir)
+manual_git_source_generate_exit=0        # 37.94s real
+manual_git_source_check_exit=0           # 30.09s build; exit 0
+manual_desktop_git_source_test_exit=0    # 7 passed, 0 failed (40.20s build)
+manual_windows_check_desktop_exit=0      # x86_64-pc-windows-msvc, 25.00s
+manual_windows_check_core_exit=0         # x86_64-pc-windows-msvc, 3.86s
+manual_rustup_install_exit=0
+manual_rustup_target_list_contains_x86_64-pc-windows-msvc=1
+desktop_fmt_exit=0
+desktop_clippy_exit=0
+desktop_git_source_build_exit=0
+headless_gate_exit=0
+pin_check_explicit_exit=0
+pin_check_autodiscovery_exit=0
+git_source_script_exit=0
+windows_script_exit=0

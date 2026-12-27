@@ -7,8 +7,8 @@ publish = false
 [workspace]
 
 [dependencies]
-# Local pinned source verification manifest.
-# Rune rev pin: fe9b5cfd5409a32d66958d3ecad4645197ae2c75
-# Final git manifest template: desktop/Cargo.git.toml
-rune = { path = "/tmp/rune-research/crates/rune", default-features = false, features = ["full-runtime", "headless", "tooling", "text-edit", "text-full", "virtual-list", "png", "json", "cpu-boot", "a11y-tree", "metal-backend"] }
+# Fixed immutable upstream pin: clean git-source build verified by MIN-47
+# (PB2-D1-gate). desktop/Cargo.lock is generated from this manifest with a real
+# git+https source and must stay locked to the same rev.
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["full-runtime", "headless", "tooling", "text-edit", "text-full", "virtual-list", "png", "json", "cpu-boot", "a11y-tree", "metal-backend"] }
 tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }
