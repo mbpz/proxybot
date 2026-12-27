@@ -1,0 +1,38 @@
+Observed real arm64 MIN-66 values
+{
+  "setup-ca-qr-tree.json": {
+    "setup-ports": "platform=macos · proxy=56743 · transparent=56744 · web=未监听 · ca=56745 · lan=192.168.3.207",
+    "d5-ca-summary": "CA：page=http://192.168.3.207:56745/ · certificate_visible=false",
+    "setup-ca-qr-title": "公开 CA 二维码",
+    "setup-ca-qr-instructions": "公开 CA 二维码：手机扫码先打开公开 CA 页面 → 在页面点击下载公开 CA 证书（ca.crt）→ 在手机上手动安装并信任（公开 CA 页面：http://192.168.3.207:56745/）。iOS：设置 → 通用 → 关于本机 → 证书信任设置开启完全信任；Android：设置 → 安全/加密与凭据 → 安装证书 → CA 证书，作为用户 CA 手动安装。二维码只编码后端真实绑定的公开 CA 页面地址，不包含也不要求分享 ca.key/私钥。",
+    "setup-ca-qr-url": "公开 CA 页面：http://192.168.3.207:56745/"
+  },
+  "guide-public-ca-qr-tree.json": {
+    "guide-dynamic-ca": "公开 CA 二维码：手机扫码先打开公开 CA 页面 http://192.168.3.207:56745/ → 点击下载 ca.crt → 手动安装",
+    "guide-http-step-1": "① 同一 Wi‑Fi：让手机/测试设备与这台 Mac 连接同一个 Wi‑Fi（AP/访客网络隔离时互相访问不到）；手机只通过 Wi‑Fi 设置接入，不需要安装 WireGuard 客户端，也不需要手机 VPN。",
+    "guide-http-step-2": "② 手机 Wi‑Fi 设置：Wi‑Fi → HTTP 代理 → 手动，服务器填 192.168.3.207，端口填 56743（完整地址：192.168.3.207:56743）；保持路由/DNS 为自动，不需要安装 WireGuard 客户端或 VPN。",
+    "guide-http-step-3": "③ 安装公开 CA：在应用内 Setup 或本使用指南查看【公开 CA 二维码】，用手机相机/浏览器扫码先打开公开 CA 页面（也可在设备浏览器打开 http://192.168.3.207:56745/），在页面点击下载公开 CA 证书（ca.crt）→ 在手机上手动安装并信任（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android：设置 → 安全/加密与凭据 → 安装证书 → CA 证书，作为用户 CA）。二维码只编码后端真实绑定的公开 CA 页面地址，不包含也不要求分享 ca.key/私钥。",
+    "guide-ca-qr-title": "公开 CA 二维码",
+    "guide-ca-qr-instructions": "公开 CA 二维码：手机扫码先打开公开 CA 页面 → 在页面点击下载公开 CA 证书（ca.crt）→ 在手机上手动安装并信任（公开 CA 页面：http://192.168.3.207:56745/）。iOS：设置 → 通用 → 关于本机 → 证书信任设置开启完全信任；Android：设置 → 安全/加密与凭据 → 安装证书 → CA 证书，作为用户 CA 手动安装。二维码只编码后端真实绑定的公开 CA 页面地址，不包含也不要求分享 ca.key/私钥。",
+    "guide-ca-qr-url": "公开 CA 页面：http://192.168.3.207:56745/",
+    "guide-wifi-gateway-note": "普通网关只支持 Wi‑Fi-only 的 SingBox 透明网关：手机只在 Wi‑Fi 设置里把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭；需要 macOS root/TUN/pf 与用户自行安装的 GPL-3.0 sing-box（with_gvisor，ProxyBot 不捆绑/不分发）；Desktop 不自提权。条件未知/不满足时必须回退 HTTP 代理，不能声称网关已就绪。",
+    "guide-singbox-step-1": "① 手机接入（只通过 Wi‑Fi 设置）：手机 Wi‑Fi → 当前网络 → 把“路由器/网关”设为 192.168.3.207（当前 Mac LAN IP），把 HTTP 代理设为“关闭”；不需要 WireGuard 客户端，也不需要手机 VPN。",
+    "guide-singbox-step-3": "③ 前提（必须如实满足）：仅 macOS；需要 root/管理员权限、TUN/pf，以及用户自行安装且未修改的外部 GPL-3.0 sing-box（with_gvisor 基线）；ProxyBot 不下载、不捆绑、不分发 sing-box；Desktop 不自提权。",
+    "guide-wireguard-advanced-note": "WireGuard 仅作为明确的高级/开发者 opt-in：需要手机安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN；不能仅靠手机 Wi‑Fi 网关或 HTTP 代理设置完成，不属于普通 Wi‑Fi-only 网关主流程。",
+    "guide-wireguard-step-1": "① 明确 opt-in：WireGuard 是高级/开发者用的 VPN RC，不是普通 Wi‑Fi-only 网关路径；手机必须安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN；只改手机 Wi‑Fi 网关或 HTTP 代理无法完成 WireGuard 握手。"
+  },
+  "gateway-wifi-advanced-split-tree.json": {
+    "gateway-wifi-title": "普通网关（Wi‑Fi-only）：SingBox 透明网关（macOS Beta）",
+    "gateway-wifi-prerequisites": "普通网关只支持 Wi‑Fi-only 的 SingBox 透明网关：手机只在 Wi‑Fi 设置里把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭；需要 macOS root/TUN/pf 与用户自行安装的 GPL-3.0 sing-box（with_gvisor，ProxyBot 不捆绑/不分发）；Desktop 不自提权。条件未知/不满足时必须回退 HTTP 代理，不能声称网关已就绪。",
+    "gateway-wifi-availability": "可用性状态：UNKNOWN/BLOCKED：需要 macOS root/TUN/pf + 外部 GPL-3.0 sing-box（ProxyBot 不捆绑、Desktop 不自提权）；后端当前未报告可用（health=stopped · source=none），前置条件未验证前不得视为就绪，请检查或回退 HTTP 代理。",
+    "gateway-wifi-fallback": "不可用/未知时回退：使用 HTTP 代理 + Setup/使用指南的公开 CA 二维码（不需要 root、TUN/pf 或外部 sing-box）。",
+    "gateway-wireguard-advanced-title": "高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）",
+    "gateway-wireguard-advanced-note": "WireGuard 仅作为明确的高级/开发者 opt-in：需要手机安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN；不能仅靠手机 Wi‑Fi 网关或 HTTP 代理设置完成，不属于普通 Wi‑Fi-only 网关主流程。"
+  },
+  "setup-ca-qr-unavailable-tree.json": {
+    "d5-ca-summary": "CA：page= · certificate_visible=false",
+    "setup-ca-qr-title": "公开 CA 二维码",
+    "setup-ca-qr-instructions": "公开 CA 二维码暂不可用：公开 CA 页面未监听/未由后端真实绑定（ca_port=0）；等待 Setup 报告可用 CA 端口后再扫码。请先修复局域网/CA 下载页并等待后端真实绑定；临时仍可在 Setup 的 CA 卡片手动“显示 CA 证书/复制 CA 证书”，只传公开 CA 证书（ca.crt），绝不要传 ca.key/私钥。",
+    "setup-ca-qr-unavailable": "暂不可用原因：公开 CA 页面未监听/未由后端真实绑定（ca_port=0）；等待 Setup 报告可用 CA 端口后再扫码"
+  }
+}

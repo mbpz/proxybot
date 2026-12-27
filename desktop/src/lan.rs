@@ -32,21 +32,6 @@ pub fn usable_lan_ip(raw: &str) -> Option<String> {
     Some(ip.to_string())
 }
 
-/// Canonical CA URLs derived from the same validated LAN IP and ca_port.
-/// Empty when there is no usable LAN address or CA port is not listening.
-pub fn canonical_ca_urls(lan_raw: &str, ca_port: u16) -> (String, String) {
-    let Some(lan) = usable_lan_ip(lan_raw) else {
-        return (String::new(), String::new());
-    };
-    if ca_port == 0 {
-        return (String::new(), String::new());
-    }
-    (
-        format!("http://{lan}:{ca_port}/ca.crt"),
-        format!("http://{lan}:{ca_port}/"),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,25 +62,5 @@ mod tests {
                 "{bad} must not be a phone LAN address"
             );
         }
-    }
-
-    #[test]
-    fn ca_urls_are_derived_from_the_same_lan_and_port_or_empty() {
-        let (ca, page) = canonical_ca_urls("192.168.3.207", 18090);
-        assert_eq!(ca, "http://192.168.3.207:18090/ca.crt");
-        assert_eq!(page, "http://192.168.3.207:18090/");
-        assert_eq!(
-            canonical_ca_urls("192.168.3.207", 0),
-            (String::new(), String::new())
-        );
-        assert_eq!(
-            canonical_ca_urls("198.18.0.1", 18090),
-            (String::new(), String::new())
-        );
-        assert_eq!(
-            canonical_ca_urls("127.0.0.1", 18090),
-            (String::new(), String::new())
-        );
-        assert_eq!(canonical_ca_urls("", 18090), (String::new(), String::new()));
     }
 }

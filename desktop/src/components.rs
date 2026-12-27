@@ -7,10 +7,11 @@
 use crate::RUNE_REV;
 use crate::app::{AppState, SnapshotState, ToastKind};
 use crate::bridge::ConnectionState;
+use crate::ca_qr::PublicCaQrModel;
 use crate::d5_models::{D5DangerousAction, DeviceFilter, GatewayTrafficModel};
 use crate::dialogs::{confirm_dialog_view, toasts_view};
-use crate::guide::GuideModel;
-use crate::lan::{NO_LAN_HINT, canonical_ca_urls, usable_lan_ip};
+use crate::guide::{GuideModel, WIFI_ONLY_GATEWAY_NOTE, WIREGUARD_ADVANCED_NOTE};
+use crate::lan::{NO_LAN_HINT, usable_lan_ip};
 use crate::navigation::NavRoute;
 use crate::redaction::RedactedText;
 use crate::theme::{ThemeMode, Tokens};
@@ -1574,6 +1575,178 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
                 .wrap(),
             ),
     );
+    let refresh = button_base(
+        "d5-gateway-refresh",
+        "刷新 Gateway 状态",
+        tokens,
+        false,
+        false,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input(tx.input_time());
+        s.request_d5_gateway_status();
+    });
+    let start_singbox = button_base(
+        "d5-gateway-start-singbox",
+        "启动 SingBox Beta（确认）",
+        tokens,
+        false,
+        true,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input(tx.input_time());
+        s.open_d5_confirm(D5DangerousAction::GatewayStart {
+            transport: TransportId::SingBox,
+        });
+    });
+    let stop_singbox = button_base(
+        "d5-gateway-stop-singbox",
+        "停止 SingBox Beta（确认）",
+        tokens,
+        false,
+        true,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input(tx.input_time());
+        s.open_d5_confirm(D5DangerousAction::GatewayStop {
+            transport: TransportId::SingBox,
+        });
+    });
+    let start_wireguard = button_base(
+        "d5-gateway-start-wireguard",
+        "启动 WireGuard（确认）",
+        tokens,
+        false,
+        true,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input(tx.input_time());
+        s.open_d5_confirm(D5DangerousAction::GatewayStart {
+            transport: TransportId::WireGuard,
+        });
+    });
+    let stop_wireguard = button_base(
+        "d5-gateway-stop-wireguard",
+        "停止 WireGuard（确认）",
+        tokens,
+        false,
+        true,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input(tx.input_time());
+        s.open_d5_confirm(D5DangerousAction::GatewayStop {
+            transport: TransportId::WireGuard,
+        });
+    });
+    let wifi_supported = state.d5_setup.model().gateway_supported || model.supported;
+    let availability = if !wifi_supported {
+        "BLOCKED：当前平台不支持 macOS 透明网关；请回退到 HTTP 代理 + 公开 CA 二维码。".to_string()
+    } else if let Some(error) = state.d5_gateway.last_error() {
+        let error = RedactedText::new(error);
+        format!(
+            "BLOCKED/ERROR（已脱敏）：{}；请修复前置条件或回退 HTTP 代理。",
+            error.as_str()
+        )
+    } else if model.available {
+        format!(
+            "后端报告 available=true · health={} · source={}；仍需满足 macOS root/TUN/pf + 外部 GPL-3.0 sing-box（Desktop 不自提权）；共享 doctor 的 root/外部 sing-box/TUN-pf/lease/本地 capture proxy 检查未在此证明通过，不能仅凭 available 视为就绪。",
+            model.health_label, model.source
+        )
+    } else {
+        format!(
+            "UNKNOWN/BLOCKED：需要 macOS root/TUN/pf + 外部 GPL-3.0 sing-box（ProxyBot 不捆绑、Desktop 不自提权）；后端当前未报告可用（health={} · source={}），前置条件未验证前不得视为就绪，请检查或回退 HTTP 代理。",
+            model.health_label, model.source
+        )
+    };
+    let wifi_card = col()
+        .key("gateway-wifi-card")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(2.0, tokens.accent)
+        .child(
+            text("普通网关（Wi‑Fi-only）：SingBox 透明网关（macOS Beta）")
+                .key("gateway-wifi-title")
+                .font(tokens.font_heading)
+                .color(tokens.accent)
+                .wrap(),
+        )
+        .child(
+            text(WIFI_ONLY_GATEWAY_NOTE)
+                .key("gateway-wifi-prerequisites")
+                .font(tokens.font_caption)
+                .color(tokens.base.text)
+                .wrap(),
+        )
+        .child(
+            text(format!("可用性状态：{availability}"))
+                .key("gateway-wifi-availability")
+                .font(tokens.font_label)
+                .color(tokens.warning)
+                .wrap(),
+        )
+        .child(
+            text("不可用/未知时回退：使用 HTTP 代理 + Setup/使用指南的公开 CA 二维码（不需要 root、TUN/pf 或外部 sing-box）。")
+                .key("gateway-wifi-fallback")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+        )
+        .child(
+            row()
+                .key("gateway-wifi-controls")
+                .w_full()
+                .gap(tokens.gap_xs)
+                .items_center()
+                .flex_wrap()
+                .child(refresh)
+                .child(start_singbox)
+                .child(stop_singbox),
+        );
+    let wireguard_advanced_card = col()
+        .key("gateway-wireguard-advanced-card")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(1.0, tokens.base.card_border)
+        .child(
+            text("高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）")
+                .key("gateway-wireguard-advanced-title")
+                .font(tokens.font_heading)
+                .color(tokens.base.text)
+                .wrap(),
+        )
+        .child(
+            text(WIREGUARD_ADVANCED_NOTE)
+                .key("gateway-wireguard-advanced-note")
+                .font(tokens.font_caption)
+                .color(tokens.warning)
+                .wrap(),
+        )
+        .child(
+            row()
+                .key("gateway-wireguard-advanced-controls")
+                .w_full()
+                .gap(tokens.gap_xs)
+                .items_center()
+                .flex_wrap()
+                .child(start_wireguard)
+                .child(stop_wireguard),
+        );
+    content = content.child(
+        col()
+            .key("d5-gateway-controls")
+            .w_full()
+            .gap(tokens.gap_sm)
+            .child(wifi_card)
+            .child(wireguard_advanced_card),
+    );
     for (index, error) in model.recovery.errors.iter().enumerate() {
         content = content.child(
             text(format!("recovery error：{error}"))
@@ -1615,62 +1788,6 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
             .wrap(),
         );
     }
-    let refresh = button_base(
-        "d5-gateway-refresh",
-        "刷新 Gateway 状态",
-        tokens,
-        false,
-        false,
-    )
-    .on_press(|s: &mut AppState, tx: &mut Tx| {
-        s.note_input(tx.input_time());
-        s.request_d5_gateway_status();
-    });
-    let mut controls = row()
-        .key("d5-gateway-controls")
-        .w_full()
-        .gap(tokens.gap_xs)
-        .items_center()
-        .flex_wrap()
-        .child(refresh);
-    for (key, label, action) in [
-        (
-            "d5-gateway-start-wireguard",
-            "启动 WireGuard（确认）",
-            D5DangerousAction::GatewayStart {
-                transport: TransportId::WireGuard,
-            },
-        ),
-        (
-            "d5-gateway-stop-wireguard",
-            "停止 WireGuard（确认）",
-            D5DangerousAction::GatewayStop {
-                transport: TransportId::WireGuard,
-            },
-        ),
-        (
-            "d5-gateway-start-singbox",
-            "启动 SingBox Beta（确认）",
-            D5DangerousAction::GatewayStart {
-                transport: TransportId::SingBox,
-            },
-        ),
-        (
-            "d5-gateway-stop-singbox",
-            "停止 SingBox Beta（确认）",
-            D5DangerousAction::GatewayStop {
-                transport: TransportId::SingBox,
-            },
-        ),
-    ] {
-        controls = controls.child(button_base(key, label, tokens, false, true).on_press(
-            move |s: &mut AppState, tx: &mut Tx| {
-                s.note_input(tx.input_time());
-                s.open_d5_confirm(action.clone());
-            },
-        ));
-    }
-    content = content.child(controls);
     if let Some(outcome) = state.d5_gateway.last_control_outcome() {
         content = content.child(
             text(format!(
@@ -1722,8 +1839,13 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
     let setup_lan_display = setup_lan
         .clone()
         .unwrap_or_else(|| "未检测到可用局域网地址".into());
-    let (setup_ca_url, setup_ca_page_url) =
-        canonical_ca_urls(setup_lan.as_deref().unwrap_or(""), setup.ca_port);
+    let public_ca = PublicCaQrModel::from_setup_fields(
+        setup_lan.as_deref().unwrap_or(""),
+        setup.ca_port,
+        &setup.ca_url,
+        &setup.ca_page_url,
+    );
+    let setup_ca_page_url = public_ca.ca_page_url.clone();
     let mut setup_card = col()
         .key("setup-card")
         .w_full()
@@ -1798,8 +1920,8 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
         .border(1.0, tokens.base.card_border)
         .child(
             text(format!(
-                "CA：url={} · page={} · certificate_visible={}",
-                setup_ca_url, setup_ca_page_url, ca_visible
+                "CA：page={} · certificate_visible={}",
+                setup_ca_page_url, ca_visible
             ))
             .key("d5-ca-summary")
             .font(tokens.font_label)
@@ -1815,6 +1937,7 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                 .wrap(),
         );
     }
+    ca_card = ca_card.child(public_ca_qr_panel("setup", &public_ca, tokens));
     if let Some(pem) = state.d5_setup.copy_ca_certificate() {
         ca_card = ca_card.child(
             text(pem.to_string())
@@ -1904,6 +2027,13 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
             .font(tokens.font_label)
             .color(tokens.base.text)
             .wrap(),
+        )
+        .child(
+            text(WIREGUARD_ADVANCED_NOTE)
+                .key("d5-peer-advanced-note")
+                .font(tokens.font_caption)
+                .color(tokens.warning)
+                .wrap(),
         )
         .child(
             row()
@@ -2076,6 +2206,105 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
     content.child(diagnostics_card)
 }
 
+fn public_ca_qr_panel(prefix: &str, model: &PublicCaQrModel, tokens: &Tokens) -> El {
+    let panel_key = format!("{prefix}-ca-qr-panel");
+    let title_key = format!("{prefix}-ca-qr-title");
+    let instructions_key = format!("{prefix}-ca-qr-instructions");
+    let mut panel = col()
+        .key(panel_key)
+        .w_full()
+        .min_w(0.0)
+        .gap(2.0)
+        .px(tokens.gap_sm)
+        .py(2.0)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.bg)
+        .border(1.0, tokens.base.card_border)
+        .child(
+            text(model.title())
+                .key(title_key)
+                .font(tokens.font_label)
+                .color(tokens.accent),
+        );
+    if model.available {
+        if let Some((pixels, side)) = model.qr_render() {
+            let display = (side as f32).min(92.0);
+            let qr_box = col()
+                .key(format!("{prefix}-ca-qr-image-box"))
+                .px(2.0)
+                .py(2.0)
+                .radius(tokens.radius_sm)
+                .fill(rune::Color::WHITE)
+                .border(1.0, tokens.base.card_border)
+                .child(
+                    el().key(format!("{prefix}-ca-qr-image"))
+                        .role("img")
+                        .label(
+                            "公开 CA 二维码：手机扫码先打开公开 CA 页面，再下载 ca.crt 并手动安装",
+                        )
+                        .size(display, display)
+                        .pixels(&pixels)
+                        .image_filter(rune::ImageFilter::Nearest),
+                );
+            let instructions = col()
+                .key(format!("{prefix}-ca-qr-instructions-col"))
+                .gap(tokens.gap_xs)
+                .grow(1.0)
+                .min_w(0.0)
+                .child(
+                    text(model.instructions())
+                        .key(instructions_key)
+                        .font(tokens.font_body)
+                        .color(tokens.base.text)
+                        .wrap(),
+                )
+                .child(
+                    text(format!("公开 CA 页面：{}", model.ca_page_url))
+                        .key(format!("{prefix}-ca-qr-url"))
+                        .font(tokens.font_label)
+                        .color(tokens.base.text_secondary)
+                        .wrap(),
+                );
+            panel = panel.child(
+                row()
+                    .key(format!("{prefix}-ca-qr-row"))
+                    .w_full()
+                    .min_w(0.0)
+                    .gap(tokens.gap_md)
+                    .items_center()
+                    .flex_wrap()
+                    .child(qr_box)
+                    .child(instructions),
+            );
+        } else {
+            panel = panel.child(
+                text("公开 CA 二维码生成失败：无法渲染二维码，请检查公开 CA 页面 URL。")
+                    .key(format!("{prefix}-ca-qr-unavailable"))
+                    .font(tokens.font_label)
+                    .color(tokens.danger)
+                    .wrap(),
+            );
+        }
+    } else {
+        panel = panel
+            .child(
+                text(model.instructions())
+                    .key(instructions_key)
+                    .font(tokens.font_label)
+                    .color(tokens.base.text)
+                    .wrap(),
+            )
+            .child(
+                text(format!("暂不可用原因：{}", model.unavailable_reason))
+                    .key(format!("{prefix}-ca-qr-unavailable"))
+                    .font(tokens.font_caption)
+                    .color(tokens.danger)
+                    .wrap(),
+            );
+    }
+    panel
+}
+
 fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
     let guide = GuideModel::from_state(state);
     let open = button_base("guide-prompt-open", "打开使用指南", tokens, true, false).on_press(
@@ -2137,7 +2366,7 @@ fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
                 .child(dismiss),
         )
         .child(
-            text(guide.ca_page_line())
+            text(guide.ca_prompt_line())
                 .key("guide-prompt-ca")
                 .font(tokens.font_label)
                 .color(tokens.base.text)
@@ -2299,16 +2528,17 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
     let http_section = guide_section(
         tokens,
         "guide-section-http",
-        "1. 推荐：HTTP 代理 + CA（普通用户先看这里）",
+        "1. 推荐：通过 Wi‑Fi 设置接入（HTTP 代理 + 公开 CA 二维码）",
         vec![
             guide_text(
                 tokens,
                 "guide-http-step-1",
-                "① 同一 Wi-Fi：让手机/测试设备与这台 Mac 连接同一个 Wi-Fi（AP/访客网络隔离时互相访问不到）。",
+                "① 同一 Wi‑Fi：让手机/测试设备与这台 Mac 连接同一个 Wi‑Fi（AP/访客网络隔离时互相访问不到）；手机只通过 Wi‑Fi 设置接入，不需要安装 WireGuard 客户端，也不需要手机 VPN。",
                 false,
             ),
             guide_text(tokens, "guide-http-step-2", guide.proxy_step(), false),
             guide_text(tokens, "guide-http-step-3", guide.ca_install_step(), false),
+            public_ca_qr_panel("guide", &guide.public_ca, tokens),
             guide_text(
                 tokens,
                 "guide-android-ca-note",
@@ -2324,7 +2554,7 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
             guide_text(
                 tokens,
                 "guide-http-step-5",
-                "⑤ 停止并恢复：在设备上把 HTTP 代理改回“关闭/自动”，然后退出 ProxyBot 或停止捕获；只会影响使用该代理的设备/应用。",
+                "⑤ 停止并恢复：在手机 Wi‑Fi 设置把 HTTP 代理改回“关闭/自动”，然后退出 ProxyBot 或停止捕获；不需要卸载 VPN 或 WireGuard 客户端。",
                 false,
             ),
             guide_text(
@@ -2335,64 +2565,37 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
             ),
         ],
     );
+    let mut wifi_gateway_lines = vec![guide_text(
+        tokens,
+        "guide-wifi-gateway-note",
+        WIFI_ONLY_GATEWAY_NOTE,
+        false,
+    )];
+    for (index, step) in guide.wifi_only_gateway_steps().iter().enumerate() {
+        let key = format!("guide-singbox-step-{}", index + 1);
+        wifi_gateway_lines.push(guide_text(tokens, key.as_str(), step.clone(), false));
+    }
+    let wifi_gateway_section = guide_section(
+        tokens,
+        "guide-section-singbox",
+        "2. 普通网关（Wi‑Fi-only）：SingBox 透明网关（macOS Beta，需 root/TUN/pf + 外部 sing-box）",
+        wifi_gateway_lines,
+    );
+    let mut wireguard_lines = vec![guide_text(
+        tokens,
+        "guide-wireguard-advanced-note",
+        WIREGUARD_ADVANCED_NOTE,
+        false,
+    )];
+    for (index, step) in guide.advanced_wireguard_steps().iter().enumerate() {
+        let key = format!("guide-wireguard-step-{}", index + 1);
+        wireguard_lines.push(guide_text(tokens, key.as_str(), step.clone(), false));
+    }
     let wireguard_section = guide_section(
         tokens,
         "guide-section-wireguard",
-        "2. Gateway · WireGuard（Beta / Release Candidate，选项开启）",
-        vec![
-            guide_text(
-                tokens,
-                "guide-wireguard-step-1",
-                format!(
-                    "① 添加设备/QR：打开 Setup · 设置与诊断 → WireGuard peers，输入设备名 → 点“添加 peer（确认）”并确认 → 点“显示 QR”或“显示配置”，用设备 WireGuard 客户端扫码/导入；完成后点“清理一次性 secret”。（上方动态状态 peers={}）",
-                    guide.gateway_peers
-                ),
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-wireguard-step-2",
-                "② 启动：打开 Gateway · 网关 → 点“启动 WireGuard（确认）”并确认；上方与 Gateway 页面显示真实状态/健康。Gateway 仍为 Beta，WireGuard 是 opt-in Release Candidate。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-wireguard-step-3",
-                "③ 使用：在设备开启 WireGuard VPN 后访问 HTTP/HTTPS；流量出现在 Traffic，设备/网关状态在 Gateway 和 Devices 页。当前限制：IPv4 TCP 80/443 抓包、UDP/53 转发；其他 UDP/QUIC/IPv6 按 fail-closed 策略处理，不做 DNS/QUIC 解密。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-wireguard-step-4",
-                "④ 停止并恢复：Gateway → “停止 WireGuard（确认）”；设备关闭 WireGuard VPN 并恢复 Wi-Fi/网络设置；确认状态回到 stopped/未启动后再退出 ProxyBot。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-wireguard-step-5",
-                "限制：Gateway 为 Beta/RC opt-in，无 GA/默认切换；物理 iPhone/Android/桌面 WireGuard 验收矩阵未完成，不声称真机验收；WireGuard RC opt-in 不需要管理员权限（无需 root/TUN/pf/sing-box）；只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限和用户自备外部 sing-box；失败时看 Gateway 页的真实错误/恢复状态。",
-                false,
-            ),
-        ],
-    );
-    let singbox_section = guide_section(
-        tokens,
-        "guide-section-singbox",
-        "3. SingBox Beta（仅高级用户：管理员权限 + 自行准备的外部 sing-box）",
-        vec![
-            guide_text(
-                tokens,
-                "guide-singbox-step-1",
-                "仅高级用户：SingBox Beta 需要本机管理员权限，并且你已自行安装、配置外部 sing-box（GPL-3.0；ProxyBot 不下载、不捆绑、不修改它）。普通用户请用上面的 HTTP 代理或 WireGuard。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-singbox-step-2",
-                "高级路径：Gateway · 网关 → “启动 SingBox Beta（确认）”；未配置外部程序或无权限会显示真实错误。它是 Beta 兼容/回退通道，不是默认；停止点“停止 SingBox Beta（确认）”，并在外部程序/系统层清理管理员授权配置。",
-                false,
-            ),
-        ],
+        "3. 高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）",
+        wireguard_lines,
     );
     let pages_section = guide_section(
         tokens,
@@ -2414,13 +2617,13 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
             guide_text(
                 tokens,
                 "guide-page-gateway",
-                "Gateway · 网关：实际监听/健康/计数器/恢复/peer；WireGuard RC opt-in、SingBox Beta 高级兼容，启动/停止均需确认。",
+                "Gateway · 网关：普通 Wi‑Fi-only 网关仅支持 SingBox 透明网关（需 macOS root/TUN/pf + 外部 GPL-3.0 sing-box，Desktop 不自提权；不可用/未知时回退 HTTP 代理）；WireGuard 仅作为高级/开发者 opt-in（需 WireGuard 客户端/VPN，不属于普通流程）；实际监听/健康/计数器/恢复/启动停止均需确认。",
                 false,
             ),
             guide_text(
                 tokens,
                 "guide-page-setup",
-                "Setup · 设置与诊断：真实端口、CA（显示/复制后自动清理）、WireGuard peers/一次性配置/QR、脱敏诊断；离开会清理一次性 secret。",
+                "Setup · 设置与诊断：真实端口、公开 CA 二维码/显示复制/清理、高级 WireGuard peers/一次性配置/QR（opt-in）、脱敏诊断；离开会清理一次性 secret。",
                 false,
             ),
         ],
@@ -2433,25 +2636,25 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
             guide_text(
                 tokens,
                 "guide-safety-1",
-                "敏感信息：CA 证书可安装，但 ca.key/私钥、Traffic 抓包内容、peer 配置/QR、Token 都不要发给别人或上传公共位置；一次性 peer 配置/QR 只用一次，清理/离开页面后需重新签发。",
+                "敏感信息：公开 CA 证书可安装，但 ca.key/私钥、Traffic 抓包内容、peer 配置/QR、Token 都不要发给别人或上传公共位置；一次性 peer 配置/QR 只用一次，清理/离开页面后需重新签发。",
                 false,
             ),
             guide_text(
                 tokens,
                 "guide-stop-uninstall",
-                "停止/卸载：退出应用会停止捕获并释放 profile/端口；卸载 Preview 版可退出后把 ProxyBot.app 移到废纸篓。默认不会自动删除 profile/CA/抓包数据；如需彻底清理，先在 Setup 核对当前 profile，再删除其数据目录，并在系统钥匙串/设备上移除 ProxyBot CA；不要误删他人数据。",
+                "停止/卸载：退出应用会停止捕获并释放 profile/端口；卸载 Preview 版可退出后把 ProxyBot.app 移到废纸篓。默认不会自动删除 profile/CA/抓包数据；如需彻底清理，先在 Setup 核对当前 profile，再删除其数据目录，并在系统钥匙串/设备上移除 ProxyBot CA、恢复手机 Wi‑Fi 的代理/网关为自动；不要误删他人数据。",
                 false,
             ),
             guide_text(
                 tokens,
                 "guide-troubleshooting",
-                "最低排障：① 看不到流量→确认同一 Wi-Fi、手机 HTTP 代理填上面的动态地址/端口、CA 已安装并完全信任、未暂停/筛选/清空；② CA 页面打不开→确认 CA 页面显示可用、无防火墙/AP 隔离，或改用 Setup 的显示/复制 CA 证书；③ TLS 失败→确认信任 CA，部分 pinning 应用/非 HTTP 流量不支持；④ Gateway 异常→看 Gateway 错误/健康，先停止再启动，确认没有另一个实例占用；⑤ profile busy→关闭占用同一数据目录的另一个实例。",
+                "最低排障：① 看不到流量→确认同一 Wi‑Fi、手机只在 Wi‑Fi 设置填上面的 HTTP 代理地址/端口、通过公开 CA 二维码安装并信任 CA、未暂停/筛选/清空；② 公开 CA 二维码打不开→确认 Setup/指南显示后端真实绑定的公开 CA 页面 URL、无防火墙/AP 隔离，或临时改用 Setup 的显示/复制 CA 证书；③ TLS 失败→确认信任 CA，部分 pinning 应用/非 HTTP 流量不支持；④ 普通 Wi‑Fi-only 网关异常→检查是否 macOS、root/TUN/pf + 外部 GPL-3.0 sing-box 是否满足、Gateway 可用性状态/错误；未知或失败时回退 HTTP 代理，不要把高级 WireGuard opt-in 当作普通网关；⑤ profile busy→关闭占用同一数据目录的另一个实例。",
                 false,
             ),
             guide_text(
                 tokens,
                 "guide-release-boundary",
-                "发布边界：开源社区 Preview 为 unsigned/未 notarized；不声称 Apple Developer ID、公证、stapling 或 Gatekeeper；Gateway 仍为 Beta，不声称物理设备验收；以上信息不是法律意见。",
+                "发布边界：开源社区 Preview 为 unsigned/未 notarized；不声称 Apple Developer ID、公证、stapling 或 Gatekeeper；Gateway 仍为 Beta，WireGuard 仅高级/开发者 opt-in，不声称物理设备验收；以上信息不是法律意见。",
                 false,
             ),
         ],
@@ -2486,8 +2689,8 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
         .py(tokens.gap_md)
         .child(status_card)
         .child(http_section)
+        .child(wifi_gateway_section)
         .child(wireguard_section)
-        .child(singbox_section)
         .child(pages_section)
         .child(safety_section);
     let scroll = col()

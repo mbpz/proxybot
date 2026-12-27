@@ -30,29 +30,40 @@ Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
 - **不遮挡核心操作：** 指南默认只在页面内显示紧凑入口卡片；点击后才打开可滚动
   指南面板，面板可用“关闭指南”或 Esc 关闭，关闭后 Traffic/Devices/Gateway/
   Setup 及顶栏/侧栏操作保持可用；窄窗口下指南面板自适应宽度并换行/滚动。
-- **指南内容（中文简洁步骤）：**
-  1. **默认推荐 HTTP 代理 + CA：** 手机与 Mac 同一 Wi-Fi → 设备 Wi-Fi 设置手动
-     HTTP 代理填应用内动态显示的真实 IP/端口（Setup、Traffic 开始使用和指南使用
-     同一可达 LAN 地址；TUN/VPN/198.18 地址不会作为手机地址）→ 打开动态 CA 页面；
-     若当前未监听 CA 页面（默认 `ca_port=0`），在 Setup 的 CA 卡片“显示 CA 证书/
-     复制 CA 证书”后用隔空投送或系统文件传到手机（只传 `ca.crt`，绝不要传
-     `ca.key`），安装并完全信任 → 在 Traffic 查看请求/详情 → 停止时恢复设备代理/
-     退出应用。
-  2. **Gateway · WireGuard（Beta / Release Candidate，opt-in）：** Setup →
-     WireGuard peers 添加设备并显示/复制 QR 或配置（一次性 secret 用完清理）→
-     Gateway 启动 WireGuard（二次确认）→ 设备开启 VPN 使用 → 停止 WireGuard 并恢复
-     设备网络；明确说明 WireGuard RC opt-in 不需要管理员权限（无需 root/TUN/pf/
-     sing-box），Beta/RC 限制、无 GA/默认切换、物理设备矩阵未完成；只有 SingBox
-     Beta 高级兼容路径需要管理员权限和用户自备外部 sing-box。
-  3. **SingBox Beta（仅高级用户）：** 仅在具备本机管理员权限且用户自行准备外部
-     sing-box（GPL-3.0，不下载/不捆绑/不修改）时的高级兼容/回退路径；普通用户不推荐。
-  4. **页面说明：** Traffic / Devices / Gateway / Setup 各自用途；敏感信息（ca.key、
-     抓包内容、peer 配置/QR、Token）安全；停止/卸载（默认不删 profile/CA/抓包数据）；
-     最低排障（无流量、CA 页面、TLS/证书固定、Gateway 异常、profile busy）。
-- 当前真实 CA 页面状态以应用内动态显示为准：若后端未监听 CA 页面（默认
-  `ca_port=0`），指南会明确显示“未监听/未提供”并引导到 Setup 的 CA 卡片手动
-  显示/复制证书，而不是给出打不开的假地址；当 Setup 报告真实 CA 页面 URL 时，
-  指南显示该动态 URL 和浏览器安装步骤。
+- **指南内容（中文简洁步骤，符合 MIN-64 ADR-0021）：**
+  1. **默认推荐 HTTP 代理（只通过 Wi‑Fi 设置）：** 手机与 Mac 同一 Wi-Fi → 手机只在
+     Wi‑Fi 设置里手动填 HTTP 代理（应用内动态显示真实 IP/端口；TUN/VPN/198.18 不会
+     作为手机地址）→ 在应用内 Setup/使用指南查看**公开 CA 二维码**，手机扫码先打开
+     公开 CA 页面 → 点击下载 `ca.crt` → 在手机上手动安装并完全信任 → 在 Traffic
+     查看请求/详情 → 停止时把手机 Wi‑Fi 代理恢复关闭/自动并退出应用。普通流程
+     **不需要安装 WireGuard 客户端或 VPN**。若公开 CA 页面未由后端真实绑定，二维码
+     会如实显示不可用并给出 Setup 显示/复制证书的临时 fallback；二维码不包含也不
+     要求分享 `ca.key`/私钥。Android 用户 CA 差异、`--cacert` 排查边界与清理见下方
+     “Android HTTPS / 用户 CA 说明”。
+  2. **普通网关（Wi‑Fi-only）：只支持 SingBox 透明网关（macOS Beta）：** 手机同样
+     只在 Wi‑Fi 设置里接入——把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭；
+     需要 macOS root/管理员权限、TUN/pf，以及用户自行安装且未修改的外部 GPL-3.0
+     sing-box（`with_gvisor` 基线；ProxyBot 不下载、不捆绑、不分发）；Desktop
+     **不自提权**。Gateway 页普通 Wi‑Fi-only 卡片显示前提与可用性状态（缺 root、
+     外部 sing-box、TUN/pf、lease、本地代理或状态未知/错误时不是 ready）；不可用/
+     未知时回退到第 1 节 HTTP 代理 + 公开 CA 二维码。普通用户流程仍不需要 WireGuard
+     客户端或 VPN。
+  3. **高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）：**
+     需要手机安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN；不能只靠手机
+     Wi‑Fi 网关/HTTP 代理设置完成。WireGuard RC opt-in 本身不需要管理员权限
+     （无需 root/TUN/pf/sing-box），但仅作为明确 opt-in 保留；普通用户不要选择，
+     也不要把它当作普通网关。物理 WireGuard 矩阵未完成、不声称真机验收。
+  4. **页面说明与安全：** Traffic / Devices / Gateway / Setup 各自用途；敏感信息
+     （ca.key、抓包内容、peer 配置/QR、Token）安全；停止/卸载（默认不删 profile/CA/
+     抓包数据）；最低排障（无流量、公开 CA 二维码/页面、TLS/证书固定、普通网关前提、
+     profile busy）。
+- **公开 CA 二维码边界（MIN-66 / 依赖 MIN-65）：** Setup 与指南的二维码 payload
+  统一为后端真实绑定后报告的公开 CA **页面** URL `ca_page_url`
+  （`http://<LAN>:<ca_port>/`），手机扫码先打开页面，再点页面上的下载按钮获取
+  `ca.crt` 并手动安装；**不编码 `/ca.crt` 直链**，也不在只有 `ca_port` 或空 URL 时
+  凭空构造二维码/URL。二维码只含公开 CA 页面地址，不包含 `ca.key`、WireGuard/
+  peer 私钥或 handoff secret。若没有可达 LAN、`ca_port=0`、绑定失败或后端未报告
+  真实 URL，Setup/指南会诚实显示“公开 CA 二维码暂不可用”的原因。
 - 实现与界面/模型测试、真实 arm64 截图/树证据报告见
   [`docs/status/2026-12-27-min54-desktop-guide.md`](../docs/status/2026-12-27-min54-desktop-guide.md)。
 
@@ -67,13 +78,11 @@ Wi-Fi/有线/其他物理、接口名与 IP 确定性排序）。在同时存在
 [`docs/status/2026-12-27-min57-lan-ui.md`](../docs/status/2026-12-27-min57-lan-ui.md)。
 
 - **同源展示：** Setup 页面、Traffic 首次打开“开始使用”卡片和应用内使用指南
-  都使用同一份经过验证的 LAN 地址；`ca_port > 0` 时 Setup 与指南的 CA URL/page
-  由同一 LAN IP + `ca_port` 生成展示（`http://<lan>:<ca_port>/ca.crt` 与
-  `http://<lan>:<ca_port>/`）。若引擎报告 `ca_port=0`，仍如实显示“未监听”并
-  引导到 Setup 的“显示 CA 证书/复制 CA 证书”与隔空投送/系统文件传送
-  （只传 `ca.crt`，绝不传 `ca.key`）。Desktop 当前不内置 CA HTTP 页面监听器；
-  若显示的 CA 页面地址无法打开，请使用 Setup 的证书显示/复制路径，不要把
-  URL 当作已监听证明。
+  都使用同一份经过验证的 LAN 地址；公开 CA 页面/二维码只在后端真实绑定后报告的
+  `SetupInfo.ca_page_url`（MIN-65）上展示，不再只凭 `ca_port` 构造 URL。若后端
+  未报告真实绑定 URL 或 `ca_port=0`，Setup/指南会诚实显示“公开 CA 二维码暂不可用”
+  并引导到 Setup 的“显示 CA 证书/复制 CA 证书”与隔空投送/系统文件传送（只传
+  公开 CA 证书 `ca.crt`，绝不传 `ca.key`）。
 - **无候选诚实回退：** 如果主机只有 TUN/VPN/回环/链路本地地址或没有可用私网
   IPv4，Setup 会显示“未检测到可用局域网地址”并给出 `setup-lan-hint`；Traffic
   与指南显示同样的无 LAN 提示，不会把 `198.18.0.1`、`127.0.0.1` 或
@@ -95,9 +104,10 @@ Wi-Fi/有线/其他物理、接口名与 IP 确定性排序）。在同时存在
 应用内“使用指南”的 HTTP 步骤新增 `guide-android-ca-note`（首次打开的紧凑
 “开始使用”卡片保持核心步骤与可见性不变），并同步到根 README/README.zh-CN.md：
 
-- ProxyBot CA 以 Android **用户 CA**安装：无需 root，当前 Preview 不会自动
-  安装为系统根 CA；在 **设置 → 安全/加密与凭据 → 信任的凭据 → 用户** 中确认
-  出现 `ProxyBot Local CA`。
+- 在应用内 Setup/使用指南查看**公开 CA 二维码**，手机扫码先打开公开 CA 页面 →
+  点击下载 `ca.crt` → 手动安装。ProxyBot CA 以 Android **用户 CA**安装：无需
+  root，当前 Preview 不会自动安装为系统根 CA；在 **设置 → 安全/加密与凭据 →
+  信任的凭据 → 用户** 中确认出现 `ProxyBot Local CA`。
 - **用户 CA 只对愿意信任它的客户端生效：** 支持用户 CA 的应用（如 Chrome）可
   完成 HTTPS 抓包；小米/MIUI 自带浏览器、部分 OEM 浏览器、系统工具（包括无参数
   的 `curl`）与证书固定 App 可能仍提示“并非来自可信的授权中心”、告警、失败，
@@ -116,6 +126,28 @@ Wi-Fi/有线/其他物理、接口名与 IP 确定性排序）。在同时存在
   [`docs/status/2026-12-26-physical-android-phone-validation.md`](../docs/status/2026-12-26-physical-android-phone-validation.md)，
   MIN-62 报告/arm64 gate 证据见
   [`docs/status/2026-12-27-min57-android-ca-guide.md`](../docs/status/2026-12-27-min57-android-ca-guide.md)。
+## 公开 CA 二维码与 Wi‑Fi-only 网关分级（MIN-66 / ADR-0021）
+
+本项按 MIN-64 ADR-0021 收口 Desktop UI/guide（不改 engine CA 服务/engine_backend
+与 Lite 文件；MIN-65 负责后端真实 CA HTTP 绑定）：
+
+- **公开 CA 二维码模型：** 新增 `desktop/src/ca_qr.rs`，统一生成 Setup 与指南共用
+  的公开 CA 二维码/文案；二维码只编码后端 `SetupInfo.ca_page_url`（真实绑定后的
+  `http://<LAN>:<ca_port>/`），流程为“扫码先打开页面 → 点击下载 `ca.crt` → 手动
+  安装”，不编码 `/ca.crt` 直链，不包含任何 secret，也不从 `ca_port` 单独臆造 URL。
+- **Setup/Guide QR UI：** Setup CA 卡片与使用指南 HTTP 步骤显示真实可扫描二维码
+  （Rune `Pixels` 位图，4-module quiet zone、黑白高对比、Nearest 缩放）；不可用
+  时显示明确原因与 Setup 显示/复制证书 fallback；首次打开紧凑“开始使用”卡片保持
+  核心步骤可见。
+- **Gateway UI 分级：** Gateway 页将普通 Wi‑Fi-only 网关（SingBox 透明网关）放在
+  前面，明确列出手机仅设 Wi‑Fi 路由器/网关为 Mac LAN IP、HTTP 代理关闭，以及
+  macOS root/TUN/pf + 外部 GPL-3.0 sing-box、不捆绑、Desktop 不自提权的前提和
+  UNKNOWN/BLOCKED/available 状态，并提供回退 HTTP 代理；WireGuard 移入独立的
+  “高级/开发者 opt-in” 卡片并明确需要 WireGuard 客户端/配置/VPN，不能只靠 Wi‑Fi
+  设置接入。Setup 的 WireGuard peers 卡片同步标注高级 opt-in 边界。
+- **证据/报告：** 真实 arm64 gate 截图/树与测试见
+  [`docs/status/2026-12-27-min66-public-ca-qr.md`](../docs/status/2026-12-27-min66-public-ca-qr.md)。
+
 ## Open-source community Preview (MIN-38 D6-L)
 
 The project owner has decided that the current Desktop edition is an open-source

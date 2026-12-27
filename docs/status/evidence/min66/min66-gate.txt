@@ -1,0 +1,19 @@
+rune: 49 frames at 60 fps, gpu init 9.7 ms, first frame 57.45 ms, frame cpu mean 0.322 ms p50 0.092 p95 3.046 max 57.447, 624 instances
+rune: frame cpu p99 57.447 ms, over budget 0 of 48 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 48 (the window draws none; forced cpu p50 0.092 p95 2.050 ms), layout nodes 104, glyphs 587
+rune: 55 frames at 60 fps, gpu init 6.9 ms, first frame 48.86 ms, frame cpu mean 0.301 ms p50 0.106 p95 1.995 max 48.865, 624 instances
+rune: frame cpu p99 4.525 ms, over budget 0 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 54 (the window draws none; forced cpu p50 0.106 p95 0.276 ms), layout nodes 104, glyphs 587
+rune: 55 frames at 60 fps, gpu init 7.4 ms, first frame 57.15 ms, frame cpu mean 0.297 ms p50 0.080 p95 1.905 max 57.147, 1689 instances
+rune: frame cpu p99 5.886 ms, over budget 0 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 54 (the window draws none; forced cpu p50 0.080 p95 0.169 ms), layout nodes 89, glyphs 1654
+rune: 73 frames at 60 fps, gpu init 6.9 ms, first frame 48.70 ms, frame cpu mean 1.832 ms p50 0.672 p95 4.735 max 54.925, 2936 instances
+rune: frame cpu p99 48.703 ms, over budget 2 of 72 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 42 (cpu p50 0.923 p95 1.754 ms), at-rest frames 30 (the window draws none; forced cpu p50 0.115 p95 4.735 ms), layout nodes 156, glyphs 2894
+rune: 55 frames at 60 fps, gpu init 10.2 ms, first frame 78.60 ms, frame cpu mean 0.208 ms p50 0.063 p95 0.397 max 78.601, 1215 instances
+rune: frame cpu p99 4.519 ms, over budget 0 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 54 (the window draws none; forced cpu p50 0.063 p95 0.184 ms), layout nodes 69, glyphs 1190
+rune: 55 frames at 60 fps, gpu init 7.9 ms, first frame 55.40 ms, frame cpu mean 0.256 ms p50 0.077 p95 1.604 max 55.397, 1807 instances
+rune: frame cpu p99 4.625 ms, over budget 0 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 54 (the window draws none; forced cpu p50 0.077 p95 0.315 ms), layout nodes 85, glyphs 1774
+MIN-66 CA QR gate ok: expected_lan=192.168.3.207 proxy_port=56743 ca_port=56745 page=http://192.168.3.207:56745/ <worktree>/docs/status/evidence/min66/first-open-core.png, <worktree>/docs/status/evidence/min66/setup-ca-qr.png, <worktree>/docs/status/evidence/min66/guide-public-ca-qr.png, <worktree>/docs/status/evidence/min66/gateway-wifi-advanced-split.png, <worktree>/docs/status/evidence/min66/setup-ca-qr-unavailable.png + trees

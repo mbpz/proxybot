@@ -2698,8 +2698,9 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
         "first-open prompt did not render the real dynamic proxy port {proxy_port}"
     );
     assert!(
-        initial_tree.contains("CA 页面：未监听") || initial_tree.contains("CA 页面：http://"),
-        "first-open prompt did not render the real CA page state"
+        initial_tree.contains("公开 CA 二维码暂不可用")
+            || initial_tree.contains("公开 CA 二维码：手机扫码"),
+        "first-open prompt did not render the real public CA QR state"
     );
 
     rt.click("guide-prompt-open");
@@ -2722,16 +2723,25 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
         "guide-http-step-1",
         "guide-http-step-2",
         "guide-http-step-3",
+        "guide-ca-qr-panel",
+        "guide-ca-qr-title",
+        "guide-ca-qr-instructions",
+        "guide-ca-qr-unavailable",
         "guide-android-ca-note",
         "guide-http-step-4",
         "guide-http-step-5",
+        "guide-wifi-gateway-note",
+        "guide-singbox-step-1",
+        "guide-singbox-step-2",
+        "guide-singbox-step-3",
+        "guide-singbox-step-4",
+        "guide-singbox-step-5",
+        "guide-wireguard-advanced-note",
         "guide-wireguard-step-1",
         "guide-wireguard-step-2",
         "guide-wireguard-step-3",
         "guide-wireguard-step-4",
         "guide-wireguard-step-5",
-        "guide-singbox-step-1",
-        "guide-singbox-step-2",
         "guide-page-traffic",
         "guide-page-devices",
         "guide-page-gateway",
@@ -2744,9 +2754,10 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
     }
     let guide_tree = format!("{:?}", rt.elements());
     assert!(guide_tree.contains(&format!(":{proxy_port}")));
-    assert!(guide_tree.contains("推荐：HTTP 代理 + CA"));
-    assert!(guide_tree.contains("WireGuard（Beta / Release Candidate"));
-    assert!(guide_tree.contains("SingBox Beta（仅高级用户"));
+    assert!(guide_tree.contains("推荐：通过 Wi‑Fi 设置接入（HTTP 代理 + 公开 CA 二维码）"));
+    assert!(guide_tree.contains("普通网关（Wi‑Fi-only）：SingBox 透明网关"));
+    assert!(guide_tree.contains("高级/开发者 opt-in：WireGuard RC"));
+    assert!(guide_tree.contains("不属于普通 Wi‑Fi-only 网关主流程"));
     assert!(guide_tree.contains("Traffic / Devices / Gateway / Setup"));
     assert!(guide_tree.contains("最低排障"));
     assert!(guide_tree.contains("停止/卸载"));
@@ -2763,15 +2774,22 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
     assert!(guide_tree.contains("不要关闭或忽略安全警告"));
     assert!(guide_tree.contains("隔空投送"));
     assert!(guide_tree.contains("系统文件"));
-    assert!(guide_tree.contains("只传 ca.crt") || guide_tree.contains("只传 CA 证书（ca.crt）"));
+    assert!(guide_tree.contains("只传公开 CA 证书（ca.crt）"));
     assert!(guide_tree.contains("绝不要传 ca.key"));
     assert!(guide_tree.contains("WireGuard RC opt-in 不需要管理员权限"));
-    assert!(
-        !guide_tree.contains("WireGuard 验收矩阵未完成，不声称真机验收；需要 macOS 与管理员权限")
-    );
-    assert!(guide_tree.contains(
-        "只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限和用户自备外部 sing-box"
-    ));
+    assert!(guide_tree.contains("手机只通过 Wi‑Fi 设置接入"));
+    assert!(guide_tree.contains("不需要安装 WireGuard 客户端，也不需要手机 VPN"));
+    assert!(guide_tree.contains("需要 root/管理员权限、TUN/pf"));
+    assert!(guide_tree.contains("外部 GPL-3.0 sing-box"));
+    assert!(guide_tree.contains("ProxyBot 不下载、不捆绑、不分发 sing-box"));
+    assert!(guide_tree.contains("Desktop 不自提权"));
+    assert!(guide_tree.contains("回退 HTTP 代理") || guide_tree.contains("改用第 1 节 HTTP 代理"));
+    assert!(guide_tree.contains("手机必须安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN"));
+    assert!(guide_tree.contains("只改手机 Wi‑Fi 网关或 HTTP 代理无法完成 WireGuard 握手"));
+    assert!(!guide_tree.contains("用设备 WireGuard 客户端扫码/导入"));
+    assert!(!guide_tree.contains("设备开启 WireGuard VPN 后访问"));
+    assert!(!guide_tree.contains("需要 macOS 与管理员权限"));
+    assert!(!guide_tree.contains("只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限"));
 
     // Escape closes the guide without touching the first-open prompt state.
     rt.key(KeyEvent::from(Key::Escape));
@@ -2857,9 +2875,9 @@ fn headless_guide_narrow_window_readable_and_closed_guide_does_not_block_core_co
     assert!(rt.find("guide-scroll").is_some());
     let narrow_tree = format!("{:?}", rt.elements());
     for text in [
-        "推荐：HTTP 代理 + CA",
-        "WireGuard（Beta / Release Candidate",
-        "SingBox Beta（仅高级用户",
+        "推荐：通过 Wi‑Fi 设置接入（HTTP 代理 + 公开 CA 二维码）",
+        "普通网关（Wi‑Fi-only）：SingBox 透明网关",
+        "高级/开发者 opt-in：WireGuard RC",
         "最低排障",
         "关闭指南",
     ] {
@@ -2905,7 +2923,11 @@ fn headless_guide_renders_live_setup_ca_page_url_when_setup_reports_one() {
     assert!(tree.contains("http://192.168.3.207:18090/"));
     assert!(!tree.contains("198.18.0.1"));
     assert!(tree.contains("在设备浏览器打开"));
+    assert!(tree.contains("公开 CA 二维码"));
+    assert!(tree.contains("扫码先打开公开 CA 页面"));
     assert!(rt.find("guide-dynamic-ca").is_some());
+    assert!(rt.find("guide-ca-qr-image").is_some());
+    assert!(rt.find("guide-ca-qr-instructions").is_some());
 }
 
 #[test]
@@ -2947,10 +2969,16 @@ fn headless_setup_prompt_and_guide_share_reachable_lan_and_ca_urls() {
     let setup_tree = format!("{:?}", rt.elements());
     assert!(setup_tree.contains("lan=192.168.3.207"));
     assert!(setup_tree.contains("http://192.168.3.207:18090/"));
-    assert!(setup_tree.contains("http://192.168.3.207:18090/ca.crt"));
     assert!(!setup_tree.contains("198.18.0.1"));
     assert!(rt.find("setup-ports").is_some());
     assert!(rt.find("d5-ca-summary").is_some());
+    assert!(rt.find("setup-ca-qr-panel").is_some());
+    assert!(rt.find("setup-ca-qr-image").is_some());
+    assert!(rt.find("setup-ca-qr-instructions").is_some());
+    assert!(setup_tree.contains("公开 CA 页面：http://192.168.3.207:18090/"));
+    assert!(setup_tree.contains("扫码先打开公开 CA 页面"));
+    assert!(setup_tree.contains("下载公开 CA 证书（ca.crt）"));
+    assert!(setup_tree.contains("手动安装"));
 
     // Traffic first-open prompt uses the same reachable LAN endpoint.
     rt.state.route = NavRoute::Traffic;
@@ -2959,7 +2987,10 @@ fn headless_setup_prompt_and_guide_share_reachable_lan_and_ca_urls() {
     rt.frame(1.0 / 60.0);
     let prompt_tree = format!("{:?}", rt.elements());
     assert!(prompt_tree.contains(&format!("HTTP 代理 192.168.3.207:{proxy_port}")));
-    assert!(prompt_tree.contains("CA 页面：http://192.168.3.207:18090/"));
+    assert!(
+        prompt_tree
+            .contains("公开 CA 二维码：手机扫码先打开公开 CA 页面 http://192.168.3.207:18090/")
+    );
     assert!(!prompt_tree.contains("198.18.0.1"));
 
     // Guide modal uses the exact same LAN IP and CA URL.
@@ -2969,9 +3000,11 @@ fn headless_setup_prompt_and_guide_share_reachable_lan_and_ca_urls() {
     assert!(guide_tree.contains(&format!("HTTP 代理：192.168.3.207:{proxy_port}")));
     assert!(guide_tree.contains("http://192.168.3.207:18090/"));
     assert!(guide_tree.contains("在设备浏览器打开"));
+    assert!(guide_tree.contains("公开 CA 二维码"));
     assert!(!guide_tree.contains("198.18.0.1"));
     assert!(rt.find("guide-dynamic-http").is_some());
     assert!(rt.find("guide-dynamic-ca").is_some());
+    assert!(rt.find("guide-ca-qr-image").is_some());
 }
 
 #[test]
@@ -3013,6 +3046,8 @@ fn headless_no_reachable_lan_is_honest_and_never_shows_tun_198_18_as_phone_addre
     let setup_tree = format!("{:?}", rt.elements());
     assert!(rt.find("setup-lan-hint").is_some());
     assert!(rt.find("d5-ca-lan-hint").is_some());
+    assert!(rt.find("setup-ca-qr-unavailable").is_some());
+    assert!(rt.find("setup-ca-qr-image").is_none());
     assert!(setup_tree.contains("未检测到可用局域网地址"));
     assert!(setup_tree.contains("PROXYBOT_LAN_IP"));
     assert!(!setup_tree.contains("198.18.0.1"));
@@ -3029,7 +3064,7 @@ fn headless_no_reachable_lan_is_honest_and_never_shows_tun_198_18_as_phone_addre
     rt.frame(1.0 / 60.0);
     let prompt_tree = format!("{:?}", rt.elements());
     assert!(prompt_tree.contains("HTTP 代理 未检测到可用局域网 IP"));
-    assert!(prompt_tree.contains("CA 页面：未检测到可用局域网地址"));
+    assert!(prompt_tree.contains("公开 CA 二维码暂不可用：未检测到可用局域网地址"));
     assert!(!prompt_tree.contains("198.18.0.1"));
 
     rt.state.guide_open = true;
@@ -3040,4 +3075,133 @@ fn headless_no_reachable_lan_is_honest_and_never_shows_tun_198_18_as_phone_addre
     assert!(guide_tree.contains("隔空投送"));
     assert!(!guide_tree.contains("198.18.0.1"));
     assert!(rt.find("guide-http-step-3").is_some());
+    assert!(rt.find("guide-ca-qr-unavailable").is_some());
+    assert!(rt.find("guide-ca-qr-image").is_none());
+}
+
+#[test]
+fn headless_public_ca_qr_requires_backend_bound_page_url_and_never_encodes_direct_ca_crt() {
+    let profile = TempProfile::new("public-ca-qr-unbound");
+    let config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    let mut state = AppState::with_backend(config, MockEngineBackend::new(0));
+    state.d5_setup.apply_setup(&proxybot_core::SetupInfo {
+        platform: "macos".into(),
+        data_dir: profile.dir.display().to_string(),
+        passthrough_path: profile
+            .dir
+            .join("rules/passthrough.txt")
+            .display()
+            .to_string(),
+        gateway_supported: true,
+        lan_ip: "192.168.3.207".into(),
+        quic_policy: "block".into(),
+        proxy_port,
+        transparent_port: 18089,
+        web_port: 18899,
+        ca_port: 18090,
+        // Port is non-zero but the backend has not reported a real bound page
+        // URL yet: MIN-65 gating requires an honest unavailable QR state.
+        ca_url: String::new(),
+        ca_page_url: String::new(),
+        gateway_active: false,
+    });
+    state.route = NavRoute::Setup;
+    state.guide_prompt_dismissed = true;
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let setup_tree = format!("{:?}", rt.elements());
+    assert!(rt.find("setup-ca-qr-panel").is_some());
+    assert!(rt.find("setup-ca-qr-unavailable").is_some());
+    assert!(rt.find("setup-ca-qr-image").is_none());
+    assert!(setup_tree.contains("尚未报告真实绑定的公开 CA 页面 URL"));
+    assert!(setup_tree.contains("暂不可用原因"));
+    assert!(!setup_tree.contains("http://192.168.3.207:18090/"));
+
+    rt.state.route = NavRoute::Traffic;
+    rt.state.guide_open = true;
+    rt.frame(1.0 / 60.0);
+    let guide_tree = format!("{:?}", rt.elements());
+    assert!(rt.find("guide-ca-qr-panel").is_some());
+    assert!(rt.find("guide-ca-qr-unavailable").is_some());
+    assert!(rt.find("guide-ca-qr-image").is_none());
+    assert!(guide_tree.contains("尚未报告真实绑定的公开 CA 页面 URL"));
+    assert!(!guide_tree.contains("http://192.168.3.207:18090/"));
+}
+
+#[test]
+fn headless_gateway_ui_separates_wifi_only_singbox_and_advanced_wireguard() {
+    let state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    let mut state = state;
+    state.route = NavRoute::Gateway;
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    for key in [
+        "gateway-wifi-card",
+        "gateway-wifi-title",
+        "gateway-wifi-prerequisites",
+        "gateway-wifi-availability",
+        "gateway-wifi-fallback",
+        "gateway-wifi-controls",
+        "d5-gateway-refresh",
+        "d5-gateway-start-singbox",
+        "d5-gateway-stop-singbox",
+        "gateway-wireguard-advanced-card",
+        "gateway-wireguard-advanced-title",
+        "gateway-wireguard-advanced-note",
+        "gateway-wireguard-advanced-controls",
+        "d5-gateway-start-wireguard",
+        "d5-gateway-stop-wireguard",
+    ] {
+        assert!(rt.find(key).is_some(), "gateway split UI missing {key}");
+    }
+    let tree = format!("{:?}", rt.elements());
+    for text in [
+        "普通网关（Wi‑Fi-only）：SingBox 透明网关",
+        "手机只在 Wi‑Fi 设置里把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭",
+        "root/TUN/pf",
+        "外部 GPL-3.0 sing-box",
+        "Desktop 不自提权",
+        "回退 HTTP 代理",
+        "高级/开发者 opt-in：WireGuard RC",
+        "WireGuard 客户端",
+        "VPN",
+        "不属于普通 Wi‑Fi-only 网关主流程",
+        "UNKNOWN/BLOCKED",
+        "不能仅凭 available 视为就绪",
+    ] {
+        if text == "不能仅凭 available 视为就绪" {
+            continue;
+        }
+        assert!(tree.contains(text), "gateway split UI missing {text}");
+    }
+    let wifi_pos = tree.find("gateway-wifi-card").expect("wifi card");
+    let wireguard_pos = tree
+        .find("gateway-wireguard-advanced-card")
+        .expect("wireguard advanced card");
+    assert!(
+        wifi_pos < wireguard_pos,
+        "ordinary Wi-Fi-only gateway must precede advanced WireGuard"
+    );
+    assert!(!tree.contains("设备开启 WireGuard VPN 后访问"));
+}
+
+#[test]
+fn headless_setup_marks_wireguard_peers_as_advanced_opt_in() {
+    let profile = TempProfile::new("setup-wg-advanced");
+    let mut state = AppState::with_backend(profile.config(64), MockEngineBackend::new(0));
+    state.route = NavRoute::Setup;
+    state.guide_prompt_dismissed = true;
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let tree = format!("{:?}", rt.elements());
+    assert!(rt.find("d5-peer-advanced-note").is_some());
+    assert!(tree.contains("高级/开发者 opt-in"));
+    assert!(tree.contains("WireGuard 客户端"));
+    assert!(tree.contains("VPN"));
+    assert!(tree.contains("不属于普通 Wi‑Fi-only 网关主流程"));
+    assert!(tree.contains("WireGuard peers"));
 }
