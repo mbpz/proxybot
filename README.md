@@ -182,11 +182,18 @@ on phones must be removed manually. System Keychain removal may require
   Developer ID/hardened-runtime/notarization credentials from CI secrets; no
   signed/notarized Gateway Release exists yet (the gate is BLOCKED without
   credentials). Gatekeeper behavior depends on how the archive is downloaded.
-- **Native desktop spike (MIN-32 / MIN-43 / PB2-D0, Rune):** conditional-go for D1
-  discovery only, with D3 held; not part of the shipping app, not integrated into
-  `minimal/`, and not verified on Windows, with real OS IME, physical clipboard,
-  release performance or distribution signing. See
-  [desktop/README.md](desktop/README.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md).
+- **Native desktop shell (Rune, PB2-D0 / PB2-D3 / MIN-32/43/47/34):** the pinned-Rune
+  D3 production shell with real `proxybot-engine`/`proxybot-core` backend, D2 profile
+  lease lifecycle, real SQLite/CA/listeners, typed Tokio bridge and entry-gate release
+  budgets is merged into `main`. It remains separate from the shipping app and adds no
+  Rune dependency to `minimal/`/core/engine. `desktop/Cargo.toml`/lock include allowed local
+  `proxybot-core`/`proxybot-engine` path deps with the fixed Rune pin/lock closure and
+  refreshed pin hash. Local macOS arm64 release budgets pass; Windows real-window
+  runtime, physical OS IME/Cmd/VoiceOver, distribution signing/notarization, full
+  packaging and D4/D5 full UI/Gateway controls remain BLOCKED, unverified or out of
+  scope. See [desktop/README.md](desktop/README.md),
+  [desktop shell contract](docs/desktop-shell-contract.md) and
+  [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md).
 
 Detailed support boundaries are in [status](docs/status.md) and the
 [release checklist](docs/release-checklist.md).
@@ -210,7 +217,7 @@ sh minimal/rc-smoke-test.sh          # clean-install/HTTP/HTTPS/uninstall smoke
 - [Gateway Release notes draft](docs/gateway-release-notes.md) and [dependency/license audit](docs/legal/gateway-dependency-audit.md) (unpublished readiness, not a signed release)
 - [Status and known limitations](docs/status.md)
 - [Architecture decisions](docs/adr/README.md)
-- [Native desktop spike (Rune, MIN-32)](desktop/README.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)
+- [Native desktop shell (Rune, PB2-D3)](desktop/README.md), [shell contract](docs/desktop-shell-contract.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)
 - [Third-party and distribution notes](docs/legal/sing-box.md)
 
 ## License

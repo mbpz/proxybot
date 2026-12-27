@@ -1,0 +1,45 @@
+== NORMALIZED GIT STATUS vs HEAD (latest reconnect fix) ==
+ M desktop/README.md
+ M desktop/src/bridge.rs
+ M desktop/src/tests.rs
+ M docs/adr/0019-rune-native-ui-feasibility.md
+ M docs/desktop-shell-contract.md
+ M docs/status/2026-12-27-min34-rune-shell.md
+ M docs/status/evidence/min34/desktop-clippy.txt
+ M docs/status/evidence/min34/desktop-test.txt
+ M docs/status/evidence/min34/engine-tests.txt
+ M docs/status/evidence/min34/headless-gate.log
+ M docs/status/evidence/min34/headless-light-time.log
+ M docs/status/evidence/min34/headless-light.log
+ M docs/status/evidence/min34/headless/perf-light-tree.json
+ M docs/status/evidence/min34/headless/script-setup-tree.json
+ M docs/status/evidence/min34/headless/script-setup.png
+ M docs/status/evidence/min34/minimal-tests.txt
+ M docs/status/evidence/min34/perf-summary.json
+ M docs/status/evidence/min34/real-window/cold-1.json
+ M docs/status/evidence/min34/real-window/cold-2.json
+ M docs/status/evidence/min34/real-window/cold-3.json
+ M docs/status/evidence/min34/real-window/cold-4.json
+ M docs/status/evidence/min34/real-window/cold-5.json
+ M docs/status/evidence/min34/real-window/desktop-boundary-status.json
+ M docs/status/evidence/min34/real-window/desktop-boundary-summary.txt
+ M docs/status/evidence/min34/real-window/desktop-listeners.txt
+ M docs/status/evidence/min34/real-window/desktop-profile-files.txt
+ M docs/status/evidence/min34/real-window/desktop-sigkill-summary.txt
+ M docs/status/evidence/min34/real-window/idle-16000-status.json
+ M docs/status/evidence/min34/real-window/idle-16000-time.log
+ M docs/status/evidence/min34/real-window/idle-8000-status.json
+ M docs/status/evidence/min34/real-window/idle-8000-time.log
+ M docs/status/evidence/min34/real-window/status-window-clipboard.json
+ M docs/status/evidence/min34/real-window/status-window-perf.json
+ M docs/status/evidence/min34/release-binary.sha256
+ M docs/status/evidence/min34/release-build.txt
+ M docs/status/evidence/min34/release-perf-gate.txt
+ M docs/status/evidence/min34/scope-boundary.txt
+ M docs/status/evidence/min34/scripted-interaction-time.log
+ M docs/status/evidence/min34/scripted-interaction.log
+ M docs/status/evidence/min34/scroll-bench-time.log
+ M docs/status/evidence/min34/scroll-bench.log
+== PROTECTED PATH BOUNDARY vs main@3562649 ==
+crates/proxybot-engine/src/api.rs
+SCOPE_BOUNDARY_OK: minimal/, proxybot-core, .github, licenses, notices, historical artifacts unchanged; only engine api.rs idle poll + intentional desktop manifest/lock/pin/gate and desktop/docs/evidence changes

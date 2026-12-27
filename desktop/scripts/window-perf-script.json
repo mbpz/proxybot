@@ -1,0 +1,16 @@
+{
+  "events": [
+    {"t": 0.20, "focus_key": "draft-input", "ring": true},
+    {"t": 0.30, "type": "type", "text": "\n真实窗口脚本：你好 Rune", "every": 0.03},
+    {"t": 0.85, "type": "tap", "key": "theme-toggle"},
+    {"t": 1.05, "type": "tap", "key": "nav-devices"},
+    {"t": 1.25, "type": "tap", "key": "nav-gateway"},
+    {"t": 1.45, "type": "tap", "key": "nav-setup"},
+    {"t": 1.70, "type": "tap", "key": "nav-traffic"},
+    {"t": 1.95, "type": "tap", "key": "refresh-button"},
+    {"t": 2.10, "type": "tap", "key": "cancel-button"},
+    {"t": 2.45, "type": "tap", "key": "danger-clear-button"},
+    {"t": 2.70, "type": "tap", "key": "confirm-cancel"},
+    {"t": 2.95, "type": "tap", "key": "quit-button"}
+  ]
+}

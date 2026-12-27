@@ -7,7 +7,8 @@ Verifies without modifying the Rune checkout:
     src/**, bundled assets/shaders, root manifests/licenses/notices) matches its exact
     git blob at that revision -- no stubs or local edits are accepted;
   * Cargo.toml and Cargo.git.toml both pin the fixed git URL+rev (same features,
-    no path or patch entry) and agree on the dependency table;
+    no Rune path/patch entry, only the allowed local proxybot-core/engine path
+    dependencies) and agree on the dependency table;
   * Cargo.lock is the generated clean git-source lock: one Rune package, all locked
     Rune/var packages from the immutable git rev, registry checksums, no path Rune,
     no duplicate source and no psychoscript;
@@ -33,6 +34,15 @@ import sys
 import tomllib
 from pathlib import Path
 
+LOCAL_PATH_DEPS = {
+    "proxybot-core": "../crates/proxybot-core",
+    "proxybot-engine": "../crates/proxybot-engine",
+}
+ALLOWED_LOCAL_LOCK_PACKAGES = {
+    "proxybot-desktop-spike",
+    "proxybot-core",
+    "proxybot-engine",
+}
 RUNE_URL = "https://github.com/anomalyco/rune"
 RUNE_REV = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
 EXPECTED_FEATURES = [
@@ -214,7 +224,20 @@ def check_manifests(problems: list[str], ok) -> tuple[dict, dict]:
         if sorted(rune.get("features", [])) != EXPECTED_FEATURES:
             problems.append(f"{filename}: Rune feature set drifted: {rune.get('features')}")
         if "path" in rune:
-            problems.append(f"{filename}: must not use a local path dependency")
+            problems.append(f"{filename}: must not use a local path dependency for Rune")
+        for dep_name, dep in manifest.get("dependencies", {}).items():
+            if isinstance(dep, dict) and "path" in dep:
+                expected = LOCAL_PATH_DEPS.get(dep_name)
+                if expected is None:
+                    problems.append(f"{filename}: unexpected local path dependency {dep_name}")
+                elif dep.get("path") != expected:
+                    problems.append(
+                        f"{filename}: {dep_name} path {dep.get('path')} != {expected}"
+                    )
+        for dep_name, expected in LOCAL_PATH_DEPS.items():
+            dep = manifest.get("dependencies", {}).get(dep_name)
+            if not isinstance(dep, dict) or dep.get("path") != expected:
+                problems.append(f"{filename}: missing allowed path dependency {dep_name}={expected}")
         if any(k == "patch" or k.startswith("patch.") for k in manifest):
             problems.append(f"{filename}: must not carry [patch] entries")
         if "/tmp/" in path.read_text(errors="ignore"):
@@ -229,7 +252,7 @@ def check_manifests(problems: list[str], ok) -> tuple[dict, dict]:
     if not problems:
         ok(
             f"manifests both pin {RUNE_URL} @ {RUNE_REV} ({len(EXPECTED_FEATURES)} features), "
-            "no path/patch entries; Cargo.lock has the git-source form"
+            "Rune fixed git-only, allowed proxybot path deps, no patch entries; Cargo.lock has the git-source form"
         )
     return local, git_manifest
 
@@ -268,11 +291,15 @@ def check_lock(problems: list[str], ok) -> str:
         problems.append(
             f"Cargo.lock git package count {len(git_entries)} != expected {len(expected_git_names)}"
         )
+    local_packages = {p["name"] for p in packages if "source" not in p}
+    missing_local = sorted(ALLOWED_LOCAL_LOCK_PACKAGES - local_packages)
+    if missing_local:
+        problems.append(f"Cargo.lock missing expected local path packages: {missing_local}")
     for p in packages:
         src = p.get("source", "")
         if src.startswith("registry+") and "checksum" not in p:
             problems.append(f"registry package without checksum: {p['name']} {p['version']}")
-        if "source" not in p and p["name"] != "proxybot-desktop-spike":
+        if "source" not in p and p["name"] not in ALLOWED_LOCAL_LOCK_PACKAGES:
             problems.append(f"unexpected local path package in git-source lock: {p['name']}")
         if p["name"] == "psychoscript":
             problems.append("optional psychoscript companion must not be in Cargo.lock")
@@ -476,7 +503,8 @@ def main() -> int:
             "licenses": licenses,
             "verification_note": (
                 "Pinned cargo git checkout (from the immutable git URL+rev clean build) verified by "
-                "git blob id; Cargo.lock is the generated git+https source lock (50 Rune git packages)."
+                "git blob id; Cargo.lock is the generated git+https source lock (50 Rune git packages) "
+                "plus the allowed local proxybot-core/proxybot-engine path packages."
             ),
         }
         pin_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")

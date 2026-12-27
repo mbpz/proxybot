@@ -28,7 +28,7 @@ Older ADRs describe the former Tauri app where ADR-0012 supersedes them.
 | [0016](0016-wireguard-transport-data-plane.md) | Rust-native WireGuard transport data plane (GW-R2) | Proposed |
 | [0017](0017-gateway-device-registry.md) | Gateway device registry and confirmed/inferred identities | Proposed |
 | [0018](0018-wireguard-authenticated-handoff-bridge.md) | Authenticated WireGuard handoff bridge into capture | Proposed |
-| [0019](0019-rune-native-ui-feasibility.md) | Native desktop UI feasibility: Rune spike (PB2-D0 / MIN-32 + MIN-43) | Proposed (conditional-go for D1 only; D3 held) |
+| [0019](0019-rune-native-ui-feasibility.md) | Native desktop UI feasibility: Rune shell (PB2-D0/D3 / MIN-32+43+47+34) | Proposed (conditional-go for D1; D3 real-engine shell pending review) |
 
 ## When to write an ADR
 

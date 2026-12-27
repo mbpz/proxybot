@@ -148,6 +148,16 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
   下一次 tag 发布工作流已要求使用 CI secrets 中的 Apple Developer ID/硬编码运行时/公证
   凭据；当前无凭据，签名发布门禁为 BLOCKED，尚不存在已签名/公证的 Gateway Release。
   Gatekeeper 的行为取决于压缩包的下载方式。
+- **原生桌面壳（Rune，PB2-D0 / PB2-D3 / MIN-32/43/47/34）：** 固定 Rune 版本的
+  D3 生产壳已接入真实 `proxybot-engine`/`proxybot-core` 后端、D2 profile lease
+  全生命周期、真实 SQLite/CA/监听端口、typed Tokio bridge 与入场性能门禁，并已合入
+  `main`。桌面壳仍独立于发布应用，`minimal/`、core 与 engine 均不依赖 Rune；
+  `desktop/Cargo.toml`/lock 包含允许的本地 `proxybot-core`/`proxybot-engine` path
+  依赖并刷新 pin 锁哈希，Rune 固定 rev/features 未变。本地 macOS arm64 发布性能
+  预算通过；Windows 真窗口、物理 OS IME/Cmd/VoiceOver、分发签名/公证、完整打包
+  及 D4/D5 完整界面/Gateway 控制仍为 BLOCKED、未验证或不在本 issue 范围。详见
+  [desktop/README.md](desktop/README.md)、[桌面壳契约](docs/desktop-shell-contract.md)
+  和 [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)。
 
 完整支持边界见[状态说明](docs/status.md)和[发布检查清单](docs/release-checklist.md)。
 
@@ -165,6 +175,7 @@ sh minimal/rc-smoke-test.sh          # 全新安装、HTTP/HTTPS 和卸载冒烟
 
 - [CLI 参考与平台说明](minimal/README.md)
 - [Profile 租约、发现与 schema 协议](docs/profile-lease-protocol.md)
+- [Rune 桌面壳契约（PB2-D3）](docs/desktop-shell-contract.md)
 - [Gateway Beta](docs/gateway-beta.md)
 - [状态与已知限制](docs/status.md)
 - [架构决策](docs/adr/README.md)

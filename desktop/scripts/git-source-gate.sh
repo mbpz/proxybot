@@ -9,8 +9,10 @@
 #   1. Creates an isolated CARGO_HOME. Only the crates.io registry cache is seeded
 #      from ~/.cargo/registry (speed); ~/.cargo/git is NOT copied so Rune is
 #      fetched from https://github.com/anomalyco/rune at rev fe9b5cfd... .
-#   2. Copies desktop/Cargo.git.toml to WORK/build/Cargo.toml (no path entry),
-#      copies src/, and generates a real git+https Cargo.lock with
+#   2. Copies desktop/Cargo.git.toml to WORK/build/Cargo.toml (Rune git-only,
+#      allowed local proxybot-core/engine path deps), copies src/ and the
+#      crates/proxybot-{core,engine} path sources to WORK/crates, and generates
+#      a real git+https Cargo.lock with
 #      `cargo generate-lockfile -vv` (never reuses desktop/Cargo.lock).
 #   3. Runs `cargo check --locked` with RUNE_BUILD_REV and
 #      RUNE_DYLIB_ABI_FINGERPRINT unset.
@@ -68,6 +70,10 @@ rm -rf "$WORK/build"
 mkdir -p "$WORK/build"
 cp "$DESKTOP/Cargo.git.toml" "$WORK/build/Cargo.toml"
 cp -a "$DESKTOP/src" "$WORK/build/src"
+rm -rf "$WORK/crates"
+mkdir -p "$WORK/crates"
+cp -a "$REPO/crates/proxybot-core" "$WORK/crates/proxybot-core"
+cp -a "$REPO/crates/proxybot-engine" "$WORK/crates/proxybot-engine"
 [ ! -e "$WORK/build/Cargo.lock" ] || { echo "refusing to reuse an existing lock"; exit 2; }
 
 run_cargo() {
@@ -113,12 +119,13 @@ rune_or_companion = [p for p in pkgs if p["name"] == "rune" or p["name"].startsw
 assert len(gits) == 50, f"expected 50 Rune git packages, got {len(gits)}"
 assert all(p.get("source") == expected for p in rune_or_companion), "a Rune package is not git-sourced"
 assert all(p["name"] in {q["name"] for q in gits} for p in rune_or_companion)
-assert "proxybot-desktop-spike" in {p["name"] for p in pkgs}
+local = {p["name"] for p in pkgs if "source" not in p}
+assert local == {"proxybot-desktop-spike", "proxybot-core", "proxybot-engine"}, f"unexpected local packages: {local}"
 raw = open(sys.argv[1], "rb").read()
 assert b"/tmp/rune" not in raw and b'path = "' not in raw, "local /tmp path leaked into lock"
 if any("psychoscript" == p["name"] for p in pkgs):
     raise SystemExit("unexpected optional psychoscript package")
-print(f"lock ok: {len(pkgs)} packages, {len(gits)} git packages from pinned rev, 0 local path entries")
+print(f"lock ok: {len(pkgs)} packages, {len(gits)} Rune git packages from pinned rev, allowed local proxybot-core/engine entries")
 PY
 
 echo "== cargo check --locked (clean git source, real build.rs) =="
