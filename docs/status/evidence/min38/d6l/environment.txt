@@ -1,0 +1,9 @@
+date: 2026-12-27T21:02:48+08:00
+branch: dsh/pb2-d6l-community-release
+base_head: 5e0fca8c87e5a2f3487f0c1e1f3a3d63440ba7ca
+worktree: <repo>/.agents/worktrees/dsh-pb2-d6l-community-release
+main_at_capture: 5e0fca8c87e5a2f3487f0c1e1f3a3d63440ba7ca
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+host: Darwin Mac-mini.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132 arm64
+note: D6-L community release work is uncommitted in the worktree; no main/push/Linear/tag/Release change

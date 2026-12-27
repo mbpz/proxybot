@@ -18,6 +18,97 @@ contracts and placeholders.
 Protocol/bridge/redaction/budget/limits: [`docs/desktop-shell-contract.md`](../docs/desktop-shell-contract.md).
 Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
 
+## Open-source community Preview (MIN-38 D6-L)
+
+The project owner has decided that the current Desktop edition is an open-source
+community edition, offered as a downloadable/installable **unsigned Preview**.
+It is **not submitted to the App Store**. The community Preview does not require
+Apple Developer ID credentials and makes no Apple signing, notarization,
+stapling, Gatekeeper-acceptance or Apple-trust claim. Strict/commercial mode
+keeps the strict `--require-clear` license gate and the optional D6-K signed
+dry-run; no stable/GA claim is made here.
+
+### Download, verify and install an unsigned Preview
+
+1. Open the GitHub Releases page for ProxyBot and select a published
+   `desktop-vX.Y.Z-preview.N` **pre-release** (this document does not create a
+   tag or Release).
+2. Download
+   `proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz`,
+   `proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz.sha256`,
+   `release-manifest.json`, `THIRD_PARTY_INVENTORY.json`,
+   `THIRD_PARTY_SBOM.cdx.json`, `THIRD_PARTY_NOTICES.md`,
+   `THIRD_PARTY_LICENSES.md`, `RELEASE-STATUS.txt` and the `licenses/` directory
+   from that Release.
+3. Verify the download before extracting:
+
+   ```bash
+   shasum -a 256 -c proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz.sha256
+   ```
+
+4. Extract the archive and read `RELEASE-STATUS.txt`, the notices/licenses and
+   the SBOM:
+
+   ```bash
+   tar -xzf proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz
+   ```
+
+5. Run `ProxyBot.app` from the extracted folder, or move it to `/Applications`.
+   Because the community Preview is **unsigned and not notarized**, macOS
+   Gatekeeper may block or warn on first launch. If you choose to proceed after
+   reviewing the source, checksum and notices, use Finder's explicit Open
+   confirmation or System Settings > Privacy & Security's "Open Anyway". This
+   is a user decision on an unsigned build, not a claim that Gatekeeper or
+   Apple trusts it. If you are not comfortable with that, build from source
+   below.
+6. To remove it, move `ProxyBot.app` to the Trash and remove the Desktop
+   profile/data directory you configured (the default is the platform
+   `ProxyBot` Desktop data directory; see the app's Setup page for the active
+   path).
+
+### Build from source (alternative)
+
+The community edition can be built without Apple credentials on macOS arm64:
+
+```bash
+git clone https://github.com/mbpz/proxybot.git
+cd proxybot
+git checkout <release-commit-or-tag>
+cargo build --release --locked \
+  --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
+# binary: desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike
+```
+
+This requires Rust and the macOS command-line tools. A source build is not a
+Developer ID signed/notarized app bundle either; the same unsigned/not-notarized
+limitations apply. The packaged unsigned Preview can also be reproduced with
+the release package/verification scripts documented in
+[`docs/desktop-release-contract.md`](../docs/desktop-release-contract.md).
+
+### License/notice policy for the community edition
+
+The community release is **notice-preserved, not a license-clearance rewrite**.
+`rune-a11y@0.0.1` remains `UNKNOWN` (its AccessKit/Chromium/kurbo provenance is
+not fully verifiable); it is not reclassified as traceable and no combined SPDX
+expression or legal conclusion is invented. The owner-approved, hash-fixed
+policy `.github/scripts/desktop_community_release_policy.json` permits this one
+UNKNOWN for the unsigned community Preview only when the release includes and
+verifies:
+
+- the pinned AccessKit MIT/Apache/Chromium license texts;
+- the pinned kurbo MIT/Apache license texts;
+- the `RUNE-A11Y-THIRD_PARTY_NOTICES.md` notice and Rune root notice/license
+  copies;
+- registry notices/license texts and `THIRD_PARTY_SBOM.cdx.json` / inventory.
+
+The Preview workflow invokes the strict `--require-clear` gate together with
+the explicit `--community-release-policy` and verifies the packaged archive
+with `desktop_community_release_policy.py verify-artifact`. Strict/commercial
+invocation (`--require-clear` without that policy) still fails closed while any
+UNKNOWN exists; the policy is not a substitute for legal clearance or a legal
+opinion. See [`docs/desktop-release-notes.md`](../docs/desktop-release-notes.md)
+and [`docs/desktop-release-contract.md`](../docs/desktop-release-contract.md).
+
 ## D4 Traffic shell (MIN-37 / PB2-D4 — accepted on main)
 
 Implemented on branch `claude/pb2-d4-traffic` (based on `main@c6b9b2f`, merged
@@ -192,11 +283,15 @@ pacing and `--settle` readiness.
 - **Physical OS IME (Pinyin/Japanese/Windows IME), physical Cmd/Ctrl+C/V/X/A,
   drag/selection, VoiceOver/accessibility, multi-monitor and real OS resize:
   BLOCKED** — no human/physical input or accessibility harness here.
-- **Developer ID signing/notarization, `rune bundle`/installer flow, pinned Rune
-  1.99.1 toolchain, full transitive license closure (MIN-38 D6-F: `rune-a11y` UNKNOWN),
-  long-lived soak, privileged live Gateway start/stop,
-  physical-device validation, D2 discovery metadata publication (no Web/CA HTTP
-  UI listener) and D7 external control port** remain out of scope/blocked.
+- **Apple Developer ID signing/notarization/stapler/Gatekeeper acceptance and
+  App Store distribution are not claimed** (the open-source community Preview
+  is explicitly unsigned; D6-K optional signed dry-run remains separate).
+  **`rune-a11y` full license clearance remains UNKNOWN** (community notice
+  preservation includes its verified texts but is not legal clearance).
+  `rune bundle`/installer flow, pinned Rune 1.99.1 toolchain, long-lived soak,
+  privileged live Gateway start/stop, physical-device validation, D2 discovery
+  metadata publication (no Web/CA HTTP UI listener) and D7 external control
+  port remain out of scope/blocked.
 - Full network-isolated `git-source-gate.sh` rerun was not performed here; its
   copy logic was updated for allowed path deps and syntax checked.
 

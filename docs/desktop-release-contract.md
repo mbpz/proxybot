@@ -160,17 +160,27 @@ License modeling is per package/notice, not blanket Rune MIT:
 - `rune-a11y` remains `UNKNOWN` (its NOTICE file is bundled and preserved); no
   declared SPDX value is ever reported as cleared without collected text.
 
-`--require-clear` passes only when every package is traceable (valid SPDX or
-explicit workspace MIT, collected/hashed license text, verified notices, zero
-UNKNOWN). Preview and stable both fail closed while any UNKNOWN exists; stable
-is additionally unconditionally blocked as described in §4.
+Strict `--require-clear` (without a community policy) passes only when every
+package is traceable (valid SPDX or explicit workspace MIT, collected/hashed
+license text, verified notices, zero UNKNOWN). D6-L adds an explicit
+open-source-community Preview mode: `--require-clear
+--community-release-policy .github/scripts/desktop_community_release_policy.json`
+may pass only with the pinned owner-approved notice-preserved policy, exactly
+one allowed `rune-a11y` UNKNOWN, and all required texts/notices/SBOM verified.
+Strict/commercial invocation with no community policy stays fail-closed; stable
+is separately fail-closed per §4 and D6-K.
 
 The Preview workflow calls the existing
 `desktop/scripts/check_rune_pin.py --no-source` (manifest, git-source lock,
 features, required license hashes), runs `cargo fetch --locked` to populate the
 registry cache and pinned Rune checkout, and runs
-`desktop_release_inventory.py --require-clear` before build/package/publish so
-any remaining UNKNOWN fails the workflow closed (no release artifact). **The full
+`desktop_release_inventory.py --require-clear` (strict) or, for the
+open-source-community Preview, `--require-clear --community-release-policy
+.github/scripts/desktop_community_release_policy.json` before
+build/package/publish; an unknown not covered by the verified owner policy
+fails closed (no release artifact). The Preview workflow also runs
+`desktop_community_release_policy.py verify-artifact` on the packaged archive
+before publication. **The full
 MIN-47 clean git-source fetch/build gate remains a separate prerequisite**:
 `desktop/scripts/git-source-gate.sh` requires a clean isolated Cargo home and
 network/proxy fetch and is not re-run by this D6 task or by the lightweight
@@ -418,15 +428,17 @@ currently covers (D6-E adds license/notice bundle and negative tests):
 - **UNKNOWN:** Rune Windows x64 bundle capability; no Windows Preview artifact
   or Windows real runtime evidence exists. Windows signing is separately
   recorded as `unsigned-not-configured`.
-- **UNRESOLVED:** 8 license/notice packages remain `UNKNOWN` in D6-E: 7
-  registry crates whose `.crate` archives ship no LICENSE/COPYING/NOTICE/
-  UNLICENSE text (`alloc-stdlib` 0.2.4, `alloc-stdlib` 0.3.0, `asn1-rs-impl`
-  0.2.0, `boringtun` 0.7.1, `r-efi` 7.2.0, `rsqlite-vfs` 0.2.0, `valuable`
-  0.1.1) plus `rune-a11y` (AccessKit/Chromium/kurbo notice composition needs
-  review). `--require-clear` fails closed and Preview/stable remain blocked.
-  All collected texts/hashes are an engineering notice bundle, not legal advice
-  or legal clearance; the 7 crates were not silently resolved from unpinned
-  upstream copies.
+- **UNRESOLVED (current):** 1 license/notice package remains `UNKNOWN`:
+  `rune-a11y@0.0.1`. D6-F resolved the seven text-less registry crates from
+  pinned `.crate`/upstream provenance; D6-I pinned AccessKit commits and
+  kurbo 0.8.3 license texts while keeping `rune-a11y` UNKNOWN because Chromium
+  upstream revision and the complete Chromium-derived file boundary are not
+  verifiable. D6-L's owner-approved community policy allows this single UNKNOWN
+  only for the unsigned community Preview when all required texts, RUNE-A11Y
+  notice, registry notices and SBOM are bundled and hash-verified. Strict
+  `--require-clear` without that policy, and stable/commercial mode, remain
+  fail-closed. All collected texts/hashes are an engineering notice bundle, not
+  legal advice or legal clearance.
 - **D3 SYNCED / FUTURE LOCK DRIFT:** `main` now includes MIN-34/D3 at
   `b498080`; this branch merged it and regenerated inventory/SBOM/evidence
   against lock SHA-256 `d564d837...` (307 packages). Counts are lock-derived at
@@ -485,3 +497,60 @@ and keep MIN-38 In Progress.
   Preview publication; no legal advice or legal clearance is claimed, no tag/
   Release/GA/Done status change, no real signing. Evidence: full generated
   bundle and MANIFEST under `docs/status/evidence/min38/d6e/`.
+
+## 10. D6-L — Open-source community Preview distribution (current)
+
+- **Branch / base / scope:** `dsh/pb2-d6l-community-release` at
+  `.agents/worktrees/dsh-pb2-d6l-community-release`, based on
+  `main@5e0fca8`. Only the inventory generator, contract test, Preview workflow,
+  owner-approved open-source release policy/script, desktop README/release
+  docs/checklist and D6-L report/evidence are changed. `desktop/src/**`,
+  `minimal/**`, D6-K stable signing scripts/workflow, package/icon scripts and
+  cmux Gateway docs are not modified.
+- **Two modes:**
+  - **strict / commercial:** `desktop_release_inventory.py --require-clear`
+    without a community policy keeps the existing zero-UNKNOWN requirement and
+    fails closed on `rune-a11y`. Stable `desktop-vX.Y.Z` / D6-K optional signed
+    dry-run remain credential-gated/separate and never publish.
+  - **open-source-community Preview:** explicit
+    `--require-clear --community-release-policy
+    .github/scripts/desktop_community_release_policy.json` (plus
+    `desktop_community_release_policy.py validate-policy` / `verify-artifact`)
+    permits exactly one pinned, owner-approved `rune-a11y@0.0.1` UNKNOWN only
+    with notice preservation. It does not pass strict `--require-clear`,
+    rewrite `licenseStatus`/`license`, remove the UNKNOWN from inventory/SBOM,
+    or invent an SPDX/legal conclusion.
+- **Owner policy:** `.github/scripts/desktop_community_release_policy.json` is
+  owner-approved for the open-source community unsigned Preview; its SHA-256 is
+  hard-pinned (`d7bb7017…`). It pins lockfile hash, Rune rev, desktop version,
+  allowed UNKNOWN, required AccessKit/kurbo/Chromium license text hashes,
+  required raw Rune/License/notice bundle hashes, required release files, and
+  release constraints (`unsigned=true`, signed/notarized/stapled/gatekeeper/
+  appleTrustClaim/appStore/stableAllowed=false, appleCredentialsRequired=false).
+  Missing, tampered, wrong-version or stale policy fails closed.
+- **Notice-preserved bundle:** the generator always includes the verified
+  AccessKit MIT/Apache/Chromium texts and kurbo MIT/Apache texts in the
+  `rune-a11y` licenseFiles and generated `licenses/texts/<hash>.txt` bundle,
+  while `rune-a11y` stays `UNKNOWN` and `clear_for_release=false`. The community
+  artifact verifier requires the archive to contain (both top-level and inside
+  `ProxyBot.app/Contents/Resources/`) those full texts, the `RUNE-A11Y` notice,
+  Rune root license/notice/font/SVG copies, registry notices/license texts,
+  `THIRD_PARTY_INVENTORY.json`, `THIRD_PARTY_SBOM.cdx.json` and
+  `RELEASE-STATUS.txt`, with hashes and the SBOM's UNKNOWN state verified.
+- **Preview workflow:** `.github/workflows/desktop-preview-release.yml` remains
+  tag-only `desktop-v*-preview.*`, arm64/Mach-O, bundle/icon/checksum/SBOM and
+  unsigned Preview only. It validates the community policy, runs the strict
+  `--require-clear` gate with the explicit community policy in both supply-chain
+  and build jobs, verifies the packaged artifact with the community policy
+  script before upload, and re-verifies it before publishing a GitHub
+  **prerelease** titled/labelled unsigned/not-notarized. It references no
+  Apple secrets, does not sign/notarize, does not label unsigned as signed or
+  stable, and never publishes a stable/GA Release. The release body states
+  open-source community Preview, not App Store, no Apple/Gatekeeper/Apple-trust
+  claim, checksum/install/source-build docs and `rune-a11y` UNKNOWN.
+- **User documentation:** `desktop/README.md`, `docs/desktop-release-notes.md`
+  and the Desktop section of `docs/release-checklist.md` give download,
+  SHA-256 verification, install/first-launch Gatekeeper limitation, removal,
+  source-build alternative, notice/license policy and no-App-Store/no-Apple-trust
+  statements. D6-L evidence/report are committed under
+  `docs/status/evidence/min38/d6l/` and the D6-L status report.

@@ -1,0 +1,12 @@
+MIN-38 D6-L community-mode reproducibility check
+command: python3 .github/scripts/desktop_release_inventory.py --output-dir /private/tmp/d6l-repro --require-clear --community-release-policy .github/scripts/desktop_community_release_policy.json --verify-output
+generator_rc=0
+generated subset byte comparison with docs/status/evidence/min38/d6l:
+  same THIRD_PARTY_INVENTORY.json
+  same THIRD_PARTY_SBOM.cdx.json
+  same THIRD_PARTY_NOTICES.md
+  same THIRD_PARTY_LICENSES.md
+  same LICENSE
+  same licenses/
+subset_match_rc=0
+note: docs/status/evidence/min38/d6l also contains attached evidence metadata (contract-test.txt, strict-require-clear-gate.txt, community-policy.json, logs/review/test-summary/environment/scope/.gitattributes/MANIFEST.sha256). The strict extra-file gate is unchanged; do not rerun --verify-output in-place in that evidence directory.

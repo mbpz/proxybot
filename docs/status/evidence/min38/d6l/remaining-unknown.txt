@@ -1,0 +1,11 @@
+MIN-38 D6-L remaining UNKNOWN / notice-preserved community release
+
+locked=307 traceable=306 unknown=1 (registry=0, rune=1, workspace=0)
+owner policy: .github/scripts/desktop_community_release_policy.json sha256=d7bb701782bcc1eabf3d6221772cc6b6cb0c861bb7ff4f3d527e5d43f218ce72
+clear_for_release=false (strict --require-clear still fails; community mode requires the explicit owner policy; engineering notice bundle, not legal advice)
+
+- license:rune-a11y@0.0.1 [rune] status=UNKNOWN declared='MIT' repo='https://github.com/anomalyco/rune'
+  reason=rune-a11y remains UNKNOWN: AccessKit commits f3026222/6d0a5fe and kurbo 0.8.3 license texts are pinned/hash-verified, but Chromium upstream revision and complete Chromium-derived file-level boundary are not verifiable; no combined SPDX expression or legal conclusion is invented
+
+Community mode does not rewrite rune-a11y as traceable or invent SPDX/legal conclusions. It permits this one pinned UNKNOWN only for unsigned open-source Preview with AccessKit/kurbo/Chromium texts, RUNE-A11Y notice, registry notices and SBOM bundled and hash-verified.
+total=1 registry=0 rune=1 workspace=0
