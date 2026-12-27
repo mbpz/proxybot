@@ -1,0 +1,12 @@
+   Compiling proxybot-desktop-spike v0.0.1 (<worktree>/desktop)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.18s
+     Running tests/d5_model_harness.rs (<cargo-target>/debug/build/proxybot-desktop-spike/aeb13fa7b5dfdbd1/out/d5_model_harness-aeb13fa7b5dfdbd1)
+
+running 4 tests
+test d5_models::tests::devices_cover_evidence_filters_detail_and_confirmed_actions ... ok
+test d5_models::tests::gateway_models_truthful_counters_and_confirmed_start_stop ... ok
+test d5_render_fixture::tests::render_fixture_covers_devices_gateway_and_setup_states ... ok
+test d5_models::tests::setup_ca_and_one_time_peer_secret_show_copy_clear_hygiene ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+

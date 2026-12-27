@@ -329,6 +329,81 @@ impl GatewayStatus {
     }
 }
 
+/// Typed Gateway control actions exposed to UI adapters. Recovery itself is
+/// the supervisor's existing state machine (including stale-state recovery on
+/// stop); this enum deliberately has no arbitrary process-restart action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GatewayControlAction {
+    Start,
+    Stop,
+}
+
+impl GatewayControlAction {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Start => "start",
+            Self::Stop => "stop",
+        }
+    }
+}
+
+/// Confirmation-bearing typed control request. Adapters must collect explicit
+/// user confirmation and set `confirmed` only after that action; the engine
+/// rejects unconfirmed start/stop requests instead of silently executing them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayControlRequest {
+    pub action: GatewayControlAction,
+    pub transport: TransportId,
+    #[serde(default)]
+    pub confirmed: bool,
+}
+
+impl GatewayControlRequest {
+    pub fn start(transport: TransportId) -> Self {
+        Self {
+            action: GatewayControlAction::Start,
+            transport,
+            confirmed: false,
+        }
+    }
+
+    pub fn stop(transport: TransportId) -> Self {
+        Self {
+            action: GatewayControlAction::Stop,
+            transport,
+            confirmed: false,
+        }
+    }
+
+    /// Mark a request as explicitly confirmed after the UI confirmation step.
+    pub fn confirm(mut self) -> Self {
+        self.confirmed = true;
+        self
+    }
+}
+
+/// Typed result of a Gateway control command. It reports only the provider's
+/// actual lifecycle outcome; `None` instance/pid fields are never invented,
+/// and callers must re-query `GatewayStatus` for health/counters/recovery.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum GatewayControlOutcome {
+    Started {
+        transport: TransportId,
+        instance_id: Option<String>,
+        supervisor_pid: Option<u32>,
+        delegated_to_launchd: bool,
+        warnings: Vec<String>,
+    },
+    Stopped {
+        transport: TransportId,
+        already_stopped: bool,
+        stale_recovery: bool,
+        warnings: Vec<String>,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PreflightReport {
     pub transport: TransportId,

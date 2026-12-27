@@ -1,0 +1,25 @@
+MIN-36 / PB2-D5 compatibility, blockers and non-claims:
+
+- Shared Desktop bridge/navigation/Rune view wiring is DEFERRED to the supervisor-assigned
+  phase after D4 merges; this branch intentionally did not edit bridge.rs, app.rs,
+  components.rs, engine_backend.rs, tests.rs, navigation.rs, diagnostics.rs or redaction.rs.
+- Real platform Gateway start/stop provider wiring was NOT executed: Engine exposes a typed
+  confirmation-bearing GatewayControlRequest/Outcome boundary with a host-injected provider;
+  the D5 tests use a fake provider. The provider must call existing lease-/privilege-enforcing
+  gateway::run/wireguard_daemon paths; Engine never spawns/kills an arbitrary process. Actual
+  root/TUN/pf/launchd or WireGuard daemon start/stop/recovery is BLOCKED/NOT RUN here.
+- Real Rune D5 rendering/headless evidence is NOT RUN because D5 pages are not wired into the
+  shared desktop binary yet. The pure page modules are compiled/tested in an external harness.
+- Physical phone/PC WireGuard QR onboarding, handshake and release acceptance remain MIN-24
+  (BLOCKED for this task); D5 only generated/inspected local configs/QR and synthetic fixtures.
+- Real server/device private keys/configs/QR are never committed; tests use temporary generated
+  state and synthetic fixtures only. No main/push/Linear/tag/Release changes.
+- D5 remains pending supervisor review and is not marked Done; no GA/default switch.
+
+- Permanent repo test coverage: desktop/tests/d5_model_harness.rs is Cargo auto-discovered and
+  compiles/runs the D5 page models/fixture tests via #[path] includes; no Cargo.toml or shared
+  D4 production file was changed. The page modules are still not linked into the shared
+  production desktop binary/UI until the post-D4 wiring phase.
+- Redaction condition: page-model D5ModelError/last_error strings are not yet wired to shared
+  UI/diagnostics. Any future shared UI, diagnostics, status, toast or log consumption MUST pass
+  them through the D3 RedactedText/redact_text boundary; this phase does not claim that wiring.

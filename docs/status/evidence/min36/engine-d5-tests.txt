@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (<cargo-target>/debug/build/proxybot-engine/52a94c0779e3764f/out/proxybot_engine-52a94c0779e3764f)
+
+running 3 tests
+test d5_tests::typed_gateway_control_requires_confirmation_and_propagates_errors_without_fake_status ... ok
+test d5_tests::real_sqlite_profile_lease_devices_detail_rename_notes_revoke_delete ... ok
+test d5_tests::peer_admin_real_state_one_time_secret_qr_and_confirmation_hygiene ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 180 filtered out; finished in 0.11s
+

@@ -18,10 +18,17 @@ pub mod rules;
 pub mod runtime;
 pub mod store;
 
+#[cfg(test)]
+mod d5_tests;
+
 pub use api::{
-    Engine, EngineConfig, EngineMetrics, EngineMetricsSnapshot, DEFAULT_REQUEST_CAPACITY,
+    Engine, EngineConfig, EngineMetrics, EngineMetricsSnapshot, GatewayControlProvider,
+    DEFAULT_REQUEST_CAPACITY,
 };
 pub use device_registry::{DeviceRegistry, ObservedPeer, PeerObservation, VerifiedPeer};
+pub use gateway::peer_admin::{
+    GatewayPeerAdmin, PeerAdminCommand, PeerAdminError, PeerAdminResponse,
+};
 pub use profile::{
     profile_hash_for_dir, read_profile_discovery, ProfileCapability, ProfileError, ProfileLease,
     ProfileMetadata, ProfilePorts, MAX_DISCOVERY_BYTES, PROFILE_DISCOVERY_FILE,

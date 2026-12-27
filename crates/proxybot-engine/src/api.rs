@@ -27,15 +27,15 @@ use std::fmt;
 use std::io::Write;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use proxybot_core::{
-    Command, CommandResult, CoreError, DeleteDeviceResponse, EventEnvelope, ListFilter, PageCursor,
-    Query, QueryResponse, RequestDetail, RequestPage, RequestSummary, SetupInfo, SourceGroups,
-    DEFAULT_REQUEST_PAGE_LIMIT,
+    Command, CommandResult, CoreError, DeleteDeviceResponse, EventEnvelope, GatewayControlOutcome,
+    GatewayControlRequest, ListFilter, PageCursor, Query, QueryResponse, RequestDetail,
+    RequestPage, RequestSummary, SetupInfo, SourceGroups, DEFAULT_REQUEST_PAGE_LIMIT,
 };
 use tokio::sync::broadcast;
 
@@ -69,6 +69,11 @@ pub struct EngineConfig {
     /// platform gateway files itself. It is invoked on a dedicated off-worker
     /// status boundary (single-flight, cancel-aware), never by the SQLite worker.
     pub gateway_status: Option<Arc<dyn Fn() -> proxybot_core::GatewayUiStatus + Send + Sync>>,
+    /// Host-supplied typed Gateway start/stop provider. The engine validates
+    /// explicit confirmation and dispatches off the store worker; the provider
+    /// must call only the existing lease-/privilege-enforcing platform control
+    /// paths, never an arbitrary process restart.
+    pub gateway_control: Option<GatewayControlProvider>,
     /// Broadcast event ring capacity (Lite default 512).
     pub event_capacity: usize,
     /// Bounded worker request queue capacity (minimum 1). When full, callers
@@ -91,6 +96,7 @@ impl EngineConfig {
             app_version: app_version.into(),
             setup: None,
             gateway_status: None,
+            gateway_control: None,
             event_capacity: DEFAULT_EVENT_CAPACITY,
             request_capacity: DEFAULT_REQUEST_CAPACITY,
             gateway_status_waiters: DEFAULT_GATEWAY_STATUS_WAITERS,
@@ -113,6 +119,11 @@ impl EngineConfig {
         provider: Arc<dyn Fn() -> proxybot_core::GatewayUiStatus + Send + Sync>,
     ) -> Self {
         self.gateway_status = Some(provider);
+        self
+    }
+
+    pub fn with_gateway_control(mut self, provider: GatewayControlProvider) -> Self {
+        self.gateway_control = Some(provider);
         self
     }
 
@@ -144,6 +155,7 @@ impl fmt::Debug for EngineConfig {
             .field("app_version", &self.app_version)
             .field("has_setup", &self.setup.is_some())
             .field("has_gateway_status", &self.gateway_status.is_some())
+            .field("has_gateway_control", &self.gateway_control.is_some())
             .field("event_capacity", &self.event_capacity)
             .field("request_capacity", &self.request_capacity)
             .field("gateway_status_waiters", &self.gateway_status_waiters)
@@ -423,6 +435,69 @@ fn panic_message(payload: Box<dyn Any + Send>) -> String {
 }
 
 type GatewayStatusProvider = Arc<dyn Fn() -> proxybot_core::GatewayUiStatus + Send + Sync>;
+/// Host-injected typed Gateway control provider (see `GatewayControlRequest`).
+pub type GatewayControlProvider =
+    Arc<dyn Fn(GatewayControlRequest) -> Result<GatewayControlOutcome, CoreError> + Send + Sync>;
+
+/// Single-flight off-worker control boundary. Start/stop may perform slow
+/// platform work; it must never block the SQLite/capture worker. Concurrent
+/// control calls are rejected with `Busy` rather than queued without bound.
+struct GatewayControlRuntime {
+    provider: Option<GatewayControlProvider>,
+    active: AtomicBool,
+}
+
+impl GatewayControlRuntime {
+    fn new(provider: Option<GatewayControlProvider>) -> Self {
+        Self {
+            provider,
+            active: AtomicBool::new(false),
+        }
+    }
+
+    fn control(
+        &self,
+        lifecycle: &Lifecycle,
+        request: GatewayControlRequest,
+    ) -> Result<GatewayControlOutcome, CoreError> {
+        if let Some(error) = lifecycle.rejected_error() {
+            return Err(error);
+        }
+        if !request.confirmed {
+            return Err(CoreError::ConfirmationRequired {
+                action: format!("gateway {}", request.action.as_str()),
+            });
+        }
+        let provider = self
+            .provider
+            .clone()
+            .ok_or_else(|| CoreError::Unsupported {
+                feature: "gateway_control".into(),
+            })?;
+        if self
+            .active
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Err(CoreError::Busy { capacity: 1 });
+        }
+        let handle = thread::Builder::new()
+            .name("proxybot-gateway-control".into())
+            .spawn(move || provider(request));
+        let result = match handle {
+            Ok(handle) => match handle.join() {
+                Ok(result) => result,
+                Err(_) => Err(internal("gateway control provider panicked")),
+            },
+            Err(error) => Err(internal(format!("spawn gateway control provider: {error}"))),
+        };
+        self.active.store(false, Ordering::SeqCst);
+        if let Some(error) = lifecycle.rejected_error() {
+            return Err(error);
+        }
+        result
+    }
+}
 
 /// One in-flight off-worker provider invocation. Waiters share the result and
 /// can leave immediately when the engine lifecycle is cancelled/closed/failed.
@@ -713,6 +788,7 @@ pub struct Engine {
     join: JoinCoordinator,
     metrics: Arc<EngineMetrics>,
     gateway_status: Arc<GatewayStatusRuntime>,
+    gateway_control: GatewayControlRuntime,
     /// Same connection as the worker; used only for streaming HAR export
     /// because the `Write` sink is borrowed and cannot cross the worker queue.
     store_handle: Store,
@@ -762,6 +838,7 @@ impl Engine {
             config.gateway_status.take(),
             config.gateway_status_waiters.max(1),
         ));
+        let gateway_control = GatewayControlRuntime::new(config.gateway_control.take());
         let worker_lifecycle = lifecycle.clone();
         let worker_events = events.clone();
         let worker_metrics = metrics.clone();
@@ -788,6 +865,7 @@ impl Engine {
             join: JoinCoordinator::new(handle),
             metrics,
             gateway_status,
+            gateway_control,
             store_handle,
             _profile_lease: profile_lease,
         })
@@ -822,7 +900,24 @@ impl Engine {
 
     /// Typed write command (clear captures, rename/revoke/delete device).
     pub fn execute(&self, command: Command) -> Result<CommandResult, CoreError> {
-        self.send_request(|reply| WorkerRequest::Execute { command, reply })
+        match command {
+            Command::GatewayControl { request } => self
+                .control_gateway(request)
+                .map(CommandResult::GatewayControl),
+            other => self.send_request(|reply| WorkerRequest::Execute {
+                command: other,
+                reply,
+            }),
+        }
+    }
+
+    /// Typed Gateway control through the host-injected provider. Unconfirmed
+    /// requests are rejected; provider errors/panics never become success.
+    pub fn control_gateway(
+        &self,
+        request: GatewayControlRequest,
+    ) -> Result<GatewayControlOutcome, CoreError> {
+        self.gateway_control.control(&self.lifecycle, request)
     }
 
     /// Typed event stream (`request` rows and `ws` notifications). Events carry
@@ -1460,6 +1555,9 @@ fn handle_command(store: &Store, command: Command) -> Result<CommandResult, Core
                 Err(CoreError::DeviceNotFound { device_id })
             }
         }
+        Command::GatewayControl { .. } => Err(internal(
+            "gateway control must be dispatched by the Engine typed boundary",
+        )),
     }
 }
 

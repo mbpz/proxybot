@@ -1,0 +1,12 @@
+Permanent Cargo-discovered desktop integration target (no Cargo.toml or shared desktop file change):
+
+  cargo test --locked --manifest-path desktop/Cargo.toml --test d5_model_harness
+  # executed with CARGO_TARGET_DIR=/private/tmp/min50-crates-target
+
+Source: desktop/tests/d5_model_harness.rs
+  #[path = "../src/d5_models.rs"] mod d5_models;
+  #[path = "../src/d5_render_fixture.rs"] mod d5_render_fixture;
+
+It compiles/runs the 4 D5 model/fixture tests from the normal desktop crate test target.
+The shared D4 production wiring (main.rs/bridge/app/components/engine_backend/tests.rs/
+navigation/diagnostics/redaction) remains untouched and deferred.
