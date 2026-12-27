@@ -8,8 +8,7 @@
 use crate::bridge::{BackendErrorKind, BridgeBackendError};
 use crate::redaction::{RedactedText, redact_text};
 use proxybot_core::{
-    BodyView, ListFilter, PageCursor, RequestDetail, RequestSummary, TlsHost, WsFrameRecord,
-    WsHost,
+    BodyView, ListFilter, PageCursor, RequestDetail, RequestSummary, TlsHost, WsFrameRecord, WsHost,
 };
 use std::collections::{HashSet, VecDeque};
 
@@ -56,13 +55,13 @@ pub struct TrafficFilter {
 
 impl TrafficFilter {
     pub fn active(&self) -> bool {
-        self.q.trim().non_empty()
-            || self.host.trim().non_empty()
-            || self.path.trim().non_empty()
-            || self.app.trim().non_empty()
-            || self.method.trim().non_empty()
-            || self.status.trim().non_empty()
-            || self.source.trim().non_empty()
+        !self.q.trim().is_empty()
+            || !self.host.trim().is_empty()
+            || !self.path.trim().is_empty()
+            || !self.app.trim().is_empty()
+            || !self.method.trim().is_empty()
+            || !self.status.trim().is_empty()
+            || !self.source.trim().is_empty()
     }
 
     pub fn summary_label(&self) -> String {
@@ -144,16 +143,6 @@ impl TrafficFilter {
             }
         }
         true
-    }
-}
-
-trait NonEmpty {
-    fn non_empty(&self) -> bool;
-}
-
-impl NonEmpty for str {
-    fn non_empty(&self) -> bool {
-        !self.trim().is_empty()
     }
 }
 
@@ -438,10 +427,7 @@ impl BodyPreview {
     }
 
     pub fn approx_bytes(&self) -> usize {
-        self.encoding.len()
-            + self.text.len()
-            + self.note.as_ref().map_or(0, String::len)
-            + 64
+        self.encoding.len() + self.text.len() + self.note.as_ref().map_or(0, String::len) + 64
     }
 }
 
@@ -623,23 +609,14 @@ impl TrafficDetailView {
             .chain(self.resp_headers.iter())
             .map(|(name, value)| name.len() + value.len() + 8)
             .sum();
-        let bodies = self
-            .req_body
-            .as_ref()
-            .map_or(0, BodyPreview::approx_bytes)
-            + self
-                .resp_body
-                .as_ref()
-                .map_or(0, BodyPreview::approx_bytes);
+        let bodies = self.req_body.as_ref().map_or(0, BodyPreview::approx_bytes)
+            + self.resp_body.as_ref().map_or(0, BodyPreview::approx_bytes);
         let frames: usize = self.ws_frames.iter().map(WsFrameView::approx_bytes).sum();
         let base = self.method.len()
             + self.scheme.len()
             + self.host.len()
             + self.path.len()
-            + self
-                .error
-                .as_ref()
-                .map_or(0, String::len)
+            + self.error.as_ref().map_or(0, String::len)
             + self.path.len()
             + 256;
         base + headers + bodies + frames
@@ -727,10 +704,10 @@ impl TrafficDetailCache {
             self.evictions = self.evictions.saturating_add(1);
             return false;
         }
-        if let Some(index) = self.entries.iter().position(|entry| entry.id == id) {
-            if let Some(old) = self.entries.remove(index) {
-                self.bytes = self.bytes.saturating_sub(old.bytes);
-            }
+        if let Some(index) = self.entries.iter().position(|entry| entry.id == id)
+            && let Some(old) = self.entries.remove(index)
+        {
+            self.bytes = self.bytes.saturating_sub(old.bytes);
         }
         while self.entries.len() >= self.max_entries
             || self.bytes.saturating_add(bytes) > self.max_bytes
@@ -742,7 +719,8 @@ impl TrafficDetailCache {
                 break;
             }
         }
-        self.entries.push_back(TrafficDetailEntry { id, bytes, detail });
+        self.entries
+            .push_back(TrafficDetailEntry { id, bytes, detail });
         self.bytes = self.bytes.saturating_add(bytes);
         self.insertions = self.insertions.saturating_add(1);
         true
@@ -1172,7 +1150,9 @@ impl TrafficUiState {
         if self.paused {
             self.pending_live = self.pending_live.saturating_add(total_events);
             outcome.pending_while_paused = total_events;
-            self.live_overflow = self.live_overflow.saturating_add(batch.lagged + batch.overflow);
+            self.live_overflow = self
+                .live_overflow
+                .saturating_add(batch.lagged + batch.overflow);
             if batch.lagged + batch.overflow > 0 {
                 self.stream_gap = true;
             }
@@ -1396,7 +1376,10 @@ impl std::io::Write for BoundedVecWriter {
         if self.bytes.len().saturating_add(buf.len()) > self.max_bytes {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
-                format!("HAR export exceeds bounded limit of {} bytes", self.max_bytes),
+                format!(
+                    "HAR export exceeds bounded limit of {} bytes",
+                    self.max_bytes
+                ),
             ));
         }
         self.bytes.extend_from_slice(buf);
@@ -1432,6 +1415,9 @@ fn build_curl_argv(detail: &TrafficDetailView) -> Result<Vec<String>, String> {
     if detail.scheme.is_empty() || detail.host.is_empty() {
         return Err("request URL is incomplete".into());
     }
+    if detail.req_headers.len() >= DETAIL_HEADER_MAX_ENTRIES {
+        return Err("request headers were truncated by the UI cache limit; refusing to copy an incomplete command".into());
+    }
     let host_headers: Vec<&str> = detail
         .req_headers
         .iter()
@@ -1439,7 +1425,9 @@ fn build_curl_argv(detail: &TrafficDetailView) -> Result<Vec<String>, String> {
         .map(|(_, value)| value.as_str())
         .collect();
     if host_headers.len() > 1 {
-        return Err("multiple Host headers cannot be replayed unambiguously; refusing to copy".into());
+        return Err(
+            "multiple Host headers cannot be replayed unambiguously; refusing to copy".into(),
+        );
     }
     let authority_host = if detail.host.starts_with('[') {
         detail.host.clone()
@@ -1452,9 +1440,7 @@ fn build_curl_argv(detail: &TrafficDetailView) -> Result<Vec<String>, String> {
     if let Some(value) = host_headers.first() {
         let (parsed_host, parsed_port) = parse_host_authority(value)?;
         let expected = detail.host.trim_matches(['[', ']']).to_ascii_lowercase();
-        let actual = parsed_host
-            .trim_matches(['[', ']'])
-            .to_ascii_lowercase();
+        let actual = parsed_host.trim_matches(['[', ']']).to_ascii_lowercase();
         if expected != actual {
             return Err(format!(
                 "Host header \"{value}\" differs from destination host \"{}\"; destination authority/port is ambiguous, refusing to copy",
@@ -1482,7 +1468,9 @@ fn build_curl_argv(detail: &TrafficDetailView) -> Result<Vec<String>, String> {
             continue;
         }
         if lower == "x-proxybot-decoded-from" {
-            return Err("request body was decoded by ProxyBot; refusing to copy a modified request".into());
+            return Err(
+                "request body was decoded by ProxyBot; refusing to copy a modified request".into(),
+            );
         }
         let line = if value.is_empty() {
             format!("{name};")
@@ -1490,29 +1478,35 @@ fn build_curl_argv(detail: &TrafficDetailView) -> Result<Vec<String>, String> {
             format!("{name}: {value}")
         };
         if line.starts_with('@') {
-            return Err("request header starts with @ and cannot be passed to curl unambiguously".into());
+            return Err(
+                "request header starts with @ and cannot be passed to curl unambiguously".into(),
+            );
         }
         argv.push("--header".into());
         argv.push(line);
     }
     match detail.req_body_state.as_str() {
         "complete" => {
-            let body = detail
-                .req_body
-                .as_ref()
-                .ok_or_else(|| "request body is marked complete but is missing; refusing to copy".to_string())?;
-            if detail.truncated_by_ui || body.ui_truncated || body.truncated {
+            let body = detail.req_body.as_ref().ok_or_else(|| {
+                "request body is marked complete but is missing; refusing to copy".to_string()
+            })?;
+            if body.ui_truncated || body.truncated {
                 return Err("request body capture is truncated or incomplete; refusing to copy an incomplete command".into());
             }
             if body.encoding != "utf8" {
-                return Err("request body is not UTF-8 text; refusing to copy an incomplete command".into());
+                return Err(
+                    "request body is not UTF-8 text; refusing to copy an incomplete command".into(),
+                );
             }
             argv.push("--data-raw".into());
             argv.push(body.text.clone());
         }
         "none" => {
             if detail.req_body.is_some() {
-                return Err("request body state is inconsistent with captured body; refusing to copy".into());
+                return Err(
+                    "request body state is inconsistent with captured body; refusing to copy"
+                        .into(),
+                );
             }
         }
         "truncated" | "unavailable" => {
@@ -1522,12 +1516,18 @@ fn build_curl_argv(detail: &TrafficDetailView) -> Result<Vec<String>, String> {
             ));
         }
         _ => {
-            return Err("request body capture state is unknown; refusing to copy an incomplete command".into());
+            return Err(
+                "request body capture state is unknown; refusing to copy an incomplete command"
+                    .into(),
+            );
         }
     }
     for value in &argv {
         if value.contains('\0') {
-            return Err("request contains NUL or invalid Unicode and cannot be shell-quoted unambiguously".into());
+            return Err(
+                "request contains NUL or invalid Unicode and cannot be shell-quoted unambiguously"
+                    .into(),
+            );
         }
     }
     Ok(argv)
@@ -1535,21 +1535,30 @@ fn build_curl_argv(detail: &TrafficDetailView) -> Result<Vec<String>, String> {
 
 fn parse_host_authority(value: &str) -> Result<(String, Option<u16>), String> {
     if value.is_empty() || value != value.trim() {
-        return Err("Host header is empty or padded; refusing to copy an ambiguous destination".into());
+        return Err(
+            "Host header is empty or padded; refusing to copy an ambiguous destination".into(),
+        );
     }
-    if value.chars().any(|ch| ch.is_whitespace() || matches!(ch, '/' | '?' | '#' | '@')) {
-        return Err("Host header cannot be parsed as an unambiguous authority; refusing to copy".into());
+    if value
+        .chars()
+        .any(|ch| ch.is_whitespace() || matches!(ch, '/' | '?' | '#' | '@'))
+    {
+        return Err(
+            "Host header cannot be parsed as an unambiguous authority; refusing to copy".into(),
+        );
     }
     let (host, port_text) = if let Some(rest) = value.strip_prefix('[') {
-        let end = rest
-            .find(']')
-            .ok_or_else(|| "Host header cannot be parsed as an unambiguous authority; refusing to copy".to_string())?;
+        let end = rest.find(']').ok_or_else(|| {
+            "Host header cannot be parsed as an unambiguous authority; refusing to copy".to_string()
+        })?;
         let host = format!("[{}]", &rest[..end]);
         if !host[1..host.len() - 1]
             .chars()
             .all(|ch| ch.is_ascii_hexdigit() || matches!(ch, ':' | '.' | '%'))
         {
-            return Err("Host header cannot be parsed as an unambiguous authority; refusing to copy".into());
+            return Err(
+                "Host header cannot be parsed as an unambiguous authority; refusing to copy".into(),
+            );
         }
         let tail = &rest[end + 1..];
         if tail.is_empty() {
@@ -1557,11 +1566,15 @@ fn parse_host_authority(value: &str) -> Result<(String, Option<u16>), String> {
         } else if let Some(port) = tail.strip_prefix(':') {
             (host, Some(port.to_string()))
         } else {
-            return Err("Host header cannot be parsed as an unambiguous authority; refusing to copy".into());
+            return Err(
+                "Host header cannot be parsed as an unambiguous authority; refusing to copy".into(),
+            );
         }
     } else if let Some((host, port)) = value.split_once(':') {
         if port.contains(':') || host.is_empty() {
-            return Err("Host header cannot be parsed as an unambiguous authority; refusing to copy".into());
+            return Err(
+                "Host header cannot be parsed as an unambiguous authority; refusing to copy".into(),
+            );
         }
         (host.to_string(), Some(port.to_string()))
     } else {
@@ -1570,13 +1583,20 @@ fn parse_host_authority(value: &str) -> Result<(String, Option<u16>), String> {
     let port = match port_text {
         Some(text) => {
             if text.is_empty() || text.len() > 5 || !text.chars().all(|ch| ch.is_ascii_digit()) {
-                return Err("Host header cannot be parsed as an unambiguous authority; refusing to copy".into());
+                return Err(
+                    "Host header cannot be parsed as an unambiguous authority; refusing to copy"
+                        .into(),
+                );
             }
-            let port: u16 = text
-                .parse()
-                .map_err(|_| "Host header cannot be parsed as an unambiguous authority; refusing to copy".to_string())?;
+            let port: u16 = text.parse().map_err(|_| {
+                "Host header cannot be parsed as an unambiguous authority; refusing to copy"
+                    .to_string()
+            })?;
             if port == 0 {
-                return Err("Host header cannot be parsed as an unambiguous authority; refusing to copy".into());
+                return Err(
+                    "Host header cannot be parsed as an unambiguous authority; refusing to copy"
+                        .into(),
+                );
             }
             Some(port)
         }
@@ -1602,10 +1622,7 @@ pub fn export_summary_from_metadata(meta: &proxybot_engine::HarMetadata) -> Expo
         retention_max_rows: meta.retention_max_rows.max(0) as u64,
         storage_limit_bytes: meta.body_truncation.storage_limit_bytes as u64,
         truncated_request_bodies: meta.body_truncation.truncated_request_bodies.max(0) as u64,
-        truncated_response_bodies: meta
-            .body_truncation
-            .truncated_response_bodies
-            .max(0) as u64,
+        truncated_response_bodies: meta.body_truncation.truncated_response_bodies.max(0) as u64,
     }
 }
 

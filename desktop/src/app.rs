@@ -17,8 +17,7 @@ use crate::engine_backend::{EngineBackend, EngineBackendOptions};
 use crate::navigation::NavRoute;
 use crate::redaction::RedactedText;
 use crate::traffic::{
-    TrafficFilter, TrafficQueryKind, TrafficUiState, build_curl_command,
-    DEFAULT_TRAFFIC_PAGE_LIMIT,
+    DEFAULT_TRAFFIC_PAGE_LIMIT, TrafficFilter, TrafficQueryKind, TrafficUiState, build_curl_command,
 };
 use rune::TextEdit;
 use std::collections::VecDeque;
@@ -855,7 +854,8 @@ impl AppState {
         };
         match bridge.submit(BridgeCommand::TrafficDetail(request)) {
             Ok(()) => {
-                self.last_event = RedactedText::from_trusted_safe(format!("detail requested #{id}"));
+                self.last_event =
+                    RedactedText::from_trusted_safe(format!("detail requested #{id}"));
                 true
             }
             Err(error) => {
@@ -910,7 +910,10 @@ impl AppState {
         match bridge.submit(BridgeCommand::TrafficExport(request)) {
             Ok(()) => {
                 self.last_event = RedactedText::from_trusted_safe("HAR export requested");
-                self.add_toast(ToastKind::Info, "已请求导出 HAR（显式操作，内容仅在导出面板显示）");
+                self.add_toast(
+                    ToastKind::Info,
+                    "已请求导出 HAR（显式操作，内容仅在导出面板显示）",
+                );
                 true
             }
             Err(error) => {
@@ -927,7 +930,11 @@ impl AppState {
             self.record_rejection("关闭中：复制 HAR 已拒绝");
             return false;
         }
-        let Some(content) = self.traffic.export.as_ref().map(|export| export.content.clone())
+        let Some(content) = self
+            .traffic
+            .export
+            .as_ref()
+            .map(|export| export.content.clone())
         else {
             self.record_rejection("当前没有可复制的 HAR 导出结果");
             return false;
@@ -951,7 +958,10 @@ impl AppState {
             Some(Ok(command)) => {
                 tx.copy(command);
                 self.last_event = RedactedText::from_trusted_safe("cURL copied (explicit detail)");
-                self.add_toast(ToastKind::Success, "已请求复制 cURL（敏感内容不写入日志/状态）");
+                self.add_toast(
+                    ToastKind::Success,
+                    "已请求复制 cURL（敏感内容不写入日志/状态）",
+                );
                 true
             }
             Some(Err(error)) => {
@@ -1155,13 +1165,10 @@ impl AppState {
                         }
                         if previous != ConnectionState::Connected && !self.is_closing() {
                             if !self.traffic.loaded_once && !self.traffic.loading {
-                                let _ =
-                                    self.submit_traffic_query(TrafficQueryKind::Initial, None);
+                                let _ = self.submit_traffic_query(TrafficQueryKind::Initial, None);
                             } else if self.traffic.loaded_once && !self.traffic.loading {
-                                let _ = self.submit_traffic_query(
-                                    TrafficQueryKind::ManualRefresh,
-                                    None,
-                                );
+                                let _ = self
+                                    .submit_traffic_query(TrafficQueryKind::ManualRefresh, None);
                             }
                         }
                     }
@@ -1409,7 +1416,11 @@ impl AppState {
             traffic_detail_cache_entries: tc.cache_entries as usize,
             traffic_detail_cache_bytes: tc.cache_bytes as usize,
             traffic_export_active: self.traffic.export.is_some(),
-            traffic_export_bytes: self.traffic.export.as_ref().map_or(0, |export| export.bytes),
+            traffic_export_bytes: self
+                .traffic
+                .export
+                .as_ref()
+                .map_or(0, |export| export.bytes),
         }
     }
 

@@ -126,9 +126,15 @@ fn header_view(state: &AppState, tokens: &Tokens) -> El {
 }
 
 fn sidebar_view(state: &AppState, tokens: &Tokens) -> El {
+    let sidebar_width =
+        if state.lifecycle.window_size.0 > 0.0 && state.lifecycle.window_size.0 < 760.0 {
+            130.0
+        } else {
+            190.0
+        };
     let mut sidebar = col()
         .key("sidebar")
-        .w(190.0)
+        .w(sidebar_width)
         .h_full()
         .px(tokens.gap_md)
         .py(tokens.gap_md)
@@ -514,7 +520,10 @@ fn traffic_banner(state: &AppState, tokens: &Tokens) -> El {
         ));
     }
     if traffic.scan_limited || traffic.retention_capped() {
-        flags.push(format!("已加载上限/扫描上限（最多 {} 行）", traffic.max_rows));
+        flags.push(format!(
+            "已加载上限/扫描上限（最多 {} 行）",
+            traffic.max_rows
+        ));
     }
     col()
         .key("traffic-ready")
@@ -555,6 +564,7 @@ fn traffic_filter_input(
         .color(tokens.base.text)
         .on_edit(move |s: &mut AppState| setter(s));
     col()
+        .key(format!("{key}-wrap"))
         .gap(2.0)
         .grow(1.0)
         .min_h(0.0)
@@ -648,17 +658,40 @@ fn traffic_filter_card(state: &AppState, tokens: &Tokens) -> El {
         .border(1.0, tokens.base.card_border);
     if narrow {
         card = card
-            .child(q)
-            .child(host)
-            .child(path)
-            .child(app)
-            .child(method)
-            .child(status)
-            .child(source)
             .child(
                 row()
+                    .key("traffic-filter-row-q-host")
+                    .w_full()
                     .gap(tokens.gap_xs)
                     .items_center()
+                    .child(q)
+                    .child(host),
+            )
+            .child(
+                row()
+                    .key("traffic-filter-row-path-app")
+                    .w_full()
+                    .gap(tokens.gap_xs)
+                    .items_center()
+                    .child(path)
+                    .child(app),
+            )
+            .child(
+                row()
+                    .key("traffic-filter-row-method-status")
+                    .w_full()
+                    .gap(tokens.gap_xs)
+                    .items_center()
+                    .child(method)
+                    .child(status),
+            )
+            .child(
+                row()
+                    .key("traffic-filter-row-source-actions")
+                    .w_full()
+                    .gap(tokens.gap_xs)
+                    .items_center()
+                    .child(source)
                     .child(apply)
                     .child(reset),
             );
@@ -666,6 +699,7 @@ fn traffic_filter_card(state: &AppState, tokens: &Tokens) -> El {
         card = card
             .child(
                 row()
+                    .key("traffic-filter-row-q-host-path")
                     .w_full()
                     .gap(tokens.gap_xs)
                     .items_center()
@@ -675,6 +709,7 @@ fn traffic_filter_card(state: &AppState, tokens: &Tokens) -> El {
             )
             .child(
                 row()
+                    .key("traffic-filter-row-app-method-status-source")
                     .w_full()
                     .gap(tokens.gap_xs)
                     .items_center()
@@ -736,7 +771,11 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
                 .child(
                     button_base(
                         "danger-clear-button",
-                        if narrow { "清除" } else { "清除流量（危险操作）" },
+                        if narrow {
+                            "清除"
+                        } else {
+                            "清除流量（危险操作）"
+                        },
                         tokens,
                         false,
                         true,
@@ -758,6 +797,12 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
         .child(heading)
         .child(banner)
         .child(filters);
+    if state.traffic.export_error.is_some()
+        || state.traffic.export.is_some()
+        || state.traffic.export_loading
+    {
+        content = content.child(traffic_export_card(state, tokens));
+    }
     if !narrow {
         content = content.child(input_card_view(state, tokens));
     }
@@ -769,12 +814,17 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
         .items_center()
         .justify_between()
         .child(
-            button_base("traffic-load-older-button", "加载更早", tokens, false, false).on_press(
-                |s: &mut AppState, tx: &mut Tx| {
-                    s.note_input_event(tx.input_time());
-                    s.request_traffic_older();
-                },
-            ),
+            button_base(
+                "traffic-load-older-button",
+                "加载更早",
+                tokens,
+                false,
+                false,
+            )
+            .on_press(|s: &mut AppState, tx: &mut Tx| {
+                s.note_input_event(tx.input_time());
+                s.request_traffic_older();
+            }),
         )
         .child(
             text(if state.traffic.loading_older {
@@ -789,9 +839,6 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
             .color(tokens.base.text_secondary),
         );
     content = content.child(controls);
-    if state.traffic.export_error.is_some() || state.traffic.export.is_some() || state.traffic.export_loading {
-        content = content.child(traffic_export_card(state, tokens));
-    }
     if state.traffic.selected_id.is_some() {
         content = content.child(traffic_detail_card(state, tokens));
     }
@@ -809,9 +856,24 @@ fn traffic_export_card(state: &AppState, tokens: &Tokens) -> El {
         .fill(tokens.base.card)
         .border(1.0, tokens.base.card_border)
         .child(
-            text("HAR 导出（显式操作；内容仅在此面板显示，不写入日志/诊断/状态）")
-                .font(tokens.font_label)
-                .color(tokens.base.text),
+            row()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .gap(tokens.gap_sm)
+                .child(
+                    text("HAR 导出（显式操作；内容仅在此面板显示，不写入日志/诊断/状态）")
+                        .font(tokens.font_label)
+                        .color(tokens.base.text)
+                        .grow(1.0),
+                )
+                .child(
+                    button_base("traffic-copy-har-button", "复制 HAR", tokens, false, false)
+                        .on_press(|s: &mut AppState, tx: &mut Tx| {
+                            s.note_input_event(tx.input_time());
+                            s.copy_traffic_export_to(tx);
+                        }),
+                ),
         );
     if state.traffic.export_loading {
         return card.child(
@@ -831,8 +893,10 @@ fn traffic_export_card(state: &AppState, tokens: &Tokens) -> El {
         );
     }
     if let Some(export) = &state.traffic.export {
-        let (preview, _) =
-            crate::traffic::truncate_utf8(&export.content, crate::traffic::EXPORT_PREVIEW_MAX_BYTES);
+        let (preview, _) = crate::traffic::truncate_utf8(
+            &export.content,
+            crate::traffic::EXPORT_PREVIEW_MAX_BYTES,
+        );
         let summary = &export.summary;
         card = card
             .child(
@@ -856,14 +920,6 @@ fn traffic_export_card(state: &AppState, tokens: &Tokens) -> El {
                     .font(tokens.font_mono)
                     .color(tokens.base.text_secondary)
                     .wrap_anywhere(),
-            )
-            .child(
-                button_base("traffic-copy-har-button", "复制 HAR", tokens, false, false).on_press(
-                    |s: &mut AppState, tx: &mut Tx| {
-                        s.note_input_event(tx.input_time());
-                        s.copy_traffic_export_to(tx);
-                    },
-                ),
             );
     }
     card
@@ -893,12 +949,23 @@ fn traffic_detail_card(state: &AppState, tokens: &Tokens) -> El {
                     .color(tokens.base.text),
                 )
                 .child(
-                    button_base("detail-close-button", "关闭详情", tokens, false, false).on_press(
-                        |s: &mut AppState, tx: &mut Tx| {
-                            s.note_input_event(tx.input_time());
-                            s.close_traffic_detail();
-                        },
-                    ),
+                    row()
+                        .gap(tokens.gap_xs)
+                        .items_center()
+                        .child(
+                            button_base("copy-curl-button", "复制 cURL", tokens, false, false)
+                                .on_press(|s: &mut AppState, tx: &mut Tx| {
+                                    s.note_input_event(tx.input_time());
+                                    s.copy_traffic_curl_to(tx);
+                                }),
+                        )
+                        .child(
+                            button_base("detail-close-button", "关闭详情", tokens, false, false)
+                                .on_press(|s: &mut AppState, tx: &mut Tx| {
+                                    s.note_input_event(tx.input_time());
+                                    s.close_traffic_detail();
+                                }),
+                        ),
                 ),
         );
     if let Some(error) = &state.traffic.detail_error {
@@ -970,7 +1037,10 @@ fn traffic_detail_card(state: &AppState, tokens: &Tokens) -> El {
     };
     let ws_text = if detail.ws_frames.is_empty() {
         match &detail.ws_host {
-            Some(host) => format!("host={} frames={} (frames not loaded)", host.host, host.frames),
+            Some(host) => format!(
+                "host={} frames={} (frames not loaded)",
+                host.host, host.frames
+            ),
             None => "(no matching WS host/frames)".into(),
         }
     } else {
@@ -1001,86 +1071,77 @@ fn traffic_detail_card(state: &AppState, tokens: &Tokens) -> El {
         detail.truncated_by_ui,
         detail.approx_bytes
     );
-    let card = card
-        .child(
-            text(format!(
-                "{} {}://{}{} · status={} · app={} · source={}",
-                detail.method,
-                detail.scheme,
-                detail.host,
-                detail.path,
-                status,
-                detail.app.as_deref().unwrap_or("–"),
-                detail.client_ip.as_deref().unwrap_or("–")
-            ))
-            .key("detail-summary")
-            .font(tokens.font_label)
-            .color(tokens.base.text)
+    card.child(
+        text(format!(
+            "{} {}://{}{} · status={} · app={} · source={}",
+            detail.method,
+            detail.scheme,
+            detail.host,
+            detail.path,
+            status,
+            detail.app.as_deref().unwrap_or("–"),
+            detail.client_ip.as_deref().unwrap_or("–")
+        ))
+        .key("detail-summary")
+        .font(tokens.font_label)
+        .color(tokens.base.text)
+        .wrap_anywhere(),
+    )
+    .child(
+        text(body_line)
+            .key("detail-meta")
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap(),
+    )
+    .child(
+        text(format!("SNI / TLS:\n{tls_text}"))
+            .key("detail-tls")
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
             .wrap_anywhere(),
-        )
-        .child(
-            text(body_line)
-                .key("detail-meta")
-                .font(tokens.font_caption)
-                .color(tokens.base.text_secondary)
-                .wrap(),
-        )
-        .child(
-            text(format!("SNI / TLS:\n{tls_text}"))
-                .key("detail-tls")
-                .font(tokens.font_caption)
-                .color(tokens.base.text_secondary)
-                .wrap_anywhere(),
-        )
-        .child(
-            text(format!("WebSocket frames:\n{ws_text}"))
-                .key("detail-ws-frames")
-                .font(tokens.font_caption)
-                .color(tokens.base.text_secondary)
-                .wrap_anywhere(),
-        )
-        .child(
-            text(format!("Request headers:\n{}", headers_text(&detail.req_headers)))
-                .key("detail-req-headers")
-                .font(tokens.font_mono)
-                .color(tokens.base.text_secondary)
-                .wrap_anywhere(),
-        )
-        .child(
-            text(format!("Request body:\n{}", body_text(&detail.req_body)))
-                .key("detail-req-body")
-                .font(tokens.font_mono)
-                .color(tokens.base.text_secondary)
-                .wrap_anywhere(),
-        )
-        .child(
-            text(format!("Response headers:\n{}", headers_text(&detail.resp_headers)))
-                .key("detail-resp-headers")
-                .font(tokens.font_mono)
-                .color(tokens.base.text_secondary)
-                .wrap_anywhere(),
-        )
-        .child(
-            text(format!("Response body:\n{}", body_text(&detail.resp_body)))
-                .key("detail-resp-body")
-                .font(tokens.font_mono)
-                .color(tokens.base.text_secondary)
-                .wrap_anywhere(),
-        )
-        .child(
-            row()
-                .gap(tokens.gap_xs)
-                .items_center()
-                .child(
-                    button_base("copy-curl-button", "复制 cURL", tokens, false, false).on_press(
-                        |s: &mut AppState, tx: &mut Tx| {
-                            s.note_input_event(tx.input_time());
-                            s.copy_traffic_curl_to(tx);
-                        },
-                    ),
-                ),
-        );
-    card
+    )
+    .child(
+        text(format!("WebSocket frames:\n{ws_text}"))
+            .key("detail-ws-frames")
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap_anywhere(),
+    )
+    .child(
+        text(format!(
+            "Request headers:\n{}",
+            headers_text(&detail.req_headers)
+        ))
+        .key("detail-req-headers")
+        .font(tokens.font_mono)
+        .color(tokens.base.text_secondary)
+        .wrap_anywhere(),
+    )
+    .child(
+        text(format!("Request body:\n{}", body_text(&detail.req_body)))
+            .key("detail-req-body")
+            .font(tokens.font_mono)
+            .color(tokens.base.text_secondary)
+            .wrap_anywhere(),
+    )
+    .child(
+        text(format!(
+            "Response headers:\n{}",
+            headers_text(&detail.resp_headers)
+        ))
+        .key("detail-resp-headers")
+        .font(tokens.font_mono)
+        .color(tokens.base.text_secondary)
+        .wrap_anywhere(),
+    )
+    .child(
+        text(format!("Response body:\n{}", body_text(&detail.resp_body)))
+            .key("detail-resp-body")
+            .font(tokens.font_mono)
+            .color(tokens.base.text_secondary)
+            .wrap_anywhere(),
+    )
 }
 
 fn traffic_list(state: &AppState, tokens: &Tokens) -> El {
@@ -1117,7 +1178,7 @@ fn traffic_list(state: &AppState, tokens: &Tokens) -> El {
                     30.0,
                     move |_s: &AppState, index| format!("row-{index}").into(),
                     move |s: &AppState, index| {
-                        let row_el = if let Some(traffic_row) = s.traffic.rows.get(index) {
+                        if let Some(traffic_row) = s.traffic.rows.get(index) {
                             let id = traffic_row.id;
                             let label = traffic_row.display_label();
                             row()
@@ -1147,8 +1208,7 @@ fn traffic_list(state: &AppState, tokens: &Tokens) -> El {
                                         .color(secondary_color)
                                         .max_lines(1),
                                 )
-                        };
-                        row_el
+                        }
                     },
                 ),
         )

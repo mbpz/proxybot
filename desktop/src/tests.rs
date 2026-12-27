@@ -2,15 +2,21 @@
 //! for the D3 shell. Production `AppState::new` uses the real `EngineBackend`;
 //! `cfg(test)` mock/custom backends exist only for deterministic injection tests.
 
-use crate::app::{AppConfig, AppState, OperationState, Phase, SnapshotState};
+use crate::app::{AppConfig, AppState, OperationState, Phase, SnapshotState, TrafficFilterDraft};
 use crate::bridge::{
     AppSnapshot, BackendErrorKind, BridgeBackend, BridgeBackendError, BridgeCommand, BridgeConfig,
-    BridgeSubmitError, ConnectionState, EngineBridge, MockEngineBackend, OperationKind,
+    BridgeEvent, BridgeSubmitError, ConnectionState, EngineBridge, MockEngineBackend,
+    OperationKind, TrafficLiveBatch, TrafficQueryData, TrafficQueryResponse,
 };
 use crate::lifecycle;
 use crate::navigation::NavRoute;
 use crate::rune_ui::RuneUi;
-use proxybot_engine::store::Captured;
+use crate::traffic::{
+    DETAIL_BODY_MAX_BYTES, DETAIL_CACHE_MAX_BYTES, DETAIL_CACHE_MAX_ENTRIES,
+    MAX_TRAFFIC_LIVE_BATCH_ROWS, TrafficFilter, TrafficQueryKind, TrafficRow, TrafficUiState,
+};
+use proxybot_core::RequestSummary;
+use proxybot_engine::store::{Captured, WsFrameInput};
 use proxybot_engine::{Engine, ProfileError, ProfileLease};
 use rune::{ClipboardContent, Env, Ime, Key, KeyEvent, QuitReason, Runtime, TextEdit};
 use rusqlite::{Connection, params};
@@ -239,6 +245,352 @@ fn seed_many_requests(db: &Path, rows: usize) {
         }
     }
     tx.commit().expect("commit fixture rows");
+}
+
+fn seed_d4_traffic_fixture(profile: &TempProfile) -> (Vec<RequestSummary>, u64) {
+    let db = profile.db_path();
+    let engine = Engine::open(&db).expect("open D4 fixture engine");
+    type FixtureSpec = (
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+        Option<u16>,
+        Option<&'static str>,
+        Option<&'static str>,
+    );
+    let specs: &[FixtureSpec] = &[
+        (
+            "GET",
+            "api.example.test",
+            "/v1/items",
+            "local_proxy",
+            Some(200),
+            Some("WeChat"),
+            Some("192.168.1.10"),
+        ),
+        (
+            "POST",
+            "api.example.test",
+            "/v1/items",
+            "local_proxy",
+            Some(201),
+            Some("WeChat"),
+            Some("192.168.1.10"),
+        ),
+        (
+            "GET",
+            "cdn.example.test",
+            "/static/app.js",
+            "local_proxy",
+            Some(200),
+            Some("Douyin"),
+            Some("192.168.1.11"),
+        ),
+        (
+            "PUT",
+            "api.example.test",
+            "/v2/user",
+            "gateway",
+            Some(204),
+            Some("Alipay"),
+            Some("10.7.0.2"),
+        ),
+        (
+            "DELETE",
+            "other.example.test",
+            "/v1/delete",
+            "gateway",
+            Some(404),
+            None,
+            Some("10.7.0.3"),
+        ),
+        (
+            "GET",
+            "api.example.test",
+            "/v1/error",
+            "local_proxy",
+            Some(500),
+            Some("WeChat"),
+            Some("192.168.1.10"),
+        ),
+        (
+            "GET",
+            "cdn.example.test",
+            "/v1/items/1",
+            "local_proxy",
+            Some(301),
+            Some("Douyin"),
+            Some("192.168.1.11"),
+        ),
+        (
+            "POST",
+            "other.example.test",
+            "/v1/items",
+            "gateway",
+            Some(400),
+            Some("Taobao"),
+            Some("10.7.0.4"),
+        ),
+        (
+            "HEAD",
+            "api.example.test",
+            "/v1/items",
+            "local_proxy",
+            None,
+            None,
+            None,
+        ),
+        (
+            "PATCH",
+            "api.example.test",
+            "/v1/items/9",
+            "local_proxy",
+            Some(200),
+            Some("WeChat"),
+            Some("192.168.1.10"),
+        ),
+        (
+            "GET",
+            "cdn.example.test",
+            "/v1/items/2",
+            "gateway",
+            Some(404),
+            Some("Douyin"),
+            Some("10.7.0.5"),
+        ),
+        (
+            "OPTIONS",
+            "api.example.test",
+            "/v1/options",
+            "local_proxy",
+            Some(200),
+            None,
+            Some("192.168.1.10"),
+        ),
+        (
+            "GET",
+            "api.example.test",
+            "/v1/items?token=D4-PATH-SECRET",
+            "local_proxy",
+            Some(200),
+            Some("WeChat"),
+            Some("192.168.1.10"),
+        ),
+        (
+            "POST",
+            "other.example.test",
+            "/v1/items2",
+            "local_proxy",
+            Some(502),
+            Some("WeChat"),
+            Some("192.168.1.10"),
+        ),
+        (
+            "GET",
+            "cdn.example.test",
+            "/v1/items3",
+            "local_proxy",
+            Some(200),
+            Some("Bilibili"),
+            Some("192.168.1.12"),
+        ),
+        (
+            "GET",
+            "api.example.test",
+            "/v1/items4",
+            "gateway",
+            Some(200),
+            Some("WeChat"),
+            Some("10.7.0.6"),
+        ),
+    ];
+    let mut summaries = Vec::new();
+    for (index, spec) in specs.iter().enumerate() {
+        let (method, host, path, source, status, app, client_ip) = *spec;
+        let captured = Captured {
+            ts_ms: 5_000 + index as i64 * 100,
+            client_ip: client_ip.map(str::to_string),
+            source_type: source.into(),
+            peer_ip: None,
+            device_id: if source == "gateway" {
+                Some("dev-d4".into())
+            } else {
+                None
+            },
+            connection_id: Some(format!("conn-{}", index + 1)),
+            identity_source: if source == "gateway" {
+                "wireguard".into()
+            } else {
+                "unknown".into()
+            },
+            confidence: if source == "gateway" {
+                "confirmed".into()
+            } else {
+                "unknown".into()
+            },
+            scheme: if index % 4 == 0 {
+                "https".into()
+            } else {
+                "http".into()
+            },
+            method: method.into(),
+            host: host.into(),
+            path: path.into(),
+            status,
+            duration_ms: Some(10 + index as u64 * 7),
+            app: app.map(str::to_string),
+            app_source: app.map(|_| "rule".to_string()),
+            req_headers: vec![
+                ("host".into(), host.into()),
+                ("authorization".into(), "Bearer D4-HEADER-SECRET".into()),
+                ("x-content-type".into(), "application/json".into()),
+            ],
+            req_body: Some(br#"{"secret":"D4-BODY-SECRET","quote":"'$(x)'"}"#.to_vec()),
+            req_truncated: false,
+            req_body_state: "complete".into(),
+            resp_headers: vec![("content-type".into(), "application/json".into())],
+            resp_body: Some(b"D4-RESP-SECRET".to_vec()),
+            resp_truncated: false,
+            content_type: Some("application/json".into()),
+            error: if index == 5 {
+                Some("upstream failed token=D4-ERROR-SECRET".into())
+            } else {
+                None
+            },
+        };
+        summaries.push(
+            engine
+                .record_request(&captured)
+                .expect("record D4 fixture request"),
+        );
+    }
+    // Newest special row with large response body + WS + TLS + error.
+    let special = engine
+        .record_request(&Captured {
+            ts_ms: 50_000,
+            client_ip: Some("10.7.0.2".into()),
+            source_type: "gateway".into(),
+            peer_ip: Some("10.7.0.2".into()),
+            device_id: Some("dev-special".into()),
+            connection_id: Some("conn-special".into()),
+            identity_source: "wireguard".into(),
+            confidence: "confirmed".into(),
+            scheme: "https".into(),
+            method: "POST".into(),
+            host: "api.example.test".into(),
+            path: "/ws?token=D4-PATH-SECRET".into(),
+            status: Some(500),
+            duration_ms: Some(321),
+            app: Some("WeChat".into()),
+            app_source: Some("rule".into()),
+            req_headers: vec![
+                ("host".into(), "api.example.test".into()),
+                ("authorization".into(), "Bearer D4-HEADER-SECRET".into()),
+                ("x-inject".into(), "a'b\"$(echo PWNED)".into()),
+            ],
+            req_body: Some(br#"{"secret":"D4-BODY-SECRET","quote":"'$(x)'"}"#.to_vec()),
+            req_truncated: false,
+            req_body_state: "complete".into(),
+            resp_headers: vec![("content-type".into(), "application/octet-stream".into())],
+            resp_body: Some({
+                let mut body = b"D4-RESP-SECRET".to_vec();
+                body.extend(std::iter::repeat_n(b'A', 30_000));
+                body
+            }),
+            resp_truncated: false,
+            content_type: Some("application/octet-stream".into()),
+            error: Some("upstream timeout token=D4-ERROR-SECRET".into()),
+        })
+        .expect("record D4 special fixture request");
+    engine
+        .record_ws_frame(&WsFrameInput {
+            ts_ms: 50_001,
+            host: "api.example.test".into(),
+            client_ip: Some("10.7.0.2".into()),
+            direction: "c2s".into(),
+            opcode: 1,
+            size: 28,
+            encoding: "utf8".into(),
+            payload: "{\"ws\":\"D4-WS-SECRET\"}".into(),
+            truncated: false,
+        })
+        .expect("record D4 ws frame");
+    engine
+        .record_tls_attempt(50_002, "api.example.test", Some("10.7.0.2"), false)
+        .expect("record D4 tls attempt");
+    let _ = engine.shutdown();
+    let _ = engine.join();
+    drop(engine);
+    summaries.push(special.clone());
+    (summaries, special.id as u64)
+}
+
+fn wait_traffic_idle(rt: &mut Runtime<AppState>, timeout: Duration) {
+    wait_until(rt, timeout, |state| {
+        state.traffic.loaded_once
+            && !state.traffic.loading
+            && !state.traffic.loading_older
+            && state.traffic.active_request.is_none()
+            && state.traffic.older_request.is_none()
+    });
+}
+
+fn expected_traffic_ids(fixtures: &[RequestSummary], filter: &TrafficFilter) -> Vec<u64> {
+    let core = filter.core_list_filter();
+    let path = filter.path.trim().to_ascii_lowercase();
+    let q = filter.q.trim().to_ascii_lowercase();
+    let mut rows: Vec<&RequestSummary> = fixtures
+        .iter()
+        .filter(|summary| {
+            if !core.matches(summary) {
+                return false;
+            }
+            if !path.is_empty() && !summary.path.to_ascii_lowercase().contains(&path) {
+                return false;
+            }
+            if !path.is_empty() && !q.is_empty() {
+                let hit = [
+                    summary.host.as_str(),
+                    summary.path.as_str(),
+                    summary.app.as_deref().unwrap_or(""),
+                ]
+                .iter()
+                .any(|value| value.to_ascii_lowercase().contains(&q));
+                if !hit {
+                    return false;
+                }
+            }
+            true
+        })
+        .collect();
+    rows.sort_by(|a, b| b.ts.cmp(&a.ts).then_with(|| b.id.cmp(&a.id)));
+    rows.into_iter().map(|summary| summary.id as u64).collect()
+}
+
+fn set_filter_draft(rt: &mut Runtime<AppState>, filter: &TrafficFilter) {
+    rt.state.traffic_filter_draft = TrafficFilterDraft {
+        q: TextEdit::new(&filter.q),
+        host: TextEdit::new(&filter.host),
+        path: TextEdit::new(&filter.path),
+        app: TextEdit::new(&filter.app),
+        method: TextEdit::new(&filter.method),
+        status: TextEdit::new(&filter.status),
+        source: TextEdit::new(&filter.source),
+    };
+}
+
+fn collect_all_ui_pages(rt: &mut Runtime<AppState>) -> Vec<u64> {
+    wait_traffic_idle(rt, Duration::from_secs(10));
+    loop {
+        if rt.state.traffic.next_cursor.is_none() {
+            break;
+        }
+        rt.click("traffic-load-older-button");
+        rt.frame(1.0 / 60.0);
+        wait_traffic_idle(rt, Duration::from_secs(10));
+    }
+    rt.state.traffic.rows.iter().map(|row| row.id).collect()
 }
 
 fn assert_profile_released_and_listeners_closed(profile: &TempProfile, proxy_port: u16) {
@@ -952,7 +1304,11 @@ fn real_engine_profile_start_query_clear_and_lease_release() {
     let mut rt = RuneUi::headless_with_state(AppState::new(config));
     wait_for_snapshot(&mut rt, Duration::from_secs(10));
     rt.frame(1.0 / 60.0);
-    assert_eq!(rt.state.traffic.rows.len(), 1, "real SQLite row in traffic state");
+    assert_eq!(
+        rt.state.traffic.rows.len(),
+        1,
+        "real SQLite row in traffic state"
+    );
     assert_eq!(rt.state.traffic.rows[0].id, seeded_id as u64);
     assert_eq!(rt.state.traffic.rows[0].host, "seed.example");
     assert_eq!(rt.state.traffic.rows[0].path, "/seed?token=SEED-PATH-TOKEN");
@@ -1397,6 +1753,919 @@ fn real_engine_drop_and_cancelled_operation_cleanup_releases_resources() {
         "bridge/backend worker stopped on Drop"
     );
     assert_eq!(stats.snapshot(queue.len()).tasks_started, 1);
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
+}
+
+#[test]
+fn d4_traffic_filter_pagination_parity_with_core_fixture_and_narrow_window() {
+    let profile = TempProfile::new("d4-filters");
+    let (fixtures, special_id) = seed_d4_traffic_fixture(&profile);
+    let mut config = profile.config(128);
+    config.traffic_page_limit = 5;
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.traffic.rows.len(), 5, "first bounded page");
+    assert_eq!(rt.state.traffic.total, fixtures.len() as u64);
+    assert!(rt.state.traffic.next_cursor.is_some());
+    let expected_all = expected_traffic_ids(&fixtures, &TrafficFilter::default());
+    assert_eq!(
+        rt.state
+            .traffic
+            .rows
+            .iter()
+            .map(|row| row.id)
+            .collect::<Vec<_>>(),
+        expected_all[..5],
+        "first page newest-first (ts desc, id desc)"
+    );
+    assert_eq!(rt.state.traffic.rows[0].id, special_id);
+    assert!(rt.find("traffic-ready").is_some());
+    for key in [
+        "traffic-filter-q",
+        "traffic-filter-host",
+        "traffic-filter-path",
+        "traffic-filter-app",
+        "traffic-filter-method",
+        "traffic-filter-status",
+        "traffic-filter-source",
+        "traffic-apply-filter",
+        "traffic-reset-filter",
+        "traffic-refresh-button",
+        "traffic-load-older-button",
+        "traffic-pause-toggle",
+        "traffic-export-har-button",
+        "row-0",
+        "rows-scroll",
+    ] {
+        assert!(rt.find(key).is_some(), "missing D4 keyed element {key}");
+    }
+    // Label includes method/status/host/path/source/protocol/time/error columns.
+    let label = rt.state.traffic.rows[0].display_label();
+    for part in [
+        "POST",
+        "500",
+        "api.example.test",
+        "[REDACTED]",
+        "gateway",
+        "https",
+        "321ms",
+        "error=",
+    ] {
+        assert!(label.contains(part), "row label {label:?} missing {part}");
+    }
+    assert!(
+        !label.contains("D4-PATH-SECRET"),
+        "summary display redacts path token"
+    );
+
+    let all_ids = collect_all_ui_pages(&mut rt);
+    assert_eq!(
+        all_ids, expected_all,
+        "full pagination no duplicate/omission"
+    );
+    let unique: std::collections::HashSet<u64> = all_ids.iter().copied().collect();
+    assert_eq!(unique.len(), all_ids.len(), "pagination dedupes ids");
+    assert!(rt.state.traffic.next_cursor.is_none());
+
+    let filters = vec![
+        TrafficFilter {
+            q: "api.example".into(),
+            ..Default::default()
+        },
+        TrafficFilter {
+            host: "api.example.test".into(),
+            ..Default::default()
+        },
+        TrafficFilter {
+            path: "items".into(),
+            ..Default::default()
+        },
+        TrafficFilter {
+            app: "WeChat".into(),
+            ..Default::default()
+        },
+        TrafficFilter {
+            method: "post".into(),
+            ..Default::default()
+        },
+        TrafficFilter {
+            status: "4".into(),
+            ..Default::default()
+        },
+        TrafficFilter {
+            source: "gateway".into(),
+            ..Default::default()
+        },
+        TrafficFilter {
+            q: "items".into(),
+            method: "GET".into(),
+            status: "2xx".into(),
+            source: "local_proxy".into(),
+            ..Default::default()
+        },
+        TrafficFilter {
+            path: "items".into(),
+            q: "api.example".into(),
+            ..Default::default()
+        },
+    ];
+    for filter in &filters {
+        set_filter_draft(&mut rt, filter);
+        rt.click("traffic-apply-filter");
+        rt.frame(1.0 / 60.0);
+        // Initial apply is an explicit filter generation reset; wait for the
+        // bounded pages and compare to the shared core predicate reference.
+        wait_traffic_idle(&mut rt, Duration::from_secs(10));
+        let ui_ids = collect_all_ui_pages(&mut rt);
+        let expected = expected_traffic_ids(&fixtures, filter);
+        assert_eq!(
+            ui_ids, expected,
+            "filter {filter:?} mismatch vs core fixture"
+        );
+        let unique: std::collections::HashSet<u64> = ui_ids.iter().copied().collect();
+        assert_eq!(
+            unique.len(),
+            ui_ids.len(),
+            "filter {filter:?} duplicate rows"
+        );
+    }
+
+    // Empty filter result state.
+    set_filter_draft(
+        &mut rt,
+        &TrafficFilter {
+            q: "definitely-no-such-traffic-xyz".into(),
+            ..Default::default()
+        },
+    );
+    rt.click("traffic-apply-filter");
+    wait_traffic_idle(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.traffic.rows.is_empty());
+    assert!(rt.find("traffic-empty").is_some());
+    // Reset filter restores rows and clears sensitive detail/export state.
+    rt.click("traffic-reset-filter");
+    wait_traffic_idle(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.traffic.rows.is_empty());
+
+    // Narrow window keeps filters, controls and virtual rows usable.
+    rt.set_viewport((640.0, 520.0), 1.0);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    for key in [
+        "traffic-filter-q",
+        "traffic-apply-filter",
+        "traffic-refresh-button",
+        "traffic-load-older-button",
+        "rows-scroll",
+        "row-0",
+    ] {
+        assert!(rt.find(key).is_some(), "narrow window missing {key}");
+    }
+    rt.click("traffic-filter-q");
+    rt.frame(1.0 / 60.0);
+    rt.click("traffic-reset-filter");
+    wait_traffic_idle(&mut rt, Duration::from_secs(10));
+    rt.set_viewport((920.0, 720.0), 1.0);
+    rt.frame(1.0 / 60.0);
+
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
+    assert_profile_released_and_listeners_closed(&profile, rt.state.config.proxy_port);
+}
+
+#[test]
+fn d4_traffic_detail_ws_tls_export_curl_and_sensitive_cleanup() {
+    let profile = TempProfile::new("d4-detail");
+    let (_fixtures, special_id) = seed_d4_traffic_fixture(&profile);
+    let mut config = profile.config(128);
+    config.traffic_page_limit = 20;
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.traffic.rows[0].id, special_id);
+    // Summary/tree before selecting detail must not expose headers/body/path secrets.
+    let tree_before = format!("{:?}", rt.elements());
+    for secret in [
+        "D4-HEADER-SECRET",
+        "D4-BODY-SECRET",
+        "D4-RESP-SECRET",
+        "D4-WS-SECRET",
+        "D4-ERROR-SECRET",
+        "D4-PATH-SECRET",
+    ] {
+        assert!(
+            !tree_before.contains(secret),
+            "ordinary summary tree leaked {secret}"
+        );
+    }
+    let status_before = rt.state.status_document(crate::RUNE_REV).to_json();
+    let diagnostics_before = rt.state.diagnostics_copy_text();
+    for secret in [
+        "D4-HEADER-SECRET",
+        "D4-BODY-SECRET",
+        "D4-RESP-SECRET",
+        "D4-WS-SECRET",
+        "D4-ERROR-SECRET",
+        "D4-PATH-SECRET",
+    ] {
+        assert!(!status_before.contains(secret));
+        assert!(!diagnostics_before.contains(secret));
+    }
+
+    rt.click("row-0");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        state.traffic.detail().is_some()
+    });
+    rt.frame(1.0 / 60.0);
+    let detail = rt
+        .state
+        .traffic
+        .detail()
+        .cloned()
+        .expect("selected detail loaded");
+    assert_eq!(detail.id, special_id);
+    assert_eq!(detail.sni, "api.example.test");
+    assert_eq!(detail.duration_ms, Some(321));
+    assert_eq!(detail.req_body_state, "complete");
+    assert!(
+        detail
+            .req_headers
+            .iter()
+            .any(|(name, value)| name.eq_ignore_ascii_case("authorization")
+                && value.contains("D4-HEADER-SECRET"))
+    );
+    assert!(
+        detail
+            .req_body
+            .as_ref()
+            .is_some_and(|body| body.text.contains("D4-BODY-SECRET"))
+    );
+    assert!(
+        detail
+            .resp_body
+            .as_ref()
+            .is_some_and(|body| body.ui_truncated && body.text.len() <= DETAIL_BODY_MAX_BYTES + 64),
+        "large response body must be UI-truncated: {:?}",
+        detail.resp_body
+    );
+    assert!(detail.truncated_by_ui);
+    assert!(
+        detail
+            .error
+            .as_deref()
+            .unwrap_or("")
+            .contains("D4-ERROR-SECRET")
+    );
+    assert!(!detail.ws_frames.is_empty(), "WS frames loaded on demand");
+    assert!(
+        detail
+            .ws_frames
+            .iter()
+            .any(|frame| frame.payload.contains("D4-WS-SECRET"))
+    );
+    assert!(
+        !detail.tls_hosts.is_empty(),
+        "TLS attempts loaded on demand"
+    );
+    assert!(
+        detail
+            .tls_hosts
+            .iter()
+            .any(|tls| tls.host == "api.example.test" && tls.attempts >= 1)
+    );
+    for key in [
+        "traffic-detail",
+        "detail-summary",
+        "detail-meta",
+        "detail-tls",
+        "detail-ws-frames",
+        "detail-req-headers",
+        "detail-req-body",
+        "detail-resp-headers",
+        "detail-resp-body",
+        "copy-curl-button",
+        "detail-close-button",
+    ] {
+        assert!(rt.find(key).is_some(), "detail missing {key}");
+    }
+    let tree_detail = format!("{:?}", rt.elements());
+    assert!(tree_detail.contains("D4-HEADER-SECRET"));
+    assert!(tree_detail.contains("D4-RESP-SECRET"));
+
+    // Explicit detail/export content must never enter ordinary status/diagnostics/toasts.
+    rt.state.write_status_now(crate::RUNE_REV);
+    let status = rt.state.status_document(crate::RUNE_REV).to_json();
+    let diagnostics = rt.state.diagnostics_copy_text();
+    let combined = format!(
+        "{status}\n{diagnostics}\n{}\n{}",
+        rt.state.diagnostics_summary(),
+        rt.state.last_event
+    );
+    for secret in [
+        "D4-HEADER-SECRET",
+        "D4-BODY-SECRET",
+        "D4-RESP-SECRET",
+        "D4-WS-SECRET",
+        "D4-ERROR-SECRET",
+        "D4-PATH-SECRET",
+    ] {
+        assert!(
+            !combined.contains(secret),
+            "sensitive value leaked into status/diagnostics/toast/log: {secret}"
+        );
+    }
+    assert!(status.contains("\"traffic_detail_cache_entries\":1"));
+
+    // Explicit cURL copy uses Lite-compatible POSIX quoting; no log/status leak.
+    rt.click("copy-curl-button");
+    let curl_copy = rt.take_copy_request().expect("cURL copy request");
+    let command = curl_copy.content().text().to_owned();
+    assert!(
+        command.starts_with("'curl' '--globoff' '--request' 'POST' '--url' 'https://api.example.test/ws?token=D4-PATH-SECRET'"),
+        "curl command prefix: {command}"
+    );
+    assert!(command.contains("--header"));
+    assert!(command.contains("--data-raw"));
+    assert!(command.contains("D4-HEADER-SECRET"));
+    assert!(
+        command.contains("'\\''"),
+        "single quotes shell-quoted: {command}"
+    );
+    assert!(
+        !rt.state
+            .status_document(crate::RUNE_REV)
+            .to_json()
+            .contains("D4-HEADER-SECRET")
+    );
+    assert!(!rt.state.diagnostics_copy_text().contains("D4-BODY-SECRET"));
+
+    // Pure cURL fail-closed boundaries (truncated body, Host mismatch, bad shell).
+    let mut truncated = detail.clone();
+    if let Some(body) = truncated.req_body.as_mut() {
+        body.ui_truncated = true;
+    }
+    assert!(crate::traffic::build_curl_command(&truncated, "sh").is_err());
+    let mut bad_host = detail.clone();
+    bad_host
+        .req_headers
+        .push(("Host".into(), "evil.example:8080".into()));
+    assert!(crate::traffic::build_curl_command(&bad_host, "sh").is_err());
+    assert!(crate::traffic::build_curl_command(&detail, "powershell").is_err());
+
+    // Closing detail clears the bounded cache and rendered sensitive content.
+    rt.click("detail-close-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.traffic.detail().is_none());
+    assert_eq!(rt.state.traffic.detail_cache.len(), 0);
+    let tree_closed = format!("{:?}", rt.elements());
+    for secret in [
+        "D4-HEADER-SECRET",
+        "D4-BODY-SECRET",
+        "D4-RESP-SECRET",
+        "D4-WS-SECRET",
+        "D4-ERROR-SECRET",
+        "D4-PATH-SECRET",
+    ] {
+        assert!(
+            !tree_closed.contains(secret),
+            "closed detail tree retained sensitive {secret}"
+        );
+    }
+
+    // Explicit HAR export: bounded engine/Lite HAR writer, visible only in explicit
+    // export panel, never in status/diagnostics/logs; copy requires explicit click.
+    rt.click("traffic-export-har-button");
+    wait_until(&mut rt, Duration::from_secs(10), |state| {
+        state.traffic.export.is_some() || state.traffic.export_error.is_some()
+    });
+    rt.frame(1.0 / 60.0);
+    let export = rt.state.traffic.export.clone().expect("HAR export result");
+    assert_eq!(export.format, "har");
+    assert!(export.content.starts_with("{\"log\":"));
+    assert!(export.bytes <= crate::traffic::HAR_EXPORT_MAX_BYTES);
+    assert!(export.summary.exported >= 1);
+    assert!(rt.find("traffic-export-panel").is_some());
+    assert!(rt.find("traffic-export-summary").is_some());
+    assert!(rt.find("traffic-copy-har-button").is_some());
+    let status_export = rt.state.status_document(crate::RUNE_REV).to_json();
+    let diagnostics_export = rt.state.diagnostics_copy_text();
+    for secret in [
+        "D4-HEADER-SECRET",
+        "D4-BODY-SECRET",
+        "D4-WS-SECRET",
+        "D4-ERROR-SECRET",
+    ] {
+        assert!(!status_export.contains(secret));
+        assert!(!diagnostics_export.contains(secret));
+    }
+    assert!(status_export.contains("\"traffic_export_active\":true"));
+    rt.click("traffic-copy-har-button");
+    let har_copy = rt.take_copy_request().expect("HAR copy request");
+    assert_eq!(har_copy.content().text(), export.content);
+
+    // Path post-filter cannot be represented in Engine/Lite HAR ListFilter: explicit
+    // typed rejection, and changing filter clears detail/cache/export.
+    set_filter_draft(
+        &mut rt,
+        &TrafficFilter {
+            path: "/v1".into(),
+            ..Default::default()
+        },
+    );
+    rt.click("traffic-apply-filter");
+    wait_traffic_idle(&mut rt, Duration::from_secs(10));
+    assert!(rt.state.traffic.export.is_none());
+    rt.click("traffic-export-har-button");
+    wait_until(&mut rt, Duration::from_secs(10), |state| {
+        state.traffic.export_error.is_some()
+    });
+    rt.frame(1.0 / 60.0);
+    assert!(
+        rt.state
+            .traffic
+            .export_error
+            .as_ref()
+            .is_some_and(|error| error.as_str().contains("path post-filter"))
+    );
+    assert!(rt.find("traffic-export-error").is_some());
+    rt.click("traffic-reset-filter");
+    wait_traffic_idle(&mut rt, Duration::from_secs(10));
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
+    assert_profile_released_and_listeners_closed(&profile, rt.state.config.proxy_port);
+}
+
+#[test]
+fn d4_traffic_live_filter_pause_gap_and_concurrent_pagination() {
+    let profile = TempProfile::new("d4-live-filter");
+    let (_fixtures, _) = seed_d4_traffic_fixture(&profile);
+    let mut config = profile.config(128);
+    config.traffic_page_limit = 5;
+    let proxy_port = config.proxy_port;
+    let (upstream_port, upstream) = start_upstream(4);
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+
+    // Filter to a new live path only.
+    set_filter_draft(
+        &mut rt,
+        &TrafficFilter {
+            q: "d4-live".into(),
+            ..Default::default()
+        },
+    );
+    rt.click("traffic-apply-filter");
+    wait_traffic_idle(&mut rt, Duration::from_secs(10));
+    assert!(rt.state.traffic.rows.is_empty());
+    let base_produced = rt.state.bridge_stats().produced;
+    let base_events = rt.state.event_count;
+
+    // Non-matching real proxy request is filtered out; matching request appears
+    // automatically via worker event without manual refresh.
+    let response = send_proxy_get(proxy_port, upstream_port, "/other");
+    assert!(response.contains("200 OK"), "proxy response: {response}");
+    let response = send_proxy_get(proxy_port, upstream_port, "/d4-live/first");
+    assert!(response.contains("200 OK"), "proxy response: {response}");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        state
+            .traffic
+            .rows
+            .iter()
+            .any(|row| row.path == "/d4-live/first")
+    });
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.traffic.live_inserted >= 1);
+    assert!(
+        rt.state.traffic.live_filtered >= 1,
+        "non-matching live event counted as filtered: {:?}",
+        rt.state.traffic.counters()
+    );
+    let stats = rt.state.bridge_stats();
+    assert!(stats.produced > base_produced);
+    assert!(rt.state.event_count > base_events);
+
+    // Pause UI updates freezes the view while capture continues; live events are
+    // counted as pending, not claimed as stopped capture.
+    rt.click("traffic-pause-toggle");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.traffic.paused);
+    let response = send_proxy_get(proxy_port, upstream_port, "/d4-live/second");
+    assert!(response.contains("200 OK"), "proxy response: {response}");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        state.traffic.pending_live >= 1
+    });
+    rt.frame(1.0 / 60.0);
+    assert!(
+        !rt.state
+            .traffic
+            .rows
+            .iter()
+            .any(|row| row.path == "/d4-live/second"),
+        "paused view must not show frozen-out live row"
+    );
+    let paused_tree = format!("{:?}", rt.elements());
+    assert!(paused_tree.contains("视图已冻结"));
+    assert!(paused_tree.contains("捕获仍在继续") || paused_tree.contains("捕获继续"));
+    assert!(!paused_tree.contains("停止捕获"));
+
+    rt.click("traffic-pause-toggle");
+    wait_traffic_idle(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.traffic.paused);
+    assert_eq!(rt.state.traffic.pending_live, 0);
+    assert!(
+        rt.state
+            .traffic
+            .rows
+            .iter()
+            .any(|row| row.path == "/d4-live/second"),
+        "resume refreshes to backfill missed live row"
+    );
+
+    // Explicit stream gap marker + manual refresh backfill.
+    let _ = rt
+        .state
+        .apply_bridge_event(BridgeEvent::TrafficLive(TrafficLiveBatch::lagged(2)));
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.traffic.stream_gap);
+    assert!(format!("{:?}", rt.elements()).contains("缺口"));
+    rt.click("traffic-refresh-button");
+    wait_traffic_idle(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.traffic.stream_gap);
+
+    // Concurrent pagination + live event: older page load and live insert must
+    // both land ordered and deduplicated.
+    rt.click("traffic-reset-filter");
+    wait_traffic_idle(&mut rt, Duration::from_secs(10));
+    assert_eq!(rt.state.traffic.rows.len(), 5);
+    let cursor_before = rt.state.traffic.next_cursor.clone();
+    assert!(cursor_before.is_some());
+    let client = {
+        let p = proxy_port;
+        std::thread::spawn(move || send_proxy_get(p, upstream_port, "/d4-live/concurrent"))
+    };
+    rt.click("traffic-load-older-button");
+    let concurrency_deadline = Instant::now() + Duration::from_secs(10);
+    while !client.is_finished() || rt.state.traffic.loading_older {
+        rt.frame(1.0 / 60.0);
+        assert!(
+            Instant::now() < concurrency_deadline,
+            "concurrent pagination timeout"
+        );
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let response = client.join().expect("concurrent proxy client");
+    assert!(response.contains("200 OK"));
+    wait_until(&mut rt, Duration::from_secs(10), |state| {
+        !state.traffic.loading
+            && !state.traffic.loading_older
+            && state
+                .traffic
+                .rows
+                .iter()
+                .any(|row| row.path == "/d4-live/concurrent")
+    });
+    rt.frame(1.0 / 60.0);
+    let ids: Vec<u64> = rt.state.traffic.rows.iter().map(|row| row.id).collect();
+    let unique: std::collections::HashSet<u64> = ids.iter().copied().collect();
+    assert_eq!(
+        unique.len(),
+        ids.len(),
+        "no duplicate rows after concurrent merge"
+    );
+    assert!(
+        ids.len() >= 10,
+        "older page loaded alongside live row: {}",
+        ids.len()
+    );
+    let ordered = rt.state.traffic.rows.windows(2).all(|pair| {
+        pair[0].ts_ms > pair[1].ts_ms || (pair[0].ts_ms == pair[1].ts_ms && pair[0].id > pair[1].id)
+    });
+    assert!(ordered, "rows remain newest-first ordered");
+    upstream.join().expect("upstream server");
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
+}
+
+#[test]
+fn d4_traffic_state_rules_cache_bounds_and_live_batch_merge() {
+    let mut state = TrafficUiState::new(3, 2);
+    let req = state
+        .prepare_query(TrafficQueryKind::Initial, None)
+        .expect("initial query");
+    assert_eq!(req.limit, 2);
+    let stale = TrafficQueryResponse {
+        request_id: req.request_id,
+        generation: req.generation + 1,
+        kind: TrafficQueryKind::Initial,
+        filter: req.filter.clone(),
+        data: Some(TrafficQueryData {
+            rows: Vec::new(),
+            next_cursor: None,
+            total: 0,
+            total_exact: true,
+            scan_limited: false,
+        }),
+        error: None,
+    };
+    assert!(!state.apply_query_response(stale));
+    assert_eq!(state.stale_responses, 1);
+    let row = |id: u64, ts: i64| TrafficRow {
+        id,
+        ts_ms: ts,
+        time_label: String::new(),
+        method: "GET".into(),
+        status: Some(200),
+        host: "example.test".into(),
+        path: format!("/{id}"),
+        source: "local_proxy".into(),
+        protocol: "http".into(),
+        duration_ms: Some(1),
+        error: None,
+        app: String::new(),
+        client_ip: "127.0.0.1".into(),
+        identity_source: "unknown".into(),
+        confidence: "unknown".into(),
+    };
+    let initial = TrafficQueryResponse {
+        request_id: req.request_id,
+        generation: req.generation,
+        kind: TrafficQueryKind::Initial,
+        filter: req.filter,
+        data: Some(TrafficQueryData {
+            rows: vec![row(3, 300), row(2, 200)],
+            next_cursor: Some("200:2".into()),
+            total: 3,
+            total_exact: true,
+            scan_limited: false,
+        }),
+        error: None,
+    };
+    assert!(state.apply_query_response(initial));
+    assert_eq!(
+        state.rows.iter().map(|r| r.id).collect::<Vec<_>>(),
+        vec![3, 2]
+    );
+    let older = state
+        .prepare_query(TrafficQueryKind::Older, None)
+        .expect("older query");
+    assert_eq!(older.cursor.as_deref(), Some("200:2"));
+    let older_resp = TrafficQueryResponse {
+        request_id: older.request_id,
+        generation: older.generation,
+        kind: TrafficQueryKind::Older,
+        filter: older.filter,
+        data: Some(TrafficQueryData {
+            rows: vec![row(2, 200), row(1, 100)],
+            next_cursor: None,
+            total: 3,
+            total_exact: true,
+            scan_limited: false,
+        }),
+        error: None,
+    };
+    assert!(state.apply_query_response(older_resp));
+    assert_eq!(
+        state.rows.iter().map(|r| r.id).collect::<Vec<_>>(),
+        vec![3, 2, 1]
+    );
+    // Live batch inserts newest row, dedupes, and bounds loaded rows to max_rows.
+    let batch = TrafficLiveBatch::single(row(4, 400));
+    let outcome = state.apply_live_batch(batch);
+    assert_eq!(outcome.inserted, 1);
+    assert_eq!(
+        state.rows.iter().map(|r| r.id).collect::<Vec<_>>(),
+        vec![4, 3, 2]
+    );
+    assert!(state.live_overflow >= 1);
+    assert!(state.stream_gap);
+    assert_eq!(
+        state
+            .apply_live_batch(TrafficLiveBatch::single(row(3, 300)))
+            .duplicates,
+        1
+    );
+    assert_eq!(state.rows.len(), 3);
+    state.set_paused(true);
+    let outcome = state.apply_live_batch(TrafficLiveBatch::single(row(5, 500)));
+    assert_eq!(outcome.pending_while_paused, 1);
+    assert!(state.rows.iter().all(|r| r.id != 5));
+    state.set_paused(false);
+    assert_eq!(state.pending_live, 0);
+    assert!(state.pending_snapshot_refresh);
+    // TrafficLiveBatch merge bounds rows and records overflow.
+    let mut merged = TrafficLiveBatch::default();
+    for index in 0..(MAX_TRAFFIC_LIVE_BATCH_ROWS + 20) {
+        merged.merge_from(TrafficLiveBatch::single(row(
+            index as u64 + 100,
+            1_000 + index as i64,
+        )));
+    }
+    assert_eq!(merged.rows.len(), MAX_TRAFFIC_LIVE_BATCH_ROWS);
+    assert_eq!(merged.overflow, 20);
+
+    // Bounded detail cache evicts by entries and byte cap; clear releases content.
+    let profile = TempProfile::new("d4-cache");
+    let (fixtures, _) = seed_d4_traffic_fixture(&profile);
+    let _ = fixtures;
+    // Build a detail-like view via helper fixture query? Use minimal synthetic details
+    // constructed from core DTOs to exercise cache bounds without UI.
+    let base = crate::traffic::TrafficDetailView::from_engine(
+        &proxybot_core::RequestDetail {
+            summary: RequestSummary {
+                id: 1,
+                ts: 1,
+                client_ip: None,
+                source_type: "local_proxy".into(),
+                peer_ip: None,
+                device_id: None,
+                connection_id: None,
+                identity_source: "unknown".into(),
+                confidence: "unknown".into(),
+                scheme: "http".into(),
+                method: "GET".into(),
+                host: "cache.test".into(),
+                path: "/".into(),
+                status: Some(200),
+                duration_ms: None,
+                app: None,
+                app_source: None,
+                content_type: None,
+                resp_size: None,
+            },
+            req_headers: Vec::new(),
+            req_body: None,
+            req_body_state: "none".into(),
+            resp_headers: Vec::new(),
+            resp_body: None,
+            error: None,
+        },
+        &[],
+        &[],
+        &[],
+    );
+    let mut cache = crate::traffic::TrafficDetailCache::new();
+    for id in 1..=(DETAIL_CACHE_MAX_ENTRIES as u64 + 3) {
+        let mut detail = base.clone();
+        detail.id = id;
+        assert!(cache.insert(id, detail));
+    }
+    assert!(cache.len() <= DETAIL_CACHE_MAX_ENTRIES);
+    assert!(cache.bytes() <= DETAIL_CACHE_MAX_BYTES);
+    assert!(cache.insertions() >= DETAIL_CACHE_MAX_ENTRIES as u64);
+    assert!(cache.evictions() >= 3);
+    cache.clear();
+    assert_eq!(cache.len(), 0);
+    assert_eq!(cache.bytes(), 0);
+}
+
+#[test]
+fn d4_traffic_100k_history_filter_scroll_cache_and_continuous_events_are_bounded() {
+    let profile = TempProfile::new("d4-100k");
+    seed_many_requests(&profile.db_path(), 100_000);
+    let mut config = profile.config(1_000);
+    config.traffic_page_limit = 200;
+    let proxy_port = config.proxy_port;
+    let started = Instant::now();
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(20));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.traffic.total, 100_000);
+    assert_eq!(rt.state.traffic.rows.len(), 200);
+    assert!(rt.state.traffic.next_cursor.is_some());
+
+    // Filter switch over 100k history is bounded and responsive.
+    let filter_started = Instant::now();
+    set_filter_draft(
+        &mut rt,
+        &TrafficFilter {
+            host: "api.fixture.invalid".into(),
+            method: "POST".into(),
+            status: "2".into(),
+            ..Default::default()
+        },
+    );
+    rt.click("traffic-apply-filter");
+    wait_traffic_idle(&mut rt, Duration::from_secs(15));
+    rt.frame(1.0 / 60.0);
+    let filter_ms = filter_started.elapsed().as_millis();
+    assert!(filter_ms < 10_000, "100k filter took {filter_ms}ms");
+    assert!(rt.state.traffic.rows.len() <= 200);
+    assert!(
+        rt.state
+            .traffic
+            .rows
+            .iter()
+            .all(|row| row.host == "api.fixture.invalid"
+                && row.method == "POST"
+                && row.status == Some(200))
+    );
+
+    // Load older pages up to the configured bounded loaded-row cap.
+    rt.click("traffic-reset-filter");
+    wait_traffic_idle(&mut rt, Duration::from_secs(15));
+    for _ in 0..8 {
+        if rt.state.traffic.rows.len() >= 1_000 || rt.state.traffic.next_cursor.is_none() {
+            break;
+        }
+        rt.click("traffic-load-older-button");
+        rt.frame(1.0 / 60.0);
+        wait_traffic_idle(&mut rt, Duration::from_secs(15));
+    }
+    assert!(rt.state.traffic.rows.len() <= 1_000);
+    assert!(rt.state.traffic.rows.len() > 200);
+    // Detail cache stays bounded and clears on close (before scrolling away
+    // from row-0 in the virtual list).
+    rt.click("row-0");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        state.traffic.detail().is_some()
+    });
+    assert!(rt.state.traffic.counters().cache_entries <= DETAIL_CACHE_MAX_ENTRIES as u64);
+    assert!(rt.state.traffic.counters().cache_bytes <= DETAIL_CACHE_MAX_BYTES as u64);
+    rt.click("detail-close-button");
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.traffic.detail_cache.len(), 0);
+
+    // Virtual-list scroll keeps mounted rows bounded.
+    let (x, y) = rt.find("rows-scroll").expect("rows-scroll geometry");
+    rt.pointer_move(x, y);
+    for _ in 0..60 {
+        rt.pointer_move(x, y);
+        rt.wheel(x, y, -300.0);
+        rt.frame(1.0 / 60.0);
+    }
+    let mounted = rt
+        .elements()
+        .iter()
+        .filter(|element| {
+            element
+                .key
+                .as_deref()
+                .is_some_and(|key| key.starts_with("row-"))
+        })
+        .count();
+    assert!(mounted > 0 && mounted <= 64, "mounted rows {mounted}");
+
+    // Continuous real events while the UI polls stay bounded/ordered/deduped.
+    let (upstream_port, upstream) = start_upstream(20);
+    let client = {
+        let p = proxy_port;
+        std::thread::spawn(move || {
+            for index in 0..20 {
+                let response = send_proxy_get(p, upstream_port, &format!("/load/{index}"));
+                assert!(response.contains("200 OK"));
+            }
+        })
+    };
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while !client.is_finished() {
+        rt.frame(1.0 / 60.0);
+        assert!(Instant::now() < deadline, "continuous events timeout");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    client.join().expect("continuous client");
+    upstream.join().expect("upstream");
+    wait_until(&mut rt, Duration::from_secs(10), |state| {
+        state.traffic.rows.iter().any(|row| row.path == "/load/19")
+            || state.traffic.live_filtered > 0
+    });
+    rt.frame(1.0 / 60.0);
+    let counters = rt.state.traffic.counters();
+    assert!(counters.loaded_rows <= 1_000);
+    assert!(counters.live_received >= 20);
+    assert!(counters.cache_bytes <= DETAIL_CACHE_MAX_BYTES as u64);
+    let ids: Vec<u64> = rt.state.traffic.rows.iter().map(|row| row.id).collect();
+    let unique: std::collections::HashSet<u64> = ids.iter().copied().collect();
+    assert_eq!(unique.len(), ids.len(), "100k/live rows deduplicated");
+    let rss_kb = std::process::Command::new("ps")
+        .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+        .output()
+        .ok()
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .and_then(|text| text.trim().parse::<u64>().ok())
+        .unwrap_or(0);
+    if rss_kb > 0 {
+        assert!(rss_kb < 1_500_000, "test process RSS bounded: {rss_kb} KiB");
+    }
+    let total_ms = started.elapsed().as_millis();
+    eprintln!(
+        "D4_100K_BENCH device={} arch={} filter_ms={} total_ms={} loaded_rows={} mounted_rows={} cache_entries={} cache_bytes={} rss_kb={} live_received={} live_inserted={} overflow={}",
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        filter_ms,
+        total_ms,
+        rt.state.traffic.rows.len(),
+        mounted,
+        counters.cache_entries,
+        counters.cache_bytes,
+        rss_kb,
+        counters.live_received,
+        counters.live_inserted,
+        counters.live_overflow
+    );
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
     assert_profile_released_and_listeners_closed(&profile, proxy_port);
 }
 

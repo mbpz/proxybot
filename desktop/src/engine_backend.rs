@@ -19,14 +19,12 @@ use crate::bridge::{
     TrafficDetailView, TrafficExportRequest, TrafficExportResult, TrafficQueryData,
     TrafficQueryRequest, TrafficRow,
 };
+use crate::redaction::{RedactedText, redact_text};
 use crate::traffic::{
     BoundedVecWriter, DETAIL_WS_FRAME_LIMIT, HAR_EXPORT_MAX_BYTES, MAX_TRAFFIC_ENGINE_PAGE,
     MAX_TRAFFIC_SCAN_ROWS, cursor_from_row, export_summary_from_metadata,
 };
-use crate::redaction::{RedactedText, redact_text};
-use proxybot_core::{
-    Command, CommandResult, PageCursor, Query, QueryResponse, SetupInfo,
-};
+use proxybot_core::{Command, CommandResult, PageCursor, Query, QueryResponse, SetupInfo};
 use proxybot_engine::profile::ProfileError;
 use proxybot_engine::rules::Rules;
 use proxybot_engine::{
@@ -335,7 +333,7 @@ impl EngineBackend {
                 loop {
                     match events_rx.blocking_recv() {
                         Ok(proxybot_core::EventEnvelope::Request { request }) => {
-                            let row = TrafficRow::from_summary(&request);
+                            let row = Box::new(TrafficRow::from_summary(&request));
                             let event = BridgeBackendEvent::Traffic { row };
                             if event_tx.blocking_send(event).is_err() {
                                 break;
@@ -643,10 +641,7 @@ impl BridgeBackend for EngineBackend {
             }
         };
         Ok(Some(TrafficDetailView::from_engine(
-            &detail,
-            &tls_hosts,
-            &ws_hosts,
-            &ws_frames,
+            &detail, &tls_hosts, &ws_hosts, &ws_frames,
         )))
     }
 
