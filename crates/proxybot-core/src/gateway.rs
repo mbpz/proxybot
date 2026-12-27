@@ -1,0 +1,635 @@
+//! Gateway transport-neutral snapshot and the read-only UI status view.
+//!
+//! These are pure DTOs: no socket, process, filesystem or runtime types cross
+//! this boundary. `GatewaySnapshot` is the engine-facing form; the
+//! `GatewayUiStatus` family is the `/api/gateway/status` JSON contract.
+
+use std::collections::BTreeSet;
+use std::net::IpAddr;
+
+use serde::{Deserialize, Serialize};
+
+use crate::identity::PeerIdentity;
+use crate::traffic::{TrafficObservability, TrafficPolicy};
+
+pub const PEER_ONLINE_WINDOW_MS: i64 = 180_000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TransportId {
+    SingBox,
+    WireGuard,
+}
+
+impl TransportId {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::SingBox => "singbox",
+            Self::WireGuard => "wireguard",
+        }
+    }
+}
+
+/// A capability is a property of the transport contract, not a statement that
+/// a not-yet-implemented backend is available.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Capability {
+    RequiresRoot,
+    UsesTun,
+    UsesPf,
+    UsesLaunchd,
+    RequiresExternalBinary,
+    SupportsBlockQuic,
+    SupportsUnprivileged,
+    SupportsTransportConfirmedIdentity,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct TransportCapabilities {
+    items: BTreeSet<Capability>,
+}
+
+impl TransportCapabilities {
+    pub fn new(items: impl IntoIterator<Item = Capability>) -> Self {
+        Self {
+            items: items.into_iter().collect(),
+        }
+    }
+
+    pub fn contains(&self, capability: Capability) -> bool {
+        self.items.contains(&capability)
+    }
+
+    /// Legacy compatibility backend: root, TUN/pf, launchd and external
+    /// sing-box binary. No transport-confirmed identity.
+    pub fn singbox() -> Self {
+        Self::new([
+            Capability::RequiresRoot,
+            Capability::UsesTun,
+            Capability::UsesPf,
+            Capability::UsesLaunchd,
+            Capability::RequiresExternalBinary,
+            Capability::SupportsBlockQuic,
+        ])
+    }
+
+    /// Native WireGuard runtime: unprivileged and transport-confirmed peer
+    /// identity. QUIC policy is not claimed by these capabilities.
+    pub fn wireguard_contract() -> Self {
+        Self::new([
+            Capability::SupportsUnprivileged,
+            Capability::SupportsTransportConfirmedIdentity,
+        ])
+    }
+
+    pub fn for_transport(id: TransportId) -> Self {
+        match id {
+            TransportId::SingBox => Self::singbox(),
+            TransportId::WireGuard => Self::wireguard_contract(),
+        }
+    }
+}
+
+impl FromIterator<Capability> for TransportCapabilities {
+    fn from_iter<T: IntoIterator<Item = Capability>>(iter: T) -> Self {
+        Self::new(iter)
+    }
+}
+
+/// Transport-neutral peer metadata consumed by UI/storage. For native
+/// WireGuard, `transport_peer_id` carries the client public key. TUN peers
+/// leave it unset and carry a source IP instead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PeerContext {
+    pub transport: TransportId,
+    #[serde(default)]
+    pub transport_peer_id: Option<String>,
+    #[serde(default)]
+    pub tunnel_addr: Option<IpAddr>,
+    #[serde(default)]
+    pub source_ip: Option<IpAddr>,
+    pub identity: PeerIdentity,
+    #[serde(default)]
+    pub display_name: Option<String>,
+    #[serde(default)]
+    pub last_handshake_at_ms: Option<i64>,
+    #[serde(default)]
+    pub rx_bytes: u64,
+    #[serde(default)]
+    pub tx_bytes: u64,
+    #[serde(default)]
+    pub last_error: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GatewayHealth {
+    Stopped,
+    Starting,
+    Running,
+    Stopping,
+    Exited,
+    RecoveryFailed,
+    Stale,
+    Unsupported,
+    Unknown,
+}
+
+impl GatewayHealth {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Stopped => "stopped",
+            Self::Starting => "starting",
+            Self::Running => "running",
+            Self::Stopping => "stopping",
+            Self::Exited => "exited",
+            Self::RecoveryFailed => "recovery_failed",
+            Self::Stale => "stale",
+            Self::Unsupported => "unsupported",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    pub fn from_persisted_state(value: &str) -> Self {
+        match value {
+            "stopped" => Self::Stopped,
+            "starting" => Self::Starting,
+            "running" => Self::Running,
+            "stopping" => Self::Stopping,
+            "exited" => Self::Exited,
+            "recovery_failed" => Self::RecoveryFailed,
+            "stale" => Self::Stale,
+            "unsupported" => Self::Unsupported,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayLifecycleSnapshot {
+    pub instance_id: String,
+    pub supervisor_pid: u32,
+    pub child_pid: Option<u32>,
+    pub started_at: i64,
+    pub last_heartbeat_at: i64,
+    pub exit_code: Option<i32>,
+    pub exit_signal: Option<i32>,
+    pub exit_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayRecoverySnapshot {
+    pub status: String,
+    pub errors: Vec<String>,
+}
+
+/// Typed, transport-neutral snapshot for UI/storage. It deliberately carries
+/// no sing-box config, TUN name, pf anchor or WireGuard key types.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewaySnapshot {
+    pub transport: TransportId,
+    pub capabilities: TransportCapabilities,
+    pub health: GatewayHealth,
+    pub policy: TrafficPolicy,
+    #[serde(default)]
+    pub traffic: TrafficObservability,
+    pub peers: Vec<PeerContext>,
+    pub lifecycle: Option<GatewayLifecycleSnapshot>,
+    pub recovery: GatewayRecoverySnapshot,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayStatus {
+    pub transport: TransportId,
+    pub health: GatewayHealth,
+    pub snapshot: Option<GatewaySnapshot>,
+}
+
+impl GatewayStatus {
+    pub fn stopped(transport: TransportId) -> Self {
+        Self {
+            transport,
+            health: GatewayHealth::Stopped,
+            snapshot: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreflightReport {
+    pub transport: TransportId,
+    pub ready: bool,
+    pub capabilities: TransportCapabilities,
+    pub issues: Vec<String>,
+}
+
+impl PreflightReport {
+    pub fn ready(transport: TransportId, capabilities: TransportCapabilities) -> Self {
+        Self {
+            transport,
+            ready: true,
+            capabilities,
+            issues: Vec::new(),
+        }
+    }
+
+    pub fn not_ready(
+        transport: TransportId,
+        capabilities: TransportCapabilities,
+        issue: impl Into<String>,
+    ) -> Self {
+        Self {
+            transport,
+            ready: false,
+            capabilities,
+            issues: vec![issue.into()],
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// `/api/gateway/status` read model (copied contract from Lite gateway_ui.rs)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayPathPolicyView {
+    pub handling: String,
+    pub inspection: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayTrafficPolicyView {
+    pub http: GatewayPathPolicyView,
+    pub https: GatewayPathPolicyView,
+    pub dns: GatewayPathPolicyView,
+    pub udp: GatewayPathPolicyView,
+    pub quic: GatewayPathPolicyView,
+    pub ipv6: GatewayPathPolicyView,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayCountersView {
+    pub http_captured: Option<u64>,
+    pub https_captured: Option<u64>,
+    pub dns_queries: Option<u64>,
+    pub dns_relayed: Option<u64>,
+    pub dns_direct: Option<u64>,
+    pub dns_failures: Option<u64>,
+    pub udp_direct: Option<u64>,
+    pub udp_blocked: Option<u64>,
+    pub quic_direct: Option<u64>,
+    pub quic_blocked: Option<u64>,
+    pub ipv6_dropped: Option<u64>,
+    pub other_dropped: Option<u64>,
+    pub rejected_packets: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayTrafficView {
+    pub policy: GatewayTrafficPolicyView,
+    pub counters: GatewayCountersView,
+    pub counters_status: String,
+    pub updated_at_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayPeerView {
+    pub transport: String,
+    pub identity: String,
+    pub transport_peer_id: Option<String>,
+    pub tunnel_addr: Option<String>,
+    pub source_ip: Option<String>,
+    pub display_name: Option<String>,
+    pub last_handshake_at_ms: Option<i64>,
+    pub rx_bytes: u64,
+    pub tx_bytes: u64,
+    pub last_error: Option<String>,
+    /// True only while the daemon/runtime is live, health is running, and the
+    /// last handshake is within `peer_online_window_ms`. A freshness heuristic,
+    /// not proof of an active flow.
+    pub online: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayLifecycleView {
+    pub instance_id: String,
+    pub supervisor_pid: u32,
+    pub child_pid: Option<u32>,
+    pub started_at_ms: i64,
+    pub last_heartbeat_at_ms: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayRecoveryView {
+    pub status: String,
+    pub errors: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayTimelineEntry {
+    pub at_ms: i64,
+    pub kind: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayRequestedPolicyView {
+    pub block_quic: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayUiStatus {
+    pub supported: bool,
+    pub available: bool,
+    /// `wireguard_daemon`, `singbox_supervisor`, `none` or `unsupported`.
+    pub source: String,
+    pub transport: Option<String>,
+    pub health: String,
+    pub listen_endpoint: Option<String>,
+    pub requested_policy: GatewayRequestedPolicyView,
+    pub traffic: Option<GatewayTrafficView>,
+    pub peers: Vec<GatewayPeerView>,
+    pub lifecycle: Option<GatewayLifecycleView>,
+    pub recovery: GatewayRecoveryView,
+    pub state_updated_at_ms: Option<i64>,
+    pub timeline: Vec<GatewayTimelineEntry>,
+    pub error: Option<String>,
+    pub peer_online_window_ms: i64,
+}
+
+/// The exact "empty" status Lite returns when no gateway state exists.
+pub fn empty_gateway_status(
+    supported: bool,
+    source: &str,
+    health: &str,
+    error: Option<String>,
+) -> GatewayUiStatus {
+    GatewayUiStatus {
+        supported,
+        available: false,
+        source: source.into(),
+        transport: None,
+        health: health.into(),
+        listen_endpoint: None,
+        requested_policy: GatewayRequestedPolicyView::default(),
+        traffic: None,
+        peers: Vec::new(),
+        lifecycle: None,
+        recovery: GatewayRecoveryView::default(),
+        state_updated_at_ms: None,
+        timeline: Vec::new(),
+        error,
+        peer_online_window_ms: PEER_ONLINE_WINDOW_MS,
+    }
+}
+
+/// The non-macOS `/api/gateway/status` contract.
+pub fn unsupported_gateway_status() -> GatewayUiStatus {
+    empty_gateway_status(
+        false,
+        "unsupported",
+        "unsupported",
+        Some(
+            "Gateway is supported on macOS only; explicit HTTP proxy mode is available on this platform."
+                .into(),
+        ),
+    )
+}
+
+pub fn gateway_path_policy_view(
+    policy: crate::traffic::TrafficPathPolicy,
+) -> GatewayPathPolicyView {
+    GatewayPathPolicyView {
+        handling: policy.handling.as_str().into(),
+        inspection: policy.inspection.as_str().into(),
+    }
+}
+
+pub fn gateway_traffic_policy_view(
+    policy: &crate::traffic::TransportTrafficPolicy,
+) -> GatewayTrafficPolicyView {
+    GatewayTrafficPolicyView {
+        http: gateway_path_policy_view(policy.http),
+        https: gateway_path_policy_view(policy.https),
+        dns: gateway_path_policy_view(policy.dns),
+        udp: gateway_path_policy_view(policy.udp),
+        quic: gateway_path_policy_view(policy.quic),
+        ipv6: gateway_path_policy_view(policy.ipv6),
+    }
+}
+
+pub fn gateway_counters_view(counters: &crate::traffic::TrafficCounters) -> GatewayCountersView {
+    GatewayCountersView {
+        http_captured: counters.http_captured,
+        https_captured: counters.https_captured,
+        dns_queries: counters.dns_queries,
+        dns_relayed: counters.dns_relayed,
+        dns_direct: counters.dns_direct,
+        dns_failures: counters.dns_failures,
+        udp_direct: counters.udp_direct,
+        udp_blocked: counters.udp_blocked,
+        quic_direct: counters.quic_direct,
+        quic_blocked: counters.quic_blocked,
+        ipv6_dropped: counters.ipv6_dropped,
+        other_dropped: counters.other_dropped,
+        rejected_packets: counters.rejected_packets,
+    }
+}
+
+pub fn gateway_traffic_view(traffic: &TrafficObservability) -> GatewayTrafficView {
+    GatewayTrafficView {
+        policy: gateway_traffic_policy_view(&traffic.policy),
+        counters: gateway_counters_view(&traffic.counters),
+        counters_status: traffic.counters_status.as_str().into(),
+        updated_at_ms: traffic.updated_at_ms,
+    }
+}
+
+/// Peer online is a freshness heuristic: alive + healthy + handshake within
+/// `PEER_ONLINE_WINDOW_MS` (inclusive). Never proof of an active flow.
+pub fn peer_is_online(
+    alive: bool,
+    health: GatewayHealth,
+    last_handshake_at_ms: Option<i64>,
+    now_ms: i64,
+) -> bool {
+    alive
+        && health == GatewayHealth::Running
+        && last_handshake_at_ms.is_some_and(|at| now_ms.saturating_sub(at) <= PEER_ONLINE_WINDOW_MS)
+}
+
+fn gateway_peer_view(
+    peer: &PeerContext,
+    alive: bool,
+    health: GatewayHealth,
+    now_ms: i64,
+) -> GatewayPeerView {
+    GatewayPeerView {
+        transport: peer.transport.as_str().into(),
+        identity: peer.identity.as_str().into(),
+        transport_peer_id: peer.transport_peer_id.clone(),
+        tunnel_addr: peer.tunnel_addr.map(|ip| ip.to_string()),
+        source_ip: peer.source_ip.map(|ip| ip.to_string()),
+        display_name: peer.display_name.clone(),
+        last_handshake_at_ms: peer.last_handshake_at_ms,
+        rx_bytes: peer.rx_bytes,
+        tx_bytes: peer.tx_bytes,
+        last_error: peer.last_error.clone(),
+        online: peer_is_online(alive, health, peer.last_handshake_at_ms, now_ms),
+    }
+}
+
+fn peer_label(peer: &GatewayPeerView) -> String {
+    if let Some(name) = peer.display_name.as_deref().filter(|name| !name.is_empty()) {
+        return name.to_string();
+    }
+    if let Some(tunnel) = peer.tunnel_addr.as_deref() {
+        return format!("peer {tunnel}");
+    }
+    if let Some(key) = peer.transport_peer_id.as_deref() {
+        let short: String = key.chars().take(12).collect();
+        return format!("peer {short}…");
+    }
+    "peer".into()
+}
+
+fn push_timeline(
+    timeline: &mut Vec<GatewayTimelineEntry>,
+    at_ms: i64,
+    kind: &str,
+    detail: impl Into<String>,
+) {
+    if at_ms > 0 {
+        timeline.push(GatewayTimelineEntry {
+            at_ms,
+            kind: kind.into(),
+            detail: detail.into(),
+        });
+    }
+}
+
+impl GatewayUiStatus {
+    /// Pure projection from a snapshot, matching Lite's `gateway_ui::from_snapshot`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_snapshot(
+        source: &str,
+        snapshot: &GatewaySnapshot,
+        listen_endpoint: Option<String>,
+        state_updated_at_ms: Option<i64>,
+        error: Option<String>,
+        now_ms: i64,
+        alive: bool,
+    ) -> Self {
+        let health = snapshot.health;
+        let traffic = gateway_traffic_view(&snapshot.traffic);
+        let peers: Vec<GatewayPeerView> = snapshot
+            .peers
+            .iter()
+            .map(|peer| gateway_peer_view(peer, alive, health, now_ms))
+            .collect();
+        let lifecycle = snapshot
+            .lifecycle
+            .as_ref()
+            .map(|lifecycle| GatewayLifecycleView {
+                instance_id: lifecycle.instance_id.clone(),
+                supervisor_pid: lifecycle.supervisor_pid,
+                child_pid: lifecycle.child_pid,
+                started_at_ms: lifecycle.started_at,
+                last_heartbeat_at_ms: lifecycle.last_heartbeat_at,
+            });
+        let recovery = GatewayRecoveryView {
+            status: snapshot.recovery.status.clone(),
+            errors: snapshot.recovery.errors.clone(),
+        };
+        let mut timeline = Vec::new();
+        if let Some(lifecycle) = snapshot.lifecycle.as_ref() {
+            push_timeline(
+                &mut timeline,
+                lifecycle.started_at,
+                "instance_started",
+                format!("Instance {} started", lifecycle.instance_id),
+            );
+        }
+        if let Some(updated) = state_updated_at_ms {
+            push_timeline(
+                &mut timeline,
+                updated,
+                "state_updated",
+                "Gateway state updated",
+            );
+        }
+        if let Some(updated) = snapshot.traffic.updated_at_ms {
+            push_timeline(
+                &mut timeline,
+                updated,
+                "counters_updated",
+                format!(
+                    "Traffic counters updated ({})",
+                    snapshot.traffic.counters_status.as_str()
+                ),
+            );
+        }
+        for peer in &peers {
+            if let Some(at) = peer.last_handshake_at_ms {
+                push_timeline(
+                    &mut timeline,
+                    at,
+                    "peer_handshake",
+                    format!("WireGuard handshake: {}", peer_label(peer)),
+                );
+            }
+        }
+        if let Some(message) = error.as_deref() {
+            if let Some(updated) = state_updated_at_ms {
+                push_timeline(&mut timeline, updated, "error", message.to_string());
+            }
+        }
+        timeline.sort_by_key(|entry| std::cmp::Reverse(entry.at_ms));
+        GatewayUiStatus {
+            supported: true,
+            available: true,
+            source: source.into(),
+            transport: Some(snapshot.transport.as_str().into()),
+            health: health.as_str().into(),
+            listen_endpoint,
+            requested_policy: GatewayRequestedPolicyView {
+                block_quic: snapshot.policy.block_quic,
+            },
+            traffic: Some(traffic),
+            peers,
+            lifecycle,
+            recovery,
+            state_updated_at_ms,
+            timeline,
+            error,
+            peer_online_window_ms: PEER_ONLINE_WINDOW_MS,
+        }
+    }
+}
+
+/// Map a live WireGuard snapshot health to the persisted-state naming rule
+/// used by `/api/gateway/status` (`alive == false` reports `stale`).
+pub fn wireguard_health_for_view(alive: bool, persisted_health: &str) -> GatewayHealth {
+    if alive {
+        GatewayHealth::from_persisted_state(persisted_health)
+    } else {
+        GatewayHealth::Stale
+    }
+}
+
+/// Ensure a snapshot's live counters are downgraded to `stale` once the
+/// runtime is no longer alive or healthy. Matches Lite's wireguard record
+/// projection; other counter statuses are untouched.
+pub fn normalize_snapshot_freshness(snapshot: &mut GatewaySnapshot, alive: bool) {
+    let health = if alive {
+        snapshot.health
+    } else {
+        GatewayHealth::Stale
+    };
+    if !alive {
+        snapshot.health = GatewayHealth::Stale;
+    }
+    snapshot.traffic.mark_stale_if_not_running(alive, health);
+}

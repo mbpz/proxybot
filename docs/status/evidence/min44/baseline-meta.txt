@@ -1,0 +1,11 @@
+base=51204dba75c81404624176c920f9e94bae698c10
+date=2026-12-26T12:53:09Z
+fmt_exit=1
+test_exit=101
+clippy_exit=0
+tree_exit=0
+test_fullaccess_exit=0
+rebased_to=ee6f9635569cfbeee8105496e06bbfcfb40ac161
+minimal_diff_51204db_to_ee6f963=0
+cli_version_exit=0
+cli_list_exit=0

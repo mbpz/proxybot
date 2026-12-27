@@ -1,0 +1,281 @@
+{
+  "rows": [
+    {
+      "id": 1,
+      "ts": 100,
+      "client_ip": "192.168.3.190",
+      "source_type": "gateway",
+      "peer_ip": "127.0.0.1",
+      "device_id": null,
+      "connection_id": "conn",
+      "identity_source": "tun_source_ip",
+      "confidence": "inferred",
+      "scheme": "https",
+      "method": "GET",
+      "host": "example.com",
+      "path": "/api/users",
+      "status": 200,
+      "duration_ms": 1,
+      "app": "WeChat",
+      "app_source": null,
+      "content_type": null,
+      "resp_size": null
+    },
+    {
+      "id": 2,
+      "ts": 200,
+      "client_ip": "192.168.3.191",
+      "source_type": "gateway",
+      "peer_ip": "127.0.0.1",
+      "device_id": null,
+      "connection_id": "conn",
+      "identity_source": "tun_source_ip",
+      "confidence": "inferred",
+      "scheme": "https",
+      "method": "POST",
+      "host": "sub.example.com",
+      "path": "/other",
+      "status": 404,
+      "duration_ms": 1,
+      "app": "Douyin",
+      "app_source": null,
+      "content_type": null,
+      "resp_size": null
+    },
+    {
+      "id": 3,
+      "ts": 300,
+      "client_ip": null,
+      "source_type": "gateway",
+      "peer_ip": "127.0.0.1",
+      "device_id": null,
+      "connection_id": "conn",
+      "identity_source": "unknown",
+      "confidence": "unknown",
+      "scheme": "https",
+      "method": "GET",
+      "host": "Example.com",
+      "path": "/api/secret",
+      "status": 500,
+      "duration_ms": 1,
+      "app": null,
+      "app_source": null,
+      "content_type": null,
+      "resp_size": null
+    },
+    {
+      "id": 4,
+      "ts": 400,
+      "client_ip": "192.168.3.188",
+      "source_type": "local_proxy",
+      "peer_ip": "127.0.0.1",
+      "device_id": null,
+      "connection_id": "conn",
+      "identity_source": "unknown",
+      "confidence": "unknown",
+      "scheme": "https",
+      "method": "DELETE",
+      "host": "100%_literal.test",
+      "path": "/x",
+      "status": 302,
+      "duration_ms": 1,
+      "app": null,
+      "app_source": null,
+      "content_type": null,
+      "resp_size": null
+    }
+  ],
+  "cases": [
+    {
+      "name": "q example (case-insensitive full text)",
+      "filter": {
+        "q": "example"
+      },
+      "expected_ids": [
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "name": "q EXAMPLE upper",
+      "filter": {
+        "q": "EXAMPLE"
+      },
+      "expected_ids": [
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "name": "q api",
+      "filter": {
+        "q": "api"
+      },
+      "expected_ids": [
+        3,
+        1
+      ]
+    },
+    {
+      "name": "q wechat matches app",
+      "filter": {
+        "q": "wechat"
+      },
+      "expected_ids": [
+        1
+      ]
+    },
+    {
+      "name": "q percent literal",
+      "filter": {
+        "q": "%"
+      },
+      "expected_ids": [
+        4
+      ]
+    },
+    {
+      "name": "q underscore literal",
+      "filter": {
+        "q": "_"
+      },
+      "expected_ids": [
+        4
+      ]
+    },
+    {
+      "name": "app exact",
+      "filter": {
+        "app": "Douyin"
+      },
+      "expected_ids": [
+        2
+      ]
+    },
+    {
+      "name": "method lower-case POST",
+      "filter": {
+        "method": "post"
+      },
+      "expected_ids": [
+        2
+      ]
+    },
+    {
+      "name": "status class 4",
+      "filter": {
+        "status": "4"
+      },
+      "expected_ids": [
+        2
+      ]
+    },
+    {
+      "name": "status class 5",
+      "filter": {
+        "status": "5"
+      },
+      "expected_ids": [
+        3
+      ]
+    },
+    {
+      "name": "client_ip exact",
+      "filter": {
+        "client_ip": "192.168.3.190"
+      },
+      "expected_ids": [
+        1
+      ]
+    },
+    {
+      "name": "source_type local_proxy",
+      "filter": {
+        "source_type": "local_proxy"
+      },
+      "expected_ids": [
+        4
+      ]
+    },
+    {
+      "name": "unknown gateway identity",
+      "filter": {
+        "unknown": true
+      },
+      "expected_ids": [
+        3
+      ]
+    },
+    {
+      "name": "unknown false adds no predicate",
+      "filter": {
+        "unknown": false
+      },
+      "expected_ids": [
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "name": "host exact lower",
+      "filter": {
+        "host": "example.com"
+      },
+      "expected_ids": [
+        1
+      ]
+    },
+    {
+      "name": "host exact case sensitive",
+      "filter": {
+        "host": "Example.com"
+      },
+      "expected_ids": [
+        3
+      ]
+    },
+    {
+      "name": "q example AND method GET",
+      "filter": {
+        "q": "example",
+        "method": "GET"
+      },
+      "expected_ids": [
+        3,
+        1
+      ]
+    },
+    {
+      "name": "q example AND app WeChat",
+      "filter": {
+        "q": "example",
+        "app": "WeChat"
+      },
+      "expected_ids": [
+        1
+      ]
+    },
+    {
+      "name": "blank q and all sentinels ignored",
+      "filter": {
+        "q": "   ",
+        "app": "all",
+        "method": "all",
+        "status": "all",
+        "client_ip": "  ",
+        "source_type": "",
+        "host": " "
+      },
+      "expected_ids": [
+        4,
+        3,
+        2,
+        1
+      ]
+    }
+  ]
+}

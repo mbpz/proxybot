@@ -1,0 +1,87 @@
+{
+  "sqlite_user_version": 0,
+  "tables": [
+    {
+      "name": "devices",
+      "columns": [
+        "device_id",
+        "identity_key",
+        "transport",
+        "identity_source",
+        "confidence",
+        "public_key",
+        "tunnel_addr",
+        "source_ip",
+        "display_name",
+        "notes",
+        "status",
+        "network",
+        "generation",
+        "instance_id",
+        "first_seen_at_ms",
+        "last_seen_at_ms",
+        "last_session_at_ms",
+        "session_count",
+        "revoked_at_ms",
+        "created_at_ms",
+        "updated_at_ms"
+      ]
+    },
+    {
+      "name": "requests",
+      "columns": [
+        "id",
+        "ts",
+        "client_ip",
+        "source_type",
+        "peer_ip",
+        "device_id",
+        "connection_id",
+        "identity_source",
+        "confidence",
+        "scheme",
+        "method",
+        "host",
+        "path",
+        "status",
+        "duration_ms",
+        "app",
+        "app_source",
+        "req_headers",
+        "req_body",
+        "req_truncated",
+        "req_body_state",
+        "resp_headers",
+        "resp_body",
+        "resp_truncated",
+        "content_type",
+        "error"
+      ]
+    },
+    {
+      "name": "tls_attempts",
+      "columns": [
+        "id",
+        "ts",
+        "host",
+        "client_ip",
+        "passthrough"
+      ]
+    },
+    {
+      "name": "ws_frames",
+      "columns": [
+        "id",
+        "ts",
+        "host",
+        "client_ip",
+        "direction",
+        "opcode",
+        "size",
+        "encoding",
+        "payload",
+        "truncated"
+      ]
+    }
+  ]
+}

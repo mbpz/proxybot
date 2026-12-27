@@ -1,0 +1,14 @@
+== normal dependency tree ==
+proc-macro2
+proxybot-core
+quote
+serde
+serde_core
+serde_derive
+syn
+unicode-ident
+== source boundary (crates/proxybot-core/src) ==
+no std::fs/process/env/socket, tokio, rusqlite, axum or rune:: use in src/
+== Lite is untouched by proxybot-core ==
+minimal/Cargo.toml + minimal/Cargo.lock do not mention proxybot-core or rune
+BOUNDARY CHECK OK

@@ -1,0 +1,1 @@
+{"platform":"macos","data_dir":"/tmp/pb2-d1-smoke","passthrough_path":"/tmp/pb2-d1-smoke/rules/passthrough.txt","gateway_supported":true,"lan_ip":"198.18.0.1","quic_policy":"direct","proxy_port":18088,"transparent_port":18089,"web_port":18899,"ca_port":18090,"ca_url":"http://198.18.0.1:18090/ca.crt","ca_page_url":"http://198.18.0.1:18090/","gateway_active":false}

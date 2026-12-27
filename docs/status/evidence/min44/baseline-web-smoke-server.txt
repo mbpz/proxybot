@@ -1,0 +1,13 @@
+
+ProxyBot is running
+  Web UI          http://127.0.0.1:18899
+  Explicit proxy  198.18.0.1:18088  (device Wi-Fi HTTP proxy)
+  Gateway Beta    sudo proxybot gateway start  (TUN + sing-box; root)
+  CA page         http://198.18.0.1:18090/  (open on the test device)
+  Data            /tmp/pb2-d1-smoke
+  Passthrough     /tmp/pb2-d1-smoke/rules/passthrough.txt
+Press Ctrl+C to stop.
+
+2026-12-27T00:04:04.273044Z  INFO proxybot::transparent: transparent adapter listening listen=127.0.0.1:18089 proxy=127.0.0.1:18088
+2026-12-27T00:04:04.274241Z  INFO proxybot::web: device CA page listening addr=0.0.0.0:18090
+2026-12-27T00:04:04.274279Z  INFO proxybot::web: web UI listening addr=127.0.0.1:18899

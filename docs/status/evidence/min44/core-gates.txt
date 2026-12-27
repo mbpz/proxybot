@@ -1,0 +1,6 @@
+core_fmt_exit=0
+core_check_locked_exit=0
+core_clippy_exit=0
+core_test_exit=0
+core_tree_exit=0
+core_boundary_exit=0

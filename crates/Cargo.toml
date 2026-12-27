@@ -1,0 +1,9 @@
+# Separate workspace for shared, UI-free ProxyBot crates.
+#
+# `minimal/` and `minimal/Cargo.lock` remain their own standalone workspace and
+# do not depend on this workspace in PB2-D1a. The future proxybot-engine crate
+# (PB2-D1b) will join this workspace; `minimal` will then consume it through a
+# thin adapter.
+[workspace]
+resolver = "2"
+members = ["proxybot-core"]

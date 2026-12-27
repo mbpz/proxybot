@@ -1,0 +1,1 @@
+{"supported":true,"available":false,"source":"none","transport":null,"health":"stopped","listen_endpoint":null,"requested_policy":{"block_quic":false},"traffic":null,"peers":[],"lifecycle":null,"recovery":{"status":"","errors":[]},"state_updated_at_ms":null,"timeline":[],"error":null,"peer_online_window_ms":180000}
