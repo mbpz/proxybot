@@ -99,6 +99,32 @@ CA page         http://<LAN IP>:8090/
 
 显式代理不会修改宿主机的路由。ProxyBot 停止后，只影响配置了该代理的应用。
 
+### Android HTTPS / 用户 CA 说明
+
+ProxyBot CA 在 Android 上以**用户 CA**安装；不需要 root，当前 Preview/CLI
+不会自动把它安装为系统根 CA。请在 **设置 → 安全 / 加密与凭据 → 信任的凭据
+→ 用户** 中确认出现 `ProxyBot Local CA`。
+
+- **用户 CA 只对愿意信任它的客户端生效。** 支持用户 CA 的应用（如 Chrome）
+  可以正常完成 HTTPS 抓包；小米/MIUI 自带浏览器、部分 OEM 浏览器、系统工具
+  （包括无参数的系统 curl）以及证书固定（pinning）App 仍可能提示“并非来自
+  可信的授权中心”、告警、失败，或只在 Traffic 中留下 TLS 尝试；这不等于 CA
+  未安装。
+- **`--cacert` 仅用于排查。** `curl --cacert <ca.crt>` 只让该次命令显式信任
+  这一个文件（例如排查时可见 `http=200`、`ssl_verify=0`），不代表 Android
+  浏览器或系统信任库已信任它；无参数系统 curl 退出 60 是常见现象。不要把
+  排查成功当作系统级信任。
+- **不要削弱安全。** 不要关闭或忽略安全警告，也不要 root 手机绕过告警；应用
+  仍拒绝用户 CA 时，请改用支持用户 CA 的客户端，或为证书固定应用配置
+  passthrough；仅在自己拥有或获准测试的设备/网络上使用。
+- **清理：** 在 **信任的凭据 → 用户** 中移除 `ProxyBot Local CA`，将设备 Wi-Fi
+  的 HTTP 代理恢复为 **关闭/自动**，然后停止/退出 Mac 上的 ProxyBot（并停止
+  任何 Gateway 会话）。
+- **Xiaomi 10 / Android 13 实测记录：** `ProxyBot Local CA` 在 信任的凭据 → 用户
+  可见；`curl --cacert` 返回 `http=200`、`ssl_verify=0`；Desktop Traffic 记录到
+  `protocol=https status=200`；小米自带浏览器仍告警“并非来自可信的授权中心”，
+  无参数系统 curl 退出 60。见 [Android 真机验证](docs/status/2026-12-26-physical-android-phone-validation.md)。
+
 ## Web UI
 
 - **Live** — 查看请求，按应用、主机、路径、方法、状态或来源筛选，并打开解密后的
@@ -179,9 +205,11 @@ Windows: %LOCALAPPDATA%\ProxyBot\
 切勿分享 `ca.key`、抓取到的负载或访问令牌。
 
 CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述文件或 Android
-用户信任。在 macOS 上，`proxybot uninstall --purge --yes` 会从匹配的钥匙串中
-删除已验证的 ProxyBot CA，但手机上的描述文件和信任设置需要手动移除。从系统
-钥匙串删除证书可能需要 `sudo`。
+用户信任。在 Android 上，用户 CA 信任取决于客户端，部分浏览器/系统工具/固定
+证书 App 仍可能告警或失败；见上方 **Android HTTPS / 用户 CA 说明**。在 macOS
+上，`proxybot uninstall --purge --yes` 会从匹配的钥匙串中删除已验证的 ProxyBot
+CA，但手机上的描述文件和信任设置需要手动移除。从系统钥匙串删除证书可能需要
+`sudo`。
 
 ## 状态与限制
 

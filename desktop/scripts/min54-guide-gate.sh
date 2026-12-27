@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min54-guide-") as tmp:
                 "guide-dynamic", "guide-dynamic-http", "guide-dynamic-ca", "guide-dynamic-gateway",
                 "guide-section-http", "guide-section-wireguard", "guide-section-singbox",
                 "guide-section-pages", "guide-section-safety", "guide-http-step-1",
-                "guide-http-step-2", "guide-http-step-3", "guide-http-step-4",
+                "guide-http-step-2", "guide-http-step-3", "guide-android-ca-note", "guide-http-step-4",
                 "guide-http-step-5", "guide-wireguard-step-1", "guide-wireguard-step-2",
                 "guide-wireguard-step-3", "guide-wireguard-step-4", "guide-wireguard-step-5",
                 "guide-singbox-step-1", "guide-singbox-step-2", "guide-page-traffic",
@@ -102,6 +102,10 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min54-guide-") as tmp:
                  "SingBox Beta（仅高级用户", "页面说明（Traffic / Devices / Gateway / Setup）",
                  "最低排障", "停止/卸载", "ca.key", "显示 CA 证书", "CA 页面：未监听/未提供",
                  "隔空投送", "系统文件", "只传 CA 证书（ca.crt）", "绝不要传 ca.key",
+                 "Android HTTPS / 用户 CA 说明", "信任的凭据 → 用户",
+                 "小米/MIUI 自带浏览器", "并非来自可信的授权中心", "curl --cacert",
+                 "仅用于排查", "退出 60", "不会自动安装为系统根 CA",
+                 "不要关闭或忽略安全警告",
                  "WireGuard RC opt-in 不需要管理员权限",
                  "只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限和用户自备外部 sing-box"]:
         assert text in guide, f"guide-desktop missing text {text}"

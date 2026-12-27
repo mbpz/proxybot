@@ -2311,6 +2311,12 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
             guide_text(tokens, "guide-http-step-3", guide.ca_install_step(), false),
             guide_text(
                 tokens,
+                "guide-android-ca-note",
+                guide.android_ca_note(),
+                false,
+            ),
+            guide_text(
+                tokens,
                 "guide-http-step-4",
                 "④ 查看流量：回到本应用 Traffic · 流量，在设备上访问网页/应用；请求出现后点一行查看请求/响应详情与 TLS。",
                 false,

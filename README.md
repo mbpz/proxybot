@@ -117,6 +117,39 @@ CA page         http://<LAN IP>:8090/
 The explicit proxy does not change the host computer's routing. A stopped
 ProxyBot only affects applications configured to use it.
 
+### Android HTTPS / user CA notes
+
+ProxyBot installs its CA on Android as a **user CA**; no root is required, and
+the current Preview/CLI does not automatically install it as a system root CA.
+Confirm it under **Settings → Security / Encryption & credentials → Trusted
+credentials → User**; it appears as `ProxyBot Local CA`.
+
+- **User CAs are client-specific.** Only clients that choose to trust user CAs
+  honor it. Apps such as Chrome that honor user CAs can complete HTTPS
+  interception; MIUI/Xiaomi's built-in browser, some OEM browsers, system tools
+  (including system `curl` without flags), and certificate-pinning apps may
+  still warn (for example “not from a trusted authority” / “并非来自可信的授权
+  中心”), fail, or appear in Traffic only as TLS attempts. That is a client
+  trust/pinning limitation, not proof that the CA is missing.
+- **`--cacert` is diagnostic only.** `curl --cacert <ca.crt>` explicitly trusts
+  that one file for that one command (for example `http=200`, `ssl_verify=0` for
+  troubleshooting); it does not mean the Android browser or system trust store
+  trusts the CA. A system `curl` without `--cacert` exiting 60 is consistent
+  with that. Do not treat diagnostic success as system-wide trust.
+- **Do not weaken security.** Do not disable or ignore security warnings, and do
+  not root the phone to bypass them. If an app rejects the user CA, use a client
+  that honors user CAs, or configure passthrough for pinned apps; only test
+  devices/networks you own or are authorized to test.
+- **Cleanup:** remove `ProxyBot Local CA` from **Trusted credentials → User**,
+  restore the device Wi-Fi HTTP proxy to **Off/Automatic**, then stop/exit
+  ProxyBot on the Mac (and stop any Gateway session).
+- **Observed validation (Xiaomi 10, Android 13):** `ProxyBot Local CA` was
+  visible under Trusted credentials → User; `curl --cacert` returned `http=200`
+  with `ssl_verify=0`; Desktop Traffic recorded `protocol=https status=200`;
+  MIUI's built-in browser still showed the untrusted-authority warning and
+  system `curl` without flags exited 60. See
+  [physical Android validation](docs/status/2026-12-26-physical-android-phone-validation.md).
+
 ## Web UI
 
 - **Live** — inspect requests, filter by app, host, path, method, status, or
@@ -214,10 +247,12 @@ before any database write. See
 Never share `ca.key`, captured payloads, or access tokens.
 
 CA trust is stored outside the data directory (macOS Keychain, iOS profile, or
-Android user trust). On macOS, `proxybot uninstall --purge --yes` removes the
-verified ProxyBot CA from matching keychains, but profiles and trust settings
-on phones must be removed manually. System Keychain removal may require
-`sudo`.
+Android user trust). On Android, user-CA trust is client-specific and some
+browsers/system tools/pinned apps may still warn or fail; see
+**Android HTTPS / user CA notes** above. On macOS, `proxybot uninstall --purge
+--yes` removes the verified ProxyBot CA from matching keychains, but profiles
+and trust settings on phones must be removed manually. System Keychain removal
+may require `sudo`.
 
 ## Status and limitations
 

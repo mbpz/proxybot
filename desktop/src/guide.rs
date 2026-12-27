@@ -241,6 +241,12 @@ impl GuideModel {
         }
     }
 
+    /// Android HTTPS / user-CA guidance. Kept separate from the compact
+    /// first-open prompt so core steps stay visible.
+    pub fn android_ca_note(&self) -> String {
+        "Android HTTPS / 用户 CA 说明：ProxyBot CA 以“用户 CA”安装（无需 root；当前 Preview 不会自动安装为系统根 CA）。在 设置 → 安全/加密与凭据 → 信任的凭据 → 用户 中确认可见“ProxyBot Local CA”。用户 CA 只对愿意信任它的客户端生效：支持用户 CA 的应用（如 Chrome）可正常完成 HTTPS 抓包；小米/MIUI 自带浏览器、部分 OEM 浏览器、系统工具或无参数 curl、以及证书固定（pinning）App 仍可能提示“并非来自可信的授权中心”、告警、失败，或只在 Traffic 留下 TLS 尝试；这不等同于 CA 未安装。`curl --cacert <ca.crt>` 仅用于排查单个请求的 TLS 验证（例如 http=200、ssl_verify=0），不代表浏览器/系统信任库已信任；系统 curl 无参数退出 60 是常见现象。不要关闭或忽略安全警告，也不要 root 手机；应用仍告警时请改用支持用户 CA 的客户端或 passthrough。清理：在 信任的凭据 → 用户 中移除 “ProxyBot Local CA”，并在设备 Wi-Fi 将 HTTP 代理恢复为“关闭/自动”，再停止/退出 Mac 上的 ProxyBot。".into()
+    }
+
     pub fn proxy_step(&self) -> String {
         if !self.lan_available {
             if !self.snapshot_ready {
@@ -475,5 +481,35 @@ mod tests {
                 .ca_install_step()
                 .contains("http://192.168.3.207:18090/")
         );
+    }
+
+    #[test]
+    fn android_ca_note_covers_user_ca_limits_diagnostic_and_cleanup() {
+        let state = state();
+        let note = GuideModel::from_state(&state).android_ca_note();
+        for expected in [
+            "用户 CA",
+            "无需 root",
+            "不会自动安装为系统根 CA",
+            "信任的凭据 → 用户",
+            "ProxyBot Local CA",
+            "小米/MIUI 自带浏览器",
+            "并非来自可信的授权中心",
+            "TLS 尝试",
+            "curl --cacert",
+            "仅用于排查",
+            "不代表浏览器/系统信任库已信任",
+            "退出 60",
+            "不要关闭或忽略安全警告",
+            "root 手机",
+            "移除 “ProxyBot Local CA”",
+            "关闭/自动",
+            "停止/退出 Mac 上的 ProxyBot",
+        ] {
+            assert!(
+                note.contains(expected),
+                "android CA note missing: {expected}"
+            );
+        }
     }
 }

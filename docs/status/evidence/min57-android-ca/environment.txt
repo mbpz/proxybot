@@ -1,0 +1,13 @@
+issue=MIN-62 (parent MIN-57) Android HTTPS / user CA guide and docs
+date=2026-12-27
+base_main=aa06882ae030a4e8996b655e4acf01bb87cb9846
+branch=claude/min57-android-ca-guide
+worktree=.agents/worktrees/claude-min57-android-ca-guide
+host=macOS 27.3.1 arm64; rustc/cargo 1.100.1
+binary=Mach-O 64-bit executable arm64 release proxybot-desktop-spike
+binary_sha256=9b70a171fcf7737370599cbff216522f1ffb477245eca0736b86a21bb7df3ab6
+binary_size_bytes=58489248
+evidence_mode=headless real arm64 release binary + real engine temp profile; loopback bind; no physical Xiaomi control this session
+baseline_note=This independent branch is based on clean main before MIN-60/61; dynamic LAN address in screenshots reflects the pre-existing 198.18.0.1 selection bug and is fixed when MIN-60/MIN-61 are layered/merged. Android note content and UI tree are the evidence target here.
+linear_note=Linear issue comments were not reachable in this shell environment; implementation follows assigned MIN-62 brief and docs/status/2026-12-26-physical-android-phone-validation.md + Xiaomi 10/Android 13 findings in the assignment.
+untouched=desktop/src/engine_backend.rs, desktop/src/d5_runtime_tests.rs, gateway/wireguard_daemon.rs, DeepSeek reports/evidence, release package/policy/preview workflow, main/push/Linear/tag/Release
