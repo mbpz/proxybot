@@ -2751,6 +2751,17 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
     assert!(guide_tree.contains("停止/卸载"));
     assert!(guide_tree.contains("ca.key"));
     assert!(guide_tree.contains("显示 CA 证书"));
+    assert!(guide_tree.contains("隔空投送"));
+    assert!(guide_tree.contains("系统文件"));
+    assert!(guide_tree.contains("只传 ca.crt") || guide_tree.contains("只传 CA 证书（ca.crt）"));
+    assert!(guide_tree.contains("绝不要传 ca.key"));
+    assert!(guide_tree.contains("WireGuard RC opt-in 不需要管理员权限"));
+    assert!(
+        !guide_tree.contains("WireGuard 验收矩阵未完成，不声称真机验收；需要 macOS 与管理员权限")
+    );
+    assert!(guide_tree.contains(
+        "只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限和用户自备外部 sing-box"
+    ));
 
     // Escape closes the guide without touching the first-open prompt state.
     rt.key(KeyEvent::from(Key::Escape));

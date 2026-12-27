@@ -190,7 +190,7 @@ impl GuideModel {
             format!("CA 页面：正在读取后台设置（ca_port={}）", self.ca_port)
         } else {
             format!(
-                "CA 页面：未监听/未提供（ca_port={}）；请到 Setup → CA 卡片点“显示 CA 证书”/“复制 CA 证书”安装",
+                "CA 页面：未监听/未提供（ca_port={}）；请在 Setup 的 CA 卡片点“显示 CA 证书”/“复制 CA 证书”，再用隔空投送或系统文件传到手机；只传 ca.crt，绝不要传 ca.key",
                 self.ca_port
             )
         }
@@ -208,7 +208,7 @@ impl GuideModel {
             )
         } else {
             format!(
-                "③ 安装并信任 CA：当前 CA 页面未监听（ca_port={}）；请到 Setup · 设置与诊断 → CA 卡片点“显示 CA 证书”/“复制 CA 证书”，将证书传到设备安装并完全信任（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android：安装用户 CA）。可在 Setup 核对证书；绝不分享 ca.key/私钥。",
+                "③ 安装并信任 CA：当前 CA 页面未监听（ca_port={}）；请到 Setup · 设置与诊断 → CA 卡片点“显示 CA 证书”或“复制 CA 证书”，然后用隔空投送或系统文件传到手机；只传 CA 证书（ca.crt），绝不要传 ca.key/私钥。在手机上安装并完全信任该 CA（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android：安装用户 CA）。可在 Setup 核对证书。",
                 self.ca_port
             )
         }
@@ -302,7 +302,12 @@ mod tests {
         assert!(guide.proxy_line().contains("正在读取"));
         assert!(guide.ca_page_line().contains("正在读取"));
         assert!(guide.proxy_step().contains("等待后台快照"));
-        assert!(guide.ca_install_step().contains("未监听"));
+        let step = guide.ca_install_step();
+        assert!(step.contains("未监听"));
+        assert!(step.contains("隔空投送"));
+        assert!(step.contains("系统文件"));
+        assert!(step.contains("只传 CA 证书（ca.crt）"));
+        assert!(step.contains("绝不要传 ca.key"));
     }
 
     #[test]
@@ -338,6 +343,16 @@ mod tests {
         let step = guide.ca_install_step();
         assert!(step.contains("显示 CA 证书"));
         assert!(step.contains("复制 CA 证书"));
+        assert!(step.contains("隔空投送"));
+        assert!(step.contains("系统文件"));
+        assert!(step.contains("只传 CA 证书（ca.crt）"));
+        assert!(step.contains("绝不要传 ca.key"));
+        let status = guide.ca_page_line();
+        assert!(status.contains("未监听"));
+        assert!(status.contains("隔空投送"));
+        assert!(status.contains("系统文件"));
+        assert!(status.contains("只传 ca.crt"));
+        assert!(status.contains("绝不要传 ca.key"));
         assert!(!step.contains(":0/"));
     }
 

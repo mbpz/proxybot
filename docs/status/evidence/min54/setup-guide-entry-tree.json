@@ -1542,7 +1542,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "setup-ports",
-      "text": "platform=macos · proxy=54029 · transparent=54030 · web=未监听 · ca=未监听 · lan=198.18.0.1",
+      "text": "platform=macos · proxy=57714 · transparent=57715 · web=未监听 · ca=未监听 · lan=198.18.0.1",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.0,
@@ -1553,14 +1553,14 @@
         "family": "System Font"
       },
       "textSize": [
-        543.17,
+        536.55,
         15.0
       ],
       "baseline": 225.75,
       "inkBounds": [
         218.0,
         213.75,
-        543.16,
+        536.54,
         15.0
       ]
     },
@@ -2730,7 +2730,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "diagnostics-summary",
-      "text": "phase=running route=setup dark=false connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=4 coalesced=0 dropped_full=0 received=4\ncommands_submitted=2 commands_accepted=2 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=7 first_poll_ms=14 frames=2 input_to_frame_p95_ms=0.000 update_p95_ms=43.277 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\ntraffic_rows=0 total=0 live_received=0 inserted=0 filtered=0 duplicates=0 overflow=0 pending=0 cache_entries=0 cache_bytes=0 paused=false gap=false filter_active=false\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
+      "text": "phase=running route=setup dark=false connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=4 coalesced=0 dropped_full=0 received=4\ncommands_submitted=2 commands_accepted=2 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=4 first_poll_ms=10 frames=2 input_to_frame_p95_ms=0.000 update_p95_ms=42.506 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\ntraffic_rows=0 total=0 live_received=0 inserted=0 filtered=0 duplicates=0 overflow=0 pending=0 cache_entries=0 cache_bytes=0 paused=false gap=false filter_active=false\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
       "color": "#606369ff",
       "textStyle": {
         "size": 11.5,
@@ -3142,7 +3142,7 @@
                               15.0
                             ],
                             "key": "setup-ports",
-                            "name": "platform=macos · proxy=54029 · transparent=54030 · web=未监听 · ca=未监听 · lan=198.18.0.1",
+                            "name": "platform=macos · proxy=57714 · transparent=57715 · web=未监听 · ca=未监听 · lan=198.18.0.1",
                             "role": "label"
                           },
                           {
@@ -3428,7 +3428,7 @@
                               201.3
                             ],
                             "key": "diagnostics-summary",
-                            "name": "phase=running route=setup dark=false connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=4 coalesced=0 dropped_full=0 received=4\ncommands_submitted=2 commands_accepted=2 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=7 first_poll_ms=14 frames=2 input_to_frame_p95_ms=0.000 update_p95_ms=43.277 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\ntraffic_rows=0 total=0 live_received=0 inserted=0 filtered=0 duplicates=0 overflow=0 pending=0 cache_entries=0 cache_bytes=0 paused=false gap=false filter_active=false\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
+                            "name": "phase=running route=setup dark=false connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=4 coalesced=0 dropped_full=0 received=4\ncommands_submitted=2 commands_accepted=2 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=4 first_poll_ms=10 frames=2 input_to_frame_p95_ms=0.000 update_p95_ms=42.506 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\ntraffic_rows=0 total=0 live_received=0 inserted=0 filtered=0 duplicates=0 overflow=0 pending=0 cache_entries=0 cache_bytes=0 paused=false gap=false filter_active=false\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
                             "role": "label"
                           }
                         ],

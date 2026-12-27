@@ -32,13 +32,16 @@ Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
   Setup 及顶栏/侧栏操作保持可用；窄窗口下指南面板自适应宽度并换行/滚动。
 - **指南内容（中文简洁步骤）：**
   1. **默认推荐 HTTP 代理 + CA：** 手机与 Mac 同一 Wi-Fi → 设备 Wi-Fi 设置手动
-     HTTP 代理填应用内动态显示的真实 IP/端口 → 打开动态 CA 页面或按当前真实状态
-     从 Setup 的 CA 卡片“显示 CA 证书/复制 CA 证书”安装并完全信任 → 在 Traffic
-     查看请求/详情 → 停止时恢复设备代理/退出应用。
+     HTTP 代理填应用内动态显示的真实 IP/端口 → 打开动态 CA 页面；若当前未监听
+     CA 页面（默认 `ca_port=0`），在 Setup 的 CA 卡片“显示 CA 证书/复制 CA 证书”
+     后用隔空投送或系统文件传到手机（只传 `ca.crt`，绝不要传 `ca.key`），安装并
+     完全信任 → 在 Traffic 查看请求/详情 → 停止时恢复设备代理/退出应用。
   2. **Gateway · WireGuard（Beta / Release Candidate，opt-in）：** Setup →
      WireGuard peers 添加设备并显示/复制 QR 或配置（一次性 secret 用完清理）→
      Gateway 启动 WireGuard（二次确认）→ 设备开启 VPN 使用 → 停止 WireGuard 并恢复
-     设备网络；明确说明 Beta/RC 限制、无 GA/默认切换、物理设备矩阵未完成。
+     设备网络；明确说明 WireGuard RC opt-in 不需要管理员权限（无需 root/TUN/pf/
+     sing-box），Beta/RC 限制、无 GA/默认切换、物理设备矩阵未完成；只有 SingBox
+     Beta 高级兼容路径需要管理员权限和用户自备外部 sing-box。
   3. **SingBox Beta（仅高级用户）：** 仅在具备本机管理员权限且用户自行准备外部
      sing-box（GPL-3.0，不下载/不捆绑/不修改）时的高级兼容/回退路径；普通用户不推荐。
   4. **页面说明：** Traffic / Devices / Gateway / Setup 各自用途；敏感信息（ca.key、

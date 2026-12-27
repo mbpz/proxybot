@@ -1,11 +1,11 @@
-task=MIN-54 in-app usage guide / getting started
+task=MIN-54 in-app usage guide / getting started (including supervisor review fix)
 date=2026-12-27
 base_main=13a4f9ce8cebbaaec56de245d24c3c4b703db7e8
 branch=claude/min54-desktop-guide
 worktree=.agents/worktrees/claude-min54-desktop-guide
 host=macOS 27.3.1 arm64; rustc/cargo 1.100.1
 binary=Mach-O 64-bit executable arm64 release proxybot-desktop-spike
-binary_sha256=1e0daac69a331a38542578924c52f5e5582ed3a0709191816c6b4c584cde5d57
+binary_sha256=a3730e9196747a167ff123e328a01a0d949e9a621306fc58df45749bab560775
 binary_size_bytes=58468192
 evidence_mode=headless real arm64 release binary + real proxybot-engine temp profile (not physical-device/Apple-signing evidence)
 guide_gate_env=PB2_BIND_LOOPBACK=1 PB2_WEB_PORT=0 PB2_CA_PORT=0; dynamic proxy port assigned by gate; LAN/IP/CA/gateway values rendered from real SetupInfo/snapshot

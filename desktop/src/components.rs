@@ -2065,6 +2065,15 @@ fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
             s.dismiss_guide_prompt();
         },
     );
+    let proxy_compact = if guide.lan_ip.is_empty() {
+        format!("HTTP 代理 读取中（端口 {}）", guide.proxy_port)
+    } else {
+        format!("HTTP 代理 {}", guide.proxy_endpoint)
+    };
+    let gateway_compact = format!(
+        "Gateway {} · {}",
+        guide.gateway_transport, guide.gateway_state
+    );
     col()
         .key("guide-prompt")
         .w_full()
@@ -2080,50 +2089,37 @@ fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
                 .w_full()
                 .gap(tokens.gap_sm)
                 .items_center()
-                .justify_between()
                 .flex_wrap()
                 .child(
-                    text("开始使用 · 新手先看这里")
+                    text("开始使用")
+                        .key("guide-prompt-title")
                         .font(tokens.font_heading)
-                        .color(tokens.accent)
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .wrap(),
+                        .color(tokens.accent),
                 )
                 .child(
-                    row()
-                        .gap(tokens.gap_xs)
-                        .items_center()
-                        .child(open)
-                        .child(dismiss),
-                ),
-        )
-        .child(
-            text(guide.proxy_line())
-                .key("guide-prompt-proxy")
-                .font(tokens.font_label)
-                .color(tokens.base.text)
-                .wrap(),
+                    text(proxy_compact)
+                        .key("guide-prompt-proxy")
+                        .font(tokens.font_label)
+                        .color(tokens.base.text)
+                        .min_w(0.0)
+                        .truncate_fade(),
+                )
+                .child(
+                    text(gateway_compact)
+                        .key("guide-prompt-gateway")
+                        .font(tokens.font_caption)
+                        .color(tokens.base.text_secondary)
+                        .min_w(0.0)
+                        .truncate_fade(),
+                )
+                .child(open)
+                .child(dismiss),
         )
         .child(
             text(guide.ca_page_line())
                 .key("guide-prompt-ca")
                 .font(tokens.font_label)
                 .color(tokens.base.text)
-                .wrap(),
-        )
-        .child(
-            text(format!("{} · 连接：{}", guide.gateway_line(), guide.connection))
-                .key("guide-prompt-gateway")
-                .font(tokens.font_caption)
-                .color(tokens.base.text_secondary)
-                .wrap(),
-        )
-        .child(
-            text("推荐流程：同 Wi-Fi → 手机 HTTP 代理填上面的真实地址/端口 → 安装信任 CA → Traffic 查看 → 停止恢复。WireGuard Gateway 为 Beta/RC 选项。")
-                .key("guide-prompt-summary")
-                .font(tokens.font_caption)
-                .color(tokens.base.text_secondary)
                 .wrap(),
         )
 }
@@ -2347,7 +2343,7 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
             guide_text(
                 tokens,
                 "guide-wireguard-step-5",
-                "限制：Gateway 为 Beta/RC opt-in，无 GA/默认切换；物理 iPhone/Android/桌面 WireGuard 验收矩阵未完成，不声称真机验收；需要 macOS 与管理员权限，失败时看 Gateway 页的真实错误/恢复状态。",
+                "限制：Gateway 为 Beta/RC opt-in，无 GA/默认切换；物理 iPhone/Android/桌面 WireGuard 验收矩阵未完成，不声称真机验收；WireGuard RC opt-in 不需要管理员权限（无需 root/TUN/pf/sing-box）；只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限和用户自备外部 sing-box；失败时看 Gateway 页的真实错误/恢复状态。",
                 false,
             ),
         ],

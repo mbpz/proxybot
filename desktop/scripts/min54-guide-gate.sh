@@ -65,11 +65,12 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min54-guide-") as tmp:
     first_tree, first = run("first-open-prompt", "920x720", at="0.9")
     assert "guide-button" in first and "guide-prompt" in first
     assert "guide-prompt-proxy" in first and "guide-prompt-ca" in first
-    assert "开始使用 · 新手先看这里" in first
-    assert re.search(r"HTTP 代理：\d+\.\d+\.\d+\.\d+:\d+", first), "first-open prompt missing dynamic proxy target"
+    assert "开始使用" in first
+    assert re.search(r"HTTP 代理 \d+\.\d+\.\d+\.\d+:\d+", first), "first-open prompt missing dynamic proxy target"
     assert f":{proxy_port}" in first, "first-open prompt missing configured proxy port"
     assert "CA 页面：" in first
-    assert "推荐流程：同 Wi-Fi" in first and "WireGuard Gateway 为 Beta/RC" in first
+    assert "隔空投送" in first and "系统文件" in first
+    assert "只传 ca.crt" in first and "绝不要传 ca.key" in first
     # Closed guide/prompt does not remove core controls.
     for key in ["app-header", "nav-traffic", "nav-devices", "nav-gateway", "nav-setup",
                 "bridge-toolbar", "refresh-button", "disconnect-button", "reconnect-button"]:
@@ -78,9 +79,10 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min54-guide-") as tmp:
 
     narrow_prompt_tree, narrow_prompt = run("first-open-prompt-narrow", "620x720", at="0.9")
     assert "guide-button" in narrow_prompt and "guide-prompt" in narrow_prompt
-    assert "开始使用 · 新手先看这里" in narrow_prompt
-    assert "推荐流程：同 Wi-Fi" in narrow_prompt
-    assert re.search(r"HTTP 代理：\d+\.\d+\.\d+\.\d+:\d+", narrow_prompt)
+    assert "开始使用" in narrow_prompt
+    assert "隔空投送" in narrow_prompt and "系统文件" in narrow_prompt
+    assert "只传 ca.crt" in narrow_prompt and "绝不要传 ca.key" in narrow_prompt
+    assert re.search(r"HTTP 代理 \d+\.\d+\.\d+\.\d+:\d+", narrow_prompt)
     assert f":{proxy_port}" in narrow_prompt
     assert '"key": "guide-modal"' not in narrow_prompt
 
@@ -98,8 +100,12 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min54-guide-") as tmp:
         assert f'"key": "{key}"' in guide, f"guide-desktop missing {key}"
     for text in ["使用指南 · 开始使用", "推荐：HTTP 代理 + CA", "WireGuard（Beta / Release Candidate",
                  "SingBox Beta（仅高级用户", "页面说明（Traffic / Devices / Gateway / Setup）",
-                 "最低排障", "停止/卸载", "ca.key", "显示 CA 证书", "CA 页面：未监听/未提供"]:
+                 "最低排障", "停止/卸载", "ca.key", "显示 CA 证书", "CA 页面：未监听/未提供",
+                 "隔空投送", "系统文件", "只传 CA 证书（ca.crt）", "绝不要传 ca.key",
+                 "WireGuard RC opt-in 不需要管理员权限",
+                 "只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限和用户自备外部 sing-box"]:
         assert text in guide, f"guide-desktop missing text {text}"
+    assert "WireGuard 验收矩阵未完成，不声称真机验收；需要 macOS 与管理员权限" not in guide
     assert re.search(r"HTTP 代理：\d+\.\d+\.\d+\.\d+:\d+", guide), "guide-desktop missing dynamic real proxy target"
     assert f":{proxy_port}" in guide, "guide-desktop missing real configured proxy port"
     assert "Gateway：" in guide and "CA 页面：" in guide

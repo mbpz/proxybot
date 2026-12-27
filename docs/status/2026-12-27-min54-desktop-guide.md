@@ -21,10 +21,10 @@ sacrificing core controls:
 
 - **Always visible:** header accent **使用指南** button (`guide-button`) on every
   route.
-- **First open:** non-blocking **开始使用 · 新手先看这里** card (`guide-prompt`) on
-  Traffic showing live proxy target/CA state/Gateway state and buttons
-  `打开使用指南` / `收起`; dismissible for the session without removing the
-  header entry.
+- **First open:** compact non-blocking **开始使用** card (`guide-prompt`) on
+  Traffic showing live proxy target, Gateway state and full CA fallback line,
+  with buttons `打开使用指南` / `收起`; dismissible for the session without
+  removing the header entry.
 - **Setup / Gateway:** prominent top-of-page **打开使用指南**
   (`guide-entry-setup` / `guide-entry-gateway`, `guide-entry-open-button`).
 - **Guide panel:** scrollable modal (`guide-modal`, `guide-scroll`) with close
@@ -37,13 +37,15 @@ sacrificing core controls:
   port / CA port / platform), and connection/Gateway summaries. It never invents
   a LAN IP or CA URL when loading/unlistened. On open while connected it
   requests fresh Setup and Gateway status.
-  - Current real capture renders e.g. `浏览器/手机代理 198.18.0.1:54029` from
-    the real engine snapshot (port assigned per run).
+  - Current real capture renders e.g. `HTTP 代理 198.18.0.1:57714` from the
+    real engine snapshot (port assigned per run).
   - Default Desktop `ca_port=0` has no CA page listener, so the guide renders
-    the real **CA 页面：未监听/未提供（ca_port=0）** and directs users to Setup’s
-    CA card **显示 CA 证书 / 复制 CA 证书** fallback. When Setup reports a real
-    `ca_page_url`, the guide renders that live URL and browser install step
-    (model + headless UI test cover `http://198.18.0.1:18090/`).
+    the real **CA 页面：未监听/未提供（ca_port=0）** and gives an ordinary-user
+    fallback: in Setup → CA card use **显示 CA 证书 / 复制 CA 证书**, then use
+    AirDrop or system files to send it to the phone; **only transfer `ca.crt`
+    (CA certificate), never transfer `ca.key`/private key**. When Setup reports
+    a real `ca_page_url`, the guide renders that live URL and browser install
+    step (model + headless UI test cover `http://198.18.0.1:18090/`).
 - **Guide content (Chinese concise steps):**
   1. **HTTP proxy + CA (default recommendation):** same Wi-Fi → device Wi-Fi
      manual HTTP proxy with dynamic IP/port → install/trust CA (dynamic CA page
@@ -54,7 +56,11 @@ sacrificing core controls:
      WireGuard peers add device → show/copy QR or config → clean one-time
      secret → Gateway start WireGuard (confirm) → use VPN → stop WireGuard and
      restore device network; explicit Beta/RC limits, no GA/default switch,
-     physical matrix incomplete, no physical-device acceptance claim.
+     physical matrix incomplete, no physical-device acceptance claim. Step 5
+     explicitly states **WireGuard RC opt-in needs no administrator/root/TUN/
+     pf/sing-box privileges**, and that only section 3 SingBox Beta advanced
+     compatibility needs local admin privileges plus user-supplied external
+     `sing-box`.
   3. **SingBox Beta (advanced only):** only with local admin privileges and a
      user-supplied external `sing-box` (GPL-3.0; never downloaded/bundled/
      modified); advanced compatibility/fallback, not default; stop path and
@@ -99,16 +105,17 @@ sacrificing core controls:
 | `cargo clippy --locked --manifest-path desktop/Cargo.toml --all-targets -- -D warnings` | **PASS** (no warnings) |
 | `cargo fmt --manifest-path desktop/Cargo.toml -- --check` | **PASS** |
 | Existing `desktop/scripts/headless-gate.sh` (debug binary) | **PASS** (no regression in shell/traffic/theme/danger confirm/draft flows) |
-| Real arm64 release build (`aarch64-apple-darwin`, release, locked) | **PASS**: Mach-O arm64 `proxybot-desktop-spike`, 58,468,192 bytes, SHA-256 `1e0daac69a331a38542578924c52f5e5582ed3a0709191816c6b4c584cde5d57` |
+| Real arm64 release build (`aarch64-apple-darwin`, release, locked) | **PASS**: Mach-O arm64 `proxybot-desktop-spike`, see `environment.txt` for current bytes/SHA-256 |
 | Real arm64 `desktop/scripts/min54-guide-gate.sh <release-bin> docs/status/evidence/min54` | **PASS**: 6 screenshots + 6 trees, no warnings, dynamic real proxy/gateway values, guide closed leaves core controls present |
 | Evidence `MANIFEST.sha256` | **PASS** (`shasum -a 256 -c`) |
 | `git diff --check` / scope check | see final commit report; only UI/docs/scripts/evidence changed |
 
 ### Real arm64 screenshot/tree evidence (`docs/status/evidence/min54/`)
 
-- `first-open-prompt.png` / `-tree.json` (920×720): header button + first-open
-  card; tree has real `HTTP 代理：198.18.0.1:54029`, real
-  `CA 页面：未监听/未提供（ca_port=0）...`, `Gateway：none · state=stopped ...`.
+- `first-open-prompt.png` / `-tree.json` (920×720): header button + compact
+  first-open card; tree has real `HTTP 代理：198.18.0.1:57714`, real CA
+  `未监听/未提供（ca_port=0）` plus AirDrop/system-file/`ca.crt`/`ca.key`
+  guidance, and `Gateway：none · state=stopped ...`.
 - `first-open-prompt-narrow.png` / `-tree.json` (620×720): readable narrow
   prompt, core controls remain present.
 - `guide-desktop.png` / `-tree.json` (920×720): all five guide sections and
@@ -123,7 +130,30 @@ sacrificing core controls:
   `guide-gate.txt`, `environment.txt`, `scope-and-limits.txt`,
   `MANIFEST.sha256`. No host absolute paths in evidence.
 
-## 4. Non-claims / boundaries
+## 4. Supervisor review fix (follow-up commit)
+
+The supervisor review identified that `guide-wireguard-step-5` wrongly said
+“需要 macOS 与管理员权限”. Fixed in this follow-up:
+
+- **WireGuard wording corrected:** step 5 now says **WireGuard RC opt-in 不需要
+  管理员权限（无需 root/TUN/pf/sing-box）**; only section 3 **SingBox Beta
+  高级兼容路径** requires local admin privileges and user-supplied external
+  `sing-box`. Grep/scan found no other WireGuard admin claim in guide/UI/docs;
+  tests assert both the positive WireGuard statement and absence of the old
+  phrase.
+- **CA fallback made ordinary-user actionable:** default `ca_port=0` still
+  reports the real **CA 页面：未监听/未提供** status, and now instructs:
+  Setup CA card **显示 CA 证书 / 复制 CA 证书** → use **隔空投送或系统文件** to
+  send to the phone → **只传 `ca.crt`，绝不要传 `ca.key`**; model, UI tests,
+  real gate assertions, screenshots/trees, and `desktop/README.md` updated.
+- **Compact first-open card:** the prompt was tightened so the expanded CA line
+  does not push existing Traffic pagination controls below the 920×720 viewport
+  (existing D4 traffic test passes again; core controls remain visible).
+- Re-ran `cargo test` (46 + 4), `cargo clippy -D warnings`, `cargo fmt --check`,
+  existing `headless-gate.sh`, rebuilt real arm64 release binary, and reran
+  `min54-guide-gate.sh`; refreshed all screenshots/trees/logs/`MANIFEST.sha256`.
+
+## 5. Non-claims / boundaries
 
 - This is local headless real-arm64 release-binary evidence with a temporary
   real-engine profile; it is **not** physical iPhone/Android/desktop WireGuard

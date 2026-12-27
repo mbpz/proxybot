@@ -1645,7 +1645,7 @@
         206.0,
         134.75,
         698.0,
-        132.13
+        77.0
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -1688,12 +1688,12 @@
       "baseline": 161.88
     },
     {
-      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/#0",
+      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/guide-prompt-title",
       "role": "text",
       "rect": [
         218.0,
         146.88,
-        520.59,
+        58.38,
         18.75
       ],
       "opacity": 1.0,
@@ -1708,7 +1708,8 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "开始使用 · 新手先看这里",
+      "key": "guide-prompt-title",
+      "text": "开始使用",
       "color": "#1570d1ff",
       "textStyle": {
         "size": 15.0,
@@ -1719,25 +1720,25 @@
         "family": ".PingFang UI SC"
       },
       "textSize": [
-        158.84,
+        58.38,
         18.75
       ],
       "baseline": 161.88,
       "inkBounds": [
         218.0,
         146.88,
-        158.84,
+        58.37,
         18.75
       ]
     },
     {
-      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/#1",
-      "role": "group",
+      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/guide-prompt-proxy",
+      "role": "text",
       "rect": [
-        746.59,
-        142.75,
-        145.41,
-        27.0
+        284.38,
+        148.75,
+        158.78,
+        15.0
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -1751,13 +1752,80 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "baseline": 160.75
+      "key": "guide-prompt-proxy",
+      "text": "HTTP 代理 198.18.0.1:57714",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        158.78,
+        15.0
+      ],
+      "baseline": 160.75,
+      "inkBounds": [
+        284.38,
+        148.75,
+        158.77,
+        15.0
+      ],
+      "truncate": true
     },
     {
-      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/#1/guide-prompt-open",
+      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/guide-prompt-gateway",
+      "role": "text",
+      "rect": [
+        451.16,
+        149.06,
+        131.13,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "guide-prompt-gateway",
+      "text": "Gateway none · stopped",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        131.13,
+        14.38
+      ],
+      "baseline": 160.06,
+      "inkBounds": [
+        451.16,
+        149.06,
+        131.12,
+        14.38
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/guide-prompt-open",
       "role": "button",
       "rect": [
-        746.59,
+        590.28,
         142.75,
         94.05,
         27.0
@@ -1780,10 +1848,10 @@
       "baseline": 160.75
     },
     {
-      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/#1/guide-prompt-open/#0",
+      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/guide-prompt-open/#0",
       "role": "text",
       "rect": [
-        758.59,
+        602.28,
         148.75,
         70.05,
         15.0
@@ -1816,7 +1884,7 @@
       ],
       "baseline": 160.75,
       "inkBounds": [
-        758.59,
+        602.28,
         148.75,
         70.04,
         15.0
@@ -1824,10 +1892,10 @@
       "truncate": true
     },
     {
-      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/#1/guide-prompt-dismiss",
+      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/guide-prompt-dismiss",
       "role": "button",
       "rect": [
-        844.64,
+        692.33,
         142.75,
         47.36,
         27.0
@@ -1850,10 +1918,10 @@
       "baseline": 160.75
     },
     {
-      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/#1/guide-prompt-dismiss/#0",
+      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-header/guide-prompt-dismiss/#0",
       "role": "text",
       "rect": [
-        856.64,
+        704.33,
         148.75,
         23.36,
         15.0
@@ -1886,7 +1954,7 @@
       ],
       "baseline": 160.75,
       "inkBounds": [
-        856.64,
+        704.33,
         148.75,
         23.35,
         15.0
@@ -1894,57 +1962,13 @@
       "truncate": true
     },
     {
-      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-proxy",
-      "role": "text",
-      "rect": [
-        218.0,
-        173.75,
-        674.0,
-        15.0
-      ],
-      "opacity": 1.0,
-      "layerOpacity": 1.0,
-      "scale": 1.0,
-      "blur": 0.0,
-      "backdropBlur": 0.0,
-      "radius": 0.0,
-      "focusable": false,
-      "focused": false,
-      "focusVisible": false,
-      "inert": false,
-      "loopPhase": null,
-      "fill": "#00000000",
-      "key": "guide-prompt-proxy",
-      "text": "HTTP 代理：198.18.0.1:54029（局域网 IP 198.18.0.1 · 端口 54029）",
-      "color": "#1a1c1fff",
-      "textStyle": {
-        "size": 12.0,
-        "weight": 500.0,
-        "lineHeight": 15.0,
-        "tracking": 0.0,
-        "italic": false,
-        "family": "System Font"
-      },
-      "textSize": [
-        379.05,
-        15.0
-      ],
-      "baseline": 185.75,
-      "inkBounds": [
-        218.0,
-        173.75,
-        379.04,
-        15.0
-      ]
-    },
-    {
       "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-ca",
       "role": "text",
       "rect": [
         218.0,
-        192.75,
+        173.75,
         674.0,
-        15.0
+        30.0
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -1959,7 +1983,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "guide-prompt-ca",
-      "text": "CA 页面：未监听/未提供（ca_port=0）；请到 Setup → CA 卡片点“显示 CA 证书”/“复制 CA 证书”安装",
+      "text": "CA 页面：未监听/未提供（ca_port=0）；请在 Setup 的 CA 卡片点“显示 CA 证书”/“复制 CA 证书”，再用隔空投送或系统文件传到手机；只传 ca.crt，绝不要传 ca.key",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.0,
@@ -1970,103 +1994,15 @@
         "family": "System Font"
       },
       "textSize": [
-        546.86,
-        15.0
+        664.25,
+        30.0
       ],
-      "baseline": 204.75,
+      "baseline": 185.75,
       "inkBounds": [
         218.0,
-        192.75,
-        546.85,
-        15.0
-      ]
-    },
-    {
-      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-gateway",
-      "role": "text",
-      "rect": [
-        218.0,
-        211.75,
-        674.0,
-        14.38
-      ],
-      "opacity": 1.0,
-      "layerOpacity": 1.0,
-      "scale": 1.0,
-      "blur": 0.0,
-      "backdropBlur": 0.0,
-      "radius": 0.0,
-      "focusable": false,
-      "focused": false,
-      "focusVisible": false,
-      "inert": false,
-      "loopPhase": null,
-      "fill": "#00000000",
-      "key": "guide-prompt-gateway",
-      "text": "Gateway：none · state=stopped · health=stopped · endpoint=未监听/未知 · peers=0 · 连接：已连接",
-      "color": "#606369ff",
-      "textStyle": {
-        "size": 11.5,
-        "weight": 400.0,
-        "lineHeight": 14.38,
-        "tracking": 0.0,
-        "italic": false,
-        "family": "System Font"
-      },
-      "textSize": [
-        524.8,
-        14.38
-      ],
-      "baseline": 222.75,
-      "inkBounds": [
-        218.0,
-        211.75,
-        524.79,
-        14.38
-      ]
-    },
-    {
-      "path": "app-root/app-body/main-content/page-traffic/guide-prompt/guide-prompt-summary",
-      "role": "text",
-      "rect": [
-        218.0,
-        230.13,
-        674.0,
-        28.75
-      ],
-      "opacity": 1.0,
-      "layerOpacity": 1.0,
-      "scale": 1.0,
-      "blur": 0.0,
-      "backdropBlur": 0.0,
-      "radius": 0.0,
-      "focusable": false,
-      "focused": false,
-      "focusVisible": false,
-      "inert": false,
-      "loopPhase": null,
-      "fill": "#00000000",
-      "key": "guide-prompt-summary",
-      "text": "推荐流程：同 Wi-Fi → 手机 HTTP 代理填上面的真实地址/端口 → 安装信任 CA → Traffic 查看 → 停止恢复。WireGuard Gateway 为 Beta/RC 选项。",
-      "color": "#606369ff",
-      "textStyle": {
-        "size": 11.5,
-        "weight": 400.0,
-        "lineHeight": 14.38,
-        "tracking": 0.0,
-        "italic": false,
-        "family": ".PingFang UI SC"
-      },
-      "textSize": [
-        665.44,
-        28.75
-      ],
-      "baseline": 241.13,
-      "inkBounds": [
-        218.0,
-        230.13,
-        668.66,
-        28.75
+        173.75,
+        664.24,
+        30.0
       ]
     },
     {
@@ -2074,7 +2010,7 @@
       "role": "group",
       "rect": [
         206.0,
-        270.88,
+        215.75,
         698.0,
         15.0
       ],
@@ -2091,14 +2027,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-empty",
-      "baseline": 282.88
+      "baseline": 227.75
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-empty/#0",
       "role": "text",
       "rect": [
         206.0,
-        270.88,
+        215.75,
         698.0,
         15.0
       ],
@@ -2128,10 +2064,10 @@
         350.2,
         15.0
       ],
-      "baseline": 282.88,
+      "baseline": 227.75,
       "inkBounds": [
         206.0,
-        270.88,
+        215.75,
         350.19,
         15.0
       ]
@@ -2141,7 +2077,7 @@
       "role": "group",
       "rect": [
         206.0,
-        289.88,
+        234.75,
         698.0,
         131.75
       ],
@@ -2159,14 +2095,14 @@
       "fill": "#ffffffff",
       "key": "traffic-filters",
       "borderColor": "#0000001a",
-      "baseline": 304.88
+      "baseline": 249.75
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path",
       "role": "group",
       "rect": [
         214.0,
-        293.88,
+        238.75,
         682.0,
         44.38
       ],
@@ -2183,14 +2119,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-row-q-host-path",
-      "baseline": 304.88
+      "baseline": 249.75
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-q-wrap",
       "role": "group",
       "rect": [
         214.0,
-        293.88,
+        238.75,
         224.67,
         44.38
       ],
@@ -2207,14 +2143,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-q-wrap",
-      "baseline": 304.88
+      "baseline": 249.75
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-q-wrap/#0",
       "role": "text",
       "rect": [
         214.0,
-        293.88,
+        238.75,
         224.67,
         14.38
       ],
@@ -2244,10 +2180,10 @@
         132.84,
         14.38
       ],
-      "baseline": 304.88,
+      "baseline": 249.75,
       "inkBounds": [
         214.0,
-        293.88,
+        238.75,
         132.84,
         14.38
       ],
@@ -2258,7 +2194,7 @@
       "role": "textbox",
       "rect": [
         214.0,
-        310.25,
+        255.13,
         224.67,
         28.0
       ],
@@ -2289,14 +2225,14 @@
         0.0,
         15.63
       ],
-      "baseline": 325.25
+      "baseline": 270.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-host-wrap",
       "role": "group",
       "rect": [
         442.67,
-        293.88,
+        238.75,
         224.67,
         44.38
       ],
@@ -2313,14 +2249,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-host-wrap",
-      "baseline": 304.88
+      "baseline": 249.75
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-host-wrap/#0",
       "role": "text",
       "rect": [
         442.67,
-        293.88,
+        238.75,
         224.67,
         14.38
       ],
@@ -2350,10 +2286,10 @@
         49.3,
         14.38
       ],
-      "baseline": 304.88,
+      "baseline": 249.75,
       "inkBounds": [
         442.67,
-        293.88,
+        238.75,
         49.29,
         14.38
       ],
@@ -2364,7 +2300,7 @@
       "role": "textbox",
       "rect": [
         442.67,
-        310.25,
+        255.13,
         224.67,
         28.0
       ],
@@ -2395,14 +2331,14 @@
         0.0,
         15.63
       ],
-      "baseline": 325.25
+      "baseline": 270.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-path-wrap",
       "role": "group",
       "rect": [
         671.33,
-        293.88,
+        238.75,
         224.67,
         44.38
       ],
@@ -2419,14 +2355,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-path-wrap",
-      "baseline": 304.88
+      "baseline": 249.75
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-path-wrap/#0",
       "role": "text",
       "rect": [
         671.33,
-        293.88,
+        238.75,
         224.67,
         14.38
       ],
@@ -2456,10 +2392,10 @@
         49.91,
         14.38
       ],
-      "baseline": 304.88,
+      "baseline": 249.75,
       "inkBounds": [
         671.33,
-        293.88,
+        238.75,
         49.89,
         14.38
       ],
@@ -2470,7 +2406,7 @@
       "role": "textbox",
       "rect": [
         671.33,
-        310.25,
+        255.13,
         224.67,
         28.0
       ],
@@ -2501,14 +2437,14 @@
         0.0,
         15.63
       ],
-      "baseline": 325.25
+      "baseline": 270.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source",
       "role": "group",
       "rect": [
         214.0,
-        342.25,
+        287.13,
         682.0,
         44.38
       ],
@@ -2525,14 +2461,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-row-app-method-status-source",
-      "baseline": 353.25
+      "baseline": 298.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-app-wrap",
       "role": "group",
       "rect": [
         214.0,
-        342.25,
+        287.13,
         167.5,
         44.38
       ],
@@ -2549,14 +2485,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-app-wrap",
-      "baseline": 353.25
+      "baseline": 298.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-app-wrap/#0",
       "role": "text",
       "rect": [
         214.0,
-        342.25,
+        287.13,
         167.5,
         14.38
       ],
@@ -2586,10 +2522,10 @@
         45.97,
         14.38
       ],
-      "baseline": 353.25,
+      "baseline": 298.13,
       "inkBounds": [
         214.0,
-        342.25,
+        287.13,
         45.97,
         14.38
       ],
@@ -2600,7 +2536,7 @@
       "role": "textbox",
       "rect": [
         214.0,
-        358.63,
+        303.5,
         167.5,
         28.0
       ],
@@ -2631,14 +2567,14 @@
         0.0,
         15.63
       ],
-      "baseline": 373.63
+      "baseline": 318.5
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-method-wrap",
       "role": "group",
       "rect": [
         385.5,
-        342.25,
+        287.13,
         167.5,
         44.38
       ],
@@ -2655,14 +2591,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-method-wrap",
-      "baseline": 353.25
+      "baseline": 298.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-method-wrap/#0",
       "role": "text",
       "rect": [
         385.5,
-        342.25,
+        287.13,
         167.5,
         14.38
       ],
@@ -2692,10 +2628,10 @@
         124.3,
         14.38
       ],
-      "baseline": 353.25,
+      "baseline": 298.13,
       "inkBounds": [
         385.5,
-        342.25,
+        287.13,
         124.29,
         14.38
       ],
@@ -2706,7 +2642,7 @@
       "role": "textbox",
       "rect": [
         385.5,
-        358.63,
+        303.5,
         167.5,
         28.0
       ],
@@ -2737,14 +2673,14 @@
         0.0,
         15.63
       ],
-      "baseline": 373.63
+      "baseline": 318.5
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-status-wrap",
       "role": "group",
       "rect": [
         557.0,
-        342.25,
+        287.13,
         167.5,
         44.38
       ],
@@ -2761,14 +2697,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-status-wrap",
-      "baseline": 353.25
+      "baseline": 298.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-status-wrap/#0",
       "role": "text",
       "rect": [
         557.0,
-        342.25,
+        287.13,
         167.5,
         14.38
       ],
@@ -2798,10 +2734,10 @@
         114.44,
         14.38
       ],
-      "baseline": 353.25,
+      "baseline": 298.13,
       "inkBounds": [
         557.0,
-        342.25,
+        287.13,
         114.43,
         14.38
       ],
@@ -2812,7 +2748,7 @@
       "role": "textbox",
       "rect": [
         557.0,
-        358.63,
+        303.5,
         167.5,
         28.0
       ],
@@ -2843,14 +2779,14 @@
         0.0,
         15.63
       ],
-      "baseline": 373.63
+      "baseline": 318.5
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-source-wrap",
       "role": "group",
       "rect": [
         728.5,
-        342.25,
+        287.13,
         167.5,
         44.38
       ],
@@ -2867,14 +2803,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-source-wrap",
-      "baseline": 353.25
+      "baseline": 298.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-source-wrap/#0",
       "role": "text",
       "rect": [
         728.5,
-        342.25,
+        287.13,
         167.5,
         14.38
       ],
@@ -2904,10 +2840,10 @@
         116.0,
         14.38
       ],
-      "baseline": 353.25,
+      "baseline": 298.13,
       "inkBounds": [
         728.5,
-        342.25,
+        287.13,
         115.99,
         14.38
       ],
@@ -2918,7 +2854,7 @@
       "role": "textbox",
       "rect": [
         728.5,
-        358.63,
+        303.5,
         167.5,
         28.0
       ],
@@ -2949,14 +2885,14 @@
         0.0,
         15.63
       ],
-      "baseline": 373.63
+      "baseline": 318.5
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-actions",
       "role": "group",
       "rect": [
         214.0,
-        390.63,
+        335.5,
         682.0,
         27.0
       ],
@@ -2973,14 +2909,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-filter-row-actions",
-      "baseline": 408.63
+      "baseline": 353.5
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-actions/traffic-apply-filter",
       "role": "button",
       "rect": [
         214.0,
-        390.63,
+        335.5,
         70.7,
         27.0
       ],
@@ -2999,14 +2935,14 @@
       "key": "traffic-apply-filter",
       "label": "应用筛选",
       "borderColor": "#0000001a",
-      "baseline": 408.63
+      "baseline": 353.5
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-actions/traffic-apply-filter/#0",
       "role": "text",
       "rect": [
         226.0,
-        396.63,
+        341.5,
         46.7,
         15.0
       ],
@@ -3036,10 +2972,10 @@
         46.7,
         15.0
       ],
-      "baseline": 408.63,
+      "baseline": 353.5,
       "inkBounds": [
         226.0,
-        396.63,
+        341.5,
         46.69,
         15.0
       ],
@@ -3050,7 +2986,7 @@
       "role": "button",
       "rect": [
         288.7,
-        390.63,
+        335.5,
         70.7,
         27.0
       ],
@@ -3069,14 +3005,14 @@
       "key": "traffic-reset-filter",
       "label": "重置筛选",
       "borderColor": "#0000001a",
-      "baseline": 408.63
+      "baseline": 353.5
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-actions/traffic-reset-filter/#0",
       "role": "text",
       "rect": [
         300.7,
-        396.63,
+        341.5,
         46.7,
         15.0
       ],
@@ -3106,10 +3042,10 @@
         46.7,
         15.0
       ],
-      "baseline": 408.63,
+      "baseline": 353.5,
       "inkBounds": [
         300.7,
-        396.63,
+        341.5,
         46.69,
         15.0
       ],
@@ -3120,7 +3056,7 @@
       "role": "group",
       "rect": [
         206.0,
-        425.63,
+        370.5,
         698.0,
         148.38
       ],
@@ -3138,14 +3074,14 @@
       "fill": "#ffffffff",
       "key": "input-card",
       "borderColor": "#0000001a",
-      "baseline": 445.63
+      "baseline": 390.5
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/input-card/#0",
       "role": "text",
       "rect": [
         218.0,
-        433.63,
+        378.5,
         674.0,
         15.0
       ],
@@ -3175,10 +3111,10 @@
         267.03,
         15.0
       ],
-      "baseline": 445.63,
+      "baseline": 390.5,
       "inkBounds": [
         218.0,
-        433.63,
+        378.5,
         267.03,
         15.0
       ]
@@ -3188,7 +3124,7 @@
       "role": "textbox",
       "rect": [
         218.0,
-        452.63,
+        397.5,
         674.0,
         64.0
       ],
@@ -3220,10 +3156,10 @@
         122.58,
         35.0
       ],
-      "baseline": 472.63,
+      "baseline": 417.5,
       "inkBounds": [
         226.0,
-        458.63,
+        403.5,
         122.57,
         35.0
       ]
@@ -3233,7 +3169,7 @@
       "role": "text",
       "rect": [
         218.0,
-        520.63,
+        465.5,
         674.0,
         14.38
       ],
@@ -3264,10 +3200,10 @@
         222.66,
         14.38
       ],
-      "baseline": 531.63,
+      "baseline": 476.5,
       "inkBounds": [
         218.0,
-        520.63,
+        465.5,
         222.64,
         14.38
       ]
@@ -3277,7 +3213,7 @@
       "role": "group",
       "rect": [
         218.0,
-        539.0,
+        483.88,
         674.0,
         27.0
       ],
@@ -3293,14 +3229,14 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "baseline": 557.0
+      "baseline": 501.88
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/input-card/#3/copy-button",
       "role": "button",
       "rect": [
         218.0,
-        539.0,
+        483.88,
         70.7,
         27.0
       ],
@@ -3319,14 +3255,14 @@
       "key": "copy-button",
       "label": "复制草稿",
       "borderColor": "#0000001a",
-      "baseline": 557.0
+      "baseline": 501.88
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/input-card/#3/copy-button/#0",
       "role": "text",
       "rect": [
         230.0,
-        545.0,
+        489.88,
         46.7,
         15.0
       ],
@@ -3356,10 +3292,10 @@
         46.7,
         15.0
       ],
-      "baseline": 557.0,
+      "baseline": 501.88,
       "inkBounds": [
         230.0,
-        545.0,
+        489.88,
         46.69,
         15.0
       ],
@@ -3370,7 +3306,7 @@
       "role": "button",
       "rect": [
         296.7,
-        539.0,
+        483.88,
         82.38,
         27.0
       ],
@@ -3389,14 +3325,14 @@
       "key": "paste-button",
       "label": "粘贴到草稿",
       "borderColor": "#0000001a",
-      "baseline": 557.0
+      "baseline": 501.88
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/input-card/#3/paste-button/#0",
       "role": "text",
       "rect": [
         308.7,
-        545.0,
+        489.88,
         58.38,
         15.0
       ],
@@ -3426,10 +3362,10 @@
         58.38,
         15.0
       ],
-      "baseline": 557.0,
+      "baseline": 501.88,
       "inkBounds": [
         308.7,
-        545.0,
+        489.88,
         58.37,
         15.0
       ],
@@ -3440,9 +3376,9 @@
       "role": "group",
       "rect": [
         206.0,
-        578.0,
+        522.88,
         698.0,
-        99.0
+        154.13
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -3986,7 +3922,7 @@
                           206.0,
                           134.8,
                           698.0,
-                          132.1
+                          77.0
                         ],
                         "children": [
                           {
@@ -4001,10 +3937,33 @@
                                 "bounds": [
                                   218.0,
                                   146.9,
-                                  520.6,
+                                  58.4,
                                   18.8
                                 ],
-                                "name": "开始使用 · 新手先看这里",
+                                "key": "guide-prompt-title",
+                                "name": "开始使用",
+                                "role": "label"
+                              },
+                              {
+                                "bounds": [
+                                  284.4,
+                                  148.8,
+                                  158.8,
+                                  15.0
+                                ],
+                                "key": "guide-prompt-proxy",
+                                "name": "HTTP 代理 198.18.0.1:57714",
+                                "role": "label"
+                              },
+                              {
+                                "bounds": [
+                                  451.2,
+                                  149.1,
+                                  131.1,
+                                  14.4
+                                ],
+                                "key": "guide-prompt-gateway",
+                                "name": "Gateway none · stopped",
                                 "role": "label"
                               },
                               {
@@ -4013,7 +3972,7 @@
                                   "focus"
                                 ],
                                 "bounds": [
-                                  746.6,
+                                  590.3,
                                   142.8,
                                   94.1,
                                   27.0
@@ -4028,7 +3987,7 @@
                                   "focus"
                                 ],
                                 "bounds": [
-                                  844.7,
+                                  692.3,
                                   142.8,
                                   47.4,
                                   27.0
@@ -4046,43 +4005,10 @@
                               218.0,
                               173.8,
                               674.0,
-                              15.0
-                            ],
-                            "key": "guide-prompt-proxy",
-                            "name": "HTTP 代理：198.18.0.1:54029（局域网 IP 198.18.0.1 · 端口 54029）",
-                            "role": "label"
-                          },
-                          {
-                            "bounds": [
-                              218.0,
-                              192.8,
-                              674.0,
-                              15.0
+                              30.0
                             ],
                             "key": "guide-prompt-ca",
-                            "name": "CA 页面：未监听/未提供（ca_port=0）；请到 Setup → CA 卡片点“显示 CA 证书”/“复制 CA 证书”安装",
-                            "role": "label"
-                          },
-                          {
-                            "bounds": [
-                              218.0,
-                              211.8,
-                              674.0,
-                              14.4
-                            ],
-                            "key": "guide-prompt-gateway",
-                            "name": "Gateway：none · state=stopped · health=stopped · endpoint=未监听/未知 · peers=0 · 连接：已连接",
-                            "role": "label"
-                          },
-                          {
-                            "bounds": [
-                              218.0,
-                              230.1,
-                              674.0,
-                              28.8
-                            ],
-                            "key": "guide-prompt-summary",
-                            "name": "推荐流程：同 Wi-Fi → 手机 HTTP 代理填上面的真实地址/端口 → 安装信任 CA → Traffic 查看 → 停止恢复。WireGuard Gateway 为 Beta/RC 选项。",
+                            "name": "CA 页面：未监听/未提供（ca_port=0）；请在 Setup 的 CA 卡片点“显示 CA 证书”/“复制 CA 证书”，再用隔空投送或系统文件传到手机；只传 ca.crt，绝不要传 ca.key",
                             "role": "label"
                           }
                         ],
@@ -4092,7 +4018,7 @@
                       {
                         "bounds": [
                           206.0,
-                          270.9,
+                          215.8,
                           698.0,
                           15.0
                         ],
@@ -4100,7 +4026,7 @@
                           {
                             "bounds": [
                               206.0,
-                              270.9,
+                              215.8,
                               698.0,
                               15.0
                             ],
@@ -4114,7 +4040,7 @@
                       {
                         "bounds": [
                           206.0,
-                          289.9,
+                          234.8,
                           698.0,
                           131.8
                         ],
@@ -4122,7 +4048,7 @@
                           {
                             "bounds": [
                               214.0,
-                              293.9,
+                              238.8,
                               682.0,
                               44.4
                             ],
@@ -4130,7 +4056,7 @@
                               {
                                 "bounds": [
                                   214.0,
-                                  293.9,
+                                  238.8,
                                   224.7,
                                   44.4
                                 ],
@@ -4138,7 +4064,7 @@
                                   {
                                     "bounds": [
                                       214.0,
-                                      293.9,
+                                      238.8,
                                       224.7,
                                       14.4
                                     ],
@@ -4155,7 +4081,7 @@
                                     ],
                                     "bounds": [
                                       214.0,
-                                      310.3,
+                                      255.1,
                                       224.7,
                                       28.0
                                     ],
@@ -4177,7 +4103,7 @@
                               {
                                 "bounds": [
                                   442.7,
-                                  293.9,
+                                  238.8,
                                   224.7,
                                   44.4
                                 ],
@@ -4185,7 +4111,7 @@
                                   {
                                     "bounds": [
                                       442.7,
-                                      293.9,
+                                      238.8,
                                       224.7,
                                       14.4
                                     ],
@@ -4202,7 +4128,7 @@
                                     ],
                                     "bounds": [
                                       442.7,
-                                      310.3,
+                                      255.1,
                                       224.7,
                                       28.0
                                     ],
@@ -4224,7 +4150,7 @@
                               {
                                 "bounds": [
                                   671.3,
-                                  293.9,
+                                  238.8,
                                   224.7,
                                   44.4
                                 ],
@@ -4232,7 +4158,7 @@
                                   {
                                     "bounds": [
                                       671.3,
-                                      293.9,
+                                      238.8,
                                       224.7,
                                       14.4
                                     ],
@@ -4249,7 +4175,7 @@
                                     ],
                                     "bounds": [
                                       671.3,
-                                      310.3,
+                                      255.1,
                                       224.7,
                                       28.0
                                     ],
@@ -4275,7 +4201,7 @@
                           {
                             "bounds": [
                               214.0,
-                              342.3,
+                              287.1,
                               682.0,
                               44.4
                             ],
@@ -4283,7 +4209,7 @@
                               {
                                 "bounds": [
                                   214.0,
-                                  342.3,
+                                  287.1,
                                   167.5,
                                   44.4
                                 ],
@@ -4291,7 +4217,7 @@
                                   {
                                     "bounds": [
                                       214.0,
-                                      342.3,
+                                      287.1,
                                       167.5,
                                       14.4
                                     ],
@@ -4308,7 +4234,7 @@
                                     ],
                                     "bounds": [
                                       214.0,
-                                      358.6,
+                                      303.5,
                                       167.5,
                                       28.0
                                     ],
@@ -4330,7 +4256,7 @@
                               {
                                 "bounds": [
                                   385.5,
-                                  342.3,
+                                  287.1,
                                   167.5,
                                   44.4
                                 ],
@@ -4338,7 +4264,7 @@
                                   {
                                     "bounds": [
                                       385.5,
-                                      342.3,
+                                      287.1,
                                       167.5,
                                       14.4
                                     ],
@@ -4355,7 +4281,7 @@
                                     ],
                                     "bounds": [
                                       385.5,
-                                      358.6,
+                                      303.5,
                                       167.5,
                                       28.0
                                     ],
@@ -4377,7 +4303,7 @@
                               {
                                 "bounds": [
                                   557.0,
-                                  342.3,
+                                  287.1,
                                   167.5,
                                   44.4
                                 ],
@@ -4385,7 +4311,7 @@
                                   {
                                     "bounds": [
                                       557.0,
-                                      342.3,
+                                      287.1,
                                       167.5,
                                       14.4
                                     ],
@@ -4402,7 +4328,7 @@
                                     ],
                                     "bounds": [
                                       557.0,
-                                      358.6,
+                                      303.5,
                                       167.5,
                                       28.0
                                     ],
@@ -4424,7 +4350,7 @@
                               {
                                 "bounds": [
                                   728.5,
-                                  342.3,
+                                  287.1,
                                   167.5,
                                   44.4
                                 ],
@@ -4432,7 +4358,7 @@
                                   {
                                     "bounds": [
                                       728.5,
-                                      342.3,
+                                      287.1,
                                       167.5,
                                       14.4
                                     ],
@@ -4449,7 +4375,7 @@
                                     ],
                                     "bounds": [
                                       728.5,
-                                      358.6,
+                                      303.5,
                                       167.5,
                                       28.0
                                     ],
@@ -4475,7 +4401,7 @@
                           {
                             "bounds": [
                               214.0,
-                              390.6,
+                              335.5,
                               682.0,
                               27.0
                             ],
@@ -4487,7 +4413,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  390.6,
+                                  335.5,
                                   70.7,
                                   27.0
                                 ],
@@ -4502,7 +4428,7 @@
                                 ],
                                 "bounds": [
                                   288.7,
-                                  390.6,
+                                  335.5,
                                   70.7,
                                   27.0
                                 ],
@@ -4521,7 +4447,7 @@
                       {
                         "bounds": [
                           206.0,
-                          425.6,
+                          370.5,
                           698.0,
                           148.4
                         ],
@@ -4529,7 +4455,7 @@
                           {
                             "bounds": [
                               218.0,
-                              433.6,
+                              378.5,
                               674.0,
                               15.0
                             ],
@@ -4546,7 +4472,7 @@
                             ],
                             "bounds": [
                               218.0,
-                              452.6,
+                              397.5,
                               674.0,
                               64.0
                             ],
@@ -4564,7 +4490,7 @@
                           {
                             "bounds": [
                               218.0,
-                              520.6,
+                              465.5,
                               674.0,
                               14.4
                             ],
@@ -4579,7 +4505,7 @@
                             ],
                             "bounds": [
                               218.0,
-                              539.0,
+                              483.9,
                               70.7,
                               27.0
                             ],
@@ -4594,7 +4520,7 @@
                             ],
                             "bounds": [
                               296.7,
-                              539.0,
+                              483.9,
                               82.4,
                               27.0
                             ],
@@ -4609,9 +4535,9 @@
                       {
                         "bounds": [
                           206.0,
-                          578.0,
+                          522.9,
                           698.0,
-                          99.0
+                          154.1
                         ],
                         "key": "traffic-list-empty",
                         "role": "group"
