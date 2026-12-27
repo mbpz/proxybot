@@ -1,4 +1,4 @@
-date_utc=2026-12-27T10:33:52Z
+date_utc=2026-12-27T10:38:09Z
 base_commit=c6b9b2f35bc35afb663e3fb6195b79fb6eab34fe
 branch=dsh/pb2-d5-native-pages
 worktree=.agents/worktrees/dsh-pb2-d5-native-pages
@@ -9,8 +9,8 @@ cargo=cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
 python=Python 3.12.2
 core_engine_full_tests=PASS
 d5_engine_tests=PASS (3)
-d5_page_harness_tests=PASS (4)
-clippy_core_engine=PASS (-D warnings)
-format_check=PASS
+permanent_desktop_d5_test_target=PASS (4 passed via desktop/tests/d5_model_harness.rs)
+desktop_d5_clippy=PASS (-D warnings)
+desktop_d5_fmt=PASS
 minimal_check=PASS (Lite compatibility compile only)
 not_run=real Gateway start/stop/root/TUN/pf/launchd; physical WireGuard phone/PC; real Rune D5 rendering/headless; release/signing

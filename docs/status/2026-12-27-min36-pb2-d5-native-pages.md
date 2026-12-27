@@ -8,8 +8,9 @@
   shared Desktop wiring intentionally deferred to the post-D4 supervisor
   phase. NOT Done, not a release, no physical-device claim.**
 - **Isolation:** only `crates/proxybot-core/src/**`,
-  `crates/proxybot-engine/src/**`, and new `desktop/src/d5_*.rs` files were
-  edited/added. Shared Desktop files owned by D4
+  `crates/proxybot-engine/src/**`, new `desktop/src/d5_*.rs` files and the
+  reviewer-requested `desktop/tests/d5_model_harness.rs` were edited/added.
+  Shared Desktop files owned by D4
   (`bridge.rs`, `app.rs`, `components.rs`, `engine_backend.rs`, `tests.rs`,
   `navigation.rs`, `diagnostics.rs`, `redaction.rs`) were not edited;
   `minimal/` and MIN-38 release scripts were not edited. No main, push, Linear,
@@ -21,8 +22,8 @@
 | --- | --- |
 | D5-A audit | Existing Device `ListDevices`/`Device` + `RenameDevice`/`RevokeDevice`/`DeleteDevice` already cross typed Engine/SQLite; Gateway had status but no typed Engine control; WireGuard peer manager and `PeerDelivery` existed but no Engine-level typed admin command. Gaps filled below. |
 | D5-B control/secrets | `GatewayControlRequest` requires explicit `confirmed`; `Engine::execute(Command::GatewayControl)`/`control_gateway` dispatches through a host-injected provider on a single-flight off-worker boundary. No process spawning or lease bypass in Engine; provider errors/panics never become success. `GatewayPeerAdmin` returns only typed summaries/rotation or the existing zeroizing, redacted, non-serializable `PeerDelivery`; no global secret cache. |
-| D5-C pages | New pure `desktop/src/d5_models.rs` + `d5_render_fixture.rs`: Devices evidence/filter/detail/rename-notes/revoke/delete, Gateway health/counters/recovery/timeline/start-stop confirmation, Setup proxy/CA display-copy-clear and one-time peer config/QR. |
-| Verification | `cargo test --locked --manifest-path crates/Cargo.toml` PASS; targeted D5 engine tests 3 PASS; D5 page harness 4 PASS; `cargo clippy ... -D warnings` PASS; `cargo fmt --check` PASS; `minimal` `cargo check` PASS. |
+| D5-C pages | New pure `desktop/src/d5_models.rs` + `d5_render_fixture.rs` plus permanent `desktop/tests/d5_model_harness.rs` (Cargo auto-discovered, `#[path]` includes both modules without modifying shared `main.rs`/D4 files): Devices evidence/filter/detail/rename-notes/revoke/delete, Gateway health/counters/recovery/timeline/start-stop confirmation, Setup proxy/CA display-copy-clear and one-time peer config/QR. |
+| Verification | `cargo test --locked --manifest-path crates/Cargo.toml` PASS; targeted D5 engine tests 3 PASS; permanent `desktop --test d5_model_harness` 4 PASS; core/engine and desktop test clippy `-D warnings` PASS; desktop/crates `fmt --check` PASS; `minimal` `cargo check` PASS. |
 | Deferred | Shared D4/Desktop bridge wiring, real rune views for D5 pages, platform Gateway control provider wiring/real start-stop, physical WireGuard handset/PC validation, D5 Done. |
 
 ## 1. D5-A — Typed Engine API audit and additions
@@ -146,6 +147,12 @@ files):
   Gateway `running`/`stopped`/`stale`/`error`, and Setup proxy/CA/peer-list;
   fixture tests assert the required state labels and absence of private
   certificate/secret values.
+- `desktop/tests/d5_model_harness.rs` (new, user-owned test file): permanent
+  Cargo-discovered integration test using
+  `#[path = "../src/d5_models.rs"]` and
+  `#[path = "../src/d5_render_fixture.rs"]`. It compiles/runs the 4 model and
+  render-fixture tests from the normal desktop crate target without touching
+  `desktop/Cargo.toml`, `main.rs` or any D4-owned file.
 
 Page coverage:
 
@@ -163,6 +170,17 @@ Page coverage:
   confirmation, one-time peer config/QR explicit show/copy/clear and bounded
   reveal replacement.
 
+### Redaction boundary for the future shared adapter
+
+`D5ModelError` and the page models' `last_error: Option<String>` values are
+untrusted display text from the current pure phase. **Before any future shared
+UI, diagnostics, toast/status, error panel or persisted log consumes
+`last_error`, the shared adapter MUST pass it through the D3
+`RedactedText`/`redact_text` choke point.** The D5 module documents this at its
+top and intentionally has no shared redaction import yet; no shared
+UI/diagnostics wiring exists in this phase, so this is a required integration
+condition, not a claim that redaction is already connected.
+
 ## 4. Compatibility and isolation
 
 - Existing `Command::ClearCaptures`, `RenameDevice`, `RevokeDevice`,
@@ -173,10 +191,15 @@ Page coverage:
   uses existing `gateway::wireguard_peer`.
 - D4 shared Desktop files, `minimal/`, MIN-38 release scripts and existing
   migration evidence were not modified.
-- The D5 page files are not compiled into the desktop binary yet by design;
-  they were compiled/tested in an external temporary harness (see evidence)
-  and are ready for D4/shared wiring review. No Rune rendering or headless
-  desktop gate is claimed for D5.
+- The D5 page files are not linked into the desktop **binary production
+  modules** yet by design (shared `main.rs` remains D4-owned). They are
+  permanently compiled and tested by the Cargo-discovered
+  `desktop/tests/d5_model_harness.rs` target; a future D4/supervisor wiring
+  phase still owns views/navigation/runtime integration. No Rune rendering or
+  headless desktop gate is claimed for D5.
+- The future shared adapter must apply D3 `RedactedText`/`redact_text` to every
+  page-model `last_error` before UI/diagnostics/status/log consumption (not
+  wired/claimed in this phase).
 
 ## 5. Verification and evidence
 
@@ -185,6 +208,9 @@ Commands (status/evidence captured under `docs/status/evidence/min36/`):
 ```sh
 cargo test --locked --manifest-path crates/Cargo.toml
 cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-engine --lib d5_tests
+CARGO_TARGET_DIR=/private/tmp/min50-crates-target cargo test --locked --manifest-path desktop/Cargo.toml --test d5_model_harness
+cargo clippy --locked --manifest-path desktop/Cargo.toml --test d5_model_harness -- -D warnings
+cargo fmt --manifest-path desktop/Cargo.toml --check
 cargo clippy --locked --manifest-path crates/Cargo.toml -p proxybot-core -p proxybot-engine --all-targets -- -D warnings
 cargo fmt --manifest-path crates/Cargo.toml --check
 cargo check --locked --manifest-path minimal/Cargo.toml
@@ -196,9 +222,12 @@ Observed results:
   6 ignored; engine integration suites 5+1+1+3+7+5+8+2 passed (1 helper
   ignored in gateway lease); D5 engine tests are included (3 passed).
 - Targeted `proxybot-engine --lib d5_tests`: 3 passed.
-- External D5 page harness: 4 passed (3 `d5_models` + 1 `d5_render_fixture`).
-- Clippy core/engine with `-D warnings`: PASS. Format check: PASS. Minimal
-  crate check: PASS.
+- Permanent `desktop --test d5_model_harness` (standard Cargo target, no
+  Cargo.toml modification): 4 passed (3 `d5_models` + 1
+  `d5_render_fixture`), executed with
+  `CARGO_TARGET_DIR=/private/tmp/min50-crates-target`.
+- Clippy core/engine and desktop test target with `-D warnings`: PASS. Desktop
+  and crates format checks: PASS. Minimal crate check: PASS.
 - No physical device/network or real Gateway start/stop/sign/notarization was
   executed.
 
@@ -206,7 +235,8 @@ Evidence includes:
 
 - `environment.txt` — base/worktree/toolchain and committed file scope.
 - `crates-full-tests.txt`, `engine-d5-tests.txt`,
-  `d5-model-harness-tests.txt`, `d5-model-harness-command.txt`, `clippy.txt`,
+  `d5-model-harness-tests.txt`, `d5-model-harness-command.txt`,
+  `desktop-clippy.txt`, `desktop-fmt-check.txt`, `clippy.txt`,
   `fmt-check.txt`, `minimal-check.txt`, `secret-scan.txt`.
 - `scope.txt`, `blockers.txt`, `MANIFEST.sha256`.
 
@@ -215,6 +245,8 @@ Evidence includes:
 | Item | Status |
 | --- | --- |
 | Shared D4/Desktop bridge, navigation, Rune views and wiring D5 page models | **DEFERRED** to supervisor-assigned second phase after D4 merge; forbidden shared files untouched |
+| D3 `RedactedText` boundary for page-model `last_error` before future shared UI/diagnostics/status/log use | **NOT WIRED / REQUIRED CONDITION**; current phase only holds display strings; shared adapter must redact through `RedactedText`/`redact_text` before exposing/persisting them |
+| Permanent repository test coverage for D5 page models/fixtures | **ADDED** `desktop/tests/d5_model_harness.rs` (Cargo auto-discovered, no Cargo.toml change); 4 tests pass via standard desktop test target; production/shared binary wiring remains deferred |
 | Real platform Gateway control provider wiring/actual start/stop | **NOT WIRED / NOT EXECUTED**; Engine has typed confirmed provider boundary and tests use a fake provider; no process is spawned by Engine; provider must call existing lease/privilege-enforcing paths |
 | Real Gateway recovery/start/stop with root/TUN/pf/launchd or WireGuard daemon | **BLOCKED / NOT RUN** (existing engine tests only; no root/system mutation in D5) |
 | Physical phone/PC WireGuard QR/config onboarding and handshake | **BLOCKED**, owned by MIN-24; D5 only generates and inspects local configs/QR |

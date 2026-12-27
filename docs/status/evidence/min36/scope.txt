@@ -2,20 +2,17 @@ MIN-36 / PB2-D5 scope and isolation
 base=c6b9b2f35bc35afb663e3fb6195b79fb6eab34fe
 branch=dsh/pb2-d5-native-pages
 edited_only=
-crates/proxybot-core/src/contract.rs
-crates/proxybot-core/src/error.rs
-crates/proxybot-core/src/gateway.rs
-crates/proxybot-core/src/lib.rs
-crates/proxybot-engine/src/api.rs
-crates/proxybot-engine/src/gateway/mod.rs
-crates/proxybot-engine/src/lib.rs
-added_only=
-crates/proxybot-engine/src/d5_tests.rs
-crates/proxybot-engine/src/gateway/peer_admin.rs
 desktop/src/d5_models.rs
 desktop/src/d5_render_fixture.rs
 docs/status/2026-12-27-min36-pb2-d5-native-pages.md
+docs/status/evidence/min36/d5-model-harness-command.txt
+docs/status/evidence/min36/d5-model-harness-tests.txt
+docs/status/evidence/min36/environment.txt
+added_only=
+desktop/tests/d5_model_harness.rs
 forbidden_scope_check=
 no shared desktop/minimal/MIN38 changes
 shared_wiring=DEFERRED to supervisor second phase after D4 merge
+permanent_test_target=desktop/tests/d5_model_harness.rs (Cargo auto-discovered; no Cargo.toml change)
+redaction_requirement=any future shared UI/diagnostics/status/log consumption of last_error MUST use D3 RedactedText; not wired in this phase
 no_main_push_linear_tag_release=confirmed

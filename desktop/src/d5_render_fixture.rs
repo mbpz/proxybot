@@ -2,10 +2,10 @@
 //! renderings only (no Rune views, no production secrets, no bridge calls).
 
 use proxybot_core::{
-    empty_gateway_status, CaCertificate, DeviceRecord, DeviceStatus, DeviceTransport,
-    GatewayCountersView, GatewayLifecycleView, GatewayPeerView, GatewayRecoveryView,
-    GatewayTimelineEntry, GatewayTrafficView, GatewayUiStatus, SetupInfo, SourceGroups,
-    SourceSummary, PEER_ONLINE_WINDOW_MS,
+    CaCertificate, DeviceRecord, DeviceStatus, DeviceTransport, GatewayCountersView,
+    GatewayLifecycleView, GatewayPeerView, GatewayRecoveryView, GatewayTimelineEntry,
+    GatewayTrafficView, GatewayUiStatus, PEER_ONLINE_WINDOW_MS, SetupInfo, SourceGroups,
+    SourceSummary, empty_gateway_status,
 };
 
 use crate::d5_models::{D5DangerousAction, DeviceFilter, DevicesPage, GatewayPage, SetupPage};

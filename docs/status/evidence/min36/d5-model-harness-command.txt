@@ -1,28 +1,12 @@
-The pure D5 desktop modules are intentionally not wired into shared desktop files in this phase.
-They were compiled and tested in a disposable external Cargo harness (outside the repository) with:
+Permanent Cargo-discovered desktop integration target (no Cargo.toml or shared desktop file change):
 
-  WORKTREE="$(git rev-parse --show-toplevel)"
-  H="$(mktemp -d)"
-  mkdir -p "$H/src"
-  cat > "$H/Cargo.toml" <<TOML
-[package]
-name = "d5-harness"
-version = "0.1.0"
-edition = "2021"
-[workspace]
-[lib]
-path = "src/lib.rs"
-[dependencies]
-proxybot-core = { path = "$WORKTREE/crates/proxybot-core" }
-proxybot-engine = { path = "$WORKTREE/crates/proxybot-engine" }
-TOML
-  cat > "$H/src/lib.rs" <<RS
-#![allow(dead_code)]
-#[path = "$WORKTREE/desktop/src/d5_models.rs"]
-pub mod d5_models;
-#[path = "$WORKTREE/desktop/src/d5_render_fixture.rs"]
-pub mod d5_render_fixture;
-RS
-  cargo test --offline --manifest-path "$H/Cargo.toml"
+  cargo test --locked --manifest-path desktop/Cargo.toml --test d5_model_harness
+  # executed with CARGO_TARGET_DIR=/private/tmp/min50-crates-target
 
-The harness is not added to the repository and does not modify shared desktop files.
+Source: desktop/tests/d5_model_harness.rs
+  #[path = "../src/d5_models.rs"] mod d5_models;
+  #[path = "../src/d5_render_fixture.rs"] mod d5_render_fixture;
+
+It compiles/runs the 4 D5 model/fixture tests from the normal desktop crate test target.
+The shared D4 production wiring (main.rs/bridge/app/components/engine_backend/tests.rs/
+navigation/diagnostics/redaction) remains untouched and deferred.

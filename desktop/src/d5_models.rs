@@ -4,18 +4,24 @@
 //! dependency. D4/shared desktop wiring can later call these state machines and
 //! the typed core/engine APIs; this phase only proves the data/confirmation/
 //! secret-reveal semantics with deterministic render helpers and tests.
+//!
+//! Redaction boundary for the future shared adapter: `last_error` fields are
+//! display strings only. Any future shared UI, diagnostics, toast/status or
+//! BridgeError path MUST wrap them through the D3 `RedactedText`/`redact_text`
+//! choke point before exposing or persisting them. This module does not claim
+//! that shared wiring/redaction is connected in the current phase.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use proxybot_core::{
-    normalize_display_name, validate_notes, CaCertificate, Confidence, DeviceRecord, DeviceStatus,
-    DeviceTransport, GatewayControlRequest, GatewayCountersView, GatewayHealth,
-    GatewayLifecycleView, GatewayPeerView, GatewayRecoveryView, GatewayTimelineEntry,
-    GatewayUiStatus, SetupInfo, SourceGroups, SourceSummary, TransportId, TransportMaturity,
+    CaCertificate, Confidence, DeviceRecord, DeviceStatus, DeviceTransport, GatewayControlRequest,
+    GatewayCountersView, GatewayHealth, GatewayLifecycleView, GatewayPeerView, GatewayRecoveryView,
+    GatewayTimelineEntry, GatewayUiStatus, SetupInfo, SourceGroups, SourceSummary, TransportId,
+    TransportMaturity, normalize_display_name, validate_notes,
 };
-use proxybot_engine::gateway::wireguard_peer::{PeerDelivery, PeerStatus, PeerSummary};
 use proxybot_engine::PeerAdminCommand;
+use proxybot_engine::gateway::wireguard_peer::{PeerDelivery, PeerStatus, PeerSummary};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum D5ModelError {
@@ -1437,10 +1443,11 @@ mod tests {
         assert_eq!(page.rows().len(), 4);
         assert_eq!(page.unknown_source_count(), 2);
         page.set_filter(DeviceFilter::Confirmed);
-        assert!(page
-            .filtered_rows()
-            .iter()
-            .all(|row| row.evidence == DeviceEvidence::Confirmed));
+        assert!(
+            page.filtered_rows()
+                .iter()
+                .all(|row| row.evidence == DeviceEvidence::Confirmed)
+        );
         page.set_filter(DeviceFilter::Inferred);
         assert_eq!(page.filtered_rows().len(), 1);
         page.set_filter(DeviceFilter::Unknown);
@@ -1494,10 +1501,11 @@ mod tests {
         assert!(page.detail().unwrap().revoked_at_ms == Some(5_000));
         assert!(page.select("dev-confirmed"));
         assert_eq!(page.detail().unwrap().status, DeviceStatus::Revoked);
-        assert!(page
-            .rows()
-            .iter()
-            .any(|row| row.id == "dev-confirmed" && row.revoked));
+        assert!(
+            page.rows()
+                .iter()
+                .any(|row| row.id == "dev-confirmed" && row.revoked)
+        );
 
         page.request_confirmation(D5DangerousAction::DeleteDevice {
             device_id: "dev-confirmed".into(),
@@ -1567,10 +1575,12 @@ mod tests {
         let stale_page = GatewayPage::from_status(&stale, 10_000);
         assert_eq!(stale_page.model().health, GatewayHealth::Stale);
         assert!(!stale_page.model().traffic.as_ref().unwrap().is_live());
-        assert!(stale_page
-            .render_lines()
-            .join("\n")
-            .contains("status=stale"));
+        assert!(
+            stale_page
+                .render_lines()
+                .join("\n")
+                .contains("status=stale")
+        );
 
         let mut recovery = status.clone();
         recovery.health = "recovery_failed".into();
@@ -1581,10 +1591,12 @@ mod tests {
         recovery.error = Some("gateway recovery failed".into());
         let recovery_page = GatewayPage::from_status(&recovery, 10_000);
         assert_eq!(recovery_page.model().health, GatewayHealth::RecoveryFailed);
-        assert!(recovery_page
-            .render_lines()
-            .join("\n")
-            .contains("network restore failed"));
+        assert!(
+            recovery_page
+                .render_lines()
+                .join("\n")
+                .contains("network restore failed")
+        );
 
         assert!(matches!(
             page.start_request(TransportId::WireGuard),
@@ -1693,10 +1705,11 @@ mod tests {
         page.reveal_peer_delivery(delivery2);
         assert!(page.show_peer_config().is_some());
         assert_eq!(page.copy_peer_config(), Some(secret2.as_str()));
-        assert!(page
-            .render_lines()
-            .join("\n")
-            .contains("revealed for one-time use"));
+        assert!(
+            page.render_lines()
+                .join("\n")
+                .contains("revealed for one-time use")
+        );
         assert!(page.clear_peer_delivery());
 
         assert!(matches!(

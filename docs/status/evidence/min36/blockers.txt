@@ -15,3 +15,11 @@ MIN-36 / PB2-D5 compatibility, blockers and non-claims:
 - Real server/device private keys/configs/QR are never committed; tests use temporary generated
   state and synthetic fixtures only. No main/push/Linear/tag/Release changes.
 - D5 remains pending supervisor review and is not marked Done; no GA/default switch.
+
+- Permanent repo test coverage: desktop/tests/d5_model_harness.rs is Cargo auto-discovered and
+  compiles/runs the D5 page models/fixture tests via #[path] includes; no Cargo.toml or shared
+  D4 production file was changed. The page modules are still not linked into the shared
+  production desktop binary/UI until the post-D4 wiring phase.
+- Redaction condition: page-model D5ModelError/last_error strings are not yet wired to shared
+  UI/diagnostics. Any future shared UI, diagnostics, status, toast or log consumption MUST pass
+  them through the D3 RedactedText/redact_text boundary; this phase does not claim that wiring.

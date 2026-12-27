@@ -1,0 +1,2 @@
+$ cargo fmt --manifest-path desktop/Cargo.toml --check
+PASS (no diff; exit 0)

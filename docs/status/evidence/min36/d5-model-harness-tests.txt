@@ -1,5 +1,6 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
-     Running unittests src/lib.rs (<cargo-target>/debug/build/d5-harness/b0955ba5ef14a4de/out/d5_harness-b0955ba5ef14a4de)
+   Compiling proxybot-desktop-spike v0.0.1 (<worktree>/desktop)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.18s
+     Running tests/d5_model_harness.rs (<cargo-target>/debug/build/proxybot-desktop-spike/aeb13fa7b5dfdbd1/out/d5_model_harness-aeb13fa7b5dfdbd1)
 
 running 4 tests
 test d5_models::tests::devices_cover_evidence_filters_detail_and_confirmed_actions ... ok
@@ -7,11 +8,5 @@ test d5_models::tests::gateway_models_truthful_counters_and_confirmed_start_stop
 test d5_render_fixture::tests::render_fixture_covers_devices_gateway_and_setup_states ... ok
 test d5_models::tests::setup_ca_and_one_time_peer_secret_show_copy_clear_hygiene ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
-
-   Doc-tests d5_harness
-
-running 0 tests
-
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
