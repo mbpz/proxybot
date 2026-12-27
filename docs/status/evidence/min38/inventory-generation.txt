@@ -1,3 +1,3 @@
-DESKTOP_RELEASE_INPUTS: OK packages=74 rune_git=50 registry=23 licenses=6 unknown_licenses=23 unknown_registry=22 notice_required=52 sbom_components=73 lock_sha256=65344b6c2c4d982830571088303ea8c02197fcf5529db9fcaba45911fc7b4466
-wrote docs/status/evidence/min38/.tmp-inventory/THIRD_PARTY_INVENTORY.json (52934 bytes)
-wrote docs/status/evidence/min38/.tmp-inventory/THIRD_PARTY_SBOM.cdx.json (76279 bytes)
+DESKTOP_RELEASE_INPUTS: OK packages=307 rune_git=50 registry=254 licenses=6 unknown_licenses=254 unknown_registry=253 notice_required=54 sbom_components=306 lock_sha256=d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead
+wrote docs/status/evidence/min38/.tmp-inventory/THIRD_PARTY_INVENTORY.json (216699 bytes)
+wrote docs/status/evidence/min38/.tmp-inventory/THIRD_PARTY_SBOM.cdx.json (262185 bytes)

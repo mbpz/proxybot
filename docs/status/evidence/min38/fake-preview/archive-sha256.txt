@@ -1,1 +1,1 @@
-647503e258cf66b811c81632f452744d570d750938027dd5c181b70d5d6fd9e4  proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz
+8357b81c0124320c3b8a682942f28c293e0b25cd95b1cf74c534993f1d500297  proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz

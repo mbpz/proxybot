@@ -3,20 +3,23 @@
 - **Date:** 2026-12-27
 - **Branch / worktree:** `dsh/pb2-d6-desktop-release` at
   `.agents/worktrees/dsh-pb2-d6-desktop-release`
-- **Base:** `main@02c2875a24a000de7d73465bea57f13af7d1c04a`
+- **Base / D3 sync:** original `main@02c2875a24a000de7d73465bea57f13af7d1c04a`; branch merged `main@b498080ba06faa88ce727d4b744e80189de0e6cf` (MIN-34/D3 accepted and merged) for the final lock.
 - **Status:** **D6-A/B/C engineering skeleton + D6-D fake-tool regression
-  complete; NOT A RELEASE.** Leaves D3-D5, real Desktop Preview/install,
-  Apple signing/notarization/Gatekeeper, Windows runtime and physical-device
-  gates open. Stops for supervisor review; MIN-38 is **not Done**.
+  complete; NOT A RELEASE.** D3/MIN-34 is merged on main; leaves D4-D5,
+  real Desktop Preview/install, Apple signing/notarization/Gatekeeper, Windows
+  runtime and physical-device gates open. Stops for supervisor review; MIN-38 is
+  **not Done**.
 - **Review follow-up:** commit `50fe86c` remains unchanged (not amended); this
   report and the implementation changes are in the follow-up commit whose SHA
   is reported in the handoff. The follow-up resolves the five supervisor
   blockers without adding any release/signing bypass.
-- **Isolation:** only new Desktop-specific scripts/workflows/contract/tests/
-  evidence and this report were added. Existing `desktop/` files, the
-  `minimal/` release flow (including `minimal-v2.1.1`) and MIN-23 scripts were
-  not modified. No main, push, Linear, tag, Release or MIN-26 GA/default switch
-  change was made.
+- **Isolation:** MIN-38 changes remain confined to its own new scripts/
+  workflows/contract/tests/evidence and report. The branch merged `main@b498080`,
+  which brings the already-accepted MIN-34/D3 `desktop/` changes as upstream
+  input; MIN-38 did not edit those existing files. The `minimal/` release flow
+  (including `minimal-v2.1.1`) and MIN-23 scripts remain untouched. No push,
+  Linear, tag, Release or MIN-26 GA/default switch change was made; main itself
+  was not modified by this branch work.
 
 ## 1. Deliverables
 
@@ -84,33 +87,37 @@ explicit `--target aarch64-apple-darwin`; the fixed binary path is
 `desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike`. The
 packager/verifier require a thin 64-bit little-endian arm64 Mach-O executable
 and reject x86_64 Mach-O, scripts and malformed headers. The packaged app uses
-the canonical Desktop identity below. When D3-D5 renames the package/binary,
+the canonical Desktop identity below. When D4-D5 renames the package/binary,
 that path and the workflow must change together (recorded as an open transition
 in the contract). No real arm64 build was executed by this task.
 
 ### Pinned Rune / license inputs reused
 
-Read-only current inputs: Rune git `https://github.com/anomalyco/rune` at
+Read-only current inputs after merging D3 final: Rune git
+`https://github.com/anomalyco/rune` at
 `fe9b5cfd5409a32d66958d3ecad4645197ae2c75`, 39 active crates, 11 features,
 7594 verified blobs, six recorded license/notice texts, `Cargo.lock` SHA-256
-`65344b6c2c4d982830571088303ea8c02197fcf5529db9fcaba45911fc7b4466`
-(74 packages: 50 Rune git, 23 registry, 1 workspace; no `sing-box`, no
-`psychoscript`, no path). `minimal/Cargo.toml` has no Rune dependency.
+`d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead`
+(307 packages: 50 Rune git, 254 registry, 3 local packages
+`proxybot-desktop-spike`/`proxybot-core`/`proxybot-engine`; no `sing-box`, no
+`psychoscript`, no Rune path/patch). The two first-party path crates declare MIT
+in their manifests and are validated as local workspace packages; `minimal/`
+has no Rune dependency.
 
 `desktop_release_inventory.py` verifies these read-only inputs and emits
 deterministic outputs. **Counts are derived from `desktop/Cargo.lock` and the
 inputs, not fixed constants:** package/registry/workspace/Rune-git/SBOM/
 notice/UNKNOWN counts and package sets are compared against the current lock;
-there are no 74/23/22/73 literals in the scripts or tests. Current baseline
+there are no 74/23/22/73 literals in the scripts or tests. Current D3-final
 snapshot:
 
-- `THIRD_PARTY_INVENTORY.json` — schema 1, 74 locked packages, 50 Rune git,
-  23 registry, 1 workspace, 6 recorded license files, 52 notice-required
-  packages, **23 UNKNOWN license/notice packages** (22 registry transitivity
-  unknowns plus `rune-a11y`).
-- `THIRD_PARTY_SBOM.cdx.json` — CycloneDX 1.5, 73 components (root excluded),
-  22 registry unknowns, `rune-a11y` unknown; per-package license expressions
-  and notice files are recorded; no `sing-box`.
+- `THIRD_PARTY_INVENTORY.json` — schema 1, 307 locked packages, 50 Rune git,
+  254 registry, 3 workspace/local packages, 6 recorded license files, 54
+  notice-required packages, **254 UNKNOWN license/notice packages** (253
+  registry transitivity unknowns plus `rune-a11y`).
+- `THIRD_PARTY_SBOM.cdx.json` — CycloneDX 1.5, 306 components (root excluded),
+  253 registry unknowns, `rune-a11y` unknown; first-party local crates MIT;
+  per-package license expressions and notice files are recorded; no `sing-box`.
 - License files (hashes verified): `RUNE-LICENSE.txt`,
   `RUNE-THIRD_PARTY_NOTICES.md`, `Inter-LICENSE.txt`,
   `IBMPlexMono-LICENSE.txt`, `RUNE-A11Y-THIRD_PARTY_NOTICES.md`,
@@ -125,12 +132,14 @@ License modeling is no longer blanket Rune MIT:
   texts.
 - `rune-a11y` = `UNKNOWN`, carrying AccessKit (Apache-2.0 OR MIT), Chromium
   BSD-style and kurbo (Apache-2.0 OR MIT) third-party notice obligations.
+- first-party local `proxybot-core`/`proxybot-engine` = MIT from their crate
+  manifests; `tokio` = MIT; any local crate not explicitly MIT becomes `UNKNOWN`.
 - `inventory --require-clear` fails while any UNKNOWN license package exists;
   stable is independently and unconditionally blocked.
 
-After D3 lands with its final `desktop/Cargo.lock`/pin, regenerate these
-outputs, tests and evidence against that lock; do not reuse this baseline
-snapshot.
+The D3 final lock has been synced and re-evidenced from `main@b498080`; any
+future lock/pin changes require regenerating inventory/SBOM/tests/evidence
+again. Do not reuse this snapshot for a different lock.
 
 **Gate boundary:** the workflow reuses MIN-47's pin checker and lock/
 git-source/license shape checks. The full
@@ -209,8 +218,8 @@ runtime/window, installer or signing is produced. The manifest records
   local secrets and never contacts Apple. Readiness is not a signing or
   notarization receipt.
 - `inventory --require-clear` fails while any license/notice package is
-  UNKNOWN (currently 23: 22 registry plus `rune-a11y`). This is independent of
-  the stable gate's unconditional block.
+  UNKNOWN (D3 snapshot currently 254: 253 registry plus `rune-a11y`). This is
+  independent of the stable gate's unconditional block.
 - Real Apple credentials, codesign, notarization, stapler, Gatekeeper and clean
   external Mac evidence remain **BLOCKED/UNKNOWN**. No receipt/evidence was
   fabricated or set; no real stable path exists in this skeleton.
@@ -301,12 +310,12 @@ evidence.
 
 | Item | Status |
 | --- | --- |
-| D3-D5 productization; real `rune bundle` / real Preview build, launch, install, upgrade, uninstall on clean environment | **BLOCKED / NOT IMPLEMENTED** |
+| D4-D5 productization; real `rune bundle` / real Preview build, launch, install, upgrade, uninstall on clean environment | **BLOCKED / NOT IMPLEMENTED** (D3/MIN-34 is merged on main) |
 | Full MIN-47 clean git-source fetch/build gate re-run in D6 | **NOT EXECUTED**; existing MIN-47 PASS is a separate prerequisite and workflow uses the fast pin check |
 | Real Apple Developer ID credentials, codesign, notarization, stapler, Gatekeeper and clean external Mac evidence | **BLOCKED / UNKNOWN**; no forgery |
 | Windows x64 Preview artifact, real runtime/window and Windows signing | **UNKNOWN / BLOCKED**; compile-only boundary recorded separately |
-| 23 license/notice packages at baseline (22 registry transitivity + `rune-a11y`) | **UNKNOWN**; `--require-clear` and stable blocked; not legal clearance |
-| D3 final lock/package graph sync | **PENDING**; counts are lock-derived, but this evidence snapshot is tied to baseline lock hash and must be regenerated after D3 lands |
+| 254 license/notice packages at D3 baseline (253 registry transitivity + `rune-a11y`) | **UNKNOWN**; `--require-clear` and stable blocked; not legal clearance |
+| D3 final lock/package graph sync | **SYNCED** from `main@b498080`; 307 locked packages / 306 SBOM components, lock hash `d564d837...`; future lock changes require re-evidencing |
 | Real arm64 Preview build | **NOT EXECUTED**; target/Mach-O enforcement is tested only with synthetic fixtures |
 | Physical iPhone/Android/desktop WireGuard Gateway acceptance (MIN-24) | **BLOCKED**, separate from this Desktop skeleton |
 | MIN-38 Done, any Desktop tag/Release/GA, MIN-26 default switch, main/push/Linear changes | **NOT DONE / NOT PERFORMED** |
@@ -332,12 +341,15 @@ evidence.
    agree with tag-derived expectations.
 5. **Counts derived, not hardcoded:** removed 74/23/22/73 constants from scripts
    and tests; inventory and package verifier derive counts/package/component sets
-   from `desktop/Cargo.lock` and validate stale/mismatched inventories. Current
-   evidence is a baseline snapshot; D3 final lock must be re-evidenced.
+   from `desktop/Cargo.lock` and validate stale/mismatched inventories. D3 final
+   lock was merged from `main@b498080` and evidence regenerated for it; future
+   lock changes require re-evidencing.
 
-Follow-up validation: `PASS=20`; evidence/MANIFEST regenerated and verified; no
-amend of `50fe86c`, no main/push/Linear/tag/Release change, no Preview/GA
-release.
+D3 final lock was merged into the branch from `main@b498080` and inventory/
+SBOM/evidence were regenerated (307 packages, 50 Rune git, 254 registry, 3
+local packages, 306 SBOM components, 254 UNKNOWN license packages). Follow-up
+validation: `PASS=20`; evidence/MANIFEST regenerated and verified; no amend of
+`50fe86c`, no push/Linear/tag/Release change, no Preview/GA release.
 
 The skeleton stops here for supervisor review. It does not claim release
 readiness, installation success, Apple trust, Windows runtime or physical

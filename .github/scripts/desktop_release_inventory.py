@@ -206,6 +206,30 @@ def read_inputs() -> dict:
     version = package.get("version")
     if not package_name or not version:
         fail("desktop/Cargo.toml missing package.name/version")
+    local_packages = {}
+    for dep_name, dep in (manifest.get("dependencies") or {}).items():
+        if isinstance(dep, dict) and "path" in dep:
+            target = (DESKTOP / str(dep["path"])).resolve()
+            if target != REPO and REPO not in target.parents:
+                fail(f"desktop/Cargo.toml local path dependency {dep_name} escapes the repository")
+            crate_manifest = target / "Cargo.toml"
+            if not crate_manifest.is_file():
+                fail(f"desktop local path dependency {dep_name} has no Cargo.toml")
+            crate_package = load_toml(crate_manifest).get("package") or {}
+            if crate_package.get("name") != dep_name:
+                fail(f"desktop local path dependency {dep_name} package.name mismatch")
+            local_packages[dep_name] = {
+                "path": str(dep["path"]),
+                "license": crate_package.get("license") or "UNKNOWN",
+                "manifest": str(crate_manifest.relative_to(REPO)),
+            }
+    git_local = {
+        dep_name: dep.get("path")
+        for dep_name, dep in (git_manifest.get("dependencies") or {}).items()
+        if isinstance(dep, dict) and "path" in dep
+    }
+    if git_local != {name: info["path"] for name, info in local_packages.items()}:
+        fail("Cargo.toml and Cargo.git.toml local path dependencies differ")
     for label, data in (("Cargo.toml", manifest), ("Cargo.git.toml", git_manifest)):
         if data.get("patch") or data.get("replace"):
             fail(f"desktop/{label} contains patch/replace entries")
@@ -259,6 +283,14 @@ def read_inputs() -> dict:
         fail("desktop/Cargo.lock contains a path source")
     if any("sing-box" in str(p.get("name", "")).lower() for p in packages):
         fail("desktop/Cargo.lock contains a sing-box package")
+    local_lock = [p for p in packages if not p.get("source")]
+    expected_local = {package_name} | set(local_packages)
+    if {p.get("name") for p in local_lock} != expected_local:
+        fail(
+            "desktop/Cargo.lock local path package set differs from the root "
+            f"and desktop path dependencies: lock={sorted(p.get('name') for p in local_lock)} "
+            f"expected={sorted(expected_local)}"
+        )
     registry = [p for p in packages if str(p.get("source", "")).startswith("registry+")]
     if any(not p.get("checksum") for p in registry):
         fail("desktop/Cargo.lock has a registry package without checksum")
@@ -303,6 +335,7 @@ def read_inputs() -> dict:
         "packages": packages,
         "rune_packages": rune_packages,
         "registry": registry,
+        "local_packages": local_packages,
         "licenses": licenses,
         "third_party_sha256": sha256(THIRD_PARTY),
         "root_license_sha256": sha256(ROOT_LICENSE),
@@ -315,6 +348,7 @@ def build_outputs(inputs: dict) -> tuple[dict, dict]:
     version = inputs["version"]
     packages = sorted(inputs["packages"], key=lambda p: (p.get("name", ""), p.get("version", "")))
     rune_names = {p["name"] for p in inputs["rune_packages"]}
+    local_packages = inputs.get("local_packages") or {}
     available_license_files = {item["file"] for item in inputs["licenses"]}
 
     def check_notice_files(files: list[str], owner: str) -> None:
@@ -369,14 +403,31 @@ def build_outputs(inputs: dict) -> tuple[dict, dict]:
                         "reason": reason or "license policy requires review",
                     }
                 )
-        elif name == package_name:
+        elif name == package_name or name in local_packages:
             kind = "workspace"
-            license_expr = "MIT"
-            license_status = "declared"
-            license_source = "LICENSE (ProxyBot MIT), desktop/THIRD_PARTY_NOTICES.md"
+            if name == package_name:
+                license_expr = "MIT"
+                license_source = "LICENSE (ProxyBot MIT), desktop/THIRD_PARTY_NOTICES.md"
+            else:
+                local = local_packages[name]
+                license_expr = local["license"]
+                license_source = f"{local['manifest']} license = {license_expr}"
             notice_files = sorted(["LICENSE", THIRD_PARTY_NOTICES])
-            notice_required = True
-            check_notice_files(notice_files, name)
+            if license_expr == "MIT":
+                license_status = "declared"
+                notice_required = True
+                check_notice_files(notice_files, name)
+            else:
+                license_status = "unknown"
+                notice_required = False
+                unknowns.append(
+                    {
+                        "id": f"license:{name}@{version_out}",
+                        "kind": "workspace",
+                        "status": "UNKNOWN",
+                        "reason": f"local workspace package license {license_expr!r} is not cleared as MIT",
+                    }
+                )
         elif name == "tokio":
             kind = "registry"
             license_expr = "MIT"
@@ -478,6 +529,13 @@ def build_outputs(inputs: dict) -> tuple[dict, dict]:
                     "reason": policy["reason"],
                 }
                 for name, policy in sorted(RUNE_LICENSE_EXCEPTIONS.items())
+            },
+            "localWorkspacePackages": {
+                name: {
+                    "license": info["license"],
+                    "manifest": info["manifest"],
+                }
+                for name, info in sorted(local_packages.items())
             },
         },
         "licenses": inputs["licenses"],

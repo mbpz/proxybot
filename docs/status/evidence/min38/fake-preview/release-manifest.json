@@ -1,8 +1,8 @@
 {
   "archive": {
-    "bytes": 31587,
+    "bytes": 95812,
     "name": "proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz",
-    "sha256": "647503e258cf66b811c81632f452744d570d750938027dd5c181b70d5d6fd9e4"
+    "sha256": "8357b81c0124320c3b8a682942f28c293e0b25cd95b1cf74c534993f1d500297"
   },
   "bundle": {
     "app": "ProxyBot.app",
@@ -38,9 +38,9 @@
       "sha256": "9300349ee70a453d814d6314f6a62698244effebf3d2c38358b96aef74fdf8b1"
     },
     {
-      "bytes": 52934,
+      "bytes": 216699,
       "path": "ProxyBot.app/Contents/Resources/THIRD_PARTY_INVENTORY.json",
-      "sha256": "ca5b53a34f530120ac1a010df96000daa395b20f88d92de211d7c9af5304ca8b"
+      "sha256": "3cdaff7652633188b0ecaf2d40ae36d3848a12d8626b63fde3b79da443079156"
     },
     {
       "bytes": 3603,
@@ -48,9 +48,9 @@
       "sha256": "aff8acbaea163956f466f9c26261097dcd39e12c746b014fe979343433b1ad1a"
     },
     {
-      "bytes": 76279,
+      "bytes": 262185,
       "path": "ProxyBot.app/Contents/Resources/THIRD_PARTY_SBOM.cdx.json",
-      "sha256": "96d92af6b8084cb0c67c463d06964af852d07b843d139a161b2625698f94808d"
+      "sha256": "f250686da8ba324c238cda835f531aa5b8af8f4449709a207281f821df019b63"
     },
     {
       "bytes": 116,
@@ -93,9 +93,9 @@
       "sha256": "9300349ee70a453d814d6314f6a62698244effebf3d2c38358b96aef74fdf8b1"
     },
     {
-      "bytes": 52934,
+      "bytes": 216699,
       "path": "THIRD_PARTY_INVENTORY.json",
-      "sha256": "ca5b53a34f530120ac1a010df96000daa395b20f88d92de211d7c9af5304ca8b"
+      "sha256": "3cdaff7652633188b0ecaf2d40ae36d3848a12d8626b63fde3b79da443079156"
     },
     {
       "bytes": 3603,
@@ -103,9 +103,9 @@
       "sha256": "aff8acbaea163956f466f9c26261097dcd39e12c746b014fe979343433b1ad1a"
     },
     {
-      "bytes": 76279,
+      "bytes": 262185,
       "path": "THIRD_PARTY_SBOM.cdx.json",
-      "sha256": "96d92af6b8084cb0c67c463d06964af852d07b843d139a161b2625698f94808d"
+      "sha256": "f250686da8ba324c238cda835f531aa5b8af8f4449709a207281f821df019b63"
     },
     {
       "bytes": 116,
@@ -145,7 +145,7 @@
   ],
   "licenses": {
     "inventory": "THIRD_PARTY_INVENTORY.json",
-    "inventorySha256": "ca5b53a34f530120ac1a010df96000daa395b20f88d92de211d7c9af5304ca8b",
+    "inventorySha256": "3cdaff7652633188b0ecaf2d40ae36d3848a12d8626b63fde3b79da443079156",
     "licenseFiles": [
       {
         "path": "licenses/RUNE-LICENSE.txt",
@@ -172,13 +172,13 @@
         "sha256": "5fb1e4a535731721f4ce7d0518479f928a154abb12147a958e372055bd1639d9"
       }
     ],
-    "noticeRequiredPackages": 52,
+    "noticeRequiredPackages": 54,
     "sbom": "THIRD_PARTY_SBOM.cdx.json",
-    "sbomSha256": "96d92af6b8084cb0c67c463d06964af852d07b843d139a161b2625698f94808d",
+    "sbomSha256": "f250686da8ba324c238cda835f531aa5b8af8f4449709a207281f821df019b63",
     "thirdPartyNotices": "THIRD_PARTY_NOTICES.md",
     "thirdPartyNoticesSha256": "aff8acbaea163956f466f9c26261097dcd39e12c746b014fe979343433b1ad1a",
-    "unknownLicensePackages": 23,
-    "unknownRegistryPackages": 22,
+    "unknownLicensePackages": 254,
+    "unknownRegistryPackages": 253,
     "unknownRunePackages": 1
   },
   "platforms": {

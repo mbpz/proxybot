@@ -1,19 +1,19 @@
 MIN-38 / PB2-D6 blockers and non-claims (none of these are passed):
 
 BLOCKED / NOT IMPLEMENTED
-- D3-D5 Desktop productization is incomplete; the locked package remains the spike proxybot-desktop-spike 0.0.1.
+- D4-D5 Desktop productization is incomplete; D3/MIN-34 is merged on main@b498080 and synced into this branch. The locked package remains the spike proxybot-desktop-spike 0.0.1.
 - Real rune bundle / real Desktop Preview build/launch/install/upgrade/uninstall on a clean machine was not executed in D6.
-- Full MIN-47 clean git-source fetch/build gate was not re-run by D6; the light workflow step uses check_rune_pin.py --no-source and the existing MIN-47 PASS is a separate prerequisite record. The Preview workflow binary path follows the current spike package until D3-D5 rename.
+- Full MIN-47 clean git-source fetch/build gate was not re-run by D6; the light workflow step uses check_rune_pin.py --no-source (passing on the D3 307-package lock) and the existing MIN-47 PASS is a separate prerequisite record. The Preview workflow binary path follows the current spike package until D4-D5 rename.
 - No real macOS Preview artifact, installer/DMG, or published GitHub Release was produced.
 
 BLOCKED / UNKNOWN
 - Apple Developer ID credentials, real codesign/hardened runtime, notarization/stapler/Gatekeeper receipts and clean external Mac evidence are unavailable. stable-gate, stable package and stable verify are unconditionally STABLE_GATE_BLOCKED with no vars/evidence JSON bypass or PASS path; stable workflow performs no signing or publishing. Real all-true/other-receipt JSON is never accepted.
 - Rune Windows x64 bundle capability is UNKNOWN/unverified. Windows x64 is compile-only; no Windows Preview artifact, runtime, installer or signing evidence exists.
-- 23 license/notice packages are UNKNOWN at baseline (22 unaudited registry transitive packages plus rune-a11y third-party notice composition); --require-clear fails and stable is blocked. Rune licenses are modeled per package: rune-svg MIT AND BSD-3-Clause, rune-text-fonts MIT AND OFL-1.1, rune-a11y UNKNOWN with its AccessKit/Chromium/kurbo notices; recorded Rune/Inter/Plex texts are hash-verified but not legal clearance.
+- 254 license/notice packages are UNKNOWN at the D3 final baseline (253 unaudited registry transitive packages plus rune-a11y third-party notice composition); --require-clear fails and stable is blocked. Rune licenses are modeled per package: rune-svg MIT AND BSD-3-Clause, rune-text-fonts MIT AND OFL-1.1, rune-a11y UNKNOWN with its AccessKit/Chromium/kurbo notices; first-party proxybot-core/engine are MIT from manifests; recorded Rune/Inter/Plex texts are hash-verified but not legal clearance.
 - No real arm64 build was run; the fixed aarch64-apple-darwin target and arm64 Mach-O parser are tested with synthetic/minimal Mach-O fixtures (x86_64 and script fixtures rejected). Rune Windows runtime remains UNKNOWN.
-- D3 is expected to change desktop/Cargo.lock and the dependency graph; counts are derived from the current lock at generation time, but this evidence snapshot is tied to baseline lock sha256 65344b6c... and must be regenerated/re-evidenced after D3 lands.
+- D3 final lock from main@b498080 is synced and re-evidenced (307 packages, 50 Rune git, 254 registry, 3 local, 306 SBOM components; lock sha256 d564d837...). Counts are derived at generation time; any future lock change must be re-evidenced.
 - Physical iPhone/Android/desktop WireGuard Gateway acceptance per MIN-24 remains separately BLOCKED/UNEXECUTED.
 
 NOT DONE
-- MIN-38 remains In Progress awaiting supervisor review; no tag, no Release, no GA, no MIN-26 default switch, no main/push/Linear change, no modification of existing desktop/ files, minimal release flow or MIN-23 scripts.
+- MIN-38 remains In Progress awaiting supervisor review; no tag, no Release, no GA, no MIN-26 default switch, no push/Linear change, no min-38 edit of existing desktop/ files (D3 changes arrived via upstream main merge), minimal release flow or MIN-23 scripts.
 - Stable has no actual signing chain; no cryptographic receipt verifier exists. Do not set any evidence or signing value until real codesign/notarytool/stapler/spctl execution and clean-machine Gatekeeper receipts exist.

@@ -6,15 +6,19 @@
   This revision applies the MIN-38 supervisor review fixes on top of unchanged
   commit `50fe86c` (new follow-up commit; not amended).
 - **Date:** 2026-12-27
-- **Baseline / worktree:** `main@02c2875a24a000de7d73465bea57f13af7d1c04a`,
-  branch `dsh/pb2-d6-desktop-release` at
+- **Baseline / worktree:** originally `main@02c2875a24a000de7d73465bea57f13af7d1c04a`;
+  synced in this branch with `main@b498080ba06faa88ce727d4b744e80189de0e6cf`
+  (MIN-34/D3 merge) for the final lock. Branch `dsh/pb2-d6-desktop-release` at
   `.agents/worktrees/dsh-pb2-d6-desktop-release`.
 - **Scope:** new Desktop-only workflows, scripts, tests, this contract and the
-  MIN-38 report/evidence. Existing `desktop/` files, `minimal/` release flow and
-  MIN-23 scripts are unchanged and read-only inputs.
-- **Product state:** D3-D5 productization is incomplete. The locked spike
-  package is `proxybot-desktop-spike` version `0.0.1`; it is not a ProxyBot 2.0
-  release. MIN-26 GA/default switch is not part of this work.
+  MIN-38 report/evidence. MIN-38 does not edit existing `desktop/` files; this
+  branch merged `main@b498080` so the accepted MIN-34/D3 `desktop/` changes are
+  upstream inputs. `minimal/` release flow and MIN-23 scripts are unchanged and
+  read-only inputs.
+- **Product state:** D3/MIN-34 is accepted and merged on `main@b498080`; D4-D5
+  productization remains incomplete. The locked package is still
+  `proxybot-desktop-spike` version `0.0.1`; it is not a ProxyBot 2.0 release.
+  MIN-26 GA/default switch is not part of this work.
 
 ## 1. Channels, tags and ProxyBot 2.0 generational mapping (D6-A)
 
@@ -78,11 +82,15 @@ The read-only inputs at the baseline are:
   `fe9b5cfd5409a32d66958d3ecad4645197ae2c75`, 39 active crates, 11 selected
   features, 7594 verified git blobs and six recorded license/notice files.
 - `desktop/Cargo.toml` / `desktop/Cargo.git.toml`: both pin that URL/rev and the
-  selected features; no path/patch override.
-- `desktop/Cargo.lock`: 74 packages, 50 Rune git packages (49 `rune*` plus
-  `procwatch`), 23 registry packages and one workspace package; no `sing-box`,
-  no `psychoscript`, no local path package. SHA-256:
-  `65344b6c2c4d982830571088303ea8c02197fcf5529db9fcaba45911fc7b4466`.
+  selected features; Rune remains fixed git-only, with no Rune path/patch
+  override. D3 adds only the allowed first-party local path dependencies
+  `proxybot-core` and `proxybot-engine`, whose crate manifests declare MIT;
+  inventory verifies the local path set and does not treat Rune as local.
+- `desktop/Cargo.lock` (D3 final): 307 packages, 50 Rune git packages (49
+  `rune*` plus `procwatch`), 254 registry packages and three local packages
+  (`proxybot-desktop-spike`, `proxybot-core`, `proxybot-engine`); no
+  `sing-box`, no `psychoscript`, no Rune path source. SHA-256:
+  `d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead`.
 - Six license/notice texts under `desktop/licenses/` (Rune, Rune third-party,
   Inter, IBM Plex Mono, Rune a11y, Rune SVG) plus
   `desktop/THIRD_PARTY_NOTICES.md` and the repository root `LICENSE`.
@@ -90,19 +98,20 @@ The read-only inputs at the baseline are:
 
 The new `desktop_release_inventory.py` reuses the MIN-47 inputs without
 modifying them. It verifies the pin/lock hashes, git-source lock shape, Rune
-URL/rev/features, registry checksums, the absence of path entries, `sing-box` and
-`psychoscript`, the no-Rune guard for `minimal/`, and the required recorded
+URL/rev/features, registry checksums, the absence of Rune path/patch entries,
+the allowed local first-party path set, `sing-box` and `psychoscript`, the
+no-Rune guard for `minimal/`, and the required recorded
 Rune/Inter/Plex license hashes (required-file set, not a fixed count). It emits
 deterministic:
 
 - `THIRD_PARTY_INVENTORY.json` (schema 1). Package, registry, workspace,
   Rune-git, component, notice and UNKNOWN counts are **derived from
-  `desktop/Cargo.lock` and the inputs**, not fixed constants. At the current
-  baseline the snapshot is 74 locked packages, 50 Rune git, 23 registry, 1
-  workspace, 6 recorded license files, 73 SBOM components, 52
-  notice-required packages and **23 UNKNOWN license/notice packages** (22
-  unaudited registry transitive packages plus `rune-a11y`). After D3 lands or
-  the lock/pin changes, regenerate and re-evidence; do not edit these snapshot
+  `desktop/Cargo.lock` and the inputs**, not fixed constants. With the merged
+  D3 final lock the snapshot is 307 locked packages, 50 Rune git, 254 registry,
+  3 workspace/local packages, 6 recorded license files, 306 SBOM components,
+  54 notice-required packages and **254 UNKNOWN license/notice packages** (253
+  unaudited registry transitive packages plus `rune-a11y`). After any future
+  lock/pin change, regenerate and re-evidence; do not edit these snapshot
   numbers into the script.
 - `THIRD_PARTY_SBOM.cdx.json`: CycloneDX 1.5 with components derived from the
   same lock/package set (root excluded); no `sing-box`.
@@ -120,7 +129,10 @@ License modeling is per package/notice, not blanket Rune MIT:
   `RUNE-A11Y-THIRD_PARTY_NOTICES.md` obligations: AccessKit (Apache-2.0 OR
   MIT), Chromium BSD-style and kurbo (Apache-2.0 OR MIT).
 - Other registry packages remain `UNKNOWN`; `tokio` is MIT per the Desktop
-  notices; the workspace root is MIT.
+  notices; the first-party local workspace packages (`proxybot-desktop-spike`,
+  `proxybot-core`, `proxybot-engine`) are MIT from the root LICENSE and their
+  crate manifests, with root/third-party notice obligations; a local crate whose
+  manifest is not explicitly MIT becomes `UNKNOWN`.
 
 `--require-clear` fails closed while any UNKNOWN license/notice package exists;
 stable is additionally unconditionally blocked as described in §4.
@@ -166,7 +178,7 @@ including the pinned rev, lock and rune-preview build-script fingerprint.
 The current build command targets the arm64 spike binary
 `desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike`, while the
 packaged .app uses the canonical Desktop identity `ProxyBot.app` / `ProxyBot`
-below. When D3-D5 renames the package/binary, the workflow binary path and this
+below. When D4-D5 renames the package/binary, the workflow binary path and this
 contract must be updated together; the skeleton does not hide that transition.
 The packager rejects anything except a regular executable thin 64-bit
 little-endian Mach-O ARM64 `MH_EXECUTE`; shell scripts, x86_64 Mach-O and
@@ -212,7 +224,8 @@ a gzip mtime of 0. The sidecar `<archive>.sha256`, `release-manifest.json`
 - license/notice hashes, inventory/SBOM hashes and license-file hashes,
   including `unknownLicensePackages`, `unknownRegistryPackages`,
   `unknownRunePackages` and `noticeRequiredPackages` copied from the
-  lock-derived inventory (currently 23/22/1/52; never hardcoded constants);
+  lock-derived inventory (D3 snapshot currently 254/253/1/54; never hardcoded
+  constants);
 - archive name/bytes/SHA-256 and every packaged file's path/bytes/SHA-256.
 
 Packaging refuses output under `minimal/`, `desktop/artifacts/` or `crates/`
@@ -278,7 +291,8 @@ unconditionally failing gate** in this skeleton:
   test suite explicitly verifies that all-true JSON and other-commit/
   other-artifact receipts fail through `stable-gate`, `package` and `verify`.
 - `desktop_release_inventory.py --require-clear` also fails while unknown
-  license/notice packages exist (currently 23: 22 registry plus `rune-a11y`).
+  license/notice packages exist (D3 snapshot currently 254: 253 registry plus
+  `rune-a11y`).
 - Until a real codesign/notarytool/stapler/Gatekeeper chain is implemented and
   actually executed against the artifact, every stable path stays blocked. This
   skeleton contains none of that signing chain.
@@ -347,7 +361,7 @@ currently covers:
 
 ## 6. Blockers and non-claims
 
-- **BLOCKED / NOT IMPLEMENTED:** D3-D5 productization, real `rune bundle`
+- **BLOCKED / NOT IMPLEMENTED:** D4-D5 productization, real `rune bundle`
   capability and a real Preview binary; clean-machine install/launch/upgrade/
   uninstall; a real macOS arm64 Preview build; full external Mac validation.
   The arm64 target and Mach-O parser are enforced in the skeleton/tests, but no
@@ -359,16 +373,15 @@ currently covers:
 - **UNKNOWN:** Rune Windows x64 bundle capability; no Windows Preview artifact
   or Windows real runtime evidence exists. Windows signing is separately
   recorded as `unsigned-not-configured`.
-- **UNRESOLVED:** 23 license/notice packages are `UNKNOWN` at the current
-  baseline (22 unaudited registry transitive packages plus `rune-a11y`, whose
+- **UNRESOLVED:** 254 license/notice packages are `UNKNOWN` at the current
+  D3 baseline (253 unaudited registry transitive packages plus `rune-a11y`, whose
   AccessKit/Chromium/kurbo third-party obligations are not reduced to a cleared
   SPDX expression); `--require-clear` and stable are blocked. The recorded
   Rune/Inter/Plex notices are verified hashes only, not legal clearance.
-- **PENDING D3 / LOCK SYNC:** D3 is expected to change `desktop/Cargo.lock` and
-  the dependency graph. Counts are now derived at generation time, but this
-  evidence snapshot is tied to the current baseline lock hash; after D3 lands,
-  regenerate inventory/SBOM/evidence and re-run the contract tests against the
-  final lock. Do not reuse this snapshot for the D3 lock.
+- **D3 SYNCED / FUTURE LOCK DRIFT:** `main` now includes MIN-34/D3 at
+  `b498080`; this branch merged it and regenerated inventory/SBOM/evidence
+  against lock SHA-256 `d564d837...` (307 packages). Counts are lock-derived at
+  generation time; any future lock/pin change must regenerate and re-evidence.
 - **BLOCKED:** physical iPhone/Android/desktop WireGuard Gateway acceptance per
   MIN-24 remains separate; this Desktop Preview skeleton is not a substitute
   and no physical device was tested.
