@@ -2,24 +2,25 @@
 
 - **Date:** 2026-12-27
 - **Branch / worktree:** `dsh/pb2-d6-desktop-release` at
-  `.agents/worktrees/dsh-pb2-d6-desktop-release`
+  `.agents/worktrees/dsh-pb2-d6-desktop-release`; accepted into `main` by
+  fast-forward at `80d685c`.
 - **Base / D3 sync:** original `main@02c2875a24a000de7d73465bea57f13af7d1c04a`; branch merged `main@b498080ba06faa88ce727d4b744e80189de0e6cf` (MIN-34/D3 accepted and merged) for the final lock.
 - **Status:** **D6-A/B/C engineering skeleton + D6-D fake-tool regression
   complete; NOT A RELEASE.** D3/MIN-34 is merged on main; leaves D4-D5,
   real Desktop Preview/install, Apple signing/notarization/Gatekeeper, Windows
-  runtime and physical-device gates open. Stops for supervisor review; MIN-38 is
-  **not Done**.
-- **Review follow-up:** commit `50fe86c` remains unchanged (not amended); this
-  report and the implementation changes are in the follow-up commit whose SHA
-  is reported in the handoff. The follow-up resolves the five supervisor
-  blockers without adding any release/signing bypass.
+  runtime and physical-device gates open. The supervisor accepted and merged
+  the hardened skeleton; MIN-38 remains **In Progress** until those gates exist.
+- **Review follow-up:** commit `50fe86c` remains unchanged (not amended).
+  `894a996` resolves the five supervisor blockers without adding any
+  release/signing bypass; `80d685c` syncs the D3-final lock evidence.
 - **Isolation:** MIN-38 changes remain confined to its own new scripts/
   workflows/contract/tests/evidence and report. The branch merged `main@b498080`,
   which brings the already-accepted MIN-34/D3 `desktop/` changes as upstream
   input; MIN-38 did not edit those existing files. The `minimal/` release flow
-  (including `minimal-v2.1.1`) and MIN-23 scripts remain untouched. No push,
-  Linear, tag, Release or MIN-26 GA/default switch change was made; main itself
-  was not modified by this branch work.
+  (including `minimal-v2.1.1`) and MIN-23 scripts remain untouched. The
+  implementation work made no Linear, tag, Release or MIN-26 default-switch
+  change and did not update or push main; the supervisor merged and pushed the
+  accepted skeleton.
 
 ## 1. Deliverables
 
@@ -318,7 +319,7 @@ evidence.
 | D3 final lock/package graph sync | **SYNCED** from `main@b498080`; 307 locked packages / 306 SBOM components, lock hash `d564d837...`; future lock changes require re-evidencing |
 | Real arm64 Preview build | **NOT EXECUTED**; target/Mach-O enforcement is tested only with synthetic fixtures |
 | Physical iPhone/Android/desktop WireGuard Gateway acceptance (MIN-24) | **BLOCKED**, separate from this Desktop skeleton |
-| MIN-38 Done, any Desktop tag/Release/GA, MIN-26 default switch, main/push/Linear changes | **NOT DONE / NOT PERFORMED** |
+| MIN-38 Done, any Desktop tag/Release/GA, MIN-26 default switch | **NOT DONE**; supervisor merged/pushed the hardening skeleton only |
 
 ## 8. Supervisor review follow-up (50fe86c -> follow-up commit)
 
@@ -351,6 +352,6 @@ local packages, 306 SBOM components, 254 UNKNOWN license packages). Follow-up
 validation: `PASS=20`; evidence/MANIFEST regenerated and verified; no amend of
 `50fe86c`, no push/Linear/tag/Release change, no Preview/GA release.
 
-The skeleton stops here for supervisor review. It does not claim release
-readiness, installation success, Apple trust, Windows runtime or physical
-device acceptance.
+The supervisor accepted and merged the hardening skeleton. It does not claim
+release readiness, installation success, Apple trust, Windows runtime or
+physical device acceptance; those gates keep MIN-38 In Progress.

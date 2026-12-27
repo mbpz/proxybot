@@ -3,12 +3,14 @@
 - **Status:** **SKELETON / NOT A RELEASE.** D6-A/B/C engineering skeleton only;
   no Desktop tag, GitHub Release, real signing, notarization, Gatekeeper,
   clean-external-Mac, Windows runtime or physical-device acceptance is claimed.
-  This revision applies the MIN-38 supervisor review fixes on top of unchanged
-  commit `50fe86c` (new follow-up commit; not amended).
+  The supervisor accepted and merged the hardened skeleton into `main` at
+  `80d685c`; MIN-38 remains In Progress until the external gates below exist.
+  Review fixes are in `894a996` and D3-lock evidence sync in `80d685c`.
 - **Date:** 2026-12-27
 - **Baseline / worktree:** originally `main@02c2875a24a000de7d73465bea57f13af7d1c04a`;
   synced in this branch with `main@b498080ba06faa88ce727d4b744e80189de0e6cf`
-  (MIN-34/D3 merge) for the final lock. Branch `dsh/pb2-d6-desktop-release` at
+  (MIN-34/D3 merge) for the final lock, then accepted into `main` by fast-forward
+  at `80d685c`. Implementation branch: `dsh/pb2-d6-desktop-release` at
   `.agents/worktrees/dsh-pb2-d6-desktop-release`.
 - **Scope:** new Desktop-only workflows, scripts, tests, this contract and the
   MIN-38 report/evidence. MIN-38 does not edit existing `desktop/` files; this
@@ -386,7 +388,9 @@ currently covers:
   MIN-24 remains separate; this Desktop Preview skeleton is not a substitute
   and no physical device was tested.
 - **NOT DONE:** MIN-38 issue Done, any tag/Release/GA, MIN-26 default switch,
-  MIN-23/MIN-24 blocked gates. No main, push, Linear, tag or Release change was
-  made by this work.
+  MIN-23/MIN-24 blocked gates. The supervisor merged and pushed the reviewed
+  skeleton to `main`; no tag or Release was created.
 
-This D6-A/B/C skeleton and D6-D fake-tool evidence stop for supervisor review.
+This D6-A/B/C skeleton and D6-D fake-tool evidence were accepted and merged
+to `main`. Real signing, release publication and productization remain blocked
+and keep MIN-38 In Progress.
