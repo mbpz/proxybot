@@ -2722,6 +2722,7 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
         "guide-http-step-1",
         "guide-http-step-2",
         "guide-http-step-3",
+        "guide-android-ca-note",
         "guide-http-step-4",
         "guide-http-step-5",
         "guide-wireguard-step-1",
@@ -2751,6 +2752,15 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
     assert!(guide_tree.contains("停止/卸载"));
     assert!(guide_tree.contains("ca.key"));
     assert!(guide_tree.contains("显示 CA 证书"));
+    assert!(guide_tree.contains("Android HTTPS / 用户 CA 说明"));
+    assert!(guide_tree.contains("信任的凭据 → 用户"));
+    assert!(guide_tree.contains("小米/MIUI 自带浏览器"));
+    assert!(guide_tree.contains("并非来自可信的授权中心"));
+    assert!(guide_tree.contains("curl --cacert"));
+    assert!(guide_tree.contains("仅用于排查"));
+    assert!(guide_tree.contains("退出 60"));
+    assert!(guide_tree.contains("不会自动安装为系统根 CA"));
+    assert!(guide_tree.contains("不要关闭或忽略安全警告"));
     assert!(guide_tree.contains("隔空投送"));
     assert!(guide_tree.contains("系统文件"));
     assert!(guide_tree.contains("只传 ca.crt") || guide_tree.contains("只传 CA 证书（ca.crt）"));

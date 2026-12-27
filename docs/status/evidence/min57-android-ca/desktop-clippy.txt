@@ -1,0 +1,4 @@
+    Checking proxybot-core v0.1.0 (<worktree>/crates/proxybot-core)
+    Checking proxybot-engine v0.1.0 (<worktree>/crates/proxybot-engine)
+    Checking proxybot-desktop-spike v0.0.1 (<worktree>/desktop)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.20s

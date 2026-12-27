@@ -54,6 +54,33 @@ Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
 - 实现与界面/模型测试、真实 arm64 截图/树证据报告见
   [`docs/status/2026-12-27-min54-desktop-guide.md`](../docs/status/2026-12-27-min54-desktop-guide.md)。
 
+## Android HTTPS / 用户 CA 说明（MIN-62）
+
+应用内“使用指南”的 HTTP 步骤新增 `guide-android-ca-note`（首次打开的紧凑
+“开始使用”卡片保持核心步骤与可见性不变），并同步到根 README/README.zh-CN.md：
+
+- ProxyBot CA 以 Android **用户 CA**安装：无需 root，当前 Preview 不会自动
+  安装为系统根 CA；在 **设置 → 安全/加密与凭据 → 信任的凭据 → 用户** 中确认
+  出现 `ProxyBot Local CA`。
+- **用户 CA 只对愿意信任它的客户端生效：** 支持用户 CA 的应用（如 Chrome）可
+  完成 HTTPS 抓包；小米/MIUI 自带浏览器、部分 OEM 浏览器、系统工具（包括无参数
+  的 `curl`）与证书固定 App 可能仍提示“并非来自可信的授权中心”、告警、失败，
+  或只在 Traffic 留下 TLS 尝试；这不等于 CA 未安装。
+- **`curl --cacert <ca.crt>` 仅用于排查：** 它只为该命令显式信任该文件（可能
+  看到 `http=200`、`ssl_verify=0`），不代表浏览器/系统信任库已信任；无参数
+  系统 curl 退出 60 是常见现象。
+- 不要关闭或忽略安全警告，也不要 root 手机绕过告警；应用拒绝用户 CA 时改用
+  支持用户 CA 的客户端或为固定证书应用配置 passthrough。
+- **清理：** 在 信任的凭据 → 用户 中移除 `ProxyBot Local CA`，把设备 Wi-Fi HTTP
+  代理恢复为“关闭/自动”，再停止/退出 Mac 上的 ProxyBot（及 Gateway 会话）。
+- **Xiaomi 10 / Android 13 实测：** `ProxyBot Local CA` 在 信任的凭据 → 用户
+  可见；`curl --cacert` 返回 `http=200`、`ssl_verify=0`；Desktop Traffic 记录到
+  `protocol=https status=200`；小米自带浏览器仍告警“并非来自可信的授权中心”，
+  无参数系统 curl 退出 60。历史记录见
+  [`docs/status/2026-12-26-physical-android-phone-validation.md`](../docs/status/2026-12-26-physical-android-phone-validation.md)，
+  MIN-62 报告/arm64 gate 证据见
+  [`docs/status/2026-12-27-min57-android-ca-guide.md`](../docs/status/2026-12-27-min57-android-ca-guide.md)。
+
 ## Open-source community Preview (MIN-38 D6-L)
 
 The project owner has decided that the current Desktop edition is an open-source
