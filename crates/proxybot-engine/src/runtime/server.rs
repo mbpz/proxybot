@@ -5,6 +5,14 @@
 //! The engine runtime owns the network/capture tasks and their lifecycle. It
 //! does not own the Web UI (axum/static frontend stays in the Lite adapter) or
 //! the platform Gateway/WireGuard runtime (MIN-49).
+//!
+//! All network tasks run on a runtime-owned Tokio runtime on a dedicated
+//! supervisor thread, not on the caller's Tokio runtime. Hudsucker spawns
+//! upgraded CONNECT and WebSocket forwarding tasks with plain `tokio::spawn`
+//! without its `ShutdownGuard`; stopping the caller-side proxy future alone
+//! would leave those tasks alive. Tearing down the dedicated runtime after a
+//! bounded graceful wait aborts every task it owns (including those detached
+//! upgrade tasks), so shutdown/join actually closes existing tunnels.
 
 use super::ca::{self, CaMaterial};
 use super::capture::{CaptureHandler, CaptureSink, CaptureState};
@@ -17,10 +25,12 @@ use hudsucker::certificate_authority::RcgenAuthority;
 use proxybot_core::CoreError;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::mpsc as std_mpsc;
 use std::sync::Arc;
+use std::thread;
 use std::time::Duration;
 use tokio::net::TcpListener;
-use tokio::sync::{watch, RwLock};
+use tokio::sync::{oneshot, watch, RwLock};
 use tokio::task::JoinHandle;
 
 const CA_CERT_TTL_SECS: u64 = 30 * 24 * 3600;
@@ -48,12 +58,14 @@ impl EngineControl for Engine {
 pub struct RuntimeConfig<H: HandoffProvider> {
     /// Explicit proxy listener (Lite: `0.0.0.0:<proxy-port>`).
     pub proxy_listen: SocketAddr,
-    /// Transparent adapter listener (Lite: loopback or `0.0.0.0` in gateway mode).
+    /// Transparent adapter listener (Lite: loopback or `0.0.0.0` in gateway
+    /// mode).
     pub transparent_listen: SocketAddr,
     /// Address the transparent adapter forwards to for the explicit proxy
     /// (Lite: `127.0.0.1:<proxy-port>`).
     pub explicit_proxy: SocketAddr,
-    /// TCP port used in synthesized CONNECT for the TLS branch (443 in production).
+    /// TCP port used in synthesized CONNECT for the TLS branch (443 in
+    /// production).
     pub tls_port: u16,
     /// Directory holding `ca.pem` / `ca.key` (Lite: data dir).
     pub ca_dir: PathBuf,
@@ -72,7 +84,8 @@ pub struct RuntimeConfig<H: HandoffProvider> {
     /// connector unchanged.
     pub upstream_tls_roots: Vec<Vec<u8>>,
     /// Maximum time to wait for graceful shutdown of proxy/transparent tasks
-    /// before aborting them and releasing listeners.
+    /// before aborting them, releasing listeners and tearing down the dedicated
+    /// network runtime (which aborts detached CONNECT/WebSocket tasks).
     pub join_timeout: Duration,
 }
 
@@ -115,17 +128,44 @@ impl<H: HandoffProvider> RuntimeConfig<H> {
         self
     }
 
-    /// Trust an extra DER-encoded upstream root certificate in addition to the
-    /// built-in webpki roots.
+    /// Trust an extra DER-encoded upstream root certificate in addition to
+    /// the built-in webpki roots.
     pub fn with_upstream_tls_root(mut self, root_der: Vec<u8>) -> Self {
         self.upstream_tls_roots.push(root_der);
         self
     }
 }
 
-/// Running engine capture runtime. Dropping it signals shutdown and aborts the
-/// listener tasks; call [`CaptureRuntime::shutdown`] (or `join`) for a
-/// cooperative stop that waits for task shutdown and joins the engine worker.
+/// Reply from the dedicated network-runtime startup.
+struct StartReply<H: HandoffProvider> {
+    proxy_addr: SocketAddr,
+    transparent_addr: SocketAddr,
+    ca_material: CaMaterial,
+    state: Arc<CaptureState<H>>,
+    stats: Arc<TransparentStats>,
+}
+
+/// Tasks created inside the dedicated runtime. They stay on that runtime and
+/// are dropped/aborted together when it is shut down.
+struct RuntimeStart<H: HandoffProvider> {
+    reply: StartReply<H>,
+    proxy_task: JoinHandle<Result<(), String>>,
+    transparent_task: JoinHandle<Result<(), String>>,
+}
+
+struct ShutdownRequest {
+    reply: Option<oneshot::Sender<Result<(), String>>>,
+}
+
+struct RuntimeSupervisor {
+    commands: std_mpsc::Sender<ShutdownRequest>,
+    thread: Option<thread::JoinHandle<()>>,
+}
+
+/// Running engine capture runtime. Dropping it signals shutdown and tears down
+/// the dedicated network runtime (including detached CONNECT/WebSocket tasks)
+/// before returning; call [`CaptureRuntime::shutdown`] for the awaited engine
+/// worker shutdown/join path.
 pub struct CaptureRuntime<H: HandoffProvider> {
     proxy_addr: SocketAddr,
     transparent_addr: SocketAddr,
@@ -133,98 +173,58 @@ pub struct CaptureRuntime<H: HandoffProvider> {
     state: Arc<CaptureState<H>>,
     stats: Arc<TransparentStats>,
     shutdown: watch::Sender<bool>,
-    proxy_task: Option<JoinHandle<Result<(), String>>>,
-    transparent_task: Option<JoinHandle<Result<(), String>>>,
+    supervisor: Option<RuntimeSupervisor>,
     engine_control: Arc<dyn EngineControl>,
-    join_timeout: Duration,
 }
 
 impl<H: HandoffProvider> CaptureRuntime<H> {
     /// Bind both listeners, load/create the CA, build the MITM proxy and start
-    /// the explicit proxy + transparent adapter tasks.
+    /// the explicit proxy + transparent adapter tasks on a dedicated,
+    /// runtime-owned Tokio runtime.
     pub async fn start(config: RuntimeConfig<H>) -> Result<Self> {
-        let proxy_listener = bind_capture_listener(config.proxy_listen, "explicit proxy").await?;
-        let transparent_listener =
-            bind_capture_listener(config.transparent_listen, "transparent adapter").await?;
-        let proxy_addr = proxy_listener.local_addr()?;
-        let transparent_addr = transparent_listener.local_addr()?;
-
-        let ca_material = ca::load_or_create(&config.ca_dir)?;
-        let issuer = ca::issuer(&ca_material)?;
-        let authority = RcgenAuthority::new(
-            issuer,
-            CA_CERT_TTL_SECS,
-            hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
-        );
-
-        let state = Arc::new(CaptureState {
-            store: config.store,
-            rules: config.rules,
-            passthrough: config.passthrough,
-            handoff: config.handoff,
-        });
-
+        let engine_control = config.engine_control.clone();
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
-        let proxy_task = if config.upstream_tls_roots.is_empty() {
-            let proxy = hudsucker::Proxy::builder()
-                .with_listener(proxy_listener)
-                .with_ca(authority)
-                .with_rustls_connector(hudsucker::rustls::crypto::aws_lc_rs::default_provider())
-                .with_http_handler(CaptureHandler::new(state.clone()))
-                .with_websocket_handler(CaptureHandler::new(state.clone()))
-                .with_graceful_shutdown(await_shutdown(shutdown_rx.clone()))
-                .build()
-                .context("build MITM proxy")?;
-            tokio::spawn(run_proxy(proxy))
-        } else {
-            let connector = build_upstream_connector(&config.upstream_tls_roots)?;
-            let proxy = hudsucker::Proxy::builder()
-                .with_listener(proxy_listener)
-                .with_ca(authority)
-                .with_http_connector(connector)
-                .with_http_handler(CaptureHandler::new(state.clone()))
-                .with_websocket_handler(CaptureHandler::new(state.clone()))
-                .with_graceful_shutdown(await_shutdown(shutdown_rx.clone()))
-                .build()
-                .context("build MITM proxy with custom upstream roots")?;
-            tokio::spawn(run_proxy(proxy))
-        };
+        let supervisor_shutdown = shutdown_tx.clone();
+        let (commands, command_rx) = std_mpsc::channel::<ShutdownRequest>();
+        let (start_tx, start_rx) = oneshot::channel::<Result<StartReply<H>, String>>();
+        let supervisor = thread::Builder::new()
+            .name("proxybot-runtime".into())
+            .spawn(move || {
+                runtime_supervisor_main(
+                    config,
+                    shutdown_rx,
+                    supervisor_shutdown,
+                    command_rx,
+                    start_tx,
+                );
+            })
+            .map_err(|error| anyhow::anyhow!("spawn capture runtime supervisor: {error}"))?;
 
-        let transparent_config = TransparentConfig::default();
-        let stats = transparent_config.stats.clone();
-        let transparent_handoff = Some(state.handoff.clone());
-        let tls_port = config.tls_port;
-        let explicit_proxy = config.explicit_proxy;
-        let transparent_task = tokio::spawn(async move {
-            match transparent::serve_on_listener_with_shutdown(
-                transparent_listener,
-                explicit_proxy,
-                transparent_handoff,
-                tls_port,
-                transparent_config,
-                shutdown_rx,
-            )
-            .await
-            {
-                Ok(()) => Ok(()),
-                Err(error) => {
-                    tracing::error!(%error, "transparent adapter stopped");
-                    Err(format!("transparent adapter stopped: {error}"))
-                }
+        let reply = match start_rx.await {
+            Ok(Ok(reply)) => reply,
+            Ok(Err(message)) => {
+                let _ = supervisor.join();
+                return Err(anyhow::anyhow!("{message}"));
             }
-        });
-
+            Err(_) => {
+                let _ = supervisor.join();
+                return Err(anyhow::anyhow!(
+                    "capture runtime supervisor exited before startup completed"
+                ));
+            }
+        };
         Ok(Self {
-            proxy_addr,
-            transparent_addr,
-            ca_material,
-            state,
-            stats,
+            proxy_addr: reply.proxy_addr,
+            transparent_addr: reply.transparent_addr,
+            ca_material: reply.ca_material,
+            state: reply.state,
+            stats: reply.stats,
             shutdown: shutdown_tx,
-            proxy_task: Some(proxy_task),
-            transparent_task: Some(transparent_task),
-            engine_control: config.engine_control,
-            join_timeout: config.join_timeout,
+            supervisor: Some(RuntimeSupervisor {
+                commands,
+                thread: Some(supervisor),
+            }),
+            engine_control,
         })
     }
 
@@ -259,7 +259,9 @@ impl<H: HandoffProvider> CaptureRuntime<H> {
     }
 
     /// Stop accepting traffic, join network tasks (bounded graceful wait with
-    /// abort fallback), close/join the engine worker and release listener ports.
+    /// abort fallback), tear down the dedicated runtime (closing detached
+    /// CONNECT/WebSocket tasks), close/join the engine worker and release
+    /// listener ports.
     pub async fn shutdown(&mut self) -> Result<()> {
         self.signal_shutdown();
         self.join().await
@@ -275,50 +277,33 @@ impl<H: HandoffProvider> CaptureRuntime<H> {
     pub async fn join(&mut self) -> Result<()> {
         self.signal_shutdown();
         let mut first_error: Option<anyhow::Error> = None;
-        let timeout = self.join_timeout;
 
-        if let Some(mut handle) = self.proxy_task.take() {
-            match tokio::time::timeout(timeout, &mut handle).await {
-                Ok(Ok(Ok(()))) => {}
-                Ok(Ok(Err(message))) => {
-                    first_error = Some(anyhow::anyhow!("{message}"));
-                }
-                Ok(Err(error)) => {
-                    first_error = Some(anyhow::anyhow!("MITM proxy task join failed: {error}"));
-                }
-                Err(_) => {
-                    tracing::warn!(
-                        ?timeout,
-                        "MITM proxy did not stop within join timeout; aborting task"
-                    );
-                    handle.abort();
-                    let _ = handle.await;
-                }
-            }
-        }
-
-        if let Some(mut handle) = self.transparent_task.take() {
-            match tokio::time::timeout(timeout, &mut handle).await {
-                Ok(Ok(Ok(()))) => {}
-                Ok(Ok(Err(message))) => {
-                    if first_error.is_none() {
-                        first_error = Some(anyhow::anyhow!("{message}"));
-                    }
-                }
-                Ok(Err(error)) => {
-                    if first_error.is_none() {
+        if let Some(mut supervisor) = self.supervisor.take() {
+            let (reply_tx, reply_rx) = oneshot::channel();
+            if supervisor
+                .commands
+                .send(ShutdownRequest {
+                    reply: Some(reply_tx),
+                })
+                .is_err()
+            {
+                first_error = Some(anyhow::anyhow!(
+                    "capture runtime supervisor is not accepting shutdown"
+                ));
+            } else {
+                match reply_rx.await {
+                    Ok(Ok(())) => {}
+                    Ok(Err(message)) => first_error = Some(anyhow::anyhow!("{message}")),
+                    Err(_) => {
                         first_error = Some(anyhow::anyhow!(
-                            "transparent adapter task join failed: {error}"
+                            "capture runtime supervisor stopped without a shutdown reply"
                         ));
                     }
                 }
-                Err(_) => {
-                    tracing::warn!(
-                        ?timeout,
-                        "transparent adapter did not stop within join timeout; aborting task"
-                    );
-                    handle.abort();
-                    let _ = handle.await;
+            }
+            if let Some(handle) = supervisor.thread.take() {
+                if handle.join().is_err() && first_error.is_none() {
+                    first_error = Some(anyhow::anyhow!("capture runtime supervisor panicked"));
                 }
             }
         }
@@ -343,14 +328,239 @@ impl<H: HandoffProvider> CaptureRuntime<H> {
 impl<H: HandoffProvider> Drop for CaptureRuntime<H> {
     fn drop(&mut self) {
         let _ = self.shutdown.send(true);
-        if let Some(handle) = self.proxy_task.take() {
-            handle.abort();
-        }
-        if let Some(handle) = self.transparent_task.take() {
-            handle.abort();
+        if let Some(mut supervisor) = self.supervisor.take() {
+            let _ = supervisor.commands.send(ShutdownRequest { reply: None });
+            if let Some(handle) = supervisor.thread.take() {
+                let _ = handle.join();
+            }
         }
         let _ = self.engine_control.shutdown_engine();
+        let _ = self.engine_control.join_engine();
     }
+}
+
+fn runtime_supervisor_main<H: HandoffProvider>(
+    config: RuntimeConfig<H>,
+    shutdown_rx: watch::Receiver<bool>,
+    shutdown_tx: watch::Sender<bool>,
+    commands: std_mpsc::Receiver<ShutdownRequest>,
+    start_tx: oneshot::Sender<Result<StartReply<H>, String>>,
+) {
+    let join_timeout = config.join_timeout;
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_name("proxybot-runtime-io")
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            let _ = start_tx.send(Err(format!("build capture runtime: {error}")));
+            return;
+        }
+    };
+
+    let started = runtime.block_on(start_runtime(config, shutdown_rx));
+    let RuntimeStart {
+        reply,
+        proxy_task,
+        transparent_task,
+    } = match started {
+        Ok(started) => started,
+        Err(error) => {
+            let _ = start_tx.send(Err(format!("{error:#}")));
+            runtime.shutdown_timeout(Duration::from_millis(100));
+            return;
+        }
+    };
+
+    if start_tx.send(Ok(reply)).is_err() {
+        // The start future was cancelled before CaptureRuntime was built.
+        let _ = shutdown_tx.send(true);
+        drop(runtime);
+        return;
+    }
+
+    let mut proxy_task = Some(proxy_task);
+    let mut transparent_task = Some(transparent_task);
+    match commands.recv() {
+        Ok(request) => {
+            let _ = shutdown_tx.send(true);
+            let first_error = runtime.block_on(join_network_tasks(
+                &mut proxy_task,
+                &mut transparent_task,
+                join_timeout,
+            ));
+            // This aborts detached CONNECT/WebSocket and other tasks that
+            // Hudsucker spawned without ShutdownGuard, and waits for all
+            // async tasks owned by the dedicated runtime to be dropped.
+            runtime.shutdown_timeout(join_timeout);
+            let result = match first_error {
+                Some(message) => Err(message),
+                None => Ok(()),
+            };
+            if let Some(reply) = request.reply {
+                let _ = reply.send(result);
+            }
+        }
+        Err(_) => {
+            // All command senders were dropped without an explicit shutdown
+            // request; still tear the network runtime down.
+            let _ = shutdown_tx.send(true);
+            drop(runtime);
+        }
+    }
+}
+
+async fn start_runtime<H: HandoffProvider>(
+    config: RuntimeConfig<H>,
+    shutdown_rx: watch::Receiver<bool>,
+) -> Result<RuntimeStart<H>> {
+    let RuntimeConfig {
+        proxy_listen,
+        transparent_listen,
+        explicit_proxy,
+        tls_port,
+        ca_dir,
+        store,
+        engine_control: _,
+        rules,
+        passthrough,
+        handoff,
+        upstream_tls_roots,
+        join_timeout: _,
+    } = config;
+
+    let proxy_listener = bind_capture_listener(proxy_listen, "explicit proxy").await?;
+    let transparent_listener =
+        bind_capture_listener(transparent_listen, "transparent adapter").await?;
+    let proxy_addr = proxy_listener.local_addr()?;
+    let transparent_addr = transparent_listener.local_addr()?;
+
+    let ca_material = ca::load_or_create(&ca_dir)?;
+    let issuer = ca::issuer(&ca_material)?;
+    let authority = RcgenAuthority::new(
+        issuer,
+        CA_CERT_TTL_SECS,
+        hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
+    );
+
+    let state = Arc::new(CaptureState {
+        store,
+        rules,
+        passthrough,
+        handoff,
+    });
+
+    let proxy_task = if upstream_tls_roots.is_empty() {
+        let proxy = hudsucker::Proxy::builder()
+            .with_listener(proxy_listener)
+            .with_ca(authority)
+            .with_rustls_connector(hudsucker::rustls::crypto::aws_lc_rs::default_provider())
+            .with_http_handler(CaptureHandler::new(state.clone()))
+            .with_websocket_handler(CaptureHandler::new(state.clone()))
+            .with_graceful_shutdown(await_shutdown(shutdown_rx.clone()))
+            .build()
+            .context("build MITM proxy")?;
+        tokio::spawn(run_proxy(proxy))
+    } else {
+        let connector = build_upstream_connector(&upstream_tls_roots)?;
+        let proxy = hudsucker::Proxy::builder()
+            .with_listener(proxy_listener)
+            .with_ca(authority)
+            .with_http_connector(connector)
+            .with_http_handler(CaptureHandler::new(state.clone()))
+            .with_websocket_handler(CaptureHandler::new(state.clone()))
+            .with_graceful_shutdown(await_shutdown(shutdown_rx.clone()))
+            .build()
+            .context("build MITM proxy with custom upstream roots")?;
+        tokio::spawn(run_proxy(proxy))
+    };
+
+    let transparent_config = TransparentConfig::default();
+    let stats = transparent_config.stats.clone();
+    let transparent_handoff = Some(state.handoff.clone());
+    let transparent_task = tokio::spawn(async move {
+        match transparent::serve_on_listener_with_shutdown(
+            transparent_listener,
+            explicit_proxy,
+            transparent_handoff,
+            tls_port,
+            transparent_config,
+            shutdown_rx,
+        )
+        .await
+        {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                tracing::error!(%error, "transparent adapter stopped");
+                Err(format!("transparent adapter stopped: {error}"))
+            }
+        }
+    });
+
+    Ok(RuntimeStart {
+        reply: StartReply {
+            proxy_addr,
+            transparent_addr,
+            ca_material,
+            state,
+            stats,
+        },
+        proxy_task,
+        transparent_task,
+    })
+}
+
+async fn join_network_tasks(
+    proxy_task: &mut Option<JoinHandle<Result<(), String>>>,
+    transparent_task: &mut Option<JoinHandle<Result<(), String>>>,
+    timeout: Duration,
+) -> Option<String> {
+    let mut first_error: Option<String> = None;
+
+    if let Some(mut handle) = proxy_task.take() {
+        match tokio::time::timeout(timeout, &mut handle).await {
+            Ok(Ok(Ok(()))) => {}
+            Ok(Ok(Err(message))) => first_error = Some(message),
+            Ok(Err(error)) => {
+                first_error = Some(format!("MITM proxy task join failed: {error}"));
+            }
+            Err(_) => {
+                tracing::warn!(
+                    ?timeout,
+                    "MITM proxy did not stop within join timeout; aborting task"
+                );
+                handle.abort();
+                let _ = handle.await;
+            }
+        }
+    }
+
+    if let Some(mut handle) = transparent_task.take() {
+        match tokio::time::timeout(timeout, &mut handle).await {
+            Ok(Ok(Ok(()))) => {}
+            Ok(Ok(Err(message))) => {
+                if first_error.is_none() {
+                    first_error = Some(message);
+                }
+            }
+            Ok(Err(error)) => {
+                if first_error.is_none() {
+                    first_error = Some(format!("transparent adapter task join failed: {error}"));
+                }
+            }
+            Err(_) => {
+                tracing::warn!(
+                    ?timeout,
+                    "transparent adapter did not stop within join timeout; aborting task"
+                );
+                handle.abort();
+                let _ = handle.await;
+            }
+        }
+    }
+
+    first_error
 }
 
 async fn await_shutdown(mut shutdown: watch::Receiver<bool>) {

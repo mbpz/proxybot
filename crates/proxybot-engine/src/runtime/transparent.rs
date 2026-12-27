@@ -25,6 +25,32 @@ const MAX_TRANSPARENT_CONNECTIONS: usize = 256;
 const WIREGUARD_PREAMBLE: &str = "PBWG1 ";
 const WIREGUARD_PREAMBLE_MAGIC: &[u8] = b"PBWG1";
 
+/// Validate a TLS SNI server name before it is used in a synthesized CONNECT,
+/// Host header, or log line. TLS SNI carries an ASCII DNS host name (IDNs are
+/// represented by their `xn--` punycode form); IP literals, CR/LF, spaces,
+/// control characters and malformed DNS labels are rejected.
+pub fn is_valid_sni_hostname(name: &str) -> bool {
+    if name.is_empty() || name.len() > 253 || !name.is_ascii() {
+        return false;
+    }
+    let name = name.strip_suffix('.').unwrap_or(name);
+    if name.is_empty() || name.parse::<std::net::IpAddr>().is_ok() {
+        return false;
+    }
+    name.split('.').all(|label| {
+        if label.is_empty() || label.len() > 63 {
+            return false;
+        }
+        let bytes = label.as_bytes();
+        if bytes[0] == b'-' || bytes[bytes.len() - 1] == b'-' {
+            return false;
+        }
+        bytes
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
+    })
+}
+
 /// Default time allowed to receive the first protocol bytes on a new
 /// connection. Covers idle clients and slow partial prefixes that never reach
 /// the five-byte protocol discriminator.
@@ -765,7 +791,8 @@ pub fn parse_sni(record: &[u8]) -> Option<String> {
             }
             let name_len = u16::from_be_bytes([data[3], data[4]]) as usize;
             let name = data.get(5..5 + name_len)?;
-            return String::from_utf8(name.to_vec()).ok();
+            let name = String::from_utf8(name.to_vec()).ok()?;
+            return is_valid_sni_hostname(&name).then_some(name);
         }
         cursor += len;
     }
@@ -789,5 +816,35 @@ mod tests {
             find_header_end(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n"),
             Some(27)
         );
+    }
+
+    #[test]
+    fn sni_hostname_validation_accepts_dns_and_punycode_only() {
+        for good in [
+            "example.com",
+            "sub.EXAMPLE.com.",
+            "xn--bcher-kva.example",
+            "localhost",
+        ] {
+            assert!(is_valid_sni_hostname(good), "expected valid SNI: {good:?}");
+        }
+        let long_label = format!("{}.example", "a".repeat(64));
+        let long_name = format!("{}.example", "a".repeat(250));
+        for bad in [
+            "",
+            "bad host",
+            "evil\r\nX-ProxyBot-Handoff: forged",
+            "evil\u{0000}.com",
+            "a..b",
+            "-bad.example",
+            "bad-.example",
+            "example.com:443",
+            "127.0.0.1",
+            "éxample.com",
+            long_label.as_str(),
+            long_name.as_str(),
+        ] {
+            assert!(!is_valid_sni_hostname(bad), "expected invalid SNI: {bad:?}");
+        }
     }
 }

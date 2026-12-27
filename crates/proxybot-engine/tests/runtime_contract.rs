@@ -244,10 +244,10 @@ fn pem_to_der(cert_pem: &str) -> Vec<u8> {
         .unwrap()
 }
 
-fn tls_server_config(ca: &CaMaterial) -> Arc<hudsucker::rustls::ServerConfig> {
+fn tls_server_config(ca: &CaMaterial, ca_key_pem: &str) -> Arc<hudsucker::rustls::ServerConfig> {
     use hudsucker::rcgen::{CertificateParams, DnType, ExtendedKeyUsagePurpose, Issuer, KeyPair};
     use hudsucker::rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
-    let ca_key = KeyPair::from_pem(&ca.key_pem).unwrap();
+    let ca_key = KeyPair::from_pem(ca_key_pem).unwrap();
     let issuer = Issuer::from_ca_cert_pem(&ca.cert_pem, ca_key).unwrap();
     let server_key = KeyPair::generate().unwrap();
     let mut params = CertificateParams::new(vec!["localhost".to_string()]).unwrap();
@@ -279,12 +279,12 @@ struct TlsUpstream {
 }
 
 impl TlsUpstream {
-    fn start(ca: &CaMaterial) -> Self {
+    fn start(ca: &CaMaterial, ca_key_pem: &str) -> Self {
         use std::io::{Read as _, Write as _};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let addr = listener.local_addr().unwrap();
-        let server_config = tls_server_config(ca);
+        let server_config = tls_server_config(ca, ca_key_pem);
         let stop = Arc::new(AtomicBool::new(false));
         let stop_thread = stop.clone();
         let thread = std::thread::spawn(move || {
@@ -562,7 +562,8 @@ async fn runtime_tls_mitm_capture_and_restart_preserves_history() {
     // Pre-create the CA so the local upstream and proxy share one trusted CA;
     // runtime startup must reload this exact persisted pair.
     let ca = proxybot_engine::runtime::ca::load_or_create(&env.dir).unwrap();
-    let tls_upstream = TlsUpstream::start(&ca);
+    let ca_key_pem = std::fs::read_to_string(env.dir.join("ca.key")).unwrap();
+    let tls_upstream = TlsUpstream::start(&ca, &ca_key_pem);
     let upstream_port = tls_upstream.addr.port();
 
     let engine = open_engine(&env, 8);

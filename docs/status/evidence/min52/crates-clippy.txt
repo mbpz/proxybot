@@ -1,0 +1,2 @@
+    Checking proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-d1b2-runtime-fix/crates/proxybot-engine)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.10s

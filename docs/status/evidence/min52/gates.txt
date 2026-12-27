@@ -1,0 +1,12 @@
+crates_test_exit=0
+min51_review_test_exit=0
+runtime_contract_test_exit=0
+crates_clippy_exit=0
+crates_fmt_exit=0
+minimal_test_exit=0
+minimal_clippy_exit=0
+minimal_fmt_exit=1
+engine_boundary_exit=0
+core_boundary_exit=0
+release_build_exit=0
+lite_runtime_smoke_exit=0
