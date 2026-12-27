@@ -1,0 +1,33 @@
+binary=<temp-target>/release/proxybot
+data_dir=<tmp>/...
+ports proxy=55681 transparent=55682 web=55683 ca=55684
+setup.platform=macos proxy_port=55681 transparent_port=55682 web_port=55683 ca_port=55684
+setup.ca_url=http://127.0.0.1:55684/ca.crt passthrough_path=<tmp>/...
+PASS CLI/Web setup metadata matches start arguments
+PASS CA URL preserved
+PASS web/CA ports preserved
+PASS runtime generated ca.pem/ca.key in data dir
+PASS CA page serves persisted ca.pem bytes
+PASS embedded Web UI index served
+PASS gateway status endpoint reachable
+PASS explicit HTTP proxy forwarded local upstream response
+PASS explicit HTTP request captured in SQLite/API
+PASS explicit HTTP response body captured
+PASS transparent adapter forwarded plain HTTP request
+PASS transparent HTTP request captured
+PASS explicit proxy accepted websocket upgrade
+PASS websocket echo frame forwarded through proxy
+ws_frames=2 c2s_payload=hello s2c_payload=echo:hello host=127.0.0.1
+PASS proxy accepted CONNECT example.com:443 for /
+FAIL TLS MITM response received for /
+Traceback (most recent call last):
+  File "<worktree>/docs/status/evidence/min48/lite-runtime-smoke.py", line 511, in <module>
+    main()
+  File "<worktree>/docs/status/evidence/min48/lite-runtime-smoke.py", line 414, in main
+    tls_head, tls_body = tls_via_proxy(proxy_port, "example.com", 443, ca_pem_path, "/")
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/docs/status/evidence/min48/lite-runtime-smoke.py", line 316, in tls_via_proxy
+    check("200 OK" in head and len(body) > 0, f"TLS MITM response received for {path}")
+  File "<worktree>/docs/status/evidence/min48/lite-runtime-smoke.py", line 28, in check
+    raise AssertionError(message)
+AssertionError: TLS MITM response received for /

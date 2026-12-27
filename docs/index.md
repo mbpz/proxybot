@@ -24,9 +24,13 @@ phone Gateway uncovered). Windows x64 physical (MIN-9) and macOS Intel (MIN-10)
 lanes were canceled due unavailable hardware — not passed and not pending.
 Hosted clean ARM64 VM run `51904935024` passed published-install and macOS
 System-keychain trust/uninstall cleanup (**PASS=87/0**, not a physical Mac);
-interactive physical-Mac Gateway and signing/Gatekeeper remain open.
-Published 2.0.0 and 2.1.1 macOS archives are checksum-verified but unsigned and
-not notarized.
+interactive physical-Mac Gateway remains uncovered. Open-source community
+policy (ADR-0020): Apple Developer ID signing/notarization/Gatekeeper are no
+longer release blockers or claimed; published and future community macOS
+archives are checksum-verified **unsigned / not Developer ID signed / not
+notarized** (arm64 linker ad-hoc signature may exist; not Apple signing).
+Published 2.1.1 predates the Rust WireGuard Gateway code; current source/local
+unsigned build is the Gateway RC path.
 
 ProxyBot is one Rust CLI plus a local web UI. It starts an explicit HTTP proxy,
 terminates TLS with a local CA, records HTTP/HTTPS/WebSocket traffic, and can
@@ -75,9 +79,12 @@ Then:
 The HTTP proxy does not change host routing. On macOS, the Rust-native WireGuard
 Release Candidate opt-in path needs no root/TUN/pf/sing-box; the explicit
 SingBox Beta compatibility path uses TUN + pf + a separately installed GPL-3.0
-sing-box binary with `-tags with_gvisor` (never bundled). The legacy `gateway
-start` default remains SingBox Beta compatibility until MIN-26; see
-[Gateway Beta](gateway-beta.md).
+sing-box binary with `-tags with_gvisor` (never bundled). Under the MIN-26
+decision (ADR-0020) Gateway stays Beta, WireGuard stays RC opt-in, and the
+legacy `gateway start` default remains SingBox Beta compatibility with explicit
+`--transport singbox` fallback; no GA/default switch is claimed. Current source
+includes Gateway RC; published 2.1.1 predates it. See
+[Gateway Beta](gateway-beta.md) and [community release notes](gateway-release-notes.md).
 
 ## What it records
 

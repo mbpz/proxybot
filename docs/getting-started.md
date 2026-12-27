@@ -13,7 +13,7 @@ and does not change the computer's routing.
 
 | Platform | Published release | Hosted CI | Physical-device acceptance |
 | --- | --- | --- | --- |
-| macOS arm64/x64 | 2.1.1 archives in `minimal-v2.1.1` | Passed (`51889312128`; release run `51890630390`) | Hosted clean ARM64 VM published-install/System-keychain trust **PASS=87/0** (not physical Mac); local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32; real Mi 10 explicit-proxy with MIUI limitation; physical-Mac interactive Gateway/signing open; Intel physical lane Canceled (MIN-10, not passed) |
+| macOS arm64/x64 | 2.1.1 archives in `minimal-v2.1.1` | Passed (`51889312128`; release run `51890630390`) | Hosted clean ARM64 VM published-install/System-keychain trust **PASS=87/0** (not physical Mac); local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32; real Mi 10 explicit-proxy with MIUI limitation; physical-Mac interactive Gateway open; unsigned community artifacts (no Apple signing/Gatekeeper claim); Intel physical lane Canceled (MIN-10, not passed) |
 | Windows x64 | 2.1.1 ZIP in `minimal-v2.1.1` | Passed (`51889312128`): tests, package, web UI/CA/HTTP smoke | Canceled — hardware unavailable (MIN-9, not passed); no physical device proxy/CA/firewall checks |
 
 **2.1.1 is published** as `minimal-v2.1.1` (GitHub Release `ProxyBot CLI
@@ -34,8 +34,9 @@ phone Gateway uncovered). Windows physical (MIN-9) and Intel physical (MIN-10)
 lanes were canceled due unavailable hardware — not passed and not pending.
 Hosted clean ARM64 VM run `51904935024` additionally passed published install,
 System-keychain CA trust, captured HTTPS and product uninstall cleanup
-(**PASS=87/0**, not a physical Mac). Interactive physical-Mac Gateway and
-physical-Mac signing/Gatekeeper remain open. See
+(**PASS=87/0**, not a physical Mac). Interactive physical-Mac Gateway remains
+uncovered; Apple Developer ID signing/notarization/Gatekeeper is no longer a
+release blocker or claim (unsigned open-source community policy, ADR-0020). See
 `docs/status/2026-12-26-min11-clean-host-validation.md` and
 `docs/status/2026-12-26-release-2.1.1.md`.
 
@@ -56,13 +57,24 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-From a checkout:
+From a checkout (current source includes the Rust WireGuard Gateway RC; the
+published 2.1.1 tag predates it):
 
 ```bash
-sh minimal/install.sh
-# or a local build:
+sh minimal/package.sh
+(cd minimal/dist && shasum -a 256 -c proxybot-min-*-apple-darwin.tar.gz.sha256)
+PROXYBOT_LOCAL_ARCHIVE="$PWD/minimal/dist/$(ls minimal/dist | grep 'proxybot-min-.*\.tar\.gz$' | head -1)" \
+  PROXYBOT_PREFIX="$HOME/.local/bin" sh minimal/install.sh
+proxybot --version
+# or development build/install:
 sh minimal/dev-install.sh
 ```
+
+macOS community artifacts are **unsigned / not Developer ID signed / not
+notarized** (ADR-0020); no Apple signing/Gatekeeper claim is made. On arm64 the
+Rust linker may attach an ad-hoc linker signature (not Apple signing);
+Gatekeeper may warn or block depending on download path/policy. See
+[Gateway community release notes](gateway-release-notes.md).
 
 ## Install on Windows x64
 
@@ -139,12 +151,17 @@ If the CA page is unreachable from the device:
 
 ## Gateway Beta
 
-Gateway is macOS only and is a separate Beta path. The release binary ships the
-Rust-native WireGuard Release Candidate opt-in path (`--transport wireguard`;
-no root/TUN/pf/sing-box); the explicit SingBox Beta compatibility path retains
-TUN + pf + root and requires a separately installed, non-bundled sing-box built
-with `-tags with_gvisor`. The legacy `gateway start` default remains SingBox
-Beta compatibility until MIN-26; see [Gateway Beta](gateway-beta.md).
+Gateway is macOS only and is a separate **Beta** path. The current source
+binary ships the Rust-native WireGuard **Release Candidate opt-in** path
+(`--transport wireguard`; no root/TUN/pf/sing-box); the explicit SingBox Beta
+compatibility path retains TUN + pf + root and requires a separately installed,
+non-bundled sing-box built with `-tags with_gvisor`. The MIN-26 decision
+(ADR-0020) keeps the legacy `gateway start` default as SingBox Beta
+compatibility and explicit `--transport singbox` as fallback/rollback; no GA,
+default switch or physical-device acceptance is claimed. Published 2.1.1
+predates the Rust WireGuard Gateway code, so use current source/local unsigned
+community build for Gateway. See [Gateway Beta](gateway-beta.md) and
+[Gateway release notes](gateway-release-notes.md).
 
 ## Uninstall / update
 

@@ -10,7 +10,9 @@ ProxyBot is a lightweight MITM traffic debugger for mobile and test devices.
 One Rust binary provides an explicit HTTP proxy, a local web UI, a locally
 generated CA, and an optional macOS Gateway Beta (Rust-native WireGuard-first;
 explicit SingBox Beta compatibility uses a separately installed GPL-3.0
-sing-box that is never bundled).
+sing-box that is never bundled). ProxyBot is an open-source community edition
+distributed outside the Apple App Store; macOS community artifacts are
+unsigned / not Developer ID signed / not notarized (ADR-0020).
 
 Use ProxyBot only on devices, applications, and networks you own or are
 authorized to test. Captured traffic, private keys, and certificates are
@@ -40,6 +42,23 @@ installs to `~/.local/bin`:
 curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
 proxybot --version
 ```
+
+Published **2.1.1** is an unsigned community release for explicit HTTP proxy
+capture; its tag (`5eba36e`) predates the Rust WireGuard Gateway code. For the
+current Gateway RC, build/install the unsigned community source archive:
+
+```bash
+sh minimal/package.sh
+(cd minimal/dist && shasum -a 256 -c proxybot-min-*-apple-darwin.tar.gz.sha256)
+PROXYBOT_LOCAL_ARCHIVE="$PWD/minimal/dist/$(ls minimal/dist | grep 'proxybot-min-.*\.tar\.gz$' | head -1)" \
+  PROXYBOT_PREFIX="$HOME/.local/bin" sh minimal/install.sh
+```
+
+These are **unsigned community** artifacts: no Developer ID signing,
+notarization, stapling or Gatekeeper verification is required or claimed. The
+arm64 Rust linker may attach an ad-hoc linker signature (not Apple signing);
+Gatekeeper may warn or block depending on download path/policy — do not disable
+Gatekeeper. See [Gateway community release notes](docs/gateway-release-notes.md).
 
 **Windows x64** — download the ZIP and `.sha256` from the
 [latest release](https://github.com/mbpz/proxybot/releases), verify the
@@ -84,48 +103,56 @@ ProxyBot only affects applications configured to use it.
 ## Gateway Beta (macOS)
 
 Gateway is the macOS Beta feature for devices that cannot use an HTTP proxy.
-It has two explicitly selected backends:
+It has two explicitly selected backends. **MIN-26 decision (ADR-0020,
+2026-12-27): Gateway stays Beta, WireGuard stays Release Candidate opt-in, the
+legacy default remains SingBox Beta compatibility, and there is no GA/default
+switch or stable Gateway Release.**
 
-- **SingBox (Beta compatibility)** — the unchanged default `gateway start`
-  until the MIN-26 GA decision. Requires root, macOS TUN/pf and a separately
-  installed, unmodified GPL-3.0 sing-box v1.14.4-compatible binary built with
-  `-tags with_gvisor`; ProxyBot does not bundle or redistribute it. The default
-  Release is **not** yet free of that prerequisite.
+- **SingBox (Beta compatibility)** — the unchanged default `gateway start`.
+  Requires root, macOS TUN/pf and a separately installed, unmodified GPL-3.0
+  sing-box v1.14.4-compatible binary built with `-tags with_gvisor`; ProxyBot
+  does not bundle or redistribute it.
 - **WireGuard (Release Candidate, opt-in)** — selected only with
   `--transport wireguard`; Rust-native and requires no root/TUN/pf/launchd or
-  sing-box. The MIN-26 GA decision owns any default switch.
+  sing-box. Explicit `--transport singbox` remains the fallback/rollback.
 
 Both backends share one engine-owned host-wide exclusivity lease and never run
 in parallel; switching keeps WireGuard peer state, device registry, legacy
 Gateway state and SQLite history intact. `proxybot gateway doctor` renders a
 typed compatibility report (root/TUN/pf, sing-box availability, version hints,
 lease conflicts, WireGuard RC prerequisites and migration hints); unknown
-checks are never reported as success.
+checks are never reported as success. Physical iPhone/Android/desktop WireGuard
+matrix evidence remains uncovered (MIN-24); under community Preview scope it is
+recommended Canceled/non-blocking, not claimed as physical acceptance.
 
 ```bash
 # Terminal 1: normal HTTP proxy used by either Gateway backend
-proxybot start
-
-# SingBox Beta compatibility (default until MIN-26; root + external sing-box)
-sudo proxybot gateway install-service --singbox /path/to/sing-box
-sudo proxybot gateway start --transport singbox
-proxybot gateway status
+proxybot start --no-open
 
 # WireGuard Release Candidate opt-in (no root/TUN/pf/sing-box)
 proxybot gateway peer add "Phone" --qr terminal
 proxybot gateway start --transport wireguard
-proxybot gateway doctor --transport wireguard
+proxybot gateway status
+proxybot gateway stop              # release lease/ports; restore device networking automatic
+
+# Fallback/rollback: SingBox Beta compatibility (root + operator-supplied sing-box)
+sudo proxybot gateway start --transport singbox --singbox /path/to/sing-box
+sudo proxybot gateway stop
+proxybot gateway doctor
 ```
 
-For SingBox, set the device Wi-Fi **gateway** to the Mac's LAN IP and turn the
-HTTP proxy off. Stop and remove the service with `sudo proxybot gateway stop`
-and `sudo proxybot gateway uninstall-service`.
+On the device import the one-time WireGuard config/QR for WireGuard, or set
+Wi-Fi **gateway** to the Mac's LAN IP with HTTP proxy off for SingBox; restore
+device networking to automatic when the Gateway is stopped. Community binaries
+that include the Rust WireGuard Gateway must be built from current source or a
+future owner-published unsigned community release; published 2.1.1 predates it.
 
 Gateway is Beta. Neither backend decrypts UDP, QUIC or DNS; certificate-pinned
 apps may fail; networking is not automatically reconfigured after Wi-Fi or IP
 changes. Restore the device to automatic networking when the Gateway is not
-running. See the [Gateway guide](docs/gateway-beta.md) and the
-[compatibility/migration/rollback matrix](docs/gateway-compatibility-migration.md).
+running. See the [Gateway guide](docs/gateway-beta.md),
+[compatibility/migration/rollback matrix](docs/gateway-compatibility-migration.md)
+and [community release notes](docs/gateway-release-notes.md).
 
 ## Commands
 
@@ -177,11 +204,14 @@ on phones must be removed manually. System Keychain removal may require
   hardware validation claim.
 - **Gateway Beta** is macOS only and has additional routing and compatibility
   limits. It is not covered by the Core HTTP-proxy support claim.
-- **Signing:** published macOS archives are checksum-verified but not Developer
-  ID signed or notarized. The next tag release workflow now requires Apple
-  Developer ID/hardened-runtime/notarization credentials from CI secrets; no
-  signed/notarized Gateway Release exists yet (the gate is BLOCKED without
-  credentials). Gatekeeper behavior depends on how the archive is downloaded.
+- **Signing/distribution:** open-source community edition outside the App Store
+  (ADR-0020). Published 2.0.0/2.1.1 and future community macOS archives are
+  checksum-verified **unsigned / not Developer ID signed / not notarized**
+  artifacts; the release workflow requires no Apple credentials and performs no
+  Developer ID or ad-hoc signing step or notarization/Gatekeeper verification
+  (arm64 linker ad-hoc signature may exist as toolchain behavior; not Apple
+  signing). Gatekeeper may warn or block depending on download path/policy. No
+  Apple-signed/notarized/Gatekeeper-verified release is claimed.
 - **Native desktop shell (Rune, PB2-D0 / PB2-D3 / MIN-32/43/47/34):** the pinned-Rune
   D3 production shell with real `proxybot-engine`/`proxybot-core` backend, D2 profile
   lease lifecycle, real SQLite/CA/listeners, typed Tokio bridge and entry-gate release
@@ -220,7 +250,8 @@ sh minimal/rc-smoke-test.sh          # clean-install/HTTP/HTTPS/uninstall smoke
 - [Profile lease, discovery and schema protocol](docs/profile-lease-protocol.md)
 - [Gateway Beta](docs/gateway-beta.md)
 - [Gateway compatibility, migration and rollback](docs/gateway-compatibility-migration.md)
-- [Gateway Release notes draft](docs/gateway-release-notes.md) and [dependency/license audit](docs/legal/gateway-dependency-audit.md) (unpublished readiness, not a signed release)
+- [Gateway community release notes](docs/gateway-release-notes.md), [open-source closure report](docs/status/2026-12-27-gateway-opensource-closure.md) and [dependency/license audit](docs/legal/gateway-dependency-audit.md) (unsigned community readiness; no new tag/Release; six license-text UNKNOWNs disclosed, not legal advice)
+- [ADR-0020: open-source community distribution and Gateway Beta/RC decision](docs/adr/0020-open-source-community-and-gateway-beta.md)
 - [Status and known limitations](docs/status.md)
 - [Architecture decisions](docs/adr/README.md)
 - [Native desktop shell (Rune, PB2-D3)](desktop/README.md), [shell contract](docs/desktop-shell-contract.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)

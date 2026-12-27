@@ -17,9 +17,9 @@ qualified open-source licensing professional review the obligations.
 | Tested validation baseline | sing-box v1.14.4, revision `c005f35300ce76427dc285481ec5695f5b179cd2`, Go 1.26.10, tags include `with_gvisor`, `with_quic` (from earlier validation record) |
 | Runtime version check | **not enforced**; gateway checks binary path and runs `sing-box check -c <config>`, then launches; no `sing-box version`/revision/build-tag validation |
 | Where binary comes from | operator supplies via `--singbox`, `PROXYBOT_SINGBOX_BIN`, known paths or `PATH` |
-| macOS code signing | **not signed / not notarized for published 2.0.0 and 2.1.1**; the next tag release workflow is gated on Developer ID/hardened runtime/notarization secrets, with no credentials configured here (BLOCKED, no signed release exists) |
+| macOS code signing | **unsigned open-source community policy (ADR-0020)**: no Developer ID signing, no notarization, no stapling, no Gatekeeper verification required or claimed; published 2.0.0/2.1.1 and future community artifacts are labeled unsigned / not Developer ID signed / not notarized (arm64 Rust linker may attach an ad-hoc linker signature; not Apple signing) |
 | Windows code signing | no Authenticode step in packaging/release workflow (`unsigned` in the release manifest) |
-| Rust release artifact | Rust-native WireGuard-first Gateway path is compiled in; no sing-box binary/source is bundled, linked or redistributed. Legacy `gateway start` default selection remains SingBox Beta compatibility until MIN-26; WireGuard is explicit `--transport wireguard` |
+| Rust release artifact | Rust-native WireGuard-first Gateway path is compiled in; no sing-box binary/source is bundled, linked or redistributed. Legacy `gateway start` default selection remains SingBox Beta compatibility under the MIN-26 decision (ADR-0020: no default switch); WireGuard is explicit `--transport wireguard` |
 
 ### Repository evidence
 
@@ -52,29 +52,31 @@ qualified open-source licensing professional review the obligations.
     `sing-box run -c <config>`.
   - `minimal/src/launchd.rs:134-152` accepts an explicit/env/known-path sing-box
     binary for the service plist.
-- macOS signing/notarization configuration (MIN-23):
-  - The minimal CLI is distributed as a standalone tarball binary, not a signed
-    `.app`/DMG bundle; no entitlements file is committed.
-  - `.github/workflows/minimal-release.yml` now gates macOS tag builds on
-    Developer ID Application credentials from CI secrets only, bound only as
-    step-level env on the preflight and sign steps (the build job has no
-    job-level secret env; cargo/build.rs/cache/package/upload steps do not
-    inherit signing/notary secrets); no literal credential values are
-    committed. `.github/scripts/macos-signing-preflight.sh`
-    reports `BLOCKED` when the required secret names are absent (the state in
-    this environment); `.github/scripts/macos-sign-and-notarize.sh` implements
-    hardened runtime signing, `notarytool ... --wait`, and `spctl` verification
-    with a non-secret signing report. A raw Mach-O CLI tarball is not staplable
-    (`stapling: not_applicable_raw_binary`), and no stapler receipt is claimed.
-  - No signed/notarized release has been produced. Published 2.0.0 and 2.1.1
-    assets were built by the earlier unsigned workflow and remain unsigned and
-    not notarized history. `minimal-trial-build.yml` artifacts remain unsigned
-    read-only trial builds, not a signed release.
+- macOS signing/notarization configuration (updated by ADR-0020 open-source community decision, 2026-12-27):
+  - The minimal CLI is distributed as a standalone tarball binary, not a
+    signed `.app`/DMG bundle; no entitlements file is committed.
+  - `.github/workflows/minimal-release.yml` no longer references Apple
+    credentials or signing/notarization tools and does **not** require
+    Developer ID Application signing, hardened runtime, notarization, stapling
+    or Gatekeeper verification. It records an unsigned-community status report
+    per macOS target (`status=unsigned-community-not-notarized`,
+    `developerIdSigned=false`, `notarized=false`, `gatekeeperVerified=false`),
+    and `generate-release-manifest.py` requires those reports while rejecting
+    forged signed/notarized claims.
+  - Published 2.0.0 and 2.1.1 assets and future community artifacts are
+    **unsigned / not Developer ID signed / not notarized**. On arm64 macOS the
+    Rust linker may embed an ad-hoc linker signature (`adhoc,linker-signed`);
+    that is a toolchain artifact, not Apple signing, not notarization and not
+    Gatekeeper acceptance. No Apple-signed/notarized/Gatekeeper-verified release
+    exists or is claimed.
+  - `.github/scripts/macos-signing-preflight.sh` and
+    `.github/scripts/macos-sign-and-notarize.sh` remain optional legacy helpers
+    for a future explicit signed-distribution decision; they are not used by
+    the release workflow and no real signature/notarization receipt is claimed.
   - ADR-0006 recorded a signed/notarized contract for the former Tauri desktop;
-    ADR-0012 moved the active product to the minimal CLI, and ADR-0014 records
-    the unsigned/unnotarized history. MIN-23 adds the workflow configuration and
-    dry-run checks only; actual credentials/notarization/Gatekeeper acceptance
-    remain blocked.
+    ADR-0012 moved the active product to the minimal CLI; ADR-0014 records the
+    GPL/not-legal-advice boundary; ADR-0020 supersedes the Apple signing gate
+    for open-source community distribution (no App Store).
 
 ## Current Beta posture (satisfied vs open)
 
@@ -170,15 +172,13 @@ Before bundling, modifying, or offering commercial/external support:
   checksums plus a release manifest. Published macOS 2.0.0 and 2.1.1 assets
   were produced by the earlier unsigned workflow. Treat them as
   checksum-verified but **unsigned and not notarized**.
-- The tag release workflow now (MIN-23) requires Developer ID Application
-  credentials from CI secrets only, bound only as step-level env on the
-  preflight and sign steps (no build job-level secret env; cargo/build.rs/
-  package/upload steps do not inherit them); `.github/scripts/macos-signing-preflight.sh`
-  reports `BLOCKED` without them, and `.github/scripts/macos-sign-and-notarize.sh`
-  configures hardened runtime signing (`codesign --force --options runtime
-  --timestamp`), `notarytool submit --wait` and `spctl --assess --type execute`
-  verification. Credentials are absent in this environment: no signed or
-  notarized release exists.
+- Under ADR-0020 (open-source community policy, 2026-12-27), the tag release
+  workflow no longer requires or references Apple Developer ID credentials or
+  signing/notarization tools; it produces unsigned community artifacts with
+  unsigned status reports. The legacy preflight/signing scripts remain optional
+  history only. No Apple-signed/notarized/Gatekeeper-verified release exists or
+  is claimed; arm64 linker ad-hoc signature is disclosed as non-Apple toolchain
+  behavior, not signing.
 - A raw Mach-O CLI in a tar.gz has no `.app`/DMG/pkg bundle to staple; the
   signing report records `stapling: not_applicable_raw_binary`, not a stapler
   receipt. A future bundle/DMG/pkg flow must add `stapler validate` and
@@ -203,13 +203,18 @@ Before bundling, modifying, or offering commercial/external support:
 - Unsigned/unnotarized binaries can be warned about or blocked by Gatekeeper or
   enterprise policy; this repository does not claim universal launch success or
   provide instructions to disable Gatekeeper.
-- Current support statements must say published assets are unsigned/unnotarized
-  and that no signed release exists yet, and clean external Mac Gatekeeper
-  acceptance remains unverified. Do not describe the configured signing gate
-  or local fake-tool dry-run as a completed signature/notarization/Gatekeeper
-  receipt.
+- Current support statements must say community artifacts are unsigned / not
+  Developer ID signed / not notarized and that no Apple signing/notarization/
+  Gatekeeper acceptance is claimed; arm64 linker ad-hoc signature is disclosed
+  as non-Apple toolchain behavior. Gatekeeper may warn or block; no clean
+  external-Mac Gatekeeper acceptance is claimed. Do not describe any unsigned
+  or local build as a completed signature/notarization/Gatekeeper receipt.
 
-### Engineering recommendation before external/commercial distribution
+### Optional future Apple signing path (not required for open-source community distribution)
+
+Under ADR-0020 this is **not a release blocker and not claimed**; open-source
+community artifacts are distributed unsigned. If the owner later chooses an
+Apple-signed distribution (separate product decision):
 
 1. Obtain an Apple Developer ID Application identity (owner/product decision;
    credentials must be stored as CI secrets, never in the repository).
@@ -246,12 +251,17 @@ Before bundling, modifying, or offering commercial/external support:
 git ls-files | grep -iE 'sing-box|singbox'
 # Only ProxyBot config/examples/docs paths are expected.
 
-# Signing configuration is gated on CI secrets and must remain BLOCKED locally:
-bash .github/scripts/macos-signing-preflight.sh --dry-run
-# -> MACOS_SIGNING_STATUS: BLOCKED, missing CI secret names (values never printed)
+# Open-source community policy: release workflow has no Apple signing/notary
+# gates or secrets; unsigned-community status reports are required by manifest:
+grep -nE 'unsigned-community|secrets\.|Developer ID Application|notarytool' \
+  .github/workflows/minimal-release.yml .github/scripts/generate-release-manifest.py
 
-# Real signing scripts are only invoked by the release workflow with secrets:
-grep -rnE 'codesign|notarytool|stapler|spctl' .github/scripts .github/workflows minimal | head
+# Optional legacy Apple-signing helpers are not used by the release workflow:
+bash .github/scripts/macos-signing-preflight.sh --dry-run
+# -> MACOS_SIGNING_STATUS: BLOCKED without local Apple secrets (not a release blocker)
+
+# No codesign/notarytool/stapler/spctl execution is performed by minimal-release.yml:
+grep -rnE 'codesign|notarytool|stapler|spctl' .github/workflows/minimal-release.yml || true
 
 # For a built archive (local example):
 sh minimal/package.sh

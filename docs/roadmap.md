@@ -78,14 +78,16 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
 - Interactive sleep/wake, Wi-Fi/CIDR switching, real-phone Gateway routing and
   physical-Mac Gateway validation remain unverified; the Mi 10 evidence is
   explicit proxy only, not Gateway.
-- Signed/notarized macOS distribution and Gatekeeper acceptance on a clean
-  external Mac; published 2.0.0 and 2.1.1 macOS assets are checksum-verified but
-  unsigned and unnotarized. MIN-23 adds a CI-secret-gated Developer ID/
-  hardened-runtime/notarization workflow and fake-tool dry-run, but without
-  Apple credentials the release gate is **BLOCKED** and no signed/notarized
-  Gateway Release exists. Commercial/external distribution also requires
-  qualified GPL-3.0 review and signing/notarization gates (ADR-0014,
-  `docs/legal/sing-box.md`).
+- Open-source community distribution (ADR-0020, 2026-12-27): Apple App Store,
+  Developer ID signing, notarization, stapling and Gatekeeper acceptance are
+  **no longer release blockers or claimed**. Published 2.0.0/2.1.1 and future
+  community macOS artifacts are checksum-verified **unsigned / not Developer ID
+  signed / not notarized**; the release workflow has no Apple secrets/signing
+  gate, rejects forged signed claims, and emits unsigned-community status
+  reports. Arm64 linker ad-hoc signature is disclosed as non-Apple toolchain
+  behavior; Gatekeeper may warn/block. Qualified GPL-3.0 review and six
+  license-text `UNKNOWN` crates remain disclosed/not legal clearance (ADR-0014
+  GPL boundary retained).
 - Windows x64 physical-device lane (MIN-9) and macOS Intel physical-device lane
   (MIN-10) were canceled by the user due unavailable hardware — not passed and
   not pending; published ZIP/CI are not device acceptance.
@@ -103,28 +105,32 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
   27 PASS, Lite runtime 27 PASS, rc-smoke PASS=25, cargo-deny/inventory/UI).
   Device probe found no authorized Android (`adb devices -l` empty), no
   iPhone/`devicectl`, and no standard desktop WireGuard app/`wg`; physical
-  iPhone/Android/desktop WG matrix is **BLOCKED/UNEXECUTED**. MIN-24 remains
-  In Progress; no MIN-26 default switch or Release claim. Prior Mi 10
-  explicit-proxy, hosted VM and loopback evidence are not physical Gateway
-  acceptance.
+  iPhone/Android/desktop WG matrix is **BLOCKED/UNEXECUTED**. **Open-source
+  closure (ADR-0020):** MIN-24 physical acceptance is recommended
+  Canceled/non-blocking for community Preview, with evidence retained; no
+  physical acceptance is claimed and any future GA claim must complete it.
+- **MIN-26 decision (ADR-0020):** Gateway remains Beta; WireGuard remains RC
+  opt-in; legacy default remains SingBox Beta compatibility; explicit
+  `--transport singbox` is fallback/rollback; no GA/default switch/Release.
+  Recommended Done as explicit Beta/RC decision.
+- **MIN-23 closure (ADR-0020):** unsigned open-source community release
+  workflow/manifest/checks/tests pass; Apple signing blocker removed; six
+  license-text `UNKNOWN` crates disclosed (not legal clearance). Recommended
+  Done.
+- **MIN-15 cleanup:** MIN-23 closure + MIN-26 Beta/RC decision retire the
+  "must switch to GA" parent expectation; recommended Done/Canceled cleanup.
 
 ## Next
 
-1. Complete interactive sleep/wake, Wi-Fi/CIDR, real-phone Gateway routing and
-   physical-Mac Gateway checks on an isolated interactive root host. The
-   automated non-interactive root subset passed run `51898438567`; the MIN-24
-   R9-D physical WireGuard matrix (real iPhone, Android, desktop WG client) is
-   BLOCKED/UNEXECUTED in the current environment (see matrix/evidence). MIN-9
-   (Windows physical) and MIN-10 (Intel physical) lanes are canceled due
-   unavailable hardware, not pending.
-2. Expand lifecycle fault injection and release packaging checks. Clean-host
-   published install/System-keychain acceptance passed on hosted VM run
-   `51904935024`; local upgrade and real Mi 10 explicit-proxy evidence are also
-   recorded.
-3. Complete signing/notarization and physical external-Mac Gatekeeper checks.
-5. Revisit the ingress adapter only if an ADR-0013 trigger is met (shared-NAT
+1. Community release owner action: publish a new **unsigned community** tag/
+   Release from current code so downloadable assets include the Rust WireGuard
+   Gateway RC; existing 2.1.1 predates it. No tag/Release is created by closure.
+2. Optional future GA/physical work (not a community Preview blocker): complete
+   physical iPhone/Android/desktop WireGuard matrix (MIN-24), interactive
+   sleep/wake/Wi-Fi/CIDR/real-phone Gateway checks, signing/notarization only if
+   owner later chooses a signed distribution, and qualified GPL-3.0/license
+   review before bundling/modifying/commercial distribution (ADR-0014/0020).
+3. Revisit the ingress adapter only if an ADR-0013 trigger is met (shared-NAT
    attribution, per-connection ingress identity or stable device auth).
-6. Complete macOS signing/notarization and qualified GPL-3.0 review before
-   external/commercial distribution (ADR-0014).
 
 See [status](status.md) and [release checklist](release-checklist.md).

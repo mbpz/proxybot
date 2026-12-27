@@ -1,0 +1,28 @@
+PASS peer add via migrated engine CLI exits 0
+PASS peer add emits one-time delivery
+PASS peer add includes delivery but script does not print it
+PASS private key not echoed in summary log
+PASS private key not written to stderr
+PASS peer list exits 0
+PASS peer list shows active peer
+PASS peer list omits private key
+PASS peer list exposes id and public key metadata
+PASS peer rotate-key exits 0 with one-time delivery
+PASS peer rotate-key generates a new device key
+PASS peer rotate-key invalidates the old public key
+PASS server key rotation increments generation
+PASS server rotation reports peers requiring reissue
+PASS endpoint-hints uses detected/override LAN IP
+PASS peer revoke removes public key from active list
+PASS revoked peer public key is no longer authorized/listed
+PASS server-config prints warning and config
+PASS server-config does not leak device private keys
+PASS gateway status dispatches through migrated engine status path
+PASS initialize WireGuard peer state for daemon lifecycle smoke
+PASS initialize WireGuard peer state with explicit listen port
+PASS gateway start --transport wireguard spawns injected host executable and prints typed outcome
+PASS WireGuard daemon start outcome reports bound UDP address and peers
+PASS gateway status prints migrated WireGuard daemon status
+PASS gateway stop stops owned WireGuard daemon and prints typed outcome
+PASS gateway status reports stopped after WireGuard daemon shutdown
+MIN49_GATEWAY_CLI_SMOKE_PASS

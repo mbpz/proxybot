@@ -3,8 +3,10 @@
 
 The publish job runs this after downloading build artifacts; it refuses to
 write a manifest if any checksum sidecar, required archive entry, forbidden
-sing-box entry, license/SBOM digest, or macOS signing report is missing or
-invalid. Output is deterministic for a given asset directory and source commit.
+sing-box entry, license/SBOM digest, or unsigned-community status report is
+missing or invalid, or if a report claims Apple Developer ID signing,
+notarization or Gatekeeper verification. Output is deterministic for a given
+asset directory and source commit.
 
 Usage:
   python3 .github/scripts/generate-release-manifest.py \
@@ -111,32 +113,39 @@ def verify_archives(assets: Path) -> None:
             fail(f"{name} contains forbidden bundled GPL/sing-box entries: {', '.join(forbidden)}")
 
 
-def verify_signature_reports(assets: Path) -> list[dict]:
+def verify_unsigned_reports(assets: Path) -> list[dict]:
+    """Require explicit unsigned-community status; never accept forged signed claims."""
     reports = []
+    required = {
+        "distribution": "open-source-community",
+        "signing": "unsigned-community",
+        "developerIdSigned": False,
+        "adHocSigningStep": False,
+        "notarized": False,
+        "stapled": False,
+        "gatekeeperVerified": False,
+        "status": "unsigned-community-not-notarized",
+    }
     for target in MACOS_TARGETS:
         name = f"signing-report-{target}.json"
         path = assets / name
         if not path.is_file():
-            fail(f"missing macOS signing report {name}; signed/notarized release is blocked")
+            fail(f"missing macOS unsigned-community status report {name}")
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as error:
-            fail(f"invalid signing report {name}: {error}")
-        required = {
-            "signing": "Developer ID Application",
-            "hardenedRuntime": True,
-            "codesignVerify": True,
-            "notarization": "Accepted",
-            "gatekeeper": "accepted",
-            "stapling": "not_applicable_raw_binary",
-            "status": "signed-notarized-verified",
-        }
+            fail(f"invalid unsigned-community status report {name}: {error}")
+        if not isinstance(data, dict):
+            fail(f"{name}: report is not a JSON object")
+        if data.get("target") != target:
+            fail(f"{name}: target mismatch")
         for key, expected in required.items():
             if data.get(key) != expected:
                 fail(f"{name}: expected {key}={expected!r}, got {data.get(key)!r}")
-        if data.get("target") != target:
-            fail(f"{name}: target mismatch")
-        reports.append({"target": target, "report": name, **{k: data[k] for k in required}})
+        for forbidden_key in ("notarization", "gatekeeper", "stapling", "hardenedRuntime", "codesignVerify"):
+            if forbidden_key in data:
+                fail(f"{name}: signed/notarized claim field {forbidden_key!r} is not allowed in an unsigned community report")
+        reports.append({"target": target, "report": name, **required})
     return reports
 
 
@@ -177,9 +186,15 @@ def main() -> int:
             "tag": args.tag,
             "version": args.version,
         },
+        "distribution": {
+            "channel": "open-source-community",
+            "appStore": False,
+            "appleSigningRequired": False,
+            "unsignedCommunityArtifacts": True,
+        },
         "licenses": {},
         "signing": {
-            "macos": verify_signature_reports(args.assets_dir),
+            "macos": verify_unsigned_reports(args.assets_dir),
             "windows": {
                 "status": "unsigned",
                 "note": "no Authenticode signing is configured; Windows release asset is checksum-verified only",
@@ -216,7 +231,7 @@ def main() -> int:
     )
     print(
         f"RELEASE_MANIFEST_OK: tag={args.tag} commit={args.commit} "
-        f"artifacts={len(artifacts)} macos_signed={len(manifest['signing']['macos'])}"
+        f"artifacts={len(artifacts)} macos_unsigned={len(manifest['signing']['macos'])}"
     )
     return 0
 

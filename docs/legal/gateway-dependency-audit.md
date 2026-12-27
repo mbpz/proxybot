@@ -9,9 +9,12 @@
   `x86_64-pc-windows-msvc`) reachable through normal/build edges, with
   emphasis on the Rust-native WireGuard-first Gateway data plane.
 - **Status:** engineering audit complete for the locked graph; qualified legal
-  review, Apple Developer ID credentials/notarization, and physical external-Mac
-  Gatekeeper validation are **not completed** and remain `UNKNOWN`/`BLOCKED`
-  (see §6). This is not legal advice.
+  review and physical-device acceptance remain **not completed/UNKNOWN**
+  (see §6). Under the owner's open-source community decision (ADR-0020,
+  2026-12-27), Apple Developer ID credentials/notarization/stapling/Gatekeeper
+  are **no longer release blockers or claimed**; community artifacts are
+  unsigned / not Developer ID signed / not notarized (arm64 linker ad-hoc
+  signature may exist and is not Apple signing). This is not legal advice.
 
 ## 1. What is actually shipped (default vs compatibility)
 
@@ -29,10 +32,11 @@ is **Rust-WireGuard-first**:
   ProxyBot generates JSON config and invokes an operator-supplied, unmodified
   **GPL-3.0 `sing-box`** binary (`sing-box check` / `sing-box run`). The binary
   is **not bundled, linked, redistributed or modified** and is not in any
-  release archive. The legacy `gateway start` default selection remains
-  SingBox Beta compatibility until the MIN-26 GA decision (MIN-29 boundary);
-  the release artifact nevertheless ships the Rust WireGuard-first path in the
-  same binary and never contains sing-box/GPL code. See
+  release archive. Under the MIN-26 decision (ADR-0020) the legacy `gateway
+  start` default selection remains SingBox Beta compatibility with WireGuard as
+  explicit RC opt-in (no default switch/GA); the release artifact nevertheless
+  ships the Rust WireGuard-first path in the same binary and never contains
+  sing-box/GPL code. See
   `docs/gateway-compatibility-migration.md` and `docs/legal/sing-box.md`.
 - Packaging copies only `proxybot`, `LICENSE`, `THIRD_PARTY.md`,
   `THIRD_PARTY_INVENTORY.json`, `THIRD_PARTY_SBOM.cdx.json`,
@@ -217,25 +221,28 @@ dev-only or non-release lock packages (flagged in the inventory).
 - **Legal review:** `UNKNOWN` — no qualified counsel review has been performed.
 - **Complete license-text coverage:** `UNKNOWN` for the 6 packages above whose
   crate packages do not include license files (declared expressions recorded).
-- **Apple signing/notarization:** `BLOCKED` — no Developer ID Application P12,
-  keychain password, App Store Connect API key ID/issuer/private key are
-  configured in CI secrets in this environment; no signed or notarized
-  Gateway Release exists. The release workflow now gates tag releases on
-  these secrets and the local dry-run test uses fake tools only; it cannot
-  produce or claim a real signature/notarization/Gatekeeper receipt.
-- **Stapling:** not applicable to the current raw Mach-O CLI inside a tar.gz
-  (no `.app`/DMG/pkg); the signing script records
-  `stapling: not_applicable_raw_binary` and verifies `codesign`/`notarytool`/
-  `spctl`, not a stapler receipt. A bundle/DMG/pkg format requires a future
-  artifact change and validation.
-- **Clean external macOS Gatekeeper / physical external Mac:** `UNKNOWN` /
-  not executed — requires an Apple-signed/notarized artifact and an external
-  macOS machine or physical device; no physical evidence is claimed here.
+- **Apple signing/notarization:** **not required and not claimed** under the
+  open-source community policy (ADR-0020). The release workflow no longer
+  references Apple credentials or signing/notarization tools; community
+  artifacts are labeled unsigned / not Developer ID signed / not notarized
+  (`unsigned-community-not-notarized`). On arm64 macOS the linker may embed an
+  ad-hoc signature that is not Apple signing/notarization/Gatekeeper acceptance.
+  No real Apple signature/notarization/receipt exists or is claimed.
+- **Stapling / Gatekeeper:** not performed or claimed; raw Mach-O CLI tarball is
+  not staplable (no `.app`/DMG/pkg). Gatekeeper may warn/block unsigned
+  downloads depending on path/quarantine/host policy; no clean external-Mac
+  Gatekeeper acceptance is claimed.
+- **Physical external Mac / iPhone / Android / desktop WireGuard client:**
+  `BLOCKED/UNEXECUTED` in the existing MIN-24 matrix; no physical evidence is
+  claimed. Under community Preview scope this is recommended
+  Canceled/non-blocking; any future GA claim requires completing it.
 - **Windows Authenticode/SmartScreen:** not configured (`unsigned`); no claim
   is made for Windows signing. Physical Windows/Intel/phone lanes remain
   canceled/not passed from prior release evidence.
-- **MIN-26 GA default switch:** not performed; default `gateway start` remains
-  SingBox Beta compatibility until the separate MIN-26 decision.
+- **MIN-26 decision (2026-12-27, ADR-0020):** Gateway remains Beta; WireGuard
+  remains RC opt-in; default `gateway start` remains SingBox Beta compatibility;
+  explicit `--transport singbox` is fallback/rollback; no GA/default switch
+  claimed.
 
 See `docs/status/2026-12-27-min23-gw-r8-release-license.md` for the delivery
 report, evidence paths and the gate checklist.

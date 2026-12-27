@@ -1,5 +1,31 @@
 # ProxyBot minimal changelog
 
+## [Unreleased] — open-source community closure documentation/CI
+
+No new version/tag/Release has been created. Documentation and release CI now
+reflect the owner's open-source community policy (ADR-0020) and the Gateway
+status decision; business/Rust behavior is unchanged:
+
+- **Unsigned community distribution:** macOS Developer ID signing/notarization/
+  stapling/Gatekeeper are no longer release blockers or claimed. The release
+  workflow performs no Apple signing or ad-hoc signing step and requires
+  unsigned-community status reports; the release manifest rejects forged
+  signed/notarized claims. Existing 2.1.1 assets remain unsigned history; on
+  arm64 the Rust linker may attach an ad-hoc linker signature (not Apple
+  signing).
+- **Gateway Beta/RC decision:** Gateway remains Beta; WireGuard remains Release
+  Candidate opt-in (`--transport wireguard`); legacy default `gateway start`
+  remains SingBox Beta compatibility; explicit `--transport singbox` remains
+  fallback/rollback. No GA/default switch/stable Gateway Release; physical
+  iPhone/Android/desktop WireGuard matrix (MIN-24) remains uncovered and is
+  recommended Canceled/non-blocking for community Preview.
+- **Standalone/no-sing-box/unInstall data boundary unchanged:** no sing-box/GPL
+  binary is bundled; six license-text `UNKNOWN` crates remain disclosed (not
+  legal advice/clearance).
+- Published `minimal-v2.1.1` tag predates the Rust WireGuard Gateway code; use
+  current source/local unsigned community build or a future owner-published
+  unsigned release for Gateway RC.
+
 ## [2.1.1] — 2026-12-26
 
 Release-engineering patch; functional behavior is the same as 2.1.0. This is

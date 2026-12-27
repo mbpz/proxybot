@@ -3,7 +3,8 @@ name: Minimal CLI trial build (no publish)
 # Manual, read-only trial build for checking a branch/tag/commit before a real
 # release. Artifacts are uploaded as workflow artifacts only; this workflow has
 # no release, tag, or push capability. Trial artifacts are unsigned and are
-# NOT a signed/notarized Gateway Release. Publishing lives exclusively in
+# NOT a published Gateway Release; unsigned community workflow artifacts only
+# (no Apple signing/notarization claim, ADR-0020). Publishing lives exclusively in
 # minimal-release.yml on a minimal-v* tag push.
 on:
   workflow_dispatch:

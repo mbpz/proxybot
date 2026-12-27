@@ -1,0 +1,9 @@
+$ adb devices -l
+List of devices attached
+
+$ xcrun devicectl list devices
+xcrun: error: unable to find utility "devicectl", not a developer tool or in PATH
+$ command -v wg
+(none)
+$ WireGuard-like apps under /Applications
+(none)

@@ -8,8 +8,9 @@ Rust-native WireGuard Release Candidate opt-in path (`--transport wireguard`)
 does not invoke sing-box and the archive contains no sing-box/GPL binary or
 source. SingBox Beta compatibility remains an external, operator-supplied
 GPL-3.0 process; it is **never bundled** by ProxyBot. The legacy `gateway
-start` default selection remains SingBox Beta compatibility until the MIN-26
-GA decision (see `docs/gateway-compatibility-migration.md`). The Rust crates
+start` default selection remains SingBox Beta compatibility under the MIN-26
+decision (ADR-0020: Beta/RC opt-in, no GA/default switch; see
+`docs/gateway-compatibility-migration.md`). The Rust crates
 pinned in `minimal/Cargo.lock` are compiled/statically linked into the
 `proxybot` binary.
 

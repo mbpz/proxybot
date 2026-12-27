@@ -1,0 +1,13 @@
+issue=MIN-23/MIN-24/MIN-26/MIN-15 Gateway open-source delivery closure
+date=2026-12-27
+base_main=5e0fca8c87e5a2f3487f0c1e1f3a3d63440ba7ca
+branch=claude/gw-opensource-closure
+worktree=.agents/worktrees/claude-gw-opensource-closure
+host=macOS 27.3.1 arm64
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo=cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+distribution_policy=open-source-community-unsigned (ADR-0020)
+app_store=false; apple_signing_required=false; apple_signing_claimed=false
+real_apple_credentials_read=false; real_notarization_or_gatekeeper_run=false
+published_assets_changed=false; new_tag_or_release_created=false
+business_code_changed=false

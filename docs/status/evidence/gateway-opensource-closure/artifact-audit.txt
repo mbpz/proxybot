@@ -1,0 +1,14 @@
+Local unsigned community package artifact audit
+archive=minimal/dist/proxybot-min-aarch64-apple-darwin.tar.gz
+bytes=5197018
+sha256=e9f611fb5ff3e6e5f40289bd4b45935b76175a296eba219c8d2c83861ebc48bd
+sidecar=e9f611fb5ff3e6e5f40289bd4b45935b76175a296eba219c8d2c83861ebc48bd  proxybot-min-aarch64-apple-darwin.tar.gz
+entries=._proxybot, proxybot, ._LICENSE, LICENSE, ._THIRD_PARTY.md, THIRD_PARTY.md, ._THIRD_PARTY_INVENTORY.json, THIRD_PARTY_INVENTORY.json, ._THIRD_PARTY_SBOM.cdx.json, THIRD_PARTY_SBOM.cdx.json, ._THIRD_PARTY_LICENSES.md, THIRD_PARTY_LICENSES.md, ._uninstall.sh, uninstall.sh
+sing_box_entries=[]
+LICENSE bytes=1083
+THIRD_PARTY.md bytes=26287
+THIRD_PARTY_INVENTORY.json bytes=213103
+THIRD_PARTY_SBOM.cdx.json bytes=179246
+THIRD_PARTY_LICENSES.md bytes=2381789
+uninstall.sh bytes=658
+proxybot bytes=10126864
