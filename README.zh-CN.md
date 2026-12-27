@@ -159,8 +159,8 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
   [desktop/README.md](desktop/README.md)、[桌面壳契约](docs/desktop-shell-contract.md)、
   [桌面 Traffic 契约](docs/desktop-traffic-contract.md)
   和 [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)。PB2-D4 Traffic
-  切片（MIN-37）已在基于 `main@aa7a468` 的独立复核分支实现 typed 查询/详情/导出、
-  过滤、实时冻结缺口规则、有界详情缓存与 10 万历史基准，当前等待监督复核。
+  切片（MIN-37）已验收并合入 `main@528afb3`，包含 typed 查询/详情/导出、过滤、
+  实时冻结缺口规则、有界详情缓存与通过的 10 万历史基准。
 
 完整支持边界见[状态说明](docs/status.md)和[发布检查清单](docs/release-checklist.md)。
 

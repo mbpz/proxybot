@@ -18,10 +18,11 @@ contracts and placeholders.
 Protocol/bridge/redaction/budget/limits: [`docs/desktop-shell-contract.md`](../docs/desktop-shell-contract.md).
 Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
 
-## D4 Traffic shell (MIN-37 / PB2-D4 — pending review)
+## D4 Traffic shell (MIN-37 / PB2-D4 — accepted on main)
 
-On branch `claude/pb2-d4-traffic` (based on `main@c6b9b2f`, merged
-`main@aa7a468` before final validation), the Traffic page is implemented on the
+Implemented on branch `claude/pb2-d4-traffic` (based on `main@c6b9b2f`, merged
+`main@aa7a468` before final validation) and accepted into `main` at `528afb3`.
+The Traffic page is implemented on the
 D3 real-engine typed bridge: bounded filter/pagination `Query::ListRequests`
 with `ListFilter`/`PageCursor`, on-demand `RequestDetail`/`TlsHosts`/`WsHosts`/
 `WsFrames`, typed `ClearCaptures`, coalesced live worker event batches with

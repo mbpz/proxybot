@@ -2,14 +2,15 @@
 
 - **Date:** 2026-12-27
 - **Branch / worktree:** `claude/pb2-d4-traffic` at
-  `.agents/worktrees/claude-pb2-d4-traffic`
+  `.agents/worktrees/claude-pb2-d4-traffic`; accepted by the supervisor and
+  fast-forward merged into `main` at `528afb3`.
 - **Base:** `main@c6b9b2f`; latest `main@aa7a468` (D5-A/B/C foundation) merged
   before final validation (`e170e49`); D5 files/core/engine were not edited.
 - **Commits:** `1570908` typed traffic bridge/virtual shell; `9111ff4`
-  detail/export/filter safety + D4 tests; `e170e49` merge `main`; final
-  docs/scripts/evidence fix commit on branch (SHA reported to supervisor).
-- **Status:** D4-A/B/C/D/E implemented and locally verified; **MIN-37 remains
-  In Progress pending supervisor review/merge**.
+  detail/export/filter safety + D4 tests; `e170e49` merge `main`; `528afb3`
+  D4 gates, 100k benchmark, docs and evidence.
+- **Status:** D4-A/B/C/D/E implemented, independently verified and merged into
+  `main`; **MIN-37 is Done**. Inherited platform/package limits remain as listed.
 - **Contract / limits:** [`docs/desktop-traffic-contract.md`](../desktop-traffic-contract.md).
 
 ## 0. What was delivered
