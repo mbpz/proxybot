@@ -1,8 +1,8 @@
 binary=minimal/target/release/proxybot
-data_dir=/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/proxybot-min48-smoke-oxon2n2l/data
-ports proxy=63665 transparent=63666 web=63667 ca=63668
-setup.platform=macos proxy_port=63665 transparent_port=63666 web_port=63667 ca_port=63668
-setup.ca_url=http://127.0.0.1:63668/ca.crt passthrough_path=/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/proxybot-min48-smoke-oxon2n2l/data/rules/passthrough.txt
+data_dir=/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/proxybot-min48-smoke-zx92n451/data
+ports proxy=55751 transparent=55752 web=55753 ca=55754
+setup.platform=macos proxy_port=55751 transparent_port=55752 web_port=55753 ca_port=55754
+setup.ca_url=http://127.0.0.1:55754/ca.crt passthrough_path=/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/proxybot-min48-smoke-zx92n451/data/rules/passthrough.txt
 PASS CLI/Web setup metadata matches start arguments
 PASS CA URL preserved
 PASS web/CA ports preserved

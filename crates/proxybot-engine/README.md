@@ -18,6 +18,18 @@ wireguard_runtime, wireguard_daemon}` are compiled only under
 Gateway support exists; CLI parsing (`clap`), Web UI, install/update/uninstall flows,
 platform shim injection, sniff/tun-probe and embedded assets stay in `minimal/`.
 
+Host executable injection / typed outcomes: reusable engine start/install/daemon paths
+never call `std::env::current_exe`. Hosts inject a `host_program` (Lite passes its own
+`proxybot` executable; other frontends can pass a bound CLI sidecar) via
+`gateway::run::StartOptions` / `SingBoxOptions.host_program` / explicit
+`launchd::install(program, ..)` and `wireguard_daemon::start_detached(program, ..)`
+arguments. The engine returns typed outcomes (`GatewayStartOutcome`,
+`GatewayStopOutcome`, `GatewayStatusReport`, `Launchd*Outcome`,
+`WireGuardStartOutcome`/`WireGuardStopOutcome`/`WireGuardDaemonStatus`, `Pf*Outcome`)
+and never prints CLI text on these paths; the minimal CLI adapters format and print the
+human output. Command/plist builders (`supervisor_command`, `render_plist`,
+`daemon_command`) are public and unit-tested for injected paths/argv compatibility.
+
 It depends on `proxybot-core` for domain DTOs/contracts and on UI-free runtime-only
 crates (`rusqlite`, Tokio, `aws-lc-rs`, Hudsucker/hyper-rustls/webpki-roots,
 http-body-util/flate2/brotli, boringtun/smoltcp/qrcode/zeroize, YAML/JSON/base64/tracing).

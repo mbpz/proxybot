@@ -36,6 +36,14 @@ else
   echo "no rune, axum, clap, tauri or embedded Lite Web asset references in engine src/"
 fi
 
+echo "== host program injection boundary (engine Gateway) =="
+if grep -RIn 'std::env::current_exe' "$ROOT/src"; then
+  echo "FORBIDDEN implicit current_exe in engine src/ (host executables must be injected)"
+  STATUS=1
+else
+  echo "engine src/ never resolves current_exe; host/sidecar paths are injected"
+fi
+
 echo "== direct dependency allow-list (proxybot-engine/Cargo.toml) =="
 if ! python3 - "$ROOT/Cargo.toml" <<'EOF_PY'
 import sys

@@ -23,6 +23,62 @@ is compiled only under `#[cfg(target_os = "macos")]`. No Windows Gateway support
 fabricated. The engine does not depend on Rune, axum/Web UI types, embedded Lite assets,
 or `clap`; `libc` is a macOS-only dependency.
 
+## 0.1 Merge of main@cc28c50 (MIN-52) and supervisor F1 follow-up
+
+- **Merge:** `main@cc28c50` (MIN-52 runtime tunnel/CA/SNI/body hardening) was merged into
+  this branch at commit `a4127aa`. The only conflict, `minimal/src/wireguard_runtime.rs`,
+  was resolved by keeping the engine thin re-export and porting MIN-52's test CA private
+  key adaptation into `crates/proxybot-engine/src/gateway/wireguard_runtime.rs`:
+  `tls-e2e-ca` and `tls-soak-ca` tests now read persisted `ca.key` (`ca_key_pem`) instead
+  of the now-private `CaMaterial.key_pem`; the MIN-52 change in
+  `crates/proxybot-engine/tests/runtime_contract.rs` is preserved. `min51_review` (8
+  passed) and all moved engine tests pass after the merge.
+- **F1 host/sidecar executable injection (no implicit `current_exe`):**
+  - `gateway::run::StartOptions` carries explicit `host_program`; `gateway::run::start`
+    consumes it and returns typed `GatewayStartOutcome`; `supervisor_command(program, …)`
+    is a public tested Command builder. The engine never calls
+    `std::env::current_exe` and rejects an empty injected program.
+  - `gateway::transport::SingBoxOptions` has `host_program` (empty rejected before
+    start/install); `SingBoxTransport::start_with_outcome` passes it through;
+    `install_service`/`uninstall_service` return typed launchd outcomes.
+  - `gateway::wireguard_daemon::start_detached(program, options, policy)` takes explicit
+    host program and returns `WireGuardStartOutcome`; `daemon_command(program, …)` is a
+    public tested Command builder; empty program is rejected before preflight/spawn.
+  - `gateway::launchd::install(program, args)` takes explicit host program and returns
+    `LaunchdInstallOutcome`; `render_plist(program, args)` and `service_arguments(args)`
+    are public tested builders preserving ProgramArguments order/flags.
+  - Minimal CLI adapters resolve `std::env::current_exe()` at the host boundary and pass
+    it in (main `SingBoxOptions.host_program`; minimal `launchd::install`;
+    minimal `wireguard_daemon::start_detached`). Rune/other hosts can pass a bound CLI
+    sidecar path instead.
+  - Engine boundary script now additionally fails if `std::env::current_exe` appears
+    anywhere in `crates/proxybot-engine/src`.
+- **Typed/programmatic engine results; CLI text moved to minimal adapters:**
+  - Engine returns `GatewayStartOutcome` (`Started{…}` / `DelegatedToLaunchd{…}` with
+    warnings), `GatewayStopOutcome` (`NotRunning` / `AlreadyStopped` /
+    `Stopped{stale_recovery}`), `GatewayStatusReport`/`GatewayStatusDetails`,
+    `LaunchdInstallOutcome`/`LaunchdUninstallOutcome`/`LaunchdStartOutcome`,
+    `WireGuardStartOutcome`/`WireGuardStopOutcome`/`WireGuardDaemonStatus`, and
+    `PfInstallOutcome`/`PfUninstallOutcome`.
+  - Engine Gateway non-test paths contain no `println!`/`eprintln!` (daemon write-state
+    errors use `tracing::error!`); all human CLI output/status/summary formatting lives in
+    `minimal/src/{gateway_run,gateway,launchd,wireguard_daemon}.rs`, preserving existing
+    CLI wording/ordering (confirmed by release CLI and runtime smokes).
+  - `gateway::wireguard_daemon::status_lines` display formatting moved to minimal; two
+    display-formatting tests moved to minimal, while engine keeps typed daemon state
+    tests; engine `gateway::run` status test uses typed report fields.
+- **New builder/injection regression tests (engine):**
+  - `gateway::run::tests::supervisor_command_uses_injected_host_program_and_preserves_argv`,
+    `start_rejects_missing_host_program_injection`;
+  - `gateway::launchd::tests::render_plist_uses_injected_host_program_and_preserves_service_args`,
+    `install_rejects_missing_host_program_injection`;
+  - `gateway::wireguard_daemon::tests::daemon_command_uses_injected_host_program_and_preserves_argv`,
+    `start_detached_rejects_missing_host_program_injection`.
+- **Minimal adapter tests:** `wireguard_daemon::tests` retain status formatting policy/
+  legacy-counter truth coverage moved with the formatter; Lite CLI smoke now also starts,
+  checks status of, and stops a detached WireGuard gateway daemon through the injected
+  host executable (no self-spawn path ambiguity).
+
 ## 1. Migrated assets / engine ownership
 
 | Asset | Engine module | Minimal adapter / CLI remainder |
@@ -123,9 +179,9 @@ engine workspace's ignored `r10b_` release gates with `PROXYBOT_BIN` pointing at
 | Check | Command | Result |
 | --- | --- | --- |
 | crates fmt | `cargo fmt --manifest-path crates/Cargo.toml --check` | pass (`crates-fmt.txt`) |
-| crates tests | `cargo test --offline --locked --manifest-path crates/Cargo.toml` | core **2+18**; engine unit **141 passed, 6 ignored**; engine_contract 5; gateway_runtime_contract **2**; min50_review 5; runtime_contract 2; 0 failed (`crates-test.txt`, `gateway-runtime-contract-test.txt`) |
+| crates tests | `cargo test --offline --locked --manifest-path crates/Cargo.toml` | core **2+18**; engine unit **149 passed, 6 ignored**; engine_contract 5; gateway_runtime_contract **2**; min50_review 5; **min51_review 8**; runtime_contract 2; 0 failed (`crates-test.txt`, `gateway-runtime-contract-test.txt`) |
 | crates clippy | `cargo clippy --offline --locked --manifest-path crates/Cargo.toml --all-targets -- -D warnings` | pass (`crates-clippy.txt`) |
-| minimal tests | `cargo test --offline --locked --manifest-path minimal/Cargo.toml` | **39 passed, 0 failed, 0 ignored** (`minimal-test.txt`) |
+| minimal tests | `cargo test --offline --locked --manifest-path minimal/Cargo.toml` | **41 passed, 0 failed, 0 ignored** (`minimal-test.txt`) |
 | minimal clippy | `cargo clippy --offline --locked --manifest-path minimal/Cargo.toml --all-targets -- -D warnings` | pass (`minimal-clippy.txt`) |
 | touched minimal adapters fmt | `rustfmt --edition 2021 --config skip_children=true --check` on migrated/rewritten adapters | pass (`minimal-adapters-fmt.txt`) |
 | minimal full fmt | `cargo fmt --manifest-path minimal/Cargo.toml --check` | exit 1: pre-existing drift only in 4 untouched files (`main.rs`, `maintenance.rs`, `sniff.rs`, `tun_probe.rs`); no unrelated baseline reformatting (`minimal-fmt-pre-existing.txt`) |
@@ -133,8 +189,8 @@ engine workspace's ignored `r10b_` release gates with `PROXYBOT_BIN` pointing at
 | core boundary | `sh crates/proxybot-core/scripts/check-boundary.sh` | `BOUNDARY CHECK OK` (`core-boundary.txt`) |
 | release build | `cargo build --release --locked --offline --manifest-path minimal/Cargo.toml` | pass; `proxybot 2.1.1` (`release-build.txt`, `cli-version.txt`) |
 | runtime smoke | release binary + `evidence/min49/lite-runtime-smoke.py` | **27 PASS**, `LITE_RUNTIME_SMOKE_PASS` (`lite-runtime-smoke.txt`) |
-| Gateway CLI smoke | release binary + `evidence/min49/lite-gateway-cli-smoke.py` | **20 PASS**, `MIN49_GATEWAY_CLI_SMOKE_PASS` (`lite-gateway-cli-smoke.txt`) |
-| release soak gate | `sh minimal/r10b-daemon-soak.sh` | **4 passed**, 143 filtered out, 51.92s (`r10b-soak-release-gate.txt`) |
+| Gateway CLI smoke | release binary + `evidence/min49/lite-gateway-cli-smoke.py` | **27 PASS**, `MIN49_GATEWAY_CLI_SMOKE_PASS` (`lite-gateway-cli-smoke.txt`): peer lifecycle + status + real `gateway start --transport wireguard` / daemon status / stop through injected host executable |
+| release soak gate | `sh minimal/r10b-daemon-soak.sh` | **4 passed**, 151 filtered out, 51.82s (`r10b-soak-release-gate.txt`) |
 
 Local verification only: no hosted CI run, no root pf/TUN/real launchd/sing-box binary
 test, no physical device validation, no Windows target compile in this worktree.
@@ -170,6 +226,11 @@ tests and release soak tests.
 7. `minimal/src/gateway_handoff.rs` retains the existing narrow `#[allow(dead_code)]`
    declaration in `main.rs` for MIN-49-owned compatibility accessors; no MIN-49 runtime
    behavior was changed by it.
+8. Host executable injection is explicit at every migrated public path; the remaining
+   `current_exe` calls live only in the minimal CLI adapters (the expected host boundary).
+   The CLI smoke verifies the injected executable path by starting a real detached
+   WireGuard daemon through `proxybot gateway start --transport wireguard`; launchd/pf
+   root effects still require separate root validation.
 
 ## 7. Command reference
 

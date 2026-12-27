@@ -182,6 +182,8 @@ zstd-safe
 zstd-sys
 == source boundary (crates/proxybot-engine/src) ==
 no rune, axum, clap, tauri or embedded Lite Web asset references in engine src/
+== host program injection boundary (engine Gateway) ==
+engine src/ never resolves current_exe; host/sidecar paths are injected
 == direct dependency allow-list (proxybot-engine/Cargo.toml) ==
 engine direct dependencies stay on the UI-free runtime allow-list (macOS-only libc)
 == Lite no-Rune gate ==

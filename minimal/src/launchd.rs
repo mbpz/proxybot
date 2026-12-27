@@ -1,5 +1,6 @@
 //! Lite CLI wrapper over the engine-owned launchd service runtime.
 
+use anyhow::Context;
 #[allow(unused_imports)]
 pub use proxybot_engine::gateway::launchd::LABEL;
 use std::path::PathBuf;
@@ -61,11 +62,34 @@ pub fn service_installed() -> bool {
 }
 
 pub fn install(args: InstallServiceArgs) -> anyhow::Result<()> {
-    proxybot_engine::gateway::launchd::install(args.into())
+    let program = std::env::current_exe().context("resolve proxybot executable")?;
+    let outcome = proxybot_engine::gateway::launchd::install(&program, args.into())?;
+    println!("installed LaunchDaemon {}", outcome.label);
+    println!("  plist {}", outcome.plist_path);
+    println!("  log   {}", outcome.log_file);
+    println!("  start with: sudo proxybot gateway start (explicit; does not start at boot)");
+    Ok(())
 }
 
 pub fn uninstall() -> anyhow::Result<()> {
-    proxybot_engine::gateway::launchd::uninstall()
+    let outcome = proxybot_engine::gateway::launchd::uninstall()?;
+    if outcome.service_not_loaded {
+        println!(
+            "LaunchDaemon {} is not loaded; nothing to boot out",
+            outcome.label
+        );
+    }
+    if outcome.plist_already_absent {
+        println!(
+            "LaunchDaemon plist {} is already absent",
+            outcome.plist_path
+        );
+    }
+    println!(
+        "uninstalled LaunchDaemon {}; gateway network state was stopped",
+        outcome.label
+    );
+    Ok(())
 }
 
 pub fn run_service(args: ServiceArgs) -> anyhow::Result<()> {

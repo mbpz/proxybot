@@ -13,6 +13,22 @@ use std::process::Command;
 pub const ANCHOR: &str = "com.apple/proxybot";
 pub const ANCHOR_FILE: &str = "/etc/pf.anchors/com.proxybot";
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PfInstallOutcome {
+    pub dry_run: bool,
+    pub anchor_file: &'static str,
+    pub rules: String,
+    pub interface: String,
+    pub lan_ip: String,
+    pub transparent_port: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PfUninstallOutcome {
+    pub dry_run: bool,
+    pub previous_forwarding: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GatewayConfig {
     pub interface: String,
@@ -72,14 +88,17 @@ pub fn render_rules(config: &GatewayConfig) -> String {
     )
 }
 
-pub fn install(config: &GatewayConfig, data_dir: &Path, dry_run: bool) -> Result<()> {
+pub fn install(config: &GatewayConfig, data_dir: &Path, dry_run: bool) -> Result<PfInstallOutcome> {
     let rules = render_rules(config);
     if dry_run {
-        println!("# {ANCHOR_FILE}\n{rules}");
-        println!(
-            "# would run: sysctl -w net.inet.ip.forwarding=1 && pfctl -a {ANCHOR} -f {ANCHOR_FILE} && pfctl -e (already-enabled is OK)"
-        );
-        return Ok(());
+        return Ok(PfInstallOutcome {
+            dry_run: true,
+            anchor_file: ANCHOR_FILE,
+            rules,
+            interface: config.interface.clone(),
+            lan_ip: config.lan_ip.clone(),
+            transparent_port: config.transparent_port,
+        });
     }
 
     let previous = sysctl_value("net.inet.ip.forwarding").unwrap_or_else(|_| "0".into());
@@ -95,7 +114,7 @@ pub fn install(config: &GatewayConfig, data_dir: &Path, dry_run: bool) -> Result
     )?;
 
     let tmp = std::env::temp_dir().join("proxybot-pf.conf");
-    fs::write(&tmp, rules)?;
+    fs::write(&tmp, &rules)?;
     let script = format!(
         "mkdir -p /etc/pf.anchors && cp '{}' {ANCHOR_FILE} && sysctl -w net.inet.ip.forwarding=1 && pfctl -a {ANCHOR} -f {ANCHOR_FILE} && {{ pfctl -e >/dev/null 2>&1 || true; }}",
         tmp.display()
@@ -111,14 +130,17 @@ pub fn install(config: &GatewayConfig, data_dir: &Path, dry_run: bool) -> Result
         return Err(error)
             .context("install pf gateway rules (admin required); previous state restored");
     }
-    println!(
-        "gateway installed on {} ({}) with transparent port {}",
-        config.interface, config.lan_ip, config.transparent_port
-    );
-    Ok(())
+    Ok(PfInstallOutcome {
+        dry_run: false,
+        anchor_file: ANCHOR_FILE,
+        rules,
+        interface: config.interface.clone(),
+        lan_ip: config.lan_ip.clone(),
+        transparent_port: config.transparent_port,
+    })
 }
 
-pub fn uninstall(data_dir: &Path, dry_run: bool) -> Result<()> {
+pub fn uninstall(data_dir: &Path, dry_run: bool) -> Result<PfUninstallOutcome> {
     let state_path = data_dir.join("gateway.json");
     let previous = fs::read_to_string(&state_path)
         .ok()
@@ -127,10 +149,10 @@ pub fn uninstall(data_dir: &Path, dry_run: bool) -> Result<()> {
         .unwrap_or_else(|| "0".into());
 
     if dry_run {
-        println!(
-            "# would run: pfctl -a {ANCHOR} -F all; rm -f {ANCHOR_FILE}; sysctl -w net.inet.ip.forwarding={previous}"
-        );
-        return Ok(());
+        return Ok(PfUninstallOutcome {
+            dry_run: true,
+            previous_forwarding: previous,
+        });
     }
 
     let script = format!(
@@ -138,8 +160,10 @@ pub fn uninstall(data_dir: &Path, dry_run: bool) -> Result<()> {
     );
     run_privileged(&script).context("uninstall pf gateway rules (admin required)")?;
     let _ = fs::remove_file(&state_path);
-    println!("gateway removed (ip.forwarding restored to {previous})");
-    Ok(())
+    Ok(PfUninstallOutcome {
+        dry_run: false,
+        previous_forwarding: previous,
+    })
 }
 
 #[allow(dead_code)]

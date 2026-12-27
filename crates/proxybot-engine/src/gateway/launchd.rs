@@ -34,6 +34,27 @@ pub struct InstallServiceOptions {
     pub devices: Option<PathBuf>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaunchdInstallOutcome {
+    pub label: &'static str,
+    pub plist_path: &'static str,
+    pub log_file: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaunchdUninstallOutcome {
+    pub label: &'static str,
+    pub plist_path: &'static str,
+    pub service_not_loaded: bool,
+    pub plist_already_absent: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaunchdStartOutcome {
+    pub label: &'static str,
+    pub instance_id: Option<String>,
+}
+
 fn root() -> bool {
     Command::new("id")
         .arg("-u")
@@ -61,7 +82,7 @@ fn xml_escape(value: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-fn service_args(args: &ServiceOptions) -> Vec<String> {
+pub fn service_arguments(args: &ServiceOptions) -> Vec<String> {
     let mut values = vec![
         "gateway".into(),
         "service".into(),
@@ -84,9 +105,9 @@ fn service_args(args: &ServiceOptions) -> Vec<String> {
     values
 }
 
-fn plist(program: &Path, args: &ServiceOptions) -> String {
+pub fn render_plist(program: &Path, args: &ServiceOptions) -> String {
     let mut arg_xml = String::new();
-    for value in service_args(args) {
+    for value in service_arguments(args) {
         arg_xml.push_str(&format!(
             "        <string>{}</string>\n",
             xml_escape(&value)
@@ -122,7 +143,10 @@ pub fn service_installed() -> bool {
     Path::new(PLIST_PATH).is_file()
 }
 
-pub fn install(args: InstallServiceOptions) -> Result<()> {
+pub fn install(program: &Path, args: InstallServiceOptions) -> Result<LaunchdInstallOutcome> {
+    if program.as_os_str().is_empty() {
+        bail!("gateway host program path is required (inject CLI sidecar executable)");
+    }
     if !root() {
         bail!("gateway install-service requires root: sudo proxybot gateway install-service");
     }
@@ -145,7 +169,6 @@ pub fn install(args: InstallServiceOptions) -> Result<()> {
     if !singbox.is_file() {
         bail!("sing-box binary not found: {}", singbox.display());
     }
-    let program = std::env::current_exe().context("resolve proxybot executable")?;
     let service = ServiceOptions {
         block_quic: args.block_quic,
         singbox,
@@ -159,7 +182,7 @@ pub fn install(args: InstallServiceOptions) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(path, plist(&program, &service))?;
+    fs::write(path, render_plist(program, &service))?;
     let _ = Command::new("launchctl")
         .args(["bootout", &format!("system/{LABEL}")])
         .status();
@@ -173,11 +196,11 @@ pub fn install(args: InstallServiceOptions) -> Result<()> {
     let _ = Command::new("launchctl")
         .args(["enable", &format!("system/{LABEL}")])
         .status();
-    println!("installed LaunchDaemon {LABEL}");
-    println!("  plist {PLIST_PATH}");
-    println!("  log   {LOG_FILE}");
-    println!("  start with: sudo proxybot gateway start (explicit; does not start at boot)");
-    Ok(())
+    Ok(LaunchdInstallOutcome {
+        label: LABEL,
+        plist_path: PLIST_PATH,
+        log_file: LOG_FILE,
+    })
 }
 
 trait UninstallSystem {
@@ -192,7 +215,7 @@ struct RealUninstallSystem;
 
 impl UninstallSystem for RealUninstallSystem {
     fn stop_gateway(&mut self) -> Result<()> {
-        crate::gateway::run::stop()
+        crate::gateway::run::stop().map(|_| ())
     }
 
     fn service_loaded(&mut self) -> Result<bool> {
@@ -246,7 +269,7 @@ impl UninstallSystem for RealUninstallSystem {
     }
 }
 
-pub fn uninstall() -> Result<()> {
+pub fn uninstall() -> Result<LaunchdUninstallOutcome> {
     if !root() {
         bail!("gateway uninstall-service requires root: sudo proxybot gateway uninstall-service");
     }
@@ -254,7 +277,7 @@ pub fn uninstall() -> Result<()> {
     uninstall_with(&mut system)
 }
 
-fn uninstall_with(system: &mut dyn UninstallSystem) -> Result<()> {
+fn uninstall_with(system: &mut dyn UninstallSystem) -> Result<LaunchdUninstallOutcome> {
     let mut errors = Vec::new();
     // Independently attempt network recovery, launchd unload, and plist
     // removal. A failure in one step must not hide the others.
@@ -262,6 +285,7 @@ fn uninstall_with(system: &mut dyn UninstallSystem) -> Result<()> {
         errors.push(format!("gateway stop / network recovery: {error:#}"));
     }
 
+    let mut service_not_loaded = false;
     match system.service_loaded() {
         Ok(true) => match system.bootout() {
             Ok(()) => match system.service_loaded() {
@@ -277,11 +301,14 @@ fn uninstall_with(system: &mut dyn UninstallSystem) -> Result<()> {
             },
             Err(error) => errors.push(format!("launchctl bootout {LABEL}: {error:#}")),
         },
-        Ok(false) => println!("LaunchDaemon {LABEL} is not loaded; nothing to boot out"),
+        Ok(false) => service_not_loaded = true,
         Err(error) => errors.push(format!("inspect LaunchDaemon {LABEL}: {error:#}")),
     }
 
-    if system.plist_exists() {
+    let plist_already_absent = !system.plist_exists();
+    if plist_already_absent {
+        // No plist to remove.
+    } else {
         match system.remove_plist() {
             Ok(()) => {
                 if system.plist_exists() {
@@ -290,18 +317,16 @@ fn uninstall_with(system: &mut dyn UninstallSystem) -> Result<()> {
             }
             Err(error) => errors.push(format!("remove {PLIST_PATH}: {error:#}")),
         }
-    } else {
-        println!("LaunchDaemon plist {PLIST_PATH} is already absent");
     }
 
     if errors.is_empty() {
-        println!("uninstalled LaunchDaemon {LABEL}; gateway network state was stopped");
-        Ok(())
+        Ok(LaunchdUninstallOutcome {
+            label: LABEL,
+            plist_path: PLIST_PATH,
+            service_not_loaded,
+            plist_already_absent,
+        })
     } else {
-        for error in &errors {
-            eprintln!("gateway uninstall-service: {error}");
-        }
-        eprintln!("gateway uninstall-service: cleanup incomplete; fix the cause and retry: sudo proxybot gateway uninstall-service");
         bail!(
             "gateway uninstall-service incomplete: {}",
             errors.join("; ")
@@ -309,7 +334,7 @@ fn uninstall_with(system: &mut dyn UninstallSystem) -> Result<()> {
     }
 }
 
-pub fn start_service() -> Result<()> {
+pub fn start_service() -> Result<LaunchdStartOutcome> {
     if !root() {
         bail!("gateway start requires root: sudo proxybot gateway start");
     }
@@ -350,15 +375,13 @@ pub fn start_service() -> Result<()> {
         if let Some(state) = read_state() {
             match state.get("state").and_then(|v| v.as_str()) {
                 Some("running") => {
-                    println!("gateway started via launchd ({LABEL})");
-                    println!(
-                        "  instance {}",
-                        state
+                    return Ok(LaunchdStartOutcome {
+                        label: LABEL,
+                        instance_id: state
                             .get("instance_id")
                             .and_then(|v| v.as_str())
-                            .unwrap_or("?")
-                    );
-                    return Ok(());
+                            .map(str::to_string),
+                    });
                 }
                 Some("exited") | Some("recovery_failed") => break,
                 _ => {}
@@ -406,6 +429,74 @@ mod tests {
     use super::*;
     use anyhow::anyhow;
     use std::collections::VecDeque;
+
+    #[test]
+    fn render_plist_uses_injected_host_program_and_preserves_service_args() {
+        let program = Path::new("/opt/proxybot/bin/runed-cli-sidecar");
+        let args = ServiceOptions {
+            block_quic: true,
+            singbox: PathBuf::from("/opt/sing-box"),
+            tun: "utun9".into(),
+            client_ip: Some("192.0.2.10".into()),
+            devices: Some(PathBuf::from("/tmp/devices.json")),
+        };
+        assert_eq!(
+            service_arguments(&args),
+            vec![
+                "gateway",
+                "service",
+                "--singbox",
+                "/opt/sing-box",
+                "--tun",
+                "utun9",
+                "--block-quic",
+                "--client-ip",
+                "192.0.2.10",
+                "--devices",
+                "/tmp/devices.json",
+            ]
+        );
+        let plist = render_plist(program, &args);
+        assert!(plist.contains("<string>/opt/proxybot/bin/runed-cli-sidecar</string>"));
+        assert!(plist.contains("<string>--block-quic</string>"));
+        assert!(plist.contains("<string>--singbox</string>"));
+        assert!(!plist.contains("proxybot-min"));
+        let minimal_args = ServiceOptions {
+            block_quic: false,
+            singbox: PathBuf::from("/opt/sing-box"),
+            tun: "utun6".into(),
+            client_ip: None,
+            devices: None,
+        };
+        assert_eq!(
+            service_arguments(&minimal_args),
+            vec![
+                "gateway",
+                "service",
+                "--singbox",
+                "/opt/sing-box",
+                "--tun",
+                "utun6",
+            ]
+        );
+    }
+
+    #[test]
+    fn install_rejects_missing_host_program_injection() {
+        let err = install(
+            Path::new(""),
+            InstallServiceOptions {
+                tun: "utun6".into(),
+                ..InstallServiceOptions::default()
+            },
+        )
+        .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("gateway host program path is required"),
+            "unexpected error: {err:#}"
+        );
+    }
 
     struct FakeUninstallSystem {
         stop_results: VecDeque<Result<(), String>>,

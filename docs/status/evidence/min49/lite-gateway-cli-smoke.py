@@ -58,9 +58,59 @@ try:
     check(private_one not in r.stdout and private_two not in r.stdout, "server-config does not leak device private keys")
 
     env = dict(os.environ)
-    env["PROXYBOT_DATA_DIR"] = os.path.join(tmp, "data")
+    data_dir = os.path.join(tmp, "data")
+    env["PROXYBOT_DATA_DIR"] = data_dir
+    env["PROXYBOT_HANDOFF_KEY_FILE"] = os.path.join(tmp, "handoff.json")
     r = run(["gateway", "status"], env=env)
     check(r.returncode == 0 and "gateway: stopped" in r.stdout, "gateway status dispatches through migrated engine status path")
+
+    # Real WireGuard daemon lifecycle: engine start_detached must spawn the
+    # injected proxybot host executable (not resolve engine current_exe) and
+    # return typed status/stop results printed by the minimal adapter.
+    wg_state = os.path.join(tmp, "wireguard-cli-peers.json")
+    r = run(["gateway", "peer", "add", "GatewayPeer", "--state", wg_state, "--qr", "none"], env=env)
+    check(r.returncode == 0, "initialize WireGuard peer state for daemon lifecycle smoke")
+    probe = __import__("socket").socket()
+    probe.bind(("127.0.0.1", 0))
+    wg_port = probe.getsockname()[1]
+    probe.close()
+    started = False
+    try:
+        r = run([
+            "gateway", "start", "--transport", "wireguard",
+            "--wg-state", wg_state,
+            "--wg-handoff", "127.0.0.1:18089",
+            "--wg-dns-upstream", "127.0.0.1:1",
+            "--wg-bind", "127.0.0.1",
+            "--listen-port", str(wg_port),
+        ], env=env)
+        if r.returncode != 0:
+            # peer add accepts --listen-port as a global flag on add; retry by
+            # recreating state with the requested port when needed.
+            os.remove(wg_state) if os.path.exists(wg_state) else None
+            r = run([
+                "gateway", "peer", "add", "GatewayPeer", "--state", wg_state,
+                "--listen-port", str(wg_port), "--qr", "none",
+            ], env=env)
+            check(r.returncode == 0, "initialize WireGuard peer state with explicit listen port")
+            r = run([
+                "gateway", "start", "--transport", "wireguard",
+                "--wg-state", wg_state,
+                "--wg-handoff", "127.0.0.1:18089",
+                "--wg-dns-upstream", "127.0.0.1:1",
+                "--wg-bind", "127.0.0.1",
+            ], env=env)
+        check(r.returncode == 0 and "gateway started (WireGuard)" in r.stdout, "gateway start --transport wireguard spawns injected host executable and prints typed outcome")
+        check("UDP 127.0.0.1:" in r.stdout and "peers 1" in r.stdout, "WireGuard daemon start outcome reports bound UDP address and peers")
+        started = True
+        r = run(["gateway", "status"], env=env)
+        check(r.returncode == 0 and "gateway: running" in r.stdout and "transport wireguard" in r.stdout, "gateway status prints migrated WireGuard daemon status")
+    finally:
+        if started:
+            r = run(["gateway", "stop"], env=env)
+            check(r.returncode == 0 and "gateway stopped (WireGuard)" in r.stdout, "gateway stop stops owned WireGuard daemon and prints typed outcome")
+    r = run(["gateway", "status"], env=env)
+    check(r.returncode == 0 and "gateway: stopped" in r.stdout, "gateway status reports stopped after WireGuard daemon shutdown")
     log("MIN49_GATEWAY_CLI_SMOKE_PASS")
 finally:
     with open(report, "w") as f:

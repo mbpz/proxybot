@@ -125,6 +125,10 @@ pub struct SingBoxOptions {
     pub tun: String,
     pub client_ip: Option<String>,
     pub devices: Option<PathBuf>,
+    /// Host/sidecar executable implementing `gateway supervise`/`service`.
+    /// Hosts must inject the current CLI executable or their bound sidecar
+    /// (the engine never calls `current_exe`). Empty rejects start/install.
+    pub host_program: PathBuf,
 }
 
 impl Default for SingBoxOptions {
@@ -134,6 +138,7 @@ impl Default for SingBoxOptions {
             tun: "utun6".into(),
             client_ip: None,
             devices: None,
+            host_program: PathBuf::new(),
         }
     }
 }
@@ -149,20 +154,57 @@ impl SingBoxTransport {
         Self { options }
     }
 
-    /// Preserve the existing human-readable `gateway status` output while the
-    /// typed contract is available through [`GatewayTransport::status`].
-    pub fn print_status(&self) -> Result<()> {
-        // Exercise the typed status path as well as the legacy rendering.
+    /// Typed status report for hosts that want the CLI-formatted projection
+    /// data without engine-side printing.
+    pub fn status_report(&self) -> Result<gateway_run::GatewayStatusReport> {
         let _ = self.status()?;
         gateway_run::status()
     }
 
-    pub fn install_service(&self, args: launchd::InstallServiceOptions) -> Result<()> {
-        launchd::install(args)
+    pub fn install_service(
+        &self,
+        args: launchd::InstallServiceOptions,
+    ) -> Result<launchd::LaunchdInstallOutcome> {
+        launchd::install(&self.options.host_program, args)
     }
 
-    pub fn uninstall_service(&self) -> Result<()> {
+    pub fn uninstall_service(&self) -> Result<launchd::LaunchdUninstallOutcome> {
         launchd::uninstall()
+    }
+
+    /// Start the sing-box backend and return both the transport event and the
+    /// typed supervisor outcome (warnings/instance/log details) for host
+    /// formatting. Requires `SingBoxOptions::host_program` to be injected.
+    pub fn start_with_outcome(
+        &self,
+        policy: &TrafficPolicy,
+    ) -> Result<(TransportEvent, gateway_run::GatewayStartOutcome)> {
+        if self.options.host_program.as_os_str().is_empty() {
+            bail!("gateway host program path is required (inject CLI sidecar executable)");
+        }
+        if crate::gateway::wireguard_daemon::is_running() {
+            bail!("WireGuard gateway is already running; stop it before starting sing-box");
+        }
+        // `gateway_run::start` remains authoritative: it owns the start lock,
+        // stale-state reconciliation and recovery ordering. Calling the
+        // side-effect-free preflight first would incorrectly reject a start
+        // that must first report or reconcile a failed previous instance.
+        let outcome = gateway_run::start(gateway_run::StartOptions {
+            host_program: self.options.host_program.clone(),
+            block_quic: policy.block_quic,
+            singbox: self.options.singbox.clone(),
+            tun: self.options.tun.clone(),
+            client_ip: self.options.client_ip.clone(),
+            devices: self.options.devices.clone(),
+        })?;
+        let instance_id = outcome.instance_id().map(str::to_string);
+        Ok((
+            TransportEvent::Started {
+                transport: self.id(),
+                instance_id,
+            },
+            outcome,
+        ))
     }
 
     fn peer_contexts(&self) -> Vec<PeerContext> {
@@ -229,32 +271,11 @@ impl GatewayTransport for SingBoxTransport {
     }
 
     fn start(&self, policy: &TrafficPolicy) -> Result<TransportEvent> {
-        if crate::gateway::wireguard_daemon::is_running() {
-            bail!("WireGuard gateway is already running; stop it before starting sing-box");
-        }
-        // `gateway_run::start` remains authoritative: it owns the start lock,
-        // stale-state reconciliation and recovery ordering. Calling the
-        // side-effect-free preflight first would incorrectly reject a start
-        // that must first report or reconcile a failed previous instance.
-        gateway_run::start(
-            policy.block_quic,
-            self.options.singbox.clone(),
-            self.options.tun.clone(),
-            self.options.client_ip.clone(),
-            self.options.devices.clone(),
-        )?;
-        let instance_id = self
-            .snapshot()?
-            .and_then(|snapshot| snapshot.lifecycle)
-            .map(|lifecycle| lifecycle.instance_id);
-        Ok(TransportEvent::Started {
-            transport: self.id(),
-            instance_id,
-        })
+        Ok(self.start_with_outcome(policy)?.0)
     }
 
     fn stop(&self) -> Result<TransportEvent> {
-        gateway_run::stop()?;
+        let _ = gateway_run::stop()?;
         Ok(TransportEvent::Stopped {
             transport: self.id(),
         })

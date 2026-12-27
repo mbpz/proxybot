@@ -310,8 +310,16 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway
 [31m-        } => {
 (B[m[31m-            match transport.as_str() {
 (B[m[31m-                "singbox" => {
+(B[m[31m-                    let host_program = std::env::current_exe()
+(B[m[31m-                        .context("resolve proxybot executable")?;
 (B[m[31m-                    let transport = gateway_transport::SingBoxTransport::new(
-(B[m[31m-                        gateway_transport::SingBoxOptions { singbox, tun, client_ip, devices },
+(B[m[31m-                        gateway_transport::SingBoxOptions {
+(B[m[31m-                            singbox,
+(B[m[31m-                            tun,
+(B[m[31m-                            client_ip,
+(B[m[31m-                            devices,
+(B[m[31m-                            host_program,
+(B[m[31m-                        },
 (B[m[31m-                    );
 (B[m[31m-                    use gateway_transport::GatewayTransport as _;
 (B[m[31m-                    let policy = gateway_transport::TrafficPolicy::new(block_quic);
@@ -319,19 +327,23 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway
 (B[m[31m-                    if report.transport != transport.id() {
 (B[m[31m-                        anyhow::bail!("gateway transport preflight reported an unexpected source");
 (B[m[31m-                    }
-(B[m[31m-                    let event = transport.start(&policy)?;
+(B[m[31m-                    let (event, outcome) = transport.start_with_outcome(&policy)?;
 (B[m[31m-                    if event.transport() != transport.id() {
 (B[m[31m-                        anyhow::bail!("gateway transport reported an unexpected event source");
 (B[m[31m-                    }
+(B[m[31m-                    gateway_run::print_start_outcome(&outcome);
 (B[m[31m-                    Ok(())
 (B[m[32m+        } => match transport.as_str() {
 (B[m[32m+            "singbox" => {
+(B[m[32m+                let host_program =
+(B[m[32m+                    std::env::current_exe().context("resolve proxybot executable")?;
 (B[m[32m+                let transport =
 (B[m[32m+                    gateway_transport::SingBoxTransport::new(gateway_transport::SingBoxOptions {
 (B[m[32m+                        singbox,
 (B[m[32m+                        tun,
 (B[m[32m+                        client_ip,
 (B[m[32m+                        devices,
+(B[m[32m+                        host_program,
 (B[m[32m+                    });
 (B[m[32m+                use gateway_transport::GatewayTransport as _;
 (B[m[32m+                let policy = gateway_transport::TrafficPolicy::new(block_quic);
@@ -357,13 +369,14 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway
 (B[m[31m-                        options,
 (B[m[31m-                        &gateway_transport::TrafficPolicy::new(block_quic),
 (B[m[31m-                    )
-(B[m[32m+                let event = transport.start(&policy)?;
+(B[m[32m+                let (event, outcome) = transport.start_with_outcome(&policy)?;
 (B[m[32m+                if event.transport() != transport.id() {
 (B[m[32m+                    anyhow::bail!("gateway transport reported an unexpected event source");
 (B[m                 }
 [31m-                other => anyhow::bail!(
 (B[m[31m-                    "unknown gateway transport {other:?}; expected `singbox` or `wireguard`"
 (B[m[31m-                ),
+(B[m[32m+                gateway_run::print_start_outcome(&outcome);
 (B[m[32m+                Ok(())
 (B[m             }
 [31m-        }
@@ -390,18 +403,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway
 (B[m         GatewayCommand::Stop => {
              if wireguard_daemon::stop_detached()? {
                  return Ok(());
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway-runtime/minimal/src/main.rs:471:
-             gateway_transport::SingBoxTransport::default().stop()?;
-             Ok(())
-         }
-[31m-        GatewayCommand::InstallService(args) => {
-(B[m[31m-            launchd::install(args)
-(B[m[31m-        }
-(B[m[32m+        GatewayCommand::InstallService(args) => launchd::install(args),
-(B[m         GatewayCommand::UninstallService => {
-             gateway_transport::SingBoxTransport::default().uninstall_service()
-         }
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway-runtime/minimal/src/main.rs:559:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway-runtime/minimal/src/main.rs:562:
          ([127, 0, 0, 1], args.transparent_port).into()
      };
  
@@ -413,7 +415,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway
 (B[m     ensure_port_available(transparent_bind, "transparent adapter")?;
      ensure_port_available(([127, 0, 0, 1], args.web_port).into(), "web UI")?;
      ensure_port_available(([0, 0, 0, 0], args.ca_port).into(), "device CA page")?;
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway-runtime/minimal/src/main.rs:602:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway-runtime/minimal/src/main.rs:605:
      let status_dir = data_dir.clone();
      let config = proxybot_engine::EngineConfig::new(env!("CARGO_PKG_VERSION"))
          .with_setup(setup.clone())
@@ -424,7 +426,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway
 (B[m         .with_event_capacity(512);
      let store = Arc::new(store::Store::open_with_config(
          &data_dir.join("history.sqlite"),
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway-runtime/minimal/src/main.rs:708:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway-runtime/minimal/src/main.rs:711:
  }
  
  fn ensure_port_available(addr: SocketAddr, label: &str) -> Result<()> {

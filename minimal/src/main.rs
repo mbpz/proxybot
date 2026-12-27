@@ -424,8 +424,16 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
         } => {
             match transport.as_str() {
                 "singbox" => {
+                    let host_program = std::env::current_exe()
+                        .context("resolve proxybot executable")?;
                     let transport = gateway_transport::SingBoxTransport::new(
-                        gateway_transport::SingBoxOptions { singbox, tun, client_ip, devices },
+                        gateway_transport::SingBoxOptions {
+                            singbox,
+                            tun,
+                            client_ip,
+                            devices,
+                            host_program,
+                        },
                     );
                     use gateway_transport::GatewayTransport as _;
                     let policy = gateway_transport::TrafficPolicy::new(block_quic);
@@ -433,10 +441,11 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
                     if report.transport != transport.id() {
                         anyhow::bail!("gateway transport preflight reported an unexpected source");
                     }
-                    let event = transport.start(&policy)?;
+                    let (event, outcome) = transport.start_with_outcome(&policy)?;
                     if event.transport() != transport.id() {
                         anyhow::bail!("gateway transport reported an unexpected event source");
                     }
+                    gateway_run::print_start_outcome(&outcome);
                     Ok(())
                 }
                 "wireguard" => {
@@ -467,16 +476,10 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
             if wireguard_daemon::stop_detached()? {
                 return Ok(());
             }
-            use gateway_transport::GatewayTransport as _;
-            gateway_transport::SingBoxTransport::default().stop()?;
-            Ok(())
+            gateway_run::stop()
         }
-        GatewayCommand::InstallService(args) => {
-            launchd::install(args)
-        }
-        GatewayCommand::UninstallService => {
-            gateway_transport::SingBoxTransport::default().uninstall_service()
-        }
+        GatewayCommand::InstallService(args) => launchd::install(args),
+        GatewayCommand::UninstallService => launchd::uninstall(),
         GatewayCommand::Service(args) => launchd::run_service(args),
         GatewayCommand::Supervise(args) => gateway_run::supervise(args),
         GatewayCommand::WireGuardDaemon(args) => wireguard_daemon::run_daemon(args),
@@ -513,7 +516,7 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
             if wireguard_daemon::print_status_if_present()? {
                 Ok(())
             } else {
-                gateway_transport::SingBoxTransport::default().print_status()
+                gateway_run::status()
             }
         }
     }

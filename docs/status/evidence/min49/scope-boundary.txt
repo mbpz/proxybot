@@ -1,63 +1,57 @@
 == NORMALIZED GIT STATUS ==
- M crates/Cargo.lock
- M crates/Cargo.toml
- M crates/proxybot-engine/Cargo.toml
  M crates/proxybot-engine/README.md
  M crates/proxybot-engine/scripts/check-boundary.sh
- M crates/proxybot-engine/src/clock.rs
- M crates/proxybot-engine/src/lib.rs
- M minimal/Cargo.lock
- M minimal/r10b-daemon-soak.sh
- M minimal/src/clock.rs
- M minimal/src/device_registry.rs
+ M crates/proxybot-engine/src/gateway/launchd.rs
+ M crates/proxybot-engine/src/gateway/pf.rs
+ M crates/proxybot-engine/src/gateway/run.rs
+ M crates/proxybot-engine/src/gateway/transport.rs
+ M crates/proxybot-engine/src/gateway/wireguard_daemon.rs
+ M docs/status/2026-12-27-min49-gateway-runtime.md
+ M docs/status/evidence/min49/crates-clippy.txt
+ M docs/status/evidence/min49/crates-test.txt
+ M docs/status/evidence/min49/engine-boundary.txt
+ M docs/status/evidence/min49/gateway-runtime-contract-test.txt
+ M docs/status/evidence/min49/lite-gateway-cli-smoke.py
+ M docs/status/evidence/min49/lite-gateway-cli-smoke.txt
+ M docs/status/evidence/min49/lite-runtime-smoke.txt
+ M docs/status/evidence/min49/minimal-clippy.txt
+ M docs/status/evidence/min49/minimal-fmt-pre-existing.txt
+ M docs/status/evidence/min49/minimal-test.txt
+ M docs/status/evidence/min49/r10b-soak-release-gate.txt
+ M docs/status/evidence/min49/release-build.txt
+ M docs/status/evidence/min49/scope-boundary.txt
  M minimal/src/gateway.rs
- M minimal/src/gateway_handoff.rs
  M minimal/src/gateway_run.rs
- M minimal/src/gateway_transport.rs
- M minimal/src/gateway_ui.rs
  M minimal/src/launchd.rs
  M minimal/src/main.rs
- M minimal/src/platform.rs
- M minimal/src/singbox_config.rs
- M minimal/src/transparent.rs
  M minimal/src/wireguard_daemon.rs
- M minimal/src/wireguard_peer.rs
- M minimal/src/wireguard_runtime.rs
-?? crates/proxybot-engine/src/gateway/
-?? crates/proxybot-engine/src/platform.rs
-?? crates/proxybot-engine/tests/gateway_runtime_contract.rs
-?? docs/status/2026-12-27-min49-gateway-runtime.md
-?? docs/status/evidence/min49/
-== PROTECTED PATH BOUNDARY (must be empty) ==
+== PROTECTED PATH BOUNDARY vs main@cc28c50 (must be empty) ==
 
-SCOPE_BOUNDARY_OK: no desktop/Rune/.github/web assets/install/package/THIRD_PARTY/maintenance/sniff/tun-probe changes
-== MIGRATED/REMainder FILE LIST ==
-crates/Cargo.lock
-crates/Cargo.toml
-crates/proxybot-engine/Cargo.toml
+SCOPE_BOUNDARY_OK: no desktop/Rune/.github/web assets/install/package/THIRD_PARTY/maintenance/sniff/tun-probe/core changes
+== CHANGED FILE LIST (working tree vs HEAD) ==
 crates/proxybot-engine/README.md
 crates/proxybot-engine/scripts/check-boundary.sh
-crates/proxybot-engine/src/clock.rs
-crates/proxybot-engine/src/gateway/
-crates/proxybot-engine/src/lib.rs
-crates/proxybot-engine/src/platform.rs
-crates/proxybot-engine/tests/gateway_runtime_contract.rs
+crates/proxybot-engine/src/gateway/launchd.rs
+crates/proxybot-engine/src/gateway/pf.rs
+crates/proxybot-engine/src/gateway/run.rs
+crates/proxybot-engine/src/gateway/transport.rs
+crates/proxybot-engine/src/gateway/wireguard_daemon.rs
 docs/status/2026-12-27-min49-gateway-runtime.md
-docs/status/evidence/min49/
-minimal/Cargo.lock
-minimal/r10b-daemon-soak.sh
-minimal/src/clock.rs
-minimal/src/device_registry.rs
-minimal/src/gateway_handoff.rs
+docs/status/evidence/min49/crates-clippy.txt
+docs/status/evidence/min49/crates-test.txt
+docs/status/evidence/min49/engine-boundary.txt
+docs/status/evidence/min49/gateway-runtime-contract-test.txt
+docs/status/evidence/min49/lite-gateway-cli-smoke.py
+docs/status/evidence/min49/lite-gateway-cli-smoke.txt
+docs/status/evidence/min49/lite-runtime-smoke.txt
+docs/status/evidence/min49/minimal-clippy.txt
+docs/status/evidence/min49/minimal-fmt-pre-existing.txt
+docs/status/evidence/min49/minimal-test.txt
+docs/status/evidence/min49/r10b-soak-release-gate.txt
+docs/status/evidence/min49/release-build.txt
+docs/status/evidence/min49/scope-boundary.txt
 minimal/src/gateway_run.rs
-minimal/src/gateway_transport.rs
-minimal/src/gateway_ui.rs
 minimal/src/gateway.rs
 minimal/src/launchd.rs
 minimal/src/main.rs
-minimal/src/platform.rs
-minimal/src/singbox_config.rs
-minimal/src/transparent.rs
 minimal/src/wireguard_daemon.rs
-minimal/src/wireguard_peer.rs
-minimal/src/wireguard_runtime.rs

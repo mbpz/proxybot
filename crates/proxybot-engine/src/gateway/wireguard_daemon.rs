@@ -98,6 +98,27 @@ pub struct DaemonOptions {
     pub block_quic: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WireGuardStartOutcome {
+    pub instance_id: String,
+    pub pid: u32,
+    pub listen_addr: Option<SocketAddr>,
+    pub peers: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WireGuardStopOutcome {
+    NotRunning,
+    StaleOrUnowned,
+    Stopped,
+}
+
+#[derive(Debug, Clone)]
+pub struct WireGuardDaemonStatus {
+    pub state: DaemonState,
+    pub alive: bool,
+}
+
 fn current_uid() -> u32 {
     unsafe { libc::geteuid() }
 }
@@ -513,7 +534,7 @@ pub fn run_daemon(args: DaemonOptions) -> Result<()> {
                     &dir,
                     &daemon_state_from_runtime(&status, pid, &pid_command, &pid_started),
                 ) {
-                    eprintln!("gateway wireguard-daemon: write state: {error:#}");
+                    tracing::error!(%error, "gateway wireguard-daemon: write state");
                 }
             }
             last_write = Instant::now();
@@ -530,8 +551,40 @@ pub fn run_daemon(args: DaemonOptions) -> Result<()> {
     result
 }
 
-/// Start the opt-in WireGuard backend as a detached child process.
-pub fn start_detached(options: WireGuardOptions, policy: &TrafficPolicy) -> Result<()> {
+/// Build the detached daemon child Command with an explicitly injected
+/// host/sidecar executable. Exposed for unit tests to verify the program path
+/// and CLI-compatible argv without spawning a process.
+pub fn daemon_command(
+    host_program: &Path,
+    options: &WireGuardOptions,
+    block_quic: bool,
+) -> Command {
+    let dns = options
+        .dns_upstream
+        .unwrap_or_else(|| SocketAddr::from(([1, 1, 1, 1], 53)));
+    let mut command = Command::new(host_program);
+    command
+        .args(["gateway", "wireguard-daemon", "--state"])
+        .arg(&options.state_path)
+        .args(["--handoff", &options.handoff_addr.to_string()])
+        .args(["--dns-upstream", &dns.to_string()])
+        .args(["--bind", &options.bind_ip.to_string()]);
+    if block_quic {
+        command.arg("--block-quic");
+    }
+    command
+}
+
+/// Start the opt-in WireGuard backend as a detached child process using the
+/// injected host/sidecar executable.
+pub fn start_detached(
+    host_program: &Path,
+    options: WireGuardOptions,
+    policy: &TrafficPolicy,
+) -> Result<WireGuardStartOutcome> {
+    if host_program.as_os_str().is_empty() {
+        bail!("gateway host program path is required (inject CLI sidecar executable)");
+    }
     let preflight_transport = WireGuardTransport::new(options.clone());
     let report = preflight_transport.preflight(policy)?;
     if !report.ready {
@@ -551,20 +604,7 @@ pub fn start_detached(options: WireGuardOptions, policy: &TrafficPolicy) -> Resu
     let log =
         open_private_file(&log_path_in(&dir), true).context("open private WireGuard daemon log")?;
     let log_err = log.try_clone().context("clone WireGuard daemon log")?;
-    let exe = std::env::current_exe().context("resolve proxybot executable")?;
-    let dns = options
-        .dns_upstream
-        .unwrap_or_else(|| SocketAddr::from(([1, 1, 1, 1], 53)));
-    let mut command = Command::new(exe);
-    command
-        .args(["gateway", "wireguard-daemon", "--state"])
-        .arg(&options.state_path)
-        .args(["--handoff", &options.handoff_addr.to_string()])
-        .args(["--dns-upstream", &dns.to_string()])
-        .args(["--bind", &options.bind_ip.to_string()]);
-    if policy.block_quic {
-        command.arg("--block-quic");
-    }
+    let mut command = daemon_command(host_program, &options, policy.block_quic);
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::from(log))
@@ -576,13 +616,12 @@ pub fn start_detached(options: WireGuardOptions, policy: &TrafficPolicy) -> Resu
     loop {
         if let Some(record) = read_daemon_state_at(&dir) {
             if record.pid == child.id() && record.health == "running" && daemon_owned(&record) {
-                println!("gateway started (WireGuard)");
-                println!("  instance {}  pid {}", record.instance_id, record.pid);
-                if let Some(addr) = record.listen_addr {
-                    println!("  UDP {addr}");
-                }
-                println!("  peers {}", record.peers.len());
-                return Ok(());
+                return Ok(WireGuardStartOutcome {
+                    instance_id: record.instance_id,
+                    pid: record.pid,
+                    listen_addr: record.listen_addr,
+                    peers: record.peers.len(),
+                });
             }
         }
         if Instant::now() >= deadline {
@@ -609,14 +648,13 @@ pub fn start_detached(options: WireGuardOptions, policy: &TrafficPolicy) -> Resu
     )
 }
 
-fn stop_detached_in(dir: &Path) -> Result<bool> {
+fn stop_detached_in(dir: &Path) -> Result<WireGuardStopOutcome> {
     let Some(record) = read_daemon_state_at(dir) else {
-        return Ok(false);
+        return Ok(WireGuardStopOutcome::NotRunning);
     };
     if !daemon_owned(&record) {
         let _ = fs::remove_file(state_path_in(dir));
-        println!("gateway state stale or unowned; no process signalled");
-        return Ok(true);
+        return Ok(WireGuardStopOutcome::StaleOrUnowned);
     }
     unsafe {
         libc::kill(record.pid as libc::pid_t, libc::SIGTERM);
@@ -636,14 +674,13 @@ fn stop_detached_in(dir: &Path) -> Result<bool> {
         }
     }
     let _ = fs::remove_file(state_path_in(dir));
-    println!("gateway stopped (WireGuard)");
-    Ok(true)
+    Ok(WireGuardStopOutcome::Stopped)
 }
 
 /// Stop the owned WireGuard daemon if its private state file names a live
 /// process with matching canonical command + start time. A stale or unowned
 /// record is removed without signalling any process.
-pub fn stop_detached() -> Result<bool> {
+pub fn stop_detached() -> Result<WireGuardStopOutcome> {
     stop_detached_in(&default_state_dir())
 }
 
@@ -663,58 +700,15 @@ pub(crate) fn web_state(data_dir: &Path) -> Option<(DaemonState, bool)> {
     Some((record, alive))
 }
 
-fn status_lines(record: &DaemonState, alive: bool) -> Vec<String> {
-    let mut lines = vec![
-        format!(
-            "gateway: {}",
-            if alive {
-                record.health.as_str()
-            } else {
-                "stale"
-            }
-        ),
-        format!(
-            "  transport wireguard  instance {}  pid {}  UDP {:?}",
-            record.instance_id, record.pid, record.listen_addr
-        ),
-        format!(
-            "  policy block_quic={} {}",
-            record.policy.block_quic,
-            record.traffic.policy_summary()
-        ),
-        format!("  traffic {}", record.traffic.counters_summary()),
-        format!(
-            "  peers {}  tcp active {} accepted {} completed {} dropped {}",
-            record.peers.len(),
-            record.tcp_active,
-            record.tcp_accepted,
-            record.tcp_completed,
-            record.tcp_dropped
-        ),
-        format!(
-            "  dns queries {} failures {}  rejected packets {}  ipv6 dropped {}",
-            record.dns_queries, record.dns_failures, record.rejected_packets, record.ipv6_dropped
-        ),
-    ];
-    if !alive {
-        lines.push("  stale state: WireGuard daemon is not running or ownership changed".into());
-    }
-    if let Some(error) = &record.last_error {
-        lines.push(format!("  error: {error}"));
-    }
-    lines
-}
-
-/// Print sanitized WireGuard status when a daemon state file exists.
-pub fn print_status_if_present() -> Result<bool> {
-    let Some(record) = read_daemon_state_at(&default_state_dir()) else {
-        return Ok(false);
-    };
+/// Read the sanitized WireGuard daemon status without printing CLI text.
+/// Host adapters format/display it; `None` means no state file exists.
+pub fn status_if_present() -> Option<WireGuardDaemonStatus> {
+    let record = read_daemon_state_at(&default_state_dir())?;
     let alive = daemon_owned(&record);
-    for line in status_lines(&record, alive) {
-        println!("{line}");
-    }
-    Ok(true)
+    Some(WireGuardDaemonStatus {
+        state: record,
+        alive,
+    })
 }
 
 #[cfg(test)]
@@ -725,6 +719,72 @@ mod tests {
         TransportTrafficPolicy,
     };
     use std::time::Duration;
+
+    #[test]
+    fn daemon_command_uses_injected_host_program_and_preserves_argv() {
+        let program = Path::new("/opt/proxybot/bin/runed-cli-sidecar");
+        let options = WireGuardOptions {
+            state_path: PathBuf::from("/tmp/peers.json"),
+            bind_ip: "127.0.0.1".parse().unwrap(),
+            listen_port: None,
+            handoff_addr: "127.0.0.1:8089".parse().unwrap(),
+            dns_upstream: Some("9.9.9.9:53".parse().unwrap()),
+            max_peers: 8,
+            max_tcp_connections: 8,
+        };
+        let cmd = daemon_command(program, &options, true);
+        assert_eq!(cmd.get_program(), "/opt/proxybot/bin/runed-cli-sidecar");
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            vec![
+                "gateway",
+                "wireguard-daemon",
+                "--state",
+                "/tmp/peers.json",
+                "--handoff",
+                "127.0.0.1:8089",
+                "--dns-upstream",
+                "9.9.9.9:53",
+                "--bind",
+                "127.0.0.1",
+                "--block-quic",
+            ]
+        );
+        let default_dns = WireGuardOptions {
+            dns_upstream: None,
+            ..options
+        };
+        let args: Vec<String> = daemon_command(program, &default_dns, false)
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert!(args.contains(&"1.1.1.1:53".to_string()));
+        assert!(!args.contains(&"--block-quic".to_string()));
+        assert!(!args.iter().any(|arg| arg.contains("proxybot-min")));
+    }
+
+    #[test]
+    fn start_detached_rejects_missing_host_program_injection() {
+        let options = WireGuardOptions {
+            state_path: PathBuf::from("/tmp/peers.json"),
+            bind_ip: "127.0.0.1".parse().unwrap(),
+            listen_port: None,
+            handoff_addr: "127.0.0.1:8089".parse().unwrap(),
+            dns_upstream: None,
+            max_peers: 8,
+            max_tcp_connections: 8,
+        };
+        let err = start_detached(Path::new(""), options, &TrafficPolicy::default()).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("gateway host program path is required"),
+            "unexpected error: {err:#}"
+        );
+    }
 
     static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -899,7 +959,10 @@ mod tests {
         record.pid_started = "Thu Jan 1 00:00:00 1970".into();
         write_daemon_state_at(&dir, &record).unwrap();
         assert!(!daemon_owned(&record));
-        assert!(stop_detached_in(&dir).unwrap());
+        assert_eq!(
+            stop_detached_in(&dir).unwrap(),
+            WireGuardStopOutcome::StaleOrUnowned
+        );
         thread::sleep(Duration::from_millis(150));
         assert!(
             child.try_wait().unwrap().is_none(),
@@ -943,31 +1006,6 @@ mod tests {
     }
 
     #[test]
-    fn status_lines_report_explicit_blocked_policy_and_no_fake_direct() {
-        let state = explicit_traffic_state();
-        let lines = status_lines(&state, true).join("\n");
-        assert!(lines.contains("transport wireguard"));
-        assert!(lines.contains(
-            "policy block_quic=false http=captured/inspected https=captured/inspected dns=relay/uninspected udp=blocked/uninspected quic=blocked/uninspected ipv6=blocked/uninspected"
-        ));
-        assert!(lines.contains("traffic status=live updated_at_ms=1234"));
-        assert!(lines.contains("http_captured=2"));
-        assert!(lines.contains("https_captured=1"));
-        assert!(lines.contains("dns_relayed=2"));
-        assert!(lines.contains("quic_blocked=2"));
-        assert!(lines.contains("quic_direct=0"));
-        assert!(!lines.contains("quic=direct"));
-        assert!(!lines.contains("udp=direct"));
-
-        let mut changed = state.clone();
-        changed.policy = TrafficPolicy::new(true);
-        let changed_lines = status_lines(&changed, true).join("\n");
-        assert!(changed_lines.contains("policy block_quic=true"));
-        assert!(changed_lines.contains("quic=blocked/uninspected"));
-        assert!(!changed_lines.contains("quic=direct"));
-    }
-
-    #[test]
     fn daemon_state_json_roundtrips_traffic_and_legacy_state_stays_unknown() {
         let state = explicit_traffic_state();
         let json = serde_json::to_string(&state).unwrap();
@@ -985,12 +1023,6 @@ mod tests {
         let legacy: DaemonState = serde_json::from_value(legacy).unwrap();
         assert_eq!(legacy.traffic, TrafficObservability::default());
         assert_eq!(legacy.policy, TrafficPolicy::default());
-        let legacy_lines = status_lines(&legacy, false).join("\n");
-        assert!(legacy_lines.contains("gateway: stale"));
-        assert!(legacy_lines.contains("status=unknown updated_at_ms=unknown"));
-        assert!(legacy_lines.contains("quic_blocked=unknown"));
-        assert!(legacy_lines.contains("quic=unknown/unknown"));
-        assert!(!legacy_lines.contains("quic=direct"));
     }
 
     #[test]

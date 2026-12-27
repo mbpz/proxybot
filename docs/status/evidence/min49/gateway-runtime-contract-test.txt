@@ -1,4 +1,4 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
      Running tests/gateway_runtime_contract.rs (crates/target/debug/build/proxybot-engine/70636e03fd013bc8/out/gateway_runtime_contract-70636e03fd013bc8)
 
 running 2 tests

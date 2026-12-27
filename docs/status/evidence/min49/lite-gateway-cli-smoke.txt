@@ -18,4 +18,11 @@ PASS revoked peer public key is no longer authorized/listed
 PASS server-config prints warning and config
 PASS server-config does not leak device private keys
 PASS gateway status dispatches through migrated engine status path
+PASS initialize WireGuard peer state for daemon lifecycle smoke
+PASS initialize WireGuard peer state with explicit listen port
+PASS gateway start --transport wireguard spawns injected host executable and prints typed outcome
+PASS WireGuard daemon start outcome reports bound UDP address and peers
+PASS gateway status prints migrated WireGuard daemon status
+PASS gateway stop stops owned WireGuard daemon and prints typed outcome
+PASS gateway status reports stopped after WireGuard daemon shutdown
 MIN49_GATEWAY_CLI_SMOKE_PASS

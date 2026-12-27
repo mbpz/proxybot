@@ -1,3 +1,2 @@
-    Checking proxybot-core v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway-runtime/crates/proxybot-core)
     Checking proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b3-gateway-runtime/crates/proxybot-engine)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.24s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.07s

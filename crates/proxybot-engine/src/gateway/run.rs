@@ -778,13 +778,129 @@ fn install_signal_handlers() {
     }
 }
 
-pub fn start(
+#[derive(Debug, Clone)]
+pub struct StartOptions {
+    /// Host/sidecar executable implementing `gateway supervise`
+    /// (Lite injects the current proxybot executable; other hosts inject their
+    /// bound CLI sidecar). The engine never resolves `current_exe` itself.
+    pub host_program: PathBuf,
+    pub block_quic: bool,
+    pub singbox: Option<PathBuf>,
+    pub tun: String,
+    pub client_ip: Option<String>,
+    pub devices: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GatewayStartOutcome {
+    Started {
+        instance_id: String,
+        supervisor_pid: u32,
+        singbox_pid: Option<u32>,
+        interface: String,
+        lan_cidr: String,
+        tun: String,
+        block_quic: bool,
+        log_dir: PathBuf,
+        warnings: Vec<String>,
+    },
+    DelegatedToLaunchd {
+        instance_id: Option<String>,
+        warnings: Vec<String>,
+    },
+}
+
+impl GatewayStartOutcome {
+    pub fn instance_id(&self) -> Option<&str> {
+        match self {
+            Self::Started { instance_id, .. } => Some(instance_id),
+            Self::DelegatedToLaunchd { instance_id, .. } => instance_id.as_deref(),
+        }
+    }
+
+    pub fn warnings(&self) -> &[String] {
+        match self {
+            Self::Started { warnings, .. } | Self::DelegatedToLaunchd { warnings, .. } => warnings,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GatewayStopOutcome {
+    NotRunning,
+    AlreadyStopped,
+    Stopped { stale_recovery: bool },
+}
+
+#[derive(Debug, Clone)]
+pub enum GatewayStatusReport {
+    Stopped,
+    Present(Box<GatewayStatusDetails>),
+}
+
+#[derive(Debug, Clone)]
+pub struct GatewayStatusDetails {
+    pub display: String,
+    pub state: String,
+    pub instance_id: String,
+    pub supervisor_pid: u32,
+    pub supervisor_alive: bool,
+    pub singbox_pid: Option<u32>,
+    pub child_alive: bool,
+    pub heartbeat_age_secs: i64,
+    pub recovery_status: String,
+    pub recovery_errors: Vec<String>,
+    pub policy_summary: String,
+    pub counters_summary: String,
+    pub tun: String,
+    pub tun_present: bool,
+    pub tun_addr: Option<String>,
+    pub proxy_open: bool,
+    pub expected_interface: String,
+    pub expected_lan_ip: String,
+    pub expected_cidr: String,
+    pub current_network: Option<crate::gateway::pf::GatewayConfig>,
+    pub network_changed: bool,
+    pub exit_code: Option<i32>,
+    pub exit_signal: Option<i32>,
+    pub exit_reason: Option<String>,
+    pub launchd_service_installed: bool,
+    pub log_dir: String,
+}
+
+/// Build the supervisor spawn Command using an explicitly injected host/sidecar
+/// executable. Extracted so tests can verify the program path and argv without
+/// resolving `current_exe` or spawning a process.
+pub fn supervisor_command(
+    host_program: &Path,
+    instance: &str,
+    singbox: &Path,
+    tun: &str,
+    client_ip: Option<&str>,
+    devices: Option<&Path>,
     block_quic: bool,
-    singbox: Option<PathBuf>,
-    tun: String,
-    client_ip: Option<String>,
-    devices: Option<PathBuf>,
-) -> Result<()> {
+) -> Command {
+    let mut cmd = Command::new("/usr/bin/nohup");
+    cmd.arg(host_program)
+        .args(["gateway", "supervise", "--instance", instance, "--singbox"])
+        .arg(singbox)
+        .args(["--tun", tun]);
+    if let Some(client_ip) = client_ip {
+        cmd.args(["--client-ip", client_ip]);
+    }
+    if let Some(devices) = devices {
+        cmd.arg("--devices").arg(devices);
+    }
+    if block_quic {
+        cmd.arg("--block-quic");
+    }
+    cmd
+}
+
+pub fn start(options: StartOptions) -> Result<GatewayStartOutcome> {
+    if options.host_program.as_os_str().is_empty() {
+        bail!("gateway host program path is required (inject CLI sidecar executable)");
+    }
     if !is_root() {
         bail!("gateway start requires root: sudo proxybot gateway start");
     }
@@ -792,9 +908,15 @@ pub fn start(
         &state_dir().join("start.lock"),
         "another gateway start is already in progress",
     )?;
+    let mut warnings = Vec::new();
     if crate::gateway::launchd::service_installed() {
-        eprintln!("launchd service is installed; delegating to its configured arguments");
-        return crate::gateway::launchd::start_service();
+        warnings
+            .push("launchd service is installed; delegating to its configured arguments".into());
+        let outcome = crate::gateway::launchd::start_service()?;
+        return Ok(GatewayStartOutcome::DelegatedToLaunchd {
+            instance_id: outcome.instance_id,
+            warnings,
+        });
     }
     if let Some(old) = read_state() {
         match check_supervisor_ownership(&old)
@@ -808,10 +930,10 @@ pub fn start(
                 );
             }
             ProcessOwnership::Foreign => {
-                eprintln!(
+                warnings.push(format!(
                     "recorded supervisor pid {} no longer belongs to instance {}; treating it as stale",
                     old.supervisor_pid, old.instance_id
-                );
+                ));
             }
             ProcessOwnership::Gone => {}
         }
@@ -840,27 +962,21 @@ pub fn start(
     if !proxyport_open() {
         bail!("ProxyBot is not listening on 127.0.0.1:8088; start `proxybot start` first");
     }
-    let bin = find_singbox(singbox.as_deref())?;
-    write_policy(block_quic);
+    let bin = find_singbox(options.singbox.as_deref())?;
+    write_policy(options.block_quic);
     let instance = format!("{}-{}", now_ms(), std::process::id());
     let dir = instance_dir(&instance);
     fs::create_dir_all(&dir)?;
-    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("proxybot"));
     let supervisor_log = File::create(dir.join("supervisor.log"))?;
-    let mut cmd = Command::new("/usr/bin/nohup");
-    cmd.arg(exe)
-        .args(["gateway", "supervise", "--instance", &instance, "--singbox"])
-        .arg(&bin)
-        .args(["--tun", &tun]);
-    if let Some(client_ip) = client_ip.as_deref() {
-        cmd.args(["--client-ip", client_ip]);
-    }
-    if let Some(devices) = devices.as_deref() {
-        cmd.arg("--devices").arg(devices);
-    }
-    if block_quic {
-        cmd.arg("--block-quic");
-    }
+    let mut cmd = supervisor_command(
+        &options.host_program,
+        &instance,
+        &bin,
+        &options.tun,
+        options.client_ip.as_deref(),
+        options.devices.as_deref(),
+        options.block_quic,
+    );
     cmd.stdin(Stdio::null())
         .stdout(Stdio::from(supervisor_log.try_clone()?))
         .stderr(Stdio::from(supervisor_log));
@@ -873,23 +989,17 @@ pub fn start(
             last_state = state.state.clone();
             match state.state.as_str() {
                 "running" => {
-                    println!("gateway started");
-                    println!(
-                        "  instance {}  supervisor {}  sing-box {}",
-                        state.instance_id,
-                        state.supervisor_pid,
-                        state.singbox_pid.unwrap_or(0)
-                    );
-                    println!(
-                        "  interface {}  LAN {}  TUN {}",
-                        state.iface, state.cidr, state.tun
-                    );
-                    println!(
-                        "  QUIC/UDP 443: {}",
-                        if block_quic { "blocked" } else { "direct" }
-                    );
-                    println!("  logs {}", dir.display());
-                    return Ok(());
+                    return Ok(GatewayStartOutcome::Started {
+                        instance_id: state.instance_id,
+                        supervisor_pid: state.supervisor_pid,
+                        singbox_pid: state.singbox_pid,
+                        interface: state.iface,
+                        lan_cidr: state.cidr,
+                        tun: state.tun,
+                        block_quic: options.block_quic,
+                        log_dir: dir,
+                        warnings,
+                    });
                 }
                 "exited" | "recovery_failed" => break,
                 _ => {}
@@ -1347,7 +1457,7 @@ impl Default for StopTimings {
     }
 }
 
-pub fn stop() -> Result<()> {
+pub fn stop() -> Result<GatewayStopOutcome> {
     if !is_root() {
         bail!("gateway stop requires root: sudo proxybot gateway stop");
     }
@@ -1421,16 +1531,16 @@ fn fail_stop_verification(
     system: &mut dyn StopSystem,
     state: &mut State,
     message: String,
-) -> Result<()> {
+) -> Result<GatewayStopOutcome> {
     state.state = "recovery_failed".into();
     state.recovery_status = "failed".into();
     if !state.recovery_errors.contains(&message) {
         state.recovery_errors.push(message.clone());
     }
-    let write_result = system.write_state(state);
-    eprintln!("gateway stop: {message}");
-    if let Err(error) = write_result {
-        eprintln!("gateway stop: persist recovery_failed state: {error:#}");
+    if let Err(error) = system.write_state(state) {
+        state
+            .recovery_errors
+            .push(format!("persist recovery_failed state: {error:#}"));
     }
     Err(stop_failure(state))
 }
@@ -1443,7 +1553,7 @@ fn cleanup_stop_state(
     system: &mut dyn StopSystem,
     state: &mut State,
     mut errors: Vec<String>,
-) -> Result<()> {
+) -> Result<GatewayStopOutcome> {
     match system.child_ownership(state) {
         Ok(ProcessOwnership::Owned) => match system.terminate_child(state) {
             Ok(()) => match system.child_ownership(state) {
@@ -1469,10 +1579,12 @@ fn cleanup_stop_state(
     apply_stop_outcome(system, state, errors)
 }
 
-fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result<()> {
+fn stop_with_system(
+    system: &mut dyn StopSystem,
+    timings: StopTimings,
+) -> Result<GatewayStopOutcome> {
     let Some(mut state) = system.read_state() else {
-        println!("gateway is not running");
-        return Ok(());
+        return Ok(GatewayStopOutcome::NotRunning);
     };
     let supervisor_owned = match system.supervisor_ownership(&state) {
         Ok(ProcessOwnership::Owned) => true,
@@ -1489,8 +1601,7 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
         if state.state == "stopped" && state.recovery_status == "success" {
             match system.child_ownership(&state) {
                 Ok(ProcessOwnership::Gone | ProcessOwnership::Foreign) => {
-                    println!("gateway is already stopped");
-                    return Ok(());
+                    return Ok(GatewayStopOutcome::AlreadyStopped);
                 }
                 Ok(ProcessOwnership::Owned) => {}
                 Err(error) => {
@@ -1502,7 +1613,6 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
                 }
             }
         }
-        println!("gateway supervisor is not running; recovering stale state");
         return stop_stale(system, state);
     }
 
@@ -1560,8 +1670,9 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
                                     bail!("gateway stopped, but failed to persist stopped state: {error:#}");
                                 }
                             }
-                            println!("gateway stopped (recovery: success)");
-                            return Ok(());
+                            return Ok(GatewayStopOutcome::Stopped {
+                                stale_recovery: false,
+                            });
                         }
                         Ok(ProcessOwnership::Owned) => {
                             return cleanup_stop_state(system, &mut current, errors);
@@ -1646,7 +1757,7 @@ fn stop_with_system(system: &mut dyn StopSystem, timings: StopTimings) -> Result
     cleanup_stop_state(system, &mut state, errors)
 }
 
-fn stop_stale(system: &mut dyn StopSystem, mut state: State) -> Result<()> {
+fn stop_stale(system: &mut dyn StopSystem, mut state: State) -> Result<GatewayStopOutcome> {
     let mut errors = Vec::new();
     // Re-read so a supervisor that wrote a newer state (for example its
     // sing-box_pid) just before dying is cleaned up with the latest identity.
@@ -1673,14 +1784,20 @@ fn stop_stale(system: &mut dyn StopSystem, mut state: State) -> Result<()> {
     if let Err(error) = system.write_state(&state) {
         errors.push(format!("persist recovering state: {error:#}"));
     }
-    cleanup_stop_state(system, &mut state, errors)
+    let outcome = cleanup_stop_state(system, &mut state, errors)?;
+    Ok(match outcome {
+        GatewayStopOutcome::Stopped { .. } => GatewayStopOutcome::Stopped {
+            stale_recovery: true,
+        },
+        other => other,
+    })
 }
 
 fn apply_stop_outcome(
     system: &mut dyn StopSystem,
     state: &mut State,
-    mut errors: Vec<String>,
-) -> Result<()> {
+    errors: Vec<String>,
+) -> Result<GatewayStopOutcome> {
     state.recovery_errors = errors.clone();
     if errors.is_empty() {
         state.recovery_status = "success".into();
@@ -1689,20 +1806,19 @@ fn apply_stop_outcome(
             .write_state(state)
             .context("persist stopped gateway state")?;
         remove_handoff_file_for_state(state);
-        println!("gateway stopped (recovery: success)");
-        return Ok(());
+        return Ok(GatewayStopOutcome::Stopped {
+            stale_recovery: false,
+        });
     }
     state.recovery_status = "failed".into();
     state.state = "recovery_failed".into();
     let write_result = system.write_state(state);
-    for error in &errors {
-        eprintln!("gateway stop: {error}");
-    }
     if let Err(error) = write_result {
-        errors.push(format!("persist recovery_failed state: {error:#}"));
+        state
+            .recovery_errors
+            .push(format!("persist recovery_failed state: {error:#}"));
     }
     remove_handoff_file_for_state(state);
-    eprintln!("gateway stop: recovery incomplete; state=recovery_failed. Fix the cause, then retry: sudo proxybot gateway stop");
     Err(anyhow!("gateway stop failed: {}", errors.join("; ")))
 }
 
@@ -1854,16 +1970,9 @@ pub fn singbox_active() -> bool {
         .unwrap_or(false)
 }
 
-pub fn status() -> Result<()> {
-    // CLI output may be piped to `head`/`grep -q`; use normal SIGPIPE behavior
-    // instead of Rust's panic-on-EPIPE (release builds abort on panic).
-    #[cfg(unix)]
-    unsafe {
-        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
-    }
+pub fn status() -> Result<GatewayStatusReport> {
     let Some(state) = read_state() else {
-        println!("gateway: stopped");
-        return Ok(());
+        return Ok(GatewayStatusReport::Stopped);
     };
     let supervisor_alive = alive(state.supervisor_pid);
     let heartbeat_age = now_ms().saturating_sub(state.last_heartbeat_at) / 1000;
@@ -1892,82 +2001,122 @@ pub fn status() -> Result<()> {
         "running"
     } else {
         state.state.as_str()
-    };
-    println!("gateway: {display}");
-    println!(
-        "  instance {}  supervisor {}  sing-box {:?}",
-        state.instance_id, state.supervisor_pid, state.singbox_pid
-    );
-    println!(
-        "  heartbeat {}s ago  recovery {}",
-        heartbeat_age, state.recovery_status
-    );
+    }
+    .to_string();
     let traffic = snapshot_from_state(&state).traffic;
-    println!("  policy {}", traffic.policy_summary());
-    println!("  traffic {}", traffic.counters_summary());
-    for error in &state.recovery_errors {
-        println!("  recovery error: {error}");
-    }
-    if state.state == "recovery_failed" {
-        println!("  retry: sudo proxybot gateway stop");
-    }
-    println!(
-        "  health tun={} ({}) child={} proxy={}",
-        if tun_present { "up" } else { "absent" },
-        tun_addr.as_deref().unwrap_or("no-ipv4"),
-        if child_alive { "alive" } else { "missing" },
-        if proxy_open { "ok" } else { "down" }
-    );
-    match current_network {
-        Some(net) => {
-            println!(
-                "  network {} {} {} (state expected {} {} {})",
-                net.interface, net.lan_ip, net.lan_cidr, state.iface, state.lan_ip, state.cidr
-            );
-            if net.interface != state.iface {
-                println!("  stale state: network interface changed");
-            } else if net.lan_cidr != state.cidr {
-                println!("  stale state: LAN CIDR changed");
-            } else if !state.lan_ip.is_empty() && net.lan_ip != state.lan_ip {
-                println!("  stale state: LAN IP changed");
-            }
-        }
-        None => println!("  network unknown (Wi-Fi down or default route missing)"),
-    }
-    if let Some(code) = state.exit_code {
-        println!("  exit code {code}");
-    }
-    if let Some(signal) = state.exit_signal {
-        println!("  exit signal {signal}");
-    }
-    if let Some(reason) = state.exit_reason {
-        println!("  exit reason {reason}");
-    }
-    if !supervisor_alive && state.state == "running" {
-        println!("  stale state: supervisor is not running");
-    } else if supervisor_alive && !child_alive && state.state == "running" {
-        println!("  stale state: sing-box is not running");
-    } else if supervisor_alive && !tun_present && state.state == "running" {
-        println!("  stale state: TUN interface is missing");
-    } else if network_changed && state.state == "running" {
-        println!("  stale state: default network/CIDR changed or unavailable");
-    } else if supervisor_alive && heartbeat_age > 10 {
-        println!("  stale state: heartbeat is old");
-    }
-    if crate::gateway::launchd::service_installed() {
-        println!(
-            "  launchd service installed ({})",
-            crate::gateway::launchd::LABEL
-        );
-    }
-    println!("  logs {}", state.log_dir);
-    Ok(())
+    Ok(GatewayStatusReport::Present(Box::new(
+        GatewayStatusDetails {
+            display,
+            state: state.state.clone(),
+            instance_id: state.instance_id.clone(),
+            supervisor_pid: state.supervisor_pid,
+            supervisor_alive,
+            singbox_pid: state.singbox_pid,
+            child_alive,
+            heartbeat_age_secs: heartbeat_age,
+            recovery_status: state.recovery_status.clone(),
+            recovery_errors: state.recovery_errors.clone(),
+            policy_summary: traffic.policy_summary(),
+            counters_summary: traffic.counters_summary(),
+            tun: state.tun.clone(),
+            tun_present,
+            tun_addr,
+            proxy_open,
+            expected_interface: state.iface.clone(),
+            expected_lan_ip: state.lan_ip.clone(),
+            expected_cidr: state.cidr.clone(),
+            current_network,
+            network_changed,
+            exit_code: state.exit_code,
+            exit_signal: state.exit_signal,
+            exit_reason: state.exit_reason.clone(),
+            launchd_service_installed: crate::gateway::launchd::service_installed(),
+            log_dir: state.log_dir.clone(),
+        },
+    )))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::VecDeque;
+
+    #[test]
+    fn supervisor_command_uses_injected_host_program_and_preserves_argv() {
+        let program = Path::new("/opt/proxybot/bin/proxybot-sidecar");
+        let singbox = Path::new("/opt/sing-box");
+        let devices = Path::new("/tmp/devices.json");
+        let cmd = supervisor_command(
+            program,
+            "inst-1",
+            singbox,
+            "utun9",
+            Some("192.0.2.10"),
+            Some(devices),
+            true,
+        );
+        assert_eq!(cmd.get_program(), "/usr/bin/nohup");
+        let args: Vec<String> = cmd
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            vec![
+                "/opt/proxybot/bin/proxybot-sidecar",
+                "gateway",
+                "supervise",
+                "--instance",
+                "inst-1",
+                "--singbox",
+                "/opt/sing-box",
+                "--tun",
+                "utun9",
+                "--client-ip",
+                "192.0.2.10",
+                "--devices",
+                "/tmp/devices.json",
+                "--block-quic",
+            ]
+        );
+        let minimal = supervisor_command(program, "inst-2", singbox, "utun6", None, None, false);
+        let args: Vec<String> = minimal
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            vec![
+                "/opt/proxybot/bin/proxybot-sidecar",
+                "gateway",
+                "supervise",
+                "--instance",
+                "inst-2",
+                "--singbox",
+                "/opt/sing-box",
+                "--tun",
+                "utun6",
+            ]
+        );
+    }
+
+    #[test]
+    fn start_rejects_missing_host_program_injection() {
+        let err = start(StartOptions {
+            host_program: PathBuf::new(),
+            block_quic: false,
+            singbox: None,
+            tun: "utun6".into(),
+            client_ip: None,
+            devices: None,
+        })
+        .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("gateway host program path is required"),
+            "unexpected error: {err:#}"
+        );
+    }
 
     #[test]
     fn rotates_logs_at_limit() {
