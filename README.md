@@ -143,9 +143,17 @@ macOS:   ~/Library/Application Support/ProxyBot/
 Windows: %LOCALAPPDATA%\ProxyBot\
 ```
 
-The data directory contains `ca.key`, `ca.pem`, `history.sqlite`, and
-`rules/`. Override it with `--data-dir <dir>` or `PROXYBOT_DATA_DIR`. Never
-share `ca.key`, captured payloads, or access tokens.
+The data directory is a single-writer **profile** containing `ca.key`,
+`ca.pem`, `history.sqlite`, `rules/`, and the runtime control files
+`profile.lock` and `profile.json`. Override it with `--data-dir <dir>` or
+`PROXYBOT_DATA_DIR`. A second `proxybot start` on the same profile fails with a
+clear busy message (existing owner version/UI URL and a `--data-dir` hint)
+instead of sharing or stealing the profile; use a different `--data-dir` to run
+another instance in parallel. The OS lock is authoritative and is released on
+normal exit or crash. Schema generation/read-write compatibility is negotiated
+before any database write. See
+[profile lease, discovery and schema protocol](docs/profile-lease-protocol.md).
+Never share `ca.key`, captured payloads, or access tokens.
 
 CA trust is stored outside the data directory (macOS Keychain, iOS profile, or
 Android user trust). On macOS, `proxybot uninstall --purge --yes` removes the
@@ -189,6 +197,7 @@ sh minimal/rc-smoke-test.sh          # clean-install/HTTP/HTTPS/uninstall smoke
 ## Documentation
 
 - [CLI reference and platform notes](minimal/README.md)
+- [Profile lease, discovery and schema protocol](docs/profile-lease-protocol.md)
 - [Gateway Beta](docs/gateway-beta.md)
 - [Gateway compatibility, migration and rollback](docs/gateway-compatibility-migration.md)
 - [Status and known limitations](docs/status.md)

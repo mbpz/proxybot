@@ -13,6 +13,7 @@ mod clock;
 pub mod device_registry;
 pub mod gateway;
 pub mod platform;
+pub mod profile;
 pub mod rules;
 pub mod runtime;
 pub mod store;
@@ -21,12 +22,18 @@ pub use api::{
     Engine, EngineConfig, EngineMetrics, EngineMetricsSnapshot, DEFAULT_REQUEST_CAPACITY,
 };
 pub use device_registry::{DeviceRegistry, ObservedPeer, PeerObservation, VerifiedPeer};
+pub use profile::{
+    profile_hash_for_dir, read_profile_discovery, ProfileCapability, ProfileError, ProfileLease,
+    ProfileMetadata, ProfilePorts, MAX_DISCOVERY_BYTES, PROFILE_DISCOVERY_FILE,
+    PROFILE_DISCOVERY_VERSION, PROFILE_LOCK_FILE,
+};
 pub use rules::{Rules, DEFAULT_RULES_YAML};
 pub use runtime::capture::{CaptureHandler, CaptureSink, CaptureState};
 pub use runtime::handoff::{HandoffProvider, NoHandoff};
 pub use runtime::server::{CaptureRuntime, EngineControl, RuntimeConfig};
 pub use store::{
     Captured, HarBodyTruncation, HarContent, HarCreator, HarEntry, HarEntryMeta, HarExport,
-    HarHeader, HarLog, HarMetadata, HarPostData, HarRequest, HarResponse, HarTimings, Store,
-    WsFrameInput,
+    HarHeader, HarLog, HarMetadata, HarPostData, HarRequest, HarResponse, HarTimings, SchemaError,
+    SchemaGeneration, Store, WsFrameInput, CURRENT_SCHEMA, SCHEMA_GENERATION, SCHEMA_MAX_WRITER,
+    SCHEMA_METADATA_TABLE, SCHEMA_MIN_READER,
 };

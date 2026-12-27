@@ -1,0 +1,445 @@
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:13:
+ // MIN-49 owns the Gateway handoff runtime. A few compatibility accessors in
+ // this module are only exercised by tests after MIN-48 moved capture/transparent
+ // into proxybot-engine; keep this narrow allow instead of editing MIN-49 code.
+[32m+#[cfg(test)]
+(B[m[32m+mod core_parity_tests;
+(B[m[32m+#[cfg(target_os = "macos")]
+(B[m[32m+mod gateway;
+(B[m #[allow(dead_code)]
+ mod gateway_handoff;
+ #[cfg(target_os = "macos")]
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:19:
+[31m-mod gateway;
+(B[m[32m+mod gateway_run;
+(B[m #[cfg(target_os = "macos")]
+[32m+mod gateway_transport;
+(B[m[32m+#[cfg(target_os = "macos")]
+(B[m mod launchd;
+ #[cfg(target_os = "macos")]
+ mod maintenance;
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:24:
+[31m-#[cfg(target_os = "macos")]
+(B[m[31m-mod gateway_run;
+(B[m[31m-#[cfg(target_os = "macos")]
+(B[m[31m-mod gateway_transport;
+(B[m mod platform;
+ mod rules;
+[32m+#[cfg(target_os = "macos")]
+(B[m[32m+mod singbox_config;
+(B[m[32m+#[cfg(target_os = "macos")]
+(B[m[32m+mod sniff;
+(B[m mod store;
+ #[cfg(any(target_os = "macos", test))]
+ mod transparent;
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:33:
+ #[cfg(target_os = "macos")]
+[31m-mod sniff;
+(B[m[31m-#[cfg(target_os = "macos")]
+(B[m[31m-mod singbox_config;
+(B[m[31m-#[cfg(target_os = "macos")]
+(B[m mod tun_probe;
+ mod web;
+[31m-#[cfg(test)]
+(B[m[31m-mod core_parity_tests;
+(B[m // WireGuard peer CLI is exposed under `gateway peer` on macOS (Gateway Beta);
+ // keep the module compiled for tests on other targets without dead-code allows.
+[32m+#[cfg(target_os = "macos")]
+(B[m[32m+mod wireguard_daemon;
+(B[m #[cfg(any(target_os = "macos", test))]
+ mod wireguard_peer;
+ #[cfg(target_os = "macos")]
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:47:
+ mod wireguard_runtime;
+[31m-#[cfg(target_os = "macos")]
+(B[m[31m-mod wireguard_daemon;
+(B[m 
+ use anyhow::{Context, Result};
+[31m-use proxybot_core::SetupInfo;
+(B[m use clap::{Args, Parser, Subcommand};
+[32m+use proxybot_core::SetupInfo;
+(B[m use std::net::SocketAddr;
+ use std::path::PathBuf;
+ use std::sync::Arc;
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:288:
+ fn print_command_list() {
+     #[cfg(target_os = "windows")]
+     {
+[31m-        println!("ProxyBot {} — Windows command reference", env!("CARGO_PKG_VERSION"));
+(B[m[32m+        println!(
+(B[m[32m+            "ProxyBot {} — Windows command reference",
+(B[m[32m+            env!("CARGO_PKG_VERSION")
+(B[m[32m+        );
+(B[m         println!("  proxybot start [--proxy-port PORT] [--web-port PORT] [--ca-port PORT] [--lan-ip IPV4] [--no-open]");
+         println!("  proxybot rules path | show | reset");
+         println!("  proxybot version | list");
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:297:
+     }
+     #[cfg(target_os = "macos")]
+     {
+[31m-    println!("ProxyBot {} — command reference", env!("CARGO_PKG_VERSION"));
+(B[m[31m-    println!();
+(B[m[31m-    println!("USAGE");
+(B[m[31m-    println!("  proxybot [COMMAND] [OPTIONS]");
+(B[m[31m-    println!("  proxybot                      same as `proxybot start`");
+(B[m[31m-    println!();
+(B[m[31m-    println!("HTTP PROXY (supported, no admin)");
+(B[m[31m-    println!("  start");
+(B[m[31m-    println!("      Start the HTTP proxy and local web UI.");
+(B[m[31m-    println!("      --proxy-port <PORT>        device proxy port (default 8088)");
+(B[m[31m-    println!("      --transparent-port <PORT>  plain-HTTP adapter port (default 8089)");
+(B[m[31m-    println!("      --web-port <PORT>          loopback UI port (default 8899)");
+(B[m[31m-    println!("      --ca-port <PORT>           LAN CA page port (default 8090)");
+(B[m[31m-    println!("      --lan-ip <IPV4>           LAN address shown to the test device");
+(B[m[31m-    println!("      --data-dir <DIR>           CA/database/rules directory");
+(B[m[31m-    println!("      --no-open                  do not open a browser");
+(B[m[31m-    println!("      Examples:");
+(B[m[31m-    println!("        proxybot start");
+(B[m[31m-    println!("        proxybot start --no-open --proxy-port 9090");
+(B[m[31m-    println!();
+(B[m[31m-    println!("GATEWAY (BETA; root + user-supplied sing-box)");
+(B[m[31m-    println!("  gateway start [--block-quic] [--singbox <PATH>] [--tun <NAME>]");
+(B[m[31m-    println!("                [--client-ip <IP> | --devices <FILE>]");
+(B[m[31m-    println!("  gateway stop        stop the supervisor and restore pf/forwarding");
+(B[m[31m-    println!("  gateway status      show lifecycle state and network health");
+(B[m[31m-    println!("  gateway install-service [--singbox <PATH>] [--block-quic]");
+(B[m[31m-    println!("                      install a LaunchDaemon (no autostart)");
+(B[m[31m-    println!("  gateway uninstall-service");
+(B[m[31m-    println!("                      remove the LaunchDaemon and clean up");
+(B[m[31m-    println!("  Examples:");
+(B[m[31m-    println!("    sudo proxybot gateway start");
+(B[m[31m-    println!("    sudo proxybot gateway start --block-quic");
+(B[m[31m-    println!("    sudo proxybot gateway start --devices minimal/examples/devices.json");
+(B[m[31m-    println!("    proxybot gateway status");
+(B[m[31m-    println!();
+(B[m[31m-    println!("GATEWAY WIREGUARD (experimental opt-in; no root/TUN/pf)");
+(B[m[31m-    println!("  gateway start --transport wireguard [--wg-state FILE] [--wg-handoff ADDR]");
+(B[m[31m-    println!("      IPv4 TCP/80 and TCP/443 to the local MITM adapter, plus UDP/53 DNS relay.");
+(B[m[31m-    println!("      Policy: DNS=relay(uninspected); UDP/QUIC=blocked(uninspected); IPv6=blocked;");
+(B[m[31m-    println!("      no direct UDP NAT or QUIC/DNS decryption is claimed. Default remains sing-box.");
+(B[m[31m-    println!();
+(B[m[31m-    println!("GATEWAY PEERS (WireGuard configuration / keys / QR)");
+(B[m[31m-    println!("  gateway peer list");
+(B[m[31m-    println!("  gateway peer add <NAME> [--endpoint-host HOST] [--endpoint-port PORT]");
+(B[m[31m-    println!("      [--qr terminal|svg|none] [--lan-ip IP] [--state FILE]");
+(B[m[31m-    println!("  gateway peer rename <ID> <NEW_NAME> | revoke <ID>");
+(B[m[31m-    println!("  gateway peer reissue <ID> | rotate-key <ID> | rotate-server");
+(B[m[31m-    println!("  gateway peer endpoint-hints [--lan-ip IP]");
+(B[m[31m-    println!("  gateway peer server-config   (prints server PRIVATE key; sensitive)");
+(B[m[31m-    println!("      Default state: <data-dir>/wireguard/peers.json");
+(B[m[31m-    println!("      add/reissue/rotate-key print one-time device private key/config/QR");
+(B[m[31m-    println!("      to stdout only; it is not persisted by ProxyBot.");
+(B[m[31m-    println!("      Default device config: DNS = 10.7.0.1 (server tunnel address),");
+(B[m[31m-    println!("      AllowedIPs = 0.0.0.0/0 (IPv4-first; IPv6 no-leak is MIN-17/R2+R5).");
+(B[m[31m-    println!();
+(B[m[31m-    println!("GATEWAY CONFIG");
+(B[m[31m-    println!("  singbox-config [--block-quic] [--client-ip <IP> | --devices <FILE>]");
+(B[m[31m-    println!("                 [--output <FILE>] [--tun <NAME>]");
+(B[m[31m-    println!("      Generate the TUN/sniff config without starting it.");
+(B[m[31m-    println!("      Examples:");
+(B[m[31m-    println!("        proxybot singbox-config --block-quic");
+(B[m[31m-    println!("        proxybot singbox-config --devices minimal/examples/devices.json");
+(B[m[31m-    println!();
+(B[m[31m-    println!("MAINTENANCE");
+(B[m[31m-    println!("  uninstall [--purge] [--yes]");
+(B[m[31m-    println!("      Remove the binary/share; prompt for data and matched CA removal.");
+(B[m[31m-    println!("      --purge  also remove database/rules/CA files");
+(B[m[31m-    println!("      --yes    remove data and verified CA without prompting");
+(B[m[31m-    println!("      Examples:");
+(B[m[31m-    println!("        proxybot uninstall");
+(B[m[31m-    println!("        proxybot uninstall --purge --yes");
+(B[m[31m-    println!("  update [--version <VERSION>]");
+(B[m[31m-    println!("      Download a release archive, verify SHA-256 and replace this binary.");
+(B[m[31m-    println!("      Examples:");
+(B[m[31m-    println!("        proxybot update");
+(B[m[31m-    println!("        proxybot update --version {}", env!("CARGO_PKG_VERSION"));
+(B[m[31m-    println!("  version");
+(B[m[31m-    println!("      Print the CLI version.");
+(B[m[31m-    println!("  list");
+(B[m[31m-    println!("      Print this command reference.");
+(B[m[31m-    println!();
+(B[m[31m-    println!("RULES");
+(B[m[31m-    println!("  rules path | show | reset");
+(B[m[31m-    println!("      Print/edit the app classification YAML.");
+(B[m[31m-    println!("      Examples:");
+(B[m[31m-    println!("        proxybot rules path");
+(B[m[31m-    println!("        proxybot rules show");
+(B[m[31m-    println!("        proxybot rules reset");
+(B[m[31m-    println!();
+(B[m[31m-    println!("EXPERIMENTAL (root)");
+(B[m[31m-    println!("  sniff [--device <IP>] [--interface <NAME>] [--duration <SECONDS>] [--log <FILE>]");
+(B[m[31m-    println!("      Passive flow/DNS/SNI metadata; does not decrypt.");
+(B[m[31m-    println!("      Examples:");
+(B[m[31m-    println!("        sudo proxybot sniff --device 192.168.3.20 --duration 30");
+(B[m[31m-    println!("  tun-probe [--duration <SECONDS>] [--address <IP>] [--peer <IP>]");
+(B[m[31m-    println!("      Create a utun and print packets routed into it.");
+(B[m[31m-    println!("      Examples:");
+(B[m[31m-    println!("        sudo proxybot tun-probe --duration 60");
+(B[m[31m-    println!();
+(B[m[31m-    println!("LEGACY PF");
+(B[m[31m-    println!("  `start --gateway` and `gateway install|uninstall` are unsupported");
+(B[m[31m-    println!("  historical paths; use `gateway start` instead.");
+(B[m[31m-    println!();
+(B[m[31m-    println!("DEFAULTS");
+(B[m[31m-    println!("  data     {}", default_data_dir().display());
+(B[m[31m-    println!("  web UI   http://127.0.0.1:8899");
+(B[m[31m-    println!("  CA page  http://<Mac LAN IP>:8090/");
+(B[m[32m+        println!("ProxyBot {} — command reference", env!("CARGO_PKG_VERSION"));
+(B[m[32m+        println!();
+(B[m[32m+        println!("USAGE");
+(B[m[32m+        println!("  proxybot [COMMAND] [OPTIONS]");
+(B[m[32m+        println!("  proxybot                      same as `proxybot start`");
+(B[m[32m+        println!();
+(B[m[32m+        println!("HTTP PROXY (supported, no admin)");
+(B[m[32m+        println!("  start");
+(B[m[32m+        println!("      Start the HTTP proxy and local web UI.");
+(B[m[32m+        println!("      --proxy-port <PORT>        device proxy port (default 8088)");
+(B[m[32m+        println!("      --transparent-port <PORT>  plain-HTTP adapter port (default 8089)");
+(B[m[32m+        println!("      --web-port <PORT>          loopback UI port (default 8899)");
+(B[m[32m+        println!("      --ca-port <PORT>           LAN CA page port (default 8090)");
+(B[m[32m+        println!("      --lan-ip <IPV4>           LAN address shown to the test device");
+(B[m[32m+        println!("      --data-dir <DIR>           CA/database/rules directory");
+(B[m[32m+        println!("      --no-open                  do not open a browser");
+(B[m[32m+        println!("      Examples:");
+(B[m[32m+        println!("        proxybot start");
+(B[m[32m+        println!("        proxybot start --no-open --proxy-port 9090");
+(B[m[32m+        println!();
+(B[m[32m+        println!("GATEWAY (BETA; root + user-supplied sing-box)");
+(B[m[32m+        println!("  gateway start [--block-quic] [--singbox <PATH>] [--tun <NAME>]");
+(B[m[32m+        println!("                [--client-ip <IP> | --devices <FILE>]");
+(B[m[32m+        println!("  gateway stop        stop the supervisor and restore pf/forwarding");
+(B[m[32m+        println!("  gateway status      show lifecycle state and network health");
+(B[m[32m+        println!("  gateway install-service [--singbox <PATH>] [--block-quic]");
+(B[m[32m+        println!("                      install a LaunchDaemon (no autostart)");
+(B[m[32m+        println!("  gateway uninstall-service");
+(B[m[32m+        println!("                      remove the LaunchDaemon and clean up");
+(B[m[32m+        println!("  Examples:");
+(B[m[32m+        println!("    sudo proxybot gateway start");
+(B[m[32m+        println!("    sudo proxybot gateway start --block-quic");
+(B[m[32m+        println!("    sudo proxybot gateway start --devices minimal/examples/devices.json");
+(B[m[32m+        println!("    proxybot gateway status");
+(B[m[32m+        println!();
+(B[m[32m+        println!("GATEWAY WIREGUARD (experimental opt-in; no root/TUN/pf)");
+(B[m[32m+        println!("  gateway start --transport wireguard [--wg-state FILE] [--wg-handoff ADDR]");
+(B[m[32m+        println!("      IPv4 TCP/80 and TCP/443 to the local MITM adapter, plus UDP/53 DNS relay.");
+(B[m[32m+        println!(
+(B[m[32m+            "      Policy: DNS=relay(uninspected); UDP/QUIC=blocked(uninspected); IPv6=blocked;"
+(B[m[32m+        );
+(B[m[32m+        println!(
+(B[m[32m+            "      no direct UDP NAT or QUIC/DNS decryption is claimed. Default remains sing-box."
+(B[m[32m+        );
+(B[m[32m+        println!();
+(B[m[32m+        println!("GATEWAY PEERS (WireGuard configuration / keys / QR)");
+(B[m[32m+        println!("  gateway peer list");
+(B[m[32m+        println!("  gateway peer add <NAME> [--endpoint-host HOST] [--endpoint-port PORT]");
+(B[m[32m+        println!("      [--qr terminal|svg|none] [--lan-ip IP] [--state FILE]");
+(B[m[32m+        println!("  gateway peer rename <ID> <NEW_NAME> | revoke <ID>");
+(B[m[32m+        println!("  gateway peer reissue <ID> | rotate-key <ID> | rotate-server");
+(B[m[32m+        println!("  gateway peer endpoint-hints [--lan-ip IP]");
+(B[m[32m+        println!("  gateway peer server-config   (prints server PRIVATE key; sensitive)");
+(B[m[32m+        println!("      Default state: <data-dir>/wireguard/peers.json");
+(B[m[32m+        println!("      add/reissue/rotate-key print one-time device private key/config/QR");
+(B[m[32m+        println!("      to stdout only; it is not persisted by ProxyBot.");
+(B[m[32m+        println!("      Default device config: DNS = 10.7.0.1 (server tunnel address),");
+(B[m[32m+        println!("      AllowedIPs = 0.0.0.0/0 (IPv4-first; IPv6 no-leak is MIN-17/R2+R5).");
+(B[m[32m+        println!();
+(B[m[32m+        println!("GATEWAY CONFIG");
+(B[m[32m+        println!("  singbox-config [--block-quic] [--client-ip <IP> | --devices <FILE>]");
+(B[m[32m+        println!("                 [--output <FILE>] [--tun <NAME>]");
+(B[m[32m+        println!("      Generate the TUN/sniff config without starting it.");
+(B[m[32m+        println!("      Examples:");
+(B[m[32m+        println!("        proxybot singbox-config --block-quic");
+(B[m[32m+        println!("        proxybot singbox-config --devices minimal/examples/devices.json");
+(B[m[32m+        println!();
+(B[m[32m+        println!("MAINTENANCE");
+(B[m[32m+        println!("  uninstall [--purge] [--yes]");
+(B[m[32m+        println!("      Remove the binary/share; prompt for data and matched CA removal.");
+(B[m[32m+        println!("      --purge  also remove database/rules/CA files");
+(B[m[32m+        println!("      --yes    remove data and verified CA without prompting");
+(B[m[32m+        println!("      Examples:");
+(B[m[32m+        println!("        proxybot uninstall");
+(B[m[32m+        println!("        proxybot uninstall --purge --yes");
+(B[m[32m+        println!("  update [--version <VERSION>]");
+(B[m[32m+        println!("      Download a release archive, verify SHA-256 and replace this binary.");
+(B[m[32m+        println!("      Examples:");
+(B[m[32m+        println!("        proxybot update");
+(B[m[32m+        println!(
+(B[m[32m+            "        proxybot update --version {}",
+(B[m[32m+            env!("CARGO_PKG_VERSION")
+(B[m[32m+        );
+(B[m[32m+        println!("  version");
+(B[m[32m+        println!("      Print the CLI version.");
+(B[m[32m+        println!("  list");
+(B[m[32m+        println!("      Print this command reference.");
+(B[m[32m+        println!();
+(B[m[32m+        println!("RULES");
+(B[m[32m+        println!("  rules path | show | reset");
+(B[m[32m+        println!("      Print/edit the app classification YAML.");
+(B[m[32m+        println!("      Examples:");
+(B[m[32m+        println!("        proxybot rules path");
+(B[m[32m+        println!("        proxybot rules show");
+(B[m[32m+        println!("        proxybot rules reset");
+(B[m[32m+        println!();
+(B[m[32m+        println!("EXPERIMENTAL (root)");
+(B[m[32m+        println!(
+(B[m[32m+            "  sniff [--device <IP>] [--interface <NAME>] [--duration <SECONDS>] [--log <FILE>]"
+(B[m[32m+        );
+(B[m[32m+        println!("      Passive flow/DNS/SNI metadata; does not decrypt.");
+(B[m[32m+        println!("      Examples:");
+(B[m[32m+        println!("        sudo proxybot sniff --device 192.168.3.20 --duration 30");
+(B[m[32m+        println!("  tun-probe [--duration <SECONDS>] [--address <IP>] [--peer <IP>]");
+(B[m[32m+        println!("      Create a utun and print packets routed into it.");
+(B[m[32m+        println!("      Examples:");
+(B[m[32m+        println!("        sudo proxybot tun-probe --duration 60");
+(B[m[32m+        println!();
+(B[m[32m+        println!("LEGACY PF");
+(B[m[32m+        println!("  `start --gateway` and `gateway install|uninstall` are unsupported");
+(B[m[32m+        println!("  historical paths; use `gateway start` instead.");
+(B[m[32m+        println!();
+(B[m[32m+        println!("DEFAULTS");
+(B[m[32m+        println!("  data     {}", default_data_dir().display());
+(B[m[32m+        println!("  web UI   http://127.0.0.1:8899");
+(B[m[32m+        println!("  CA page  http://<Mac LAN IP>:8090/");
+(B[m     }
+ }
+ #[cfg(target_os = "macos")]
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:421:
+             wg_handoff,
+             wg_dns_upstream,
+             wg_bind,
+[31m-        } => {
+(B[m[31m-            match transport.as_str() {
+(B[m[31m-                "singbox" => {
+(B[m[31m-                    let host_program = std::env::current_exe()
+(B[m[31m-                        .context("resolve proxybot executable")?;
+(B[m[31m-                    let transport = gateway_transport::SingBoxTransport::new(
+(B[m[31m-                        gateway_transport::SingBoxOptions {
+(B[m[31m-                            singbox,
+(B[m[31m-                            tun,
+(B[m[31m-                            client_ip,
+(B[m[31m-                            devices,
+(B[m[31m-                            host_program,
+(B[m[31m-                        },
+(B[m[31m-                    );
+(B[m[31m-                    use gateway_transport::GatewayTransport as _;
+(B[m[31m-                    let policy = gateway_transport::TrafficPolicy::new(block_quic);
+(B[m[31m-                    let report = transport.preflight(&policy)?;
+(B[m[31m-                    if report.transport != transport.id() {
+(B[m[31m-                        anyhow::bail!("gateway transport preflight reported an unexpected source");
+(B[m[31m-                    }
+(B[m[31m-                    let (event, outcome) = transport.start_with_outcome(&policy)?;
+(B[m[31m-                    if event.transport() != transport.id() {
+(B[m[31m-                        anyhow::bail!("gateway transport reported an unexpected event source");
+(B[m[31m-                    }
+(B[m[31m-                    gateway_run::print_start_outcome(&outcome);
+(B[m[31m-                    Ok(())
+(B[m[32m+        } => match transport.as_str() {
+(B[m[32m+            "singbox" => {
+(B[m[32m+                let host_program =
+(B[m[32m+                    std::env::current_exe().context("resolve proxybot executable")?;
+(B[m[32m+                let transport =
+(B[m[32m+                    gateway_transport::SingBoxTransport::new(gateway_transport::SingBoxOptions {
+(B[m[32m+                        singbox,
+(B[m[32m+                        tun,
+(B[m[32m+                        client_ip,
+(B[m[32m+                        devices,
+(B[m[32m+                        host_program,
+(B[m[32m+                    });
+(B[m[32m+                use gateway_transport::GatewayTransport as _;
+(B[m[32m+                let policy = gateway_transport::TrafficPolicy::new(block_quic);
+(B[m[32m+                let report = transport.preflight(&policy)?;
+(B[m[32m+                if report.transport != transport.id() {
+(B[m[32m+                    anyhow::bail!("gateway transport preflight reported an unexpected source");
+(B[m                 }
+[31m-                "wireguard" => {
+(B[m[31m-                    let options = gateway_transport::WireGuardOptions {
+(B[m[31m-                        state_path: wg_state.unwrap_or_else(|| {
+(B[m[31m-                            default_data_dir()
+(B[m[31m-                                .join("wireguard")
+(B[m[31m-                                .join("peers.json")
+(B[m[31m-                        }),
+(B[m[31m-                        bind_ip: wg_bind,
+(B[m[31m-                        listen_port: None,
+(B[m[31m-                        handoff_addr: wg_handoff,
+(B[m[31m-                        dns_upstream: Some(wg_dns_upstream),
+(B[m[31m-                        max_peers: 128,
+(B[m[31m-                        max_tcp_connections: 64,
+(B[m[31m-                    };
+(B[m[31m-                    wireguard_daemon::start_detached(
+(B[m[31m-                        options,
+(B[m[31m-                        &gateway_transport::TrafficPolicy::new(block_quic),
+(B[m[31m-                    )
+(B[m[32m+                let (event, outcome) = transport.start_with_outcome(&policy)?;
+(B[m[32m+                if event.transport() != transport.id() {
+(B[m[32m+                    anyhow::bail!("gateway transport reported an unexpected event source");
+(B[m                 }
+[31m-                other => anyhow::bail!(
+(B[m[31m-                    "unknown gateway transport {other:?}; expected `singbox` or `wireguard`"
+(B[m[31m-                ),
+(B[m[32m+                gateway_run::print_start_outcome(&outcome);
+(B[m[32m+                Ok(())
+(B[m             }
+[31m-        }
+(B[m[32m+            "wireguard" => {
+(B[m[32m+                let options = gateway_transport::WireGuardOptions {
+(B[m[32m+                    state_path: wg_state
+(B[m[32m+                        .unwrap_or_else(|| default_data_dir().join("wireguard").join("peers.json")),
+(B[m[32m+                    bind_ip: wg_bind,
+(B[m[32m+                    listen_port: None,
+(B[m[32m+                    handoff_addr: wg_handoff,
+(B[m[32m+                    dns_upstream: Some(wg_dns_upstream),
+(B[m[32m+                    max_peers: 128,
+(B[m[32m+                    max_tcp_connections: 64,
+(B[m[32m+                };
+(B[m[32m+                wireguard_daemon::start_detached(
+(B[m[32m+                    options,
+(B[m[32m+                    &gateway_transport::TrafficPolicy::new(block_quic),
+(B[m[32m+                )
+(B[m[32m+            }
+(B[m[32m+            other => anyhow::bail!(
+(B[m[32m+                "unknown gateway transport {other:?}; expected `singbox` or `wireguard`"
+(B[m[32m+            ),
+(B[m[32m+        },
+(B[m         GatewayCommand::Stop => {
+             if wireguard_daemon::stop_detached()? {
+                 return Ok(());
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:569:
+         ([127, 0, 0, 1], args.transparent_port).into()
+     };
+ 
+[31m-    ensure_port_available(
+(B[m[31m-        ([0, 0, 0, 0], args.proxy_port).into(),
+(B[m[31m-        "explicit proxy",
+(B[m[31m-    )?;
+(B[m[32m+    ensure_port_available(([0, 0, 0, 0], args.proxy_port).into(), "explicit proxy")?;
+(B[m     ensure_port_available(transparent_bind, "transparent adapter")?;
+     ensure_port_available(([127, 0, 0, 1], args.web_port).into(), "web UI")?;
+     ensure_port_available(([0, 0, 0, 0], args.ca_port).into(), "device CA page")?;
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:605:
+     let status_dir = data_dir.clone();
+     let config = proxybot_engine::EngineConfig::new(env!("CARGO_PKG_VERSION"))
+         .with_setup(setup.clone())
+[31m-        .with_gateway_status(Arc::new(move || {
+(B[m[31m-            gateway_ui::current_status(&status_dir)
+(B[m[31m-        }))
+(B[m[32m+        .with_gateway_status(Arc::new(move || gateway_ui::current_status(&status_dir)))
+(B[m         .with_event_capacity(512)
+         .with_profile_lease(profile_lease.clone());
+     // Schema negotiation/open happens before creating rules/passthrough files,
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/minimal/src/main.rs:762:
+ }
+ 
+ fn ensure_port_available(addr: SocketAddr, label: &str) -> Result<()> {
+[31m-    std::net::TcpListener::bind(addr).map(drop).with_context(|| {
+(B[m[31m-        format!(
+(B[m[32m+    std::net::TcpListener::bind(addr)
+(B[m[32m+        .map(drop)
+(B[m[32m+        .with_context(|| {
+(B[m[32m+            format!(
+(B[m             "{label} port {addr} is already in use; stop the previous ProxyBot process and retry"
+         )
+[31m-    })
+(B[m[32m+        })
+(B[m }
+ 
+ pub(crate) fn default_data_dir() -> PathBuf {

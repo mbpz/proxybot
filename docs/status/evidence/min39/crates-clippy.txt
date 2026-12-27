@@ -1,0 +1,23 @@
+    Checking aws-lc-sys v0.48.0
+    Checking zstd-sys v2.2.1+zstd.1.6.0
+    Checking ring v0.17.14
+    Checking libsqlite3-sys v0.41.0
+    Checking zstd-safe v8.5.0
+    Checking rusqlite v0.44.0
+    Checking zstd v0.14.6
+    Checking aws-lc-rs v1.20.0
+    Checking compression-codecs v0.4.50
+    Checking async-compression v0.4.55
+    Checking x509-parser v0.18.1
+    Checking boringtun v0.7.1
+    Checking rustls-webpki v0.103.17
+    Checking rustls v0.23.49
+    Checking rcgen v0.14.12
+    Checking tokio-rustls v0.26.6
+    Checking tungstenite v0.30.0
+    Checking hyper-rustls v0.27.11
+    Checking tokio-tungstenite v0.30.0
+    Checking hyper-tungstenite v0.30.0
+    Checking hudsucker v0.25.0
+    Checking proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d2-profile/crates/proxybot-engine)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.47s

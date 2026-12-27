@@ -1,0 +1,25 @@
+=== minimal full run 1 (default parallel cargo test) ===
+     Running unittests src/main.rs (minimal/target/debug/build/proxybot-min/bb090ec145066c4d/out/proxybot-bb090ec145066c4d)
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.58s
+     Running tests/min39_profile.rs (minimal/target/debug/build/proxybot-min/fb9971408e62bd1e/out/min39_profile-fb9971408e62bd1e)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+=== minimal full run 2 (default parallel cargo test) ===
+     Running unittests src/main.rs (minimal/target/debug/build/proxybot-min/bb090ec145066c4d/out/proxybot-bb090ec145066c4d)
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.55s
+     Running tests/min39_profile.rs (minimal/target/debug/build/proxybot-min/fb9971408e62bd1e/out/min39_profile-fb9971408e62bd1e)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.41s
+=== minimal full run 3 (default parallel cargo test) ===
+     Running unittests src/main.rs (minimal/target/debug/build/proxybot-min/bb090ec145066c4d/out/proxybot-bb090ec145066c4d)
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.54s
+     Running tests/min39_profile.rs (minimal/target/debug/build/proxybot-min/fb9971408e62bd1e/out/min39_profile-fb9971408e62bd1e)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.41s
+=== minimal full run 4 (default parallel cargo test) ===
+     Running unittests src/main.rs (minimal/target/debug/build/proxybot-min/bb090ec145066c4d/out/proxybot-bb090ec145066c4d)
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.54s
+     Running tests/min39_profile.rs (minimal/target/debug/build/proxybot-min/fb9971408e62bd1e/out/min39_profile-fb9971408e62bd1e)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.44s
+=== minimal full run 5 (default parallel cargo test) ===
+     Running unittests src/main.rs (minimal/target/debug/build/proxybot-min/bb090ec145066c4d/out/proxybot-bb090ec145066c4d)
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.54s
+     Running tests/min39_profile.rs (minimal/target/debug/build/proxybot-min/fb9971408e62bd1e/out/min39_profile-fb9971408e62bd1e)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s

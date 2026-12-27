@@ -18,6 +18,7 @@ use super::ca::{self, CaMaterial};
 use super::capture::{CaptureHandler, CaptureSink, CaptureState};
 use super::handoff::HandoffProvider;
 use super::transparent::{self, TransparentConfig, TransparentStats, TransparentStatsSnapshot};
+use crate::profile::ProfileLease;
 use crate::rules::Rules;
 use crate::Engine;
 use anyhow::{Context, Result};
@@ -87,6 +88,10 @@ pub struct RuntimeConfig<H: HandoffProvider> {
     /// before aborting them, releasing listeners and tearing down the dedicated
     /// network runtime (which aborts detached CONNECT/WebSocket tasks).
     pub join_timeout: Duration,
+    /// Optional profile lease retained for the runtime lifetime. When present,
+    /// start verifies the lease is active and covers `ca_dir` before binding
+    /// listeners or generating/loading the CA.
+    pub profile_lease: Option<Arc<ProfileLease>>,
 }
 
 impl<H: HandoffProvider> RuntimeConfig<H> {
@@ -115,7 +120,13 @@ impl<H: HandoffProvider> RuntimeConfig<H> {
             handoff,
             upstream_tls_roots: Vec::new(),
             join_timeout: DEFAULT_JOIN_TIMEOUT,
+            profile_lease: None,
         }
+    }
+
+    pub fn with_profile_lease(mut self, profile_lease: Arc<ProfileLease>) -> Self {
+        self.profile_lease = Some(profile_lease);
+        self
     }
 
     pub fn with_tls_port(mut self, tls_port: u16) -> Self {
@@ -151,6 +162,10 @@ struct RuntimeStart<H: HandoffProvider> {
     reply: StartReply<H>,
     proxy_task: JoinHandle<Result<(), String>>,
     transparent_task: JoinHandle<Result<(), String>>,
+    /// Kept alive from `start_runtime` through supervisor shutdown/teardown so
+    /// cancelling `CaptureRuntime::start` cannot release the profile lease
+    /// while listeners/CA/tasks are still being constructed or running.
+    profile_lease: Option<Arc<ProfileLease>>,
 }
 
 struct ShutdownRequest {
@@ -175,6 +190,7 @@ pub struct CaptureRuntime<H: HandoffProvider> {
     shutdown: watch::Sender<bool>,
     supervisor: Option<RuntimeSupervisor>,
     engine_control: Arc<dyn EngineControl>,
+    _profile_lease: Option<Arc<ProfileLease>>,
 }
 
 impl<H: HandoffProvider> CaptureRuntime<H> {
@@ -182,7 +198,14 @@ impl<H: HandoffProvider> CaptureRuntime<H> {
     /// the explicit proxy + transparent adapter tasks on a dedicated,
     /// runtime-owned Tokio runtime.
     pub async fn start(config: RuntimeConfig<H>) -> Result<Self> {
+        if let Some(lease) = config.profile_lease.as_deref() {
+            lease.ensure_active().map_err(anyhow::Error::new)?;
+            lease
+                .ensure_covers_dir(&config.ca_dir)
+                .map_err(anyhow::Error::new)?;
+        }
         let engine_control = config.engine_control.clone();
+        let profile_lease = config.profile_lease.clone();
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
         let supervisor_shutdown = shutdown_tx.clone();
         let (commands, command_rx) = std_mpsc::channel::<ShutdownRequest>();
@@ -225,6 +248,7 @@ impl<H: HandoffProvider> CaptureRuntime<H> {
                 thread: Some(supervisor),
             }),
             engine_control,
+            _profile_lease: profile_lease,
         })
     }
 
@@ -347,6 +371,10 @@ fn runtime_supervisor_main<H: HandoffProvider>(
     start_tx: oneshot::Sender<Result<StartReply<H>, String>>,
 ) {
     let join_timeout = config.join_timeout;
+    // Independent supervisor-owned lease clone. This survives cancellation of
+    // `CaptureRuntime::start` and every startup/error/shutdown branch, and is
+    // dropped only after the dedicated network runtime has been torn down.
+    let _supervisor_lease = config.profile_lease.clone();
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .thread_name("proxybot-runtime-io")
@@ -364,6 +392,7 @@ fn runtime_supervisor_main<H: HandoffProvider>(
         reply,
         proxy_task,
         transparent_task,
+        profile_lease: _runtime_lease,
     } = match started {
         Ok(started) => started,
         Err(error) => {
@@ -375,6 +404,8 @@ fn runtime_supervisor_main<H: HandoffProvider>(
 
     if start_tx.send(Ok(reply)).is_err() {
         // The start future was cancelled before CaptureRuntime was built.
+        // Tear the network runtime down before the supervisor/RuntimeStart
+        // lease clones release the profile lock.
         let _ = shutdown_tx.send(true);
         drop(runtime);
         return;
@@ -428,6 +459,7 @@ async fn start_runtime<H: HandoffProvider>(
         handoff,
         upstream_tls_roots,
         join_timeout: _,
+        profile_lease,
     } = config;
 
     let proxy_listener = bind_capture_listener(proxy_listen, "explicit proxy").await?;
@@ -508,6 +540,7 @@ async fn start_runtime<H: HandoffProvider>(
         },
         proxy_task,
         transparent_task,
+        profile_lease,
     })
 }
 

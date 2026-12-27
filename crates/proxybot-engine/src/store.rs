@@ -1,7 +1,7 @@
 //! SQLite persistence: Lite-compatible schema/migrations, requests, HAR
 //! export, WebSocket/TLS observability and the device registry connection.
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use base64::Engine as _;
 use proxybot_core::observability::{TlsHost, WsFrameRecord, WsHost};
 use proxybot_core::{
@@ -261,10 +261,417 @@ fn where_clause(filter: &ListFilter) -> (String, Vec<Value>) {
 
 const SUMMARY_COLUMNS: &str = "id, ts, client_ip, source_type, peer_ip, device_id, connection_id, identity_source, confidence, scheme, method, host, path, status, duration_ms, app, app_source, content_type, length(resp_body)";
 
+/// Engine-owned additive metadata table. It is intentionally kept separate
+/// from the four Lite baseline tables in `proxybot_core::LITE_SCHEMA_TABLES`
+/// so MIN-46 column parity and `PRAGMA user_version = 0` remain unchanged.
+pub const SCHEMA_METADATA_TABLE: &str = "proxybot_schema_meta";
+/// Schema generation written/migrated by this engine.
+pub const SCHEMA_GENERATION: u32 = 1;
+/// Minimum reader generation required for the generated schema.
+pub const SCHEMA_MIN_READER: u32 = 1;
+/// Maximum writer generation allowed to write this schema generation without
+/// first running an explicit forward migration.
+pub const SCHEMA_MAX_WRITER: u32 = 1;
+
+/// Negotiated schema identity stored in SQLite and published in discovery.
+///
+/// Compatibility policy for this engine generation:
+/// - `user_version` must stay `0` (Lite's implicit additive baseline); any
+///   other value is rejected before any write.
+/// - A database `generation` newer than this binary is rejected before writes.
+/// - A database `min_reader` newer than this binary is rejected before writes.
+/// - `min_reader <= generation <= max_writer` is required; malformed/forged
+///   metadata is rejected before writes.
+/// - Older/unmarked Lite databases (no metadata table, `user_version = 0`) are
+///   migrated forward transactionally to [`CURRENT_SCHEMA`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SchemaGeneration {
+    pub generation: u32,
+    pub min_reader: u32,
+    pub max_writer: u32,
+}
+
+impl SchemaGeneration {
+    pub fn validate(&self) -> std::result::Result<(), String> {
+        if self.generation == 0 {
+            return Err("generation must be positive".into());
+        }
+        if self.min_reader == 0 {
+            return Err("min_reader must be positive".into());
+        }
+        if self.min_reader > self.generation {
+            return Err(format!(
+                "min_reader {} exceeds generation {}",
+                self.min_reader, self.generation
+            ));
+        }
+        if self.max_writer < self.generation {
+            return Err(format!(
+                "max_writer {} is below generation {}",
+                self.max_writer, self.generation
+            ));
+        }
+        Ok(())
+    }
+}
+
+pub const CURRENT_SCHEMA: SchemaGeneration = SchemaGeneration {
+    generation: SCHEMA_GENERATION,
+    min_reader: SCHEMA_MIN_READER,
+    max_writer: SCHEMA_MAX_WRITER,
+};
+
+/// Typed schema negotiation/migration failures. All compatibility checks
+/// happen read-only before any DDL/PRAGMA write; migration failures roll back
+/// the transaction and preserve existing data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SchemaError {
+    UnsupportedUserVersion {
+        found: i64,
+    },
+    NewerSchema {
+        found: u32,
+        supported: u32,
+        min_reader: u32,
+    },
+    ReaderTooOld {
+        required: u32,
+        supported: u32,
+    },
+    WriterNotPermitted {
+        db_generation: u32,
+        max_writer: u32,
+        writer: u32,
+    },
+    InvalidMetadata {
+        reason: String,
+    },
+    MigrationFailed {
+        reason: String,
+    },
+}
+
+impl std::fmt::Display for SchemaError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnsupportedUserVersion { found } => write!(
+                f,
+                "unsupported SQLite user_version {found} (this Lite engine expects user_version 0 with proxybot_schema_meta negotiation)"
+            ),
+            Self::NewerSchema {
+                found,
+                supported,
+                min_reader,
+            } => write!(
+                f,
+                "database schema generation {found} (min_reader {min_reader}) is newer than supported generation {supported}; refusing before any write"
+            ),
+            Self::ReaderTooOld { required, supported } => write!(
+                f,
+                "database requires schema reader generation {required}, but this binary supports generation {supported}; refusing before any write"
+            ),
+            Self::WriterNotPermitted {
+                db_generation,
+                max_writer,
+                writer,
+            } => write!(
+                f,
+                "database schema generation {db_generation} permits writers up to max_writer {max_writer}, not writer generation {writer}; refusing before any write"
+            ),
+            Self::InvalidMetadata { reason } => {
+                write!(f, "invalid schema metadata: {reason}")
+            }
+            Self::MigrationFailed { reason } => {
+                write!(
+                    f,
+                    "schema migration failed and was rolled back; existing data preserved: {reason}"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for SchemaError {}
+
+const CORE_SCHEMA_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS requests (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts            INTEGER NOT NULL,
+    client_ip     TEXT,
+    source_type   TEXT NOT NULL DEFAULT 'local_proxy',
+    peer_ip       TEXT,
+    device_id     TEXT,
+    connection_id TEXT,
+    identity_source TEXT NOT NULL DEFAULT 'unknown',
+    confidence    TEXT NOT NULL DEFAULT 'unknown',
+    scheme        TEXT NOT NULL,
+    method        TEXT NOT NULL,
+    host          TEXT NOT NULL,
+    path          TEXT NOT NULL,
+    status        INTEGER,
+    duration_ms   INTEGER,
+    app           TEXT,
+    app_source    TEXT,
+    req_headers   TEXT NOT NULL,
+    req_body      BLOB,
+    req_truncated INTEGER NOT NULL DEFAULT 0,
+    req_body_state TEXT NOT NULL DEFAULT 'unknown',
+    resp_headers  TEXT NOT NULL,
+    resp_body     BLOB,
+    resp_truncated INTEGER NOT NULL DEFAULT 0,
+    content_type  TEXT,
+    error         TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_requests_ts ON requests(ts DESC);
+CREATE INDEX IF NOT EXISTS idx_requests_host ON requests(host);
+CREATE INDEX IF NOT EXISTS idx_requests_app ON requests(app);
+CREATE INDEX IF NOT EXISTS idx_requests_client_ip ON requests(client_ip);
+CREATE TABLE IF NOT EXISTS ws_frames (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts          INTEGER NOT NULL,
+    host        TEXT NOT NULL,
+    client_ip   TEXT,
+    direction   TEXT NOT NULL,
+    opcode      INTEGER NOT NULL,
+    size        INTEGER NOT NULL,
+    encoding    TEXT NOT NULL,
+    payload     TEXT,
+    truncated   INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_ws_host_ts ON ws_frames(host, ts DESC);
+CREATE TABLE IF NOT EXISTS tls_attempts (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts          INTEGER NOT NULL,
+    host        TEXT NOT NULL,
+    client_ip   TEXT,
+    passthrough INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_tls_host_ts ON tls_attempts(host, ts DESC);
+"#;
+
+const REQUESTS_ADDITIVE_COLUMNS: &[&str] = &[
+    "source_type TEXT NOT NULL DEFAULT 'local_proxy'",
+    "peer_ip TEXT",
+    "device_id TEXT",
+    "connection_id TEXT",
+    "identity_source TEXT NOT NULL DEFAULT 'unknown'",
+    "confidence TEXT NOT NULL DEFAULT 'unknown'",
+    "req_body_state TEXT NOT NULL DEFAULT 'unknown'",
+];
+
+const SCHEMA_METADATA_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS proxybot_schema_meta (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    generation INTEGER NOT NULL,
+    min_reader INTEGER NOT NULL,
+    max_writer INTEGER NOT NULL
+);
+"#;
+
+fn invalid_metadata(reason: impl Into<String>) -> SchemaError {
+    SchemaError::InvalidMetadata {
+        reason: reason.into(),
+    }
+}
+
+fn read_schema_metadata(
+    conn: &Connection,
+) -> std::result::Result<Option<SchemaGeneration>, SchemaError> {
+    let exists: i64 = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+            params![SCHEMA_METADATA_TABLE],
+            |row| row.get(0),
+        )
+        .map_err(|error| invalid_metadata(format!("inspect schema metadata table: {error}")))?;
+    if exists == 0 {
+        return Ok(None);
+    }
+    let mut stmt = conn
+        .prepare(&format!("PRAGMA table_info({SCHEMA_METADATA_TABLE})"))
+        .map_err(|error| invalid_metadata(format!("read schema metadata columns: {error}")))?;
+    let columns: Vec<String> = stmt
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|error| invalid_metadata(format!("read schema metadata columns: {error}")))?
+        .map(|row| {
+            row.map_err(|error| invalid_metadata(format!("read schema metadata columns: {error}")))
+        })
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let expected = ["id", "generation", "min_reader", "max_writer"];
+    if columns.iter().map(String::as_str).collect::<Vec<_>>() != expected {
+        return Err(invalid_metadata(format!(
+            "unexpected {SCHEMA_METADATA_TABLE} columns {columns:?}"
+        )));
+    }
+    let rows: Vec<(i64, i64, i64, i64)> = conn
+        .prepare(&format!(
+            "SELECT id, generation, min_reader, max_writer FROM {SCHEMA_METADATA_TABLE}"
+        ))
+        .map_err(|error| invalid_metadata(format!("prepare schema metadata query: {error}")))?
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .map_err(|error| invalid_metadata(format!("query schema metadata: {error}")))?
+        .map(|row| row.map_err(|error| invalid_metadata(format!("query schema metadata: {error}"))))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    if rows.len() != 1 {
+        return Err(invalid_metadata(format!(
+            "expected exactly one schema metadata row, found {}",
+            rows.len()
+        )));
+    }
+    let (id, generation, min_reader, max_writer) = rows[0];
+    if id != 1 {
+        return Err(invalid_metadata(format!(
+            "schema metadata row id must be 1, found {id}"
+        )));
+    }
+    let to_u32 = |value: i64, field: &str| -> std::result::Result<u32, SchemaError> {
+        u32::try_from(value)
+            .map_err(|_| invalid_metadata(format!("{field} {value} is not a non-negative u32")))
+    };
+    Ok(Some(SchemaGeneration {
+        generation: to_u32(generation, "generation")?,
+        min_reader: to_u32(min_reader, "min_reader")?,
+        max_writer: to_u32(max_writer, "max_writer")?,
+    }))
+}
+
+fn check_schema_compatibility(
+    metadata: Option<SchemaGeneration>,
+    user_version: i64,
+) -> std::result::Result<(), SchemaError> {
+    if user_version != 0 {
+        return Err(SchemaError::UnsupportedUserVersion {
+            found: user_version,
+        });
+    }
+    let Some(metadata) = metadata else {
+        return Ok(());
+    };
+    if metadata.generation == SCHEMA_GENERATION && SCHEMA_GENERATION > metadata.max_writer {
+        return Err(SchemaError::WriterNotPermitted {
+            db_generation: metadata.generation,
+            max_writer: metadata.max_writer,
+            writer: SCHEMA_GENERATION,
+        });
+    }
+    metadata.validate().map_err(invalid_metadata)?;
+    if metadata.min_reader > SCHEMA_GENERATION {
+        return Err(SchemaError::ReaderTooOld {
+            required: metadata.min_reader,
+            supported: SCHEMA_GENERATION,
+        });
+    }
+    if metadata.generation > SCHEMA_MAX_WRITER {
+        return Err(SchemaError::NewerSchema {
+            found: metadata.generation,
+            supported: SCHEMA_MAX_WRITER,
+            min_reader: metadata.min_reader,
+        });
+    }
+    Ok(())
+}
+
+fn verify_current_schema(conn: &Connection) -> std::result::Result<(), SchemaError> {
+    for (table, expected_columns) in proxybot_core::LITE_SCHEMA_TABLES {
+        let mut stmt = conn
+            .prepare(&format!("PRAGMA table_info({table})"))
+            .map_err(|error| invalid_metadata(format!("inspect {table}: {error}")))?;
+        let columns: Vec<String> = stmt
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|error| invalid_metadata(format!("inspect {table}: {error}")))?
+            .map(|row| row.map_err(|error| invalid_metadata(format!("inspect {table}: {error}"))))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let mut actual_sorted = columns.clone();
+        actual_sorted.sort();
+        let mut expected_sorted: Vec<String> = expected_columns
+            .iter()
+            .map(|column| (*column).to_string())
+            .collect();
+        expected_sorted.sort();
+        if actual_sorted != expected_sorted {
+            return Err(invalid_metadata(format!(
+                "schema drift in {table}: found columns {columns:?}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn migrate_schema_transaction(
+    conn: &mut Connection,
+) -> std::result::Result<SchemaGeneration, SchemaError> {
+    let tx = conn
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(|error| SchemaError::MigrationFailed {
+            reason: format!("begin immediate migration transaction: {error}"),
+        })?;
+    let migration = (|| -> std::result::Result<(), String> {
+        tx.execute_batch(CORE_SCHEMA_SQL)
+            .map_err(|error| format!("create core tables/indexes: {error}"))?;
+        let existing: Vec<String> = {
+            let mut stmt = tx
+                .prepare("PRAGMA table_info(requests)")
+                .map_err(|error| format!("inspect requests columns: {error}"))?;
+            let rows = stmt
+                .query_map([], |row| row.get::<_, String>(1))
+                .map_err(|error| format!("inspect requests columns: {error}"))?;
+            rows.filter_map(|row| row.ok()).collect()
+        };
+        for column in REQUESTS_ADDITIVE_COLUMNS {
+            let name = column.split_whitespace().next().unwrap_or("");
+            if !existing.iter().any(|existing| existing == name) {
+                tx.execute(&format!("ALTER TABLE requests ADD COLUMN {column}"), [])
+                    .map_err(|error| format!("add requests column {name}: {error}"))?;
+            }
+        }
+        tx.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_requests_source ON requests(source_type);
+             CREATE INDEX IF NOT EXISTS idx_requests_identity ON requests(source_type, client_ip, identity_source, confidence);",
+        )
+        .map_err(|error| format!("create provenance indexes: {error}"))?;
+        crate::device_registry::migrate(&tx)
+            .map_err(|error| format!("migrate device registry tables: {error:#}"))?;
+        tx.execute_batch(SCHEMA_METADATA_SQL)
+            .map_err(|error| format!("create schema metadata table: {error}"))?;
+        tx.execute(
+            &format!(
+                "INSERT INTO {SCHEMA_METADATA_TABLE} (id, generation, min_reader, max_writer)
+                 VALUES (1, ?1, ?2, ?3)
+                 ON CONFLICT(id) DO UPDATE SET
+                    generation = excluded.generation,
+                    min_reader = excluded.min_reader,
+                    max_writer = excluded.max_writer"
+            ),
+            params![
+                i64::from(CURRENT_SCHEMA.generation),
+                i64::from(CURRENT_SCHEMA.min_reader),
+                i64::from(CURRENT_SCHEMA.max_writer),
+            ],
+        )
+        .map_err(|error| format!("record schema metadata: {error}"))?;
+        Ok(())
+    })();
+    if let Err(reason) = migration {
+        let reason = match tx.rollback() {
+            Ok(()) => reason,
+            Err(error) => format!("{reason}; rollback failed: {error}"),
+        };
+        return Err(SchemaError::MigrationFailed { reason });
+    }
+    tx.commit().map_err(|error| SchemaError::MigrationFailed {
+        reason: format!("commit migration transaction: {error}"),
+    })?;
+    Ok(CURRENT_SCHEMA)
+}
+
 #[derive(Clone)]
 pub struct Store {
     conn: Arc<Mutex<Connection>>,
     app_version: String,
+    schema: SchemaGeneration,
 }
 
 impl Store {
@@ -275,99 +682,75 @@ impl Store {
     /// Open (or migrate) the Lite-compatible SQLite database. `app_version` is
     /// used only for HAR creator metadata so the Lite adapter keeps its binary
     /// package version in exports.
+    ///
+    /// This legacy entry point still enforces schema negotiation (newer or
+    /// malformed schemas are rejected before any write) but does not require a
+    /// caller-held profile lease. Production profile runtimes use
+    /// [`Self::open_with_profile`] after acquiring [`crate::ProfileLease`] and
+    /// before CA/listener work.
     pub fn open_with_version(path: &Path, app_version: &str) -> Result<Self> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
+        Self::open_with_schema_policy(path, app_version, None).map_err(anyhow::Error::new)
+    }
+
+    /// Open/migrate a profile database while proving the caller holds the
+    /// active profile lease covering the database directory.
+    pub fn open_with_profile(
+        path: &Path,
+        app_version: &str,
+        lease: &crate::ProfileLease,
+    ) -> std::result::Result<Self, crate::ProfileError> {
+        Self::open_with_schema_policy(path, app_version, Some(lease))
+    }
+
+    pub(crate) fn open_with_schema_policy(
+        path: &Path,
+        app_version: &str,
+        lease: Option<&crate::ProfileLease>,
+    ) -> std::result::Result<Self, crate::ProfileError> {
+        if let Some(lease) = lease {
+            lease.ensure_covers_file(path)?;
         }
-        let conn = Connection::open(path).context("open SQLite history database")?;
-        conn.execute_batch(
-            r#"
-            PRAGMA journal_mode = WAL;
-            PRAGMA synchronous = NORMAL;
-            CREATE TABLE IF NOT EXISTS requests (
-                id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                ts            INTEGER NOT NULL,
-                client_ip     TEXT,
-                source_type   TEXT NOT NULL DEFAULT 'local_proxy',
-                peer_ip       TEXT,
-                device_id     TEXT,
-                connection_id TEXT,
-                identity_source TEXT NOT NULL DEFAULT 'unknown',
-                confidence    TEXT NOT NULL DEFAULT 'unknown',
-                scheme        TEXT NOT NULL,
-                method        TEXT NOT NULL,
-                host          TEXT NOT NULL,
-                path          TEXT NOT NULL,
-                status        INTEGER,
-                duration_ms   INTEGER,
-                app           TEXT,
-                app_source    TEXT,
-                req_headers   TEXT NOT NULL,
-                req_body      BLOB,
-                req_truncated INTEGER NOT NULL DEFAULT 0,
-                req_body_state TEXT NOT NULL DEFAULT 'unknown',
-                resp_headers  TEXT NOT NULL,
-                resp_body     BLOB,
-                resp_truncated INTEGER NOT NULL DEFAULT 0,
-                content_type  TEXT,
-                error         TEXT
-            );
-            CREATE INDEX IF NOT EXISTS idx_requests_ts ON requests(ts DESC);
-            CREATE INDEX IF NOT EXISTS idx_requests_host ON requests(host);
-            CREATE INDEX IF NOT EXISTS idx_requests_app ON requests(app);
-            CREATE INDEX IF NOT EXISTS idx_requests_client_ip ON requests(client_ip);
-            CREATE TABLE IF NOT EXISTS ws_frames (
-                id          INTEGER PRIMARY KEY AUTOINCREMENT,
-                ts          INTEGER NOT NULL,
-                host        TEXT NOT NULL,
-                client_ip   TEXT,
-                direction   TEXT NOT NULL,
-                opcode      INTEGER NOT NULL,
-                size        INTEGER NOT NULL,
-                encoding    TEXT NOT NULL,
-                payload     TEXT,
-                truncated   INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE INDEX IF NOT EXISTS idx_ws_host_ts ON ws_frames(host, ts DESC);
-            CREATE TABLE IF NOT EXISTS tls_attempts (
-                id          INTEGER PRIMARY KEY AUTOINCREMENT,
-                ts          INTEGER NOT NULL,
-                host        TEXT NOT NULL,
-                client_ip   TEXT,
-                passthrough INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE INDEX IF NOT EXISTS idx_tls_host_ts ON tls_attempts(host, ts DESC);
-            "#,
-        )?;
-        // Additive migration for newer provenance fields.
-        let existing: Vec<String> = {
-            let mut stmt = conn.prepare("PRAGMA table_info(requests)")?;
-            let rows = stmt.query_map([], |row| row.get::<_, String>(1))?;
-            rows.filter_map(|row| row.ok()).collect()
-        };
-        for column in [
-            "source_type TEXT NOT NULL DEFAULT 'local_proxy'",
-            "peer_ip TEXT",
-            "device_id TEXT",
-            "connection_id TEXT",
-            "identity_source TEXT NOT NULL DEFAULT 'unknown'",
-            "confidence TEXT NOT NULL DEFAULT 'unknown'",
-            "req_body_state TEXT NOT NULL DEFAULT 'unknown'",
-        ] {
-            let name = column.split_whitespace().next().unwrap_or("");
-            if !existing.iter().any(|existing| existing == name) {
-                conn.execute(&format!("ALTER TABLE requests ADD COLUMN {column}"), [])?;
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent).map_err(|error| {
+                crate::ProfileError::io(Some(parent), "create database directory", error)
+            })?;
+        }
+        let mut conn = Connection::open(path).map_err(|error| {
+            crate::ProfileError::io(Some(path), "open SQLite history database", error)
+        })?;
+        let user_version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(|error| {
+                crate::ProfileError::Schema(SchemaError::InvalidMetadata {
+                    reason: format!("read PRAGMA user_version: {error}"),
+                })
+            })?;
+        let metadata = read_schema_metadata(&conn)?;
+        check_schema_compatibility(metadata, user_version)?;
+        let schema = match metadata {
+            Some(metadata) if metadata.generation == SCHEMA_GENERATION => {
+                verify_current_schema(&conn)?;
+                metadata
             }
-        }
-        conn.execute_batch(
-            "CREATE INDEX IF NOT EXISTS idx_requests_source ON requests(source_type);
-             CREATE INDEX IF NOT EXISTS idx_requests_identity ON requests(source_type, client_ip, identity_source, confidence);",
-        )?;
-        crate::device_registry::migrate(&conn)?;
+            _ => migrate_schema_transaction(&mut conn)?,
+        };
+        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")
+            .map_err(|error| {
+                crate::ProfileError::io(Some(path), "configure SQLite journal mode", error)
+            })?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
             app_version: app_version.to_string(),
+            schema,
         })
+    }
+
+    /// Negotiated schema generation recorded for this database.
+    pub fn schema_generation(&self) -> SchemaGeneration {
+        self.schema
     }
 
     /// Shared SQLite connection view for the MIN-21 device registry.

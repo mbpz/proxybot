@@ -1055,11 +1055,19 @@ fn sqlite_schema_columns_and_user_version_match_core_baseline() {
     let mut stmt = conn
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
         .expect("sqlite_master query");
-    let tables: Vec<String> = stmt
+    let mut tables: Vec<String> = stmt
         .query_map([], |row| row.get(0))
         .expect("query tables")
         .map(Result::unwrap)
         .collect();
+    // MIN-39 adds one engine-owned additive schema-negotiation metadata table.
+    // It is deliberately outside the four Lite baseline tables in core; MIN-46
+    // parity still asserts the exact baseline table/column contract unchanged.
+    assert!(
+        tables.contains(&proxybot_engine::SCHEMA_METADATA_TABLE.to_string()),
+        "missing schema metadata table: {tables:?}"
+    );
+    tables.retain(|name| name != proxybot_engine::SCHEMA_METADATA_TABLE);
     let core_names: Vec<&str> = core::LITE_SCHEMA_TABLES
         .iter()
         .map(|(name, _)| *name)
@@ -1077,6 +1085,16 @@ fn sqlite_schema_columns_and_user_version_match_core_baseline() {
             .collect();
         assert_eq!(&columns, *expected_columns, "columns drift for {name}");
     }
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT generation, min_reader, max_writer FROM {}",
+            proxybot_engine::SCHEMA_METADATA_TABLE
+        ))
+        .expect("schema metadata query");
+    let negotiated: (i64, i64, i64) = stmt
+        .query_row([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .expect("schema metadata row");
+    assert_eq!(negotiated, (1, 1, 1));
     assert_eq!(
         core::lite_table_columns("requests").unwrap().last(),
         Some(&"error")

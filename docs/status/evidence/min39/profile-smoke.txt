@@ -1,0 +1,48 @@
+PASS discovery_version is 1
+PASS discovery advertises package version
+PASS discovery pid matches owner process
+PASS discovery UI URL matches web port
+PASS discovery schema generation/min_reader/max_writer
+PASS discovery capabilities include proxy
+PASS discovery contains no secret/key/token fields
+PASS discovery file mode is 0600
+PASS same-profile second start fails non-zero
+PASS busy error says profile already in use
+PASS busy error shows occupant version
+PASS busy error shows existing Lite UI URL
+PASS busy error suggests switching --data-dir
+PASS busy instance leaves CA unchanged
+PASS busy instance leaves CA key unchanged
+PASS busy instance leaves SQLite unchanged
+PASS busy instance leaves discovery unchanged
+PASS first owner remains healthy after rejected second instance
+PASS busy profile rejects instance despite tampered discovery
+PASS forged discovery fields are not trusted or echoed
+PASS SIGKILL leaves stale discovery file
+PASS recovered owner publishes its own pid
+PASS recovered owner uses a fresh instance id
+PASS recovered owner keeps same profile hash
+PASS recovery preserves CA certificate
+PASS recovery preserves CA key
+PASS graceful SIGINT exits 0
+PASS graceful shutdown removes discovery metadata
+PASS newer incompatible schema fails non-zero
+PASS schema rejection explains pre-write refusal
+PASS incompatible schema database bytes unchanged
+PASS incompatible schema creates no CA
+PASS incompatible schema publishes no discovery
+PASS incompatible schema creates no rules
+PASS incompatible schema preserves existing row
+PASS incompatible schema metadata unchanged
+PASS occupied port fails non-zero
+PASS occupied port error identifies in-use port
+PASS no partial side-effect file history.sqlite
+PASS no partial side-effect file ca.pem
+PASS no partial side-effect file ca.key
+PASS no partial side-effect file profile.json
+PASS no partial side-effect file rules/apps.yaml
+PASS no partial side-effect file rules/passthrough.txt
+PASS profile lock released after failed port probe and retry succeeds
+PASS retry instance exits cleanly
+PASS retry graceful exit clears discovery
+MIN39_PROFILE_SMOKE_PASS

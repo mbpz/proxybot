@@ -1,0 +1,38 @@
+binary=minimal/target/release/proxybot
+data_dir=/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/proxybot-min48-smoke-qdq29yz9/data
+ports proxy=61549 transparent=61550 web=61551 ca=61552
+setup.platform=macos proxy_port=61549 transparent_port=61550 web_port=61551 ca_port=61552
+setup.ca_url=http://127.0.0.1:61552/ca.crt passthrough_path=/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/proxybot-min48-smoke-qdq29yz9/data/rules/passthrough.txt
+PASS CLI/Web setup metadata matches start arguments
+PASS CA URL preserved
+PASS web/CA ports preserved
+PASS runtime generated ca.pem/ca.key in data dir
+PASS CA page serves persisted ca.pem bytes
+PASS embedded Web UI index served
+PASS gateway status endpoint reachable
+PASS explicit HTTP proxy forwarded local upstream response
+PASS explicit HTTP request captured in SQLite/API
+PASS explicit HTTP response body captured
+PASS transparent adapter forwarded plain HTTP request
+PASS transparent HTTP request captured
+PASS explicit proxy accepted websocket upgrade
+PASS websocket echo frame forwarded through proxy
+ws_frames=2 c2s_payload=hello s2c_payload=echo:hello host=127.0.0.1
+PASS proxy accepted CONNECT example.com:443 for /
+PASS TLS MITM response received for /
+tls_mitm upstream=example.com status=200 body_bytes=589
+PASS TLS MITM request captured with host/scheme/status
+PASS TLS MITM response body captured
+PASS TLS attempt host recorded
+PASS 24 concurrent capture requests succeeded
+PASS concurrent burst requests all captured
+run1 exit_code=0
+PASS run1 exited cleanly after SIGINT
+PASS all proxy/transparent/web/CA ports released after shutdown/join
+restarted proxybot on same ports and data dir
+PASS restart preserved SQLite capture history
+PASS proxy capture works after restart
+run2 exit_code=0
+PASS run2 exited cleanly after SIGINT
+PASS ports released again after restart shutdown
+LITE_RUNTIME_SMOKE_PASS

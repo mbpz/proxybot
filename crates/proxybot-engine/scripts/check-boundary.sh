@@ -5,7 +5,7 @@
 # axum/Web UI, CLI parser (clap), embedded frontend or desktop shell stack,
 # while allowing the pure network/TLS/capture libraries (Hudsucker,
 # hyper-rustls, webpki-roots) and Gateway runtime libraries (boringtun,
-# smoltcp, qrcode, zeroize, macOS-only libc); src/ has no Rune/axum/clap/tauri
+# smoltcp, qrcode, zeroize, Unix-only libc); src/ has no Rune/axum/clap/tauri
 # use or Lite Web asset embedding; and the Lite release line wires the engine
 # while staying free of Rune.
 set -eu
@@ -73,7 +73,7 @@ allowed = {
     "webpki-roots",
     "zeroize",
 }
-allowed_target_macos = {*allowed, "libc"}
+allowed_target_unix = {*allowed, "libc"}
 normal = dict(manifest.get("dependencies", {}))
 target_deps = {}
 for cfg_name, table in manifest.get("target", {}).items():
@@ -85,21 +85,21 @@ if extra:
     sys.exit(1)
 extra_target = sorted(
     name for name in target_deps
-    if name not in allowed_target_macos
+    if name not in allowed_target_unix
 )
 if extra_target:
     print(f"UNEXPECTED target dependency in proxybot-engine: {extra_target}")
     sys.exit(1)
-extra_target_non_macos = sorted(
+extra_target_non_unix = sorted(
     name for cfg_name, table in manifest.get("target", {}).items()
-    if 'target_os = "macos"' not in cfg_name
+    if 'cfg(unix)' not in cfg_name
     for name in table.get("dependencies", {})
     if name not in allowed
 )
-if extra_target_non_macos:
-    print(f"UNEXPECTED non-macOS target dependency in proxybot-engine: {extra_target_non_macos}")
+if extra_target_non_unix:
+    print(f"UNEXPECTED non-Unix target dependency in proxybot-engine: {extra_target_non_unix}")
     sys.exit(1)
-print("engine direct dependencies stay on the UI-free runtime allow-list (macOS-only libc)")
+print("engine direct dependencies stay on the UI-free runtime allow-list (Unix-only libc)")
 EOF_PY
 then
   STATUS=1

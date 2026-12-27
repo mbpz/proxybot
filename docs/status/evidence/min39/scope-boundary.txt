@@ -1,0 +1,35 @@
+== NORMALIZED GIT STATUS ==
+ M crates/proxybot-engine/README.md
+ M crates/proxybot-engine/src/runtime/server.rs
+ M crates/proxybot-engine/tests/min39_profile.rs
+ M docs/profile-lease-protocol.md
+ M docs/status/2026-12-27-min39-profile.md
+ M docs/status/evidence/min39/crates-clippy.txt
+ M docs/status/evidence/min39/crates-test.txt
+ M docs/status/evidence/min39/lite-runtime-smoke.txt
+ M docs/status/evidence/min39/minimal-clippy.txt
+ M docs/status/evidence/min39/minimal-test.txt
+ M docs/status/evidence/min39/r10b-soak-release-gate.txt
+ M docs/status/evidence/min39/release-build.txt
+ M docs/status/evidence/min39/scope-boundary.txt
+ M minimal/tests/min39_profile.rs
+?? docs/status/evidence/min39/minimal-parallel-runs.txt
+== PROTECTED PATH BOUNDARY vs main@027ac50 (must be empty) ==
+== scope check ==
+SCOPE_BOUNDARY_OK: no core/desktop/Rune/.github/web/CLI-package/CA/capture/Gateway/minimal-adapter/history/ADR changes
+== CHANGED FILE LIST (working tree vs HEAD) ==
+crates/proxybot-engine/README.md
+crates/proxybot-engine/src/runtime/server.rs
+crates/proxybot-engine/tests/min39_profile.rs
+docs/profile-lease-protocol.md
+docs/status/2026-12-27-min39-profile.md
+docs/status/evidence/min39/crates-clippy.txt
+docs/status/evidence/min39/crates-test.txt
+docs/status/evidence/min39/lite-runtime-smoke.txt
+docs/status/evidence/min39/minimal-clippy.txt
+docs/status/evidence/min39/minimal-parallel-runs.txt
+docs/status/evidence/min39/minimal-test.txt
+docs/status/evidence/min39/r10b-soak-release-gate.txt
+docs/status/evidence/min39/release-build.txt
+docs/status/evidence/min39/scope-boundary.txt
+minimal/tests/min39_profile.rs
