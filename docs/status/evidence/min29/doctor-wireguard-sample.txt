@@ -1,0 +1,32 @@
+Gateway compatibility doctor (schema v1)
+  platform: macos
+  default backend: SingBox (Beta compatibility)
+  effective backend: WireGuard (Release Candidate, opt-in) (explicit)
+  block_quic requested: false
+  overall: BLOCKED
+  [INFO] backend selection and release stage (backend_selection)
+    effective transport: WireGuard (Release Candidate, opt-in) (explicit selection); Release Candidate opt-in backend: Rust-native WireGuard, no root/TUN/pf/sing-box; selected only with explicit --transport wireguard until the MIN-26 GA decision
+    hint: Explicit rollback to SingBox Beta compatibility: `sudo proxybot gateway stop`, then `sudo proxybot gateway start --transport singbox` (or the unchanged default `proxybot gateway start`).
+  [OK] gateway backend exclusivity lease (backend_lease)
+    no Gateway backend holds the host-wide exclusivity lease
+  [OK] legacy Gateway state files (legacy_backend_state)
+    no legacy Gateway state file reports an active instance
+  [OK] block_quic policy (policy_toggle)
+    WireGuard policy is fail-closed: DNS relay, UDP/QUIC blocked/uninspected, IPv6 blocked; no --block-quic needed
+  [WARN] local capture proxy (local_capture_proxy)
+    ProxyBot local capture proxy is not listening on 127.0.0.1:8088; the WireGuard tunnel can start, but TCP/MITM handoff to 127.0.0.1:8089 fails until `proxybot start` runs
+    hint: Start `proxybot start` before relying on capture through the tunnel.
+  [OK] Gateway LaunchDaemon (launchd_service)
+    no Gateway LaunchDaemon is installed
+  [OK] root privilege (privileges)
+    root is not required for WireGuard Release Candidate opt-in (effective uid 501)
+  [BLOCKED] WireGuard peer state (wireguard_prerequisites)
+    WireGuard peer state is not ready at /tmp/min29-missing-peers.json: WireGuard peer state not initialized at /tmp/min29-missing-peers.json; add peers with the gateway peer CLI first
+    hint: Initialize it with `proxybot gateway peer add <NAME> --state <FILE> --qr terminal`, then start with `--transport wireguard --wg-state <FILE>`.
+  [INFO] SingBox Beta compatibility prerequisites (singbox_compat_optin)
+    SingBox Beta compatibility (root, TUN/pf, launchd and external GPL-3.0 sing-box; not bundled) is not selected, so those are not required for the WireGuard Release Candidate opt-in
+    hint: Rollback to the Beta compatibility backend is explicit: stop WireGuard, then `sudo proxybot gateway start --transport singbox`.
+  [INFO] migration and rollback (migration_and_rollback)
+    switching backends only changes which transport starts; WireGuard peers.json schema, the device registry, legacy /tmp/proxybot-gateway state.json and SQLite history are not rewritten, and no data is deleted
+    hint: Stop the active backend first (both share one engine lease). WireGuard -> SingBox: `proxybot gateway stop` then `sudo proxybot gateway start --transport singbox`. SingBox -> WireGuard: `sudo proxybot gateway stop` then `proxybot gateway start --transport wireguard --wg-state <FILE>`. Steps are repeatable; the legacy default remains SingBox until MIN-26.
+  fully verified: false (UNKNOWN checks are not success)

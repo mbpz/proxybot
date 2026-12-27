@@ -55,6 +55,7 @@ pub fn print_start_outcome(outcome: &GatewayStartOutcome) {
             ..
         } => {
             println!("gateway started");
+            println!("  backend SingBox (Beta compatibility; legacy default until MIN-26)");
             println!(
                 "  instance {}  supervisor {}  sing-box {}",
                 instance_id,
@@ -73,6 +74,7 @@ pub fn print_start_outcome(outcome: &GatewayStartOutcome) {
                 "gateway started via launchd ({})",
                 proxybot_engine::gateway::launchd::LABEL
             );
+            println!("  backend SingBox (Beta compatibility; legacy default until MIN-26)");
             println!("  instance {}", instance_id.as_deref().unwrap_or("?"));
         }
     }
@@ -108,6 +110,7 @@ fn format_status_report(report: &GatewayStatusReport) -> Vec<String> {
         GatewayStatusReport::Present(details) => details,
     };
     lines.push(format!("gateway: {}", details.display));
+    lines.push("  backend SingBox (Beta compatibility; legacy default until MIN-26)".into());
     lines.push(format!(
         "  instance {}  supervisor {}  sing-box {:?}",
         details.instance_id, details.supervisor_pid, details.singbox_pid

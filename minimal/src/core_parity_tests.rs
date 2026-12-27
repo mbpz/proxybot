@@ -721,6 +721,12 @@ fn gateway_transport_policies_counters_and_snapshot_match_lite() {
         TrafficObservability as LiteTraffic, TrafficPolicy, TransportCapabilities, TransportId,
     };
 
+    // MIN-29: the legacy default stays SingBox; maturity labels are shared
+    // between Lite/engine and core.
+    assert_eq!(
+        crate::gateway_transport::LEGACY_DEFAULT_TRANSPORT,
+        TransportId::SingBox
+    );
     // WireGuard constructor parity for every health class (counter freshness).
     for health in [
         GatewayHealth::Running,
@@ -777,6 +783,11 @@ fn gateway_transport_policies_counters_and_snapshot_match_lite() {
             core_caps,
             core::TransportCapabilities::for_transport(core_id)
         );
+        let core_maturity: core::TransportMaturity =
+            json_parity(&id.maturity(), "TransportMaturity");
+        assert_eq!(core_maturity, core_id.maturity());
+        assert_eq!(id.display_label(), core_id.display_label());
+        assert_eq!(id.maturity_summary(), core_id.maturity_summary());
         for capability in [
             Capability::RequiresRoot,
             Capability::UsesTun,

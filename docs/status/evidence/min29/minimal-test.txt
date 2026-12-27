@@ -1,0 +1,52 @@
+   Compiling proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-gw-r12-singbox-compat/crates/proxybot-engine)
+   Compiling proxybot-min v2.1.1 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-gw-r12-singbox-compat/minimal)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.85s
+     Running unittests src/main.rs (/Users/doug/ai/system/proxybot/minimal/target/debug/build/proxybot-min/68af9aa9f676d902/out/proxybot-68af9aa9f676d902)
+
+running 43 tests
+test clock::tests::formats_utc_rfc3339_with_milliseconds ... ok
+test core_parity_tests::gateway_transport_policies_counters_and_snapshot_match_lite ... ok
+test core_parity_tests::list_filter_sql_live_and_core_predicates_agree_on_all_fixture_cases ... ok
+test core_parity_tests::request_detail_including_body_and_headers_matches_lite_json ... ok
+test core_parity_tests::rules_classification_and_app_rule_json_match_lite ... ok
+test core_parity_tests::setup_info_field_set_and_order_match_lite ... ok
+test capture::metadata_tests::direct_typed_handoff_constructor_sets_gateway_context_without_headers ... ok
+test core_parity_tests::cursor_pagination_limit_and_json_order_match_lite_sql ... ok
+test gateway_doctor::tests::renders_typed_statuses_and_never_renders_unknown_as_ok ... ok
+test gateway_doctor::tests::transport_argument_is_explicit_or_legacy_default ... ok
+test core_parity_tests::device_identity_keys_records_and_validations_match_lite ... ok
+test core_parity_tests::sqlite_schema_columns_and_user_version_match_core_baseline ... ok
+test transparent::tests::http_rewrite_strips_spoofed_headers_and_attaches_signed_handoff ... ok
+test capture::metadata_tests::wireguard_in_memory_handoff_confirms_transport_identity_without_headers ... ok
+test capture::metadata_tests::two_wireguard_peers_same_host_stay_distinct_and_revoked_peer_is_demoted ... ok
+test capture::metadata_tests::forged_legacy_and_tampered_handoffs_never_elevate_identity ... ok
+test gateway_handoff::lite_adapter_tests::lite_adapter_delegates_handoff_rotation_and_peer_revoke_to_engine ... ok
+test capture::metadata_tests::concurrent_connections_keep_their_own_identity ... ok
+test capture::metadata_tests::connect_metadata_is_connection_scoped_and_http_stays_unknown ... ok
+test web::core_parity_tests::clear_status_ca_headers_and_rules_response_match_core_constants ... ok
+test capture::metadata_tests::reused_client_address_does_not_inherit_connection_metadata ... ok
+test web::core_parity_tests::error_wire_wording_matches_core_error_contract ... ok
+test core_parity_tests::sources_and_observability_dtos_and_limits_match_lite ... ok
+test web::tests::gateway_status_handler_returns_ui_contract ... ok
+test transparent::tests::partial_http_header_times_out_then_slot_is_reusable ... ok
+test web::tests::gateway_status_pending_requests_are_bounded_and_shutdown_releases_waiters ... ok
+test web::tests::live_stream_uses_the_same_filter_contract_as_list ... ok
+test transparent::tests::partial_tls_record_times_out_then_slot_is_reusable ... ok
+test web::tests::setup_info_reports_the_runtime_passthrough_path ... ok
+test wireguard_daemon::tests::legacy_status_lines_stay_unknown_and_not_direct ... ok
+test wireguard_daemon::tests::status_lines_report_explicit_blocked_policy_and_no_fake_direct ... ok
+test web::tests::registry_api_lists_renames_revokes_and_deletes_devices ... ok
+test transparent::tests::slow_first_byte_connections_time_out_release_slots_and_count_limit ... ok
+test web::tests::gateway_status_waits_do_not_block_tokio_runtime_workers ... ok
+test wireguard_peer::tests::cli_parses_global_flags_after_subcommand ... ok
+test wireguard_peer::tests::cli_endpoint_override_persists_and_rejects_conflict ... ok
+test transparent::tests::established_tls_tunnel_survives_idle_longer_than_bootstrap_timeouts ... ok
+test wireguard_peer::tests::cli_lifecycle_is_persistent_and_never_leaks_device_secrets ... ok
+test transparent::tests::partial_wireguard_preamble_times_out_without_weakening_authentication ... ok
+test web::core_parity_tests::request_list_default_clamped_limits_and_cursor_contract_match_core ... ok
+test transparent::tests::slow_upload_and_keepalive_after_headers_are_not_killed ... ok
+test web::core_parity_tests::ws_frames_limit_and_empty_host_contract_match_core ... ok
+test transparent::tests::wireguard_preamble_requires_verified_wireguard_peer_token ... ok
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.58s
+

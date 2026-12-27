@@ -139,7 +139,7 @@
   }
 
   function transportLabel(transport) {
-    if (transport === "wireguard") return "WireGuard";
+    if (transport === "wireguard") return "WireGuard (Release Candidate, opt-in)";
     if (transport === "singbox") return "SingBox (Beta compatibility)";
     return "none";
   }

@@ -1,0 +1,3 @@
+    Checking proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-gw-r12-singbox-compat/crates/proxybot-engine)
+    Checking proxybot-min v2.1.1 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-gw-r12-singbox-compat/minimal)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.76s

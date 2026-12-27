@@ -152,7 +152,7 @@ async fn gateway_ui_js() -> Response {
 async fn ca_page(State(state): State<WebState>) -> Html<String> {
     let setup = &state.setup;
     let gateway_section = if setup.gateway_supported {
-        format!("<p><strong>Mode 2 · Gateway (macOS Beta)</strong>: Rust WireGuard is the preferred opt-in path (no root/TUN/pf/sing-box) and needs an explicit WireGuard config/QR; SingBox Beta compatibility requires a separately installed sing-box and root. Follow the Gateway setup guide in the local Web UI and leave Wi-Fi automatic before the gateway is running. Gateway address for compatibility mode: <code>{}</code>.</p>", setup.lan_ip)
+        format!("<p><strong>Mode 2 · Gateway (macOS Beta)</strong>: Rust WireGuard is the Release Candidate opt-in path (selected explicitly with <code>--transport wireguard</code>; no root/TUN/pf/sing-box) and needs an explicit WireGuard config/QR; SingBox is the Beta compatibility backend (legacy default until the MIN-26 GA decision) and requires root, macOS TUN/pf, and a separately installed GPL-3.0 sing-box binary that ProxyBot does not bundle. Follow the Gateway setup guide in the local Web UI and leave Wi-Fi automatic before the gateway is running. Gateway address for compatibility mode: <code>{}</code>.</p>", setup.lan_ip)
     } else {
         String::new()
     };

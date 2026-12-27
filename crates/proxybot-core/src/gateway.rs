@@ -28,6 +28,64 @@ impl TransportId {
             Self::WireGuard => "wireguard",
         }
     }
+
+    /// Lifecycle stage of this transport. The stage is metadata, not a
+    /// capability: it never makes a backend the Release default.
+    pub const fn maturity(self) -> TransportMaturity {
+        match self {
+            Self::SingBox => TransportMaturity::BetaCompatibility,
+            Self::WireGuard => TransportMaturity::ReleaseCandidateOptIn,
+        }
+    }
+
+    /// Canonical user-facing label shared by docs, CLI help, doctor and UI.
+    pub const fn display_label(self) -> &'static str {
+        match self {
+            Self::SingBox => "SingBox (Beta compatibility)",
+            Self::WireGuard => "WireGuard (Release Candidate, opt-in)",
+        }
+    }
+
+    /// Short explanation for help/doctor output. Never claims that the
+    /// default Release no longer needs sing-box: the legacy default remains
+    /// SingBox until the MIN-26 GA decision.
+    pub const fn maturity_summary(self) -> &'static str {
+        match self {
+            Self::SingBox => {
+                "Beta compatibility backend: root, macOS TUN/pf, launchd and a separately installed GPL-3.0 sing-box binary (not bundled); legacy default until the MIN-26 GA decision"
+            }
+            Self::WireGuard => {
+                "Release Candidate opt-in backend: Rust-native WireGuard, no root/TUN/pf/sing-box; selected only with explicit --transport wireguard until the MIN-26 GA decision"
+            }
+        }
+    }
+}
+
+/// Lifecycle stage of a Gateway transport. Kept separate from `Capability`
+/// because stages describe release status, not platform requirements.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TransportMaturity {
+    /// Existing TUN + sing-box compatibility path, explicitly Beta.
+    BetaCompatibility,
+    /// Rust-native WireGuard path before its MIN-26 GA decision; opt-in only.
+    ReleaseCandidateOptIn,
+}
+
+impl TransportMaturity {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::BetaCompatibility => "beta_compatibility",
+            Self::ReleaseCandidateOptIn => "release_candidate_opt_in",
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::BetaCompatibility => "Beta compatibility",
+            Self::ReleaseCandidateOptIn => "Release Candidate (opt-in)",
+        }
+    }
 }
 
 /// A capability is a property of the transport contract, not a statement that
@@ -62,8 +120,11 @@ impl TransportCapabilities {
         self.items.contains(&capability)
     }
 
-    /// Legacy compatibility backend: root, TUN/pf, launchd and external
-    /// sing-box binary. No transport-confirmed identity.
+    /// SingBox Beta compatibility backend: root, TUN/pf, launchd and a
+    /// separately installed external GPL-3.0 sing-box binary. No
+    /// transport-confirmed identity. It remains the legacy default only
+    /// until the MIN-26 GA decision; this does not claim Release is free of
+    /// the sing-box prerequisite yet.
     pub fn singbox() -> Self {
         Self::new([
             Capability::RequiresRoot,
@@ -75,8 +136,10 @@ impl TransportCapabilities {
         ])
     }
 
-    /// Native WireGuard runtime: unprivileged and transport-confirmed peer
-    /// identity. QUIC policy is not claimed by these capabilities.
+    /// Native WireGuard runtime (Release Candidate, opt-in until MIN-26):
+    /// unprivileged and transport-confirmed peer identity; no root, TUN/pf,
+    /// launchd or external binary. QUIC policy is not claimed by these
+    /// capabilities.
     pub fn wireguard_contract() -> Self {
         Self::new([
             Capability::SupportsUnprivileged,
@@ -681,4 +744,53 @@ pub fn normalize_snapshot_freshness(snapshot: &mut GatewaySnapshot, alive: bool)
         snapshot.health = GatewayHealth::Stale;
     }
     snapshot.traffic.mark_stale_if_not_running(alive, health);
+}
+
+#[cfg(test)]
+mod transport_maturity_tests {
+    use super::*;
+
+    #[test]
+    fn maturity_labels_distinguish_beta_compatibility_from_rc_opt_in() {
+        assert_eq!(
+            TransportId::SingBox.maturity(),
+            TransportMaturity::BetaCompatibility
+        );
+        assert_eq!(
+            TransportId::WireGuard.maturity(),
+            TransportMaturity::ReleaseCandidateOptIn
+        );
+        assert_eq!(
+            TransportId::SingBox.display_label(),
+            "SingBox (Beta compatibility)"
+        );
+        assert_eq!(
+            TransportId::WireGuard.display_label(),
+            "WireGuard (Release Candidate, opt-in)"
+        );
+        assert_eq!(
+            TransportId::SingBox.maturity().as_str(),
+            "beta_compatibility"
+        );
+        assert_eq!(
+            TransportId::WireGuard.maturity().as_str(),
+            "release_candidate_opt_in"
+        );
+        let singbox = TransportId::SingBox.maturity_summary();
+        for needle in ["root", "TUN/pf", "GPL-3.0", "not bundled", "legacy default"] {
+            assert!(singbox.contains(needle), "missing {needle}: {singbox}");
+        }
+        let wireguard = TransportId::WireGuard.maturity_summary();
+        for needle in [
+            "Release Candidate opt-in",
+            "no root/TUN/pf/sing-box",
+            "--transport wireguard",
+        ] {
+            assert!(wireguard.contains(needle), "missing {needle}: {wireguard}");
+        }
+        assert!(singbox.contains("MIN-26"));
+        assert!(wireguard.contains("MIN-26"));
+        assert!(!singbox.contains("Release default is WireGuard"));
+        assert!(!wireguard.contains("Release default"));
+    }
 }

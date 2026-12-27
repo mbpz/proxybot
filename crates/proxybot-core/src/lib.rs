@@ -33,7 +33,7 @@ pub use gateway::{
     GatewayPathPolicyView, GatewayPeerView, GatewayRecoverySnapshot, GatewayRecoveryView,
     GatewayRequestedPolicyView, GatewaySnapshot, GatewayStatus, GatewayTimelineEntry,
     GatewayTrafficPolicyView, GatewayTrafficView, GatewayUiStatus, PeerContext, PreflightReport,
-    TransportCapabilities, TransportId, PEER_ONLINE_WINDOW_MS,
+    TransportCapabilities, TransportId, TransportMaturity, PEER_ONLINE_WINDOW_MS,
 };
 pub use identity::{
     normalize_display_name, tun_identity_key, validate_notes, wireguard_identity_key, Confidence,

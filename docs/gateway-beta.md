@@ -1,10 +1,23 @@
 # Gateway (Beta)
 
-Gateway routes a test device's TCP traffic through macOS TUN + sing-box into
-ProxyBot. It is **Beta**, not the Core supported mode. Explicit HTTP proxy
-remains the default and safest workflow.
+Gateway is the macOS Beta feature that routes a test device's TCP traffic into
+ProxyBot. It has two explicitly selected backends, and it is **Beta**, not the
+Core supported mode. Explicit HTTP proxy remains the default and safest
+workflow.
 
-## Prerequisites
+| Backend | Label | How to select | Requirements |
+| --- | --- | --- | --- |
+| Rust-native WireGuard | **Release Candidate, opt-in** | `proxybot gateway start --transport wireguard` (explicit only) | None of root/TUN/pf/launchd/external binary |
+| TUN + sing-box | **Beta compatibility** | `proxybot gateway start --transport singbox` or the unchanged default `proxybot gateway start` until MIN-26 | macOS root, TUN/pf, launchd optional, separately installed sing-box |
+
+The default `gateway start` backend remains **SingBox Beta compatibility**
+until the MIN-26 GA decision. Do not describe the default Release as no longer
+depending on root/TUN/pf/sing-box yet; only the explicit WireGuard Release
+Candidate opt-in path drops those prerequisites. The two backends share one
+engine-owned host-wide lease and can never run in parallel for one Gateway
+instance. See [compatibility, migration and rollback](gateway-compatibility-migration.md).
+
+## SingBox Beta compatibility prerequisites and start
 
 - macOS with root access for TUN/pf.
 - ProxyBot running on `127.0.0.1:8088` (start it as the normal user first).
@@ -15,14 +28,14 @@ remains the default and safest workflow.
   checks the path and runs `sing-box check`).
 - Test device on the same LAN, CA installed/trusted for HTTPS.
 
-## Start
-
 ```bash
 # terminal 1 (normal user)
 proxybot start
 
 # terminal 2 (root)
-sudo proxybot gateway start
+sudo proxybot gateway start --transport singbox
+# the unchanged default also selects the same Beta compatibility backend:
+# sudo proxybot gateway start
 # or with QUIC fallback policy:
 sudo proxybot gateway start --block-quic
 # or with per-device identity routing:
@@ -35,6 +48,39 @@ DNS can stay on the router.
 `gateway start` waits for a real `running` state, writes
 `/tmp/proxybot-gateway/state.json`, and logs under
 `/tmp/proxybot-gateway/instances/<instance>/`.
+
+## WireGuard Release Candidate opt-in start
+
+```bash
+proxybot start                       # terminal 1, normal user
+proxybot gateway peer add "Phone" --qr terminal
+proxybot gateway start --transport wireguard
+proxybot gateway status
+proxybot gateway stop
+```
+
+On the device import the one-time WireGuard config/QR. This path does not
+require root, TUN/pf, launchd or sing-box; its policy is fail-closed (IPv4
+TCP/80 and TCP/443 captured, UDP/53 relayed to the configured upstream, other
+UDP including QUIC blocked/uninspected, IPv6 blocked). The default `gateway
+start` is not switched to WireGuard by this document or by MIN-29; that is a
+MIN-26 GA decision.
+
+## Compatibility doctor
+
+```bash
+proxybot gateway doctor
+proxybot gateway doctor --transport wireguard --wg-state <FILE>
+proxybot gateway doctor --transport singbox --singbox <PATH>
+```
+
+The engine produces a typed, non-printing report (the CLI only renders it):
+effective backend and maturity, lease occupancy and legacy state, root/TUN/pf,
+external sing-box availability (stat only, never executed), version/build-tag
+`UNKNOWN` hints, WireGuard RC prerequisites, policy toggle consistency and
+migration/rollback hints. `UNKNOWN` is never shown as success; the doctor
+does not start/stop a backend or create TUN/pf state and never prints secrets
+or executes user paths.
 
 ## Status and stop
 

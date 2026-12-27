@@ -145,8 +145,11 @@ check("Gateway helpers keep confirmed, inferred, unknown and policy semantics di
   assert.equal(gatewayUi.peerStatusText({ online: true }), "online");
   assert.equal(gatewayUi.peerStatusText({ online: false, last_handshake_at_ms: 1 }), "idle / handshake old");
   assert.equal(gatewayUi.peerStatusText({ online: false, last_handshake_at_ms: null }), "no handshake");
-  assert.equal(gatewayUi.transportLabel("wireguard"), "WireGuard");
-  assert.ok(gatewayUi.transportLabel("singbox").includes("SingBox"));
+  assert.equal(
+    gatewayUi.transportLabel("wireguard"),
+    "WireGuard (Release Candidate, opt-in)"
+  );
+  assert.ok(gatewayUi.transportLabel("singbox").includes("SingBox (Beta compatibility)"));
   assert.equal(gatewayUi.healthClass("running"), "health-running");
   assert.equal(gatewayUi.healthClass("stale"), "health-warn");
   assert.equal(gatewayUi.timelineLabel("counters_updated"), "Counters updated");

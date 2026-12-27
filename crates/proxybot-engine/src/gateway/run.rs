@@ -223,7 +223,7 @@ fn acquire_supervisor_lock() -> Result<File> {
     )
 }
 
-fn is_root() -> bool {
+pub(crate) fn is_root() -> bool {
     Command::new("id")
         .arg("-u")
         .output()
@@ -537,7 +537,7 @@ fn output(cmd: &str, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-fn proxyport_open() -> bool {
+pub(crate) fn proxyport_open() -> bool {
     TcpStream::connect_timeout(
         &"127.0.0.1:8088".parse().expect("addr"),
         Duration::from_millis(500),
@@ -545,7 +545,7 @@ fn proxyport_open() -> bool {
     .is_ok()
 }
 
-fn find_singbox(explicit: Option<&Path>) -> Result<PathBuf> {
+pub(crate) fn find_singbox(explicit: Option<&Path>) -> Result<PathBuf> {
     if let Some(path) = explicit {
         if path.is_file() {
             return Ok(path.to_path_buf());
@@ -901,13 +901,45 @@ pub fn start(options: StartOptions) -> Result<GatewayStartOutcome> {
     if options.host_program.as_os_str().is_empty() {
         bail!("gateway host program path is required (inject CLI sidecar executable)");
     }
+    // Atomic engine-owned exclusivity: concurrent starts across both backends
+    // race on the non-blocking transition gate; the running owner holds the
+    // durable backend lease for its whole lifetime. State-file checks below
+    // and in transport preflight are only advisory diagnostics.
+    let _start_gate = crate::gateway::lease::acquire_transition().map_err(|error| match error {
+        crate::gateway::lease::LeaseError::Busy { .. } => {
+            anyhow!("another gateway start is already in progress")
+        }
+        other => anyhow!("{other}"),
+    })?;
+    match crate::gateway::lease::probe() {
+        crate::gateway::lease::LeaseStatus::Free => {}
+        crate::gateway::lease::LeaseStatus::Held { record } => {
+            let holder = match record {
+                Some(record) => format!(
+                    "{} (owner {}, pid {})",
+                    record.backend.display_label(),
+                    record.owner,
+                    record.pid
+                ),
+                None => "another Gateway backend owner".to_string(),
+            };
+            bail!(
+                "gateway backend lease is already held by {holder}; stop it before starting {}",
+                TransportId::SingBox.display_label()
+            );
+        }
+        crate::gateway::lease::LeaseStatus::Unavailable { reason } => {
+            bail!("cannot verify Gateway backend exclusivity: {reason}")
+        }
+    }
+    if crate::gateway::wireguard_daemon::is_running() {
+        bail!(
+            "WireGuard gateway (Release Candidate, opt-in) is already running; stop it before starting SingBox (Beta compatibility)"
+        );
+    }
     if !is_root() {
         bail!("gateway start requires root: sudo proxybot gateway start");
     }
-    let _start_lock = acquire_lock(
-        &state_dir().join("start.lock"),
-        "another gateway start is already in progress",
-    )?;
     let mut warnings = Vec::new();
     if crate::gateway::launchd::service_installed() {
         warnings
@@ -1004,6 +1036,14 @@ pub fn start(options: StartOptions) -> Result<GatewayStartOutcome> {
                 "exited" | "recovery_failed" => break,
                 _ => {}
             }
+        } else if let crate::gateway::lease::LeaseStatus::Held {
+            record: Some(record),
+        } = crate::gateway::lease::probe()
+        {
+            if record.backend == TransportId::WireGuard {
+                last_state = "conflicting WireGuard backend holds the Gateway lease".into();
+                break;
+            }
         }
         thread::sleep(Duration::from_millis(200));
     }
@@ -1072,6 +1112,13 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
     fs::create_dir_all(&dir)?;
     set_private_dir(&dir)?;
     let _instance_lock = acquire_supervisor_lock()?;
+    // The running sing-box supervisor owns the durable host-wide backend lease
+    // until it exits (including every error/cleanup path, via drop).
+    let _backend_lease = crate::gateway::lease::try_acquire(
+        crate::gateway::lease::LeaseRecord::new(TransportId::SingBox, "singbox-supervisor")
+            .with_instance(Some(args.instance.clone())),
+    )
+    .map_err(|error| anyhow!("acquire Gateway backend lease: {error}"))?;
     install_signal_handlers();
     let detected = crate::gateway::pf::detect(8089)?;
     let devices = match args.devices.as_deref() {
@@ -2311,6 +2358,56 @@ mod tests {
             handoff_generation: None,
             handoff_file: String::new(),
         }
+    }
+
+    fn test_start_options() -> StartOptions {
+        StartOptions {
+            host_program: PathBuf::from("/bin/true"),
+            block_quic: false,
+            singbox: None,
+            tun: "utun6".into(),
+            client_ip: None,
+            devices: None,
+        }
+    }
+
+    #[test]
+    fn start_rejects_a_concurrent_start_through_the_transition_gate() {
+        let _serial = crate::gateway::test_support::serial_gateway_lease();
+        let gate = crate::gateway::lease::acquire_transition().expect("test transition gate");
+        let error = start(test_start_options()).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("another gateway start is already in progress"),
+            "{message}"
+        );
+        assert_eq!(error.to_string().matches("root").count(), 0, "{message}");
+        drop(gate);
+    }
+
+    #[test]
+    fn start_rejects_a_lease_held_by_the_other_backend() {
+        let _serial = crate::gateway::test_support::serial_gateway_lease();
+        let guard = crate::gateway::lease::try_acquire(crate::gateway::lease::LeaseRecord::new(
+            TransportId::WireGuard,
+            "min29-run-test",
+        ))
+        .expect("test lease");
+        let error = start(test_start_options()).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("gateway backend lease is already held by"),
+            "{message}"
+        );
+        assert!(
+            message.contains("WireGuard (Release Candidate, opt-in)"),
+            "{message}"
+        );
+        assert!(
+            message.contains("SingBox (Beta compatibility)"),
+            "{message}"
+        );
+        drop(guard);
     }
 
     #[test]

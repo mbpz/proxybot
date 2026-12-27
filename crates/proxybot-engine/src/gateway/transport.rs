@@ -1,10 +1,20 @@
 //! Transport-neutral Gateway boundary and its two explicit backends.
 //!
-//! [`SingBoxTransport`] remains the legacy default. [`WireGuardTransport`] is
-//! the real Rust-native, opt-in backend added in GW-R2; switching the default
-//! remains a MIN-26 GA decision.
+//! [`SingBoxTransport`] is the **Beta compatibility** backend (root, TUN/pf,
+//! launchd and a separately installed GPL-3.0 sing-box binary; ProxyBot does
+//! not bundle it). [`WireGuardTransport`] is the Rust-native **Release
+//! Candidate opt-in** backend (no root/TUN/pf/sing-box). `gateway start` selects
+//! SingBox only as the legacy default until the MIN-26 GA decision; WireGuard
+//! requires an explicit `--transport wireguard`. No default switch is made here.
+//!
+//! Both backends arbitrate the single Gateway instance through the
+//! engine-owned [`crate::gateway::lease`]: preflight state-file checks are
+//! advisory diagnostics, while `start` must acquire the host-wide durable
+//! lease atomically before doing any work, so two backends can never run in
+//! parallel for the same instance even under concurrent start requests.
 
 use crate::gateway::launchd;
+use crate::gateway::lease;
 use crate::gateway::run as gateway_run;
 use crate::gateway::singbox_config;
 use anyhow::{bail, Result};
@@ -19,10 +29,38 @@ pub use proxybot_core::{
     Capability, GatewayHealth, GatewayLifecycleSnapshot, GatewayRecoverySnapshot, GatewaySnapshot,
     GatewayStatus, PeerContext, PeerIdentity, PreflightReport, TrafficCounters,
     TrafficCountersStatus, TrafficHandling, TrafficInspection, TrafficObservability,
-    TrafficPathPolicy, TrafficPolicy, TransportCapabilities, TransportId, TransportTrafficPolicy,
+    TrafficPathPolicy, TrafficPolicy, TransportCapabilities, TransportId, TransportMaturity,
+    TransportTrafficPolicy,
 };
 
-/// Current default until the MIN-26 GA decision. Do not flip to WireGuard in R1.
+/// Turn a non-free lease observation into a typed preflight issue. An
+/// `Unavailable` probe is never treated as free.
+fn lease_conflict_issue(selected: TransportId, status: lease::LeaseStatus) -> Option<String> {
+    match status {
+        lease::LeaseStatus::Free => None,
+        lease::LeaseStatus::Held { record } => Some(match record {
+            Some(record) => format!(
+                "gateway backend lease is held by {} (owner {}, pid {}); stop it before starting {}",
+                record.backend.display_label(),
+                record.owner,
+                record.pid,
+                selected.display_label()
+            ),
+            None => format!(
+                "gateway backend lease is held by another owner; stop the active Gateway before starting {}",
+                selected.display_label()
+            ),
+        }),
+        lease::LeaseStatus::Unavailable { reason } => Some(format!(
+            "cannot verify Gateway backend exclusivity before starting {}: {reason}",
+            selected.display_label()
+        )),
+    }
+}
+
+/// Current legacy default until the MIN-26 GA decision. It is explicitly
+/// `SingBox` Beta compatibility; MIN-29 does not flip it to WireGuard. Only
+/// explicit `--transport wireguard` selects the Release Candidate opt-in.
 #[allow(dead_code)]
 pub const LEGACY_DEFAULT_TRANSPORT: TransportId = TransportId::SingBox;
 
@@ -107,7 +145,11 @@ impl TransportEvent {
 }
 
 /// The single seam new Gateway features must use. At most one transport may be
-/// active for an instance; implementations enforce this in preflight/start.
+/// active for an instance: preflight state checks are advisory diagnostics,
+/// while `start` must acquire the engine-owned host-wide durable
+/// `gateway::lease` before doing any work. The lease is held for the running
+/// owner's lifetime and released on stop/drop, so concurrent starts across
+/// threads/processes grant at most one backend.
 pub trait GatewayTransport: Send + Sync {
     fn id(&self) -> TransportId;
     fn capabilities(&self) -> TransportCapabilities;
@@ -144,6 +186,11 @@ impl Default for SingBoxOptions {
 }
 
 /// Explicit adapter for the existing sing-box + TUN + pf + launchd path.
+///
+/// This is the **Beta compatibility** backend: root, TUN/pf, launchd and an
+/// external GPL-3.0 sing-box binary (not bundled). It is the legacy default
+/// only until MIN-26; it starts only when explicitly selected (or selected by
+/// the unchanged legacy default) and never in parallel with WireGuard.
 #[derive(Debug, Clone, Default)]
 pub struct SingBoxTransport {
     options: SingBoxOptions,
@@ -183,7 +230,9 @@ impl SingBoxTransport {
             bail!("gateway host program path is required (inject CLI sidecar executable)");
         }
         if crate::gateway::wireguard_daemon::is_running() {
-            bail!("WireGuard gateway is already running; stop it before starting sing-box");
+            bail!(
+                "WireGuard gateway (Release Candidate, opt-in) is already running; stop it before starting SingBox (Beta compatibility)"
+            );
         }
         // `gateway_run::start` remains authoritative: it owns the start lock,
         // stale-state reconciliation and recovery ordering. Calling the
@@ -253,12 +302,15 @@ impl GatewayTransport for SingBoxTransport {
                 "block_quic is not supported by this transport",
             ));
         }
+        if let Some(issue) = lease_conflict_issue(self.id(), lease::probe()) {
+            return Ok(PreflightReport::not_ready(self.id(), capabilities, issue));
+        }
         match gateway_run::preflight_singbox(self.options.singbox.as_deref()) {
             Ok(()) if crate::gateway::wireguard_daemon::is_running() => {
                 Ok(PreflightReport::not_ready(
                     self.id(),
                     capabilities,
-                    "WireGuard gateway is already running; stop it before starting sing-box",
+                    "WireGuard gateway (Release Candidate, opt-in) is already running; stop it before starting SingBox (Beta compatibility)",
                 ))
             }
             Ok(()) => Ok(PreflightReport::ready(self.id(), capabilities)),
@@ -330,12 +382,20 @@ impl Default for WireGuardOptions {
     }
 }
 
-/// Real Rust-native WireGuard backend. It is opt-in and never selected by the
-/// default CLI until MIN-26; no root, TUN, pf or external process is used.
+/// Real Rust-native WireGuard backend. It is the Release Candidate opt-in
+/// backend and is never selected by the default CLI until MIN-26; no root,
+/// TUN, pf or external process is used.
 pub struct WireGuardTransport {
     options: WireGuardOptions,
     handoff: Arc<dyn PeerHandoff>,
-    runtime: Mutex<Option<crate::gateway::wireguard_runtime::WireGuardRuntime>>,
+    runtime: Mutex<Option<ActiveWireGuardRuntime>>,
+}
+
+/// A live WireGuard runtime plus the engine-owned host-wide backend lease it
+/// holds until `stop`/drop.
+struct ActiveWireGuardRuntime {
+    runtime: crate::gateway::wireguard_runtime::WireGuardRuntime,
+    _lease: lease::LeaseGuard,
 }
 
 impl std::fmt::Debug for WireGuardTransport {
@@ -382,7 +442,7 @@ impl WireGuardTransport {
         self.runtime
             .lock()
             .ok()
-            .and_then(|guard| guard.as_ref().map(|runtime| runtime.status()))
+            .and_then(|guard| guard.as_ref().map(|active| active.runtime.status()))
     }
 
     fn status_snapshot(
@@ -440,11 +500,14 @@ impl GatewayTransport for WireGuardTransport {
                 "block_quic toggle is unsupported for WireGuard; UDP/QUIC is always fail-closed blocked/uninspected in this release",
             ));
         }
+        if let Some(issue) = lease_conflict_issue(self.id(), lease::probe()) {
+            return Ok(PreflightReport::not_ready(self.id(), capabilities, issue));
+        }
         if gateway_run::singbox_active() {
             return Ok(PreflightReport::not_ready(
                 self.id(),
                 capabilities,
-                "sing-box Gateway is already active; stop it before starting WireGuard",
+                "SingBox Gateway (Beta compatibility) is already active; stop it before starting WireGuard (Release Candidate, opt-in)",
             ));
         }
         if crate::gateway::wireguard_daemon::is_running() {
@@ -476,6 +539,14 @@ impl GatewayTransport for WireGuardTransport {
         if guard.is_some() {
             bail!("WireGuard transport is already active for this Gateway instance");
         }
+        // Authoritative exclusion: the atomic non-blocking `flock` succeeds for
+        // at most one backend owner across threads and processes. The state
+        // checks in `preflight` are advisory only and may race.
+        let lease_guard = lease::try_acquire(lease::LeaseRecord::new(
+            TransportId::WireGuard,
+            "wireguard-transport",
+        ))
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
         let config = crate::gateway::wireguard_runtime::WireGuardRuntimeConfig {
             state_path: self.options.state_path.clone(),
             bind_ip: self.options.bind_ip,
@@ -490,7 +561,10 @@ impl GatewayTransport for WireGuardTransport {
             self.handoff.clone(),
         )?;
         let instance_id = runtime.status().instance_id;
-        *guard = Some(runtime);
+        *guard = Some(ActiveWireGuardRuntime {
+            runtime,
+            _lease: lease_guard,
+        });
         Ok(TransportEvent::Started {
             transport: TransportId::WireGuard,
             instance_id: if instance_id.is_empty() {
@@ -503,8 +577,15 @@ impl GatewayTransport for WireGuardTransport {
 
     fn stop(&self) -> Result<TransportEvent> {
         if let Ok(mut guard) = self.runtime.lock() {
-            if let Some(mut runtime) = guard.take() {
+            if let Some(active) = guard.take() {
+                let ActiveWireGuardRuntime {
+                    mut runtime,
+                    _lease,
+                } = active;
                 runtime.stop();
+                // `_lease` drops after the runtime has stopped, so a new
+                // backend cannot acquire the lease while the UDP port is
+                // still bound.
             }
         }
         Ok(TransportEvent::Stopped {
@@ -557,6 +638,98 @@ mod tests {
         assert!(!caps.contains(Capability::SupportsUnprivileged));
         let object: &dyn GatewayTransport = &transport;
         assert_eq!(object.id(), TransportId::SingBox);
+        assert_eq!(
+            TransportId::SingBox.maturity(),
+            TransportMaturity::BetaCompatibility
+        );
+        assert_eq!(
+            TransportId::SingBox.display_label(),
+            "SingBox (Beta compatibility)"
+        );
+        assert_eq!(
+            TransportId::WireGuard.maturity(),
+            TransportMaturity::ReleaseCandidateOptIn
+        );
+        assert_eq!(
+            TransportId::WireGuard.display_label(),
+            "WireGuard (Release Candidate, opt-in)"
+        );
+        // MIN-29 does not flip the legacy default; MIN-26 owns the GA decision.
+        assert_eq!(LEGACY_DEFAULT_TRANSPORT, TransportId::SingBox);
+        assert_ne!(LEGACY_DEFAULT_TRANSPORT, TransportId::WireGuard);
+    }
+
+    #[test]
+    fn lease_held_by_wireguard_blocks_singbox_preflight() {
+        let _serial = crate::gateway::test_support::serial_gateway_lease();
+        let guard = lease::try_acquire(lease::LeaseRecord::new(
+            TransportId::WireGuard,
+            "min29-test-wireguard",
+        ))
+        .expect("test lease");
+        let report = SingBoxTransport::default()
+            .preflight(&TrafficPolicy::default())
+            .unwrap();
+        assert!(!report.ready);
+        let issues = report.issues.join("; ");
+        assert!(
+            issues.contains("gateway backend lease is held by"),
+            "{issues}"
+        );
+        assert!(
+            issues.contains("WireGuard (Release Candidate, opt-in)"),
+            "{issues}"
+        );
+        assert!(issues.contains("SingBox (Beta compatibility)"), "{issues}");
+        drop(guard);
+    }
+
+    #[test]
+    fn lease_held_by_singbox_blocks_wireguard_preflight_and_start() {
+        let _serial = crate::gateway::test_support::serial_gateway_lease();
+        let guard = lease::try_acquire(lease::LeaseRecord::new(
+            TransportId::SingBox,
+            "min29-test-singbox",
+        ))
+        .expect("test lease");
+        let transport = WireGuardTransport::default();
+        let report = transport.preflight(&TrafficPolicy::default()).unwrap();
+        assert!(!report.ready);
+        let issues = report.issues.join("; ");
+        assert!(
+            issues.contains("gateway backend lease is held by"),
+            "{issues}"
+        );
+        assert!(issues.contains("SingBox (Beta compatibility)"), "{issues}");
+        assert!(
+            issues.contains("WireGuard (Release Candidate, opt-in)"),
+            "{issues}"
+        );
+        let error = transport.start(&TrafficPolicy::default()).unwrap_err();
+        let message = format!("{error:#}");
+        assert!(
+            message.contains("gateway backend lease is held by"),
+            "{message}"
+        );
+        assert_eq!(transport.status().unwrap().health, GatewayHealth::Stopped);
+        assert!(transport.snapshot().unwrap().is_none());
+        drop(guard);
+    }
+
+    #[test]
+    fn lease_probe_unavailable_is_a_preflight_failure_not_success() {
+        // This test only exercises the typed message helper with an
+        // Unavailable observation; it must never be treated as Free.
+        let issue = lease_conflict_issue(
+            TransportId::WireGuard,
+            lease::LeaseStatus::Unavailable {
+                reason: "permission denied".into(),
+            },
+        )
+        .expect("unavailable lease must produce an issue");
+        assert!(issue.contains("cannot verify Gateway backend exclusivity"));
+        assert!(issue.contains("permission denied"));
+        assert!(lease_conflict_issue(TransportId::SingBox, lease::LeaseStatus::Free).is_none());
     }
 
     #[test]

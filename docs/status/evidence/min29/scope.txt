@@ -1,0 +1,39 @@
+base=027ac5069364b0b36973184ffefdede3fc831981
+branch=dsh/pb2-gw-r12-singbox-compat
+worktree=.agents/worktrees/dsh-pb2-gw-r12-singbox-compat
+default_transport=SingBox (LEGACY_DEFAULT_TRANSPORT unchanged; MIN-26 owns default switch)
+new_engine_files:
+- crates/proxybot-engine/src/gateway/lease.rs
+- crates/proxybot-engine/src/gateway/doctor.rs
+- crates/proxybot-engine/tests/gateway_compat_contract.rs
+- crates/proxybot-engine/tests/gateway_lease_contract.rs
+new_minimal_files:
+- minimal/src/gateway_doctor.rs
+new_docs:
+- docs/gateway-compatibility-migration.md
+- docs/status/2026-12-27-min29-gw-r12-singbox-compat.md
+modified_files:
+- crates/proxybot-core/src/gateway.rs
+- crates/proxybot-core/src/lib.rs
+- crates/proxybot-engine/src/gateway/mod.rs
+- crates/proxybot-engine/src/gateway/run.rs
+- crates/proxybot-engine/src/gateway/transport.rs
+- crates/proxybot-engine/src/gateway/wireguard_daemon.rs
+- crates/proxybot-engine/tests/gateway_runtime_contract.rs
+- docs/gateway-beta.md
+- minimal/src/core_parity_tests.rs
+- minimal/src/gateway_run.rs
+- minimal/src/main.rs (isolated: mod declaration, Start/transport/Doctor help docs + enum variant + dispatch arm + command-list help lines; run_start untouched)
+- minimal/src/web.rs
+- minimal/src/wireguard_daemon.rs
+- minimal/web/gateway-ui.js
+- minimal/web/index.html
+- minimal/web/ui-regression.test.cjs
+- README.md
+constraints:
+- main not modified; no push/Linear/tag/Release
+- cmux MIN-39 worktree not touched
+- engine store.rs/api.rs/profile modules not touched
+- minimal run_start not touched
+- desktop/Rune not touched
+- MIN-26 default not flipped; no MIN-24 physical acceptance claim

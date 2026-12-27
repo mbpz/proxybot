@@ -79,41 +79,57 @@ ProxyBot only affects applications configured to use it.
 
 ## Gateway Beta (macOS)
 
-Gateway routes device traffic through a TUN interface, sing-box, and
-Hudsucker. It is useful for devices or apps that cannot use an HTTP proxy.
+Gateway is the macOS Beta feature for devices that cannot use an HTTP proxy.
+It has two explicitly selected backends:
 
-Requirements: macOS, root for TUN/pf, and a user-supplied sing-box v1.14.4
-compatible binary built with `-tags with_gvisor`. sing-box is not bundled.
+- **SingBox (Beta compatibility)** — the unchanged default `gateway start`
+  until the MIN-26 GA decision. Requires root, macOS TUN/pf and a separately
+  installed, unmodified GPL-3.0 sing-box v1.14.4-compatible binary built with
+  `-tags with_gvisor`; ProxyBot does not bundle or redistribute it. The default
+  Release is **not** yet free of that prerequisite.
+- **WireGuard (Release Candidate, opt-in)** — selected only with
+  `--transport wireguard`; Rust-native and requires no root/TUN/pf/launchd or
+  sing-box. The MIN-26 GA decision owns any default switch.
+
+Both backends share one engine-owned host-wide exclusivity lease and never run
+in parallel; switching keeps WireGuard peer state, device registry, legacy
+Gateway state and SQLite history intact. `proxybot gateway doctor` renders a
+typed compatibility report (root/TUN/pf, sing-box availability, version hints,
+lease conflicts, WireGuard RC prerequisites and migration hints); unknown
+checks are never reported as success.
 
 ```bash
-# Terminal 1: normal HTTP proxy used by the Gateway backend
+# Terminal 1: normal HTTP proxy used by either Gateway backend
 proxybot start
 
-# Terminal 2: optional LaunchDaemon with explicit start only
+# SingBox Beta compatibility (default until MIN-26; root + external sing-box)
 sudo proxybot gateway install-service --singbox /path/to/sing-box
-sudo proxybot gateway start
+sudo proxybot gateway start --transport singbox
 proxybot gateway status
+
+# WireGuard Release Candidate opt-in (no root/TUN/pf/sing-box)
+proxybot gateway peer add "Phone" --qr terminal
+proxybot gateway start --transport wireguard
+proxybot gateway doctor --transport wireguard
 ```
 
-On the device, set Wi-Fi **gateway** to the Mac's LAN IP and turn the HTTP
-proxy off. Stop and remove the service with:
+For SingBox, set the device Wi-Fi **gateway** to the Mac's LAN IP and turn the
+HTTP proxy off. Stop and remove the service with `sudo proxybot gateway stop`
+and `sudo proxybot gateway uninstall-service`.
 
-```bash
-sudo proxybot gateway stop
-sudo proxybot gateway uninstall-service
-```
-
-Gateway is Beta. It does not decrypt UDP, QUIC, or DNS, cannot intercept
-certificate-pinned apps, and does not automatically reconfigure networking
-after Wi-Fi or IP changes. Restore the device to automatic networking when the
-Gateway is not running. See the [Gateway guide](docs/gateway-beta.md).
+Gateway is Beta. Neither backend decrypts UDP, QUIC or DNS; certificate-pinned
+apps may fail; networking is not automatically reconfigured after Wi-Fi or IP
+changes. Restore the device to automatic networking when the Gateway is not
+running. See the [Gateway guide](docs/gateway-beta.md) and the
+[compatibility/migration/rollback matrix](docs/gateway-compatibility-migration.md).
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
 | `proxybot start` | Start the explicit HTTP proxy and web UI. Supports `--no-open`, `--lan-ip`, `--proxy-port`, `--web-port`, `--ca-port`, and `--data-dir`. |
-| `proxybot gateway start \| stop \| status` | Manage the macOS Gateway Beta. |
+| `proxybot gateway start \| stop \| status` | Manage the macOS Gateway Beta (default SingBox Beta compatibility; `--transport wireguard` selects the RC opt-in). |
+| `proxybot gateway doctor` | Typed compatibility preflight (selection, lease, root/TUN/pf, sing-box availability, WireGuard RC prerequisites, migration hints). |
 | `proxybot gateway install-service \| uninstall-service` | Install or remove the explicit-start LaunchDaemon. |
 | `proxybot rules path \| show \| reset` | Inspect or reset app classification rules. |
 | `proxybot update [--version X]` | macOS: download, checksum-verify, and replace the CLI binary. |
@@ -174,6 +190,7 @@ sh minimal/rc-smoke-test.sh          # clean-install/HTTP/HTTPS/uninstall smoke
 
 - [CLI reference and platform notes](minimal/README.md)
 - [Gateway Beta](docs/gateway-beta.md)
+- [Gateway compatibility, migration and rollback](docs/gateway-compatibility-migration.md)
 - [Status and known limitations](docs/status.md)
 - [Architecture decisions](docs/adr/README.md)
 - [Native desktop spike (Rune, MIN-32)](desktop/README.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)

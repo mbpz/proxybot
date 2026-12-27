@@ -40,6 +40,7 @@ pub fn start_detached(
     let outcome =
         proxybot_engine::gateway::wireguard_daemon::start_detached(&program, options, policy)?;
     println!("gateway started (WireGuard)");
+    println!("  backend WireGuard (Release Candidate, opt-in)");
     println!("  instance {}  pid {}", outcome.instance_id, outcome.pid);
     if let Some(addr) = outcome.listen_addr {
         println!("  UDP {addr}");
@@ -76,6 +77,7 @@ fn status_lines(record: &DaemonState, alive: bool) -> Vec<String> {
             "  transport wireguard  instance {}  pid {}  UDP {:?}",
             record.instance_id, record.pid, record.listen_addr
         ),
+        "  backend WireGuard (Release Candidate, opt-in)".to_string(),
         format!(
             "  policy block_quic={} {}",
             record.policy.block_quic,

@@ -1,0 +1,25 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running tests/gateway_compat_contract.rs (/tmp/min50-crates-target/debug/build/proxybot-engine/3a931db5199471a8/out/gateway_compat_contract-3a931db5199471a8)
+
+running 1 test
+test switching_backends_preserves_peer_state_registry_sqlite_and_legacy_default ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/gateway_lease_contract.rs (/tmp/min50-crates-target/debug/build/proxybot-engine/f07d184a9323c529/out/gateway_lease_contract-f07d184a9323c529)
+
+running 2 tests
+test helper_hold_lease ... ignored
+test lease_is_exclusive_across_processes ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/gateway_runtime_contract.rs (/tmp/min50-crates-target/debug/build/proxybot-engine/70636e03fd013bc8/out/gateway_runtime_contract-70636e03fd013bc8)
+
+running 3 tests
+test gateway_handoff_rotate_invalidates_old_tokens_and_in_memory_is_one_shot ... ok
+test concurrent_wireguard_starts_grant_exactly_one_backend_lease ... ok
+test peer_rotate_revoke_and_wireguard_transport_shutdown_releases_port ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+

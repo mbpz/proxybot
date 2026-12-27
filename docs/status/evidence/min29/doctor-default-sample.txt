@@ -1,0 +1,44 @@
+Gateway compatibility doctor (schema v1)
+  platform: macos
+  default backend: SingBox (Beta compatibility)
+  effective backend: SingBox (Beta compatibility) (legacy_default)
+  block_quic requested: false
+  overall: BLOCKED
+  [INFO] backend selection and release stage (backend_selection)
+    no explicit --transport: legacy default remains SingBox (Beta compatibility) until the MIN-26 GA decision; Beta compatibility backend: root, macOS TUN/pf, launchd and a separately installed GPL-3.0 sing-box binary (not bundled); legacy default until the MIN-26 GA decision
+    hint: WireGuard Release Candidate opt-in is selected only with `--transport wireguard`; it requires no root/TUN/pf/sing-box.
+  [OK] gateway backend exclusivity lease (backend_lease)
+    no Gateway backend holds the host-wide exclusivity lease
+  [OK] legacy Gateway state files (legacy_backend_state)
+    no legacy Gateway state file reports an active instance
+  [OK] block_quic policy (policy_toggle)
+    SingBox default policy: UDP/QUIC direct/uninspected unless --block-quic is passed
+  [BLOCKED] local capture proxy (local_capture_proxy)
+    ProxyBot is not listening on 127.0.0.1:8088; sing-box start requires `proxybot start` first
+    hint: Start `proxybot start` as the normal user before the Gateway.
+  [OK] Gateway LaunchDaemon (launchd_service)
+    no Gateway LaunchDaemon is installed
+  [BLOCKED] root privilege (privileges)
+    SingBox Beta compatibility requires root for TUN/pf/sing-box supervision
+    hint: Start with `sudo proxybot gateway start` (or `--transport singbox`).
+  [OK] default interface and LAN detection (network_detection)
+    detected interface en1, LAN 192.168.3.207/192.168.3.0/24
+  [UNKNOWN] TUN interface (tun_interface)
+    TUN interface utun6 is not present; the doctor does not create TUN interfaces, so TUN creation is verified only by an actual root start
+    hint: Sing-box creates the TUN under root at start; if it fails, check `sudo proxybot gateway start` logs under /tmp/proxybot-gateway.
+  [UNKNOWN] pf firewall (pf_rules)
+    pf state is not inspected without root; start installs the pf anchor under sudo
+    hint: Run `sudo proxybot gateway doctor --transport singbox` to inspect pf, or verify `pfctl -s info` manually.
+  [BLOCKED] external sing-box binary (external_singbox_binary)
+    sing-box binary not found: sing-box not found. Pass --singbox <path> or set PROXYBOT_SINGBOX_BIN
+    hint: Install sing-box v1.14.4-compatible built with -tags with_gvisor or pass `--singbox <PATH>`; ProxyBot does not bundle it.
+  [UNKNOWN] sing-box version compatibility (singbox_version_compatibility)
+    version/build tags are not verified: the doctor does not execute external binaries (including a user-supplied --singbox path). Expected baseline: sing-box v1.14.4-compatible built with -tags with_gvisor; startup runs `sing-box check` under root
+    hint: Verify manually with the operator-installed binary's `version` output and confirm with_gvisor before starting.
+  [INFO] WireGuard Release Candidate opt-in (wireguard_rc_optin)
+    WireGuard (Release Candidate, opt-in) is not selected; its peers.json state and device rows are left untouched by the SingBox Beta compatibility backend
+    hint: WireGuard requires explicit `--transport wireguard`; the default does not flip before MIN-26.
+  [INFO] migration and rollback (migration_and_rollback)
+    switching backends only changes which transport starts; WireGuard peers.json schema, the device registry, legacy /tmp/proxybot-gateway state.json and SQLite history are not rewritten, and no data is deleted
+    hint: Stop the active backend first (both share one engine lease). WireGuard -> SingBox: `proxybot gateway stop` then `sudo proxybot gateway start --transport singbox`. SingBox -> WireGuard: `sudo proxybot gateway stop` then `proxybot gateway start --transport wireguard --wg-state <FILE>`. Steps are repeatable; the legacy default remains SingBox until MIN-26.
+  fully verified: false (UNKNOWN checks are not success)

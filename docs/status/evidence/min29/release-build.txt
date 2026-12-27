@@ -1,0 +1,3 @@
+   Compiling proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-gw-r12-singbox-compat/crates/proxybot-engine)
+   Compiling proxybot-min v2.1.1 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-gw-r12-singbox-compat/minimal)
+    Finished `release` profile [optimized] target(s) in 37.96s

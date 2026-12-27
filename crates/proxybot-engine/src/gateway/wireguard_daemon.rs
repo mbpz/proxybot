@@ -585,6 +585,16 @@ pub fn start_detached(
     if host_program.as_os_str().is_empty() {
         bail!("gateway host program path is required (inject CLI sidecar executable)");
     }
+    // Same host-wide transition gate as the sing-box start path: concurrent
+    // starts across both backends fail fast while one start is spawning and
+    // waiting for readiness. The child daemon takes the durable backend lease
+    // in `WireGuardTransport::start` before binding its UDP socket.
+    let _start_gate = crate::gateway::lease::acquire_transition().map_err(|error| match error {
+        crate::gateway::lease::LeaseError::Busy { .. } => {
+            anyhow::anyhow!("another gateway start is already in progress")
+        }
+        other => anyhow::anyhow!("{other}"),
+    })?;
     let preflight_transport = WireGuardTransport::new(options.clone());
     let report = preflight_transport.preflight(policy)?;
     if !report.ready {
@@ -784,6 +794,29 @@ mod tests {
                 .contains("gateway host program path is required"),
             "unexpected error: {err:#}"
         );
+    }
+
+    #[test]
+    fn start_detached_fails_fast_when_another_start_transition_is_active() {
+        let _serial = crate::gateway::test_support::serial_gateway_lease();
+        let gate = crate::gateway::lease::acquire_transition().expect("test transition gate");
+        let options = WireGuardOptions {
+            state_path: PathBuf::from("/tmp/peers.json"),
+            bind_ip: "127.0.0.1".parse().unwrap(),
+            listen_port: None,
+            handoff_addr: "127.0.0.1:8089".parse().unwrap(),
+            dns_upstream: None,
+            max_peers: 8,
+            max_tcp_connections: 8,
+        };
+        let err =
+            start_detached(Path::new("/bin/true"), options, &TrafficPolicy::default()).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("another gateway start is already in progress"),
+            "unexpected error: {err:#}"
+        );
+        drop(gate);
     }
 
     static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);

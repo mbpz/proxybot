@@ -22,6 +22,8 @@ mod launchd;
 #[cfg(target_os = "macos")]
 mod maintenance;
 #[cfg(target_os = "macos")]
+mod gateway_doctor;
+#[cfg(target_os = "macos")]
 mod gateway_run;
 #[cfg(target_os = "macos")]
 mod gateway_transport;
@@ -158,7 +160,7 @@ struct GatewayArgs {
 #[derive(Subcommand)]
 #[cfg(target_os = "macos")]
 enum GatewayCommand {
-    /// Start Gateway Beta (root).
+    /// Start Gateway (macOS; default SingBox (Beta compatibility); root). Use `--transport wireguard` for the WireGuard (Release Candidate, opt-in) path.
     Start {
         /// Reject UDP/443 (QUIC fallback test).
         #[arg(long)]
@@ -175,7 +177,7 @@ enum GatewayCommand {
         /// Per-device source-IP routing file.
         #[arg(long)]
         devices: Option<std::path::PathBuf>,
-        /// Explicit backend selection; the default remains sing-box until MIN-26.
+        /// Explicit backend selection: `singbox` (Beta compatibility, legacy default) or `wireguard` (Release Candidate, opt-in). The default remains singbox until the MIN-26 GA decision.
         #[arg(long, default_value = "singbox")]
         transport: String,
         /// WireGuard peer state (default: <data-dir>/wireguard/peers.json).
@@ -229,6 +231,8 @@ enum GatewayCommand {
     },
     /// Manage WireGuard peers, keys, configs, and QR onboarding.
     Peer(wireguard_peer::PeerCliArgs),
+    /// Inspect backend selection, exclusivity, platform prerequisites and migration hints without printing secrets (does not execute user paths).
+    Doctor(gateway_doctor::DoctorArgs),
     /// Show Gateway state and health.
     Status,
 }
@@ -317,11 +321,17 @@ fn print_command_list() {
     println!("        proxybot start");
     println!("        proxybot start --no-open --proxy-port 9090");
     println!();
-    println!("GATEWAY (BETA; root + user-supplied sing-box)");
+    println!("GATEWAY (default: SingBox (Beta compatibility); root + user-supplied sing-box, not bundled)");
     println!("  gateway start [--block-quic] [--singbox <PATH>] [--tun <NAME>]");
     println!("                [--client-ip <IP> | --devices <FILE>]");
+    println!("      Default remains SingBox (Beta compatibility) until the MIN-26 GA decision.");
     println!("  gateway stop        stop the supervisor and restore pf/forwarding");
     println!("  gateway status      show lifecycle state and network health");
+    println!("  gateway doctor [--transport singbox|wireguard] [--singbox <PATH>]");
+    println!("                 [--wg-state <FILE>] [--tun <NAME>] [--block-quic]");
+    println!("      Typed compatibility preflight: selection, exclusivity lease, root/TUN/pf,");
+    println!("      external sing-box availability, version hint, WireGuard RC prerequisites.");
+    println!("      Never executes user paths, prints no secrets, and reports unknown checks as UNKNOWN.");
     println!("  gateway install-service [--singbox <PATH>] [--block-quic]");
     println!("                      install a LaunchDaemon (no autostart)");
     println!("  gateway uninstall-service");
@@ -332,11 +342,12 @@ fn print_command_list() {
     println!("    sudo proxybot gateway start --devices minimal/examples/devices.json");
     println!("    proxybot gateway status");
     println!();
-    println!("GATEWAY WIREGUARD (experimental opt-in; no root/TUN/pf)");
+    println!("GATEWAY WIREGUARD — WireGuard (Release Candidate, opt-in); no root/TUN/pf/sing-box");
     println!("  gateway start --transport wireguard [--wg-state FILE] [--wg-handoff ADDR]");
     println!("      IPv4 TCP/80 and TCP/443 to the local MITM adapter, plus UDP/53 DNS relay.");
     println!("      Policy: DNS=relay(uninspected); UDP/QUIC=blocked(uninspected); IPv6=blocked;");
-    println!("      no direct UDP NAT or QUIC/DNS decryption is claimed. Default remains sing-box.");
+    println!("      no direct UDP NAT or QUIC/DNS decryption is claimed.");
+    println!("      Legacy default remains SingBox (Beta compatibility) until the MIN-26 GA decision.");
     println!();
     println!("GATEWAY PEERS (WireGuard configuration / keys / QR)");
     println!("  gateway peer list");
@@ -478,6 +489,7 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
             }
             gateway_run::stop()
         }
+        GatewayCommand::Doctor(args) => gateway_doctor::run(args),
         GatewayCommand::InstallService(args) => launchd::install(args),
         GatewayCommand::UninstallService => launchd::uninstall(),
         GatewayCommand::Service(args) => launchd::run_service(args),

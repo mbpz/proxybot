@@ -228,8 +228,8 @@
             Set the device Wi-Fi HTTP proxy to <code id="proxy-addr">…</code>, then open
             <code id="ca-page">…</code> on the device and install the CA.</p>
           <details id="gateway-setup" open>
-            <summary><strong>Mode 2 — Gateway (Rust WireGuard first; macOS Beta)</strong></summary>
-            <p class="muted">Opt-in Rust WireGuard data plane for macOS. This path does not require root, TUN/pf, or sing-box. Local automated tests are not a claim of physical phone/browser validation.</p>
+            <summary><strong>Mode 2 — Gateway (Rust WireGuard first: Release Candidate opt-in; macOS Beta)</strong></summary>
+            <p class="muted">Release Candidate opt-in Rust WireGuard data plane for macOS, selected with <code>--transport wireguard</code>. This path does not require root, TUN/pf, or sing-box. The legacy default <code>gateway start</code> remains SingBox Beta compatibility until the MIN-26 GA decision. Local automated tests are not a claim of physical phone/browser validation.</p>
             <ol class="steps">
               <li><strong>Start ProxyBot capture:</strong> <code>proxybot start</code> as the normal desktop user.</li>
               <li><strong>Add a peer (one-time QR/config):</strong> <code>proxybot gateway peer add "Phone" --qr terminal</code>.
@@ -244,7 +244,7 @@
             </ol>
             <details class="compat">
               <summary><strong>SingBox Beta compatibility mode</strong></summary>
-              <p class="muted">Compatibility backend that requires root, macOS TUN/pf, and a separately installed sing-box (GPL-3.0, not bundled). Local automated lifecycle tests are not physical-device validation.</p>
+              <p class="muted">Beta compatibility backend (legacy default until the MIN-26 GA decision) that requires root, macOS TUN/pf, and a separately installed sing-box (GPL-3.0, not bundled). Local automated lifecycle tests are not physical-device validation.</p>
               <pre style="margin:8px 0;padding:10px;background:#111;border-radius:6px;overflow:auto"><code>proxybot start
 sudo proxybot gateway start [--block-quic] [--devices FILE]
 proxybot gateway status

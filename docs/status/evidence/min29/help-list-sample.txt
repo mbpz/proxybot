@@ -1,0 +1,114 @@
+ProxyBot 2.1.1 — command reference
+
+USAGE
+  proxybot [COMMAND] [OPTIONS]
+  proxybot                      same as `proxybot start`
+
+HTTP PROXY (supported, no admin)
+  start
+      Start the HTTP proxy and local web UI.
+      --proxy-port <PORT>        device proxy port (default 8088)
+      --transparent-port <PORT>  plain-HTTP adapter port (default 8089)
+      --web-port <PORT>          loopback UI port (default 8899)
+      --ca-port <PORT>           LAN CA page port (default 8090)
+      --lan-ip <IPV4>           LAN address shown to the test device
+      --data-dir <DIR>           CA/database/rules directory
+      --no-open                  do not open a browser
+      Examples:
+        proxybot start
+        proxybot start --no-open --proxy-port 9090
+
+GATEWAY (default: SingBox (Beta compatibility); root + user-supplied sing-box, not bundled)
+  gateway start [--block-quic] [--singbox <PATH>] [--tun <NAME>]
+                [--client-ip <IP> | --devices <FILE>]
+      Default remains SingBox (Beta compatibility) until the MIN-26 GA decision.
+  gateway stop        stop the supervisor and restore pf/forwarding
+  gateway status      show lifecycle state and network health
+  gateway doctor [--transport singbox|wireguard] [--singbox <PATH>]
+                 [--wg-state <FILE>] [--tun <NAME>] [--block-quic]
+      Typed compatibility preflight: selection, exclusivity lease, root/TUN/pf,
+      external sing-box availability, version hint, WireGuard RC prerequisites.
+      Never executes user paths, prints no secrets, and reports unknown checks as UNKNOWN.
+  gateway install-service [--singbox <PATH>] [--block-quic]
+                      install a LaunchDaemon (no autostart)
+  gateway uninstall-service
+                      remove the LaunchDaemon and clean up
+  Examples:
+    sudo proxybot gateway start
+    sudo proxybot gateway start --block-quic
+    sudo proxybot gateway start --devices minimal/examples/devices.json
+    proxybot gateway status
+
+GATEWAY WIREGUARD — WireGuard (Release Candidate, opt-in); no root/TUN/pf/sing-box
+  gateway start --transport wireguard [--wg-state FILE] [--wg-handoff ADDR]
+      IPv4 TCP/80 and TCP/443 to the local MITM adapter, plus UDP/53 DNS relay.
+      Policy: DNS=relay(uninspected); UDP/QUIC=blocked(uninspected); IPv6=blocked;
+      no direct UDP NAT or QUIC/DNS decryption is claimed.
+      Legacy default remains SingBox (Beta compatibility) until the MIN-26 GA decision.
+
+GATEWAY PEERS (WireGuard configuration / keys / QR)
+  gateway peer list
+  gateway peer add <NAME> [--endpoint-host HOST] [--endpoint-port PORT]
+      [--qr terminal|svg|none] [--lan-ip IP] [--state FILE]
+  gateway peer rename <ID> <NEW_NAME> | revoke <ID>
+  gateway peer reissue <ID> | rotate-key <ID> | rotate-server
+  gateway peer endpoint-hints [--lan-ip IP]
+  gateway peer server-config   (prints server PRIVATE key; sensitive)
+      Default state: <data-dir>/wireguard/peers.json
+      add/reissue/rotate-key print one-time device private key/config/QR
+      to stdout only; it is not persisted by ProxyBot.
+      Default device config: DNS = 10.7.0.1 (server tunnel address),
+      AllowedIPs = 0.0.0.0/0 (IPv4-first; IPv6 no-leak is MIN-17/R2+R5).
+
+GATEWAY CONFIG
+  singbox-config [--block-quic] [--client-ip <IP> | --devices <FILE>]
+                 [--output <FILE>] [--tun <NAME>]
+      Generate the TUN/sniff config without starting it.
+      Examples:
+        proxybot singbox-config --block-quic
+        proxybot singbox-config --devices minimal/examples/devices.json
+
+MAINTENANCE
+  uninstall [--purge] [--yes]
+      Remove the binary/share; prompt for data and matched CA removal.
+      --purge  also remove database/rules/CA files
+      --yes    remove data and verified CA without prompting
+      Examples:
+        proxybot uninstall
+        proxybot uninstall --purge --yes
+  update [--version <VERSION>]
+      Download a release archive, verify SHA-256 and replace this binary.
+      Examples:
+        proxybot update
+        proxybot update --version 2.1.1
+  version
+      Print the CLI version.
+  list
+      Print this command reference.
+
+RULES
+  rules path | show | reset
+      Print/edit the app classification YAML.
+      Examples:
+        proxybot rules path
+        proxybot rules show
+        proxybot rules reset
+
+EXPERIMENTAL (root)
+  sniff [--device <IP>] [--interface <NAME>] [--duration <SECONDS>] [--log <FILE>]
+      Passive flow/DNS/SNI metadata; does not decrypt.
+      Examples:
+        sudo proxybot sniff --device 192.168.3.20 --duration 30
+  tun-probe [--duration <SECONDS>] [--address <IP>] [--peer <IP>]
+      Create a utun and print packets routed into it.
+      Examples:
+        sudo proxybot tun-probe --duration 60
+
+LEGACY PF
+  `start --gateway` and `gateway install|uninstall` are unsupported
+  historical paths; use `gateway start` instead.
+
+DEFAULTS
+  data     /Users/doug/Library/Application Support/ProxyBot
+  web UI   http://127.0.0.1:8899
+  CA page  http://<Mac LAN IP>:8090/
