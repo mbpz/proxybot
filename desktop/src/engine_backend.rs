@@ -1077,11 +1077,20 @@ fn clean_gateway_control_outcome(mut outcome: GatewayControlOutcome) -> GatewayC
 }
 
 #[cfg(target_os = "macos")]
+fn wireguard_options_for_profile(
+    data_dir: &Path,
+) -> proxybot_engine::gateway::transport::WireGuardOptions {
+    proxybot_engine::gateway::transport::WireGuardOptions {
+        state_path: data_dir.join("wireguard").join("peers.json"),
+        ..proxybot_engine::gateway::transport::WireGuardOptions::default()
+    }
+}
+
+#[cfg(target_os = "macos")]
 fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayControlProvider {
     use proxybot_engine::gateway::run::{
         self, GatewayStartOutcome, GatewayStopOutcome, StartOptions,
     };
-    use proxybot_engine::gateway::transport::WireGuardOptions;
     use proxybot_engine::gateway::wireguard_daemon::{self, WireGuardStopOutcome};
 
     Arc::new(move |request: GatewayControlRequest| {
@@ -1125,14 +1134,12 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
                 })
             }
             (GatewayControlAction::Start, TransportId::WireGuard) => {
-                let options = WireGuardOptions {
-                    state_path: data_dir.join("wireguard").join("peers.json"),
-                    ..WireGuardOptions::default()
-                };
-                let outcome = wireguard_daemon::start_detached(
+                let options = wireguard_options_for_profile(&data_dir);
+                let outcome = wireguard_daemon::start_detached_in_profile(
                     &host_program,
                     options,
                     &TrafficPolicy::default(),
+                    &data_dir,
                 )
                 .map_err(|error| wireguard_control_failure("start", &host_program, &error))?;
                 Ok(GatewayControlOutcome::Started {
@@ -1160,7 +1167,7 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
                 })
             }
             (GatewayControlAction::Stop, TransportId::WireGuard) => {
-                let outcome = wireguard_daemon::stop_detached()
+                let outcome = wireguard_daemon::stop_detached_in_profile(&data_dir)
                     .map_err(|error| wireguard_control_failure("stop", &host_program, &error))?;
                 let (already_stopped, stale_recovery) = match outcome {
                     WireGuardStopOutcome::NotRunning => (true, false),
@@ -1459,6 +1466,23 @@ mod gateway_host_resolution_tests {
             bundled_gateway_host_program_from_exe(Path::new("/ProxyBot")),
             None
         );
+    }
+
+    #[test]
+    fn wireguard_options_use_the_resolved_profile_state_path() {
+        let profile_a = Path::new("/tmp/min55-profile-a");
+        let profile_b = Path::new("/tmp/min55-profile-b");
+        let options_a = wireguard_options_for_profile(profile_a);
+        let options_b = wireguard_options_for_profile(profile_b);
+        assert_eq!(
+            options_a.state_path,
+            profile_a.join("wireguard").join("peers.json")
+        );
+        assert_eq!(
+            options_b.state_path,
+            profile_b.join("wireguard").join("peers.json")
+        );
+        assert_ne!(options_a.state_path, options_b.state_path);
     }
 
     #[test]
