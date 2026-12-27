@@ -1138,6 +1138,114 @@ fn real_engine_busy_and_schema_errors_are_typed_without_mock_fallback() {
 }
 
 #[test]
+fn real_engine_busy_reconnect_adopts_worker_event_stream_without_manual_refresh() {
+    let profile = TempProfile::new("real-busy-reconnect-events");
+    let held_lease = ProfileLease::acquire(&profile.dir).expect("external owner lease");
+    let mut config = profile.config(128);
+    let proxy_port = config.proxy_port;
+    let status_path = temp_status_path("real-busy-reconnect-status");
+    config.status_file = Some(status_path.clone());
+    let (upstream_port, upstream) = start_upstream(2);
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+
+    // Initial connection fails Busy; no event stream exists yet.
+    let (kind, _) = wait_for_error(&mut rt, Duration::from_secs(5));
+    assert_eq!(kind, BackendErrorKind::ProfileBusy);
+    assert_eq!(rt.state.connection, ConnectionState::Disconnected);
+    let failed_produced = rt.state.bridge_stats().produced;
+    let failed_events = rt.state.event_count;
+
+    // Release the same profile and Reconnect through the UI: the backend opens
+    // the real engine/runtime and must hand its event stream to the bridge.
+    drop(held_lease);
+    rt.click("reconnect-button");
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.connection, ConnectionState::Connected);
+    assert_eq!(rt.state.error_kind, None);
+    assert!(rt.state.bridge_running());
+    let connected_produced = rt.state.bridge_stats().produced;
+    let connected_events = rt.state.event_count;
+    assert!(connected_produced > failed_produced);
+    assert!(connected_events > failed_events);
+
+    // A real proxy request must trigger worker metrics + throttled snapshot
+    // refresh automatically (no manual refresh click).
+    let first_path = "/auto/after-reconnect";
+    let response = send_proxy_get(proxy_port, upstream_port, first_path);
+    assert!(response.contains("200 OK"), "proxy response: {response}");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        matches!(&state.snapshot, SnapshotState::Ready(snapshot)
+            if snapshot.traffic.iter().any(|row| row.path == first_path))
+    });
+    rt.frame(1.0 / 60.0);
+    let after_first_produced = rt.state.bridge_stats().produced;
+    let after_first_events = rt.state.event_count;
+    assert!(
+        after_first_produced > connected_produced,
+        "reconnected event stream must produce bridge metrics: {connected_produced} -> {after_first_produced}"
+    );
+    assert!(
+        after_first_events > connected_events,
+        "reconnected event stream must update UI event_count: {connected_events} -> {after_first_events}"
+    );
+    assert!(
+        rt.state.bridge_stats().received > 0,
+        "bridge received counters should record drained events"
+    );
+
+    // Disconnect/Reconnect on the already-open real engine returns no new
+    // event stream (already taken). The bridge must retain the existing
+    // receiver rather than overwriting it with None.
+    rt.click("disconnect-button");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.connection == ConnectionState::Disconnected
+    });
+    rt.click("reconnect-button");
+    wait_until(&mut rt, Duration::from_secs(10), |state| {
+        state.connection == ConnectionState::Connected
+            && matches!(
+                state.operation,
+                OperationState::Completed {
+                    kind: OperationKind::Reconnect,
+                    ..
+                }
+            )
+    });
+    rt.frame(1.0 / 60.0);
+    let before_second_produced = rt.state.bridge_stats().produced;
+    let before_second_events = rt.state.event_count;
+    let second_path = "/auto/after-disconnect-reconnect";
+    let response = send_proxy_get(proxy_port, upstream_port, second_path);
+    assert!(response.contains("200 OK"), "proxy response: {response}");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        matches!(&state.snapshot, SnapshotState::Ready(snapshot)
+            if snapshot.traffic.iter().any(|row| row.path == second_path))
+    });
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.bridge_stats().produced > before_second_produced);
+    assert!(rt.state.event_count > before_second_events);
+    upstream.join().expect("upstream server");
+
+    // Pending operation is cancelled by quit cleanup; lease/listeners release.
+    rt.click("refresh-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.operation.is_pending());
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
+    assert_eq!(rt.state.lifecycle.phase, Phase::Stopped);
+    assert!(rt.state.lifecycle.bridge_joined);
+    assert!(rt.state.bridge_stats().tasks_stopped);
+    assert!(matches!(
+        rt.state.operation,
+        OperationState::Cancelled {
+            kind: OperationKind::Refresh
+        }
+    ));
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
+    let _ = std::fs::remove_file(&status_path);
+}
+
+#[test]
 fn real_engine_worker_events_capture_refresh_and_queue_backpressure() {
     let profile = TempProfile::new("real-events");
     let mut config = profile.config(256);

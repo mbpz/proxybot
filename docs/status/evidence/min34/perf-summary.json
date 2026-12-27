@@ -20,17 +20,17 @@
   },
   "results": {
     "binary_bytes": {
-      "actual": 57354576,
+      "actual": 57346960,
       "budget": 83886080,
       "pass": true
     },
     "headless_light_first_frame_ms": {
-      "actual": 34.85,
+      "actual": 47.97,
       "budget": 100.0,
       "pass": true
     },
     "scripted_frame_p95_ms": {
-      "actual": 1.03,
+      "actual": 1.492,
       "budget": 16.67,
       "pass": true
     },
@@ -40,12 +40,12 @@
       "pass": true
     },
     "scripted_rss_bytes": {
-      "actual": 143769600,
+      "actual": 143818752,
       "budget": 268435456,
       "pass": true
     },
     "scroll_frame_p95_ms": {
-      "actual": 0.971,
+      "actual": 1.266,
       "budget": 16.67,
       "pass": true
     },
@@ -55,7 +55,7 @@
       "pass": true
     },
     "scroll_rss_bytes": {
-      "actual": 141459456,
+      "actual": 141918208,
       "budget": 268435456,
       "pass": true
     },
@@ -65,32 +65,32 @@
       "pass": true
     },
     "setup_ms_max": {
-      "actual": 58,
+      "actual": 114,
       "budget": 500.0,
       "pass": true
     },
     "first_poll_ms_max": {
-      "actual": 100,
+      "actual": 193,
       "budget": 1000.0,
       "pass": true
     },
     "idle_marginal_cpu_s": {
-      "actual": -0.14,
+      "actual": 0.01,
       "budget": 0.1,
       "pass": true
     },
     "idle_total_cpu_s_16": {
-      "actual": 0.24,
+      "actual": 0.26,
       "budget": 1.0,
       "pass": true
     },
     "idle_rss_bytes_16": {
-      "actual": 187662336,
+      "actual": 188088320,
       "budget": 314572800,
       "pass": true
     },
     "idle_rss_growth_bytes": {
-      "actual": -1867776,
+      "actual": -98304,
       "budget": 8388608,
       "pass": true
     },
@@ -130,12 +130,12 @@
       "pass": true
     },
     "input_p95_ms": {
-      "actual": 15.584,
+      "actual": 13.231,
       "budget": 16.67,
       "pass": true
     },
     "input_max_ms": {
-      "actual": 18.137,
+      "actual": 15.1,
       "budget": 33.34,
       "pass": true
     },

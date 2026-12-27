@@ -35,9 +35,12 @@ Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
   transparent listeners and CA in the leased profile. The lease/runtime/engine/
   event thread live in the bridge-owned `EngineResources` guard and are released
   only after CaptureRuntime shutdown/join, Engine shutdown/join, event thread
-  join and backend worker drop. Busy/schema failures are typed
-  (`profile_busy`/`profile_schema`) in UI error/toast/status
-  `backend_error_kind`, never switch profiles or fall back to Mock.
+  join and backend worker drop. Reconnect success also hands a newly opened
+  event stream to the bridge (`adopt_event_stream`: `Some` replaces/drops any
+  old receiver, `None` preserves the existing receiver), so Busy→release→
+  Reconnect captures auto-refresh metrics/snapshots without manual refresh.
+  Busy/schema failures are typed (`profile_busy`/`profile_schema`) in UI error/
+  toast/status `backend_error_kind`, never switch profiles or fall back to Mock.
 - Real snapshots map `Query::Setup`, `Query::Sources`, `Query::ListDevices`,
   `Query::GatewayStatus`, paged `Query::ListRequests` and
   `Command::ClearCaptures` into metadata-only redacted `AppSnapshot`
@@ -61,29 +64,29 @@ checks PASS**, `MIN34_RELEASE_PERF_GATE_PASS`).
 
 | Area | Budget | Release baseline spike | Final real-engine shell |
 | --- | --- | --- | --- |
-| Cold start `setup_ms` max/5 | ≤ 500 ms | 64 ms | 58 ms |
-| Cold start `first_poll_ms` max/5 | ≤ 1000 ms | 106 ms | 100 ms |
-| Idle 8 s CPU (user+sys) | reference | 0.14 s | 0.38 s |
-| Idle 16 s CPU (user+sys) | ≤ 1.0 s | 0.16 s | 0.24 s |
-| Idle 8→16 s marginal CPU | ≤ 0.10 s | 0.02 s | −0.14 s (timing noise) |
-| Idle 16 s max RSS | ≤ 300 MiB | 165.2 MiB | 179.0 MiB |
-| Idle 8→16 s RSS growth | ≤ 8 MiB | +64 KiB | −1.78 MiB |
+| Cold start `setup_ms` max/5 | ≤ 500 ms | 64 ms | 114 ms |
+| Cold start `first_poll_ms` max/5 | ≤ 1000 ms | 106 ms | 193 ms |
+| Idle 8 s CPU (user+sys) | reference | 0.14 s | 0.25 s |
+| Idle 16 s CPU (user+sys) | ≤ 1.0 s | 0.16 s | 0.26 s |
+| Idle 8→16 s marginal CPU | ≤ 0.10 s | 0.02 s | 0.01 s |
+| Idle 16 s max RSS | ≤ 300 MiB | 165.2 MiB | 179.4 MiB |
+| Idle 8→16 s RSS growth | ≤ 8 MiB | +64 KiB | −96 KiB |
 | Idle heartbeat/events (`PB2_SPIKE_HEARTBEAT_MS=0`) | no periodic redraw | produced 0 / event 0 | heartbeat 0, produced 2, event 1 |
-| Real-window input→encoded p95 (25 synthetic samples) | ≤ 16.67 ms | not instrumented | 15.58 ms p95 / 18.14 ms max |
-| Scripted interaction frame CPU p95 | ≤ 16.67 ms, 0 over | 0.89 ms, 0/96 | 1.03 ms, 0/181 |
-| Virtual-list scroll frame CPU p95 | ≤ 16.67 ms, 0 over | 0.68 ms, 0/96 | 0.97 ms, 0/96 |
+| Real-window input→encoded p95 (25 synthetic samples) | ≤ 16.67 ms | not instrumented | 13.23 ms p95 / 15.10 ms max |
+| Scripted interaction frame CPU p95 | ≤ 16.67 ms, 0 over | 0.89 ms, 0/96 | 1.49 ms, 0/181 |
+| Virtual-list scroll frame CPU p95 | ≤ 16.67 ms, 0 over | 0.68 ms, 0/96 | 1.27 ms, 0/96 |
 | Mounted virtual rows (10,000 SQLite rows) | ≤ 64 | ≤33 | 33 |
-| Headless light first frame | ≤ 100 ms | 36.92 ms | 34.85 ms |
-| Headless light RSS | ≤ 256 MiB | 114.2 MiB | 131.0 MiB |
-| Virtual-list scroll RSS | ≤ 256 MiB | 118.3 MiB | 134.9 MiB |
-| Scripted interaction RSS | ≤ 256 MiB | 117.3 MiB (old script) | 137.1 MiB |
-| Release binary size | ≤ 80 MiB | ~44 MiB | 54.70 MiB |
+| Headless light first frame | ≤ 100 ms | 36.92 ms | 47.97 ms |
+| Headless light RSS | ≤ 256 MiB | 114.2 MiB | 131.6 MiB |
+| Virtual-list scroll RSS | ≤ 256 MiB | 118.3 MiB | 135.3 MiB |
+| Scripted interaction RSS | ≤ 256 MiB | 117.3 MiB (old script) | 137.2 MiB |
+| Release binary size | ≤ 80 MiB | ~44 MiB | 54.69 MiB |
 
 The synthetic input fallback now stamps handler dispatch time (not the script's
 scheduled timestamp) so harness timer jitter is not counted; native OS input
 still uses Rune `FrameEncoded::input_to_frame` when present. Input values are
 synthetic scripted events, not physical human timing. Clipboard synthetic run:
-draft 76→152 bytes, 13 samples p95 6.55 ms/max 7.64 ms, cleanup/lease release
+draft 76→152 bytes, 13 samples p95 6.37 ms/max 6.53 ms, cleanup/lease release
 verified.
 
 ## Production shell modules
@@ -106,10 +109,11 @@ The former 821-line `desktop/src/main.rs` is now a 28-line entry point over:
 - `src/diagnostics.rs`, `src/lifecycle.rs`, `src/redaction.rs` — redacted
   diagnostics/latency/status (`backend`/`backend_error_kind`), idempotent
   quit/close/force cleanup, redaction choke point.
-- `src/tests.rs` — **25 tests** (4 real-engine integration tests covering temp
+- `src/tests.rs` — **26 tests** (5 real-engine integration tests covering temp
   profile startup/query/ClearCaptures SQLite changes/lease held+released/Busy+
-  schema typed errors/reconnect/listener cleanup/cancel+Drop/real worker event
-  bursts/backpressure; shell/redaction/exit tests retained).
+  schema typed errors/reconnect event-stream adoption after Busy + listener
+  cleanup/cancel+Drop/real worker event bursts/backpressure; shell/redaction/
+  exit tests retained).
 
 Rune types remain in desktop UI modules; core/engine/minimal remain Rune-free.
 No D7 external control port or D2 discovery publication added (no Web/CA HTTP UI

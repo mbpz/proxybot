@@ -4,5 +4,5 @@ sigkill_probe:
   after process death: proxy/transparent ports free=True; profile lock released=True
   status file retains phase=running (stale expected: SIGKILL cannot run Drop/on_quit)
   note: shell owns no web/CA/D7 listener; OS reclaims sockets/OS lock on process death.
-  deterministic in-process force/Drop cleanup is covered by Rust tests (25 passed) and
+  deterministic in-process force/Drop cleanup is covered by Rust tests (26 passed) and
   real-window scripted quit cleanup (phase=stopped, bridge_joined=true, tasks_stopped=true).

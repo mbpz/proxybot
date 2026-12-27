@@ -6,9 +6,10 @@
 - **Base:** `main@3562649` (MIN-39 accepted). No main changes, push, Linear state
   change, tag/Release change, `minimal/` application changes, Rune types in
   core/engine, or DeepSeek MIN-23 release/license worktree changes.
-- **Commits:** initial D3 commit `7403cb1`; **supervisor-review follow-up fix
-  commit** on this branch (SHA reported to the supervisor) adds the real engine
-  backend, D2 lease lifecycle, real engine integration tests and refreshed gates.
+- **Commits:** initial D3 commit `7403cb1`; real-engine fix commit `de818fd`;
+  **reconnect event-stream fix commit** on this branch (SHA reported to the
+  supervisor) makes Reconnect adopt the real worker event stream and adds the
+  Busy→release→Reconnect→real-request integration test/stability evidence.
 - **Status:** real-engine follow-up implemented and locally verified; **MIN-34
   remains In Progress pending supervisor review/merge**.
 - **Protocol / limits:** [`docs/desktop-shell-contract.md`](../desktop-shell-contract.md).
@@ -74,7 +75,22 @@ engine. The follow-up commit fixes every blocking item:
    20 Hz idle poll) was fixed by raising the engine worker idle poll fallback from
    50 ms to 500 ms (`crates/proxybot-engine/src/api.rs`), verified by full engine
    and minimal test suites; all release budgets pass.
-6. **Latency measurement note:** for synthetic `--window-script` input,
+6. **Reconnect event-stream adoption (latest review fix):** `spawn_backend_worker`'s
+   Reconnect branch now calls `take_event_stream()` on success and returns it in
+   `BackendReply`; `bridge_task`'s Reconnect deadline branch adopts it via
+   `adopt_event_stream` (`Some` replaces/drops any old receiver, `None` preserves
+   the existing receiver so Disconnect→Reconnect on an already-open engine does
+   not overwrite it with `None` and no old receiver leaks). New real-engine test
+   `real_engine_busy_reconnect_adopts_worker_event_stream_without_manual_refresh`
+   holds `ProfileLease` → initial Busy typed error → releases lease → UI Reconnect
+   → Connected → sends a real proxy request without clicking refresh → asserts UI
+   snapshot automatically contains the request and bridge `produced`/worker
+   metrics/UI `event_count` grow; then Disconnect→Reconnect (worker returns no
+   new stream) → second real request also auto-updates; finally a pending refresh
+   is cancelled by quit cleanup and lease/listeners are released. Desktop suite
+   is now **26 passed** (5 real-engine integration tests + shell/bridge/redaction
+   tests).
+7. **Latency measurement note:** for synthetic `--window-script` input,
    `Tx::input_time()` is the script's scheduled wall timestamp; the fallback now
    stamps actual handler dispatch (`Instant::now`) so harness timer jitter is not
    counted as application latency. Native OS input continues to use Rune's
@@ -89,22 +105,22 @@ authoritative, **27/27 checks PASS**, `MIN34_RELEASE_PERF_GATE_PASS`).
 
 | Metric | Budget | Release baseline spike | Final real-engine D3 shell | Gate |
 | --- | --- | ---: | ---: | --- |
-| Cold start `setup_ms` max/5 | ≤ 500 ms | 64 ms | 58 ms | PASS |
-| Cold start `first_poll_ms` max/5 | ≤ 1000 ms | 106 ms | 100 ms | PASS |
-| Idle 8 s CPU `user+sys` | reference | 0.14 s | 0.38 s | — |
-| Idle 16 s CPU `user+sys` | ≤ 1.0 s | 0.16 s | 0.24 s | PASS |
-| Idle 8→16 s marginal CPU | ≤ 0.10 s | 0.02 s | −0.14 s (noise; 8 s/16 s samples 0.38/0.24) | PASS |
-| Idle 16 s max RSS | ≤ 300 MiB | 165.2 MiB | 179.0 MiB | PASS |
-| Idle 8→16 s RSS growth | ≤ 8 MiB | +64 KiB | −1.78 MiB | PASS |
+| Cold start `setup_ms` max/5 | ≤ 500 ms | 64 ms | 114 ms | PASS |
+| Cold start `first_poll_ms` max/5 | ≤ 1000 ms | 106 ms | 193 ms | PASS |
+| Idle 8 s CPU `user+sys` | reference | 0.14 s | 0.25 s | — |
+| Idle 16 s CPU `user+sys` | ≤ 1.0 s | 0.16 s | 0.26 s | PASS |
+| Idle 8→16 s marginal CPU | ≤ 0.10 s | 0.02 s | 0.01 s | PASS |
+| Idle 16 s max RSS | ≤ 300 MiB | 165.2 MiB | 179.4 MiB | PASS |
+| Idle 8→16 s RSS growth | ≤ 8 MiB | +64 KiB | −96 KiB | PASS |
 | Idle heartbeat/events (`heartbeat=0`) | no periodic redraw | produced 0 / event 0 | heartbeat 0, produced 2 (initial snapshot+connection), event 1 | PASS |
-| Real-window input→encoded p95 (25 synthetic samples) | ≤ 16.67 ms | not instrumented in spike | 15.58 ms (max 18.14 ms) | PASS |
-| Scripted interaction frame CPU p95 | ≤ 16.67 ms, 0 over-budget | 0.89 ms, 0/96 | 1.03 ms, 0/181 | PASS |
-| Virtual-list scroll frame CPU p95 | ≤ 16.67 ms, 0 over-budget | 0.68 ms, 0/96 | 0.97 ms, 0/96 | PASS |
+| Real-window input→encoded p95 (25 synthetic samples) | ≤ 16.67 ms | not instrumented in spike | 13.23 ms (max 15.10 ms) | PASS |
+| Scripted interaction frame CPU p95 | ≤ 16.67 ms, 0 over-budget | 0.89 ms, 0/96 | 1.49 ms, 0/181 | PASS |
+| Virtual-list scroll frame CPU p95 | ≤ 16.67 ms, 0 over-budget | 0.68 ms, 0/96 | 1.27 ms, 0/96 | PASS |
 | Mounted virtual rows (10,000 SQLite rows) | ≤ 64 | ≤33 | 33 | PASS |
-| Headless light first frame / RSS | ≤ 100 ms / ≤ 256 MiB | 36.92 ms / 114.2 MiB | 34.85 ms / 131.0 MiB | PASS |
-| Scripted interaction RSS | ≤ 256 MiB | 117.3 MiB (old script) | 137.1 MiB | PASS |
-| Virtual-list scroll RSS | ≤ 256 MiB | 118.3 MiB | 134.9 MiB | PASS |
-| Release binary size | ≤ 80 MiB | ~44 MiB | 54.70 MiB (57,354,576 B) | PASS |
+| Headless light first frame / RSS | ≤ 100 ms / ≤ 256 MiB | 36.92 ms / 114.2 MiB | 47.97 ms / 131.6 MiB | PASS |
+| Scripted interaction RSS | ≤ 256 MiB | 117.3 MiB (old script) | 137.2 MiB | PASS |
+| Virtual-list scroll RSS | ≤ 256 MiB | 118.3 MiB | 135.3 MiB | PASS |
+| Release binary size | ≤ 80 MiB | ~44 MiB | 54.69 MiB (57,346,960 B) | PASS |
 
 - Idle runs are real-window runs with real engine/runtime, heartbeats disabled
   and no periodic status writes; background engine worker now polls idle at
@@ -112,12 +128,12 @@ authoritative, **27/27 checks PASS**, `MIN34_RELEASE_PERF_GATE_PASS`).
   SQLite/CA/capture runtime threads; RSS stays flat (`−1.78 MiB` noise).
 - Input latency uses handler dispatch → `FrameEncoded::at()` for synthetic
   scripted events (native `input_to_frame` path remains when Rune provides it).
-  Clipboard synthetic run separately measured 13 samples p95 6.55 ms / max 7.64 ms.
+  Clipboard synthetic run separately measured 13 samples p95 6.37 ms / max 6.53 ms.
 - Real-engine listener cleanup checks pass for idle and window-perf: proxy/
   transparent ports bindable after exit, `bridge_joined=true`,
   `tasks_stopped=true`, status `backend=proxybot-engine`.
 - A timing-only test flake in the reconnect repeated-click test was fixed by
-  using a 250 ms reconnect delay for real-engine test profiles; all 25 desktop
+  using a 250 ms reconnect delay for real-engine test profiles; all 26 desktop
   tests pass deterministically.
 
 ## 2. Architecture and bridge boundary (real engine)
@@ -131,7 +147,7 @@ authoritative, **27/27 checks PASS**, `MIN34_RELEASE_PERF_GATE_PASS`).
 | `desktop/src/engine_backend.rs` | real `EngineBackend`: `ProfileLease::acquire` → `Engine::open_with_profile`/`EngineConfig::with_profile_lease` → rules/CA → `CaptureRuntime::start(...with_profile_lease)`; `EngineResources` guard shutdown order; real Query/Command mapping + redaction; event forwarder thread |
 | `desktop/src/navigation.rs`, `theme.rs`, `components.rs`, `dialogs.rs` | Traffic/Devices/Gateway/Setup nav + real snapshot/source/placeholders, themes/tokens, toast stack, dangerous confirm modal |
 | `desktop/src/diagnostics.rs`, `lifecycle.rs`, `redaction.rs` | redacted diagnostics/latency/status JSON (`backend`, `backend_error_kind`), idempotent quit/close/force cleanup, redaction choke point |
-| `desktop/src/tests.rs` | 25 tests: 4 real-engine integration tests + shell/bridge/redaction/cleanup tests; cfg(test) failure/mock backends only |
+| `desktop/src/tests.rs` | 26 tests: 5 real-engine integration tests + shell/bridge/redaction/cleanup tests; cfg(test) failure/mock backends only |
 
 Bridge UI-thread contract unchanged: UI only renders/states/drains ≤4 events/
 frame and writes small status JSON; no SQLite/TLS/socket/large-file work. All
@@ -168,13 +184,16 @@ deps and refreshed lock/pin hash per review instruction.
 
 ## 3. Verification and evidence
 
-- `desktop` tests: **25 passed** (`desktop-test.txt`):
+- `desktop` tests: **26 passed** (`desktop-test.txt`):
   - Real engine: temp profile startup/query/ClearCaptures SQLite deletion,
     real schema/sources/devices/gateway mapping/redaction of seeded path/body/
     headers, lease Busy while running, listener accept, quit/Drop lease+listener
     release; Busy/schema typed errors with no DB/CA/listener side effects and
     same-profile reconnect; real HTTP proxy capture events → worker event →
-    metrics/snapshot refresh with bounded/coalesced queue; cancel/Drop cleanup.
+    metrics/snapshot refresh with bounded/coalesced queue; Busy→release→Reconnect
+    event-stream adoption with automatic real-request snapshot/metrics updates,
+    Disconnect/Reconnect stream preservation, and pending-refresh quit cleanup;
+    cancel/Drop cleanup.
   - Shell/typing/IME/copy/paste/focus/virtual scroll/modal/redaction/exit
     cleanup/backpressure unit tests retained; Mock custom backends cfg(test).
 - `cargo clippy --locked --all-targets --no-deps -- -D warnings`: pass;
@@ -215,8 +234,9 @@ deps and refreshed lock/pin hash per review instruction.
   `release-perf-gate.txt`, `perf-summary.json`, `headless-gate.log`,
   `headless/*`, `scroll/*`, `real-window/*`, `baseline-release/*`,
   `blocked-environment.txt`, `scope-boundary.txt`, `MANIFEST.sha256`.
-- Release binary SHA-256 `42578979…60553`, 57,354,576 B; source reproduced
-  identical binary hash in final release rebuild.
+- Release binary SHA-256 `c1674dc2…7727d`, 57,346,960 B (final release rebuild
+  with reconnect event-stream fix); headless gate, perf gate, pin check,
+  clipboard and boundary/SIGKILL probes refreshed against this binary.
 
 ### Blocked / not claimed (honest limits)
 
@@ -236,7 +256,10 @@ deps and refreshed lock/pin hash per review instruction.
 
 ## 4. Changed files (follow-up vs `7403cb1`)
 
-- New: `desktop/src/engine_backend.rs`, `desktop/scripts/perf-interaction-script.json`.
+- Latest fix: `desktop/src/bridge.rs` (Reconnect event stream worker/deadline
+  adoption + `adopt_event_stream`), `desktop/src/tests.rs` (new real Busy/Reconnect
+  worker event stream test), refreshed evidence/docs.
+- Previous follow-up: `desktop/src/engine_backend.rs`, `desktop/scripts/perf-interaction-script.json`.
 - Modified: `desktop/Cargo.toml`, `desktop/Cargo.git.toml`, `desktop/Cargo.lock`,
   `desktop/rune-pin.json`, `desktop/scripts/{check_rune_pin.py,git-source-gate.sh,
   headless-gate.sh,release-perf-gate.py,window-clipboard-script.json}`,

@@ -109,7 +109,7 @@ spike builds/tests **without** `RUNE_BUILD_REV` or
   lifecycle with bridge-owned guard release after runtime/engine/event/worker join,
   real Setup/Sources/ListRequests/ListDevices/GatewayStatus/ClearCaptures mapping +
   worker event stream, typed `profile_busy`/`profile_schema` errors with no
-  Mock fallback (25 desktop tests + engine/minimal regressions pass). Engine worker
+  Mock fallback; reconnect adopts a newly opened event stream and preserves the existing one on None (26 desktop tests incl. Busy→release→Reconnect real-request auto-refresh + engine/minimal regressions pass). Engine worker
   idle poll fallback raised 50→500 ms after real-engine idle CPU gate. D4/D5 full
   feature UI, real Gateway controls and D2 discovery publication remain out of scope
   for MIN-34; Windows real-window, physical IME/Cmd/VoiceOver, signing/notarization
@@ -198,12 +198,12 @@ measurements below are **debug** builds; no release measurement is claimed.
   `desktop/artifacts/platform/windows-x64-check.log`.
 - **D3 macOS arm64 release entry gate (MIN-34 real-engine follow-up, pending review):
   PASS locally** — pinned release shell with real `proxybot-engine` backend:
-  cold start `setup_ms` max 58 ms / `first_poll_ms` max 100 ms; idle 16 s CPU
-  0.24 s, RSS 179.0 MiB (growth −1.78 MiB); real-window synthetic
-  input-to-encoded p95 15.58 ms / max 18.14 ms; virtual-list scroll p95 0.97 ms
-  with 0/96 over-budget frames, 33 mounted rows, RSS 134.9 MiB; headless light
-  first frame 34.85 ms / RSS 131.0 MiB; release binary 54.70 MiB (57,354,576 B);
-  27/27 perf checks PASS (`MIN34_RELEASE_PERF_GATE_PASS`), 25 desktop tests
+  cold start `setup_ms` max 114 ms / `first_poll_ms` max 193 ms; idle 16 s CPU
+  0.26 s, RSS 179.4 MiB (growth −96 KiB); real-window synthetic
+  input-to-encoded p95 13.23 ms / max 15.10 ms; virtual-list scroll p95 1.27 ms
+  with 0/96 over-budget frames, 33 mounted rows, RSS 135.3 MiB; headless light
+  first frame 47.97 ms / RSS 131.6 MiB; release binary 54.69 MiB (57,346,960 B);
+  27/27 perf checks PASS (`MIN34_RELEASE_PERF_GATE_PASS`), 26 desktop tests
   passed, engine + minimal regression suites passed, pin check passed (307 lock
   packages, 50 Rune git packages, allowed proxybot-core/engine path packages).
   Baseline pinned release spike retained under

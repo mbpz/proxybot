@@ -743,9 +743,15 @@ fn spawn_backend_worker<B: BridgeBackend>(
                     }
                     BackendRequestKind::Reconnect => {
                         let Some(b) = backend.as_mut() else { break };
+                        let result = b.reconnect_snapshot();
+                        let events = if result.is_ok() {
+                            b.take_event_stream()
+                        } else {
+                            None
+                        };
                         let _ = request.reply.send(BackendReply {
-                            result: b.reconnect_snapshot().map(Some),
-                            events: None,
+                            result: result.map(Some),
+                            events,
                         });
                     }
                     BackendRequestKind::Shutdown => {
@@ -1250,6 +1256,19 @@ impl Drop for EngineBridge {
     }
 }
 
+/// Safely adopt a newly opened backend event stream. A `None` reply keeps
+/// the existing receiver (e.g. Disconnect/Reconnect on the same engine); a
+/// `Some` reply replaces and drops any old receiver so no stream leaks.
+fn adopt_event_stream(
+    current: &mut Option<mpsc::Receiver<BridgeBackendEvent>>,
+    incoming: Option<mpsc::Receiver<BridgeBackendEvent>>,
+) {
+    if let Some(rx) = incoming {
+        let old = current.replace(rx);
+        drop(old);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn bridge_task(
     backend_tx: std_mpsc::Sender<BackendRequest>,
@@ -1484,16 +1503,30 @@ async fn bridge_task(
                         OperationKind::ClearTraffic => BackendRequestKind::Clear,
                         OperationKind::Reconnect => BackendRequestKind::Reconnect,
                     };
-                    let result: Result<AppSnapshot, BridgeBackendError> =
-                        match call_backend(&backend_tx, request_kind).await {
-                            Ok(BackendReply { result: Ok(Some(snapshot)), .. }) => Ok(snapshot),
-                            Ok(BackendReply { result: Ok(None), .. }) => Err(BridgeBackendError::new(
+                    let (result, events): (
+                        Result<AppSnapshot, BridgeBackendError>,
+                        Option<mpsc::Receiver<BridgeBackendEvent>>,
+                    ) = match call_backend(&backend_tx, request_kind).await {
+                        Ok(BackendReply {
+                            result: Ok(Some(snapshot)),
+                            events,
+                        }) => (Ok(snapshot), events),
+                        Ok(BackendReply {
+                            result: Ok(None),
+                            events: _,
+                        }) => (
+                            Err(BridgeBackendError::new(
                                 BackendErrorKind::Backend,
                                 "backend returned no snapshot",
                             )),
-                            Ok(BackendReply { result: Err(error), .. }) => Err(error),
-                            Err(error) => Err(error),
-                        };
+                            None,
+                        ),
+                        Ok(BackendReply {
+                            result: Err(error),
+                            events: _,
+                        }) => (Err(error), None),
+                        Err(error) => (Err(error), None),
+                    };
                     match result {
                         Ok(snapshot) => {
                             counters.operations_completed.fetch_add(1, Ordering::SeqCst);
@@ -1503,6 +1536,7 @@ async fn bridge_task(
                                 OperationKind::Reconnect => "重连成功",
                             };
                             if operation.kind == OperationKind::Reconnect {
+                                adopt_event_stream(&mut event_rx, events);
                                 state.store(ConnectionState::Connected as u8, Ordering::SeqCst);
                                 queue.push(BridgeEvent::Connection {
                                     state: ConnectionState::Connected,

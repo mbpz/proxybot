@@ -1,22 +1,19 @@
 release_window_real_engine_boundary_probe:
   binary=/private/tmp/min34-target/release/proxybot-desktop-spike
-  configured_ports: proxy=55907 transparent=55908 (web=0/ca=0; no web/CA listener started by desktop)
+  configured_ports: proxy=61559 transparent=61560 (web=0/ca=0; no web/CA listener started by desktop)
   while running: profile_lock_held=True; child_processes=none
   lsof listening sockets owned by process:
-COMMAND    PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-proxybot- 7189 doug   17u  IPv4 0x9d129bbf72cd5f81      0t0  TCP 127.0.0.1:55907 (LISTEN)
-proxybot- 7189 doug   18u  IPv4 0x433684db042303e8      0t0  TCP 127.0.0.1:55908 (LISTEN)
+COMMAND     PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+proxybot- 22798 doug   17u  IPv4 0x2ffcec7bf1276b2a      0t0  TCP 127.0.0.1:61559 (LISTEN)
+proxybot- 22798 doug   18u  IPv4 0x99078853b23ef665      0t0  TCP 127.0.0.1:61560 (LISTEN)
   engine/profile files opened by process (expected real engine owned):
-proxybot- 7189 doug  txt      REG               1,15     32768           198887734 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/history.sqlite-shm
-proxybot- 7189 doug    3u     REG               1,15     90112           198887725 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/history.sqlite
-proxybot- 7189 doug    6u     REG               1,15         0           198887724 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/profile.lock
-proxybot- 7189 doug    7u     REG               1,15         0           198887733 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/history.sqlite-wal
-proxybot- 7189 doug    8u     REG               1,15     32768           198887734 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/history.sqlite-shm
-  normal auto-exit: rc=0; status phase=stopped;
-    bridge_joined=True;
-    tasks_stopped=True;
-    quit_cleanup_count=1
-  after exit: proxy/transparent ports free=True; profile lock released=True; listener_query_rc=0
-  note: real desktop shell binds only the engine explicit-proxy and transparent listeners in
-  the leased profile; D2 ProfileLease is held by the bridge-owned backend guard until runtime
+proxybot- 22798 doug  txt      REG               1,15     32768           198944735 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-rdd7y54d/profile/history.sqlite-shm
+proxybot- 22798 doug    3u     REG               1,15         0           198944725 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-rdd7y54d/profile/profile.lock
+proxybot- 22798 doug    6u     REG               1,15     90112           198944726 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-rdd7y54d/profile/history.sqlite
+proxybot- 22798 doug    7u     REG               1,15         0           198944734 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-rdd7y54d/profile/history.sqlite-wal
+proxybot- 22798 doug    8u     REG               1,15     32768           198944735 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-rdd7y54d/profile/history.sqlite-shm
+  normal auto-exit: rc=0; status phase=stopped; bridge_joined=True; tasks_stopped=True; quit_cleanup_count=1
+  after exit: proxy/transparent ports free=True; profile lock released=True
+  note: real desktop shell binds only engine explicit-proxy/transparent listeners in the
+  leased profile; D2 ProfileLease is held by bridge-owned backend guard until runtime
   shutdown/join, engine shutdown/join and event thread join complete. No web/CA/D7 listener.

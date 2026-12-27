@@ -117,7 +117,13 @@ pub trait BridgeBackend: Send + 'static {
   Reconnect accepted only from Disconnected, transitions Reconnecting →
   Connected+snapshot or Disconnected+redacted reason; repeated reconnect typed
   rejection. For real backend, reconnect retries the identical injected profile
-  (Busy/schema failures may resolve; never switches profile or mock).
+  (Busy/schema failures may resolve; never switches profile or mock). On
+  successful Reconnect the backend worker also calls `take_event_stream()` and
+  returns any new receiver; `bridge_task` adopts it via `adopt_event_stream`
+  (`Some` replaces/drops any old receiver safely, `None` preserves the existing
+  receiver so Disconnect→Reconnect on the same open engine does not lose the
+  stream). The Busy→release→Reconnect→real proxy request test verifies automatic
+  metrics/throttled snapshot refresh without manual refresh.
 - `EngineBridge::shutdown()` is idempotent: state Closing, cancel signal, bounded
   join of Tokio task (2 s, abort fallback), drops runtime, closes queue, returns
   `BridgeShutdownReport`. Bridge task drops event receiver, sends `Shutdown` to
@@ -225,23 +231,23 @@ Baseline = fixed-rev release spike rebuilt and retained under
 
 | Metric | Budget | Release baseline spike | Final real-engine shell | Result |
 | --- | --- | ---: | ---: | --- |
-| Cold start `setup_ms` max/5 | ≤ 500 ms | 64 ms | 58 ms | PASS |
-| Cold start `first_poll_ms` max/5 | ≤ 1000 ms | 106 ms | 100 ms | PASS |
-| Idle 8 s CPU | reference | 0.14 s | 0.38 s | — |
-| Idle 16 s CPU | ≤ 1.0 s | 0.16 s | 0.24 s | PASS |
-| Idle 8→16 s marginal CPU | ≤ 0.10 s | 0.02 s | −0.14 s (noise) | PASS |
-| Idle 16 s RSS | ≤ 300 MiB | 165.2 MiB | 179.0 MiB | PASS |
-| Idle RSS growth | ≤ 8 MiB | +64 KiB | −1.78 MiB | PASS |
+| Cold start `setup_ms` max/5 | ≤ 500 ms | 64 ms | 114 ms | PASS |
+| Cold start `first_poll_ms` max/5 | ≤ 1000 ms | 106 ms | 193 ms | PASS |
+| Idle 8 s CPU | reference | 0.14 s | 0.25 s | — |
+| Idle 16 s CPU | ≤ 1.0 s | 0.16 s | 0.26 s | PASS |
+| Idle 8→16 s marginal CPU | ≤ 0.10 s | 0.02 s | 0.01 s | PASS |
+| Idle 16 s RSS | ≤ 300 MiB | 165.2 MiB | 179.4 MiB | PASS |
+| Idle RSS growth | ≤ 8 MiB | +64 KiB | −96 KiB | PASS |
 | Idle heartbeat/events | heartbeat off; no periodic redraw | produced 0 / event 0 | produced 2 / event 1 | PASS |
-| Input→encoded p95 (25 synthetic samples) | ≤ 16.67 ms | not instrumented | 15.58 ms p95 / 18.14 ms max | PASS |
-| Scripted interaction frame CPU p95 | ≤ 16.67 ms, 0 over | 0.89 ms, 0/96 | 1.03 ms, 0/181 | PASS |
-| Virtual-list scroll frame CPU p95 | ≤ 16.67 ms, 0 over | 0.68 ms, 0/96 | 0.97 ms, 0/96 | PASS |
+| Input→encoded p95 (25 synthetic samples) | ≤ 16.67 ms | not instrumented | 13.23 ms p95 / 15.10 ms max | PASS |
+| Scripted interaction frame CPU p95 | ≤ 16.67 ms, 0 over | 0.89 ms, 0/96 | 1.49 ms, 0/181 | PASS |
+| Virtual-list scroll frame CPU p95 | ≤ 16.67 ms, 0 over | 0.68 ms, 0/96 | 1.27 ms, 0/96 | PASS |
 | Virtual rows mounted (10k) | ≤ 64 | ≤33 | 33 | PASS |
-| Headless light first frame | ≤ 100 ms | 36.92 ms | 34.85 ms | PASS |
-| Headless light RSS | ≤ 256 MiB | 114.2 MiB | 131.0 MiB | PASS |
-| Scroll RSS | ≤ 256 MiB | 118.3 MiB | 134.9 MiB | PASS |
-| Scripted RSS | ≤ 256 MiB | 117.3 MiB | 137.1 MiB | PASS |
-| Release binary | ≤ 80 MiB | ~44 MiB | 54.70 MiB | PASS |
+| Headless light first frame | ≤ 100 ms | 36.92 ms | 47.97 ms | PASS |
+| Headless light RSS | ≤ 256 MiB | 114.2 MiB | 131.6 MiB | PASS |
+| Scroll RSS | ≤ 256 MiB | 118.3 MiB | 135.3 MiB | PASS |
+| Scripted RSS | ≤ 256 MiB | 117.3 MiB | 137.2 MiB | PASS |
+| Release binary | ≤ 80 MiB | ~44 MiB | 54.69 MiB | PASS |
 
 Engine worker idle poll was 50 ms (20 Hz) in the first real-engine run and
 pushed idle marginal CPU to 0.16 s; it was raised to 500 ms with fallback wake
