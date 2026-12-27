@@ -210,6 +210,8 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
   Rune。未签名的 macOS arm64 开源社区 Preview 正在从
   `desktop-v0.0.1-preview.1` 构建；Windows x64 仅完成编译验证。签名/公证稳定版、
   物理 OS 输入与无障碍验证、特权 Gateway 验证均不在已交付声明范围内。详见
+  应用内提供醒目的中文 **使用指南/开始使用**（顶栏按钮、首次打开卡片、Setup/Gateway
+  入口），动态显示真实局域网 IP/端口、CA 页面/证书状态与 Gateway 状态。详见
   [desktop/README.md](desktop/README.md)、[Desktop 发布说明](docs/desktop-release-notes.md)、
   [桌面壳契约](docs/desktop-shell-contract.md)
   和 [桌面 Traffic 契约](docs/desktop-traffic-contract.md)。

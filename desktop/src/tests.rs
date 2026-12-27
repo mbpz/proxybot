@@ -2671,3 +2671,217 @@ fn d4_traffic_100k_history_filter_scroll_cache_and_continuous_events_are_bounded
 
 #[allow(dead_code)]
 fn _env_anchor(_: Env) {}
+
+#[test]
+fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
+    let profile = TempProfile::new("guide");
+    let config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(3));
+    rt.frame(1.0 / 60.0);
+
+    for key in [
+        "guide-button",
+        "guide-prompt",
+        "guide-prompt-open",
+        "guide-prompt-dismiss",
+        "guide-prompt-proxy",
+        "guide-prompt-ca",
+        "guide-prompt-gateway",
+    ] {
+        assert!(rt.find(key).is_some(), "missing first-open guide key {key}");
+    }
+    let initial_tree = format!("{:?}", rt.elements());
+    assert!(
+        initial_tree.contains(&format!(":{proxy_port}")),
+        "first-open prompt did not render the real dynamic proxy port {proxy_port}"
+    );
+    assert!(
+        initial_tree.contains("CA 页面：未监听") || initial_tree.contains("CA 页面：http://"),
+        "first-open prompt did not render the real CA page state"
+    );
+
+    rt.click("guide-prompt-open");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.guide_open);
+    for key in [
+        "guide-modal",
+        "guide-title",
+        "guide-close-button",
+        "guide-footer-close-button",
+        "guide-dynamic",
+        "guide-dynamic-http",
+        "guide-dynamic-ca",
+        "guide-dynamic-gateway",
+        "guide-section-http",
+        "guide-section-wireguard",
+        "guide-section-singbox",
+        "guide-section-pages",
+        "guide-section-safety",
+        "guide-http-step-1",
+        "guide-http-step-2",
+        "guide-http-step-3",
+        "guide-http-step-4",
+        "guide-http-step-5",
+        "guide-wireguard-step-1",
+        "guide-wireguard-step-2",
+        "guide-wireguard-step-3",
+        "guide-wireguard-step-4",
+        "guide-wireguard-step-5",
+        "guide-singbox-step-1",
+        "guide-singbox-step-2",
+        "guide-page-traffic",
+        "guide-page-devices",
+        "guide-page-gateway",
+        "guide-page-setup",
+        "guide-safety-1",
+        "guide-stop-uninstall",
+        "guide-troubleshooting",
+    ] {
+        assert!(rt.find(key).is_some(), "missing guide modal key {key}");
+    }
+    let guide_tree = format!("{:?}", rt.elements());
+    assert!(guide_tree.contains(&format!(":{proxy_port}")));
+    assert!(guide_tree.contains("推荐：HTTP 代理 + CA"));
+    assert!(guide_tree.contains("WireGuard（Beta / Release Candidate"));
+    assert!(guide_tree.contains("SingBox Beta（仅高级用户"));
+    assert!(guide_tree.contains("Traffic / Devices / Gateway / Setup"));
+    assert!(guide_tree.contains("最低排障"));
+    assert!(guide_tree.contains("停止/卸载"));
+    assert!(guide_tree.contains("ca.key"));
+    assert!(guide_tree.contains("显示 CA 证书"));
+
+    // Escape closes the guide without touching the first-open prompt state.
+    rt.key(KeyEvent::from(Key::Escape));
+    rt.frame(1.0 / 60.0);
+    assert!(
+        !rt.state.guide_open,
+        "guide did not close on Escape; last={} dialog={}",
+        rt.state.last_event,
+        rt.state.dialog.is_some()
+    );
+    assert!(rt.find("guide-modal").is_none());
+    assert!(rt.find("guide-prompt").is_some());
+
+    rt.click("guide-prompt-dismiss");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.guide_prompt_dismissed);
+    assert!(rt.find("guide-prompt").is_none());
+    assert!(rt.find("guide-button").is_some());
+
+    // Header entry remains available after dismissing the prompt.
+    rt.click("guide-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("guide-modal").is_some());
+    rt.click("guide-close-button");
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.guide_open);
+
+    rt.click("nav-setup");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("guide-entry-setup").is_some());
+    assert!(rt.find("guide-entry-setup-text").is_some());
+    assert!(rt.find("guide-entry-open-button").is_some());
+    rt.click("guide-entry-open-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("guide-modal").is_some());
+    assert!(format!("{:?}", rt.elements()).contains("CA 卡片"));
+    rt.click("guide-close-button");
+    rt.frame(1.0 / 60.0);
+
+    rt.click("nav-gateway");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("guide-entry-gateway").is_some());
+    assert!(rt.find("guide-entry-open-button").is_some());
+    rt.click("guide-entry-open-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("guide-modal").is_some());
+    rt.click("guide-footer-close-button");
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.guide_open);
+}
+
+#[test]
+fn headless_guide_narrow_window_readable_and_closed_guide_does_not_block_core_controls() {
+    let profile = TempProfile::new("guide-narrow");
+    let mut rt = real_headless(&profile, 64);
+    wait_for_snapshot(&mut rt, Duration::from_secs(3));
+    rt.set_viewport((620.0, 720.0), 1.0);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+
+    // Closed guide/prompt must leave core navigation and traffic controls usable.
+    for key in [
+        "guide-button",
+        "guide-prompt",
+        "nav-traffic",
+        "nav-devices",
+        "nav-gateway",
+        "nav-setup",
+        "page-traffic",
+        "refresh-button",
+        "disconnect-button",
+        "reconnect-button",
+    ] {
+        assert!(rt.find(key).is_some(), "narrow shell missing {key}");
+    }
+    assert!(rt.find("guide-modal").is_none());
+    assert!(!rt.state.guide_open);
+
+    rt.click("guide-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.guide_open);
+    assert!(rt.find("guide-modal").is_some());
+    assert!(rt.find("guide-scroll").is_some());
+    let narrow_tree = format!("{:?}", rt.elements());
+    for text in [
+        "推荐：HTTP 代理 + CA",
+        "WireGuard（Beta / Release Candidate",
+        "SingBox Beta（仅高级用户",
+        "最低排障",
+        "关闭指南",
+    ] {
+        assert!(narrow_tree.contains(text), "narrow guide missing {text}");
+    }
+    rt.click("guide-close-button");
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.guide_open);
+    assert!(rt.find("guide-modal").is_none());
+}
+
+#[test]
+fn headless_guide_renders_live_setup_ca_page_url_when_setup_reports_one() {
+    let profile = TempProfile::new("guide-setup-live");
+    let config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    let mut state = AppState::with_backend(config, MockEngineBackend::new(0));
+    state.d5_setup.apply_setup(&proxybot_core::SetupInfo {
+        platform: "macos".into(),
+        data_dir: profile.dir.display().to_string(),
+        passthrough_path: profile
+            .dir
+            .join("rules/passthrough.txt")
+            .display()
+            .to_string(),
+        gateway_supported: true,
+        lan_ip: "198.18.0.1".into(),
+        quic_policy: "block".into(),
+        proxy_port,
+        transparent_port: 18089,
+        web_port: 18899,
+        ca_port: 18090,
+        ca_url: "http://198.18.0.1:18090/ca.crt".into(),
+        ca_page_url: "http://198.18.0.1:18090/".into(),
+        gateway_active: false,
+    });
+    state.guide_open = true;
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let tree = format!("{:?}", rt.elements());
+    assert!(tree.contains(&format!("198.18.0.1:{proxy_port}")));
+    assert!(tree.contains("http://198.18.0.1:18090/"));
+    assert!(tree.contains("在设备浏览器打开"));
+    assert!(rt.find("guide-dynamic-ca").is_some());
+}

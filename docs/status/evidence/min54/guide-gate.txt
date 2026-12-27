@@ -1,0 +1,22 @@
+rune: 49 frames at 60 fps, gpu init 5.8 ms, first frame 54.46 ms, frame cpu mean 0.250 ms p50 0.069 p95 2.719 max 54.456, 796 instances
+rune: frame cpu p99 54.456 ms, over budget 0 of 48 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 48 (the window draws none; forced cpu p50 0.069 p95 1.199 ms), layout nodes 106, glyphs 759
+rune: 55 frames at 60 fps, gpu init 8.4 ms, first frame 46.98 ms, frame cpu mean 0.271 ms p50 0.121 p95 1.244 max 46.982, 796 instances
+rune: frame cpu p99 5.818 ms, over budget 0 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 54 (the window draws none; forced cpu p50 0.121 p95 0.162 ms), layout nodes 106, glyphs 759
+rune: 55 frames at 60 fps, gpu init 7.6 ms, first frame 45.24 ms, frame cpu mean 0.525 ms p50 0.097 p95 4.039 max 45.241, 695 instances
+rune: frame cpu p99 11.243 ms, over budget 0 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 54 (the window draws none; forced cpu p50 0.097 p95 2.170 ms), layout nodes 98, glyphs 662
+rune: 55 frames at 60 fps, gpu init 7.7 ms, first frame 48.75 ms, frame cpu mean 1.881 ms p50 0.836 p95 2.906 max 52.896, 1957 instances
+rune: frame cpu p99 48.748 ms, over budget 1 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 35 (cpu p50 0.962 p95 2.574 ms), at-rest frames 19 (the window draws none; forced cpu p50 0.048 p95 1.222 ms), layout nodes 142, glyphs 1916
+rune: 55 frames at 60 fps, gpu init 6.4 ms, first frame 42.03 ms, frame cpu mean 1.669 ms p50 0.763 p95 4.823 max 44.920, 1606 instances
+rune: frame cpu p99 42.032 ms, over budget 1 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 35 (cpu p50 0.822 p95 2.391 ms), at-rest frames 19 (the window draws none; forced cpu p50 0.092 p95 0.916 ms), layout nodes 134, glyphs 1569
+rune: 55 frames at 60 fps, gpu init 7.5 ms, first frame 43.28 ms, frame cpu mean 0.227 ms p50 0.130 p95 0.658 max 43.282, 1750 instances
+rune: frame cpu p99 4.296 ms, over budget 0 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 54 (the window draws none; forced cpu p50 0.130 p95 0.179 ms), layout nodes 80, glyphs 1718
+rune: 55 frames at 60 fps, gpu init 8.4 ms, first frame 40.69 ms, frame cpu mean 0.183 ms p50 0.116 p95 0.213 max 40.690, 615 instances
+rune: frame cpu p99 3.560 ms, over budget 0 of 54 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 54 (the window draws none; forced cpu p50 0.116 p95 0.146 ms), layout nodes 59, glyphs 592
+MIN-54 guide gate ok: <worktree>/docs/status/evidence/min54/first-open-prompt.png, <worktree>/docs/status/evidence/min54/first-open-prompt-narrow.png, <worktree>/docs/status/evidence/min54/guide-desktop.png, <worktree>/docs/status/evidence/min54/guide-narrow.png, <worktree>/docs/status/evidence/min54/setup-guide-entry.png, <worktree>/docs/status/evidence/min54/gateway-guide-entry.png + trees

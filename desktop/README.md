@@ -18,6 +18,39 @@ contracts and placeholders.
 Protocol/bridge/redaction/budget/limits: [`docs/desktop-shell-contract.md`](../docs/desktop-shell-contract.md).
 Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
 
+## 应用内使用指南（使用指南 / 开始使用）
+
+从 MIN-54 起，Desktop 不再要求用户去 README 找用法：应用内提供显著的中文
+**“使用指南”**，并动态读取当前真实局域网 IP、HTTP 代理端口、CA 页面地址/状态、
+连接与 Gateway 状态（不会伪造未监听的地址）。
+
+- **入口：** 顶栏始终有醒目的 **使用指南** 按钮（所有页面可见）；首次打开
+  Traffic 时显示非遮挡的 **开始使用** 卡片（可“收起”，收起后顶栏入口仍在）；
+  Setup 与 Gateway 页面顶部也有醒目的 **打开使用指南** 入口。
+- **不遮挡核心操作：** 指南默认只在页面内显示紧凑入口卡片；点击后才打开可滚动
+  指南面板，面板可用“关闭指南”或 Esc 关闭，关闭后 Traffic/Devices/Gateway/
+  Setup 及顶栏/侧栏操作保持可用；窄窗口下指南面板自适应宽度并换行/滚动。
+- **指南内容（中文简洁步骤）：**
+  1. **默认推荐 HTTP 代理 + CA：** 手机与 Mac 同一 Wi-Fi → 设备 Wi-Fi 设置手动
+     HTTP 代理填应用内动态显示的真实 IP/端口 → 打开动态 CA 页面或按当前真实状态
+     从 Setup 的 CA 卡片“显示 CA 证书/复制 CA 证书”安装并完全信任 → 在 Traffic
+     查看请求/详情 → 停止时恢复设备代理/退出应用。
+  2. **Gateway · WireGuard（Beta / Release Candidate，opt-in）：** Setup →
+     WireGuard peers 添加设备并显示/复制 QR 或配置（一次性 secret 用完清理）→
+     Gateway 启动 WireGuard（二次确认）→ 设备开启 VPN 使用 → 停止 WireGuard 并恢复
+     设备网络；明确说明 Beta/RC 限制、无 GA/默认切换、物理设备矩阵未完成。
+  3. **SingBox Beta（仅高级用户）：** 仅在具备本机管理员权限且用户自行准备外部
+     sing-box（GPL-3.0，不下载/不捆绑/不修改）时的高级兼容/回退路径；普通用户不推荐。
+  4. **页面说明：** Traffic / Devices / Gateway / Setup 各自用途；敏感信息（ca.key、
+     抓包内容、peer 配置/QR、Token）安全；停止/卸载（默认不删 profile/CA/抓包数据）；
+     最低排障（无流量、CA 页面、TLS/证书固定、Gateway 异常、profile busy）。
+- 当前真实 CA 页面状态以应用内动态显示为准：若后端未监听 CA 页面（默认
+  `ca_port=0`），指南会明确显示“未监听/未提供”并引导到 Setup 的 CA 卡片手动
+  显示/复制证书，而不是给出打不开的假地址；当 Setup 报告真实 CA 页面 URL 时，
+  指南显示该动态 URL 和浏览器安装步骤。
+- 实现与界面/模型测试、真实 arm64 截图/树证据报告见
+  [`docs/status/2026-12-27-min54-desktop-guide.md`](../docs/status/2026-12-27-min54-desktop-guide.md)。
+
 ## Open-source community Preview (MIN-38 D6-L)
 
 The project owner has decided that the current Desktop edition is an open-source
