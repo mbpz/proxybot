@@ -30,6 +30,7 @@ Older ADRs describe the former Tauri app where ADR-0012 supersedes them.
 | [0018](0018-wireguard-authenticated-handoff-bridge.md) | Authenticated WireGuard handoff bridge into capture | Proposed |
 | [0019](0019-rune-native-ui-feasibility.md) | Native desktop UI feasibility: Rune shell (PB2-D0/D3 / MIN-32+43+47+34) | Proposed (conditional-go for D1; D3 real-engine shell pending review) |
 | [0020](0020-open-source-community-and-gateway-beta.md) | Open-source community distribution, unsigned macOS artifacts, Gateway Beta/RC | Accepted (owner decision; implementation merged at `d025336`) |
+| [0021](0021-wifi-only-gateway-and-ca-onboarding.md) | Wi-Fi-only transparent gateway, WireGuard advanced opt-in, public CA onboarding | Proposed (MIN-64 decision for MIN-63; MIN-65 backend, MIN-66/67 UI) |
 
 ## When to write an ADR
 
