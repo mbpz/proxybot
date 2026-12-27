@@ -407,6 +407,10 @@ pub struct AppState {
     pub d5_device_notes: TextEdit,
     pub d5_peer_name: TextEdit,
     pub d5_peer_copy_count: u64,
+    /// In-app getting-started guide modal visibility (UI-only, no secrets).
+    pub guide_open: bool,
+    /// First-open / Setup / Gateway guide prompt dismissal for this session.
+    pub guide_prompt_dismissed: bool,
 }
 
 impl Default for AppState {
@@ -493,6 +497,8 @@ impl AppState {
             d5_device_notes: TextEdit::new(""),
             d5_peer_name: TextEdit::new(""),
             d5_peer_copy_count: 0,
+            guide_open: false,
+            guide_prompt_dismissed: false,
         };
         state.diagnostics.push(
             DiagLevel::Info,
@@ -608,6 +614,61 @@ impl AppState {
     pub fn clear_d5_sensitive(&mut self) {
         self.d5_setup.clear_peer_delivery();
         self.d5_setup.clear_ca_certificate();
+    }
+
+    /// Open the in-app getting-started guide. While connected, also request a
+    /// fresh Setup/Gateway query so the guide reads current real ports/state.
+    pub fn open_guide(&mut self) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：使用指南已拒绝");
+            return false;
+        }
+        self.guide_open = true;
+        let event = RedactedText::from_trusted_safe("guide: opened");
+        self.last_event = event.clone();
+        self.diagnostics.push(DiagLevel::Info, event.as_str());
+        if self.connection == ConnectionState::Connected && self.bridge.is_some() {
+            let _ = self.request_d5_setup();
+            let _ = self.request_d5_gateway_status();
+        }
+        true
+    }
+
+    pub fn close_guide(&mut self) -> bool {
+        if self.guide_open {
+            self.guide_open = false;
+            let event = RedactedText::from_trusted_safe("guide: closed");
+            self.last_event = event.clone();
+            self.diagnostics.push(DiagLevel::Info, event.as_str());
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn toggle_guide(&mut self) -> bool {
+        if self.guide_open {
+            self.close_guide()
+        } else {
+            self.open_guide()
+        }
+    }
+
+    pub fn dismiss_guide_prompt(&mut self) -> bool {
+        if !self.guide_prompt_dismissed {
+            self.guide_prompt_dismissed = true;
+            let event = RedactedText::from_trusted_safe("guide: prompt dismissed");
+            self.last_event = event.clone();
+            self.diagnostics.push(DiagLevel::Info, event.as_str());
+            true
+        } else {
+            false
+        }
+    }
+
+    /// First-open prompt is shown on Traffic until explicitly dismissed.
+    pub fn guide_prompt_visible(&self) -> bool {
+        !self.guide_prompt_dismissed && !self.guide_open
     }
 
     pub fn toggle_theme(&mut self) -> bool {

@@ -81,11 +81,17 @@ pub fn poll(state: &mut AppState, _dt: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-/// AppSpec root key handler: Escape dismisses confirm dialog; Cmd/Ctrl+1..4 switches route.
+/// AppSpec root key handler: Escape dismisses confirm dialog/guide; Cmd/Ctrl+1..4 switches route.
 pub fn on_key(state: &mut AppState, event: &KeyEvent, _tx: &mut Tx) -> bool {
-    if event.key == Key::Escape && state.dialog.is_some() {
-        state.cancel_dialog();
-        return true;
+    if event.key == Key::Escape {
+        if state.dialog.is_some() {
+            state.cancel_dialog();
+            return true;
+        }
+        if state.guide_open {
+            state.close_guide();
+            return true;
+        }
     }
     if let Key::Command(ch) = event.key {
         let route = match ch {
@@ -96,6 +102,9 @@ pub fn on_key(state: &mut AppState, event: &KeyEvent, _tx: &mut Tx) -> bool {
             _ => None,
         };
         if let Some(route) = route {
+            if state.guide_open {
+                state.close_guide();
+            }
             state.navigate_to(route);
             return true;
         }

@@ -9,6 +9,7 @@ use crate::app::{AppState, SnapshotState, ToastKind};
 use crate::bridge::ConnectionState;
 use crate::d5_models::{D5DangerousAction, DeviceFilter, GatewayTrafficModel};
 use crate::dialogs::{confirm_dialog_view, toasts_view};
+use crate::guide::GuideModel;
 use crate::navigation::NavRoute;
 use crate::redaction::RedactedText;
 use crate::theme::{ThemeMode, Tokens};
@@ -44,6 +45,17 @@ pub fn view(state: &AppState, _cx: &mut Cx<AppState>) -> El {
     if !state.toasts.is_empty() {
         root = root.child(toasts_view(state, &tokens));
     }
+    if state.guide_open {
+        root = root
+            .child(
+                el().key("guide-scrim")
+                    .pin(Some(0.0), Some(0.0), None, None)
+                    .w_full()
+                    .h_full()
+                    .fill(tokens.overlay_scrim),
+            )
+            .child(guide_dialog_view(state, &tokens));
+    }
     if let Some(dialog) = confirm_dialog_view(state, &tokens) {
         root = root
             .child(
@@ -64,6 +76,13 @@ fn header_view(state: &AppState, tokens: &Tokens) -> El {
     } else {
         ThemeMode::Light
     };
+    let guide_button = button_base("guide-button", "使用指南", tokens, true, false)
+        .role("button")
+        .label("打开使用指南（开始使用）")
+        .on_press(|s: &mut AppState, tx: &mut Tx| {
+            s.note_input_event(tx.input_time());
+            s.toggle_guide();
+        });
     let theme_label = format!("切换到{}主题", current_theme.toggled().label());
     let theme_button = button_base("theme-toggle", &theme_label, tokens, false, false)
         .role("button")
@@ -123,6 +142,7 @@ fn header_view(state: &AppState, tokens: &Tokens) -> El {
             row()
                 .gap(tokens.gap_sm)
                 .items_center()
+                .child(guide_button)
                 .child(theme_button)
                 .child(copy_diag)
                 .child(quit),
@@ -808,9 +828,11 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
         .min_w(0.0)
         .min_h(0.0)
         .gap(tokens.gap_xs)
-        .child(heading)
-        .child(banner)
-        .child(filters);
+        .child(heading);
+    if state.guide_prompt_visible() {
+        content = content.child(guide_prompt_card(state, tokens));
+    }
+    content = content.child(banner).child(filters);
     if state.traffic.export_error.is_some()
         || state.traffic.export.is_some()
         || state.traffic.export_loading
@@ -1469,6 +1491,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
         .w_full()
         .gap(tokens.gap_sm)
         .child(page_heading(state.route.title(), tokens))
+        .child(guide_page_entry(tokens, "gateway"))
         .child(snapshot_banner(
             state,
             tokens,
@@ -1667,6 +1690,7 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
         .w_full()
         .gap(tokens.gap_sm)
         .child(page_heading(state.route.title(), tokens))
+        .child(guide_page_entry(tokens, "setup"))
         .child(snapshot_banner(
             state,
             tokens,
@@ -2025,4 +2049,455 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                 .wrap_anywhere(),
         );
     content.child(diagnostics_card)
+}
+
+fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
+    let guide = GuideModel::from_state(state);
+    let open = button_base("guide-prompt-open", "打开使用指南", tokens, true, false).on_press(
+        |s: &mut AppState, tx: &mut Tx| {
+            s.note_input_event(tx.input_time());
+            s.open_guide();
+        },
+    );
+    let dismiss = button_base("guide-prompt-dismiss", "收起", tokens, false, false).on_press(
+        |s: &mut AppState, tx: &mut Tx| {
+            s.note_input_event(tx.input_time());
+            s.dismiss_guide_prompt();
+        },
+    );
+    let proxy_compact = if guide.lan_ip.is_empty() {
+        format!("HTTP 代理 读取中（端口 {}）", guide.proxy_port)
+    } else {
+        format!("HTTP 代理 {}", guide.proxy_endpoint)
+    };
+    let gateway_compact = format!(
+        "Gateway {} · {}",
+        guide.gateway_transport, guide.gateway_state
+    );
+    col()
+        .key("guide-prompt")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(2.0, tokens.accent)
+        .child(
+            row()
+                .key("guide-prompt-header")
+                .w_full()
+                .gap(tokens.gap_sm)
+                .items_center()
+                .flex_wrap()
+                .child(
+                    text("开始使用")
+                        .key("guide-prompt-title")
+                        .font(tokens.font_heading)
+                        .color(tokens.accent),
+                )
+                .child(
+                    text(proxy_compact)
+                        .key("guide-prompt-proxy")
+                        .font(tokens.font_label)
+                        .color(tokens.base.text)
+                        .min_w(0.0)
+                        .truncate_fade(),
+                )
+                .child(
+                    text(gateway_compact)
+                        .key("guide-prompt-gateway")
+                        .font(tokens.font_caption)
+                        .color(tokens.base.text_secondary)
+                        .min_w(0.0)
+                        .truncate_fade(),
+                )
+                .child(open)
+                .child(dismiss),
+        )
+        .child(
+            text(guide.ca_page_line())
+                .key("guide-prompt-ca")
+                .font(tokens.font_label)
+                .color(tokens.base.text)
+                .wrap(),
+        )
+}
+
+fn guide_page_entry(tokens: &Tokens, page: &str) -> El {
+    let open = button_base(
+        "guide-entry-open-button",
+        "打开使用指南",
+        tokens,
+        true,
+        false,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input_event(tx.input_time());
+        s.open_guide();
+    });
+    row()
+        .key(format!("guide-entry-{page}"))
+        .w_full()
+        .gap(tokens.gap_sm)
+        .items_center()
+        .justify_between()
+        .flex_wrap()
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(2.0, tokens.accent)
+        .child(
+            text("第一次使用？打开应用内使用指南：HTTP 代理+CA / WireGuard Gateway Beta/RC / SingBox 限制 / 排障与卸载")
+                .key(format!("guide-entry-{page}-text"))
+                .font(tokens.font_label)
+                .color(tokens.base.text)
+                .grow(1.0)
+                .min_w(0.0)
+                .wrap(),
+        )
+        .child(open)
+}
+
+fn guide_text(tokens: &Tokens, key: &str, value: impl Into<String>, heading: bool) -> El {
+    let value: String = value.into();
+    text(value)
+        .key(key)
+        .font(if heading {
+            tokens.font_heading
+        } else {
+            tokens.font_body
+        })
+        .color(if heading {
+            tokens.accent
+        } else {
+            tokens.base.text
+        })
+        .w_full()
+        .min_w(0.0)
+        .wrap()
+}
+
+fn guide_section(tokens: &Tokens, key: &str, title: &str, lines: Vec<El>) -> El {
+    let title_key = format!("{key}-title");
+    let mut section = col()
+        .key(key)
+        .w_full()
+        .min_w(0.0)
+        .gap(tokens.gap_xs)
+        .child(guide_text(tokens, title_key.as_str(), title, true));
+    for line in lines {
+        section = section.child(line);
+    }
+    section
+}
+
+fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
+    let guide = GuideModel::from_state(state);
+    let win_w = if state.lifecycle.window_size.0 > 0.0 {
+        state.lifecycle.window_size.0
+    } else {
+        920.0
+    };
+    let win_h = if state.lifecycle.window_size.1 > 0.0 {
+        state.lifecycle.window_size.1
+    } else {
+        720.0
+    };
+    let narrow = win_w < 760.0;
+    let modal_w = if narrow {
+        (win_w - 24.0).max(280.0)
+    } else {
+        (win_w - 80.0).clamp(480.0, 760.0)
+    };
+    let modal_h = (win_h - 40.0).clamp(260.0, 660.0);
+    let left = ((win_w - modal_w) / 2.0).max(0.0);
+    let top = ((win_h - modal_h) / 2.0).max(0.0);
+
+    let close = button_base("guide-close-button", "关闭指南", tokens, false, false).on_press(
+        |s: &mut AppState, tx: &mut Tx| {
+            s.note_input_event(tx.input_time());
+            s.close_guide();
+        },
+    );
+    let footer_close = button_base("guide-footer-close-button", "关闭指南", tokens, true, false)
+        .on_press(|s: &mut AppState, tx: &mut Tx| {
+            s.note_input_event(tx.input_time());
+            s.close_guide();
+        });
+    let status_card = col()
+        .key("guide-dynamic")
+        .w_full()
+        .min_w(0.0)
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.bg)
+        .border(1.0, tokens.base.card_border)
+        .child(
+            text(format!(
+                "当前状态：连接 {} · profile {} · 平台 {}",
+                guide.connection, guide.profile_label, guide.platform
+            ))
+            .key("guide-dynamic-connection")
+            .font(tokens.font_label)
+            .color(tokens.base.text)
+            .wrap(),
+        )
+        .child(
+            text(guide.proxy_line())
+                .key("guide-dynamic-http")
+                .font(tokens.font_label)
+                .color(tokens.base.text)
+                .wrap(),
+        )
+        .child(
+            text(guide.ca_page_line())
+                .key("guide-dynamic-ca")
+                .font(tokens.font_label)
+                .color(tokens.base.text)
+                .wrap(),
+        )
+        .child(
+            text(guide.gateway_line())
+                .key("guide-dynamic-gateway")
+                .font(tokens.font_label)
+                .color(tokens.base.text)
+                .wrap(),
+        )
+        .child(
+            text("以上地址/端口/状态来自当前真实 Engine 设置与快照；若显示“读取中”，等待连接恢复后会自动更新。")
+                .key("guide-dynamic-note")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+        );
+
+    let http_section = guide_section(
+        tokens,
+        "guide-section-http",
+        "1. 推荐：HTTP 代理 + CA（普通用户先看这里）",
+        vec![
+            guide_text(
+                tokens,
+                "guide-http-step-1",
+                "① 同一 Wi-Fi：让手机/测试设备与这台 Mac 连接同一个 Wi-Fi（AP/访客网络隔离时互相访问不到）。",
+                false,
+            ),
+            guide_text(tokens, "guide-http-step-2", guide.proxy_step(), false),
+            guide_text(tokens, "guide-http-step-3", guide.ca_install_step(), false),
+            guide_text(
+                tokens,
+                "guide-http-step-4",
+                "④ 查看流量：回到本应用 Traffic · 流量，在设备上访问网页/应用；请求出现后点一行查看请求/响应详情与 TLS。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-http-step-5",
+                "⑤ 停止并恢复：在设备上把 HTTP 代理改回“关闭/自动”，然后退出 ProxyBot 或停止捕获；只会影响使用该代理的设备/应用。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-http-note",
+                "说明：只对 HTTP 代理流量解密 HTTPS；应用证书固定（pinning）或非 HTTP(S) 流量可能看不到；不要在未授权设备上使用。",
+                false,
+            ),
+        ],
+    );
+    let wireguard_section = guide_section(
+        tokens,
+        "guide-section-wireguard",
+        "2. Gateway · WireGuard（Beta / Release Candidate，选项开启）",
+        vec![
+            guide_text(
+                tokens,
+                "guide-wireguard-step-1",
+                format!(
+                    "① 添加设备/QR：打开 Setup · 设置与诊断 → WireGuard peers，输入设备名 → 点“添加 peer（确认）”并确认 → 点“显示 QR”或“显示配置”，用设备 WireGuard 客户端扫码/导入；完成后点“清理一次性 secret”。（上方动态状态 peers={}）",
+                    guide.gateway_peers
+                ),
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-wireguard-step-2",
+                "② 启动：打开 Gateway · 网关 → 点“启动 WireGuard（确认）”并确认；上方与 Gateway 页面显示真实状态/健康。Gateway 仍为 Beta，WireGuard 是 opt-in Release Candidate。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-wireguard-step-3",
+                "③ 使用：在设备开启 WireGuard VPN 后访问 HTTP/HTTPS；流量出现在 Traffic，设备/网关状态在 Gateway 和 Devices 页。当前限制：IPv4 TCP 80/443 抓包、UDP/53 转发；其他 UDP/QUIC/IPv6 按 fail-closed 策略处理，不做 DNS/QUIC 解密。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-wireguard-step-4",
+                "④ 停止并恢复：Gateway → “停止 WireGuard（确认）”；设备关闭 WireGuard VPN 并恢复 Wi-Fi/网络设置；确认状态回到 stopped/未启动后再退出 ProxyBot。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-wireguard-step-5",
+                "限制：Gateway 为 Beta/RC opt-in，无 GA/默认切换；物理 iPhone/Android/桌面 WireGuard 验收矩阵未完成，不声称真机验收；WireGuard RC opt-in 不需要管理员权限（无需 root/TUN/pf/sing-box）；只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限和用户自备外部 sing-box；失败时看 Gateway 页的真实错误/恢复状态。",
+                false,
+            ),
+        ],
+    );
+    let singbox_section = guide_section(
+        tokens,
+        "guide-section-singbox",
+        "3. SingBox Beta（仅高级用户：管理员权限 + 自行准备的外部 sing-box）",
+        vec![
+            guide_text(
+                tokens,
+                "guide-singbox-step-1",
+                "仅高级用户：SingBox Beta 需要本机管理员权限，并且你已自行安装、配置外部 sing-box（GPL-3.0；ProxyBot 不下载、不捆绑、不修改它）。普通用户请用上面的 HTTP 代理或 WireGuard。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-singbox-step-2",
+                "高级路径：Gateway · 网关 → “启动 SingBox Beta（确认）”；未配置外部程序或无权限会显示真实错误。它是 Beta 兼容/回退通道，不是默认；停止点“停止 SingBox Beta（确认）”，并在外部程序/系统层清理管理员授权配置。",
+                false,
+            ),
+        ],
+    );
+    let pages_section = guide_section(
+        tokens,
+        "guide-section-pages",
+        "4. 页面说明（Traffic / Devices / Gateway / Setup）",
+        vec![
+            guide_text(
+                tokens,
+                "guide-page-traffic",
+                "Traffic · 流量：实时/历史请求列表、筛选、点击行看详情（Headers/Body/TLS）、暂停 UI 更新（捕获仍在继续）、导出 HAR、清除流量（危险操作二次确认）。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-page-devices",
+                "Devices · 设备：已确认/推断/未知/已撤销设备，重命名、备注、撤销/删除（二次确认）；不展示私钥。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-page-gateway",
+                "Gateway · 网关：实际监听/健康/计数器/恢复/peer；WireGuard RC opt-in、SingBox Beta 高级兼容，启动/停止均需确认。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-page-setup",
+                "Setup · 设置与诊断：真实端口、CA（显示/复制后自动清理）、WireGuard peers/一次性配置/QR、脱敏诊断；离开会清理一次性 secret。",
+                false,
+            ),
+        ],
+    );
+    let safety_section = guide_section(
+        tokens,
+        "guide-section-safety",
+        "5. 敏感信息、停止/卸载与最低排障",
+        vec![
+            guide_text(
+                tokens,
+                "guide-safety-1",
+                "敏感信息：CA 证书可安装，但 ca.key/私钥、Traffic 抓包内容、peer 配置/QR、Token 都不要发给别人或上传公共位置；一次性 peer 配置/QR 只用一次，清理/离开页面后需重新签发。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-stop-uninstall",
+                "停止/卸载：退出应用会停止捕获并释放 profile/端口；卸载 Preview 版可退出后把 ProxyBot.app 移到废纸篓。默认不会自动删除 profile/CA/抓包数据；如需彻底清理，先在 Setup 核对当前 profile，再删除其数据目录，并在系统钥匙串/设备上移除 ProxyBot CA；不要误删他人数据。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-troubleshooting",
+                "最低排障：① 看不到流量→确认同一 Wi-Fi、手机 HTTP 代理填上面的动态地址/端口、CA 已安装并完全信任、未暂停/筛选/清空；② CA 页面打不开→确认 CA 页面显示可用、无防火墙/AP 隔离，或改用 Setup 的显示/复制 CA 证书；③ TLS 失败→确认信任 CA，部分 pinning 应用/非 HTTP 流量不支持；④ Gateway 异常→看 Gateway 错误/健康，先停止再启动，确认没有另一个实例占用；⑤ profile busy→关闭占用同一数据目录的另一个实例。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-release-boundary",
+                "发布边界：开源社区 Preview 为 unsigned/未 notarized；不声称 Apple Developer ID、公证、stapling 或 Gatekeeper；Gateway 仍为 Beta，不声称物理设备验收；以上信息不是法律意见。",
+                false,
+            ),
+        ],
+    );
+
+    let heading = row()
+        .key("guide-header")
+        .w_full()
+        .min_w(0.0)
+        .gap(tokens.gap_sm)
+        .items_center()
+        .justify_between()
+        .px(tokens.gap_lg)
+        .py(tokens.gap_md)
+        .child(
+            text("使用指南 · 开始使用")
+                .key("guide-title")
+                .font(tokens.font_title)
+                .color(tokens.base.text)
+                .grow(1.0)
+                .min_w(0.0)
+                .wrap(),
+        )
+        .child(close);
+
+    let content = col()
+        .key("guide-content")
+        .w_full()
+        .min_w(0.0)
+        .gap(tokens.gap_md)
+        .px(tokens.gap_lg)
+        .py(tokens.gap_md)
+        .child(status_card)
+        .child(http_section)
+        .child(wireguard_section)
+        .child(singbox_section)
+        .child(pages_section)
+        .child(safety_section);
+    let scroll = col()
+        .key("guide-scroll")
+        .w_full()
+        .grow(1.0)
+        .min_w(0.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(content);
+    let footer = row()
+        .key("guide-footer")
+        .w_full()
+        .justify_end()
+        .px(tokens.gap_lg)
+        .py(tokens.gap_sm)
+        .child(footer_close);
+
+    col()
+        .key("guide-modal")
+        .role("dialog")
+        .label("使用指南（开始使用）")
+        .w(modal_w)
+        .h(modal_h)
+        .min_w(0.0)
+        .min_h(0.0)
+        .gap(0.0)
+        .radius(tokens.radius_lg)
+        .fill(tokens.base.card)
+        .border(2.0, tokens.accent)
+        .pin(Some(left), Some(top), None, None)
+        .modal(true, |s: &mut AppState| {
+            s.close_guide();
+        })
+        .child(heading)
+        .child(scroll)
+        .child(footer)
 }

@@ -12,6 +12,7 @@ mod d5_render_fixture;
 mod diagnostics;
 mod dialogs;
 mod engine_backend;
+mod guide;
 mod lifecycle;
 mod navigation;
 mod redaction;

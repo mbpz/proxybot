@@ -46,8 +46,10 @@ sensitive.
   SingBox Beta compatibility path keeps the TUN + external GPL-3.0 sing-box
   boundary. No sing-box binary/source is bundled. See [Gateway Beta](docs/gateway-beta.md).
 - **Native desktop Preview** — a Rune-based pure Rust macOS arm64 client with
-  Traffic, Devices, Gateway and Setup pages over the shared engine. The
-  community build is unsigned; Windows x64 is compile-only.
+  Traffic, Devices, Gateway and Setup pages over the shared engine, plus an
+  in-app Chinese **使用指南/开始使用** entry (header button, first-open card and
+  Setup/Gateway entries) with live address/port/status steps. The community
+  build is unsigned; Windows x64 is compile-only.
 
 ## Install
 
