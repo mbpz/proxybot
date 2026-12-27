@@ -31,10 +31,15 @@ pub enum CoreError {
     InvalidDisplayName { message: String },
     /// `MAX_NOTES_CHARS` / NUL rule.
     InvalidNotes { message: String },
-    /// `PUT /api/rules` YAML parse failure.
+    /// `PUT /api/rules` YAML parse failure. `message` is the underlying detail;
+    /// `Display` prepends the Lite wire prefix `invalid rules: `.
     InvalidRules { message: String },
-    /// `limit=0` on a HAR query (row-page limit clamps instead).
+    /// `limit=0` on a HAR query (row-page limit clamps instead). `Display` is
+    /// the Lite wire text supplied by the adapter (`limit must be positive`).
     InvalidLimit { message: String },
+    /// An adapter-level failure that has no narrower domain class (HTTP 500 in
+    /// Lite's `internal_error`); `Display` is the original message.
+    Internal { message: String },
     /// The core knows the contract but this layer never owns the operation.
     Unsupported { feature: String },
 }
@@ -49,6 +54,7 @@ impl CoreError {
             | Self::InvalidLimit { .. } => CoreErrorKind::InvalidInput,
             Self::RequestNotFound { .. } | Self::DeviceNotFound { .. } => CoreErrorKind::NotFound,
             Self::DisplayNameConflict { .. } => CoreErrorKind::Conflict,
+            Self::Internal { .. } => CoreErrorKind::Internal,
             Self::Unsupported { .. } => CoreErrorKind::Unsupported,
         }
     }
@@ -58,15 +64,16 @@ impl fmt::Display for CoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidCursor => f.write_str("invalid cursor"),
-            Self::RequestNotFound { id } => write!(f, "request not found: {id}"),
+            Self::RequestNotFound { .. } => f.write_str("request not found"),
             Self::DeviceNotFound { device_id } => write!(f, "device not found: {device_id}"),
             Self::DisplayNameConflict { display_name } => {
                 write!(f, "display name already in use: {display_name}")
             }
             Self::InvalidDisplayName { message }
             | Self::InvalidNotes { message }
-            | Self::InvalidRules { message }
-            | Self::InvalidLimit { message } => f.write_str(message),
+            | Self::InvalidLimit { message }
+            | Self::Internal { message } => f.write_str(message),
+            Self::InvalidRules { message } => write!(f, "invalid rules: {message}"),
             Self::Unsupported { feature } => write!(f, "unsupported by core: {feature}"),
         }
     }
@@ -102,6 +109,13 @@ mod tests {
             .kind(),
             CoreErrorKind::Unsupported
         );
+        assert_eq!(
+            CoreError::Internal {
+                message: "boom".into()
+            }
+            .kind(),
+            CoreErrorKind::Internal
+        );
     }
 
     #[test]
@@ -109,7 +123,28 @@ mod tests {
         assert_eq!(CoreError::InvalidCursor.to_string(), "invalid cursor");
         assert_eq!(
             CoreError::RequestNotFound { id: 7 }.to_string(),
-            "request not found: 7"
+            "request not found"
+        );
+        assert_eq!(
+            CoreError::InvalidRules {
+                message: "parse rules YAML".into()
+            }
+            .to_string(),
+            "invalid rules: parse rules YAML"
+        );
+        assert_eq!(
+            CoreError::InvalidLimit {
+                message: "limit must be positive".into()
+            }
+            .to_string(),
+            "limit must be positive"
+        );
+        assert_eq!(
+            CoreError::Internal {
+                message: "boom".into()
+            }
+            .to_string(),
+            "boom"
         );
         assert_eq!(
             CoreError::DeviceNotFound {

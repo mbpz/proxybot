@@ -10,6 +10,8 @@ pub const MIN_WS_FRAME_LIMIT: usize = 1;
 pub const MAX_WS_FRAME_LIMIT: usize = 2000;
 /// The store keeps at most this many rows per observability table.
 pub const MAX_OBSERVABILITY_ROWS: usize = 20_000;
+/// `Store::tls_hosts` returns at most the 500 most recently active hosts.
+pub const TLS_HOSTS_LIMIT: usize = 500;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct WsHost {

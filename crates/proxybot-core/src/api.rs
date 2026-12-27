@@ -63,6 +63,29 @@ pub struct RulesDocument {
     pub apps: Vec<AppRule>,
 }
 
+impl RulesDocument {
+    /// Longest domain suffix wins; returns `(app, source)` exactly like Lite's
+    /// `rules::Rules::classify`. Hosts are matched case-insensitively after
+    /// trimming trailing dots; a `*.` rule prefix is ignored on both sides.
+    pub fn classify(&self, host: &str) -> Option<(String, &'static str)> {
+        let host = host.trim_end_matches('.').to_ascii_lowercase();
+        let mut best: Option<(usize, &str)> = None;
+        for rule in &self.apps {
+            for domain in &rule.domains {
+                let domain = domain.trim_start_matches("*.").to_ascii_lowercase();
+                let matches = host == domain || host.ends_with(&format!(".{domain}"));
+                if matches {
+                    let score = domain.len();
+                    if best.map(|(len, _)| score > len).unwrap_or(true) {
+                        best = Some((score, rule.app.as_str()));
+                    }
+                }
+            }
+        }
+        best.map(|(_, app)| (app.to_string(), "rule"))
+    }
+}
+
 /// `POST /api/clear` succeeds with an empty body (HTTP 204).
 pub const CLEAR_CAPTURES_STATUS: u16 = 204;
 /// `PUT /api/rules` succeeds with this plain-text body.

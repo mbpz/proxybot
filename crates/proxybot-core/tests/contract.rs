@@ -866,6 +866,39 @@ fn ws_and_tls_observability_dto_shapes_and_limits() {
     let back: TlsHost = serde_json::from_value(value).unwrap();
     assert_eq!(back, tls);
     assert_eq!(MAX_OBSERVABILITY_ROWS, 20_000);
+    assert_eq!(TLS_HOSTS_LIMIT, 500);
+}
+
+#[test]
+fn rules_classify_uses_longest_domain_suffix_like_lite() {
+    let rules = RulesDocument {
+        apps: vec![
+            AppRule {
+                app: "Generic".into(),
+                domains: vec!["qq.com".into()],
+            },
+            AppRule {
+                app: "WeChat".into(),
+                domains: vec!["weixin.qq.com".into(), "*.mail.qq.com".into()],
+            },
+            AppRule {
+                app: "Empty".into(),
+                domains: vec![],
+            },
+        ],
+    };
+    assert_eq!(rules.classify("qq.com"), Some(("Generic".into(), "rule")));
+    assert_eq!(rules.classify("a.qq.com"), Some(("Generic".into(), "rule")));
+    assert_eq!(
+        rules.classify("x.mail.qq.com"),
+        Some(("WeChat".into(), "rule"))
+    );
+    assert_eq!(
+        rules.classify("WEIXIN.QQ.COM."),
+        Some(("WeChat".into(), "rule"))
+    );
+    assert_eq!(rules.classify("notqq.com"), None);
+    assert_eq!(rules.classify(""), None);
 }
 
 #[test]

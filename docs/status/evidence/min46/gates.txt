@@ -1,0 +1,11 @@
+core_fmt_exit=0
+core_check_locked_exit=0
+core_clippy_exit=0
+core_test_exit=0
+core_tree_exit=0
+minimal_test_exit=0
+minimal_clippy_exit=0
+minimal_fmt_exit=1 (pre-existing drift)
+minimal_new_files_fmt_exit=0
+minimal_tree_normal_exit=0
+boundary_exit=0

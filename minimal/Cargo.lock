@@ -1648,6 +1648,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "proxybot-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "proxybot-min"
 version = "2.1.1"
 dependencies = [
@@ -1665,6 +1672,7 @@ dependencies = [
  "hyper-rustls",
  "libc",
  "pcap",
+ "proxybot-core",
  "qrcode",
  "rusqlite",
  "serde",

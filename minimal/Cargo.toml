@@ -50,3 +50,5 @@ panic = "abort"
 
 [dev-dependencies]
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "logging", "tls12", "webpki-tokio"] }
+# Test-only parity harness (PB2-D1a-R MIN-46). The release dependency graph does not include it.
+proxybot-core = { path = "../crates/proxybot-core" }

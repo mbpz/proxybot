@@ -1,0 +1,40 @@
+   Compiling proxybot-core v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-d1-core/crates/proxybot-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.35s
+     Running unittests src/lib.rs (/tmp/pb2-d1-core-target/debug/build/proxybot-core/a57ba9f8cc14ff9e/out/proxybot_core-a57ba9f8cc14ff9e)
+
+running 2 tests
+test error::tests::kind_matches_the_lite_adapter_classes ... ok
+test error::tests::wire_wording_is_preserved ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/contract.rs (/tmp/pb2-d1-core-target/debug/build/proxybot-core/41c4b822cd792482/out/contract-41c4b822cd792482)
+
+running 18 tests
+test device_identity_keys_match_lite_rules ... ok
+test display_name_and_notes_validation_matches_lite_limits ... ok
+test query_and_command_contract_maps_to_existing_lite_routes_and_limits ... ok
+test gateway_view_projects_policy_counters_peers_and_timeline ... ok
+test gateway_policy_and_counters_are_truthful ... ok
+test rules_classify_uses_longest_domain_suffix_like_lite ... ok
+test cursor_pagination_is_stable_under_live_inserts ... ok
+test body_view_omits_absent_optional_fields_and_keeps_hex_preview ... ok
+test list_filter_matches_existing_lite_sql_and_live_semantics ... ok
+test schema_and_version_boundary_matches_the_lite_sqlite_baseline ... ok
+test live_event_envelope_roundtrips_and_filters_like_lite_sse ... ok
+test small_api_dtos_match_lite_field_names_and_headers ... ok
+test request_page_and_source_groups_match_captured_lite_responses ... ok
+test ws_and_tls_observability_dto_shapes_and_limits ... ok
+test device_records_cover_confirmed_inferred_and_revoked_identities ... ok
+test setup_dto_matches_captured_lite_response ... ok
+test empty_gateway_ws_tls_and_registry_shapes_match_captured_lite_responses ... ok
+test request_page_limit_clamps_and_cursor_needs_a_next_row ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests proxybot_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

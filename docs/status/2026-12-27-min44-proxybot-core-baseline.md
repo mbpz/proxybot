@@ -8,6 +8,11 @@
   byte-identical and the baseline below applies to both.
 - **Status:** implemented, gates green for the new crate; `minimal/` untouched.
   Delivery commit is the commit that adds this file (SHA reported to the supervisor).
+- **MIN-46 hardening update (2026-12-27):** `minimal/Cargo.toml` now has a test-only
+  `proxybot-core` dev-dependency for the differential/parity harness; the normal/release
+  dependency tree still excludes it and no production Lite code imports core. Boundary
+  wording below describes the original MIN-44 state; see
+  [`2026-12-27-min46-proxybot-core-drift-audit.md`](2026-12-27-min46-proxybot-core-drift-audit.md).
 
 ## 0. Result
 
@@ -125,8 +130,10 @@ Behavior covered besides the golden files:
 - `crates/proxybot-core/scripts/check-boundary.sh` → `BOUNDARY CHECK OK`
   (`core-boundary.txt`): enforces the normal tree's allow-list, rejects
   `rune/axum/tokio/rusqlite/sqlx/sqlite/tauri/hyper/winit/wgpu/gtk/webkit/iced/egui/eframe/slint`,
-  rejects direct `std::fs`/process/env/socket use in `src/`, and checks
-  `minimal/Cargo.toml` + `minimal/Cargo.lock` do not mention Rune or proxybot-core.
+  rejects direct `std::fs`/process/env/socket use in `src/`, and (as of MIN-46) requires
+  `proxybot-core` to be a dev-dependency only in `minimal/Cargo.toml` while the
+  normal/release edge of `minimal` excludes proxybot-core and Rune. (At MIN-44 the
+  manifest had no mention at all; MIN-46 added the test-only harness dependency.)
 - `git diff 51204db..HEAD -- minimal` is empty; no file under `minimal/`, `.github/` or
   release workflows was edited. No Rune dependency was introduced.
 

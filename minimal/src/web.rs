@@ -900,3 +900,355 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+mod core_parity_tests {
+    //! PB2-D1a-R (MIN-46): web-handler level parity for WS limits and the
+    //! exact error strings returned by the existing Lite handlers.
+
+    use super::*;
+    use crate::store::WsFrameInput;
+    use proxybot_core as core;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Arc;
+    use tokio::sync::{broadcast, RwLock};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn test_state(label: &str) -> (WebState, PathBuf) {
+        let dir = std::env::temp_dir().join(format!(
+            "proxybot-web-core-parity-{label}-{}-{}.sqlite",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp web state dir");
+        std::fs::create_dir_all(dir.join("rules")).expect("create temp rules dir");
+        let store = Arc::new(Store::open(&dir.join("history.sqlite")).expect("open store"));
+        let (events, _) = broadcast::channel::<String>(32);
+        let setup = Arc::new(SetupInfo {
+            platform: "macos",
+            data_dir: dir.display().to_string(),
+            passthrough_path: dir
+                .join("rules")
+                .join("passthrough.txt")
+                .display()
+                .to_string(),
+            gateway_supported: cfg!(target_os = "macos"),
+            lan_ip: "192.0.2.1".into(),
+            quic_policy: "direct".into(),
+            proxy_port: 8088,
+            transparent_port: 8089,
+            web_port: 8899,
+            ca_port: 8090,
+            ca_url: "http://192.0.2.1:8090/ca.crt".into(),
+            ca_page_url: "http://192.0.2.1:8090/".into(),
+            gateway_active: false,
+        });
+        (
+            WebState {
+                store,
+                events,
+                rules: Arc::new(RwLock::new(Rules::default())),
+                rules_path: dir.join("rules").join("apps.yaml"),
+                ca_pem: Arc::new(String::new()),
+                setup,
+            },
+            dir,
+        )
+    }
+
+    #[tokio::test]
+    async fn ws_frames_limit_and_empty_host_contract_match_core() {
+        let (state, dir) = test_state("ws-limit");
+        for i in 0..2005_i64 {
+            state
+                .store
+                .insert_ws_frame(&WsFrameInput {
+                    ts_ms: 1_000 + i,
+                    host: "example.com".into(),
+                    client_ip: Some("192.168.3.190".into()),
+                    direction: "c2s".into(),
+                    opcode: 1,
+                    size: 1,
+                    encoding: "utf8".into(),
+                    payload: "x".into(),
+                    truncated: false,
+                })
+                .expect("insert ws frame");
+        }
+        for limit in [None, Some(0), Some(1), Some(2), Some(500), Some(9999)] {
+            let Json(rows) = ws_frames(
+                State(state.clone()),
+                Query(WsQuery {
+                    host: Some("example.com".into()),
+                    limit,
+                }),
+            )
+            .await
+            .expect("ws_frames must not fail");
+            let expected = core::ws_frame_limit(limit).min(2005);
+            assert_eq!(
+                rows.len(),
+                expected,
+                "WS limit {limit:?} must match core::ws_frame_limit"
+            );
+        }
+        assert_eq!(core::ws_frame_limit(None), 500);
+        assert_eq!(core::ws_frame_limit(Some(9999)), 2000);
+
+        // Empty / absent host returns an empty array regardless of limit.
+        for host in [Some(String::new()), None] {
+            let Json(rows) = ws_frames(
+                State(state.clone()),
+                Query(WsQuery {
+                    host,
+                    limit: Some(10),
+                }),
+            )
+            .await
+            .expect("empty host must not fail");
+            assert!(rows.is_empty());
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn error_wire_wording_matches_core_error_contract() {
+        let (state, dir) = test_state("errors");
+
+        // GET /api/requests/{id}: 404 "request not found" (no id suffix).
+        let Err((status, message)) = detail(State(state.clone()), Path(999)).await else {
+            panic!("missing request must fail");
+        };
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(message, "request not found");
+        assert_eq!(
+            message,
+            core::CoreError::RequestNotFound { id: 999 }.to_string(),
+            "request-not-found wire wording drifted"
+        );
+
+        // HAR summary limit=0: 400 "limit must be positive".
+        let Err((status, message)) = har_summary(
+            State(state.clone()),
+            Query(HarQuery {
+                filter: ListFilter::default(),
+                limit: Some(0),
+            }),
+        )
+        .await
+        else {
+            panic!("limit 0 must fail");
+        };
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(message, "limit must be positive");
+        assert_eq!(
+            message,
+            core::CoreError::InvalidLimit {
+                message: message.clone()
+            }
+            .to_string()
+        );
+
+        // Missing registry device: 404 "device not found: {id}".
+        let Err((status, message)) =
+            registry_device(State(state.clone()), Path("missing-device".to_string())).await
+        else {
+            panic!("missing device must fail");
+        };
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(
+            message,
+            core::CoreError::DeviceNotFound {
+                device_id: "missing-device".into()
+            }
+            .to_string()
+        );
+
+        // registry_error's status classing is the same severity as CoreErrorKind.
+        let (status, message) =
+            registry_error(anyhow::anyhow!("display name already in use: Phone"));
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(
+            message,
+            core::CoreError::DisplayNameConflict {
+                display_name: "Phone".into()
+            }
+            .to_string()
+        );
+        assert_eq!(core::CoreErrorKind::Conflict, core::CoreErrorKind::Conflict);
+        let (status, _) = registry_error(anyhow::anyhow!("device not found: dev_x"));
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let (status, _) = registry_error(anyhow::anyhow!(
+            "display name must be 1..=64 non-control characters"
+        ));
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+
+        // PUT /api/rules invalid YAML: 400 "invalid rules: <detail>".
+        let Err((status, message)) =
+            put_rules(State(state.clone()), "{invalid: [".to_string()).await
+        else {
+            panic!("invalid rules YAML must fail");
+        };
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let detail_text = message
+            .strip_prefix("invalid rules: ")
+            .expect("invalid-rules marker prefix");
+        assert_eq!(
+            message,
+            core::CoreError::InvalidRules {
+                message: detail_text.to_string()
+            }
+            .to_string()
+        );
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn request_list_default_clamped_limits_and_cursor_contract_match_core() {
+        let (state, dir) = test_state("list-limits");
+        for i in 0..1005_i64 {
+            state
+                .store
+                .insert(&crate::store::Captured {
+                    ts_ms: 1_000 + i,
+                    client_ip: Some("127.0.0.1".into()),
+                    source_type: "local_proxy".into(),
+                    peer_ip: Some("127.0.0.1".into()),
+                    device_id: None,
+                    connection_id: Some("conn".into()),
+                    identity_source: "unknown".into(),
+                    confidence: "unknown".into(),
+                    scheme: "http".into(),
+                    method: "GET".into(),
+                    host: "127.0.0.1".into(),
+                    path: "/".into(),
+                    status: Some(200),
+                    duration_ms: Some(1),
+                    app: None,
+                    app_source: None,
+                    req_headers: Vec::new(),
+                    req_body: None,
+                    req_truncated: false,
+                    req_body_state: "none".into(),
+                    resp_headers: Vec::new(),
+                    resp_body: None,
+                    resp_truncated: false,
+                    content_type: None,
+                    error: None,
+                })
+                .expect("insert request");
+        }
+        let Json(page) = list(
+            State(state.clone()),
+            Query(ListQuery {
+                filter: ListFilter::default(),
+                limit: None,
+                cursor: None,
+            }),
+        )
+        .await
+        .expect("default list page");
+        assert_eq!(page.total, 1005);
+        assert_eq!(page.items.len(), core::DEFAULT_REQUEST_PAGE_LIMIT);
+        assert!(page.next_cursor.is_some());
+
+        let Json(page) = list(
+            State(state.clone()),
+            Query(ListQuery {
+                filter: ListFilter::default(),
+                limit: Some(core::MAX_REQUEST_PAGE_LIMIT + 1),
+                cursor: None,
+            }),
+        )
+        .await
+        .expect("over-limit list page");
+        assert_eq!(page.items.len(), core::MAX_REQUEST_PAGE_LIMIT);
+
+        let Json(page) = list(
+            State(state.clone()),
+            Query(ListQuery {
+                filter: ListFilter::default(),
+                limit: Some(0),
+                cursor: None,
+            }),
+        )
+        .await
+        .expect("zero limit clamps to one");
+        assert_eq!(page.items.len(), 1);
+
+        // Whitespace-only cursor behaves as absent (first page).
+        let Json(page) = list(
+            State(state.clone()),
+            Query(ListQuery {
+                filter: ListFilter::default(),
+                limit: Some(1),
+                cursor: Some("   ".into()),
+            }),
+        )
+        .await
+        .expect("blank cursor is first page");
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(page.total, 1005);
+
+        let Err((status, message)) = list(
+            State(state.clone()),
+            Query(ListQuery {
+                filter: ListFilter::default(),
+                limit: Some(10),
+                cursor: Some("not-a-cursor".into()),
+            }),
+        )
+        .await
+        else {
+            panic!("invalid cursor must be rejected");
+        };
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(message, "invalid cursor");
+        assert_eq!(message, core::CoreError::InvalidCursor.to_string());
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn clear_status_ca_headers_and_rules_response_match_core_constants() {
+        let (state, dir) = test_state("misc-constants");
+
+        let status = clear(State(state.clone())).await.expect("clear succeeds");
+        assert_eq!(status.as_u16(), core::CLEAR_CAPTURES_STATUS);
+        assert_eq!(status, StatusCode::NO_CONTENT);
+
+        let response = ca_cert(State(state.clone())).await;
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            core::CA_CERT_CONTENT_TYPE
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_DISPOSITION)
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            core::CA_CERT_CONTENT_DISPOSITION
+        );
+
+        let response = put_rules(State(state.clone()), "apps: []\n".to_string())
+            .await
+            .expect("valid rules YAML is accepted");
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .expect("read rules response body");
+        assert_eq!(&bytes[..], core::RULES_UPDATED_BODY.as_bytes());
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

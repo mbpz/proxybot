@@ -1,0 +1,15 @@
+== normal dependency tree ==
+proc-macro2
+proxybot-core
+quote
+serde
+serde_core
+serde_derive
+syn
+unicode-ident
+== source boundary (crates/proxybot-core/src) ==
+no std::fs/process/env/socket, tokio, rusqlite, axum or rune:: use in src/
+== Lite boundary: test-only core dev-dependency, no Rune ==
+minimal/Cargo.toml: proxybot-core is dev-dependency only; no Rune dependency (normal or dev)
+minimal release-edge (normal) dependency tree excludes proxybot-core and rune
+BOUNDARY CHECK OK

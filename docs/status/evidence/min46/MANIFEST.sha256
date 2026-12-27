@@ -1,0 +1,16 @@
+d29633d698d92c0e342ae7c67b17aa866f3f5f26bc21822038f9efa72ddbc6be  ./core-boundary.txt
+076a6a814e0cd1f9ef583c3bb4eec029094fd931d4baf0801cf0f98778c32b22  ./core-cargo-tree.txt
+8c233a54790c4800d3dd585436af679aa838da259bfdb129412e2d51cdb75cdc  ./core-check-locked.txt
+59639588a6f1826f129cbcd121edc07279dab94786f5fa5bde6b3439b2e845cc  ./core-clippy.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./core-fmt.txt
+18c5776bcce684ff3caa76b338fe44030d35c4fb2375cfeae74a5b26f83ac2d5  ./core-normal-packages.txt
+2a6d0797294a7008d84cc0e4a0e1f004eef59beda00a58c1531ae90ae8b7e1f0  ./core-test.txt
+7897c12f150d9e2e96a8f4935590a587f9599d0662f26fc700a06d9cefbb73ac  ./gates.txt
+f0788aa36d1c86b6ccdfb7f4042a5574102d82061c046422a2d42e008a1e4710  ./minimal-clippy.txt
+75035ec6fc4cf2ea1fb143aca17ed0a2c58ac2b948bd6c04d0f1f3f42aa89dbb  ./minimal-fmt.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./minimal-new-files-fmt.txt
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  ./minimal-normal-excludes-core-rune.txt
+d19af8f8e2799eb477cd70e789dd54a36442d4044b34b71cdd85dbe6125399fc  ./minimal-normal-packages.txt
+80a770fe6dcb1a50273e39784e3a293ea2449ffbd4714e105e57479e1bac2172  ./minimal-test.txt
+5f237f156976208daea35114cb65c41c729b2a7d5a080dd240e5ae530346c277  ./minimal-tree-normal.txt
+dbcb3d5b9f0d731118f557ee535da748a9e7884c350266f8a232b41475902879  ./parity-test-names.txt

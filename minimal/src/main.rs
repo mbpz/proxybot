@@ -30,6 +30,8 @@ mod singbox_config;
 #[cfg(target_os = "macos")]
 mod tun_probe;
 mod web;
+#[cfg(test)]
+mod core_parity_tests;
 // WireGuard peer CLI is exposed under `gateway peer` on macOS (Gateway Beta);
 // keep the module compiled for tests on other targets without dead-code allows.
 #[cfg(any(target_os = "macos", test))]

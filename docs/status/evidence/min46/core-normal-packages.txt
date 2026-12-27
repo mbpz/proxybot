@@ -1,0 +1,8 @@
+proc-macro2
+proxybot-core
+quote
+serde
+serde_core
+serde_derive
+syn
+unicode-ident

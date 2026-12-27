@@ -42,7 +42,7 @@ pub use identity::{
 };
 pub use observability::{
     ws_frame_limit, TlsHost, WsFrameRecord, WsHost, DEFAULT_WS_FRAME_LIMIT, MAX_OBSERVABILITY_ROWS,
-    MAX_WS_FRAME_LIMIT, MIN_WS_FRAME_LIMIT,
+    MAX_WS_FRAME_LIMIT, MIN_WS_FRAME_LIMIT, TLS_HOSTS_LIMIT,
 };
 pub use request::{
     BodyView, ListFilter, PageCursor, RequestDetail, RequestPage, RequestSummary, SourceGroups,
