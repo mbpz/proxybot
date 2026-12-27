@@ -154,13 +154,16 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
   `main`。桌面壳仍独立于发布应用，`minimal/`、core 与 engine 均不依赖 Rune；
   `desktop/Cargo.toml`/lock 包含允许的本地 `proxybot-core`/`proxybot-engine` path
   依赖并刷新 pin 锁哈希，Rune 固定 rev/features 未变。本地 macOS arm64 发布性能
-  预算通过；Windows 真窗口、物理 OS IME/Cmd/VoiceOver、分发签名/公证、完整打包
-  及 D4/D5 完整界面/Gateway 控制仍为 BLOCKED、未验证或不在本 issue 范围。详见
+  预算通过；Windows 真窗口、物理 OS IME/Cmd/VoiceOver、分发签名/公证及最终打包
+  仍为 BLOCKED 或未验证。详见
   [desktop/README.md](desktop/README.md)、[桌面壳契约](docs/desktop-shell-contract.md)、
   [桌面 Traffic 契约](docs/desktop-traffic-contract.md)
   和 [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)。PB2-D4 Traffic
   切片（MIN-37）已验收并合入 `main@528afb3`，包含 typed 查询/详情/导出、过滤、
-  实时冻结缺口规则、有界详情缓存与通过的 10 万历史基准。
+  实时冻结缺口规则、有界详情缓存与通过的 10 万历史基准。PB2-D5
+  Devices/Gateway/Setup 切片（MIN-36）已合入 `main@1d9dcb4`，接入真实
+  EngineBackend 命令、一次性 peer 交付/QR 卫生与原生 Rune 页面；真实特权 Gateway
+  start/stop 与物理设备验证仍需外部环境。
 
 完整支持边界见[状态说明](docs/status.md)和[发布检查清单](docs/release-checklist.md)。
 

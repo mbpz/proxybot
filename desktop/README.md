@@ -193,8 +193,9 @@ pacing and `--settle` readiness.
   drag/selection, VoiceOver/accessibility, multi-monitor and real OS resize:
   BLOCKED** — no human/physical input or accessibility harness here.
 - **Developer ID signing/notarization, `rune bundle`/installer flow, pinned Rune
-  1.99.1 toolchain, full transitive license gate, long-lived soak, D4/D5 full
-  feature UI/Gateway controls, D2 discovery metadata publication (no Web/CA HTTP
+  1.99.1 toolchain, full transitive license closure (MIN-38 D6-E: 8 UNKNOWN),
+  long-lived soak, privileged live Gateway start/stop,
+  physical-device validation, D2 discovery metadata publication (no Web/CA HTTP
   UI listener) and D7 external control port** remain out of scope/blocked.
 - Full network-isolated `git-source-gate.sh` rerun was not performed here; its
   copy logic was updated for allowed path deps and syntax checked.

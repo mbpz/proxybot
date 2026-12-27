@@ -7,12 +7,13 @@
   `main@c6b9b2f35bc35afb663e3fb6195b79fb6eab34fe` and accepted/merged into
   `main` at `1954f91`/`aa7a468`. Phase 2 is implemented on branch
   `dsh/pb2-d5-native-pages` after merging the accepted D4/MIN-37
-  `main@37f28ea200b587b21d093963a40eeb917d6e34e1`; it is committed on this
-  branch only and is pending supervisor review.
+  `main@37f28ea200b587b21d093963a40eeb917d6e34e1`; the supervisor independently
+  verified and merged it into `main` at `1d9dcb4`.
 - **Status:** **Phase 2 shared Desktop wiring, real Rune views, real
   EngineBackend D5 paths and release-binary D5 headless/perf gates are
-  implemented and locally verified.** **MIN-36 remains In Progress**, not a
-  release, with no physical-device or real root/Gateway start-stop claim.
+  implemented, independently verified and merged into `main`.** **MIN-36 is
+  Done**. It is not a release, and no physical-device or real root/Gateway
+  start-stop claim is made.
 - **Isolation:** sections 1–6 below describe the historical Phase 1
   foundation and its isolation. Phase 2 (section 7) intentionally edits the
   shared Desktop files `bridge.rs`, `app.rs`, `components.rs`,
@@ -266,7 +267,7 @@ merged into `main`. MIN-36 remains In Progress until the post-D4 shared
 Desktop wiring, real provider/UI integration and external validation are
 completed.
 
-## 7. Phase 2 — shared Desktop wiring (current)
+## 7. Phase 2 — shared Desktop wiring (accepted on main)
 
 **Result:** the D5 page models are now wired through the shared typed
 `BridgeCommand`/`BridgeEvent`/`BridgeBackend` boundary into the production
@@ -450,4 +451,4 @@ navigated PNG/tree/status), `d3-regression/` (headless PNG/tree + gate log),
 | Real reissue/rotate-key/rotate-server and Gateway stop through the real provider | Covered at the typed UI/runtime level with deterministic backends; real host-program operations remain blocked by the root/program condition above. |
 | Manual visual/accessibility acceptance of the native window | **NOT CLAIMED**. Rune headless PNG/tree captures and the native release perf gate passed; no human visual sign-off was performed. |
 | Signing/notarization/arm packaging and GA/default switch | Not in this task (MIN-23/MIN-38/D6); no release or tag was created. |
-| MIN-36 Done / merge to main | **NOT DONE**; this branch commit is pending supervisor review. No main, push, Linear, tag or Release change. |
+| MIN-36 engineering completion / merge to main | **DONE** at `814c5df` / merge `1d9dcb4`; no tag or Release was created. External root/host-program and physical-device gates above remain unclaimed. |

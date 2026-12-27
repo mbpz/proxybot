@@ -189,15 +189,17 @@ on phones must be removed manually. System Keychain removal may require
   Rune dependency to `minimal/`/core/engine. `desktop/Cargo.toml`/lock include allowed local
   `proxybot-core`/`proxybot-engine` path deps with the fixed Rune pin/lock closure and
   refreshed pin hash. Local macOS arm64 release budgets pass; Windows real-window
-  runtime, physical OS IME/Cmd/VoiceOver, distribution signing/notarization, full
-  packaging and D4/D5 full UI/Gateway controls remain BLOCKED, unverified or out of
-  scope. See [desktop/README.md](desktop/README.md),
+  runtime, physical OS IME/Cmd/VoiceOver, distribution signing/notarization and
+  final packaging remain BLOCKED or unverified. See [desktop/README.md](desktop/README.md),
   [desktop shell contract](docs/desktop-shell-contract.md),
   [desktop traffic contract](docs/desktop-traffic-contract.md) and
   [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md). The accepted PB2-D4
   Traffic slice (MIN-37) is merged into `main` at `528afb3` with typed
   query/detail/export, filters, live/pause/gap rules, bounded detail cache and
-  a passing 100k-history benchmark.
+  a passing 100k-history benchmark. The PB2-D5 Devices/Gateway/Setup slice
+  (MIN-36) is merged at `1d9dcb4` with real EngineBackend commands, one-time
+  peer delivery/QR hygiene and native Rune pages; privileged live Gateway
+  start/stop and physical-device validation remain external gates.
 
 Detailed support boundaries are in [status](docs/status.md) and the
 [release checklist](docs/release-checklist.md).
