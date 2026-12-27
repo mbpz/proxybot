@@ -5,7 +5,8 @@
   `.agents/worktrees/claude-pb2-d6j-preview-install`
 - **Base:** `main@abd2c5197562303ab98c55ffba0d41aefd37db02` (D6-F/D6-H accepted).
 - **Status:** **D6-J installer/uninstaller and local LaunchServices validation
-  implemented and PASS; pending supervisor review. NOT A RELEASE / NOT DONE.**
+  implemented, independently verified and merged into `main` at `eb23e7d`.
+  NOT A RELEASE / MIN-38 NOT DONE.**
   No Developer ID signing, hardened runtime, notarization, stapling, Gatekeeper,
   clean external Mac installation, Windows runtime or release publication is
   claimed.
@@ -14,8 +15,9 @@
   `docs/status/evidence/min38/d6j/` were added (plus parent evidence MANIFEST
   line). No change to `desktop_release_inventory.py`, D6-F provenance/license
   evidence, `desktop_release_package.py`, `desktop/assets/**`, `desktop/src/**`,
-  `desktop/tests/**`, `minimal/`, or D5/D4 source/evidence; no main/push/Linear/
-  tag/Release change.
+  `desktop/tests/**`, `minimal/`, or D5/D4 source/evidence; the implementation
+  made no main/push/Linear/tag/Release change; the supervisor merged the
+  reviewed installer verification.
 
 ## 1. Installer behavior
 
