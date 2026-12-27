@@ -80,6 +80,7 @@ pub async fn serve(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
         .route("/ca.crt", get(ca_cert))
         .route("/api/setup", get(setup))
         .route("/api/gateway/status", get(gateway_status))
+        .route("/api/gateway/doctor", get(gateway_doctor))
         .route("/api/requests", get(list))
         .route("/api/devices", get(sources))
         .route("/api/registry/devices", get(registry_devices))
@@ -152,7 +153,11 @@ async fn gateway_ui_js() -> Response {
 async fn ca_page(State(state): State<WebState>) -> Html<String> {
     let setup = &state.setup;
     let gateway_section = if setup.gateway_supported {
-        format!("<p><strong>Mode 2 · Gateway (macOS Beta)</strong>: Rust WireGuard is the Release Candidate opt-in path (selected explicitly with <code>--transport wireguard</code>; no root/TUN/pf/sing-box) and needs an explicit WireGuard config/QR; SingBox is the Beta compatibility backend (legacy default until the MIN-26 GA decision) and requires root, macOS TUN/pf, and a separately installed GPL-3.0 sing-box binary that ProxyBot does not bundle. Follow the Gateway setup guide in the local Web UI and leave Wi-Fi automatic before the gateway is running. Gateway address for compatibility mode: <code>{}</code>.</p>", setup.lan_ip)
+        format!(
+            "<h3>Option B — Wi-Fi-only Gateway (macOS Beta; transparent SingBox/TUN/pf)</h3>\
+             <p>Phone Wi-Fi → Router/Gateway → <code>{}</code>; HTTP proxy = Off; DNS can stay on the router. This is the only ordinary Wi-Fi-only gateway path. Requires macOS root/admin for TUN/pf/sing-box supervision and a separately installed, unmodified GPL-3.0 sing-box built with <code>-tags with_gvisor</code> (not bundled or redistributed); operator GPL compliance is the operator's responsibility. ProxyBot does not self-elevate. Check availability with <code>proxybot gateway doctor</code> before starting, and restore Wi-Fi to automatic after stopping.</p>",
+            setup.lan_ip
+        )
     } else {
         String::new()
     };
@@ -238,6 +243,66 @@ async fn gateway_status(
     match response {
         QueryResponse::GatewayStatus(status) => Ok(Json(status)),
         _ => Err(unexpected_response()),
+    }
+}
+
+#[derive(Deserialize)]
+struct GatewayDoctorQuery {
+    transport: Option<String>,
+}
+
+/// Read-only Gateway compatibility doctor exposed by the local Web UI. It
+/// delegates to the engine-owned probe so Lite CLI/UI and Desktop share the
+/// same status labels; it never starts/stops a backend or exposes secrets.
+async fn gateway_doctor(
+    State(_state): State<WebState>,
+    Query(query): Query<GatewayDoctorQuery>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let transport = match query.transport.as_deref() {
+        None | Some("singbox") => "singbox",
+        Some("wireguard") => "wireguard",
+        Some(other) => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                format!("unknown gateway transport {other:?}; expected singbox or wireguard"),
+            ));
+        }
+    };
+    #[cfg(target_os = "macos")]
+    {
+        use proxybot_engine::gateway::doctor::{compatibility_doctor, CompatibilityDoctorRequest};
+        use proxybot_engine::gateway::transport::TransportId;
+        let selected = match transport {
+            "wireguard" => TransportId::WireGuard,
+            _ => TransportId::SingBox,
+        };
+        let request = CompatibilityDoctorRequest {
+            transport: Some(selected),
+            ..CompatibilityDoctorRequest::default()
+        };
+        let report = tokio::task::spawn_blocking(move || compatibility_doctor(&request))
+            .await
+            .map_err(|error| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("gateway doctor task failed: {error}"),
+                )
+            })?;
+        serde_json::to_value(report).map(Json).map_err(|error| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("serialize gateway doctor report: {error}"),
+            )
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = transport;
+        Err((
+            StatusCode::NOT_IMPLEMENTED,
+            "Gateway is supported on macOS only; explicit HTTP proxy mode is available on this platform."
+                .into(),
+        ))
     }
 }
 
@@ -1554,5 +1619,103 @@ mod core_parity_tests {
         assert_eq!(&bytes[..], core::RULES_UPDATED_BODY.as_bytes());
 
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn ca_page_is_public_wifi_only_onboarding_without_wireguard() {
+        let (state, dir) = test_state("ca-page");
+        let Html(body) = ca_page(State(state.clone())).await;
+        assert!(!body.contains("{{PROXY}}"));
+        assert!(!body.contains("{{CA_URL}}"));
+        assert!(!body.contains("{{GATEWAY_SECTION}}"));
+        assert!(body.contains("http://192.0.2.1:8090/ca.crt"));
+        assert!(body.contains("192.0.2.1:8088"));
+        assert!(body.contains("Download CA certificate"));
+        assert!(body.contains("Scan the public CA QR code"));
+        assert!(body.contains("install manually"));
+        assert!(body.contains("iOS") && body.contains("Android"));
+        assert!(body.contains("Trusted credentials") && body.contains("user CA"));
+        assert!(body.contains("Wi-Fi") && body.contains("HTTP proxy"));
+        assert!(body.contains("Router/Gateway"));
+        assert!(body.contains("ca.key"));
+        assert!(!body.to_ascii_lowercase().contains("begin certificate"));
+        assert!(!body.to_ascii_lowercase().contains("private key\n"));
+        assert!(!body.contains("WireGuard"));
+        assert!(!body.contains("VPN tunnel"));
+        assert!(!body.contains("VPN client"));
+        if cfg!(target_os = "macos") {
+            assert!(body.contains("Wi-Fi-only Gateway"));
+            assert!(body.contains("SingBox/TUN/pf"));
+            assert!(body.contains("root"));
+            assert!(body.contains("GPL-3.0"));
+            assert!(body.contains("not bundled"));
+            assert!(body.contains("proxybot gateway doctor"));
+        } else {
+            assert!(!body.contains("Wi-Fi-only Gateway"));
+        }
+        drop(state);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn gateway_doctor_endpoint_is_typed_read_only_and_rejects_bad_transport() {
+        let (state, dir) = test_state("doctor-api");
+        let bad = gateway_doctor(
+            State(state.clone()),
+            Query(GatewayDoctorQuery {
+                transport: Some("bogus".into()),
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(bad.0, StatusCode::BAD_REQUEST);
+        #[cfg(target_os = "macos")]
+        {
+            let Json(report) = gateway_doctor(
+                State(state.clone()),
+                Query(GatewayDoctorQuery {
+                    transport: Some("singbox".into()),
+                }),
+            )
+            .await
+            .unwrap();
+            assert_eq!(report["schema_version"], 1);
+            assert_eq!(report["effective_transport"], "singbox");
+            assert!(report["checks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|check| check["id"] == "privileges"));
+            assert!(report["overall"].is_string());
+            assert!(!report.to_string().contains("PRIVATE KEY"));
+            let Json(wireguard) = gateway_doctor(
+                State(state.clone()),
+                Query(GatewayDoctorQuery {
+                    transport: Some("wireguard".into()),
+                }),
+            )
+            .await
+            .unwrap();
+            assert_eq!(wireguard["effective_transport"], "wireguard");
+            assert!(wireguard["checks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|check| check["id"] == "wireguard_prerequisites"));
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let (status, _) = gateway_doctor(
+                State(state.clone()),
+                Query(GatewayDoctorQuery {
+                    transport: Some("singbox".into()),
+                }),
+            )
+            .await
+            .unwrap_err();
+            assert_eq!(status, StatusCode::NOT_IMPLEMENTED);
+        }
+        drop(state);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

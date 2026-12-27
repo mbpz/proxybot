@@ -7,8 +7,8 @@ active source tree; its design history remains under `docs/history/`.
 ## Runtime
 
 ```text
-device --HTTP proxy--> Mac/Windows :8088 ─┐
-device --gateway-----> Mac TUN ───────────┴─> Hudsucker (MITM)
+device --Wi-Fi HTTP proxy--> Mac/Windows :8088 ─┐
+device --Wi-Fi-only gateway--> Mac TUN (macOS Beta) ─┴─> Hudsucker (MITM)
                                         ├─ SQLite history
                                         ├─ app/source classification
                                         ├─ CA page :8090
@@ -35,8 +35,14 @@ physical-device checks remain pending.
 
 ## Gateway Beta
 
+Ordinary Wi-Fi-only gateway mode is only the transparent SingBox/TUN/pf path
+(phone Wi-Fi Router/Gateway = Mac LAN IP, HTTP proxy = Off; macOS root/TUN/pf +
+operator-supplied GPL-3.0 sing-box not bundled). WireGuard is a separate
+advanced/developer VPN opt-in: it requires a WireGuard client/config/VPN tunnel
+on the phone and is not a Wi-Fi-only gateway (ADR-0021).
+
 ```text
-device -> pf route-to -> sing-box TUN -> sniff
+phone Wi-Fi-only gateway -> pf route-to -> sing-box TUN -> sniff
                                       ├─ TCP/443 -> HTTP CONNECT -> Hudsucker
                                       ├─ TCP/80  -> transparent adapter -> Hudsucker
                                       └─ UDP/DNS -> direct
@@ -61,3 +67,4 @@ device -> pf route-to -> sing-box TUN -> sniff
 - [ADR-0009](adr/0009-gateway-device-identity.md) — identity model.
 - [ADR-0010](adr/0010-gateway-beta-boundary.md) — Gateway Beta boundary.
 - [ADR-0011](adr/0011-launchd-gateway-boundary.md) — launchd boundary.
+- [ADR-0021](adr/0021-wifi-only-gateway-and-ca-onboarding.md) — Wi-Fi-only gateway and public CA onboarding boundary (decision on MIN-64 branch).

@@ -1,0 +1,12 @@
+ok - TLS panel does not hardcode the macOS passthrough path
+ok - TLS panel does not claim CertificateUnknown equals pinning
+ok - runtime path helper separates Windows and macOS paths
+ok - Gateway panel and device registry are wired into the local UI
+ok - Setup uses Wi-Fi-only onboarding and keeps WireGuard as advanced opt-in only
+ok - Gateway helpers keep confirmed, inferred, unknown and policy semantics distinct
+ok - Gateway doctor helpers keep blocked/warning/unknown distinct and never report unknown as OK
+ok - Public CA page serves scan-download-manual-install Wi-Fi-only guidance only
+ok - Gateway freshness distinguishes live samples from unknown counters
+ok - Gateway UI is responsive and exposes accessible status regions
+ok - Embedded dashboard JavaScript and gateway-ui.js parse cleanly
+ui regression tests: 11 passed

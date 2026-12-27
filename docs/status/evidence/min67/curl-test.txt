@@ -1,0 +1,20 @@
+✔ fixed sample serializes to the expected argv for sh and zsh (1.885708ms)
+✔ real shells pass quotes, newlines, substitutions, backticks and backslashes literally (354.017875ms)
+✔ empty arguments and repeated single quotes round-trip (67.820125ms)
+✔ non-default ports and matching Host headers are preserved (81.343333ms)
+✔ ambiguous or mismatched Host headers fail closed (0.272334ms)
+✔ bare IPv6 destinations are bracketed in the URL authority (0.209417ms)
+✔ win32 never enters POSIX real-shell argv paths (0.101083ms)
+✔ real curl sends the serialized request to a local HTTP server without loss (29.244792ms)
+✔ unrepresentable or incomplete requests never produce a partial command (0.3625ms)
+✔ body state none produces a command without data and keeps literal URL globs (87.240209ms)
+✔ copy shells are exposed only for platforms with verified formats (0.325333ms)
+✔ dashboard loads the serializer instead of JSON-quoting cURL arguments (0.246917ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 721.489625

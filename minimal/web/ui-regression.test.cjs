@@ -5,6 +5,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+const caHtml = fs.readFileSync(path.join(__dirname, "ca.html"), "utf8");
 const gatewayUi = require("./gateway-ui.js");
 const gatewayUiJs = fs.readFileSync(path.join(__dirname, "gateway-ui.js"), "utf8");
 
@@ -71,29 +72,62 @@ check("Gateway panel and device registry are wired into the local UI", () => {
   assert.ok(html.indexOf('src="/gateway-ui.js"') < html.lastIndexOf("<script>"));
 });
 
-check("Setup presents Rust WireGuard first and preserves SingBox Beta compatibility", () => {
-  const wireguardAt = html.indexOf("Rust WireGuard first");
-  const singboxCompatAt = html.indexOf("SingBox Beta compatibility mode");
-  assert.ok(wireguardAt > 0, "WireGuard-first summary missing");
-  assert.ok(singboxCompatAt > wireguardAt, "SingBox compatibility must follow WireGuard guidance");
-  for (const command of [
+check("Setup uses Wi-Fi-only onboarding and keeps WireGuard as advanced opt-in only", () => {
+  const caAt = html.indexOf('id="ca-onboarding"');
+  const wifiAt = html.indexOf('id="wifi-only-capture"');
+  const verifyAt = html.indexOf('id="verify"');
+  const cleanupAt = html.indexOf('id="cleanup"');
+  const advancedAt = html.indexOf('id="wireguard-advanced"');
+  assert.ok(caAt > 0 && wifiAt > caAt, "CA onboarding must precede phone Wi-Fi settings");
+  assert.ok(verifyAt > wifiAt && cleanupAt > verifyAt, "Verify/cleanup must follow phone settings");
+  assert.ok(advancedAt > cleanupAt, "WireGuard advanced section must be outside the ordinary Wi-Fi-only flow");
+
+  const ordinary = html.slice(wifiAt, advancedAt);
+  assert.ok(ordinary.includes("Option A — Explicit HTTP proxy"), "HTTP proxy option missing");
+  assert.ok(ordinary.includes("Option B — Wi-Fi-only Gateway"), "Wi-Fi-only transparent gateway option missing");
+  assert.ok(ordinary.includes("SingBox/TUN/pf"), "transparent backend label missing");
+  assert.ok(ordinary.includes("Router/Gateway"), "phone Wi-Fi gateway field missing");
+  assert.ok(ordinary.includes("HTTP proxy = Off"), "Wi-Fi-only gateway must require HTTP proxy off");
+  assert.ok(ordinary.includes("root"), "root prerequisite missing");
+  assert.ok(ordinary.includes("GPL-3.0"), "external sing-box GPL prerequisite missing");
+  assert.ok(ordinary.includes("does not bundle"), "non-bundled sing-box boundary missing");
+  assert.ok(ordinary.includes("does not self-elevate"), "no self-elevation statement missing");
+  assert.ok(ordinary.includes("proxybot gateway doctor"), "doctor availability guide missing");
+  assert.ok(ordinary.includes('sudo proxybot gateway start --transport singbox'), "SingBox start command missing");
+  assert.ok(!ordinary.includes("gateway start --transport wireguard"), "WireGuard must not be an ordinary gateway option");
+  assert.ok(!ordinary.includes("gateway peer add"), "WireGuard peer import must not be in ordinary onboarding");
+  assert.ok(ordinary.includes("Restore") || ordinary.includes("restore") || html.slice(cleanupAt, advancedAt).includes("restore"), "cleanup wording missing");
+
+  const wireguard = html.slice(advancedAt);
+  for (const needle of [
+    "Advanced / developer opt-in — WireGuard VPN (NOT Wi-Fi-only)",
+    "WireGuard is a VPN protocol, not an ordinary Wi-Fi-only gateway",
+    "must run a WireGuard client",
+    "enable a VPN tunnel",
+    "cannot establish WireGuard",
     'proxybot gateway peer add "Phone" --qr terminal',
     "proxybot gateway start --transport wireguard",
     "proxybot gateway status",
     "proxybot gateway stop",
-    "sudo proxybot gateway start",
+    'id="wg-peer-state"',
+    'id="wg-daemon-state"',
+    "one-time config/QR",
+    "not physical phone validation",
+    "No direct UDP NAT, QUIC decryption, DNS decryption, or DNS inspection is claimed",
   ]) {
-    assert.ok(html.includes(command), `missing setup command ${command}`);
+    assert.ok(wireguard.includes(needle), `missing advanced WireGuard wording/command: ${needle}`);
   }
-  assert.ok(html.includes("id=\"wg-peer-state\""));
-  assert.ok(html.includes("id=\"wg-daemon-state\""));
-  assert.ok(html.includes("one-time QR/config"));
-  assert.ok(html.includes("not physical-device validation"));
-  assert.ok(html.includes("not a claim of physical phone/browser validation"));
+  assert.ok(!html.includes("Rust WireGuard first"), "legacy WireGuard-first ordinary gateway label remains");
   assert.ok(!html.includes("HTTP/80: verified on phone"));
   assert.ok(!html.includes("TUN ingress: verified"));
   assert.ok(!html.includes("HTTPS decryption: verified"));
-  assert.ok(html.includes("No direct UDP NAT, QUIC decryption, DNS decryption, or DNS inspection is claimed"));
+  assert.ok(html.includes('id="qr"'));
+  assert.ok(html.includes("setup.ca_page_url"));
+  assert.ok(html.includes("install it manually"));
+  assert.ok(html.includes("CA certificate") && html.includes("ca.key"));
+  assert.ok(html.includes('id="gateway-doctor-summary"'));
+  assert.ok(html.includes('id="gateway-tab-doctor-summary"'));
+  assert.ok(html.includes('id="wireguard-advanced"'));
 });
 
 check("Gateway helpers keep confirmed, inferred, unknown and policy semantics distinct", () => {
@@ -145,14 +179,82 @@ check("Gateway helpers keep confirmed, inferred, unknown and policy semantics di
   assert.equal(gatewayUi.peerStatusText({ online: true }), "online");
   assert.equal(gatewayUi.peerStatusText({ online: false, last_handshake_at_ms: 1 }), "idle / handshake old");
   assert.equal(gatewayUi.peerStatusText({ online: false, last_handshake_at_ms: null }), "no handshake");
-  assert.equal(
-    gatewayUi.transportLabel("wireguard"),
-    "WireGuard (Release Candidate, opt-in)"
-  );
-  assert.ok(gatewayUi.transportLabel("singbox").includes("SingBox (Beta compatibility)"));
+  assert.ok(gatewayUi.transportLabel("wireguard").includes("WireGuard"));
+  assert.ok(gatewayUi.transportLabel("wireguard").includes("not Wi-Fi-only"));
+  assert.ok(gatewayUi.transportLabel("wireguard").includes("VPN"));
+  assert.ok(gatewayUi.transportLabel("singbox").includes("SingBox"));
+  assert.ok(gatewayUi.transportLabel("singbox").includes("Wi-Fi-only"));
   assert.equal(gatewayUi.healthClass("running"), "health-running");
   assert.equal(gatewayUi.healthClass("stale"), "health-warn");
   assert.equal(gatewayUi.timelineLabel("counters_updated"), "Counters updated");
+});
+
+check("Gateway doctor helpers keep blocked/warning/unknown distinct and never report unknown as OK", () => {
+  assert.equal(gatewayUi.doctorStatusLabel("ok"), "OK");
+  assert.equal(gatewayUi.doctorStatusLabel("warning"), "WARN");
+  assert.equal(gatewayUi.doctorStatusLabel("blocked"), "BLOCKED");
+  assert.equal(gatewayUi.doctorStatusLabel("unknown"), "UNKNOWN");
+  assert.equal(gatewayUi.doctorStatusLabel(undefined), "UNKNOWN");
+  assert.equal(gatewayUi.doctorStatusClass("blocked"), "health-bad");
+  assert.equal(gatewayUi.doctorStatusClass("warning"), "health-warn");
+  assert.equal(gatewayUi.doctorStatusClass("unknown"), "health-muted");
+  const report = {
+    effective_transport: "singbox",
+    overall: "blocked",
+    checks: [
+      { id: "privileges", title: "root privilege", status: "blocked", detail: "needs root", hint: "sudo" },
+      { id: "singbox_version_compatibility", title: "sing-box version", status: "unknown", detail: "not verified" },
+      { id: "backend_lease", title: "lease", status: "ok", detail: "free" },
+      { id: "launchd_service", title: "LaunchDaemon", status: "warning", detail: "installed" },
+    ],
+  };
+  const summary = gatewayUi.doctorSummary(report);
+  assert.ok(summary.includes("BLOCKED"));
+  assert.ok(summary.includes("singbox"));
+  assert.ok(summary.includes("1 blocked"));
+  assert.ok(summary.includes("1 warning"));
+  assert.ok(summary.includes("1 unknown"));
+  assert.equal(gatewayUi.doctorSummary(null), "Gateway availability unavailable.");
+  const rows = gatewayUi.doctorChecks(report);
+  assert.equal(rows.length, 4);
+  assert.equal(rows[0].statusLabel, "BLOCKED");
+  assert.equal(rows[0].hint, "sudo");
+  assert.equal(rows[1].statusLabel, "UNKNOWN");
+  assert.notEqual(rows[1].statusLabel, "OK");
+  assert.equal(rows[3].statusLabel, "WARN");
+  assert.equal(gatewayUi.doctorChecks(null).length, 0);
+  assert.ok(html.includes("/api/gateway/doctor?transport="));
+  assert.ok(html.includes("loadGatewayDoctor(\"singbox\""));
+  assert.ok(html.includes("loadGatewayDoctor(\"wireguard\""));
+  assert.ok(html.includes("GWUI.doctorChecks"));
+  assert.ok(html.includes("gateway-tab-doctor-summary"));
+});
+
+check("Public CA page serves scan-download-manual-install Wi-Fi-only guidance only", () => {
+  assert.ok(caHtml.includes("ProxyBot public CA setup"));
+  assert.ok(caHtml.includes("Download CA certificate"));
+  assert.ok(caHtml.includes("Scan the public CA QR code"));
+  assert.ok(caHtml.includes("install manually"));
+  assert.ok(caHtml.includes("{{CA_URL}}"));
+  assert.ok(caHtml.includes("{{PROXY}}"));
+  assert.ok(caHtml.includes("{{GATEWAY_SECTION}}"));
+  assert.ok(caHtml.includes("iPhone / iPad"));
+  assert.ok(caHtml.includes("Android"));
+  assert.ok(caHtml.includes("Trusted credentials"));
+  assert.ok(caHtml.includes("Wi-Fi"));
+  assert.ok(caHtml.includes("HTTP proxy"));
+  assert.ok(caHtml.includes("Router/Gateway"));
+  assert.ok(caHtml.includes("Clean up and restore"));
+  assert.ok(caHtml.includes("ca.key"));
+  assert.ok(caHtml.includes("never served here") || caHtml.includes("are never served here"));
+  assert.ok(!caHtml.includes("WireGuard"));
+  assert.ok(!caHtml.includes("--transport wireguard"));
+  assert.ok(!caHtml.includes("gateway peer add"));
+  assert.ok(!caHtml.includes("VPN tunnel"));
+  assert.ok(!caHtml.includes("VPN client"));
+  assert.ok(!caHtml.includes("<script"));
+  assert.ok(!caHtml.toLowerCase().includes("begin certificate"));
+  assert.ok(!caHtml.toLowerCase().includes("private key-----"));
 });
 
 check("Gateway freshness distinguishes live samples from unknown counters", () => {

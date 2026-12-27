@@ -73,7 +73,7 @@ struct Cli {
 enum Command {
     /// Start the HTTP proxy and local web UI.
     Start(StartArgs),
-    /// Manage Gateway Beta (TUN + sing-box).
+    /// Manage the Wi-Fi-only transparent Gateway (macOS Beta; SingBox/TUN/pf). WireGuard is an explicit advanced/developer opt-in.
     #[cfg(target_os = "macos")]
     Gateway(GatewayArgs),
     /// Show or reset app rules.
@@ -160,7 +160,7 @@ struct GatewayArgs {
 #[derive(Subcommand)]
 #[cfg(target_os = "macos")]
 enum GatewayCommand {
-    /// Start Gateway (macOS; default SingBox (Beta compatibility); root). Use `--transport wireguard` for the WireGuard (Release Candidate, opt-in) path.
+    /// Start Gateway (macOS; Wi-Fi-only transparent SingBox/TUN/pf Beta; root + external sing-box). Advanced/developer WireGuard VPN opt-in: `--transport wireguard` (requires a WireGuard client/config/VPN on the phone; not Wi-Fi-only).
     Start {
         /// Reject UDP/443 (QUIC fallback test).
         #[arg(long)]
@@ -177,7 +177,7 @@ enum GatewayCommand {
         /// Per-device source-IP routing file.
         #[arg(long)]
         devices: Option<std::path::PathBuf>,
-        /// Explicit backend selection: `singbox` (Beta compatibility, legacy default) or `wireguard` (Release Candidate, opt-in). The default remains singbox until the MIN-26 GA decision.
+        /// Explicit backend: `singbox` (Wi-Fi-only transparent gateway, default) or `wireguard` (advanced/developer VPN opt-in; requires a WireGuard client/config/VPN on the phone and is not Wi-Fi-only).
         #[arg(long, default_value = "singbox")]
         transport: String,
         /// WireGuard peer state (default: <data-dir>/wireguard/peers.json).
@@ -193,7 +193,7 @@ enum GatewayCommand {
         #[arg(long, default_value = "0.0.0.0")]
         wg_bind: std::net::IpAddr,
     },
-    /// Stop Gateway Beta and restore networking.
+    /// Stop Gateway and restore networking.
     Stop,
     /// Install Gateway service (root).
     InstallService(launchd::InstallServiceArgs),
@@ -229,7 +229,7 @@ enum GatewayCommand {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Manage WireGuard peers, keys, configs, and QR onboarding.
+    /// Advanced/developer WireGuard peers, keys, configs and QR onboarding (requires a WireGuard client/VPN on the phone; not Wi-Fi-only).
     Peer(wireguard_peer::PeerCliArgs),
     /// Inspect backend selection, exclusivity, platform prerequisites and migration hints without printing secrets (does not execute user paths).
     Doctor(gateway_doctor::DoctorArgs),
@@ -321,35 +321,40 @@ fn print_command_list() {
     println!("        proxybot start");
     println!("        proxybot start --no-open --proxy-port 9090");
     println!();
-    println!("GATEWAY (default: SingBox (Beta compatibility); root + user-supplied sing-box, not bundled)");
-    println!("  gateway start [--block-quic] [--singbox <PATH>] [--tun <NAME>]");
+    println!("WI-FI-ONLY GATEWAY (macOS Beta; transparent SingBox/TUN/pf; root + external sing-box, not bundled)");
+    println!("  Phone: Wi-Fi Router/Gateway = Mac LAN IP, HTTP proxy = Off (DNS may stay on router).");
+    println!("  Prerequisites: macOS root/TUN/pf and a separately installed GPL-3.0 sing-box");
+    println!("  built with -tags with_gvisor; ProxyBot does not bundle it or self-elevate.");
+    println!("  gateway start [--transport singbox] [--block-quic] [--singbox <PATH>] [--tun <NAME>]");
     println!("                [--client-ip <IP> | --devices <FILE>]");
-    println!("      Default remains SingBox (Beta compatibility) until the MIN-26 GA decision.");
-    println!("  gateway stop        stop the supervisor and restore pf/forwarding");
+    println!("      Default selects the Wi-Fi-only transparent SingBox/TUN/pf gateway.");
+    println!("  gateway stop        stop the gateway and restore networking");
     println!("  gateway status      show lifecycle state and network health");
     println!("  gateway doctor [--transport singbox|wireguard] [--singbox <PATH>]");
     println!("                 [--wg-state <FILE>] [--tun <NAME>] [--block-quic]");
-    println!("      Typed compatibility preflight: selection, exclusivity lease, root/TUN/pf,");
-    println!("      external sing-box availability, version hint, WireGuard RC prerequisites.");
-    println!("      Never executes user paths, prints no secrets, and reports unknown checks as UNKNOWN.");
+    println!("      Typed read-only preflight: selection, exclusivity lease, root/TUN/pf,");
+    println!("      external sing-box availability/version hint, and WireGuard prerequisites.");
+    println!("      Blocked/warning/unknown checks are never reported as ready; no paths executed.");
     println!("  gateway install-service [--singbox <PATH>] [--block-quic]");
     println!("                      install a LaunchDaemon (no autostart)");
     println!("  gateway uninstall-service");
     println!("                      remove the LaunchDaemon and clean up");
     println!("  Examples:");
-    println!("    sudo proxybot gateway start");
+    println!("    sudo proxybot gateway start --transport singbox");
     println!("    sudo proxybot gateway start --block-quic");
     println!("    sudo proxybot gateway start --devices minimal/examples/devices.json");
     println!("    proxybot gateway status");
     println!();
-    println!("GATEWAY WIREGUARD — WireGuard (Release Candidate, opt-in); no root/TUN/pf/sing-box");
+    println!("ADVANCED / DEVELOPER — WIREGUARD VPN OPT-IN (NOT Wi-Fi-only)");
+    println!("  WireGuard requires a WireGuard client, imported peer config/QR and an active VPN");
+    println!("  tunnel on the phone; phone Wi-Fi gateway/HTTP-proxy fields alone cannot establish it.");
     println!("  gateway start --transport wireguard [--wg-state FILE] [--wg-handoff ADDR]");
+    println!("      Explicit opt-in; no root/TUN/pf/sing-box required.");
     println!("      IPv4 TCP/80 and TCP/443 to the local MITM adapter, plus UDP/53 DNS relay.");
     println!("      Policy: DNS=relay(uninspected); UDP/QUIC=blocked(uninspected); IPv6=blocked;");
     println!("      no direct UDP NAT or QUIC/DNS decryption is claimed.");
-    println!("      Legacy default remains SingBox (Beta compatibility) until the MIN-26 GA decision.");
     println!();
-    println!("GATEWAY PEERS (WireGuard configuration / keys / QR)");
+    println!("ADVANCED WIREGUARD PEERS (VPN client configuration / keys / QR; not Wi-Fi-only)");
     println!("  gateway peer list");
     println!("  gateway peer add <NAME> [--endpoint-host HOST] [--endpoint-port PORT]");
     println!("      [--qr terminal|svg|none] [--lan-ip IP] [--state FILE]");
@@ -729,7 +734,7 @@ async fn run_start(args: StartArgs) -> Result<()> {
         println!("  Gateway         LEGACY pf side-router enabled (unsupported)");
     } else {
         #[cfg(target_os = "macos")]
-        println!("  Gateway Beta    sudo proxybot gateway start  (TUN + sing-box; root)");
+        println!("  Gateway Beta    sudo proxybot gateway start --transport singbox  (Wi-Fi-only transparent gateway; root + external sing-box)");
     }
     if args.gateway && args.block_quic {
         println!("  QUIC            blocked for the device subnet (forces TCP fallback)");

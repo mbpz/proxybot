@@ -123,17 +123,43 @@ CA page         http://<computer LAN IP>:8090/
 
 The web UI is loopback-only; the CA page and proxy are reachable on the LAN.
 
-## Connect the device
+## Connect the device (Wi-Fi only)
 
-1. Connect the device to the same Wi-Fi.
-2. Set its HTTP proxy to `<computer LAN IP>:8088`.
-3. Keep gateway/DNS automatic for this mode.
-4. Open `http://<computer LAN IP>:8090/` on the device.
-5. Install the certificate and enable trust:
-   - iOS: Settings → General → VPN & Device Management, then
-     Settings → General → About → Certificate Trust Settings.
-   - Android: install as a user CA.
-6. Trust the ProxyBot CA on the device; no host OS trust is needed for the device proxy.
+Ordinary onboarding changes only the phone's Wi-Fi settings and never requires a
+WireGuard client or VPN app. The certificate flow is unified: **public CA QR in
+Setup → phone scans QR and opens the public CA page → downloads `ca.crt` →
+manually installs/trusts it**. The QR encodes only `http://<computer LAN IP>:8090/`
+and never contains `ca.key`, peer configs or secrets.
+
+1. Connect the phone to the same Wi-Fi as the computer.
+2. In the local Web UI **Setup** tab, show the **public CA QR code** and scan it
+   with the phone camera. The phone opens the public CA page served by the
+   computer (`http://<computer LAN IP>:8090/`).
+3. Tap **Download CA certificate**, then install and trust it manually:
+   - iOS: Settings → General → VPN & Device Management → install the profile,
+     then Settings → General → About → Certificate Trust Settings → enable full
+     trust for “ProxyBot Local CA”.
+   - Android: Settings → Security → Encryption & credentials → Install a
+     certificate → CA certificate; confirm “ProxyBot Local CA” under Trusted
+     credentials → User. Android 7+ user CAs only affect clients that honor
+     them; MIUI/OEM browsers, system tools and certificate-pinned apps may warn
+     or fail. Do not disable security warnings or root the phone.
+   - Only transfer public `ca.crt`; never share `ca.key`, private keys or peer
+     configs/QRs. No host OS trust is needed for the device proxy.
+4. Choose one Wi-Fi-only capture option:
+   - **Explicit HTTP proxy (default, no admin):** on the phone set Wi-Fi →
+     Configure proxy → Manual → Server `<computer LAN IP>:8088`. Leave
+     Router/Gateway and DNS unchanged.
+   - **Optional Wi-Fi-only Gateway (macOS Beta, transparent SingBox/TUN/pf):**
+     on the phone set Wi-Fi **Router/Gateway** to `<computer LAN IP>` and
+     **HTTP proxy = Off**; DNS can stay on the router. This is the only ordinary
+     Wi-Fi-only gateway path and does not use WireGuard. It requires macOS
+     root/TUN/pf plus a separately installed, unmodified GPL-3.0 sing-box built
+     with `-tags with_gvisor` (ProxyBot does not bundle it and does not
+     self-elevate). Check `proxybot gateway doctor` in the local Web UI before
+     starting; blocked/warning/unknown checks are not ready. If the phone cannot
+     set a Wi-Fi gateway or the Mac prerequisites are unavailable, use explicit
+     HTTP proxy instead.
 
 ## Verify HTTPS
 
@@ -152,23 +178,35 @@ If the CA page is unreachable from the device:
 
 ## Stop and restore
 
-1. Disable the device HTTP proxy.
-2. Confirm normal browsing still works.
-3. Stop ProxyBot with Ctrl+C.
-4. Remove the test CA from the device if it is no longer needed.
+1. On the phone, restore Wi-Fi HTTP proxy to Off/Automatic. If you used the
+   Wi-Fi-only Gateway, restore Wi-Fi Router/Gateway to Automatic/DHCP and keep
+   HTTP proxy Off.
+2. Stop Gateway if it is running (`sudo proxybot gateway stop` on the Mac) and
+   stop ProxyBot with Ctrl+C.
+3. Confirm normal browsing still works.
+4. Remove “ProxyBot Local CA” from the phone trust store (iOS profile/trust
+   settings; Android Trusted credentials → User) when it is no longer needed.
 
 ## Gateway Beta
 
-Gateway is macOS only and is a separate **Beta** path. The current source
-binary ships the Rust-native WireGuard **Release Candidate opt-in** path
-(`--transport wireguard`; no root/TUN/pf/sing-box); the explicit SingBox Beta
-compatibility path retains TUN + pf + root and requires a separately installed,
-non-bundled sing-box built with `-tags with_gvisor`. The MIN-26 decision
-(ADR-0020) keeps the legacy `gateway start` default as SingBox Beta
-compatibility and explicit `--transport singbox` as fallback/rollback; no GA,
-default switch or physical-device acceptance is claimed. Source version 2.2.0 (prepared for upcoming `minimal-v2.2.0`) includes the
-Rust WireGuard Gateway RC; published 2.1.1 predates it, so use current
-source/local unsigned community build for Gateway until publication. See
+Gateway is macOS only and a separate **Beta** path. Per
+[ADR-0021](adr/0021-wifi-only-gateway-and-ca-onboarding.md), the ordinary
+Wi-Fi-only gateway is **only** the transparent SingBox/TUN/pf path: on the
+phone set Wi-Fi Router/Gateway = the Mac's reachable LAN IP and HTTP proxy =
+Off (DNS may stay on the router). It requires macOS root/TUN/pf and a separately
+installed, unmodified GPL-3.0 sing-box built with `-tags with_gvisor`; ProxyBot
+does not bundle or redistribute it, and does not self-elevate. Run
+`proxybot gateway doctor` first and treat blocked/warning/unknown checks as not
+ready; fall back to explicit HTTP proxy when unavailable.
+
+WireGuard is a VPN protocol and is **not** a Wi-Fi-only gateway: the phone must
+run a WireGuard client, import a peer config/QR and enable a VPN tunnel. It is
+kept only as an explicit advanced/developer opt-in outside ordinary onboarding;
+it does not require root/TUN/pf/sing-box. The default `gateway start` remains
+the transparent SingBox path (Beta), and WireGuard is selected only with
+`--transport wireguard`. No GA, default switch, or physical-device acceptance
+is claimed. Source version 2.2.0 (prepared for upcoming `minimal-v2.2.0`)
+includes the Gateway code; published 2.1.1 predates it. See
 [Gateway Beta](gateway-beta.md) and [Gateway release notes](gateway-release-notes.md).
 
 ## Uninstall / update
