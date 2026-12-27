@@ -1,0 +1,6 @@
+MIN-38 D6-K BLOCKED / NOT CLAIMED
+- Real Apple Developer ID credentials, real codesign signing, real notarytool submission, real stapler validation, real spctl Gatekeeper and clean external Mac validation: BLOCKED/UNKNOWN; not executed; no real secrets read.
+- GitHub Release/publication of stable Desktop: NOT DONE; workflow stops at gated dry-run artifact upload only; no action-gh-release/contents write.
+- Current main license inventory has rune-a11y UNKNOWN; workflow --require-clear gate keeps real stable dry-run fail-closed until D6-I/license clearance resolves it.
+- Windows runtime/Preview/signing, physical device WireGuard, real privileged Gateway start/stop: BLOCKED/not claimed.
+- Fake-tool tests only validate orchestration/negative behavior; they are not a real signing/notarization/Gatekeeper receipt.

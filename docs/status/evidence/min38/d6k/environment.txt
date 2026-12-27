@@ -1,0 +1,12 @@
+issue=MIN-38 / PB2-D6-K credential-gated Desktop stable signing orchestration
+date=2026-12-27
+base_main=99b83073752a95b4325dd6bc7f69769a1f29f513
+branch=claude/pb2-d6k-stable-signing
+worktree=.agents/worktrees/claude-pb2-d6k-stable-signing
+real_apple_credentials_used=false
+real_developer_id_signing_performed=false
+real_notarytool_submission_performed=false
+real_stapler_or_gatekeeper_performed=false
+release_published=false
+fake_tools_only_tests=true
+license_clear_gate_note=current main inventory has rune-a11y UNKNOWN and workflow requires --require-clear before signing; D6-I owns resolution

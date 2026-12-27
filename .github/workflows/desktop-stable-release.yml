@@ -1,10 +1,13 @@
-name: Desktop stable release (fail-closed signing gate)
+name: Desktop stable release (credential-gated signing dry-run, no publication)
 
 # Independent Desktop stable channel: desktop-vX.Y.Z tags only (preview tags
-# are handled by desktop-preview-release.yml and skipped here). This skeleton
-# intentionally FAILS CLOSED until real Developer ID/hardened-runtime/
-# notarization/stapler/Gatekeeper evidence exists; it never publishes an
-# unsigned artifact as stable and never moves minimal-v* tags.
+# are handled by desktop-preview-release.yml and skipped here). Without real
+# Developer ID/notarization credentials/tools this workflow fails closed; with
+# credentials it performs real codesign/notarytool/stapler/spctl verification
+# and stops at a gated dry-run artifact upload. It never publishes a GitHub
+# Release, never labels unsigned Preview as stable, and never moves minimal-v*
+# tags. Real external acceptance remains BLOCKED until a separate signing/
+# release pipeline and clean external Mac validation exist.
 on:
   push:
     tags:
@@ -51,8 +54,8 @@ jobs:
             exit 1
           fi
 
-  stable-gate:
-    name: Fail-closed stable signing/notarization/Gatekeeper gate
+  stable-dry-run:
+    name: Credential-gated stable signing/notarization dry-run (no publication)
     needs: validate
     if: ${{ !contains(github.ref_name, '-preview.') }}
     runs-on: macos-latest
@@ -63,7 +66,46 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Verify stable signing credential names (step-level env only)
+      - name: Verify checkout matches validated stable tag commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse --verify HEAD)"
+          expected="${{ needs.validate.outputs.commit }}"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "checkout $actual differs from validated tag commit $expected" >&2
+            exit 1
+          fi
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Add macOS arm64 Rust target
+        run: rustup target add aarch64-apple-darwin
+      - name: Cache cargo (no signing secrets in build/cache steps)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/target
+          key: desktop-stable-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock') }}
+          restore-keys: desktop-stable-${{ runner.os }}-arm64-
+      - name: Check MIN-47 Rune pin/lock/license inputs
+        shell: bash
+        run: python3 -I desktop/scripts/check_rune_pin.py --no-source
+      - name: Build desktop arm64 release binary (pinned git source; no secrets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
+          cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
+      - name: Generate + enforce license/notice closure gate (fail closed; no secrets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_release_inventory.py \
+            --output-dir "$RUNNER_TEMP/desktop-inventory" \
+            --require-clear
+      - name: Verify stable signing credential names and tools (step-level env only)
         shell: bash
         env:
           DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64: ${{ secrets.DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64 }}
@@ -74,14 +116,42 @@ jobs:
           DESKTOP_APPLE_NOTARY_ISSUER_ID: ${{ secrets.DESKTOP_APPLE_NOTARY_ISSUER_ID }}
           DESKTOP_APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.DESKTOP_APPLE_NOTARY_KEY_P8_BASE64 }}
         run: bash .github/scripts/desktop-signing-preflight.sh --require-stable
-      - name: Fail closed — real signing/notarization chain is not implemented
+      - name: Run credential-gated stable signing/notarization/staple/Gatekeeper dry-run (step-level secrets only)
+        shell: bash
+        env:
+          DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64: ${{ secrets.DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64 }}
+          DESKTOP_MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DESKTOP_MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          DESKTOP_MACOS_KEYCHAIN_PASSWORD: ${{ secrets.DESKTOP_MACOS_KEYCHAIN_PASSWORD }}
+          DESKTOP_MACOS_SIGNING_IDENTITY: ${{ secrets.DESKTOP_MACOS_SIGNING_IDENTITY }}
+          DESKTOP_APPLE_NOTARY_KEY_ID: ${{ secrets.DESKTOP_APPLE_NOTARY_KEY_ID }}
+          DESKTOP_APPLE_NOTARY_ISSUER_ID: ${{ secrets.DESKTOP_APPLE_NOTARY_ISSUER_ID }}
+          DESKTOP_APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.DESKTOP_APPLE_NOTARY_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_stable_sign.py sign \
+            --binary "desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike" \
+            --inventory-dir "$RUNNER_TEMP/desktop-inventory" \
+            --tag "${{ needs.validate.outputs.tag }}" \
+            --version "${{ needs.validate.outputs.version }}" \
+            --commit "${{ needs.validate.outputs.commit }}" \
+            --output-dir "$RUNNER_TEMP/desktop-stable-dist"
+      - name: Verify final stable archive/manifest/receipt with real tool recheck (no secrets)
         shell: bash
         run: |
           set -euo pipefail
-          # No mutable repository variable or self-attested JSON is an input to
-          # this gate. It is intentionally unconditional fail-closed until a
-          # real codesign/notarytool/stapler/Gatekeeper chain exists.
-          python3 .github/scripts/desktop_release_package.py stable-gate \
+          python3 .github/scripts/desktop_stable_sign.py verify \
+            --artifact-dir "$RUNNER_TEMP/desktop-stable-dist" \
             --tag "${{ needs.validate.outputs.tag }}" \
             --version "${{ needs.validate.outputs.version }}" \
             --commit "${{ needs.validate.outputs.commit }}"
+      - name: Upload gated stable dry-run artifact only (no GitHub Release publication)
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-stable-dry-run-not-published
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/desktop-stable-dist/proxybot-desktop-*-stable-macos-arm64.tar.gz
+            ${{ runner.temp }}/desktop-stable-dist/*.sha256
+            ${{ runner.temp }}/desktop-stable-dist/release-manifest.json
+            ${{ runner.temp }}/desktop-stable-dist/stable-signing-receipt.json
+            ${{ runner.temp }}/desktop-stable-dist/RELEASE-STATUS.txt
