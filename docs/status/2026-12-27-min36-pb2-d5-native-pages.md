@@ -3,18 +3,22 @@
 - **Date:** 2026-12-27
 - **Branch / worktree:** `dsh/pb2-d5-native-pages` at
   `.agents/worktrees/dsh-pb2-d5-native-pages`
-- **Base:** `main@c6b9b2f35bc35afb663e3fb6195b79fb6eab34fe`
+- **Base / merge:** implemented from
+  `main@c6b9b2f35bc35afb663e3fb6195b79fb6eab34fe`; accepted by the supervisor
+  and fast-forward merged into `main` at `1954f91`.
 - **Status:** **D5-A/D5-B/D5-C engine/core + pure page-model phase complete;
   shared Desktop wiring intentionally deferred to the post-D4 supervisor
-  phase. NOT Done, not a release, no physical-device claim.**
+  phase.** This foundation is merged into `main`; **MIN-36 remains In Progress**,
+  not a release, with no physical-device claim.
 - **Isolation:** only `crates/proxybot-core/src/**`,
   `crates/proxybot-engine/src/**`, new `desktop/src/d5_*.rs` files and the
   reviewer-requested `desktop/tests/d5_model_harness.rs` were edited/added.
   Shared Desktop files owned by D4
   (`bridge.rs`, `app.rs`, `components.rs`, `engine_backend.rs`, `tests.rs`,
   `navigation.rs`, `diagnostics.rs`, `redaction.rs`) were not edited;
-  `minimal/` and MIN-38 release scripts were not edited. No main, push, Linear,
-  tag or Release change was made.
+  `minimal/` and MIN-38 release scripts were not edited. The implementation
+  work made no main, push, Linear, tag or Release change; the supervisor merged
+  and pushed this reviewed foundation only.
 
 ## 0. Result
 
@@ -251,7 +255,9 @@ Evidence includes:
 | Real Gateway recovery/start/stop with root/TUN/pf/launchd or WireGuard daemon | **BLOCKED / NOT RUN** (existing engine tests only; no root/system mutation in D5) |
 | Physical phone/PC WireGuard QR/config onboarding and handshake | **BLOCKED**, owned by MIN-24; D5 only generates and inspects local configs/QR |
 | Real Rune D5 UI rendering/headless D5 evidence | **NOT RUN**; no shared desktop wiring in this phase |
-| D5 Done / release / GA / MIN-26 default switch | **NOT DONE**; no main/push/Linear/tag/Release changes |
+| D5 Done / release / GA / MIN-26 default switch | **NOT DONE**; the supervisor merged only the D5-A/B/C foundation into main |
 
-The D5-A/B/C engine/core and pure page-model phase stops for supervisor
-review.
+The D5-A/B/C engine/core and pure page-model foundation was accepted and
+merged into `main`. MIN-36 remains In Progress until the post-D4 shared
+Desktop wiring, real provider/UI integration and external validation are
+completed.
