@@ -1,0 +1,67 @@
+python syntax ok
+PASS: shell and Python syntax checks
+PASS: annotated desktop preview/stable tags resolve version+commit
+PASS: tag commit differing from checked-out commit rejected
+PASS: missing-tag / version mismatch rejected
+PASS: malformed preview/stable tag formats rejected
+PASS: Lite minimal-v* history is explicitly rejected as a Desktop tag
+PASS: lightweight tag rejected (annotated required)
+PASS: desktop Cargo.toml/Cargo.lock version mismatch rejected
+inventory/SBOM/license-notice bundle assertions passed
+PASS: deterministic desktop inventory/SBOM (counts derived from Cargo.lock; per-package Rune licenses/notices and UNKNOWN rune-a11y modeled)
+PASS: inventory --require-clear blocks stable while UNKNOWN rune-a11y license/notice remains
+community inventory assertions passed
+PASS: open-source-community policy mode keeps rune-a11y UNKNOWN and bundles required texts; missing/tampered/wrong-version policy rejected; strict --require-clear unchanged
+community policy/notice-preserved negatives passed
+negative rune-a11y hardcoded geometry/evidence declaration tests passed
+negative license/notice/hash tests passed
+negative provenance tests passed
+negative rune-a11y provenance tests passed
+PASS: negative license tests: wrong SPDX/missing text/unknown package rejected
+PASS: negative Rune notice tests: missing BSD/OFL/A11y/root notice rejected (rune-a11y stays UNKNOWN)
+PASS: negative notice/hash tests: tampered notices/license text/recorded hash rejected
+PASS: negative provenance tests: missing/stale/wrong-version/hash-tampered/spoofed-source rejected; --require-clear blocks remaining UNKNOWN/errors
+PASS: negative rune-a11y provenance tests: wrong version/missing text/hash/source/notice and hardcoded geometry/tags/evidence/Chromium headers/missingEvidence tamper rejected; UNKNOWN and --require-clear stay fail-closed
+PASS: community policy negatives: policy field/hash tamper and missing/tampered notices/SBOM/UNKNOWN rewrites rejected; strict --require-clear unchanged
+package icon source negative tests passed
+PASS: negative package icon source tests: missing/wrong-magic/truncated/empty icon refused
+PASS: package requires an arm64 Mach-O executable; x86_64 Mach-O and script fixtures rejected
+preview manifest/archive assertions passed
+PASS: unsigned Preview bundle/archive/checksums/source manifest and license/SBOM inclusion
+PASS: open-source-community artifact policy passes unsigned Preview bundle and rejects stable/signed/notarized claims
+deterministic package outputs passed
+PASS: identical inputs produce byte-identical Preview archive, sidecar and manifest
+PASS: packaging refuses to overwrite Lite (minimal/) assets
+PASS: unsigned Preview fails stable; all-true self-attested JSON and other commit/artifact receipts rejected by stable-gate/package/verify
+negative source rejected: DESKTOP_RELEASE_BLOCKED: manifest source mapping differs from release tag/version/commit
+PASS: negative tests: tampered manifest source commit rejected
+negative tamper rejected: DESKTOP_RELEASE_BLOCKED: archive checksum mismatch
+negative missing rejected: DESKTOP_RELEASE_BLOCKED: archive missing required license/SBOM/bundle files: THIRD_PARTY_INVENTORY.json, THIRD_PARTY_SBOM.cdx.json
+negative missing-bundle rejected: DESKTOP_RELEASE_BLOCKED: archive missing required license/SBOM/bundle files: THIRD_PARTY_LICENSES.md, THIRD_PARTY_NOTICES.md
+negative missing-icon rejected: DESKTOP_RELEASE_BLOCKED: archive missing required license/SBOM/bundle files: ProxyBot.app/Contents/Resources/ProxyBot.icns
+negative wrong-icon-magic rejected: DESKTOP_RELEASE_BLOCKED: packaged ProxyBot.icns: wrong ICNS app icon magic b'NOTA'; expected b'icns'
+negative truncated-icon rejected: DESKTOP_RELEASE_BLOCKED: packaged ProxyBot.icns: truncated/trailing ICNS app icon (declared 133914 != actual 64)
+negative empty-icon rejected: DESKTOP_RELEASE_BLOCKED: manifest app icon metadata has invalid bytes
+negative icon-field-wrong rejected: DESKTOP_RELEASE_BLOCKED: Info.plist CFBundleIconFile 'Wrong.icns' differs from expected 'ProxyBot.icns'
+negative icon-name-wrong rejected: DESKTOP_RELEASE_BLOCKED: Info.plist CFBundleIconName 'WrongIcon' differs from expected 'ProxyBot'
+negative icon-untracked rejected: DESKTOP_RELEASE_BLOCKED: archive contains files not listed in manifest: ProxyBot.app/Contents/Resources/ProxyBot.icns
+negative icon-metadata-missing rejected: DESKTOP_RELEASE_BLOCKED: manifest missing app icon metadata
+negative lite rejected: DESKTOP_RELEASE_BLOCKED: archive contains forbidden Lite/profile assets: proxybot-min-aarch64-apple-darwin.tar.gz
+negative extra-unlisted rejected: DESKTOP_RELEASE_BLOCKED: archive contains files not listed in manifest: unlisted-extra.txt
+negative symlink rejected: DESKTOP_RELEASE_BLOCKED: archive contains non-regular entry: ProxyBot.app/Contents/MacOS/evil-link (type b'2')
+negative hardlink rejected: DESKTOP_RELEASE_BLOCKED: archive contains non-regular entry: ProxyBot.app/Contents/MacOS/evil-hardlink (type b'1')
+negative duplicate rejected: DESKTOP_RELEASE_BLOCKED: archive contains duplicate entries
+negative traversal rejected: DESKTOP_RELEASE_BLOCKED: archive contains path traversal or non-canonical entry: '../escape.txt'
+negative bundle-id rejected: DESKTOP_RELEASE_BLOCKED: wrong bundle id 'com.proxybot.wrong'; expected 'com.proxybot.desktop'
+negative bundle-version rejected: DESKTOP_RELEASE_BLOCKED: bundle version does not match release version
+negative wrong-arch rejected: DESKTOP_RELEASE_BLOCKED: desktop binary is not arm64 (Mach-O cputype 0x01000007; expected 0x0100000c)
+negative malformed-binary rejected: DESKTOP_RELEASE_BLOCKED: desktop binary is too small to be a 64-bit Mach-O executable
+negative preview-number rejected: DESKTOP_RELEASE_BLOCKED: manifest previewNumber differs from tag
+negative archive-name rejected: DESKTOP_RELEASE_BLOCKED: archive name 'proxybot-desktop-0.0.1-preview-wrong-macos-arm64.tar.gz' differs from tag-derived expected 'proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz'
+PASS: negative archive tests: tamper checksum, missing license/SBOM/notice bundle/icon, wrong/truncated/empty ICNS, wrong Info.plist icon fields, untracked icon, missing icon metadata, Lite asset, extra unlisted file, wrong bundle id/version, links, duplicate, traversal, previewNumber/archive-name mismatch
+PASS: negative binary tests: x86_64 Mach-O and malformed/script payload rejected by verify
+PASS: signing preflight: preview unsigned, stable BLOCKED without secrets, READY only with names+tools, no secret output
+workflow YAML/security assertions passed
+PASS: workflow YAML parse + preview unsigned/no-secrets + stable credential-gated step-scoped secrets/dry-run/no-publish semantics
+PASS: preview build-macos runs secret-free cargo fetch --locked after target/cache setup and before build/inventory metadata
+DESKTOP-RELEASE-CONTRACT RESULT: PASS=30

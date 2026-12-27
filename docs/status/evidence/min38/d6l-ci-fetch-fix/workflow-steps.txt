@@ -1,0 +1,20 @@
+build-macos step order (from YAML):
+1. actions/checkout@v7
+2. actions/setup-python@v6
+3. Verify checkout matches validated preview tag commit
+4. Setup Rust
+5. Add macOS arm64 Rust target
+6. Cache cargo
+7. Fetch locked crates and pinned Rune inputs for offline metadata (no secrets)
+8. Check MIN-47 Rune pin/lock/license inputs
+9. Build desktop arm64 release binary (pinned git source)
+10. Generate + enforce strict license gate with owner-approved community notice policy
+11. Verify Preview is unsigned (no signing secrets read)
+12. Package unsigned macOS Preview bundle/archive/manifest
+13. Verify open-source-community Preview notice/license/SBOM policy
+14. Upload unsigned Preview artifacts
+
+fetch step YAML:
+name: Fetch locked crates and pinned Rune inputs for offline metadata (no secrets)
+shell: bash
+run: cargo fetch --locked --manifest-path desktop/Cargo.toml

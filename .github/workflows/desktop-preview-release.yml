@@ -134,6 +134,9 @@ jobs:
             desktop/target
           key: desktop-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock') }}
           restore-keys: desktop-${{ runner.os }}-arm64-
+      - name: Fetch locked crates and pinned Rune inputs for offline metadata (no secrets)
+        shell: bash
+        run: cargo fetch --locked --manifest-path desktop/Cargo.toml
       - name: Check MIN-47 Rune pin/lock/license inputs
         run: python3 -I desktop/scripts/check_rune_pin.py --no-source
       - name: Build desktop arm64 release binary (pinned git source)
