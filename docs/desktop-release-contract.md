@@ -3,6 +3,8 @@
 - **Status:** **SKELETON / NOT A RELEASE.** D6-A/B/C engineering skeleton only;
   no Desktop tag, GitHub Release, real signing, notarization, Gatekeeper,
   clean-external-Mac, Windows runtime or physical-device acceptance is claimed.
+  This revision applies the MIN-38 supervisor review fixes on top of unchanged
+  commit `50fe86c` (new follow-up commit; not amended).
 - **Date:** 2026-12-27
 - **Baseline / worktree:** `main@02c2875a24a000de7d73465bea57f13af7d1c04a`,
   branch `dsh/pb2-d6-desktop-release` at
@@ -89,20 +91,43 @@ The read-only inputs at the baseline are:
 The new `desktop_release_inventory.py` reuses the MIN-47 inputs without
 modifying them. It verifies the pin/lock hashes, git-source lock shape, Rune
 URL/rev/features, registry checksums, the absence of path entries, `sing-box` and
-`psychoscript`, the no-Rune guard for `minimal/`, and the six license hashes. It
-emits deterministic:
+`psychoscript`, the no-Rune guard for `minimal/`, and the required recorded
+Rune/Inter/Plex license hashes (required-file set, not a fixed count). It emits
+deterministic:
 
-- `THIRD_PARTY_INVENTORY.json` (schema 1): 74 locked packages, 50 Rune git,
-  23 registry, 1 workspace, 6 recorded license files, 22 **UNKNOWN**
-  transitive crates.io license entries; each record includes source/version and
-  recorded hashes, not a legal clearance.
-- `THIRD_PARTY_SBOM.cdx.json`: CycloneDX 1.5 with 73 components (the workspace
-  root is excluded); Rune/tokio are recorded as MIT, other registry packages
-  carry an explicit UNKNOWN license marker; no `sing-box`.
+- `THIRD_PARTY_INVENTORY.json` (schema 1). Package, registry, workspace,
+  Rune-git, component, notice and UNKNOWN counts are **derived from
+  `desktop/Cargo.lock` and the inputs**, not fixed constants. At the current
+  baseline the snapshot is 74 locked packages, 50 Rune git, 23 registry, 1
+  workspace, 6 recorded license files, 73 SBOM components, 52
+  notice-required packages and **23 UNKNOWN license/notice packages** (22
+  unaudited registry transitive packages plus `rune-a11y`). After D3 lands or
+  the lock/pin changes, regenerate and re-evidence; do not edit these snapshot
+  numbers into the script.
+- `THIRD_PARTY_SBOM.cdx.json`: CycloneDX 1.5 with components derived from the
+  same lock/package set (root excluded); no `sing-box`.
+
+License modeling is per package/notice, not blanket Rune MIT:
+
+- 47 explicit audited Rune MIT packages carry the Rune workspace MIT license
+  plus the Rune root third-party notice (`RUNE_KNOWN_MIT_NAMES` in the script);
+  a Rune package outside that explicit list becomes `UNKNOWN`.
+- `rune-svg` is **`MIT AND BSD-3-Clause`**, with the pinned
+  `RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt`, Rune LICENSE and root notice required.
+- `rune-text-fonts` is **`MIT AND OFL-1.1`**, with pinned Inter and IBM Plex Mono
+  OFL texts, Rune LICENSE and root notice required.
+- `rune-a11y` is **`UNKNOWN`** (not cleared SPDX composition) and carries its
+  `RUNE-A11Y-THIRD_PARTY_NOTICES.md` obligations: AccessKit (Apache-2.0 OR
+  MIT), Chromium BSD-style and kurbo (Apache-2.0 OR MIT).
+- Other registry packages remain `UNKNOWN`; `tokio` is MIT per the Desktop
+  notices; the workspace root is MIT.
+
+`--require-clear` fails closed while any UNKNOWN license/notice package exists;
+stable is additionally unconditionally blocked as described in §4.
 
 The Preview workflow calls the existing
 `desktop/scripts/check_rune_pin.py --no-source` (manifest, git-source lock,
-features, six license hashes) and runs the inventory/SBOM generator. **The full
+features, required license hashes) and runs the inventory/SBOM generator. **The full
 MIN-47 clean git-source fetch/build gate remains a separate prerequisite**:
 `desktop/scripts/git-source-gate.sh` requires a clean isolated Cargo home and
 network/proxy fetch and is not re-run by this D6 task or by the lightweight
@@ -124,10 +149,12 @@ including the pinned rev, lock and rune-preview build-script fingerprint.
 2. `supply-chain`: checkout the validated commit, run the MIN-47 pin checker and
    deterministic inventory/SBOM generation, upload `desktop-supply-chain`.
 3. `build-macos` (`macos-latest`): verify checkout equals the validated commit,
-   install stable Rust, run the pin check, build
-   `desktop/Cargo.toml` with `--release --locked`, regenerate the inventory,
-   assert the unsigned Preview status, package/verify the bundle and upload
-   `desktop-preview-macos-arm64`.
+   install stable Rust and `rustup target add aarch64-apple-darwin`, run the pin
+   check, build with `cargo build --release --locked --target
+   aarch64-apple-darwin --manifest-path desktop/Cargo.toml`, regenerate the
+   inventory, assert the unsigned Preview status, package/verify the bundle and
+   upload `desktop-preview-macos-arm64`. The workflow uses the fixed arm64
+   binary path, not the host-default path.
 4. `windows-compile-boundary` (`windows-latest`): verify checkout equals the
    validated commit and run `cargo check --locked`; upload only
    `windows-status.txt` containing `COMPILE_ONLY_NO_PREVIEW_ARTIFACT`.
@@ -136,28 +163,33 @@ including the pinned rev, lock and rune-preview build-script fingerprint.
    create a prerelease whose title/body explicitly say **UNSIGNED, NOT
    NOTARIZED**. No Apple secret is referenced anywhere in this workflow.
 
-The current build command targets the spike binary
-`desktop/target/release/proxybot-desktop-spike`, while the packaged .app uses
-the canonical Desktop identity `ProxyBot.app` / `ProxyBot` below. When D3-D5
-renames the package/binary, the workflow binary path and this contract must be
-updated together; the skeleton does not hide that transition.
+The current build command targets the arm64 spike binary
+`desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike`, while the
+packaged .app uses the canonical Desktop identity `ProxyBot.app` / `ProxyBot`
+below. When D3-D5 renames the package/binary, the workflow binary path and this
+contract must be updated together; the skeleton does not hide that transition.
+The packager rejects anything except a regular executable thin 64-bit
+little-endian Mach-O ARM64 `MH_EXECUTE`; shell scripts, x86_64 Mach-O and
+malformed/fat files are rejected by `package` and `verify`. The test fixture is
+a minimal synthetic Mach-O header, not a production binary.
 
 ### 3.2 Package identity and contents
 
-`desktop_release_package.py` packages an already-built binary and refuses to
-create a stable package without evidence. Canonical Preview identity:
+`desktop_release_package.py` packages an already-built arm64 Mach-O binary and
+only creates an unsigned Preview artifact. Stable packaging and verification are
+unconditionally blocked (no evidence JSON is accepted). Canonical Preview
+identity:
 
 - App: `ProxyBot.app`
 - Bundle id: `com.proxybot.desktop` (not the spike's
   `com.proxybot.rune-spike`)
 - Executable: `Contents/MacOS/ProxyBot`
 - `CFBundleName`: `ProxyBot`; `CFBundleDisplayName`: `ProxyBot Preview`
-  (Preview) or `ProxyBot` (stable)
 - `CFBundleShortVersionString` and `CFBundleVersion`: the tag/Cargo version
 - `LSMinimumSystemVersion`: `13.0`, `CFBundlePackageType=APPL`
 
 The app contains `Contents/Info.plist`, the executable, the root `LICENSE`, the
-Desktop `THIRD_PARTY_NOTICES.md`, the six license files, the deterministic
+Desktop `THIRD_PARTY_NOTICES.md`, the pinned license files, the deterministic
 inventory/SBOM and `RELEASE-STATUS.txt` under `Contents/Resources/`. The same
 license, notice, inventory, SBOM and status files are also at the archive top
 level for auditability.
@@ -177,15 +209,21 @@ a gzip mtime of 0. The sidecar `<archive>.sha256`, `release-manifest.json`
   `unsigned-preview-not-notarized`, `unsigned=true`, `notarized/stapled/gatekeeper=false`);
 - macOS arm64 artifact and the separate Windows compile-boundary status
   (`artifact=null`, `signing=unsigned-not-configured`);
-- license/notice hashes, inventory/SBOM hashes and six license-file hashes,
-  including the 22 UNKNOWN transitive license count;
+- license/notice hashes, inventory/SBOM hashes and license-file hashes,
+  including `unknownLicensePackages`, `unknownRegistryPackages`,
+  `unknownRunePackages` and `noticeRequiredPackages` copied from the
+  lock-derived inventory (currently 23/22/1/52; never hardcoded constants);
 - archive name/bytes/SHA-256 and every packaged file's path/bytes/SHA-256.
 
 Packaging refuses output under `minimal/`, `desktop/artifacts/` or `crates/`
 and refuses a non-empty output directory. Verification rejects forbidden
 `proxybot-min`, `minimal/`, installer, CA key, capture/history, peer, rules and
-profile entries. No historical artifact or Lite binary/CA/rules/profile is
-copied into the package.
+profile entries. It requires the archive's regular-file set to equal the
+manifest `files` list exactly; rejects extra unlisted files, missing manifest
+files, duplicate entries, symlinks, hardlinks, non-regular entries, absolute or
+traversal paths, and checks that archive name and `previewNumber` are derived
+from the tag. No historical artifact or Lite binary/CA/rules/profile is copied
+into the package.
 
 ### 3.3 Windows x64 boundary
 
@@ -209,10 +247,10 @@ title/body. `desktop-signing-preflight.sh --preview` prints
 The Preview workflow contains no `secrets.` reference. It does not run
 `codesign`, `notarytool`, `stapler` or `spctl` and does not fabricate receipts.
 
-### 4.2 Stable requirements
+### 4.2 Stable requirements and unconditional fail-closed gate
 
-Stable macOS artifacts require all of the following, with real receipts from a
-later dedicated signing pipeline:
+Stable macOS artifacts would require all of the following, with real receipts
+from a later dedicated signing pipeline:
 
 1. Developer ID Application signing.
 2. Hardened runtime.
@@ -221,12 +259,31 @@ later dedicated signing pipeline:
 5. Stapled ticket validation.
 6. Gatekeeper acceptance on a clean external Mac (separate machine evidence).
 
-The stable workflow (`desktop-stable-release.yml`) is deliberately only a
-fail-closed gate in this skeleton: it validates the stable tag, checks the
-presence of the six required CI secret **names** and macOS tools at step level,
-then requires a verified evidence file. It has no build, signing, notarization,
-upload or Release-publish action and no `contents: write`. The seven secret
-names are mapped only on the preflight step:
+The stable workflow (`desktop-stable-release.yml`) is deliberately **only an
+unconditionally failing gate** in this skeleton:
+
+- It validates the stable tag/version/commit and checks the presence of the six
+  required CI secret **names** plus macOS tools at step level, but it has no
+  build, signing, notarization, upload or Release-publish action, no
+  `contents: write`, no `action-gh-release` and no secrets outside the preflight
+  step.
+- The mutable `vars.DESKTOP_STABLE_SIGNING_EVIDENCE` bypass was removed. There
+  is no evidence-JSON input to the workflow. The final step invokes
+  `stable-gate` without evidence and always fails closed.
+- `stable-gate`, `package --channel stable` and `verify --channel stable` are
+  unconditionally `STABLE_GATE_BLOCKED` in this skeleton. A hand-written
+  all-true JSON, a receipt-shaped JSON for another tag/commit/artifact, or any
+  self-attested evidence is never accepted; there is no stable PASS path.
+- The packager does not read, validate or trust a supplied evidence file; the
+  test suite explicitly verifies that all-true JSON and other-commit/
+  other-artifact receipts fail through `stable-gate`, `package` and `verify`.
+- `desktop_release_inventory.py --require-clear` also fails while unknown
+  license/notice packages exist (currently 23: 22 registry plus `rune-a11y`).
+- Until a real codesign/notarytool/stapler/Gatekeeper chain is implemented and
+  actually executed against the artifact, every stable path stays blocked. This
+  skeleton contains none of that signing chain.
+
+The seven secret names are mapped only on the preflight step:
 
 - `DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64`
 - `DESKTOP_MACOS_DEVELOPER_ID_P12_PASSWORD`
@@ -238,31 +295,10 @@ names are mapped only on the preflight step:
 
 The preflight checks environment-variable presence and tool names only; it
 never prints secret values, reads unrelated local secrets or contacts Apple.
-The stable evidence JSON (schemaVersion 1) must declare:
-
-```json
-{
-  "schemaVersion": 1,
-  "channel": "stable",
-  "bundleId": "com.proxybot.desktop",
-  "version": "2.0.0",
-  "developerId": true,
-  "hardenedRuntime": true,
-  "codesignVerified": true,
-  "notarizationStatus": "Accepted",
-  "staplerValidated": true,
-  "gatekeeperAccepted": true
-}
-```
-
-`desktop_release_package.py stable-gate` checks only that the JSON fields and
-tag/version/commit shape match this schema; it does **not** cryptographically
-verify Apple receipts and performs no signing. It is a fail-closed placeholder,
-not evidence that the requirements were met. Do not set
-`DESKTOP_STABLE_SIGNING_EVIDENCE` or a signing secret unless real, externally
-verifiable receipts exist. Real credentials, notarization, stapling,
-Gatekeeper and clean-external-Mac evidence are **BLOCKED/UNKNOWN** in the
-current environment; no such receipt has been created here.
+Readiness is not a signature, notarization, stapling or Gatekeeper receipt. Real
+Apple credentials, notarization, stapling, Gatekeeper and clean-external-Mac
+evidence remain **BLOCKED/UNKNOWN** in the current environment; no such receipt
+has been created here.
 
 ## 5. Fake-tool regression (D6-D)
 
@@ -272,44 +308,67 @@ Run from the repository root:
 bash .github/scripts/test-desktop-release-contract.sh
 ```
 
-The test uses temporary git repositories, synthetic tags/commits, a fake shell
-binary and fake signing tools/environment only. It does not fetch Rune, sign,
-notarize, call Gatekeeper, read real secrets, tag this repo or publish anything.
-`PASS=17` currently covers:
+The test uses temporary git repositories, synthetic tags/commits, a minimal
+synthetic arm64 Mach-O header fixture (plus x86_64/script negative fixtures) and
+fake signing tools/environment only. It does not fetch Rune, sign, notarize,
+call Gatekeeper, read real secrets, tag this repo or publish anything. `PASS=20`
+currently covers:
 
 1. Bash/Python syntax for the new scripts.
 2. Annotated Preview/stable tags with matching version/commit accepted;
    tag/branch commit mismatch, tag/manifest/lock version mismatch, malformed
    forms, lightweight tags and `minimal-v*` channel reuse rejected.
-3. MIN-47 pin check (`--no-source`), deterministic inventory/SBOM and
-   license/package assertions (74/50/23/6/22; 73 SBOM components; no sing-box).
-4. Preview bundle/archive/checksums/source manifest/license/SBOM inclusion;
-   identical inputs produce byte-identical archive, sidecar and manifest.
-5. Packaging refuses output under `minimal/`; Preview cannot pass stable gates;
-   missing signing evidence fails closed.
-6. Tampered manifest source commit rejected; mutations rejected after
-   rehashing: archive checksum tamper, missing license/SBOM, forbidden Lite
-   asset, wrong bundle id, wrong bundle version.
+3. MIN-47 pin check (`--no-source`), deterministic inventory/SBOM; counts and
+   package/component sets are compared against values independently derived
+   from `desktop/Cargo.lock` (no 74/23/22/73 literals in scripts/tests);
+   `rune-svg` is `MIT AND BSD-3-Clause`, `rune-text-fonts` is `MIT AND OFL-1.1`,
+   `rune-a11y` is `UNKNOWN` with its third-party notice in both inventory and
+   SBOM; `--require-clear` fails while UNKNOWN packages exist.
+4. `package` requires an arm64 Mach-O executable and rejects x86_64 Mach-O and
+   script fixtures; Preview bundle/archive/checksums/source manifest/license/
+   SBOM inclusion; identical inputs produce byte-identical archive, sidecar and
+   manifest.
+5. Packaging refuses output under `minimal/`; stable `package`/`verify` are
+   unconditionally blocked; hand-written all-true JSON and receipt-shaped JSON
+   from another tag/commit/artifact are rejected by `stable-gate`, `package` and
+   `verify`.
+6. Tampered manifest source commit rejected; mutation tests reject archive
+   checksum tamper, missing license/SBOM, forbidden Lite asset, extra unlisted
+   file, symlink, hardlink, duplicate entry, traversal path, wrong bundle
+   id/version, x86_64/malformed binary, previewNumber mismatch and archive-name
+   mismatch after refreshing sidecar hashes where applicable; archive file set
+   must exactly match the manifest.
 7. Signing preflight: Preview unsigned, stable BLOCKED with missing secret
    names/tools, READY with names+fake tools, never prints secret values.
-8. PyYAML workflow assertions: Preview tag trigger/no `secrets.`/explicit
-   unsigned prerelease; stable no publish/`contents: write`, secrets only on the
-   preflight step-level env; contract workflow has no secrets.
+8. PyYAML workflow assertions: Preview tag trigger/arm64 target + explicit
+   `--target`/fixed arm64 binary path/no `secrets.`/explicit unsigned prerelease;
+   stable no `vars.` evidence bypass, no publish/`contents: write` and secrets
+   only on the preflight step-level env; contract workflow has no secrets.
 
 ## 6. Blockers and non-claims
 
 - **BLOCKED / NOT IMPLEMENTED:** D3-D5 productization, real `rune bundle`
   capability and a real Preview binary; clean-machine install/launch/upgrade/
-  uninstall; a real macOS Preview build; full external Mac validation.
+  uninstall; a real macOS arm64 Preview build; full external Mac validation.
+  The arm64 target and Mach-O parser are enforced in the skeleton/tests, but no
+  real arm64 build was run by this task.
 - **BLOCKED:** Apple Developer ID credentials, real codesign/notarization/
   stapler/Gatekeeper receipts and clean external Mac evidence. The stable
-  workflow is fail-closed and the current skeleton publishes nothing.
+  workflow is unconditionally fail-closed with no evidence bypass/PASS path and
+  the current skeleton publishes nothing.
 - **UNKNOWN:** Rune Windows x64 bundle capability; no Windows Preview artifact
   or Windows real runtime evidence exists. Windows signing is separately
   recorded as `unsigned-not-configured`.
-- **UNRESOLVED:** 22 transitive registry license entries are explicitly
-  `UNKNOWN`; six recorded Rune/Inter/Plex notices are verified hashes only, not
-  legal clearance.
+- **UNRESOLVED:** 23 license/notice packages are `UNKNOWN` at the current
+  baseline (22 unaudited registry transitive packages plus `rune-a11y`, whose
+  AccessKit/Chromium/kurbo third-party obligations are not reduced to a cleared
+  SPDX expression); `--require-clear` and stable are blocked. The recorded
+  Rune/Inter/Plex notices are verified hashes only, not legal clearance.
+- **PENDING D3 / LOCK SYNC:** D3 is expected to change `desktop/Cargo.lock` and
+  the dependency graph. Counts are now derived at generation time, but this
+  evidence snapshot is tied to the current baseline lock hash; after D3 lands,
+  regenerate inventory/SBOM/evidence and re-run the contract tests against the
+  final lock. Do not reuse this snapshot for the D3 lock.
 - **BLOCKED:** physical iPhone/Android/desktop WireGuard Gateway acceptance per
   MIN-24 remains separate; this Desktop Preview skeleton is not a substitute
   and no physical device was tested.

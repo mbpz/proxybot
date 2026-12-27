@@ -5,9 +5,7 @@
       "bom-ref": "cargo:bumpalo@3.20.4",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "bumpalo",
@@ -19,6 +17,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -33,9 +35,7 @@
       "bom-ref": "cargo:bytemuck@1.25.2",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "bytemuck",
@@ -47,6 +47,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -61,9 +65,7 @@
       "bom-ref": "cargo:cfg-if@1.0.5",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "cfg-if",
@@ -75,6 +77,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -89,9 +95,7 @@
       "bom-ref": "cargo:futures-core@0.3.34",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "futures-core",
@@ -103,6 +107,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -117,9 +125,7 @@
       "bom-ref": "cargo:futures-task@0.3.34",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "futures-task",
@@ -131,6 +137,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -145,9 +155,7 @@
       "bom-ref": "cargo:futures-util@0.3.34",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "futures-util",
@@ -159,6 +167,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -173,9 +185,7 @@
       "bom-ref": "cargo:js-sys@0.3.108",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "js-sys",
@@ -187,6 +197,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -201,9 +215,7 @@
       "bom-ref": "cargo:libc@0.2.192",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "libc",
@@ -215,6 +227,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -229,9 +245,7 @@
       "bom-ref": "cargo:pin-project-lite@0.2.19",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "pin-project-lite",
@@ -243,6 +257,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -257,9 +275,7 @@
       "bom-ref": "cargo:proc-macro2@1.0.112",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "proc-macro2",
@@ -271,6 +287,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -285,9 +305,7 @@
       "bom-ref": "cargo:quote@1.0.47",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "quote",
@@ -299,6 +317,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -313,9 +335,7 @@
       "bom-ref": "cargo:raw-window-handle@0.6.2",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "raw-window-handle",
@@ -327,6 +347,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -341,9 +365,7 @@
       "bom-ref": "cargo:rustversion@1.0.23",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "rustversion",
@@ -355,6 +377,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -369,9 +395,7 @@
       "bom-ref": "cargo:slab@0.4.12",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "slab",
@@ -383,6 +407,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -397,9 +425,7 @@
       "bom-ref": "cargo:syn@3.0.10",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "syn",
@@ -411,6 +437,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -425,9 +455,7 @@
       "bom-ref": "cargo:tokio-macros@2.7.2",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "tokio-macros",
@@ -439,6 +467,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -469,6 +501,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:cargo_checksum",
           "value": "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
         }
@@ -481,9 +521,7 @@
       "bom-ref": "cargo:unicode-ident@1.0.27",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "unicode-ident",
@@ -495,6 +533,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -509,9 +551,7 @@
       "bom-ref": "cargo:wasm-bindgen-macro-support@0.2.131",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "wasm-bindgen-macro-support",
@@ -523,6 +563,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -537,9 +581,7 @@
       "bom-ref": "cargo:wasm-bindgen-macro@0.2.131",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "wasm-bindgen-macro",
@@ -551,6 +593,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -565,9 +611,7 @@
       "bom-ref": "cargo:wasm-bindgen-shared@0.2.131",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "wasm-bindgen-shared",
@@ -579,6 +623,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -593,9 +641,7 @@
       "bom-ref": "cargo:wasm-bindgen@0.2.131",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "wasm-bindgen",
@@ -607,6 +653,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -621,9 +671,7 @@
       "bom-ref": "cargo:web-sys@0.3.108",
       "licenses": [
         {
-          "license": {
-            "name": "UNKNOWN \u2014 transitive metadata not audited"
-          }
+          "name": "UNKNOWN \u2014 license metadata not audited"
         }
       ],
       "name": "web-sys",
@@ -635,6 +683,10 @@
         {
           "name": "proxybot:license_status",
           "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "false"
         },
         {
           "name": "proxybot:cargo_checksum",
@@ -671,6 +723,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -689,9 +749,7 @@
       ],
       "licenses": [
         {
-          "license": {
-            "id": "MIT"
-          }
+          "name": "UNKNOWN \u2014 rune-a11y third-party notices require review"
         }
       ],
       "name": "rune-a11y",
@@ -702,7 +760,15 @@
         },
         {
           "name": "proxybot:license_status",
-          "value": "declared"
+          "value": "unknown"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md,desktop/licenses/RUNE-LICENSE.txt"
         },
         {
           "name": "proxybot:rune_rev",
@@ -739,6 +805,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -771,6 +845,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -807,6 +889,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -839,6 +929,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -875,6 +973,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -907,6 +1013,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -943,6 +1057,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -975,6 +1097,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1011,6 +1141,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1043,6 +1181,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1079,6 +1225,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1111,6 +1265,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1147,6 +1309,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1179,6 +1349,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1215,6 +1393,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1247,6 +1433,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1283,6 +1477,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1315,6 +1517,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1351,6 +1561,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1383,6 +1601,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1419,6 +1645,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1451,6 +1685,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1487,6 +1729,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1519,6 +1769,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1555,6 +1813,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1587,6 +1853,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1623,6 +1897,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1655,6 +1937,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1691,6 +1981,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1723,6 +2021,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1759,6 +2065,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1777,9 +2091,7 @@
       ],
       "licenses": [
         {
-          "license": {
-            "id": "MIT"
-          }
+          "expression": "MIT AND BSD-3-Clause"
         }
       ],
       "name": "rune-svg",
@@ -1791,6 +2103,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1811,9 +2131,7 @@
       ],
       "licenses": [
         {
-          "license": {
-            "id": "MIT"
-          }
+          "expression": "MIT AND OFL-1.1"
         }
       ],
       "name": "rune-text-fonts",
@@ -1825,6 +2143,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/IBMPlexMono-LICENSE.txt,desktop/licenses/Inter-LICENSE.txt,desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1861,6 +2187,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1893,6 +2227,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1929,6 +2271,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -1961,6 +2311,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -1997,6 +2355,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -2029,6 +2395,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -2065,6 +2439,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -2097,6 +2479,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -2133,6 +2523,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -2165,6 +2563,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -2201,6 +2607,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -2233,6 +2647,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",
@@ -2269,6 +2691,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -2303,6 +2733,14 @@
           "value": "declared"
         },
         {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        },
+        {
           "name": "proxybot:rune_rev",
           "value": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
         }
@@ -2335,6 +2773,14 @@
         {
           "name": "proxybot:license_status",
           "value": "declared"
+        },
+        {
+          "name": "proxybot:notice_required",
+          "value": "true"
+        },
+        {
+          "name": "proxybot:notice_files",
+          "value": "desktop/licenses/RUNE-LICENSE.txt,desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
         },
         {
           "name": "proxybot:rune_rev",

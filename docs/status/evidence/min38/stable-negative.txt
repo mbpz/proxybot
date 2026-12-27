@@ -1,0 +1,12 @@
+$ stable-gate --evidence all-true.json (synthetic tags/commit)
+DESKTOP_RELEASE_BLOCKED: STABLE_GATE_BLOCKED: real Developer ID/codesign/hardened-runtime/notarization/stapler/Gatekeeper signing chain is not implemented; all-true JSON, other-commit/artifact receipts and any self-attested evidence are never accepted
+exit=1
+$ stable-gate --evidence other-commit-artifact-receipt.json
+DESKTOP_RELEASE_BLOCKED: STABLE_GATE_BLOCKED: real Developer ID/codesign/hardened-runtime/notarization/stapler/Gatekeeper signing chain is not implemented; all-true JSON, other-commit/artifact receipts and any self-attested evidence are never accepted
+exit=1
+$ verify --channel stable --signing-evidence other-commit-artifact-receipt.json (Preview artifact directory)
+DESKTOP_RELEASE_BLOCKED: STABLE_GATE_BLOCKED: real Developer ID/codesign/hardened-runtime/notarization/stapler/Gatekeeper signing chain is not implemented; stable artifacts and self-attested or other-commit/artifact receipts are never accepted
+exit=1
+$ package --channel stable --signing-evidence all-true.json (synthetic arm64 fixture)
+DESKTOP_RELEASE_BLOCKED: STABLE_GATE_BLOCKED: real signing/notarization chain is not implemented; stable packaging is disabled and self-attested evidence is never accepted
+exit=1

@@ -1,1 +1,2 @@
-fake_binary_sha256=fcddac0374b86e29907506c13a516e4b7216b28ad210fd910d14820656c1b7e1
+fake_binary_sha256=79e4214b770ec982f202b553b1f70eaa9f1888135d7d4a341d378153fe193e6d
+fake_binary_kind=minimal synthetic 32-byte Mach-O 64-bit little-endian arm64 MH_EXECUTE header fixture (not a production/runnable binary)

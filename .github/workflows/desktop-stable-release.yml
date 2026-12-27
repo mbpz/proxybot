@@ -74,18 +74,14 @@ jobs:
           DESKTOP_APPLE_NOTARY_ISSUER_ID: ${{ secrets.DESKTOP_APPLE_NOTARY_ISSUER_ID }}
           DESKTOP_APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.DESKTOP_APPLE_NOTARY_KEY_P8_BASE64 }}
         run: bash .github/scripts/desktop-signing-preflight.sh --require-stable
-      - name: Require real signed/notarized/stapled/Gatekeeper evidence
+      - name: Fail closed — real signing/notarization chain is not implemented
         shell: bash
-        env:
-          DESKTOP_STABLE_SIGNING_EVIDENCE: ${{ vars.DESKTOP_STABLE_SIGNING_EVIDENCE }}
         run: |
           set -euo pipefail
-          # A real stable pipeline must produce verified codesign/notarytool/
-          # stapler/Gatekeeper receipts in a dedicated signing job; this
-          # skeleton has no such receipt and therefore fails closed. The
-          # evidence path is a required operator-supplied verified artifact.
+          # No mutable repository variable or self-attested JSON is an input to
+          # this gate. It is intentionally unconditional fail-closed until a
+          # real codesign/notarytool/stapler/Gatekeeper chain exists.
           python3 .github/scripts/desktop_release_package.py stable-gate \
             --tag "${{ needs.validate.outputs.tag }}" \
             --version "${{ needs.validate.outputs.version }}" \
-            --commit "${{ needs.validate.outputs.commit }}" \
-            --evidence "${DESKTOP_STABLE_SIGNING_EVIDENCE:-}"
+            --commit "${{ needs.validate.outputs.commit }}"

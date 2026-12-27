@@ -7,11 +7,13 @@ BLOCKED / NOT IMPLEMENTED
 - No real macOS Preview artifact, installer/DMG, or published GitHub Release was produced.
 
 BLOCKED / UNKNOWN
-- Apple Developer ID credentials, real codesign/hardened runtime, notarization/stapler/Gatekeeper receipts and clean external Mac evidence are unavailable. Stable workflow fails closed and performs no signing or publishing.
+- Apple Developer ID credentials, real codesign/hardened runtime, notarization/stapler/Gatekeeper receipts and clean external Mac evidence are unavailable. stable-gate, stable package and stable verify are unconditionally STABLE_GATE_BLOCKED with no vars/evidence JSON bypass or PASS path; stable workflow performs no signing or publishing. Real all-true/other-receipt JSON is never accepted.
 - Rune Windows x64 bundle capability is UNKNOWN/unverified. Windows x64 is compile-only; no Windows Preview artifact, runtime, installer or signing evidence exists.
-- 22 transitive registry package licenses are explicitly UNKNOWN in the deterministic inventory/SBOM; the six recorded Rune/Inter/Plex texts are hash-verified but are not legal clearance.
+- 23 license/notice packages are UNKNOWN at baseline (22 unaudited registry transitive packages plus rune-a11y third-party notice composition); --require-clear fails and stable is blocked. Rune licenses are modeled per package: rune-svg MIT AND BSD-3-Clause, rune-text-fonts MIT AND OFL-1.1, rune-a11y UNKNOWN with its AccessKit/Chromium/kurbo notices; recorded Rune/Inter/Plex texts are hash-verified but not legal clearance.
+- No real arm64 build was run; the fixed aarch64-apple-darwin target and arm64 Mach-O parser are tested with synthetic/minimal Mach-O fixtures (x86_64 and script fixtures rejected). Rune Windows runtime remains UNKNOWN.
+- D3 is expected to change desktop/Cargo.lock and the dependency graph; counts are derived from the current lock at generation time, but this evidence snapshot is tied to baseline lock sha256 65344b6c... and must be regenerated/re-evidenced after D3 lands.
 - Physical iPhone/Android/desktop WireGuard Gateway acceptance per MIN-24 remains separately BLOCKED/UNEXECUTED.
 
 NOT DONE
 - MIN-38 remains In Progress awaiting supervisor review; no tag, no Release, no GA, no MIN-26 default switch, no main/push/Linear change, no modification of existing desktop/ files, minimal release flow or MIN-23 scripts.
-- Stable-gate validates only the declared evidence JSON shape; it is not a cryptographic receipt verifier and must not be treated as proof of real signing.
+- Stable has no actual signing chain; no cryptographic receipt verifier exists. Do not set any evidence or signing value until real codesign/notarytool/stapler/spctl execution and clean-machine Gatekeeper receipts exist.

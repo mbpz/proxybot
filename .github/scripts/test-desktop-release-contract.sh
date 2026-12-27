@@ -131,26 +131,69 @@ python3 "$INVENTORY" --output-dir "$TMP/inventory" > "$TMP/inventory.out" 2>&1 |
 python3 "$INVENTORY" --output-dir "$TMP/inventory2" >/dev/null 2>&1 || fail "desktop inventory second run failed"
 cmp "$TMP/inventory/THIRD_PARTY_INVENTORY.json" "$TMP/inventory2/THIRD_PARTY_INVENTORY.json" || fail "desktop inventory is not deterministic"
 cmp "$TMP/inventory/THIRD_PARTY_SBOM.cdx.json" "$TMP/inventory2/THIRD_PARTY_SBOM.cdx.json" || fail "desktop SBOM is not deterministic"
-python3 - "$TMP/inventory" <<'PY'
-import json, sys
+python3 - "$TMP/inventory" "$ROOT" <<'PY'
+import json, sys, tomllib
 from pathlib import Path
 out = Path(sys.argv[1])
+root = Path(sys.argv[2])
 inv = json.loads((out / "THIRD_PARTY_INVENTORY.json").read_text())
 sbom = json.loads((out / "THIRD_PARTY_SBOM.cdx.json").read_text())
-assert inv["summary"]["lock_packages"] == 74
-assert inv["summary"]["rune_git_packages"] == 50
-assert inv["summary"]["registry_packages"] == 23
-assert inv["summary"]["recorded_license_files"] == 6
-assert inv["summary"]["license_files_verified"] is True
-assert inv["summary"]["unknown_transitive_licenses"] == 22
-assert inv["unknowns"] and all(x["status"] == "UNKNOWN" for x in inv["unknowns"])
+lock = tomllib.load(open(root / "desktop/Cargo.lock", "rb"))
+manifest = tomllib.load(open(root / "desktop/Cargo.toml", "rb"))
+pin = json.loads((root / "desktop/rune-pin.json").read_text())
+packages = lock["package"]
+package_name = manifest["package"]["name"]
+rune_names = {
+    p["name"] for p in packages
+    if p["name"] == "rune" or p["name"].startswith("rune-") or p["name"] == "procwatch"
+}
+git_packages = [p for p in packages if str(p.get("source", "")).startswith("git+")]
+registry_packages = [p for p in packages if str(p.get("source", "")).startswith("registry+")]
+workspace_packages = [p for p in packages if not p.get("source")]
+root_count = sum(1 for p in packages if p.get("name") == package_name)
+summary = inv["summary"]
+assert summary["lock_packages"] == len(packages)
+assert summary["rune_git_packages"] == len(git_packages) == len(rune_names)
+assert summary["registry_packages"] == len(registry_packages)
+assert summary["workspace_packages"] == len(workspace_packages)
+assert summary["recorded_license_files"] == len(pin["licenses"])
+assert summary["license_files_verified"] is True
+assert summary["unknown_license_packages"] == len(inv["unknowns"])
+assert summary["unknown_registry_packages"] == sum(1 for x in inv["unknowns"] if x["kind"] == "registry")
+assert summary["unknown_rune_packages"] == sum(1 for x in inv["unknowns"] if x["kind"] == "rune")
+assert summary["notice_required_packages"] == sum(1 for e in inv["packages"] if e["noticeRequired"])
+assert len(inv["unknowns"]) == summary["unknown_license_packages"]
+assert all(x["status"] == "UNKNOWN" for x in inv["unknowns"])
 assert sbom["bomFormat"] == "CycloneDX" and sbom["specVersion"] == "1.5"
-assert len(sbom["components"]) == 73
+assert len(sbom["components"]) == len(packages) - root_count == summary["sbom_components"]
 names = {c["name"] for c in sbom["components"]}
 assert "rune" in names and "tokio" in names and "sing-box" not in names
+by_name = {e["name"]: e for e in inv["packages"]}
+assert by_name["rune-svg"]["license"] == "MIT AND BSD-3-Clause"
+assert "desktop/licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt" in by_name["rune-svg"]["noticeFiles"]
+assert by_name["rune-text-fonts"]["license"] == "MIT AND OFL-1.1"
+assert "desktop/licenses/Inter-LICENSE.txt" in by_name["rune-text-fonts"]["noticeFiles"]
+assert by_name["rune-a11y"]["license"] == "UNKNOWN"
+assert by_name["rune-a11y"]["licenseStatus"] == "unknown"
+assert "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md" in by_name["rune-a11y"]["noticeFiles"]
+assert any(x["id"].startswith("license:rune-a11y@") for x in inv["unknowns"])
+by_sbom = {c["name"]: c for c in sbom["components"]}
+assert by_sbom["rune-svg"]["licenses"] == [{"expression": "MIT AND BSD-3-Clause"}]
+assert by_sbom["rune-text-fonts"]["licenses"] == [{"expression": "MIT AND OFL-1.1"}]
+assert by_sbom["rune-a11y"]["licenses"][0]["name"].startswith("UNKNOWN")
+assert any(
+    "RUNE-A11Y-THIRD_PARTY_NOTICES.md" in p["value"]
+    for p in by_sbom["rune-a11y"]["properties"] if p["name"] == "proxybot:notice_files"
+)
 print("inventory/SBOM assertions passed")
 PY
-pass "deterministic desktop inventory/SBOM (74 packages, 50 Rune git, 23 registry, 6 licenses, 22 UNKNOWN)"
+pass "deterministic desktop inventory/SBOM (counts derived from Cargo.lock; per-package Rune licenses/notices and UNKNOWN rune-a11y modeled)"
+if python3 "$INVENTORY" --output-dir "$TMP/inventory-strict" --require-clear \
+  > "$TMP/inventory-strict.out" 2>&1; then
+  fail "inventory --require-clear accepted UNKNOWN license packages"
+fi
+grep -q 'UNKNOWN license packages block stable' "$TMP/inventory-strict.out" || fail "UNKNOWN license stable block diagnostic missing"
+pass "inventory --require-clear blocks stable while UNKNOWN license/notice packages exist"
 
 # 4. Preview bundle/archive/manifest + fail-closed negative cases.
 VERSION="$(python3 - "$ROOT/desktop/Cargo.toml" <<'PY'
@@ -160,9 +203,38 @@ PY
 )"
 COMMIT=0123456789abcdef0123456789abcdef01234567
 TAG="desktop-v${VERSION}-preview.1"
-printf '#!/bin/sh\necho fake desktop binary\n' > "$TMP/fake-desktop-binary"
-chmod 755 "$TMP/fake-desktop-binary"
+python3 - "$TMP/fake-desktop-binary" "$TMP/fake-desktop-x64" "$TMP/fake-desktop-script" <<'PY'
+import os, struct, sys
+from pathlib import Path
+
+
+def macho(path: str, cputype: int) -> None:
+    # Minimal thin 64-bit little-endian Mach-O MH_EXECUTE header fixture.
+    header = struct.pack("<IiiIIIII", 0xFEEDFACF, cputype, 0, 2, 0, 0, 0, 0)
+    Path(path).write_bytes(header)
+    os.chmod(path, 0o755)
+
+
+macho(sys.argv[1], 0x0100000C)  # arm64
+macho(sys.argv[2], 0x01000007)  # x86_64, must be rejected
+Path(sys.argv[3]).write_text("#!/bin/sh\necho fake desktop binary\n")
+os.chmod(sys.argv[3], 0o755)
+PY
 PACKAGE_OUT="$TMP/package-out"
+for bad_arch in x64 script; do
+  if python3 "$PACKAGE" package \
+    --binary "$TMP/fake-desktop-$bad_arch" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
+    --channel preview --output-dir "$TMP/bad-arch-$bad_arch" --inventory-dir "$TMP/inventory" \
+    > "$TMP/bad-arch-$bad_arch.out" 2>&1; then
+    fail "package accepted $bad_arch binary instead of arm64 Mach-O"
+  fi
+  if [ "$bad_arch" = x64 ]; then
+    grep -q 'not arm64' "$TMP/bad-arch-$bad_arch.out" || fail "x64 rejection diagnostic missing"
+  else
+    grep -q 'Mach-O' "$TMP/bad-arch-$bad_arch.out" || fail "script rejection diagnostic missing"
+  fi
+done
+pass "package requires an arm64 Mach-O executable; x86_64 Mach-O and script fixtures rejected"
 python3 "$PACKAGE" package \
   --binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
   --channel preview --output-dir "$PACKAGE_OUT" --inventory-dir "$TMP/inventory" \
@@ -171,10 +243,11 @@ grep -q 'DESKTOP_PACKAGE_OK' "$TMP/package.out" || fail "package success marker 
 python3 "$PACKAGE" verify --artifact-dir "$PACKAGE_OUT" --channel preview \
   --expected-tag "$TAG" --expected-commit "$COMMIT" > "$TMP/verify.out" 2>&1 || { cat "$TMP/verify.out" >&2; fail "preview verify failed"; }
 grep -qx 'DESKTOP_PREVIEW_VERIFY: PASS' "$TMP/verify.out" || fail "preview verify marker missing"
-python3 - "$PACKAGE_OUT" "$TAG" "$VERSION" "$COMMIT" <<'PY'
+python3 - "$PACKAGE_OUT" "$TAG" "$VERSION" "$COMMIT" "$TMP/inventory/THIRD_PARTY_INVENTORY.json" <<'PY'
 import json, tarfile, sys
 from pathlib import Path
 out = Path(sys.argv[1]); tag, version, commit = sys.argv[2:5]
+inv = json.loads(Path(sys.argv[5]).read_text())
 manifest = json.loads((out / "release-manifest.json").read_text())
 assert manifest["release"] == {
     "channel": "preview", "preview": True, "tag": tag, "version": version,
@@ -185,11 +258,18 @@ assert manifest["signing"]["unsigned"] is True
 assert manifest["signing"]["notarized"] is False and manifest["signing"]["stapled"] is False and manifest["signing"]["gatekeeper"] is False
 assert manifest["platforms"]["windows"]["status"] == "compile-boundary-only-not-a-preview-artifact"
 assert manifest["platforms"]["windows"]["signing"] == "unsigned-not-configured"
-assert manifest["archive"]["name"].endswith("-preview-macos-arm64.tar.gz")
-assert len(manifest["licenses"]["licenseFiles"]) == 6
-assert manifest["licenses"]["unknownTransitiveLicenses"] == 22
+assert manifest["archive"]["name"] == f"proxybot-desktop-{version}-preview-macos-arm64.tar.gz"
+assert len(manifest["licenses"]["licenseFiles"]) == len(inv["licenses"])
+assert manifest["licenses"]["unknownLicensePackages"] == inv["summary"]["unknown_license_packages"]
+assert manifest["licenses"]["unknownRegistryPackages"] == inv["summary"]["unknown_registry_packages"]
+assert manifest["licenses"]["unknownRunePackages"] == inv["summary"]["unknown_rune_packages"]
+assert manifest["licenses"]["noticeRequiredPackages"] == inv["summary"]["notice_required_packages"]
 with tarfile.open(out / manifest["archive"]["name"], "r:gz") as archive:
-    names = set(archive.getnames())
+    members = {m.name: m for m in archive.getmembers()}
+    names = set(members)
+    binary_header = archive.extractfile(members["ProxyBot.app/Contents/MacOS/ProxyBot"]).read(32)
+assert binary_header[:4] == b"\xcf\xfa\xed\xfe"
+assert binary_header[4:8] == (0x0100000C).to_bytes(4, "little")
 for required in [
     "ProxyBot.app/Contents/Info.plist", "ProxyBot.app/Contents/MacOS/ProxyBot",
     "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_INVENTORY.json", "THIRD_PARTY_SBOM.cdx.json",
@@ -245,7 +325,60 @@ if python3 "$PACKAGE" verify --artifact-dir "$PACKAGE_OUT" --channel stable > "$
   fail "unsigned preview artifact was accepted as stable"
 fi
 grep -q 'STABLE_GATE_BLOCKED' "$TMP/stable-verify.out" || fail "unsigned-as-stable diagnostic missing"
-pass "unsigned Preview cannot pass stable gate; missing signing evidence fails closed"
+
+# Stable must remain unconditionally fail-closed even with an all-true JSON or
+# a receipt-shaped JSON from another commit/artifact. No vars/evidence bypass.
+python3 - "$TMP" "$VERSION" "$COMMIT" <<'PY'
+import json, sys
+from pathlib import Path
+tmp = Path(sys.argv[1]); version, commit = sys.argv[2], sys.argv[3]
+all_true = {
+    "schemaVersion": 1,
+    "channel": "stable",
+    "tag": f"desktop-v{version}",
+    "commit": commit,
+    "bundleId": "com.proxybot.desktop",
+    "version": version,
+    "developerId": True,
+    "hardenedRuntime": True,
+    "codesignVerified": True,
+    "notarizationStatus": "Accepted",
+    "staplerValidated": True,
+    "gatekeeperAccepted": True,
+}
+other_receipt = dict(all_true)
+other_receipt.update({
+    "tag": "desktop-v9.9.9",
+    "commit": "f" * 40,
+    "artifact": "proxybot-desktop-9.9.9-macos-arm64.tar.gz",
+    "artifactSha256": "0" * 64,
+})
+(tmp / "stable-all-true.json").write_text(json.dumps(all_true, indent=2) + "\n")
+(tmp / "stable-other-receipt.json").write_text(json.dumps(other_receipt, indent=2) + "\n")
+PY
+if python3 "$PACKAGE" stable-gate --tag "desktop-v${VERSION}" --version "$VERSION" --commit "$COMMIT" \
+  --evidence "$TMP/stable-all-true.json" > "$TMP/stable-all-true.out" 2>&1; then
+  fail "stable gate accepted hand-written all-true JSON"
+fi
+grep -q 'STABLE_GATE_BLOCKED' "$TMP/stable-all-true.out" || fail "all-true JSON diagnostic missing"
+grep -q 'DESKTOP_STABLE_GATE: PASS' "$TMP/stable-all-true.out" && fail "stable gate printed PASS for all-true JSON"
+if python3 "$PACKAGE" stable-gate --tag "desktop-v${VERSION}" --version "$VERSION" --commit "$COMMIT" \
+  --evidence "$TMP/stable-other-receipt.json" > "$TMP/stable-other-receipt.out" 2>&1; then
+  fail "stable gate accepted receipt-shaped JSON from another commit/artifact"
+fi
+grep -q 'STABLE_GATE_BLOCKED' "$TMP/stable-other-receipt.out" || fail "other-commit/artifact receipt diagnostic missing"
+if python3 "$PACKAGE" package --binary "$TMP/fake-desktop-binary" --tag "desktop-v${VERSION}" --version "$VERSION" --commit "$COMMIT" \
+  --channel stable --output-dir "$TMP/stable-out-alltrue" --inventory-dir "$TMP/inventory" \
+  --signing-evidence "$TMP/stable-all-true.json" > "$TMP/stable-pkg-alltrue.out" 2>&1; then
+  fail "package accepted hand-written all-true JSON for stable"
+fi
+grep -q 'STABLE_GATE_BLOCKED' "$TMP/stable-pkg-alltrue.out" || fail "stable package all-true diagnostic missing"
+if python3 "$PACKAGE" verify --artifact-dir "$PACKAGE_OUT" --channel stable \
+  --signing-evidence "$TMP/stable-other-receipt.json" > "$TMP/stable-verify-other.out" 2>&1; then
+  fail "verify accepted other commit/artifact receipt for stable"
+fi
+grep -q 'STABLE_GATE_BLOCKED' "$TMP/stable-verify-other.out" || fail "stable verify other-receipt diagnostic missing"
+pass "unsigned Preview fails stable; all-true self-attested JSON and other commit/artifact receipts rejected by stable-gate/package/verify"
 
 # The manifest's source mapping must agree with the release tag/version/commit.
 python3 - "$PACKAGE" "$PACKAGE_OUT" "$TMP" <<'PY'
@@ -270,10 +403,11 @@ PY
 pass "negative tests: tampered manifest source commit rejected"
 
 # Negative archive mutations: tamper checksum, missing license/SBOM, forbidden Lite asset,
-# wrong bundle id, wrong bundle version. Each mutation recomputes its own archive hash
-# so the failure is the intended semantic check (not an accidental stale sidecar).
+# extra unlisted file, wrong bundle id/version, non-regular links, duplicate, traversal,
+# wrong architecture/malformed binary, previewNumber/archive-name mismatch. Each semantic
+# mutation refreshes its archive hash so the intended check fails (not a stale sidecar).
 python3 - "$ROOT" "$PACKAGE_OUT" "$TMP" "$PACKAGE" <<'PY'
-import hashlib, io, json, plistlib, shutil, subprocess, sys, tarfile
+import gzip, hashlib, io, json, plistlib, shutil, struct, subprocess, sys, tarfile
 from pathlib import Path
 
 root, package_out, tmp, package_script = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
@@ -292,22 +426,79 @@ def rehash_archive(out: Path) -> None:
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
 
+def read_entries(archive_path: Path) -> dict[str, bytes]:
+    with tarfile.open(archive_path, "r:gz") as archive:
+        return {m.name: archive.extractfile(m).read() for m in archive.getmembers() if m.isreg()}
+
+
+def regular(name: str, data: bytes):
+    info = tarfile.TarInfo(name)
+    info.size = len(data)
+    info.mtime = 0
+    info.uid = info.gid = 0
+    info.uname = info.gname = ""
+    info.mode = 0o755 if name.endswith("Contents/MacOS/ProxyBot") else 0o644
+    return info, data
+
+
+def special(name: str, type_: bytes, linkname: str):
+    info = tarfile.TarInfo(name)
+    info.type = type_
+    info.linkname = linkname
+    info.size = 0
+    info.mtime = 0
+    info.uid = info.gid = 0
+    info.uname = info.gname = ""
+    info.mode = 0o777
+    return info, None
+
+
+def macho(cputype: int) -> bytes:
+    return struct.pack("<IiiIIIII", 0xFEEDFACF, cputype, 0, 2, 0, 0, 0, 0)
+
+
+def write_tar(archive_path: Path, entries: dict[str, bytes], extra_members=(), duplicate: str | None = None) -> None:
+    with archive_path.open("wb") as raw:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
+            with tarfile.open(fileobj=gz, mode="w") as archive:
+                for name in sorted(entries):
+                    info, data = regular(name, entries[name])
+                    archive.addfile(info, io.BytesIO(data))
+                    if name == duplicate:
+                        info2, data2 = regular(name, entries[name])
+                        archive.addfile(info2, io.BytesIO(data2))
+                for info, data in extra_members:
+                    archive.addfile(info, io.BytesIO(data) if data is not None else None)
+
+
 def mutate_archive(mode: str) -> Path:
     out = tmp / f"bad-{mode}"
     shutil.copytree(package_out, out)
-    manifest = json.loads((out / "release-manifest.json").read_text())
+    manifest_path = out / "release-manifest.json"
+    manifest = json.loads(manifest_path.read_text())
     archive_path = out / manifest["archive"]["name"]
-    with tarfile.open(archive_path, "r:gz") as archive:
-        entries = {m.name: archive.extractfile(m).read() for m in archive.getmembers() if m.isfile()}
+    entries = read_entries(archive_path)
+    extra_members = []
+    duplicate = None
     if mode == "tamper":
         with archive_path.open("ab") as handle:
             handle.write(b"tampered")
+        return out
+    if mode == "preview-number":
+        manifest["release"]["previewNumber"] = "2"
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        return out
+    if mode == "archive-name":
+        manifest["archive"]["name"] = "proxybot-desktop-0.0.1-preview-wrong-macos-arm64.tar.gz"
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         return out
     if mode == "missing":
         entries.pop("THIRD_PARTY_INVENTORY.json", None)
         entries.pop("THIRD_PARTY_SBOM.cdx.json", None)
     elif mode == "lite":
         entries["proxybot-min-aarch64-apple-darwin.tar.gz"] = b"lite asset"
+    elif mode == "extra-unlisted":
+        entries["unlisted-extra.txt"] = b"unlisted extra file"
     elif mode == "bundle-id":
         info = plistlib.loads(entries["ProxyBot.app/Contents/Info.plist"])
         info["CFBundleIdentifier"] = "com.proxybot.wrong"
@@ -317,29 +508,28 @@ def mutate_archive(mode: str) -> Path:
         info["CFBundleShortVersionString"] = "9.9.9"
         info["CFBundleVersion"] = "9.9.9"
         entries["ProxyBot.app/Contents/Info.plist"] = plistlib.dumps(info, fmt=plistlib.FMT_XML, sort_keys=True)
+    elif mode == "wrong-arch":
+        entries["ProxyBot.app/Contents/MacOS/ProxyBot"] = macho(0x01000007)
+    elif mode == "malformed-binary":
+        entries["ProxyBot.app/Contents/MacOS/ProxyBot"] = b"#!/bin/sh\necho bad\n"
+    elif mode == "symlink":
+        extra_members.append(special("ProxyBot.app/Contents/MacOS/evil-link", tarfile.SYMTYPE, "/etc/passwd"))
+    elif mode == "hardlink":
+        extra_members.append(special("ProxyBot.app/Contents/MacOS/evil-hardlink", tarfile.LNKTYPE, "ProxyBot.app/Contents/MacOS/ProxyBot"))
+    elif mode == "duplicate":
+        duplicate = "LICENSE"
+    elif mode == "traversal":
+        extra_members.append(regular("../escape.txt", b"escape"))
     else:
         raise AssertionError(mode)
-    with archive_path.open("wb") as raw:
-        import gzip
-        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
-            with tarfile.open(fileobj=gz, mode="w") as archive:
-                for name in sorted(entries):
-                    data = entries[name]
-                    info = tarfile.TarInfo(name)
-                    info.size = len(data)
-                    info.mtime = 0
-                    info.uid = info.gid = 0
-                    info.uname = info.gname = ""
-                    info.mode = 0o755 if name.endswith("Contents/MacOS/ProxyBot") else 0o644
-                    archive.addfile(info, io.BytesIO(data))
-    # Keep manifest file records consistent with the mutated payload so only the
-    # intended semantic check (bundle id/version/missing/forbidden) can fail.
-    for record in manifest["files"]:
-        if record["path"] in entries:
-            record["sha256"] = hashlib.sha256(entries[record["path"]]).hexdigest()
-            record["bytes"] = len(entries[record["path"]])
-    manifest["files"] = [r for r in manifest["files"] if r["path"] in entries]
-    (out / "release-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    write_tar(archive_path, entries, extra_members, duplicate)
+    if mode in ("missing", "bundle-id", "bundle-version", "wrong-arch", "malformed-binary"):
+        for record in manifest["files"]:
+            if record["path"] in entries:
+                record["sha256"] = hashlib.sha256(entries[record["path"]]).hexdigest()
+                record["bytes"] = len(entries[record["path"]])
+        manifest["files"] = [r for r in manifest["files"] if r["path"] in entries]
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     rehash_archive(out)
     return out
 
@@ -355,13 +545,26 @@ def expect_failure(mode: str, needles: list[str]) -> None:
     assert any(needle in output for needle in needles), f"{mode} diagnostic: {output}"
     print(f"negative {mode} rejected: {output.splitlines()[0] if output.splitlines() else ''}")
 
-expect_failure("tamper", ["checksum mismatch"])
-expect_failure("missing", ["missing required license/SBOM/bundle files"])
-expect_failure("lite", ["forbidden Lite/profile assets"])
-expect_failure("bundle-id", ["wrong bundle id"])
-expect_failure("bundle-version", ["bundle version"])
+for mode, needles in [
+    ("tamper", ["checksum mismatch"]),
+    ("missing", ["missing required license/SBOM/bundle files"]),
+    ("lite", ["forbidden Lite/profile assets"]),
+    ("extra-unlisted", ["files not listed in manifest"]),
+    ("symlink", ["non-regular entry"]),
+    ("hardlink", ["non-regular entry"]),
+    ("duplicate", ["duplicate entries"]),
+    ("traversal", ["path traversal"]),
+    ("bundle-id", ["wrong bundle id"]),
+    ("bundle-version", ["bundle version"]),
+    ("wrong-arch", ["not arm64"]),
+    ("malformed-binary", ["Mach-O executable"]),
+    ("preview-number", ["previewNumber differs from tag"]),
+    ("archive-name", ["archive name"]),
+]:
+    expect_failure(mode, needles)
 PY
-pass "negative tests: tampered checksum, missing license/SBOM, forbidden Lite asset, wrong bundle id/version"
+pass "negative archive tests: tamper checksum, missing license/SBOM, Lite asset, extra unlisted file, wrong bundle id/version, links, duplicate, traversal, previewNumber/archive-name mismatch"
+pass "negative binary tests: x86_64 Mach-O and malformed/script payload rejected by verify"
 
 # 5. Signing preflight: preview unsigned status; stable missing secrets BLOCKED;
 # fake-tool READY check without reading/printing values.
@@ -429,6 +632,15 @@ if "secrets." in preview_text:
     raise SystemExit("preview workflow must not reference signing secrets")
 if "UNSIGNED" not in preview_text or "NOT NOTARIZED" not in preview_text:
     raise SystemExit("preview workflow must label unsigned/not-notarized")
+for required_target_text in (
+    "rustup target add aarch64-apple-darwin",
+    "cargo build --release --locked --target aarch64-apple-darwin",
+    "desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike",
+):
+    if required_target_text not in preview_text:
+        raise SystemExit(f"preview workflow missing arm64 target requirement: {required_target_text}")
+if "desktop/target/release/proxybot-desktop-spike" in preview_text:
+    raise SystemExit("preview workflow still uses host-default binary path")
 preview_jobs = parsed["preview"]["jobs"]
 publish = preview_jobs.get("publish-preview", {})
 release_steps = [s for s in publish.get("steps", []) if "action-gh-release" in str(s.get("uses", ""))]
@@ -441,6 +653,10 @@ if "Preview" not in str(with_block.get("name", "")) or "UNSIGNED" not in str(wit
     raise SystemExit("preview release title must say Preview and UNSIGNED")
 if "desktop-v*" not in stable_text:
     raise SystemExit("stable workflow missing desktop-v* tag trigger")
+if "vars." in stable_text or "DESKTOP_STABLE_SIGNING_EVIDENCE" in stable_text:
+    raise SystemExit("stable workflow must not use mutable vars evidence bypass")
+if "--evidence" in stable_text:
+    raise SystemExit("stable workflow must not pass evidence JSON to stable gate")
 stable = parsed["stable"]
 for job_name, job in stable["jobs"].items():
     job_env = job.get("env") or {}
@@ -470,6 +686,12 @@ if "desktop-signing-preflight.sh --require-stable" not in stable_text:
     raise SystemExit("stable workflow missing required signing preflight")
 if "stable-gate" not in stable_text:
     raise SystemExit("stable workflow missing stable-gate fail-closed step")
+stable_gate_steps = [
+    step for job in stable["jobs"].values() for step in job.get("steps", [])
+    if "stable-gate" in str(step.get("run", ""))
+]
+if not stable_gate_steps or any("--evidence" in str(step.get("run", "")) for step in stable_gate_steps):
+    raise SystemExit("stable-gate step must not accept an evidence bypass")
 if "secrets." in paths["contract"].read_text():
     raise SystemExit("contract test workflow must not reference secrets")
 for path in paths.values():

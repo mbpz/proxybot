@@ -1,2 +1,2 @@
-DESKTOP_PACKAGE_OK: tag=desktop-v0.0.1-preview.1 version=0.0.1 channel=preview archive=proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz sha256=a60f6bf3f860dc936119d73265128bb111a1eaa7e6580fe60bc2357728b5780a files=26
+DESKTOP_PACKAGE_OK: tag=desktop-v0.0.1-preview.1 version=0.0.1 channel=preview archive=proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz sha256=647503e258cf66b811c81632f452744d570d750938027dd5c181b70d5d6fd9e4 files=26
 manifest=<temporary-fake-output>/release-manifest.json (copied to fake-preview/release-manifest.json)

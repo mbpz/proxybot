@@ -3,8 +3,9 @@ base_commit=02c2875a24a000de7d73465bea57f13af7d1c04a
 branch=dsh/pb2-d6-desktop-release
 worktree=.agents/worktrees/dsh-pb2-d6-desktop-release
 desktop_package=proxybot-desktop-spike 0.0.1
-mode=D6-A/B/C skeleton + D6-D fake-tool regression
+mode=D6-A/B/C skeleton + D6-D fake-tool regression; supervisor review follow-up on unchanged commit 50fe86c (new follow-up commit)
+review_fixes=stable vars/evidence bypass removed and unconditional fail-closed; arm64 Rust target + Mach-O check; per-package Rune licenses/notices; strict archive set/links/traversal/previewNumber/archive-name; lock-derived counts instead of 74/23/22/73 literals
 not_done: D3-D5 productization; real rune bundle/Preview build; clean-machine installation; real macOS Preview artifact; Apple signing/notarization/stapler/Gatekeeper/clean-external-Mac; Windows real runtime/Preview artifact/signing; physical Gateway devices; MIN-38 Done; any tag/Release/GA; MIN-26 GA/default switch; main/push/Linear changes
 read_only_inputs: desktop/ (existing files), minimal release flow, MIN-23 scripts, desktop/rune-pin.json, desktop/Cargo*, desktop/licenses, desktop/THIRD_PARTY_NOTICES.md, root LICENSE, minimal/Cargo.toml
-new_files_only: .github/scripts/desktop* .github/scripts/validate-desktop-release-tag.sh .github/scripts/test-desktop-release-contract.sh .github/workflows/desktop-*.yml docs/desktop-release-contract.md docs/status/2026-12-27-min38-pb2-d6-desktop-release.md docs/status/evidence/min38/
+files_changed_only_within_prior_MIN38_set: .github/scripts/desktop* .github/scripts/validate-desktop-release-tag.sh .github/scripts/test-desktop-release-contract.sh .github/workflows/desktop-*.yml docs/desktop-release-contract.md docs/status/2026-12-27-min38-pb2-d6-desktop-release.md docs/status/evidence/min38/
 evidence_policy: synthetic fake binary/tags/commits/tools only; no real secrets, credentials, private keys, signing receipts, capture bodies or host absolute paths committed; no network signing/publish

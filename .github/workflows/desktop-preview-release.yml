@@ -104,6 +104,8 @@ jobs:
           fi
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+      - name: Add macOS arm64 Rust target
+        run: rustup target add aarch64-apple-darwin
       - name: Cache cargo
         uses: actions/cache@v6
         with:
@@ -115,12 +117,12 @@ jobs:
           restore-keys: desktop-${{ runner.os }}-arm64-
       - name: Check MIN-47 Rune pin/lock/license inputs
         run: python3 -I desktop/scripts/check_rune_pin.py --no-source
-      - name: Build desktop release binary (pinned git source)
+      - name: Build desktop arm64 release binary (pinned git source)
         shell: bash
         run: |
           set -euo pipefail
           unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
-          cargo build --release --locked --manifest-path desktop/Cargo.toml
+          cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
       - name: Generate deterministic desktop inventory/SBOM
         run: python3 .github/scripts/desktop_release_inventory.py --output-dir "$RUNNER_TEMP/desktop-inventory"
       - name: Verify Preview is unsigned (no signing secrets read)
@@ -130,7 +132,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 .github/scripts/desktop_release_package.py package \
-            --binary "desktop/target/release/proxybot-desktop-spike" \
+            --binary "desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike" \
             --tag "${{ needs.validate.outputs.tag }}" \
             --version "${{ needs.validate.outputs.version }}" \
             --commit "${{ needs.validate.outputs.commit }}" \

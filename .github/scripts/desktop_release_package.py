@@ -2,15 +2,18 @@
 """Desktop Preview bundle/archive/checksum/manifest packager and fail-closed verifier.
 
 This is a deterministic Preview release skeleton:
-- packages an already-built desktop binary into a ProxyBot.app bundle;
-- includes LICENSE, desktop THIRD_PARTY_NOTICES.md, the six pinned Rune/Inter/Plex
+- packages an already-built arm64 Mach-O desktop binary into a ProxyBot.app bundle;
+- includes LICENSE, desktop THIRD_PARTY_NOTICES.md, the pinned Rune/Inter/Plex
   license files, the deterministic desktop inventory and CycloneDX SBOM;
 - refuses to write into Lite (`minimal/`) or existing desktop artifact directories;
 - writes an unsigned Preview manifest with explicit preview/unsigned/not-notarized
-  flags, or a stable manifest only when real signing/notarization evidence is supplied;
+  flags only; stable packaging/verification and stable-gate are unconditionally
+  blocked until a real signing/notarization/Gatekeeper chain exists (no JSON
+  evidence bypass or self-attested PASS);
 - `verify` rejects missing licenses/SBOM, tampered checksums/files, wrong bundle
-  id/version, forbidden Lite asset entries, and unsigned/preview artifacts claimed
-  as stable.
+  id/version/architecture, archive entries outside the manifest, links/non-regular
+  entries/duplicates/path traversal, and unsigned/preview artifacts claimed as
+  stable.
 
 No network, codesign, notarytool, stapler or Gatekeeper call is made here.
 """
@@ -23,6 +26,8 @@ import json
 import plistlib
 import re
 import shutil
+import stat
+import struct
 import sys
 import tarfile
 import tempfile
@@ -30,6 +35,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DESKTOP = REPO / "desktop"
+LOCK_FILE = DESKTOP / "Cargo.lock"
 EXPECTED_BUNDLE_ID = "com.proxybot.desktop"
 APP_NAME = "ProxyBot"
 EXECUTABLE = "ProxyBot"
@@ -99,6 +105,106 @@ def desktop_package_version() -> str:
     return str(version)
 
 
+def validate_macho_arm64(path: Path) -> None:
+    """Require a real thin 64-bit little-endian arm64 Mach-O executable.
+
+    A shell script, x86_64 Mach-O, fat/universal archive or malformed file is
+    rejected. The test suite uses a minimal synthetic header fixture; this
+    check is deliberately about architecture/format, not runtime execution.
+    """
+    if not path.is_file():
+        fail(f"desktop binary is not a regular file: {path}")
+    st = path.stat()
+    if not stat.S_ISREG(st.st_mode):
+        fail(f"desktop binary is not a regular file: {path}")
+    if not (st.st_mode & 0o111):
+        fail("desktop binary must have an executable mode bit")
+    with path.open("rb") as handle:
+        data = handle.read(32)
+    if len(data) < 32:
+        fail("desktop binary is too small to be a 64-bit Mach-O executable")
+    magic = struct.unpack_from("<I", data, 0)[0]
+    if magic != 0xFEEDFACF:
+        fail("desktop binary is not a 64-bit little-endian Mach-O executable")
+    cputype, _cpusubtype = struct.unpack_from("<II", data, 4)
+    filetype = struct.unpack_from("<I", data, 12)[0]
+    if cputype != 0x0100000C:
+        fail(
+            "desktop binary is not arm64 (Mach-O cputype "
+            f"0x{cputype:08x}; expected 0x0100000c)"
+        )
+    if filetype != 2:
+        fail(f"desktop binary is not a Mach-O executable (filetype {filetype}; expected 2 MH_EXECUTE)")
+
+
+def validate_inventory_against_lock(inventory: dict, sbom: dict) -> None:
+    """Derive package/component/license counts from current inputs, never constants."""
+    import tomllib
+
+    with (DESKTOP / "Cargo.toml").open("rb") as handle:
+        manifest = tomllib.load(handle)
+    with LOCK_FILE.open("rb") as handle:
+        lock = tomllib.load(handle)
+    packages = lock.get("package") or []
+    package_name = (manifest.get("package") or {}).get("name")
+    root_packages = [p for p in packages if p.get("name") == package_name]
+    if len(root_packages) != 1:
+        fail(f"desktop/Cargo.lock must contain exactly one {package_name} package")
+    expected = {
+        "lock_packages": len(packages),
+        "rune_git_packages": len(
+            [
+                p
+                for p in packages
+                if str(p.get("source", "")).startswith("git+")
+            ]
+        ),
+        "registry_packages": len(
+            [p for p in packages if str(p.get("source", "")).startswith("registry+")]
+        ),
+        "workspace_packages": len([p for p in packages if not p.get("source")]),
+    }
+    component_keys = {
+        (p.get("name"), p.get("version"))
+        for p in packages
+        if p.get("name") != package_name
+    }
+    expected["sbom_components"] = len(component_keys)
+    summary = inventory.get("summary") or {}
+    for key, value in expected.items():
+        if summary.get(key) != value:
+            fail(
+                f"desktop inventory {key}={summary.get(key)!r} differs from "
+                f"Cargo.lock-derived expected {value}"
+            )
+    unknown_entries = inventory.get("unknowns") or []
+    if summary.get("unknown_license_packages") != len(unknown_entries):
+        fail("desktop inventory unknown_license_packages differs from unknowns list")
+    if summary.get("unknown_registry_packages") != sum(
+        1 for item in unknown_entries if item.get("kind") == "registry"
+    ):
+        fail("desktop inventory unknown_registry_packages differs from unknowns list")
+    if summary.get("unknown_rune_packages") != sum(
+        1 for item in unknown_entries if item.get("kind") == "rune"
+    ):
+        fail("desktop inventory unknown_rune_packages differs from unknowns list")
+    inventory_keys = sorted(
+        (p.get("name"), p.get("version"), p.get("source") or "")
+        for p in (inventory.get("packages") or [])
+    )
+    lock_keys = sorted(
+        (p.get("name"), p.get("version"), p.get("source") or "") for p in packages
+    )
+    if inventory_keys != lock_keys:
+        fail("desktop inventory package set does not match current desktop/Cargo.lock")
+    sbom_keys = {
+        (c.get("name"), c.get("version"))
+        for c in (sbom.get("components") or [])
+    }
+    if sbom_keys != component_keys:
+        fail("desktop SBOM components do not match current desktop/Cargo.lock")
+
+
 def load_inventory(inventory_dir: Path, version: str) -> tuple[dict, dict, bytes, bytes]:
     inv_path = inventory_dir / "THIRD_PARTY_INVENTORY.json"
     sbom_path = inventory_dir / "THIRD_PARTY_SBOM.cdx.json"
@@ -111,8 +217,6 @@ def load_inventory(inventory_dir: Path, version: str) -> tuple[dict, dict, bytes
         sbom = json.loads(sbom_bytes)
     except json.JSONDecodeError as error:
         fail(f"invalid inventory/SBOM JSON: {error}")
-    if inventory.get("summary", {}).get("lock_packages") != 74:
-        fail("desktop inventory lock package count is not 74")
     if inventory.get("scope", {}).get("version") != version:
         fail("desktop inventory version differs from package version")
     if inventory.get("scope", {}).get("lockfile_sha256") != sha256_file(DESKTOP / "Cargo.lock"):
@@ -121,6 +225,14 @@ def load_inventory(inventory_dir: Path, version: str) -> tuple[dict, dict, bytes
         fail("desktop SBOM is not CycloneDX 1.5")
     if sbom.get("metadata", {}).get("component", {}).get("version") != version:
         fail("desktop SBOM component version differs from package version")
+    validate_inventory_against_lock(inventory, sbom)
+    for item in inventory.get("licenses") or []:
+        rel = item.get("file")
+        if not isinstance(rel, str):
+            fail("desktop inventory contains an invalid license file record")
+        path = REPO / rel
+        if not path.is_file() or sha256_file(path) != item.get("sha256"):
+            fail(f"desktop inventory license file hash is stale: {rel}")
     return inventory, sbom, inv_bytes, sbom_bytes
 
 
@@ -129,32 +241,11 @@ def signing_evidence(path: str | None, version: str, channel: str) -> dict | Non
         if path:
             fail("preview must not be passed signing evidence; preview is explicitly unsigned")
         return None
-    if not path:
-        fail("STABLE_GATE_BLOCKED: stable package requires Developer ID/hardened-runtime/notarization/stapling/Gatekeeper evidence")
-    evidence_path = Path(path)
-    if not evidence_path.is_file():
-        fail("STABLE_GATE_BLOCKED: signing evidence file not found")
-    try:
-        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        fail(f"STABLE_GATE_BLOCKED: invalid signing evidence JSON: {error}")
-    checks = {
-        "schemaVersion": 1,
-        "channel": "stable",
-        "bundleId": EXPECTED_BUNDLE_ID,
-        "version": version,
-        "developerId": True,
-        "hardenedRuntime": True,
-        "codesignVerified": True,
-        "notarizationStatus": "Accepted",
-        "staplerValidated": True,
-        "gatekeeperAccepted": True,
-    }
-    for key, expected in checks.items():
-        if evidence.get(key) != expected:
-            fail(f"STABLE_GATE_BLOCKED: signing evidence {key} must be {expected!r}")
-    evidence_sha = sha256_file(evidence_path)
-    return {"evidenceSha256": evidence_sha, "checks": checks}
+    fail(
+        "STABLE_GATE_BLOCKED: real Developer ID/hardened-runtime/notarization/"
+        "stapling/Gatekeeper signing chain is not implemented; no evidence JSON "
+        "or self-attested receipt is accepted for stable"
+    )
 
 
 def write_text(path: Path, text: str, mode: int = 0o644) -> None:
@@ -207,9 +298,15 @@ def package(args: argparse.Namespace) -> int:
             f"requested version {args.version} differs from desktop/Cargo.toml package.version "
             f"{desktop_package_version()}"
         )
+    if args.channel != "preview":
+        fail(
+            "STABLE_GATE_BLOCKED: real signing/notarization chain is not implemented; "
+            "stable packaging is disabled and self-attested evidence is never accepted"
+        )
     binary = Path(args.binary)
     if not binary.is_file():
         fail(f"binary not found: {binary}")
+    validate_macho_arm64(binary)
     output = Path(args.output_dir).resolve()
     for forbidden in (REPO / "minimal", REPO / "desktop/artifacts", REPO / "crates"):
         if output == forbidden or forbidden in output.parents:
@@ -238,7 +335,7 @@ def package(args: argparse.Namespace) -> int:
     (resources / "THIRD_PARTY_INVENTORY.json").write_bytes(inv_bytes)
     (resources / "THIRD_PARTY_SBOM.cdx.json").write_bytes(sbom_bytes)
 
-    display_name = "ProxyBot Preview" if args.channel == "preview" else "ProxyBot"
+    display_name = "ProxyBot Preview"
     info = {
         "CFBundleName": APP_NAME,
         "CFBundleDisplayName": display_name,
@@ -252,19 +349,11 @@ def package(args: argparse.Namespace) -> int:
         "NSHighResolutionCapable": True,
     }
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_XML, sort_keys=True))
-    if args.channel == "preview":
-        status_text = (
-            "ProxyBot Desktop Preview — UNSIGNED PREVIEW, NOT DEVELOPER ID SIGNED, NOT NOTARIZED, NOT STAPLED, NOT GATEKEEPER-VERIFIED\n"
-            f"tag={args.tag} version={args.version} commit={args.commit} channel=preview preview={preview_number}\n"
-            "This is not a stable/GA release. Apple signing/notarization/Gatekeeper gates are BLOCKED/not claimed.\n"
-        )
-    else:
-        assert evidence is not None
-        status_text = (
-            "ProxyBot Desktop stable — signing/notarization evidence supplied (skeleton gate)\n"
-            f"tag={args.tag} version={args.version} commit={args.commit} channel=stable\n"
-            "codesign/hardened-runtime/notarization/stapler/Gatekeeper evidence is recorded in release-manifest.json.\n"
-        )
+    status_text = (
+        "ProxyBot Desktop Preview — UNSIGNED PREVIEW, NOT DEVELOPER ID SIGNED, NOT NOTARIZED, NOT STAPLED, NOT GATEKEEPER-VERIFIED\n"
+        f"tag={args.tag} version={args.version} commit={args.commit} channel=preview preview={preview_number}\n"
+        "This is not a stable/GA release. Apple signing/notarization/Gatekeeper gates are BLOCKED/not claimed.\n"
+    )
     write_text(output / "RELEASE-STATUS.txt", status_text)
     write_text(resources / "RELEASE-STATUS.txt", status_text)
 
@@ -283,8 +372,8 @@ def package(args: argparse.Namespace) -> int:
     manifest = {
         "schemaVersion": 1,
         "release": {
-            "channel": args.channel,
-            "preview": args.channel == "preview",
+            "channel": "preview",
+            "preview": True,
             "tag": args.tag,
             "version": args.version,
             "previewNumber": preview_number or None,
@@ -305,19 +394,19 @@ def package(args: argparse.Namespace) -> int:
             "displayName": display_name,
         },
         "signing": {
-            "status": "unsigned-preview-not-notarized" if args.channel == "preview" else "signed-notarized",
-            "unsigned": args.channel == "preview",
-            "notarized": args.channel != "preview",
-            "stapled": args.channel != "preview",
-            "gatekeeper": args.channel != "preview",
+            "status": "unsigned-preview-not-notarized",
+            "unsigned": True,
+            "notarized": False,
+            "stapled": False,
+            "gatekeeper": False,
             "evidence": evidence,
         },
         "platforms": {
             "macos": {
                 "arch": "arm64",
                 "artifact": archive_name,
-                "preview": args.channel == "preview",
-                "signing": "unsigned-preview-not-notarized" if args.channel == "preview" else "signed-notarized",
+                "preview": True,
+                "signing": "unsigned-preview-not-notarized",
             },
             "windows": {
                 "arch": "x64",
@@ -342,7 +431,10 @@ def package(args: argparse.Namespace) -> int:
                 }
                 for item in inventory["licenses"]
             ],
-            "unknownTransitiveLicenses": inventory["summary"]["unknown_transitive_licenses"],
+            "unknownLicensePackages": inventory["summary"]["unknown_license_packages"],
+            "unknownRegistryPackages": inventory["summary"]["unknown_registry_packages"],
+            "unknownRunePackages": inventory["summary"]["unknown_rune_packages"],
+            "noticeRequiredPackages": inventory["summary"]["notice_required_packages"],
         },
         "archive": {"name": archive_name, "bytes": archive.stat().st_size, "sha256": archive_hash},
         "files": file_records,
@@ -357,24 +449,48 @@ def package(args: argparse.Namespace) -> int:
     return 0
 
 
+def validate_archive_entry_name(name: str) -> None:
+    if not isinstance(name, str) or not name:
+        fail("archive contains an empty entry name")
+    if "\x00" in name or "\\" in name:
+        fail(f"archive contains invalid path characters: {name!r}")
+    if name.startswith("/"):
+        fail(f"archive contains an absolute path: {name}")
+    parts = name.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        fail(f"archive contains path traversal or non-canonical entry: {name!r}")
+
+
 def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, expected_commit: str | None, signing_evidence_path: str | None) -> dict:
+    # Stable verification is intentionally unavailable until a real signing /
+    # notarization / stapler / Gatekeeper chain exists. No JSON evidence path
+    # may turn this into PASS.
+    if channel == "stable":
+        fail(
+            "STABLE_GATE_BLOCKED: real Developer ID/codesign/hardened-runtime/"
+            "notarization/stapler/Gatekeeper signing chain is not implemented; "
+            "stable artifacts and self-attested or other-commit/artifact receipts "
+            "are never accepted"
+        )
+    if signing_evidence_path:
+        fail("preview verification must not accept signing evidence; preview is explicitly unsigned")
     manifest_path = artifact_dir / "release-manifest.json"
     if not manifest_path.is_file():
         fail("missing release-manifest.json")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     release = manifest.get("release") or {}
     tag = release.get("tag", "")
-    version, tag_channel, _ = parse_tag(tag)
+    version, tag_channel, tag_preview = parse_tag(tag)
     if expected_tag and tag != expected_tag:
         fail(f"manifest tag {tag} differs from expected {expected_tag}")
     if expected_commit and release.get("commit") != expected_commit:
         fail("manifest commit differs from expected commit")
-    if channel == "stable" and tag_channel != "stable":
-        fail("STABLE_GATE_BLOCKED: preview/unsigned artifact cannot be verified as stable")
     if tag_channel != channel or release.get("channel") != channel:
         fail(f"manifest channel/tag mismatch: expected {channel}")
     if release.get("version") != version:
         fail("manifest version differs from tag version")
+    if release.get("previewNumber") != (tag_preview or None):
+        fail("manifest previewNumber differs from tag")
     source = manifest.get("source") or {}
     if (
         source.get("tag") != tag
@@ -391,53 +507,37 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
     ):
         fail("manifest bundle identity/version differs from Desktop contract")
     signing = manifest.get("signing") or {}
-    if channel == "preview":
-        required_false = ("notarized", "stapled", "gatekeeper")
-        if release.get("preview") is not True:
-            fail("preview manifest must set preview=true")
-        if signing.get("status") != "unsigned-preview-not-notarized" or signing.get("unsigned") is not True:
-            fail("preview manifest must be explicitly unsigned-preview-not-notarized")
-        if any(signing.get(key) is not False for key in required_false):
-            fail("preview manifest must set notarized/stapled/gatekeeper=false")
-        if signing.get("evidence") is not None:
-            fail("preview manifest must not carry signing evidence")
-    else:
-        if release.get("preview") is not False:
-            fail("STABLE_GATE_BLOCKED: unsigned/preview artifact cannot pass stable verification")
-        if signing.get("status") != "signed-notarized" or signing.get("unsigned") is not False:
-            fail("STABLE_GATE_BLOCKED: stable artifact must be signed and not unsigned/preview")
-        if not all(signing.get(key) is True for key in ("notarized", "stapled", "gatekeeper")):
-            fail("STABLE_GATE_BLOCKED: stable matrix requires notarized/stapled/gatekeeper=true")
-        if not signing_evidence_path:
-            fail("STABLE_GATE_BLOCKED: stable verification requires signing evidence")
-        evidence_path = Path(signing_evidence_path)
-        if not evidence_path.is_file():
-            fail("STABLE_GATE_BLOCKED: signing evidence file not found")
-        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
-        checks = {
-            "schemaVersion": 1,
-            "channel": "stable",
-            "bundleId": EXPECTED_BUNDLE_ID,
-            "version": version,
-            "developerId": True,
-            "hardenedRuntime": True,
-            "codesignVerified": True,
-            "notarizationStatus": "Accepted",
-            "staplerValidated": True,
-            "gatekeeperAccepted": True,
-        }
-        for key, expected in checks.items():
-            if evidence.get(key) != expected:
-                fail(f"STABLE_GATE_BLOCKED: signing evidence {key} must be {expected!r}")
-        if signing.get("evidence", {}).get("evidenceSha256") != sha256_file(evidence_path):
-            fail("STABLE_GATE_BLOCKED: signing evidence hash mismatch")
+    required_false = ("notarized", "stapled", "gatekeeper")
+    if release.get("preview") is not True:
+        fail("preview manifest must set preview=true")
+    if signing.get("status") != "unsigned-preview-not-notarized" or signing.get("unsigned") is not True:
+        fail("preview manifest must be explicitly unsigned-preview-not-notarized")
+    if any(signing.get(key) is not False for key in required_false):
+        fail("preview manifest must set notarized/stapled/gatekeeper=false")
+    if signing.get("evidence") is not None:
+        fail("preview manifest must not carry signing evidence")
 
     archive_info = manifest.get("archive") or {}
     archive_name = archive_info.get("name", "")
-    if channel == "preview" and "-preview-" not in archive_name:
-        fail("preview archive name must contain -preview-")
-    if channel == "stable" and "-preview-" in archive_name:
-        fail("STABLE_GATE_BLOCKED: stable package must not use a preview archive")
+    expected_archive_name = f"proxybot-desktop-{version}-{channel}-macos-arm64.tar.gz"
+    if archive_name != expected_archive_name:
+        fail(f"archive name {archive_name!r} differs from tag-derived expected {expected_archive_name!r}")
+    platforms = manifest.get("platforms") or {}
+    macos = platforms.get("macos") or {}
+    if (
+        macos.get("artifact") != archive_name
+        or macos.get("arch") != "arm64"
+        or macos.get("preview") is not True
+        or macos.get("signing") != "unsigned-preview-not-notarized"
+    ):
+        fail("manifest macOS platform mapping does not match unsigned arm64 Preview contract")
+    windows = platforms.get("windows") or {}
+    if (
+        windows.get("artifact") is not None
+        or windows.get("preview") is not False
+        or windows.get("signing") != "unsigned-not-configured"
+    ):
+        fail("manifest Windows boundary must remain compile-only/unsigned with no artifact")
     archive = artifact_dir / archive_name
     if not archive.is_file():
         fail(f"missing archive {archive_name}")
@@ -452,72 +552,118 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
         fail("archive checksum mismatch")
     if archive_info.get("bytes") != archive.stat().st_size:
         fail("archive size mismatch")
+
+    records = manifest.get("files") or []
+    if not isinstance(records, list) or not records:
+        fail("manifest files list missing or empty")
+    manifest_paths: list[str] = []
+    for record in records:
+        rel = record.get("path")
+        validate_archive_entry_name(rel)
+        if not isinstance(record.get("bytes"), int) or record["bytes"] < 0:
+            fail(f"manifest file record has invalid bytes: {rel}")
+        if not isinstance(record.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"]):
+            fail(f"manifest file record has invalid sha256: {rel}")
+        manifest_paths.append(rel)
+    if len(manifest_paths) != len(set(manifest_paths)):
+        fail("manifest files list contains duplicate paths")
+    manifest_path_set = set(manifest_paths)
+
     root = Path(tempfile.mkdtemp(prefix="desktop-release-verify-"))
-    with tarfile.open(archive, "r:gz") as handle:
-        members = [m for m in handle.getmembers() if m.isfile()]
-        names = [m.name for m in members]
-        if len(names) != len(set(names)):
-            fail("archive contains duplicate entries")
-        required = set(REQUIRED_TOP_LEVEL + REQUIRED_APP)
-        missing = sorted(name for name in required if name not in names)
-        if missing:
-            fail(f"archive missing required license/SBOM/bundle files: {', '.join(missing)}")
-        forbidden_patterns = [
-            "proxybot-min",
-            "minimal/",
-            "/minimal/",
-            "install.sh",
-            "uninstall.sh",
-            "ca.key",
-            "history.sqlite",
-            "peers.json",
-            "/rules/",
-            "profile.json",
-        ]
-        forbidden = sorted(
-            name for name in names if any(pattern in name for pattern in forbidden_patterns)
-        )
-        if forbidden:
-            fail(f"archive contains forbidden Lite/profile assets: {', '.join(forbidden[:5])}")
-        handle.extractall(root, filter="data")
-    # Verify every manifest file hash after extraction (Tamper check).
-    for record in manifest.get("files") or []:
-        path = root / record["path"]
-        if not path.is_file():
-            fail(f"manifest file missing from archive: {record['path']}")
-        if sha256_file(path) != record["sha256"] or path.stat().st_size != record["bytes"]:
-            fail(f"manifest file checksum mismatch: {record['path']}")
-    # Info.plist identity/version checks.
-    info_path = root / f"{APP_NAME}.app/Contents/Info.plist"
-    info = plistlib.loads(info_path.read_bytes())
-    if info.get("CFBundleIdentifier") != EXPECTED_BUNDLE_ID:
-        fail(f"wrong bundle id {info.get('CFBundleIdentifier')!r}; expected {EXPECTED_BUNDLE_ID!r}")
-    if info.get("CFBundleShortVersionString") != version or info.get("CFBundleVersion") != version:
-        fail("bundle version does not match release version")
-    if info.get("CFBundleExecutable") != EXECUTABLE:
-        fail("bundle executable name mismatch")
-    # License/SBOM content checks.
-    for item in manifest.get("licenses", {}).get("licenseFiles", []):
-        path = root / item["path"]
-        if not path.is_file() or sha256_file(path) != item["sha256"]:
-            fail(f"license file missing or tampered: {item['path']}")
-    inventory = json.loads((root / "THIRD_PARTY_INVENTORY.json").read_text(encoding="utf-8"))
-    sbom = json.loads((root / "THIRD_PARTY_SBOM.cdx.json").read_text(encoding="utf-8"))
-    if inventory.get("scope", {}).get("version") != version:
-        fail("inventory version mismatch")
-    if sbom.get("bomFormat") != "CycloneDX" or sbom.get("metadata", {}).get("component", {}).get("version") != version:
-        fail("SBOM version mismatch")
-    if manifest.get("licenses", {}).get("inventorySha256") != sha256_file(root / "THIRD_PARTY_INVENTORY.json"):
-        fail("inventory checksum mismatch")
-    if manifest.get("licenses", {}).get("sbomSha256") != sha256_file(root / "THIRD_PARTY_SBOM.cdx.json"):
-        fail("SBOM checksum mismatch")
-    status_text = (root / "RELEASE-STATUS.txt").read_text(encoding="utf-8")
-    if channel == "preview" and "UNSIGNED PREVIEW" not in status_text:
-        fail("preview archive RELEASE-STATUS.txt must explicitly say UNSIGNED PREVIEW")
-    if channel == "stable" and "UNSIGNED PREVIEW" in status_text:
-        fail("STABLE_GATE_BLOCKED: stable archive contains unsigned preview status")
-    shutil.rmtree(root, ignore_errors=True)
-    return manifest
+    try:
+        with tarfile.open(archive, "r:gz") as handle:
+            members = handle.getmembers()
+            all_names: list[str] = []
+            file_names: list[str] = []
+            for member in members:
+                name = member.name
+                validate_archive_entry_name(name)
+                all_names.append(name)
+                if not member.isreg():
+                    fail(f"archive contains non-regular entry: {name} (type {member.type!r})")
+                file_names.append(name)
+            if len(all_names) != len(set(all_names)):
+                fail("archive contains duplicate entries")
+            required = set(REQUIRED_TOP_LEVEL + REQUIRED_APP)
+            missing = sorted(name for name in required if name not in file_names)
+            if missing:
+                fail(f"archive missing required license/SBOM/bundle files: {', '.join(missing)}")
+            forbidden_patterns = [
+                "proxybot-min",
+                "minimal/",
+                "/minimal/",
+                "install.sh",
+                "uninstall.sh",
+                "ca.key",
+                "history.sqlite",
+                "peers.json",
+                "/rules/",
+                "profile.json",
+            ]
+            forbidden = sorted(
+                name for name in all_names if any(pattern in name for pattern in forbidden_patterns)
+            )
+            if forbidden:
+                fail(f"archive contains forbidden Lite/profile assets: {', '.join(forbidden[:5])}")
+            archive_set = set(file_names)
+            extra = sorted(archive_set - manifest_path_set)
+            if extra:
+                fail(f"archive contains files not listed in manifest: {', '.join(extra[:5])}")
+            unlisted = sorted(manifest_path_set - archive_set)
+            if unlisted:
+                fail(f"manifest files missing from archive: {', '.join(unlisted[:5])}")
+            handle.extractall(root, filter="data")
+
+        # Verify every manifest file hash after extraction (Tamper check).
+        for record in records:
+            path = root / record["path"]
+            if not path.is_file():
+                fail(f"manifest file missing from archive: {record['path']}")
+            if sha256_file(path) != record["sha256"] or path.stat().st_size != record["bytes"]:
+                fail(f"manifest file checksum mismatch: {record['path']}")
+        # Architecture/format check: reject scripts, x64, fat/malformed binaries.
+        validate_macho_arm64(root / f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}")
+        # Info.plist identity/version checks.
+        info_path = root / f"{APP_NAME}.app/Contents/Info.plist"
+        info = plistlib.loads(info_path.read_bytes())
+        if info.get("CFBundleIdentifier") != EXPECTED_BUNDLE_ID:
+            fail(f"wrong bundle id {info.get('CFBundleIdentifier')!r}; expected {EXPECTED_BUNDLE_ID!r}")
+        if info.get("CFBundleShortVersionString") != version or info.get("CFBundleVersion") != version:
+            fail("bundle version does not match release version")
+        if info.get("CFBundleExecutable") != EXECUTABLE:
+            fail("bundle executable name mismatch")
+        # License/SBOM content checks.
+        licenses_meta = manifest.get("licenses") or {}
+        for item in licenses_meta.get("licenseFiles", []):
+            path = root / item["path"]
+            if not path.is_file() or sha256_file(path) != item["sha256"]:
+                fail(f"license file missing or tampered: {item['path']}")
+        inventory = json.loads((root / "THIRD_PARTY_INVENTORY.json").read_text(encoding="utf-8"))
+        sbom = json.loads((root / "THIRD_PARTY_SBOM.cdx.json").read_text(encoding="utf-8"))
+        if inventory.get("scope", {}).get("version") != version:
+            fail("inventory version mismatch")
+        if sbom.get("bomFormat") != "CycloneDX" or sbom.get("metadata", {}).get("component", {}).get("version") != version:
+            fail("SBOM version mismatch")
+        if licenses_meta.get("inventorySha256") != sha256_file(root / "THIRD_PARTY_INVENTORY.json"):
+            fail("inventory checksum mismatch")
+        if licenses_meta.get("sbomSha256") != sha256_file(root / "THIRD_PARTY_SBOM.cdx.json"):
+            fail("SBOM checksum mismatch")
+        summary = inventory.get("summary") or {}
+        for manifest_key, summary_key in (
+            ("unknownLicensePackages", "unknown_license_packages"),
+            ("unknownRegistryPackages", "unknown_registry_packages"),
+            ("unknownRunePackages", "unknown_rune_packages"),
+            ("noticeRequiredPackages", "notice_required_packages"),
+        ):
+            if licenses_meta.get(manifest_key) != summary.get(summary_key):
+                fail(f"manifest {manifest_key} differs from inventory {summary_key}")
+        validate_inventory_against_lock(inventory, sbom)
+        status_text = (root / "RELEASE-STATUS.txt").read_text(encoding="utf-8")
+        if "UNSIGNED PREVIEW" not in status_text:
+            fail("preview archive RELEASE-STATUS.txt must explicitly say UNSIGNED PREVIEW")
+        return manifest
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def verify(args: argparse.Namespace) -> int:
@@ -530,8 +676,7 @@ def verify(args: argparse.Namespace) -> int:
         args.expected_commit,
         args.signing_evidence,
     )
-    marker = "DESKTOP_PREVIEW_VERIFY: PASS" if args.channel == "preview" else "DESKTOP_STABLE_VERIFY: PASS"
-    print(marker)
+    print("DESKTOP_PREVIEW_VERIFY: PASS")
     return 0
 
 
@@ -543,26 +688,14 @@ def stable_gate(args: argparse.Namespace) -> int:
         fail("stable-gate version/tag mismatch")
     if not re.fullmatch(r"[0-9a-f]{40}", args.commit):
         fail("stable-gate commit must be a full SHA")
-    if not args.evidence or not Path(args.evidence).is_file():
-        fail("STABLE_GATE_BLOCKED: missing signed/notarized/stapled/Gatekeeper evidence; unsigned stable release is forbidden")
-    evidence = json.loads(Path(args.evidence).read_text(encoding="utf-8"))
-    checks = {
-        "schemaVersion": 1,
-        "channel": "stable",
-        "bundleId": EXPECTED_BUNDLE_ID,
-        "version": version,
-        "developerId": True,
-        "hardenedRuntime": True,
-        "codesignVerified": True,
-        "notarizationStatus": "Accepted",
-        "staplerValidated": True,
-        "gatekeeperAccepted": True,
-    }
-    for key, expected in checks.items():
-        if evidence.get(key) != expected:
-            fail(f"STABLE_GATE_BLOCKED: signing evidence {key} must be {expected!r}")
-    print("DESKTOP_STABLE_GATE: PASS (evidence fields verified; this skeleton performs no real signing/notarization)")
-    return 0
+    # Deliberately unconditional: no vars/JSON evidence bypass and no PASS
+    # path exists until a real signing/notarization/Gatekeeper chain is built.
+    fail(
+        "STABLE_GATE_BLOCKED: real Developer ID/codesign/hardened-runtime/"
+        "notarization/stapler/Gatekeeper signing chain is not implemented; "
+        "all-true JSON, other-commit/artifact receipts and any self-attested "
+        "evidence are never accepted"
+    )
 
 
 def main() -> int:
@@ -576,20 +709,20 @@ def main() -> int:
     pkg.add_argument("--channel", required=True, choices=["preview", "stable"])
     pkg.add_argument("--output-dir", required=True)
     pkg.add_argument("--inventory-dir", required=True)
-    pkg.add_argument("--signing-evidence")
+    pkg.add_argument("--signing-evidence", help="rejected for preview; stable packaging is unconditionally blocked")
     pkg.set_defaults(func=package)
     ver = sub.add_parser("verify")
     ver.add_argument("--artifact-dir", required=True)
     ver.add_argument("--channel", required=True, choices=["preview", "stable"])
     ver.add_argument("--expected-tag")
     ver.add_argument("--expected-commit")
-    ver.add_argument("--signing-evidence")
+    ver.add_argument("--signing-evidence", help="rejected for preview; stable verify is unconditionally blocked")
     ver.set_defaults(func=verify)
     gate = sub.add_parser("stable-gate")
     gate.add_argument("--tag", required=True)
     gate.add_argument("--version", required=True)
     gate.add_argument("--commit", required=True)
-    gate.add_argument("--evidence")
+    gate.add_argument("--evidence", help="ignored: stable gate unconditionally fails closed; no JSON is accepted")
     gate.set_defaults(func=stable_gate)
     args = parser.parse_args()
     return args.func(args)

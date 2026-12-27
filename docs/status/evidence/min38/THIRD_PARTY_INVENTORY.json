@@ -1,5 +1,90 @@
 {
   "generator": ".github/scripts/desktop_release_inventory.py",
+  "licensePolicy": {
+    "runeDefault": "MIT only for RUNE_KNOWN_MIT_NAMES plus Rune workspace LICENSE and root THIRD_PARTY_NOTICES; package-specific exceptions below; unrecognized Rune packages are UNKNOWN",
+    "runeExceptions": {
+      "rune-a11y": {
+        "license": "UNKNOWN",
+        "licenseStatus": "unknown",
+        "noticeFiles": [
+          "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md",
+          "desktop/licenses/RUNE-LICENSE.txt"
+        ],
+        "reason": "rune-a11y third-party notices (AccessKit Apache-2.0 OR MIT, Chromium BSD-style, kurbo Apache-2.0 OR MIT) require notice review; SPDX composition is not cleared"
+      },
+      "rune-svg": {
+        "license": "MIT AND BSD-3-Clause",
+        "licenseStatus": "declared",
+        "noticeFiles": [
+          "desktop/licenses/RUNE-LICENSE.txt",
+          "desktop/licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt",
+          "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        ],
+        "reason": ""
+      },
+      "rune-text-fonts": {
+        "license": "MIT AND OFL-1.1",
+        "licenseStatus": "declared",
+        "noticeFiles": [
+          "desktop/licenses/IBMPlexMono-LICENSE.txt",
+          "desktop/licenses/Inter-LICENSE.txt",
+          "desktop/licenses/RUNE-LICENSE.txt",
+          "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+        ],
+        "reason": ""
+      }
+    },
+    "runeKnownMitPackages": [
+      "procwatch",
+      "rune",
+      "rune-alloc",
+      "rune-codecs",
+      "rune-core",
+      "rune-cpu-boot",
+      "rune-dbus",
+      "rune-deflate",
+      "rune-devtools",
+      "rune-edit",
+      "rune-el",
+      "rune-font",
+      "rune-gpu",
+      "rune-host",
+      "rune-image",
+      "rune-json",
+      "rune-justify",
+      "rune-layout",
+      "rune-media-av",
+      "rune-media-surface",
+      "rune-motion",
+      "rune-objc",
+      "rune-paint",
+      "rune-present",
+      "rune-preview",
+      "rune-render-core",
+      "rune-render-fx",
+      "rune-runtime",
+      "rune-runtime-a11y",
+      "rune-runtime-paint",
+      "rune-shape",
+      "rune-shell",
+      "rune-staging",
+      "rune-text",
+      "rune-text-raster",
+      "rune-text-types",
+      "rune-time",
+      "rune-transfer",
+      "rune-unicode",
+      "rune-unix",
+      "rune-vector",
+      "rune-vk-ffi",
+      "rune-wayland",
+      "rune-win-com",
+      "rune-win32",
+      "rune-window",
+      "rune-xkb"
+    ],
+    "unknownBlocksStable": true
+  },
   "licenses": [
     {
       "file": "desktop/licenses/RUNE-LICENSE.txt",
@@ -40,6 +125,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "bumpalo",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "3.20.4"
     },
@@ -50,6 +137,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "bytemuck",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "1.25.2"
     },
@@ -60,6 +149,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "cfg-if",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "1.0.5"
     },
@@ -70,6 +161,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "futures-core",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.3.34"
     },
@@ -80,6 +173,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "futures-task",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.3.34"
     },
@@ -90,6 +185,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "futures-util",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.3.34"
     },
@@ -100,6 +197,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "js-sys",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.3.108"
     },
@@ -110,6 +209,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "libc",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.2.192"
     },
@@ -120,6 +221,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "pin-project-lite",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.2.19"
     },
@@ -130,6 +233,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "proc-macro2",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "1.0.112"
     },
@@ -137,9 +242,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "procwatch",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -147,9 +257,14 @@
       "checksum": null,
       "kind": "workspace",
       "license": "MIT",
-      "licenseSource": "LICENSE (ProxyBot MIT)",
+      "licenseSource": "LICENSE (ProxyBot MIT), desktop/THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "proxybot-desktop-spike",
+      "noticeFiles": [
+        "LICENSE",
+        "desktop/THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": null,
       "version": "0.0.1"
     },
@@ -160,6 +275,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "quote",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "1.0.47"
     },
@@ -170,6 +287,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "raw-window-handle",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.6.2"
     },
@@ -177,19 +296,29 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
     {
       "checksum": null,
       "kind": "rune-git",
-      "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
-      "licenseStatus": "declared",
+      "license": "UNKNOWN",
+      "licenseSource": "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md: AccessKit (Apache-2.0 OR MIT), Chromium BSD-style and kurbo (Apache-2.0 OR MIT) portions require a reviewed notice/license composition; not reduced to a cleared SPDX expression here",
+      "licenseStatus": "unknown",
       "name": "rune-a11y",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md",
+        "desktop/licenses/RUNE-LICENSE.txt"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -197,9 +326,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-alloc",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -207,9 +341,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-codecs",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -217,9 +356,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-core",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -227,9 +371,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-cpu-boot",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -237,9 +386,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-dbus",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -247,9 +401,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-deflate",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -257,9 +416,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-devtools",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -267,9 +431,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-edit",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -277,9 +446,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-el",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -287,9 +461,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-font",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -297,9 +476,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-gpu",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -307,9 +491,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-host",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -317,9 +506,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-image",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -327,9 +521,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-json",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -337,9 +536,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-justify",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -347,9 +551,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-layout",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -357,9 +566,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-media-av",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -367,9 +581,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-media-surface",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -377,9 +596,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-motion",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -387,9 +611,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-objc",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -397,9 +626,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-paint",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -407,9 +641,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-present",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -417,9 +656,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-preview",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -427,9 +671,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-render-core",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -437,9 +686,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-render-fx",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -447,9 +701,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-runtime",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -457,9 +716,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-runtime-a11y",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -467,9 +731,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-runtime-paint",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -477,9 +746,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-shape",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -487,9 +761,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-shell",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -497,19 +776,30 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-staging",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
     {
       "checksum": null,
       "kind": "rune-git",
-      "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "license": "MIT AND BSD-3-Clause",
+      "licenseSource": "Rune workspace LICENSE MIT plus pinned rune-svg LICENSE-BSD-3-CLAUSE (Cargo.toml declares MIT AND BSD-3-Clause)",
       "licenseStatus": "declared",
       "name": "rune-svg",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -517,19 +807,31 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-text",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
     {
       "checksum": null,
       "kind": "rune-git",
-      "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "license": "MIT AND OFL-1.1",
+      "licenseSource": "Rune workspace LICENSE MIT plus bundled Inter and IBM Plex Mono OFL-1.1 texts (Cargo.toml declares MIT AND OFL-1.1)",
       "licenseStatus": "declared",
       "name": "rune-text-fonts",
+      "noticeFiles": [
+        "desktop/licenses/IBMPlexMono-LICENSE.txt",
+        "desktop/licenses/Inter-LICENSE.txt",
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -537,9 +839,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-text-raster",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -547,9 +854,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-text-types",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -557,9 +869,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-time",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -567,9 +884,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-transfer",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -577,9 +899,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-unicode",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -587,9 +914,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-unix",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -597,9 +929,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-vector",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -607,9 +944,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-vk-ffi",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -617,9 +959,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-wayland",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -627,9 +974,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-win-com",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -637,9 +989,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-win32",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -647,9 +1004,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-window",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.0.1"
     },
@@ -657,9 +1019,14 @@
       "checksum": null,
       "kind": "rune-git",
       "license": "MIT",
-      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE, verified by rune-pin.json)",
+      "licenseSource": "desktop/licenses/RUNE-LICENSE.txt (Rune workspace LICENSE) + desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md",
       "licenseStatus": "declared",
       "name": "rune-xkb",
+      "noticeFiles": [
+        "desktop/licenses/RUNE-LICENSE.txt",
+        "desktop/licenses/RUNE-THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
       "version": "0.1.0"
     },
@@ -670,6 +1037,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "rustversion",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "1.0.23"
     },
@@ -680,6 +1049,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "slab",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.4.12"
     },
@@ -690,6 +1061,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "syn",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "3.0.10"
     },
@@ -697,9 +1070,13 @@
       "checksum": "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e",
       "kind": "registry",
       "license": "MIT",
-      "licenseSource": "desktop/THIRD_PARTY_NOTICES.md direct dependency",
+      "licenseSource": "desktop/THIRD_PARTY_NOTICES.md direct dependency (tokio MIT)",
       "licenseStatus": "declared",
       "name": "tokio",
+      "noticeFiles": [
+        "desktop/THIRD_PARTY_NOTICES.md"
+      ],
+      "noticeRequired": true,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "1.55.0"
     },
@@ -710,6 +1087,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "tokio-macros",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "2.7.2"
     },
@@ -720,6 +1099,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "unicode-ident",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "1.0.27"
     },
@@ -730,6 +1111,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "wasm-bindgen",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.2.131"
     },
@@ -740,6 +1123,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "wasm-bindgen-macro",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.2.131"
     },
@@ -750,6 +1135,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "wasm-bindgen-macro-support",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.2.131"
     },
@@ -760,6 +1147,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "wasm-bindgen-shared",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.2.131"
     },
@@ -770,6 +1159,8 @@
       "licenseSource": "UNKNOWN: transitive crates.io license metadata not audited in this skeleton",
       "licenseStatus": "unknown",
       "name": "web-sys",
+      "noticeFiles": [],
+      "noticeRequired": false,
       "source": "registry+https://github.com/rust-lang/crates.io-index",
       "version": "0.3.108"
     }
@@ -807,120 +1198,152 @@
   "summary": {
     "license_files_verified": true,
     "lock_packages": 74,
+    "notice_required_packages": 52,
     "recorded_license_files": 6,
     "registry_packages": 23,
     "rune_git_packages": 50,
-    "unknown_transitive_licenses": 22,
+    "sbom_components": 73,
+    "unknown_license_packages": 23,
+    "unknown_registry_packages": 22,
+    "unknown_rune_packages": 1,
     "workspace_packages": 1
   },
   "unknowns": [
     {
       "id": "license:bumpalo@3.20.4",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:bytemuck@1.25.2",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:cfg-if@1.0.5",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:futures-core@0.3.34",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:futures-task@0.3.34",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:futures-util@0.3.34",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:js-sys@0.3.108",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:libc@0.2.192",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:pin-project-lite@0.2.19",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:proc-macro2@1.0.112",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:quote@1.0.47",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:raw-window-handle@0.6.2",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
+      "id": "license:rune-a11y@0.0.1",
+      "kind": "rune",
+      "reason": "rune-a11y third-party notices (AccessKit Apache-2.0 OR MIT, Chromium BSD-style, kurbo Apache-2.0 OR MIT) require notice review; SPDX composition is not cleared",
+      "status": "UNKNOWN"
+    },
+    {
       "id": "license:rustversion@1.0.23",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:slab@0.4.12",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:syn@3.0.10",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:tokio-macros@2.7.2",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:unicode-ident@1.0.27",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:wasm-bindgen-macro-support@0.2.131",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:wasm-bindgen-macro@0.2.131",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:wasm-bindgen-shared@0.2.131",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:wasm-bindgen@0.2.131",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     },
     {
       "id": "license:web-sys@0.3.108",
+      "kind": "registry",
       "reason": "transitive crates.io license metadata not independently audited; full notice gate required before shipping",
       "status": "UNKNOWN"
     }
