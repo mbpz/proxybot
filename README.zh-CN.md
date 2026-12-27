@@ -83,6 +83,8 @@ ZIP 和 `.sha256`，校验后解压，并运行 `proxybot.exe start`。完整 Po
 [Desktop 发布说明](docs/desktop-release-notes.md) 和
 [desktop/README.md](desktop/README.md)。
 
+Desktop Gateway 卡片同时显示与引擎/CLI 同源的只读 `compatibility_doctor`（普通 Wi‑Fi-only SingBox 卡片与高级 WireGuard 卡片）：typed bridge 返回 overall 与逐项 `INFO/OK/WARN/UNKNOWN/BLOCKED` 状态；失败诚实并提示回退 HTTP 代理。blocked/warning/unknown/缺失/失败不会显示为 ready/OK；doctor 仅只读探测/stat，不会启动/停止、提权或输出 secret（MIN-69）。
+
 Desktop Setup/使用指南只在后端真实绑定公开 CA 页面 URL（`ca_page_url`，
 `http://<LAN>:<ca_port>/`）后显示**公开 CA 二维码**：手机扫码先打开页面 → 点击
 下载 `ca.crt` → 手动安装；不编码 `/ca.crt` 直链、不含私钥。普通 HTTP 代理与普通

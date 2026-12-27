@@ -1,0 +1,4710 @@
+{
+  "t": 1.2,
+  "anim_t": 1.2000000000000006,
+  "viewport": [
+    640.0,
+    900.0
+  ],
+  "scale": 1.0,
+  "dark_system": false,
+  "reduced_motion": false,
+  "time_scale": 1.0,
+  "animating": false,
+  "elements": [
+    {
+      "path": "app-root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        640.0,
+        900.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f0f1f4ff",
+      "key": "app-root",
+      "baseline": 33.0
+    },
+    {
+      "path": "app-root/app-header",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        640.0,
+        51.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "app-header",
+      "borderColor": "#0000001a",
+      "baseline": 33.0
+    },
+    {
+      "path": "app-root/app-header/app-title",
+      "role": "text",
+      "rect": [
+        16.0,
+        13.0,
+        230.83,
+        25.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "app-title",
+      "text": "ProxyBot 原生客户端 · Rune 生产外壳",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 20.0,
+        "weight": 700.0,
+        "lineHeight": 25.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        340.75,
+        25.0
+      ],
+      "baseline": 33.0,
+      "inkBounds": [
+        16.0,
+        13.0,
+        230.83,
+        25.0
+      ],
+      "truncate": true,
+      "textCut": true
+    },
+    {
+      "path": "app-root/app-header/#1",
+      "role": "group",
+      "rect": [
+        258.83,
+        12.0,
+        365.17,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/guide-button",
+      "role": "button",
+      "rect": [
+        258.83,
+        12.0,
+        70.7,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1570d1ff",
+      "key": "guide-button",
+      "label": "打开使用指南（开始使用）",
+      "borderColor": "#0000001a",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/guide-button/#0",
+      "role": "text",
+      "rect": [
+        270.83,
+        18.0,
+        46.7,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "使用指南",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        46.7,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        270.83,
+        18.0,
+        46.69,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-header/#1/theme-toggle",
+      "role": "button",
+      "rect": [
+        337.53,
+        12.0,
+        105.72,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "theme-toggle",
+      "label": "切换到深色主题",
+      "borderColor": "#0000001a",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/theme-toggle/#0",
+      "role": "text",
+      "rect": [
+        349.53,
+        18.0,
+        81.72,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "切换到深色主题",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        81.72,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        349.53,
+        18.0,
+        81.71,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-header/#1/copy-diagnostics-button",
+      "role": "button",
+      "rect": [
+        451.25,
+        12.0,
+        117.39,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "copy-diagnostics-button",
+      "label": "复制脱敏诊断信息",
+      "borderColor": "#0000001a",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/copy-diagnostics-button/#0",
+      "role": "text",
+      "rect": [
+        463.25,
+        18.0,
+        93.39,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "复制诊断（脱敏）",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        93.39,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        463.25,
+        18.0,
+        93.39,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-header/#1/quit-button",
+      "role": "button",
+      "rect": [
+        576.64,
+        12.0,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#c51d28ff",
+      "key": "quit-button",
+      "label": "退出 ProxyBot",
+      "borderColor": "#0000001a",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/quit-button/#0",
+      "role": "text",
+      "rect": [
+        588.64,
+        18.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "退出",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        588.64,
+        18.0,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body",
+      "role": "group",
+      "rect": [
+        0.0,
+        51.0,
+        640.0,
+        849.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "app-body",
+      "baseline": 75.0
+    },
+    {
+      "path": "app-root/app-body/sidebar",
+      "role": "group",
+      "rect": [
+        0.0,
+        51.0,
+        130.0,
+        849.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "sidebar",
+      "borderColor": "#0000001a",
+      "baseline": 75.0
+    },
+    {
+      "path": "app-root/app-body/sidebar/#0",
+      "role": "text",
+      "rect": [
+        12.0,
+        63.0,
+        106.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "导航",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 75.0,
+      "inkBounds": [
+        12.0,
+        63.0,
+        23.35,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-traffic",
+      "role": "button",
+      "rect": [
+        12.0,
+        86.0,
+        106.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "nav-traffic",
+      "label": "导航到Traffic · 流量",
+      "borderColor": "#0000001a",
+      "baseline": 107.0
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-traffic/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        94.0,
+        90.0,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "流量  Traffic · 流量",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        108.38,
+        16.25
+      ],
+      "baseline": 107.0,
+      "inkBounds": [
+        20.0,
+        94.0,
+        90.0,
+        16.25
+      ],
+      "truncate": true,
+      "textCut": true
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-devices",
+      "role": "button",
+      "rect": [
+        12.0,
+        126.25,
+        106.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "nav-devices",
+      "label": "导航到Devices · 设备",
+      "borderColor": "#0000001a",
+      "baseline": 147.25
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-devices/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        134.25,
+        90.0,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "设备  Devices · 设备",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        117.58,
+        16.25
+      ],
+      "baseline": 147.25,
+      "inkBounds": [
+        20.0,
+        134.25,
+        90.0,
+        16.25
+      ],
+      "truncate": true,
+      "textCut": true
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-gateway",
+      "role": "button",
+      "rect": [
+        12.0,
+        166.5,
+        106.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1570d1ff",
+      "key": "nav-gateway",
+      "label": "导航到Gateway · 网关",
+      "borderColor": "#0000001a",
+      "baseline": 187.5
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-gateway/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        174.5,
+        90.0,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "网关  Gateway · 网关",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        121.86,
+        16.25
+      ],
+      "baseline": 187.5,
+      "inkBounds": [
+        20.0,
+        174.5,
+        90.0,
+        16.25
+      ],
+      "truncate": true,
+      "textCut": true
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-setup",
+      "role": "button",
+      "rect": [
+        12.0,
+        206.75,
+        106.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "nav-setup",
+      "label": "导航到Setup · 设置与诊断",
+      "borderColor": "#0000001a",
+      "baseline": 227.75
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-setup/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        214.75,
+        90.0,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "设置  Setup · 设置与诊断",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        142.97,
+        16.25
+      ],
+      "baseline": 227.75,
+      "inkBounds": [
+        20.0,
+        214.75,
+        90.0,
+        16.25
+      ],
+      "truncate": true,
+      "textCut": true
+    },
+    {
+      "path": "app-root/app-body/sidebar/bridge-status",
+      "role": "text",
+      "rect": [
+        12.0,
+        247.0,
+        106.0,
+        100.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-status",
+      "text": "bridge: running | events=6 dropped=0 coalesced=0 peak=2\nconnection: 已连接 | operation: 空闲",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        100.47,
+        100.63
+      ],
+      "baseline": 258.0,
+      "inkBounds": [
+        12.0,
+        247.0,
+        103.7,
+        100.63
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content",
+      "role": "group",
+      "rect": [
+        130.0,
+        51.0,
+        510.0,
+        849.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "main-content",
+      "baseline": 74.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar",
+      "role": "group",
+      "rect": [
+        146.0,
+        63.0,
+        478.0,
+        43.13
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-toolbar",
+      "baseline": 74.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary",
+      "role": "group",
+      "rect": [
+        146.0,
+        63.0,
+        268.56,
+        43.13
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-summary",
+      "baseline": 74.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary/operation-status",
+      "role": "text",
+      "rect": [
+        146.0,
+        63.0,
+        268.56,
+        43.13
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "operation-status",
+      "text": "已连接 · 空闲 · Gateway 状态（真实 Engine 查询）：完整控制留待 D4/D5，危险操作走 typed bridge。",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        239.91,
+        43.13
+      ],
+      "baseline": 74.0,
+      "inkBounds": [
+        146.0,
+        63.0,
+        243.14,
+        43.13
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1",
+      "role": "group",
+      "rect": [
+        422.56,
+        71.06,
+        201.44,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 89.06
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button",
+      "role": "button",
+      "rect": [
+        422.56,
+        71.06,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "refresh-button",
+      "label": "刷新",
+      "borderColor": "#0000001a",
+      "baseline": 89.06
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button/#0",
+      "role": "text",
+      "rect": [
+        434.56,
+        77.06,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "刷新",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 89.06,
+      "inkBounds": [
+        434.56,
+        77.06,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/cancel-button",
+      "role": "button",
+      "rect": [
+        473.92,
+        71.06,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "cancel-button",
+      "label": "取消",
+      "borderColor": "#0000001a",
+      "baseline": 89.06
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/cancel-button/#0",
+      "role": "text",
+      "rect": [
+        485.92,
+        77.06,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "取消",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 89.06,
+      "inkBounds": [
+        485.92,
+        77.06,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/disconnect-button",
+      "role": "button",
+      "rect": [
+        525.28,
+        71.06,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "disconnect-button",
+      "label": "断开",
+      "borderColor": "#0000001a",
+      "baseline": 89.06
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/disconnect-button/#0",
+      "role": "text",
+      "rect": [
+        537.28,
+        77.06,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "断开",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 89.06,
+      "inkBounds": [
+        537.28,
+        77.06,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/reconnect-button",
+      "role": "button",
+      "rect": [
+        576.64,
+        71.06,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "reconnect-button",
+      "label": "重连",
+      "borderColor": "#0000001a",
+      "baseline": 89.06
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/reconnect-button/#0",
+      "role": "text",
+      "rect": [
+        588.64,
+        77.06,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "重连",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 89.06,
+      "inkBounds": [
+        588.64,
+        77.06,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page",
+      "role": "group",
+      "rect": [
+        146.0,
+        118.13,
+        478.0,
+        868.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-page",
+      "baseline": 133.13
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/page-title",
+      "role": "text",
+      "rect": [
+        146.0,
+        118.13,
+        478.0,
+        18.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "page-title",
+      "text": "Gateway · 网关",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 15.0,
+        "weight": 600.0,
+        "lineHeight": 18.75,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        105.92,
+        18.75
+      ],
+      "baseline": 133.13,
+      "inkBounds": [
+        146.0,
+        118.13,
+        105.91,
+        18.75
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/guide-entry-gateway",
+      "role": "group",
+      "rect": [
+        146.0,
+        144.88,
+        478.0,
+        46.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "guide-entry-gateway",
+      "borderColor": "#1570d1ff",
+      "baseline": 164.88
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/guide-entry-gateway/guide-entry-gateway-text",
+      "role": "text",
+      "rect": [
+        158.0,
+        152.88,
+        351.95,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "guide-entry-gateway-text",
+      "text": "第一次使用？打开应用内使用指南：HTTP 代理+CA / WireGuard Gateway Beta/RC / SingBox 限制 / 排障与卸载",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        342.09,
+        30.0
+      ],
+      "baseline": 164.88,
+      "inkBounds": [
+        158.0,
+        152.88,
+        345.37,
+        30.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/guide-entry-gateway/guide-entry-open-button",
+      "role": "button",
+      "rect": [
+        517.95,
+        154.38,
+        94.05,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1570d1ff",
+      "key": "guide-entry-open-button",
+      "label": "打开使用指南",
+      "borderColor": "#0000001a",
+      "baseline": 172.38
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/guide-entry-gateway/guide-entry-open-button/#0",
+      "role": "text",
+      "rect": [
+        529.95,
+        160.38,
+        70.05,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "打开使用指南",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        70.05,
+        15.0
+      ],
+      "baseline": 172.38,
+      "inkBounds": [
+        529.95,
+        160.38,
+        70.04,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/gateway-ready",
+      "role": "text",
+      "rect": [
+        146.0,
+        198.88,
+        478.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-ready",
+      "text": "Gateway 状态（真实 Engine 查询）",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        192.28,
+        15.0
+      ],
+      "baseline": 210.88,
+      "inkBounds": [
+        146.0,
+        198.88,
+        192.28,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/gateway-card",
+      "role": "group",
+      "rect": [
+        146.0,
+        221.88,
+        478.0,
+        85.88
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "gateway-card",
+      "borderColor": "#0000001a",
+      "baseline": 242.88
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+      "role": "text",
+      "rect": [
+        158.0,
+        229.88,
+        454.0,
+        32.5
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "d5-gateway-summary",
+      "text": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        388.63,
+        32.5
+      ],
+      "baseline": 242.88,
+      "inkBounds": [
+        158.0,
+        229.88,
+        392.27,
+        32.5
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+      "role": "text",
+      "rect": [
+        158.0,
+        266.38,
+        454.0,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "d5-gateway-counters",
+      "text": "counters: unavailable (no traffic view; unknown, not zero)",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 500.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".SF NS Mono"
+      },
+      "textSize": [
+        412.33,
+        14.38
+      ],
+      "baseline": 277.38,
+      "inkBounds": [
+        158.0,
+        266.38,
+        412.32,
+        14.38
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+      "role": "text",
+      "rect": [
+        158.0,
+        284.75,
+        454.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "d5-gateway-recovery",
+      "text": "recovery: status= errors=0 timeline_events=0",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        264.17,
+        15.0
+      ],
+      "baseline": 296.75,
+      "inkBounds": [
+        158.0,
+        284.75,
+        264.16,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+      "role": "group",
+      "rect": [
+        146.0,
+        315.75,
+        478.0,
+        670.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "d5-gateway-controls",
+      "baseline": 338.75
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card",
+      "role": "group",
+      "rect": [
+        146.0,
+        315.75,
+        478.0,
+        376.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "gateway-wifi-card",
+      "borderColor": "#1570d1ff",
+      "baseline": 338.75
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-title",
+      "role": "text",
+      "rect": [
+        158.0,
+        323.75,
+        454.0,
+        18.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-title",
+      "text": "普通网关（Wi‑Fi-only）：SingBox 透明网关（macOS Beta）",
+      "color": "#1570d1ff",
+      "textStyle": {
+        "size": 15.0,
+        "weight": 600.0,
+        "lineHeight": 18.75,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        421.73,
+        18.75
+      ],
+      "baseline": 338.75,
+      "inkBounds": [
+        158.0,
+        323.75,
+        421.73,
+        18.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-prerequisites",
+      "role": "text",
+      "rect": [
+        158.0,
+        346.5,
+        454.0,
+        57.5
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-prerequisites",
+      "text": "普通网关只支持 Wi‑Fi-only 的 SingBox 透明网关：手机只在 Wi‑Fi 设置里把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭；需要 macOS root/TUN/pf 与用户自行安装的 GPL-3.0 sing-box（with_gvisor，ProxyBot 不捆绑/不分发）；Desktop 不自提权。条件未知/不满足时必须回退 HTTP 代理，不能声称网关已就绪。",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        453.75,
+        57.5
+      ],
+      "baseline": 357.5,
+      "inkBounds": [
+        158.0,
+        346.5,
+        453.87,
+        57.5
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-availability",
+      "role": "text",
+      "rect": [
+        158.0,
+        408.0,
+        454.0,
+        45.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-availability",
+      "text": "可用性：未就绪（doctor overall=BLOCKED · effective=singbox · 3 blocked · 0 warning · 3 unknown · 14 checks）；blocked/warning/unknown 项必须修复或回退 HTTP 代理。",
+      "color": "#c51d28ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        446.98,
+        45.0
+      ],
+      "baseline": 420.0,
+      "inkBounds": [
+        158.0,
+        408.0,
+        446.98,
+        45.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-controls",
+      "role": "group",
+      "rect": [
+        158.0,
+        457.0,
+        454.0,
+        58.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-controls",
+      "baseline": 475.0
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-controls/d5-gateway-refresh",
+      "role": "button",
+      "rect": [
+        158.0,
+        457.0,
+        127.16,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "d5-gateway-refresh",
+      "label": "刷新 Gateway 状态",
+      "borderColor": "#0000001a",
+      "baseline": 475.0
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-controls/d5-gateway-refresh/#0",
+      "role": "text",
+      "rect": [
+        170.0,
+        463.0,
+        103.16,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "刷新 Gateway 状态",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        103.16,
+        15.0
+      ],
+      "baseline": 475.0,
+      "inkBounds": [
+        170.0,
+        463.0,
+        103.14,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-controls/d5-gateway-start-singbox",
+      "role": "button",
+      "rect": [
+        289.16,
+        457.0,
+        173.95,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#c51d28ff",
+      "key": "d5-gateway-start-singbox",
+      "label": "启动 SingBox Beta（确认）",
+      "borderColor": "#0000001a",
+      "baseline": 475.0
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-controls/d5-gateway-start-singbox/#0",
+      "role": "text",
+      "rect": [
+        301.16,
+        463.0,
+        149.95,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "启动 SingBox Beta（确认）",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        149.95,
+        15.0
+      ],
+      "baseline": 475.0,
+      "inkBounds": [
+        301.16,
+        463.0,
+        149.94,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-controls/d5-gateway-stop-singbox",
+      "role": "button",
+      "rect": [
+        158.0,
+        488.0,
+        173.95,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#c51d28ff",
+      "key": "d5-gateway-stop-singbox",
+      "label": "停止 SingBox Beta（确认）",
+      "borderColor": "#0000001a",
+      "baseline": 506.0
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-controls/d5-gateway-stop-singbox/#0",
+      "role": "text",
+      "rect": [
+        170.0,
+        494.0,
+        149.95,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "停止 SingBox Beta（确认）",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        149.95,
+        15.0
+      ],
+      "baseline": 506.0,
+      "inkBounds": [
+        170.0,
+        494.0,
+        149.94,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-overall",
+      "role": "text",
+      "rect": [
+        158.0,
+        519.0,
+        454.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-overall",
+      "text": "只读 doctor（SingBox/TUN/pf）：doctor overall=BLOCKED · effective=singbox · 3 blocked · 0 warning · 3 unknown · 14 checks",
+      "color": "#c51d28ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        450.38,
+        30.0
+      ],
+      "baseline": 531.0,
+      "inkBounds": [
+        158.0,
+        519.0,
+        453.65,
+        30.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box",
+      "role": "group",
+      "rect": [
+        158.0,
+        553.0,
+        454.0,
+        84.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-box",
+      "baseline": 564.0,
+      "clips": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-backend_selection",
+      "role": "text",
+      "rect": [
+        158.0,
+        553.0,
+        454.0,
+        86.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-backend_selection",
+      "text": "[INFO] backend selection and release stage (backend_selection) — effective transport: SingBox (Beta compatibility) (explicit selection); Beta compatibility backend: root, macOS TUN/pf, launchd and a separately installed GPL-3.0 sing-box binary (not bundled); legacy default until the MIN-26 GA decision · hint: WireGuard Release Candidate opt-in is selected only with `--transport wireguard`; it requires no root/TUN/pf/sing-box.",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        451.0,
+        86.25
+      ],
+      "baseline": 564.0,
+      "inkBounds": [
+        158.0,
+        553.0,
+        454.0,
+        86.25
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-backend_lease",
+      "role": "text",
+      "rect": [
+        158.0,
+        641.25,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-backend_lease",
+      "text": "[OK] gateway backend exclusivity lease (backend_lease) — no Gateway backend holds the host-wide exclusivity lease",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        437.0,
+        28.75
+      ],
+      "baseline": 652.25,
+      "inkBounds": [
+        158.0,
+        641.25,
+        440.22,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-legacy_backend_state",
+      "role": "text",
+      "rect": [
+        158.0,
+        672.0,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-legacy_backend_state",
+      "text": "[OK] legacy Gateway state files (legacy_backend_state) — no legacy Gateway state file reports an active instance",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        452.36,
+        28.75
+      ],
+      "baseline": 683.0,
+      "inkBounds": [
+        158.0,
+        672.0,
+        454.0,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-policy_toggle",
+      "role": "text",
+      "rect": [
+        158.0,
+        702.75,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-policy_toggle",
+      "text": "[OK] block_quic policy (policy_toggle) — SingBox default policy: UDP/QUIC direct/uninspected unless --block-quic is passed",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        406.59,
+        28.75
+      ],
+      "baseline": 713.75,
+      "inkBounds": [
+        158.0,
+        702.75,
+        409.82,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-local_capture_proxy",
+      "role": "text",
+      "rect": [
+        158.0,
+        733.5,
+        454.0,
+        43.13
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-local_capture_proxy",
+      "text": "[BLOCKED] local capture proxy (local_capture_proxy) — ProxyBot is not listening on 127.0.0.1:8088; sing-box start requires `proxybot start` first · hint: Start `proxybot start` as the normal user before the Gateway.",
+      "color": "#c51d28ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        438.13,
+        43.13
+      ],
+      "baseline": 744.5,
+      "inkBounds": [
+        158.0,
+        733.5,
+        441.35,
+        43.13
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-launchd_service",
+      "role": "text",
+      "rect": [
+        158.0,
+        778.63,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-launchd_service",
+      "text": "[OK] Gateway LaunchDaemon (launchd_service) — no Gateway LaunchDaemon is installed",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        442.91,
+        28.75
+      ],
+      "baseline": 789.63,
+      "inkBounds": [
+        158.0,
+        778.63,
+        446.13,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-privileges",
+      "role": "text",
+      "rect": [
+        158.0,
+        809.38,
+        454.0,
+        43.13
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-privileges",
+      "text": "[BLOCKED] root privilege (privileges) — SingBox Beta compatibility requires root for TUN/pf/sing-box supervision · hint: Start with `sudo proxybot gateway start` (or `--transport singbox`).",
+      "color": "#c51d28ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        453.88,
+        43.13
+      ],
+      "baseline": 820.38,
+      "inkBounds": [
+        158.0,
+        809.38,
+        454.0,
+        43.13
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-network_detection",
+      "role": "text",
+      "rect": [
+        158.0,
+        854.5,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-network_detection",
+      "text": "[OK] default interface and LAN detection (network_detection) — detected interface en1, LAN 192.168.3.207/192.168.3.0/24",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        451.67,
+        28.75
+      ],
+      "baseline": 865.5,
+      "inkBounds": [
+        158.0,
+        854.5,
+        454.0,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-tun_interface",
+      "role": "text",
+      "rect": [
+        158.0,
+        885.25,
+        454.0,
+        57.5
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-tun_interface",
+      "text": "[UNKNOWN] TUN interface (tun_interface) — TUN interface utun6 is not present; the doctor does not create TUN interfaces, so TUN creation is verified only by an actual root start · hint: Sing-box creates the TUN under root at start; if it fails, check `sudo proxybot gateway start` logs under /tmp/proxybot-gateway.",
+      "color": "#b16600ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        441.89,
+        57.5
+      ],
+      "baseline": 896.25,
+      "inkBounds": [
+        158.0,
+        885.25,
+        445.12,
+        57.5
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-pf_rules",
+      "role": "text",
+      "rect": [
+        158.0,
+        944.75,
+        454.0,
+        43.13
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-pf_rules",
+      "text": "[UNKNOWN] pf firewall (pf_rules) — pf state is not inspected without root; start installs the pf anchor under sudo · hint: Run `sudo proxybot gateway doctor --transport singbox` to inspect pf, or verify `pfctl -s info` manually.",
+      "color": "#b16600ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        431.11,
+        43.13
+      ],
+      "baseline": 955.75,
+      "inkBounds": [
+        158.0,
+        944.75,
+        434.33,
+        43.13
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-external_singbox_binary",
+      "role": "text",
+      "rect": [
+        158.0,
+        989.88,
+        454.0,
+        57.5
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-external_singbox_binary",
+      "text": "[BLOCKED] external sing-box binary (external_singbox_binary) — sing-box binary not found: sing-box not found. Pass --singbox <path> or set PROXYBOT_SINGBOX_BIN · hint: Install sing-box v1.14.4-compatible built with -tags with_gvisor or pass `--singbox <PATH>`; ProxyBot does not bundle it.",
+      "color": "#c51d28ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        442.42,
+        57.5
+      ],
+      "baseline": 1000.88,
+      "inkBounds": [
+        158.0,
+        989.88,
+        445.65,
+        57.5
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-singbox_version_compatibility",
+      "role": "text",
+      "rect": [
+        158.0,
+        1049.38,
+        454.0,
+        86.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-singbox_version_compatibility",
+      "text": "[UNKNOWN] sing-box version compatibility (singbox_version_compatibility) — version/build tags are not verified: the doctor does not execute external binaries (including a user-supplied --singbox path). Expected baseline: sing-box v1.14.4-compatible built with -tags with_gvisor; startup runs `sing-box check` under root · hint: Verify manually with the operator-installed binary's `version` output and confirm with_gvisor before starting.",
+      "color": "#b16600ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        447.73,
+        86.25
+      ],
+      "baseline": 1060.38,
+      "inkBounds": [
+        158.0,
+        1049.38,
+        450.97,
+        86.25
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-wireguard_rc_optin",
+      "role": "text",
+      "rect": [
+        158.0,
+        1137.63,
+        454.0,
+        57.5
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-wireguard_rc_optin",
+      "text": "[INFO] WireGuard Release Candidate opt-in (wireguard_rc_optin) — WireGuard (Release Candidate, opt-in) is not selected; its peers.json state and device rows are left untouched by the SingBox Beta compatibility backend · hint: WireGuard requires explicit `--transport wireguard`; the default does not flip before MIN-26.",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        452.33,
+        57.5
+      ],
+      "baseline": 1148.63,
+      "inkBounds": [
+        158.0,
+        1137.63,
+        454.0,
+        57.5
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-doctor-check-box/gateway-wifi-doctor-check-migration_and_rollback",
+      "role": "text",
+      "rect": [
+        158.0,
+        1197.13,
+        454.0,
+        115.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-doctor-check-migration_and_rollback",
+      "text": "[INFO] migration and rollback (migration_and_rollback) — switching backends only changes which transport starts; WireGuard peers.json schema, the device registry, legacy /tmp/proxybot-gateway state.json and SQLite history are not rewritten, and no data is deleted · hint: Stop the active backend first (both share one engine lease). WireGuard -> SingBox: `proxybot gateway stop` then `sudo proxybot gateway start --transport singbox`. SingBox -> WireGuard: `sudo proxybot gateway stop` then `proxybot gateway start --transport wireguard --wg-state <FILE>`. Steps are repeatable; the legacy default remains SingBox until MIN-26.",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        448.42,
+        115.0
+      ],
+      "baseline": 1208.13,
+      "inkBounds": [
+        158.0,
+        1197.13,
+        451.65,
+        115.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wifi-card/gateway-wifi-fallback",
+      "role": "text",
+      "rect": [
+        158.0,
+        641.0,
+        454.0,
+        43.13
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wifi-fallback",
+      "text": "不可用/未知时回退：使用 HTTP 代理 + Setup/使用指南的公开 CA 二维码（不需要 root、TUN/pf 或外部 GPL-3.0 sing-box）。doctor 仅只读检查，不会启动/停止网关，也不会提权或输出密钥。",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        450.84,
+        43.13
+      ],
+      "baseline": 652.0,
+      "inkBounds": [
+        158.0,
+        641.0,
+        450.84,
+        43.13
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card",
+      "role": "group",
+      "rect": [
+        146.0,
+        700.13,
+        478.0,
+        286.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "gateway-wireguard-advanced-card",
+      "borderColor": "#0000001a",
+      "baseline": 723.13
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-advanced-title",
+      "role": "text",
+      "rect": [
+        158.0,
+        708.13,
+        454.0,
+        37.5
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-advanced-title",
+      "text": "高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 15.0,
+        "weight": 600.0,
+        "lineHeight": 18.75,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        447.63,
+        37.5
+      ],
+      "baseline": 723.13,
+      "inkBounds": [
+        158.0,
+        708.13,
+        447.62,
+        37.5
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-advanced-note",
+      "role": "text",
+      "rect": [
+        158.0,
+        749.63,
+        454.0,
+        43.13
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-advanced-note",
+      "text": "WireGuard 仅作为明确的高级/开发者 opt-in：需要手机安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN；不能仅靠手机 Wi‑Fi 网关或 HTTP 代理设置完成，不属于普通 Wi‑Fi-only 网关主流程。",
+      "color": "#b16600ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        451.64,
+        43.13
+      ],
+      "baseline": 760.63,
+      "inkBounds": [
+        158.0,
+        749.63,
+        454.0,
+        43.13
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-advanced-controls",
+      "role": "group",
+      "rect": [
+        158.0,
+        796.75,
+        454.0,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-advanced-controls",
+      "baseline": 814.75
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-advanced-controls/d5-gateway-start-wireguard",
+      "role": "button",
+      "rect": [
+        158.0,
+        796.75,
+        158.92,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#c51d28ff",
+      "key": "d5-gateway-start-wireguard",
+      "label": "启动 WireGuard（确认）",
+      "borderColor": "#0000001a",
+      "baseline": 814.75
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-advanced-controls/d5-gateway-start-wireguard/#0",
+      "role": "text",
+      "rect": [
+        170.0,
+        802.75,
+        134.92,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "启动 WireGuard（确认）",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        134.92,
+        15.0
+      ],
+      "baseline": 814.75,
+      "inkBounds": [
+        170.0,
+        802.75,
+        134.92,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-advanced-controls/d5-gateway-stop-wireguard",
+      "role": "button",
+      "rect": [
+        320.92,
+        796.75,
+        158.92,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#c51d28ff",
+      "key": "d5-gateway-stop-wireguard",
+      "label": "停止 WireGuard（确认）",
+      "borderColor": "#0000001a",
+      "baseline": 814.75
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-advanced-controls/d5-gateway-stop-wireguard/#0",
+      "role": "text",
+      "rect": [
+        332.92,
+        802.75,
+        134.92,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "停止 WireGuard（确认）",
+      "color": "#fafafaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        134.92,
+        15.0
+      ],
+      "baseline": 814.75,
+      "inkBounds": [
+        332.92,
+        802.75,
+        134.92,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-overall",
+      "role": "text",
+      "rect": [
+        158.0,
+        827.75,
+        454.0,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-overall",
+      "text": "只读 doctor（WireGuard VPN opt-in）：doctor overall=BLOCKED · effective=wireguard · 1 blocked · 1 warning · 0 unknown · 10 checks",
+      "color": "#c51d28ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        387.78,
+        30.0
+      ],
+      "baseline": 839.75,
+      "inkBounds": [
+        158.0,
+        827.75,
+        387.77,
+        30.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box",
+      "role": "group",
+      "rect": [
+        158.0,
+        861.75,
+        454.0,
+        84.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-box",
+      "baseline": 872.75,
+      "clips": true
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-backend_selection",
+      "role": "text",
+      "rect": [
+        158.0,
+        861.75,
+        454.0,
+        100.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-backend_selection",
+      "text": "[INFO] backend selection and release stage (backend_selection) — effective transport: WireGuard (Release Candidate, opt-in) (explicit selection); Release Candidate opt-in backend: Rust-native WireGuard, no root/TUN/pf/sing-box; selected only with explicit --transport wireguard until the MIN-26 GA decision · hint: Explicit rollback to SingBox Beta compatibility: `sudo proxybot gateway stop`, then `sudo proxybot gateway start --transport singbox` (or the unchanged default `proxybot gateway start`).",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        449.47,
+        100.63
+      ],
+      "baseline": 872.75,
+      "inkBounds": [
+        158.0,
+        861.75,
+        452.69,
+        100.63
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-backend_lease",
+      "role": "text",
+      "rect": [
+        158.0,
+        964.38,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-backend_lease",
+      "text": "[OK] gateway backend exclusivity lease (backend_lease) — no Gateway backend holds the host-wide exclusivity lease",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        437.0,
+        28.75
+      ],
+      "baseline": 975.38,
+      "inkBounds": [
+        158.0,
+        964.38,
+        440.22,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-legacy_backend_state",
+      "role": "text",
+      "rect": [
+        158.0,
+        995.13,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-legacy_backend_state",
+      "text": "[OK] legacy Gateway state files (legacy_backend_state) — no legacy Gateway state file reports an active instance",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        452.36,
+        28.75
+      ],
+      "baseline": 1006.13,
+      "inkBounds": [
+        158.0,
+        995.13,
+        454.0,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-policy_toggle",
+      "role": "text",
+      "rect": [
+        158.0,
+        1025.88,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-policy_toggle",
+      "text": "[OK] block_quic policy (policy_toggle) — WireGuard policy is fail-closed: DNS relay, UDP/QUIC blocked/uninspected, IPv6 blocked; no --block-quic needed",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        452.23,
+        28.75
+      ],
+      "baseline": 1036.88,
+      "inkBounds": [
+        158.0,
+        1025.88,
+        454.0,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-local_capture_proxy",
+      "role": "text",
+      "rect": [
+        158.0,
+        1056.63,
+        454.0,
+        57.5
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-local_capture_proxy",
+      "text": "[WARN] local capture proxy (local_capture_proxy) — ProxyBot local capture proxy is not listening on 127.0.0.1:8088; the WireGuard tunnel can start, but TCP/MITM handoff to 127.0.0.1:8089 fails until `proxybot start` runs · hint: Start `proxybot start` before relying on capture through the tunnel.",
+      "color": "#b16600ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        443.48,
+        57.5
+      ],
+      "baseline": 1067.63,
+      "inkBounds": [
+        158.0,
+        1056.63,
+        446.71,
+        57.5
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-launchd_service",
+      "role": "text",
+      "rect": [
+        158.0,
+        1116.13,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-launchd_service",
+      "text": "[OK] Gateway LaunchDaemon (launchd_service) — no Gateway LaunchDaemon is installed",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        442.91,
+        28.75
+      ],
+      "baseline": 1127.13,
+      "inkBounds": [
+        158.0,
+        1116.13,
+        446.13,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-privileges",
+      "role": "text",
+      "rect": [
+        158.0,
+        1146.88,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-privileges",
+      "text": "[OK] root privilege (privileges) — root is not required for WireGuard Release Candidate opt-in (effective uid 501)",
+      "color": "#00792fff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        409.17,
+        28.75
+      ],
+      "baseline": 1157.88,
+      "inkBounds": [
+        158.0,
+        1146.88,
+        412.4,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-wireguard_prerequisites",
+      "role": "text",
+      "rect": [
+        158.0,
+        1177.63,
+        454.0,
+        100.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-wireguard_prerequisites",
+      "text": "[BLOCKED] WireGuard peer state (wireguard_prerequisites) — WireGuard peer state is not ready at <profile>/wireguard/peers.json: WireGuard peer state not initialized at <profile>/wireguard/peers.json; add peers with the gateway peer CLI first · hint: Initialize it with `proxybot gateway peer add <NAME> --state <FILE> --qr terminal`, then start with `--transport wireguard --wg-state <FILE>`.",
+      "color": "#c51d28ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        452.78,
+        100.63
+      ],
+      "baseline": 1188.63,
+      "inkBounds": [
+        158.0,
+        1177.63,
+        454.0,
+        100.63
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-singbox_compat_optin",
+      "role": "text",
+      "rect": [
+        158.0,
+        1280.25,
+        454.0,
+        71.88
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-singbox_compat_optin",
+      "text": "[INFO] SingBox Beta compatibility prerequisites (singbox_compat_optin) — SingBox Beta compatibility (root, TUN/pf, launchd and external GPL-3.0 sing-box; not bundled) is not selected, so those are not required for the WireGuard Release Candidate opt-in · hint: Rollback to the Beta compatibility backend is explicit: stop WireGuard, then `sudo proxybot gateway start --transport singbox`.",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        453.59,
+        71.88
+      ],
+      "baseline": 1291.25,
+      "inkBounds": [
+        158.0,
+        1280.25,
+        454.0,
+        71.88
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-check-box/gateway-wireguard-doctor-check-migration_and_rollback",
+      "role": "text",
+      "rect": [
+        158.0,
+        1354.13,
+        454.0,
+        115.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-check-migration_and_rollback",
+      "text": "[INFO] migration and rollback (migration_and_rollback) — switching backends only changes which transport starts; WireGuard peers.json schema, the device registry, legacy /tmp/proxybot-gateway state.json and SQLite history are not rewritten, and no data is deleted · hint: Stop the active backend first (both share one engine lease). WireGuard -> SingBox: `proxybot gateway stop` then `sudo proxybot gateway start --transport singbox`. SingBox -> WireGuard: `sudo proxybot gateway stop` then `proxybot gateway start --transport wireguard --wg-state <FILE>`. Steps are repeatable; the legacy default remains SingBox until MIN-26.",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        448.42,
+        115.0
+      ],
+      "baseline": 1365.13,
+      "inkBounds": [
+        158.0,
+        1354.13,
+        451.65,
+        115.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/gateway-wireguard-advanced-card/gateway-wireguard-doctor-fallback",
+      "role": "text",
+      "rect": [
+        158.0,
+        949.75,
+        454.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "gateway-wireguard-doctor-fallback",
+      "text": "高级 WireGuard 前置未满足时请回退 HTTP 代理 + 公开 CA 二维码；doctor 仅只读检查，不会启动/停止、提权或输出密钥。",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        432.92,
+        28.75
+      ],
+      "baseline": 960.75,
+      "inkBounds": [
+        158.0,
+        949.75,
+        432.91,
+        28.75
+      ]
+    }
+  ],
+  "warnings": [],
+  "title": "ProxyBot Rune Shell",
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      640.0,
+      900.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          640.0,
+          900.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              640.0,
+              51.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  16.0,
+                  13.0,
+                  230.8,
+                  25.0
+                ],
+                "key": "app-title",
+                "name": "ProxyBot 原生客户端 · Rune 生产外壳",
+                "role": "label"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  258.8,
+                  12.0,
+                  70.7,
+                  27.0
+                ],
+                "key": "guide-button",
+                "name": "打开使用指南（开始使用）",
+                "role": "button"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  337.5,
+                  12.0,
+                  105.7,
+                  27.0
+                ],
+                "key": "theme-toggle",
+                "name": "切换到深色主题",
+                "role": "button"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  451.3,
+                  12.0,
+                  117.4,
+                  27.0
+                ],
+                "key": "copy-diagnostics-button",
+                "name": "复制脱敏诊断信息",
+                "role": "button"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  576.7,
+                  12.0,
+                  47.4,
+                  27.0
+                ],
+                "key": "quit-button",
+                "name": "退出 ProxyBot",
+                "role": "button"
+              }
+            ],
+            "key": "app-header",
+            "role": "group"
+          },
+          {
+            "bounds": [
+              0.0,
+              51.0,
+              640.0,
+              849.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  0.0,
+                  51.0,
+                  130.0,
+                  849.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      12.0,
+                      63.0,
+                      106.0,
+                      15.0
+                    ],
+                    "name": "导航",
+                    "role": "label"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      86.0,
+                      106.0,
+                      32.3
+                    ],
+                    "key": "nav-traffic",
+                    "name": "导航到Traffic · 流量",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      126.3,
+                      106.0,
+                      32.3
+                    ],
+                    "key": "nav-devices",
+                    "name": "导航到Devices · 设备",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      166.5,
+                      106.0,
+                      32.3
+                    ],
+                    "key": "nav-gateway",
+                    "name": "导航到Gateway · 网关",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      206.8,
+                      106.0,
+                      32.3
+                    ],
+                    "key": "nav-setup",
+                    "name": "导航到Setup · 设置与诊断",
+                    "role": "button"
+                  },
+                  {
+                    "bounds": [
+                      12.0,
+                      247.0,
+                      106.0,
+                      100.6
+                    ],
+                    "key": "bridge-status",
+                    "name": "bridge: running | events=6 dropped=0 coalesced=0 peak=2\nconnection: 已连接 | operation: 空闲",
+                    "role": "label"
+                  }
+                ],
+                "key": "sidebar",
+                "role": "group"
+              },
+              {
+                "bounds": [
+                  130.0,
+                  51.0,
+                  510.0,
+                  849.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      146.0,
+                      63.0,
+                      478.0,
+                      43.1
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          146.0,
+                          63.0,
+                          268.6,
+                          43.1
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              146.0,
+                              63.0,
+                              268.6,
+                              43.1
+                            ],
+                            "key": "operation-status",
+                            "name": "已连接 · 空闲 · Gateway 状态（真实 Engine 查询）：完整控制留待 D4/D5，危险操作走 typed bridge。",
+                            "role": "label"
+                          }
+                        ],
+                        "key": "bridge-summary",
+                        "role": "group"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          422.6,
+                          71.1,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "refresh-button",
+                        "name": "刷新",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          473.9,
+                          71.1,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "cancel-button",
+                        "name": "取消",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          525.3,
+                          71.1,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "disconnect-button",
+                        "name": "断开",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          576.7,
+                          71.1,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "reconnect-button",
+                        "name": "重连",
+                        "role": "button"
+                      }
+                    ],
+                    "key": "bridge-toolbar",
+                    "role": "group"
+                  },
+                  {
+                    "bounds": [
+                      146.0,
+                      118.1,
+                      478.0,
+                      868.4
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          146.0,
+                          118.1,
+                          478.0,
+                          18.8
+                        ],
+                        "key": "page-title",
+                        "name": "Gateway · 网关",
+                        "role": "label"
+                      },
+                      {
+                        "bounds": [
+                          146.0,
+                          144.9,
+                          478.0,
+                          46.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              158.0,
+                              152.9,
+                              352.0,
+                              30.0
+                            ],
+                            "key": "guide-entry-gateway-text",
+                            "name": "第一次使用？打开应用内使用指南：HTTP 代理+CA / WireGuard Gateway Beta/RC / SingBox 限制 / 排障与卸载",
+                            "role": "label"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus"
+                            ],
+                            "bounds": [
+                              518.0,
+                              154.4,
+                              94.1,
+                              27.0
+                            ],
+                            "key": "guide-entry-open-button",
+                            "name": "打开使用指南",
+                            "role": "button"
+                          }
+                        ],
+                        "key": "guide-entry-gateway",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          146.0,
+                          198.9,
+                          478.0,
+                          15.0
+                        ],
+                        "key": "gateway-ready",
+                        "name": "Gateway 状态（真实 Engine 查询）",
+                        "role": "label"
+                      },
+                      {
+                        "bounds": [
+                          146.0,
+                          221.9,
+                          478.0,
+                          85.9
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              158.0,
+                              229.9,
+                              454.0,
+                              32.5
+                            ],
+                            "key": "d5-gateway-summary",
+                            "name": "Gateway (no active transport) · health=stopped · source=none · endpoint=unknown · block_quic=false",
+                            "role": "label"
+                          },
+                          {
+                            "bounds": [
+                              158.0,
+                              266.4,
+                              454.0,
+                              14.4
+                            ],
+                            "key": "d5-gateway-counters",
+                            "name": "counters: unavailable (no traffic view; unknown, not zero)",
+                            "role": "label"
+                          },
+                          {
+                            "bounds": [
+                              158.0,
+                              284.8,
+                              454.0,
+                              15.0
+                            ],
+                            "key": "d5-gateway-recovery",
+                            "name": "recovery: status= errors=0 timeline_events=0",
+                            "role": "label"
+                          }
+                        ],
+                        "key": "gateway-card",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          146.0,
+                          315.8,
+                          478.0,
+                          670.8
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              146.0,
+                              315.8,
+                              478.0,
+                              376.4
+                            ],
+                            "children": [
+                              {
+                                "bounds": [
+                                  158.0,
+                                  323.8,
+                                  454.0,
+                                  18.8
+                                ],
+                                "key": "gateway-wifi-title",
+                                "name": "普通网关（Wi‑Fi-only）：SingBox 透明网关（macOS Beta）",
+                                "role": "label"
+                              },
+                              {
+                                "bounds": [
+                                  158.0,
+                                  346.5,
+                                  454.0,
+                                  57.5
+                                ],
+                                "key": "gateway-wifi-prerequisites",
+                                "name": "普通网关只支持 Wi‑Fi-only 的 SingBox 透明网关：手机只在 Wi‑Fi 设置里把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭；需要 macOS root/TUN/pf 与用户自行安装的 GPL-3.0 sing-box（with_gvisor，ProxyBot 不捆绑/不分发）；Desktop 不自提权。条件未知/不满足时必须回退 HTTP 代理，不能声称网关已就绪。",
+                                "role": "label"
+                              },
+                              {
+                                "bounds": [
+                                  158.0,
+                                  408.0,
+                                  454.0,
+                                  45.0
+                                ],
+                                "key": "gateway-wifi-availability",
+                                "name": "可用性：未就绪（doctor overall=BLOCKED · effective=singbox · 3 blocked · 0 warning · 3 unknown · 14 checks）；blocked/warning/unknown 项必须修复或回退 HTTP 代理。",
+                                "role": "label"
+                              },
+                              {
+                                "bounds": [
+                                  158.0,
+                                  457.0,
+                                  454.0,
+                                  58.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      457.0,
+                                      127.2,
+                                      27.0
+                                    ],
+                                    "key": "d5-gateway-refresh",
+                                    "name": "刷新 Gateway 状态",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus"
+                                    ],
+                                    "bounds": [
+                                      289.2,
+                                      457.0,
+                                      174.0,
+                                      27.0
+                                    ],
+                                    "key": "d5-gateway-start-singbox",
+                                    "name": "启动 SingBox Beta（确认）",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      488.0,
+                                      174.0,
+                                      27.0
+                                    ],
+                                    "key": "d5-gateway-stop-singbox",
+                                    "name": "停止 SingBox Beta（确认）",
+                                    "role": "button"
+                                  }
+                                ],
+                                "key": "gateway-wifi-controls",
+                                "role": "group"
+                              },
+                              {
+                                "bounds": [
+                                  158.0,
+                                  519.0,
+                                  454.0,
+                                  30.0
+                                ],
+                                "key": "gateway-wifi-doctor-overall",
+                                "name": "只读 doctor（SingBox/TUN/pf）：doctor overall=BLOCKED · effective=singbox · 3 blocked · 0 warning · 3 unknown · 14 checks",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-up",
+                                  "scroll-down",
+                                  "set-scroll-offset"
+                                ],
+                                "bounds": [
+                                  158.0,
+                                  553.0,
+                                  454.0,
+                                  84.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      553.0,
+                                      454.0,
+                                      86.3
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-backend_selection",
+                                    "name": "[INFO] backend selection and release stage (backend_selection) — effective transport: SingBox (Beta compatibility) (explicit selection); Beta compatibility backend: root, macOS TUN/pf, launchd and a separately installed GPL-3.0 sing-box binary (not bundled); legacy default until the MIN-26 GA decision · hint: WireGuard Release Candidate opt-in is selected only with `--transport wireguard`; it requires no root/TUN/pf/sing-box.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      641.3,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-backend_lease",
+                                    "name": "[OK] gateway backend exclusivity lease (backend_lease) — no Gateway backend holds the host-wide exclusivity lease",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      672.0,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-legacy_backend_state",
+                                    "name": "[OK] legacy Gateway state files (legacy_backend_state) — no legacy Gateway state file reports an active instance",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      702.8,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-policy_toggle",
+                                    "name": "[OK] block_quic policy (policy_toggle) — SingBox default policy: UDP/QUIC direct/uninspected unless --block-quic is passed",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      733.5,
+                                      454.0,
+                                      43.1
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-local_capture_proxy",
+                                    "name": "[BLOCKED] local capture proxy (local_capture_proxy) — ProxyBot is not listening on 127.0.0.1:8088; sing-box start requires `proxybot start` first · hint: Start `proxybot start` as the normal user before the Gateway.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      778.6,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-launchd_service",
+                                    "name": "[OK] Gateway LaunchDaemon (launchd_service) — no Gateway LaunchDaemon is installed",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      809.4,
+                                      454.0,
+                                      43.1
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-privileges",
+                                    "name": "[BLOCKED] root privilege (privileges) — SingBox Beta compatibility requires root for TUN/pf/sing-box supervision · hint: Start with `sudo proxybot gateway start` (or `--transport singbox`).",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      854.5,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-network_detection",
+                                    "name": "[OK] default interface and LAN detection (network_detection) — detected interface en1, LAN 192.168.3.207/192.168.3.0/24",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      885.3,
+                                      454.0,
+                                      57.5
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-tun_interface",
+                                    "name": "[UNKNOWN] TUN interface (tun_interface) — TUN interface utun6 is not present; the doctor does not create TUN interfaces, so TUN creation is verified only by an actual root start · hint: Sing-box creates the TUN under root at start; if it fails, check `sudo proxybot gateway start` logs under /tmp/proxybot-gateway.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      944.8,
+                                      454.0,
+                                      43.1
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-pf_rules",
+                                    "name": "[UNKNOWN] pf firewall (pf_rules) — pf state is not inspected without root; start installs the pf anchor under sudo · hint: Run `sudo proxybot gateway doctor --transport singbox` to inspect pf, or verify `pfctl -s info` manually.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      989.9,
+                                      454.0,
+                                      57.5
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-external_singbox_binary",
+                                    "name": "[BLOCKED] external sing-box binary (external_singbox_binary) — sing-box binary not found: sing-box not found. Pass --singbox <path> or set PROXYBOT_SINGBOX_BIN · hint: Install sing-box v1.14.4-compatible built with -tags with_gvisor or pass `--singbox <PATH>`; ProxyBot does not bundle it.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1049.4,
+                                      454.0,
+                                      86.3
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-singbox_version_compatibility",
+                                    "name": "[UNKNOWN] sing-box version compatibility (singbox_version_compatibility) — version/build tags are not verified: the doctor does not execute external binaries (including a user-supplied --singbox path). Expected baseline: sing-box v1.14.4-compatible built with -tags with_gvisor; startup runs `sing-box check` under root · hint: Verify manually with the operator-installed binary's `version` output and confirm with_gvisor before starting.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1137.6,
+                                      454.0,
+                                      57.5
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-wireguard_rc_optin",
+                                    "name": "[INFO] WireGuard Release Candidate opt-in (wireguard_rc_optin) — WireGuard (Release Candidate, opt-in) is not selected; its peers.json state and device rows are left untouched by the SingBox Beta compatibility backend · hint: WireGuard requires explicit `--transport wireguard`; the default does not flip before MIN-26.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1197.1,
+                                      454.0,
+                                      115.0
+                                    ],
+                                    "key": "gateway-wifi-doctor-check-migration_and_rollback",
+                                    "name": "[INFO] migration and rollback (migration_and_rollback) — switching backends only changes which transport starts; WireGuard peers.json schema, the device registry, legacy /tmp/proxybot-gateway state.json and SQLite history are not rewritten, and no data is deleted · hint: Stop the active backend first (both share one engine lease). WireGuard -> SingBox: `proxybot gateway stop` then `sudo proxybot gateway start --transport singbox`. SingBox -> WireGuard: `sudo proxybot gateway stop` then `proxybot gateway start --transport wireguard --wg-state <FILE>`. Steps are repeatable; the legacy default remains SingBox until MIN-26.",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "gateway-wifi-doctor-check-box",
+                                "role": "scroll-view",
+                                "scroll": [
+                                  0.0,
+                                  0.0,
+                                  675.1
+                                ],
+                                "states": [
+                                  "clips"
+                                ]
+                              },
+                              {
+                                "bounds": [
+                                  158.0,
+                                  641.0,
+                                  454.0,
+                                  43.1
+                                ],
+                                "key": "gateway-wifi-fallback",
+                                "name": "不可用/未知时回退：使用 HTTP 代理 + Setup/使用指南的公开 CA 二维码（不需要 root、TUN/pf 或外部 GPL-3.0 sing-box）。doctor 仅只读检查，不会启动/停止网关，也不会提权或输出密钥。",
+                                "role": "label"
+                              }
+                            ],
+                            "key": "gateway-wifi-card",
+                            "role": "group"
+                          },
+                          {
+                            "bounds": [
+                              146.0,
+                              700.1,
+                              478.0,
+                              286.4
+                            ],
+                            "children": [
+                              {
+                                "bounds": [
+                                  158.0,
+                                  708.1,
+                                  454.0,
+                                  37.5
+                                ],
+                                "key": "gateway-wireguard-advanced-title",
+                                "name": "高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）",
+                                "role": "label"
+                              },
+                              {
+                                "bounds": [
+                                  158.0,
+                                  749.6,
+                                  454.0,
+                                  43.1
+                                ],
+                                "key": "gateway-wireguard-advanced-note",
+                                "name": "WireGuard 仅作为明确的高级/开发者 opt-in：需要手机安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN；不能仅靠手机 Wi‑Fi 网关或 HTTP 代理设置完成，不属于普通 Wi‑Fi-only 网关主流程。",
+                                "role": "label"
+                              },
+                              {
+                                "bounds": [
+                                  158.0,
+                                  796.8,
+                                  454.0,
+                                  27.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      796.8,
+                                      158.9,
+                                      27.0
+                                    ],
+                                    "key": "d5-gateway-start-wireguard",
+                                    "name": "启动 WireGuard（确认）",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus"
+                                    ],
+                                    "bounds": [
+                                      320.9,
+                                      796.8,
+                                      158.9,
+                                      27.0
+                                    ],
+                                    "key": "d5-gateway-stop-wireguard",
+                                    "name": "停止 WireGuard（确认）",
+                                    "role": "button"
+                                  }
+                                ],
+                                "key": "gateway-wireguard-advanced-controls",
+                                "role": "group"
+                              },
+                              {
+                                "bounds": [
+                                  158.0,
+                                  827.8,
+                                  454.0,
+                                  30.0
+                                ],
+                                "key": "gateway-wireguard-doctor-overall",
+                                "name": "只读 doctor（WireGuard VPN opt-in）：doctor overall=BLOCKED · effective=wireguard · 1 blocked · 1 warning · 0 unknown · 10 checks",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-up",
+                                  "scroll-down",
+                                  "set-scroll-offset"
+                                ],
+                                "bounds": [
+                                  158.0,
+                                  861.8,
+                                  454.0,
+                                  84.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      861.8,
+                                      454.0,
+                                      100.6
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-backend_selection",
+                                    "name": "[INFO] backend selection and release stage (backend_selection) — effective transport: WireGuard (Release Candidate, opt-in) (explicit selection); Release Candidate opt-in backend: Rust-native WireGuard, no root/TUN/pf/sing-box; selected only with explicit --transport wireguard until the MIN-26 GA decision · hint: Explicit rollback to SingBox Beta compatibility: `sudo proxybot gateway stop`, then `sudo proxybot gateway start --transport singbox` (or the unchanged default `proxybot gateway start`).",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      964.4,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-backend_lease",
+                                    "name": "[OK] gateway backend exclusivity lease (backend_lease) — no Gateway backend holds the host-wide exclusivity lease",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      995.1,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-legacy_backend_state",
+                                    "name": "[OK] legacy Gateway state files (legacy_backend_state) — no legacy Gateway state file reports an active instance",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1025.9,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-policy_toggle",
+                                    "name": "[OK] block_quic policy (policy_toggle) — WireGuard policy is fail-closed: DNS relay, UDP/QUIC blocked/uninspected, IPv6 blocked; no --block-quic needed",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1056.6,
+                                      454.0,
+                                      57.5
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-local_capture_proxy",
+                                    "name": "[WARN] local capture proxy (local_capture_proxy) — ProxyBot local capture proxy is not listening on 127.0.0.1:8088; the WireGuard tunnel can start, but TCP/MITM handoff to 127.0.0.1:8089 fails until `proxybot start` runs · hint: Start `proxybot start` before relying on capture through the tunnel.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1116.1,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-launchd_service",
+                                    "name": "[OK] Gateway LaunchDaemon (launchd_service) — no Gateway LaunchDaemon is installed",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1146.9,
+                                      454.0,
+                                      28.8
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-privileges",
+                                    "name": "[OK] root privilege (privileges) — root is not required for WireGuard Release Candidate opt-in (effective uid 501)",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1177.6,
+                                      454.0,
+                                      100.6
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-wireguard_prerequisites",
+                                    "name": "[BLOCKED] WireGuard peer state (wireguard_prerequisites) — WireGuard peer state is not ready at <profile>/wireguard/peers.json: WireGuard peer state not initialized at <profile>/wireguard/peers.json; add peers with the gateway peer CLI first · hint: Initialize it with `proxybot gateway peer add <NAME> --state <FILE> --qr terminal`, then start with `--transport wireguard --wg-state <FILE>`.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1280.3,
+                                      454.0,
+                                      71.9
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-singbox_compat_optin",
+                                    "name": "[INFO] SingBox Beta compatibility prerequisites (singbox_compat_optin) — SingBox Beta compatibility (root, TUN/pf, launchd and external GPL-3.0 sing-box; not bundled) is not selected, so those are not required for the WireGuard Release Candidate opt-in · hint: Rollback to the Beta compatibility backend is explicit: stop WireGuard, then `sudo proxybot gateway start --transport singbox`.",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      158.0,
+                                      1354.1,
+                                      454.0,
+                                      115.0
+                                    ],
+                                    "key": "gateway-wireguard-doctor-check-migration_and_rollback",
+                                    "name": "[INFO] migration and rollback (migration_and_rollback) — switching backends only changes which transport starts; WireGuard peers.json schema, the device registry, legacy /tmp/proxybot-gateway state.json and SQLite history are not rewritten, and no data is deleted · hint: Stop the active backend first (both share one engine lease). WireGuard -> SingBox: `proxybot gateway stop` then `sudo proxybot gateway start --transport singbox`. SingBox -> WireGuard: `sudo proxybot gateway stop` then `proxybot gateway start --transport wireguard --wg-state <FILE>`. Steps are repeatable; the legacy default remains SingBox until MIN-26.",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "gateway-wireguard-doctor-check-box",
+                                "role": "scroll-view",
+                                "scroll": [
+                                  0.0,
+                                  0.0,
+                                  523.4
+                                ],
+                                "states": [
+                                  "clips"
+                                ]
+                              },
+                              {
+                                "bounds": [
+                                  158.0,
+                                  949.8,
+                                  454.0,
+                                  28.8
+                                ],
+                                "key": "gateway-wireguard-doctor-fallback",
+                                "name": "高级 WireGuard 前置未满足时请回退 HTTP 代理 + 公开 CA 二维码；doctor 仅只读检查，不会启动/停止、提权或输出密钥。",
+                                "role": "label"
+                              }
+                            ],
+                            "key": "gateway-wireguard-advanced-card",
+                            "role": "group"
+                          }
+                        ],
+                        "key": "d5-gateway-controls",
+                        "role": "group"
+                      }
+                    ],
+                    "key": "gateway-page",
+                    "role": "group"
+                  }
+                ],
+                "key": "main-content",
+                "role": "group"
+              }
+            ],
+            "key": "app-body",
+            "role": "group"
+          }
+        ],
+        "key": "app-root",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "ProxyBot Rune Shell",
+    "role": "window"
+  },
+  "settle": {
+    "ready": true,
+    "timedOut": false,
+    "waitMs": 0.0
+  }
+}

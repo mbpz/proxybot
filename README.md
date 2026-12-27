@@ -111,6 +111,14 @@ ProxyBot does not bundle it and Desktop does not self-elevate) and falls back to
 explicit HTTP proxy when unavailable/unknown; WireGuard is an explicit
 advanced/developer opt-in requiring a WireGuard client/config/VPN.
 
+Desktop Gateway cards also show the same-source read-only engine
+`compatibility_doctor` (`singbox` ordinary Wi-Fi-only card and `wireguard`
+advanced card): overall and per-check `INFO/OK/WARN/UNKNOWN/BLOCKED` statuses
+from the typed bridge, with honest failures and HTTP-proxy fallback. Blocked,
+warning, unknown, missing or failed doctor results are never shown as ready/OK;
+the query only stats/probes and never starts/stops, elevates or prints secrets
+(MIN-69).
+
 ## Quick start
 
 ```bash

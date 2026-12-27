@@ -9,13 +9,14 @@ use crate::bridge::{
 };
 use crate::d5_bridge::{D5DeviceCommandOutcome, D5DeviceData, D5DeviceRequest, D5SetupData};
 use crate::d5_models::{D5DeviceCommand, DeviceFilter};
+use crate::doctor::{GatewayDoctorReport, GatewayDoctorStatus, test_report};
 use crate::navigation::NavRoute;
 use crate::rune_ui::RuneUi;
 use proxybot_core::{
     CaCertificate, DeviceRecord, DeviceStatus, DeviceTransport, GatewayControlAction,
     GatewayControlOutcome, GatewayControlRequest, GatewayCountersView, GatewayHealth,
     GatewayPeerView, GatewayRecoveryView, GatewayTimelineEntry, GatewayTrafficView,
-    GatewayUiStatus, SourceGroups, SourceSummary, empty_gateway_status,
+    GatewayUiStatus, SourceGroups, SourceSummary, TransportId, empty_gateway_status,
 };
 use proxybot_engine::gateway::peer_admin::{GatewayPeerAdmin, PeerAdminError};
 use proxybot_engine::gateway::wireguard_peer::{PeerStatus, WireGuardServerConfig};
@@ -199,6 +200,8 @@ struct D5TestBackend {
     ca: Option<CaCertificate>,
     peer_state: PathBuf,
     deny_gateway_start: bool,
+    gateway_doctor_singbox: Result<GatewayDoctorReport, String>,
+    gateway_doctor_wireguard: Result<GatewayDoctorReport, String>,
 }
 
 impl D5TestBackend {
@@ -213,6 +216,28 @@ impl D5TestBackend {
             }),
             peer_state: root.join("wireguard").join("peers.json"),
             deny_gateway_start: true,
+            gateway_doctor_singbox: Ok(test_report(
+                TransportId::SingBox,
+                GatewayDoctorStatus::Blocked,
+                &[
+                    ("backend_selection", GatewayDoctorStatus::Info),
+                    ("privileges", GatewayDoctorStatus::Blocked),
+                    ("external_singbox_binary", GatewayDoctorStatus::Blocked),
+                    (
+                        "singbox_version_compatibility",
+                        GatewayDoctorStatus::Unknown,
+                    ),
+                ],
+            )),
+            gateway_doctor_wireguard: Ok(test_report(
+                TransportId::WireGuard,
+                GatewayDoctorStatus::Blocked,
+                &[
+                    ("backend_selection", GatewayDoctorStatus::Info),
+                    ("privileges", GatewayDoctorStatus::Ok),
+                    ("wireguard_prerequisites", GatewayDoctorStatus::Blocked),
+                ],
+            )),
         }
     }
 
@@ -338,6 +363,19 @@ impl BridgeBackend for D5TestBackend {
 
     fn d5_gateway_status(&mut self) -> Result<Option<GatewayUiStatus>, BridgeBackendError> {
         Ok(Some(self.gateway.clone()))
+    }
+
+    fn d5_gateway_doctor(
+        &mut self,
+        transport: TransportId,
+    ) -> Result<GatewayDoctorReport, BridgeBackendError> {
+        let result = match transport {
+            TransportId::SingBox => &self.gateway_doctor_singbox,
+            TransportId::WireGuard => &self.gateway_doctor_wireguard,
+        };
+        result
+            .clone()
+            .map_err(|error| BridgeBackendError::new(BackendErrorKind::Backend, error))
     }
 
     fn d5_gateway_control(
@@ -630,6 +668,63 @@ fn d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls() 
         }
     }
 
+    // Doctor reports are requested on route load and rendered with same-source
+    // overall/check statuses; blocked/warning/unknown never look ready/OK.
+    let root = TempDir::new("gateway-doctor");
+    let mut backend = D5TestBackend::new(&root.0);
+    backend.gateway_doctor_singbox = Ok(test_report(
+        TransportId::SingBox,
+        GatewayDoctorStatus::Blocked,
+        &[
+            ("backend_selection", GatewayDoctorStatus::Info),
+            ("privileges", GatewayDoctorStatus::Blocked),
+            (
+                "singbox_version_compatibility",
+                GatewayDoctorStatus::Unknown,
+            ),
+        ],
+    ));
+    backend.gateway_doctor_wireguard = Ok(test_report(
+        TransportId::WireGuard,
+        GatewayDoctorStatus::Warning,
+        &[
+            ("privileges", GatewayDoctorStatus::Ok),
+            ("wireguard_prerequisites", GatewayDoctorStatus::Warning),
+        ],
+    ));
+    let mut rt = runtime_for(backend, NavRoute::Gateway, (920.0, 720.0), &root.0);
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.d5_gateway.doctor(TransportId::SingBox).is_some()
+            && state.d5_gateway.doctor(TransportId::WireGuard).is_some()
+            && state.connection == crate::bridge::ConnectionState::Connected
+    });
+    for key in [
+        "gateway-wifi-doctor-overall",
+        "gateway-wifi-doctor-check-box",
+        "gateway-wifi-doctor-check-privileges",
+        "gateway-wifi-doctor-check-singbox_version_compatibility",
+        "gateway-wireguard-doctor-overall",
+        "gateway-wireguard-doctor-check-privileges",
+        "gateway-wireguard-doctor-check-wireguard_prerequisites",
+        "gateway-wireguard-doctor-fallback",
+    ] {
+        assert!(rt.find(key).is_some(), "gateway doctor UI missing {key}");
+    }
+    let rendered = tree(&rt);
+    for text in [
+        "doctor overall=BLOCKED",
+        "[BLOCKED] title privileges",
+        "[UNKNOWN] title singbox_version_compatibility",
+        "doctor overall=WARN",
+        "[WARN] title wireguard_prerequisites",
+        "可用性：未就绪",
+        "HTTP 代理",
+    ] {
+        assert!(rendered.contains(text), "gateway doctor UI missing {text}");
+    }
+    assert!(!rendered.contains("doctor overall=OK"));
+    assert!(!rendered.contains("可用性：doctor overall=OK"));
+
     // Confirmed start returns a typed provider/permission error, not success;
     // the status truth source remains stopped. Confirmed stop returns a typed
     // outcome but still does not fabricate a new status.
@@ -665,6 +760,65 @@ fn d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls() 
             .unwrap()
             .contains("stopped")
     );
+}
+
+#[test]
+fn d5_gateway_doctor_failure_is_honest_and_points_to_http_fallback() {
+    let root = TempDir::new("gateway-doctor-failure");
+    let mut backend = D5TestBackend::new(&root.0);
+    backend.gateway_doctor_singbox = Ok(test_report(
+        TransportId::SingBox,
+        GatewayDoctorStatus::Unknown,
+        &[(
+            "singbox_version_compatibility",
+            GatewayDoctorStatus::Unknown,
+        )],
+    ));
+    backend.gateway_doctor_wireguard =
+        Err("doctor worker failed: token=SUPER_SECRET_FIXTURE".into());
+    let mut rt = runtime_for(backend, NavRoute::Gateway, (920.0, 720.0), &root.0);
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state
+            .d5_gateway
+            .doctor_availability(TransportId::SingBox)
+            .contains("未就绪")
+            && state
+                .d5_gateway
+                .doctor_error(TransportId::WireGuard)
+                .is_some()
+    });
+    let rendered = tree(&rt);
+    assert!(rendered.contains("gateway-wireguard-doctor-overall"));
+    assert!(rendered.contains("doctor overall=UNKNOWN"));
+    assert!(rendered.contains("doctor 查询失败（已脱敏）"));
+    assert!(rendered.contains("doctor worker failed"));
+    assert!(
+        !rendered.contains("SUPER_SECRET_FIXTURE"),
+        "secret leaked: {rendered}"
+    );
+    assert!(rendered.contains("回退 HTTP 代理"));
+    assert!(!rendered.contains("doctor overall=OK"));
+    assert!(!rendered.contains("可用性：doctor overall=OK"));
+
+    // A failure for the ordinary SingBox transport also clears its stale
+    // report and never shows ready/OK.
+    let root = TempDir::new("gateway-doctor-failure-singbox");
+    let mut backend = D5TestBackend::new(&root.0);
+    backend.gateway_doctor_singbox = Err("doctor backend offline".into());
+    let mut rt = runtime_for(backend, NavRoute::Gateway, (920.0, 720.0), &root.0);
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state
+            .d5_gateway
+            .doctor_error(TransportId::SingBox)
+            .is_some()
+    });
+    assert!(rt.state.d5_gateway.doctor(TransportId::SingBox).is_none());
+    let rendered = tree(&rt);
+    assert!(rendered.contains("doctor 查询失败/不可用（已脱敏）："));
+    assert!(rendered.contains("doctor backend offline"));
+    assert!(rendered.contains("不可视为就绪"));
+    assert!(rendered.contains("HTTP 代理"));
+    assert!(!rendered.contains("doctor overall=OK"));
 }
 
 fn setup_fixture_view(viewport: (f32, f32)) {

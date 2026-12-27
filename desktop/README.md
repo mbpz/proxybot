@@ -148,6 +148,37 @@ Wi-Fi/有线/其他物理、接口名与 IP 确定性排序）。在同时存在
 - **证据/报告：** 真实 arm64 gate 截图/树与测试见
   [`docs/status/2026-12-27-min66-public-ca-qr.md`](../docs/status/2026-12-27-min66-public-ca-qr.md)。
 
+## Desktop compatibility doctor 查询与 Gateway 卡片（MIN-69）
+
+MIN-69 在 Desktop 的 typed backend/bridge 暴露只读 engine
+`compatibility_doctor`（singbox / wireguard），Gateway 卡片显示与引擎/CLI 同源的
+overall 与逐项状态；不启动/停止、不提权、不输出 secret：
+
+- **纯模型（`desktop/src/doctor.rs`）：** `GatewayDoctorReport` /
+  `GatewayDoctorCheck` / `GatewayDoctorStatus`（`INFO/OK/WARN/UNKNOWN/BLOCKED`，
+  与 engine doctor 标签一致）；`is_ready()` 仅在 overall=OK 且无
+  blocked/warning/unknown 检查时为 true；`availability_text` 对 blocked/warning/
+  unknown/查询失败/未获取均显示“未就绪/UNKNOWN”并指向 HTTP 代理回退，不会用
+  ready/OK 表示非就绪状态；逐项 `render_line` 保留 status/title/id/detail/hint。
+- **只读 backend（`desktop/src/engine_backend.rs::d5_gateway_doctor`）：**
+  macOS 下调用 `proxybot_engine::gateway::doctor::compatibility_doctor`；请求带
+  explicit transport、profile 专属 `<data-dir>/wireguard/peers.json` 与可选
+  `PROXYBOT_SINGBOX_PROGRAM` 路径（仅 stat/read-only，不执行、不启停、不提权）；
+  报告字段经 `redact_text` 脱敏后映射，不包含私钥/token；非 macOS 返回明确错误。
+- **typed bridge（`desktop/src/d5_bridge.rs` / `bridge.rs`）：**
+  `BridgeCommand::D5GatewayDoctor(TransportId)`、
+  `D5BridgeEvent::GatewayDoctor(D5GatewayDoctorResponse)`；worker/bridge task 走
+  独立 typed reply/event，失败以 honest error 事件返回，由 `AppState` 清除该
+  transport 的旧报告并显示失败（不会沿用上次 ready 状态）。
+- **Gateway 卡片（`desktop/src/components.rs`）：** 普通 Wi‑Fi-only SingBox 卡片
+  显示 `gateway-wifi-doctor-overall`、可滚动的 `gateway-wifi-doctor-check-*`
+  逐项状态、可用性文案与 HTTP 代理回退；高级 WireGuard 卡片显示
+  `gateway-wireguard-doctor-overall` / `gateway-wireguard-doctor-check-*` 及
+  回退说明。刷新按钮同时请求状态和两个 doctor；路由进入 Gateway / 控制操作后
+  也会刷新。blocked/warning/unknown/失败时不显示 ready/OK。
+- **证据/报告：** 定向测试、真实 arm64 gate 截图/树与 MANIFEST 见
+  [`docs/status/2026-12-27-min69-desktop-doctor.md`](../docs/status/2026-12-27-min69-desktop-doctor.md)。
+
 ## Open-source community Preview (MIN-38 D6-L)
 
 The project owner has decided that the current Desktop edition is an open-source

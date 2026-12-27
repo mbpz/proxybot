@@ -7,6 +7,9 @@
 
 #![allow(dead_code)]
 
+#[path = "../src/doctor.rs"]
+mod doctor;
+
 #[path = "../src/d5_models.rs"]
 mod d5_models;
 

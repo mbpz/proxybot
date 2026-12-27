@@ -15,7 +15,7 @@ use crate::traffic::{
     DETAIL_BODY_MAX_BYTES, DETAIL_CACHE_MAX_BYTES, DETAIL_CACHE_MAX_ENTRIES,
     MAX_TRAFFIC_LIVE_BATCH_ROWS, TrafficFilter, TrafficQueryKind, TrafficRow, TrafficUiState,
 };
-use proxybot_core::RequestSummary;
+use proxybot_core::{RequestSummary, TransportId};
 use proxybot_engine::store::{Captured, WsFrameInput};
 use proxybot_engine::{Engine, ProfileError, ProfileLease};
 use rune::{ClipboardContent, Env, Ime, Key, KeyEvent, QuitReason, Runtime, TextEdit};
@@ -3143,6 +3143,7 @@ fn headless_gateway_ui_separates_wifi_only_singbox_and_advanced_wireguard() {
         "gateway-wifi-title",
         "gateway-wifi-prerequisites",
         "gateway-wifi-availability",
+        "gateway-wifi-doctor-overall",
         "gateway-wifi-fallback",
         "gateway-wifi-controls",
         "d5-gateway-refresh",
@@ -3151,6 +3152,8 @@ fn headless_gateway_ui_separates_wifi_only_singbox_and_advanced_wireguard() {
         "gateway-wireguard-advanced-card",
         "gateway-wireguard-advanced-title",
         "gateway-wireguard-advanced-note",
+        "gateway-wireguard-doctor-overall",
+        "gateway-wireguard-doctor-fallback",
         "gateway-wireguard-advanced-controls",
         "d5-gateway-start-wireguard",
         "d5-gateway-stop-wireguard",
@@ -3169,12 +3172,11 @@ fn headless_gateway_ui_separates_wifi_only_singbox_and_advanced_wireguard() {
         "WireGuard 客户端",
         "VPN",
         "不属于普通 Wi‑Fi-only 网关主流程",
-        "UNKNOWN/BLOCKED",
-        "不能仅凭 available 视为就绪",
+        "只读 doctor（SingBox/TUN/pf）",
+        "只读 doctor（WireGuard VPN opt-in）",
+        "不会启动/停止网关",
+        "不会启动/停止、提权或输出密钥",
     ] {
-        if text == "不能仅凭 available 视为就绪" {
-            continue;
-        }
         assert!(tree.contains(text), "gateway split UI missing {text}");
     }
     let wifi_pos = tree.find("gateway-wifi-card").expect("wifi card");
@@ -3186,6 +3188,111 @@ fn headless_gateway_ui_separates_wifi_only_singbox_and_advanced_wireguard() {
         "ordinary Wi-Fi-only gateway must precede advanced WireGuard"
     );
     assert!(!tree.contains("设备开启 WireGuard VPN 后访问"));
+}
+
+#[test]
+fn headless_gateway_doctor_cards_show_same_source_statuses_and_honest_failure() {
+    use crate::doctor::{GatewayDoctorStatus, test_report};
+    let singbox_report = test_report(
+        TransportId::SingBox,
+        GatewayDoctorStatus::Blocked,
+        &[
+            ("privileges", GatewayDoctorStatus::Blocked),
+            (
+                "singbox_version_compatibility",
+                GatewayDoctorStatus::Unknown,
+            ),
+            ("launchd_service", GatewayDoctorStatus::Warning),
+            ("backend_selection", GatewayDoctorStatus::Info),
+        ],
+    );
+    let wireguard_report = test_report(
+        TransportId::WireGuard,
+        GatewayDoctorStatus::Unknown,
+        &[
+            ("wireguard_prerequisites", GatewayDoctorStatus::Unknown),
+            ("privileges", GatewayDoctorStatus::Ok),
+        ],
+    );
+    let mut state = AppState::with_backend(
+        mock_config(),
+        MockEngineBackend::new(0)
+            .with_gateway_doctor(TransportId::SingBox, Ok(singbox_report.clone()))
+            .with_gateway_doctor(TransportId::WireGuard, Ok(wireguard_report.clone())),
+    );
+    state.route = NavRoute::Gateway;
+    state
+        .d5_gateway
+        .apply_doctor(TransportId::SingBox, &singbox_report);
+    state
+        .d5_gateway
+        .apply_doctor(TransportId::WireGuard, &wireguard_report);
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    for key in [
+        "gateway-wifi-doctor-overall",
+        "gateway-wifi-doctor-check-box",
+        "gateway-wifi-doctor-check-privileges",
+        "gateway-wifi-doctor-check-singbox_version_compatibility",
+        "gateway-wifi-doctor-check-launchd_service",
+        "gateway-wireguard-doctor-overall",
+        "gateway-wireguard-doctor-check-wireguard_prerequisites",
+        "gateway-wireguard-doctor-fallback",
+    ] {
+        assert!(rt.find(key).is_some(), "doctor UI missing {key}");
+    }
+    let tree = format!("{:?}", rt.elements());
+    for text in [
+        "只读 doctor（SingBox/TUN/pf）：doctor overall=BLOCKED · effective=singbox",
+        "[BLOCKED] title privileges (privileges) — detail privileges",
+        "[UNKNOWN] title singbox_version_compatibility",
+        "[WARN] title launchd_service",
+        "只读 doctor（WireGuard VPN opt-in）：doctor overall=UNKNOWN · effective=wireguard",
+        "[UNKNOWN] title wireguard_prerequisites",
+        "可用性：未就绪",
+        "回退 HTTP 代理",
+    ] {
+        assert!(tree.contains(text), "doctor UI missing text {text}");
+    }
+    assert!(!tree.contains("doctor overall=OK"));
+    assert!(!tree.contains("可用性：doctor overall=OK"));
+    assert!(tree.find("gateway-wifi-card") < tree.find("gateway-wireguard-advanced-card"));
+
+    // Honest failure: stale reports are cleared and the card points to fallback.
+    let mut failed = AppState::with_backend(
+        mock_config(),
+        MockEngineBackend::new(0)
+            .with_gateway_doctor(
+                TransportId::SingBox,
+                Err("doctor backend failed: token=SHOULD_BE_REDACTED".into()),
+            )
+            .with_gateway_doctor(TransportId::WireGuard, Err("doctor backend offline".into())),
+    );
+    failed.route = NavRoute::Gateway;
+    failed.d5_gateway.apply_doctor_error(
+        TransportId::SingBox,
+        "doctor backend failed: token=[REDACTED]",
+    );
+    failed
+        .d5_gateway
+        .apply_doctor_error(TransportId::WireGuard, "doctor backend offline");
+    let mut rt = RuneUi::headless_with_state(failed);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let tree = format!("{:?}", rt.elements());
+    assert!(tree.contains("可用性：doctor 查询失败/不可用（已脱敏）："));
+    assert!(tree.contains("doctor 查询失败（已脱敏）："));
+    assert!(
+        tree.matches("可用性：doctor 查询失败/不可用（已脱敏）：")
+            .count()
+            >= 2,
+        "both cards should show honest doctor failure: {tree}"
+    );
+    assert!(tree.contains("不可视为就绪"));
+    assert!(tree.contains("回退 HTTP 代理"));
+    assert!(!tree.contains("doctor overall=OK"));
+    assert!(!tree.contains("可用性：doctor overall=OK"));
 }
 
 #[test]

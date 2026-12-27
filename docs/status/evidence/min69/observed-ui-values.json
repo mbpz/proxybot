@@ -1,0 +1,20 @@
+{
+  "gateway-doctor-regular": {
+    "size": "920x720",
+    "wifi_overall": "只读 doctor（SingBox/TUN/pf）：doctor overall=BLOCKED · effective=singbox · 3 blocked · 0 warning · 3 unknown · 14 checks",
+    "wifi_privileges": "[BLOCKED] root privilege (privileges) — SingBox Beta compatibility requires root for TUN/pf/sing-box supervision · hint: Start with `sudo proxybot gateway start` (or `--transport singbox`).",
+    "wifi_availability": "可用性：未就绪（doctor overall=BLOCKED · effective=singbox · 3 blocked · 0 warning · 3 unknown · 14 checks）；blocked/warning/unknown 项必须修复或回退 HTTP 代理。",
+    "wireguard_overall": "只读 doctor（WireGuard VPN opt-in）：doctor overall=BLOCKED · effective=wireguard · 1 blocked · 1 warning · 0 unknown · 10 checks",
+    "wireguard_prerequisites": "[BLOCKED] WireGuard peer state (wireguard_prerequisites) — WireGuard peer state is not ready at <profile>/wireguard/peers.json: WireGuard peer state not initialized at <profile>/wireguard/peers.json; add peers with the gateway peer CLI first · hint: Initialize it with `proxybot gateway peer add <NAME> --state <FILE> --qr terminal`, then start with `--transport wireguard --wg-state <FILE>`.",
+    "wireguard_fallback": "高级 WireGuard 前置未满足时请回退 HTTP 代理 + 公开 CA 二维码；doctor 仅只读检查，不会启动/停止、提权或输出密钥。"
+  },
+  "gateway-doctor-narrow": {
+    "size": "640x900",
+    "wifi_overall": "只读 doctor（SingBox/TUN/pf）：doctor overall=BLOCKED · effective=singbox · 3 blocked · 0 warning · 3 unknown · 14 checks",
+    "wifi_privileges": "[BLOCKED] root privilege (privileges) — SingBox Beta compatibility requires root for TUN/pf/sing-box supervision · hint: Start with `sudo proxybot gateway start` (or `--transport singbox`).",
+    "wifi_availability": "可用性：未就绪（doctor overall=BLOCKED · effective=singbox · 3 blocked · 0 warning · 3 unknown · 14 checks）；blocked/warning/unknown 项必须修复或回退 HTTP 代理。",
+    "wireguard_overall": "只读 doctor（WireGuard VPN opt-in）：doctor overall=BLOCKED · effective=wireguard · 1 blocked · 1 warning · 0 unknown · 10 checks",
+    "wireguard_prerequisites": "[BLOCKED] WireGuard peer state (wireguard_prerequisites) — WireGuard peer state is not ready at <profile>/wireguard/peers.json: WireGuard peer state not initialized at <profile>/wireguard/peers.json; add peers with the gateway peer CLI first · hint: Initialize it with `proxybot gateway peer add <NAME> --state <FILE> --qr terminal`, then start with `--transport wireguard --wg-state <FILE>`.",
+    "wireguard_fallback": "高级 WireGuard 前置未满足时请回退 HTTP 代理 + 公开 CA 二维码；doctor 仅只读检查，不会启动/停止、提权或输出密钥。"
+  }
+}

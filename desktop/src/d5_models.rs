@@ -16,6 +16,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use crate::doctor::{GatewayDoctorReport, availability_text, overall_text};
 use proxybot_core::{
     CaCertificate, Confidence, DeviceRecord, DeviceStatus, DeviceTransport, GatewayControlRequest,
     GatewayCountersView, GatewayHealth, GatewayLifecycleView, GatewayPeerView, GatewayRecoveryView,
@@ -739,6 +740,10 @@ pub struct GatewayPage {
     confirmation: D5Confirmation,
     last_error: Option<String>,
     last_control_outcome: Option<String>,
+    doctor_singbox: Option<GatewayDoctorReport>,
+    doctor_wireguard: Option<GatewayDoctorReport>,
+    doctor_singbox_error: Option<String>,
+    doctor_wireguard_error: Option<String>,
 }
 
 impl GatewayPage {
@@ -748,6 +753,10 @@ impl GatewayPage {
             confirmation: D5Confirmation::default(),
             last_error: None,
             last_control_outcome: None,
+            doctor_singbox: None,
+            doctor_wireguard: None,
+            doctor_singbox_error: None,
+            doctor_wireguard_error: None,
         }
     }
 
@@ -758,6 +767,59 @@ impl GatewayPage {
     pub fn apply_status(&mut self, status: &GatewayUiStatus, now_ms: i64) {
         self.model = GatewayModel::from_status(status, now_ms);
         self.last_error = None;
+    }
+
+    /// Apply one typed read-only engine doctor report; clears only that
+    /// transport's previous doctor error.
+    pub fn apply_doctor(&mut self, transport: TransportId, report: &GatewayDoctorReport) {
+        match transport {
+            TransportId::SingBox => {
+                self.doctor_singbox = Some(report.clone());
+                self.doctor_singbox_error = None;
+            }
+            TransportId::WireGuard => {
+                self.doctor_wireguard = Some(report.clone());
+                self.doctor_wireguard_error = None;
+            }
+        }
+    }
+
+    /// Honest doctor query failure: drop the stale report for that transport so
+    /// the UI never shows an old ready state after a failed query.
+    pub fn apply_doctor_error(&mut self, transport: TransportId, message: impl Into<String>) {
+        let message = message.into();
+        match transport {
+            TransportId::SingBox => {
+                self.doctor_singbox = None;
+                self.doctor_singbox_error = Some(message);
+            }
+            TransportId::WireGuard => {
+                self.doctor_wireguard = None;
+                self.doctor_wireguard_error = Some(message);
+            }
+        }
+    }
+
+    pub fn doctor(&self, transport: TransportId) -> Option<&GatewayDoctorReport> {
+        match transport {
+            TransportId::SingBox => self.doctor_singbox.as_ref(),
+            TransportId::WireGuard => self.doctor_wireguard.as_ref(),
+        }
+    }
+
+    pub fn doctor_error(&self, transport: TransportId) -> Option<&str> {
+        match transport {
+            TransportId::SingBox => self.doctor_singbox_error.as_deref(),
+            TransportId::WireGuard => self.doctor_wireguard_error.as_deref(),
+        }
+    }
+
+    pub fn doctor_availability(&self, transport: TransportId) -> String {
+        availability_text(self.doctor(transport), self.doctor_error(transport))
+    }
+
+    pub fn doctor_overall(&self, transport: TransportId) -> String {
+        overall_text(self.doctor(transport), self.doctor_error(transport))
     }
 
     pub fn apply_control_outcome(&mut self, outcome: &proxybot_core::GatewayControlOutcome) {
@@ -919,6 +981,20 @@ impl GatewayPage {
         }
         if let Some(outcome) = &self.last_control_outcome {
             lines.push(format!("last control outcome: {outcome}"));
+        }
+        for (label, transport) in [
+            ("singbox", TransportId::SingBox),
+            ("wireguard", TransportId::WireGuard),
+        ] {
+            if let Some(report) = self.doctor(transport) {
+                for line in report.render_lines() {
+                    lines.push(format!("{label} {line}"));
+                }
+            } else if let Some(error) = self.doctor_error(transport) {
+                lines.push(format!("{label} doctor error: {error}"));
+            } else {
+                lines.push(format!("{label} doctor: UNKNOWN (not fetched)"));
+            }
         }
         lines
     }
@@ -1296,6 +1372,7 @@ impl SetupPage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::doctor::{GatewayDoctorStatus, test_report};
     use proxybot_core::{
         GatewayControlOutcome, GatewayPathPolicyView, GatewayTrafficPolicyView, GatewayTrafficView,
         SourceGroups, SourceSummary,
@@ -1671,6 +1748,55 @@ mod tests {
             page.model().transport_label,
             "Gateway (no active transport)"
         );
+
+        // Doctor state is typed per transport, never claims ready for
+        // blocked/warning/unknown, and clears stale reports on failure.
+        let mut doctor_page = GatewayPage::from_status(&running_status(), 10_000);
+        assert!(doctor_page.doctor(TransportId::SingBox).is_none());
+        assert!(
+            doctor_page
+                .doctor_availability(TransportId::SingBox)
+                .contains("UNKNOWN")
+        );
+        let report = test_report(
+            TransportId::SingBox,
+            GatewayDoctorStatus::Blocked,
+            &[
+                ("privileges", GatewayDoctorStatus::Blocked),
+                (
+                    "singbox_version_compatibility",
+                    GatewayDoctorStatus::Unknown,
+                ),
+            ],
+        );
+        doctor_page.apply_doctor(TransportId::SingBox, &report);
+        assert_eq!(
+            doctor_page
+                .doctor(TransportId::SingBox)
+                .unwrap()
+                .overall_label(),
+            "BLOCKED"
+        );
+        let availability = doctor_page.doctor_availability(TransportId::SingBox);
+        assert!(availability.contains("未就绪"));
+        assert!(availability.contains("HTTP 代理"));
+        assert!(!availability.to_ascii_uppercase().contains("READY"));
+        assert!(!availability.contains("OK"));
+        let rendered = doctor_page.render_lines().join("\n");
+        assert!(rendered.contains("singbox doctor overall=BLOCKED"));
+        assert!(rendered.contains("[BLOCKED] title privileges"));
+        assert!(rendered.contains("[UNKNOWN] title singbox_version_compatibility"));
+        doctor_page.apply_doctor_error(TransportId::SingBox, "backend doctor failed");
+        assert!(doctor_page.doctor(TransportId::SingBox).is_none());
+        assert_eq!(
+            doctor_page.doctor_error(TransportId::SingBox),
+            Some("backend doctor failed")
+        );
+        let failed = doctor_page.doctor_availability(TransportId::SingBox);
+        assert!(failed.contains("查询失败"));
+        assert!(failed.contains("backend doctor failed"));
+        assert!(!failed.to_ascii_uppercase().contains("READY"));
+        assert!(!failed.contains("OK"));
     }
 
     #[test]

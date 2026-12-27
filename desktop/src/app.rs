@@ -24,6 +24,7 @@ use crate::redaction::RedactedText;
 use crate::traffic::{
     DEFAULT_TRAFFIC_PAGE_LIMIT, TrafficFilter, TrafficQueryKind, TrafficUiState, build_curl_command,
 };
+use proxybot_core::TransportId;
 use rune::TextEdit;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -1236,6 +1237,21 @@ impl AppState {
         self.submit_d5_command(BridgeCommand::D5GatewayStatus, "刷新 Gateway 状态")
     }
 
+    pub fn request_d5_gateway_doctor(&mut self, transport: TransportId) -> bool {
+        let context = match transport {
+            TransportId::SingBox => "刷新 Wi‑Fi-only SingBox doctor",
+            TransportId::WireGuard => "刷新高级 WireGuard doctor",
+        };
+        self.submit_d5_command(BridgeCommand::D5GatewayDoctor(transport), context)
+    }
+
+    pub fn request_d5_gateway_refresh(&mut self) -> bool {
+        let status = self.request_d5_gateway_status();
+        let singbox = self.request_d5_gateway_doctor(TransportId::SingBox);
+        let wireguard = self.request_d5_gateway_doctor(TransportId::WireGuard);
+        status || singbox || wireguard
+    }
+
     pub fn request_d5_setup(&mut self) -> bool {
         self.submit_d5_command(BridgeCommand::D5Setup, "加载 Setup/CA/Peer")
     }
@@ -1250,6 +1266,8 @@ impl AppState {
             }
             NavRoute::Gateway => {
                 let _ = self.request_d5_gateway_status();
+                let _ = self.request_d5_gateway_doctor(TransportId::SingBox);
+                let _ = self.request_d5_gateway_doctor(TransportId::WireGuard);
             }
             NavRoute::Setup => {
                 let _ = self.request_d5_setup();
@@ -1703,6 +1721,31 @@ impl AppState {
                     true
                 }
             },
+            D5BridgeEvent::GatewayDoctor(response) => {
+                let response = *response;
+                if let Some(report) = &response.report {
+                    self.d5_gateway.apply_doctor(response.transport, report);
+                    self.last_event = RedactedText::from_trusted_safe(format!(
+                        "gateway doctor updated: {}",
+                        response.transport.as_str()
+                    ));
+                } else {
+                    let message = response.error.clone().unwrap_or_else(|| {
+                        RedactedText::from_trusted_safe("Gateway doctor returned no report")
+                    });
+                    self.d5_gateway
+                        .apply_doctor_error(response.transport, message.as_str());
+                    self.last_error = Some(message.clone());
+                    self.last_event = message.clone();
+                    self.add_toast(
+                        ToastKind::Error,
+                        format!("Gateway doctor 查询失败：{message}"),
+                    );
+                    self.diagnostics
+                        .push(DiagLevel::Error, format!("gateway doctor error: {message}"));
+                }
+                true
+            }
             D5BridgeEvent::GatewayControl(response) => {
                 let response = *response;
                 if let Some(outcome) = &response.outcome {
@@ -1725,6 +1768,8 @@ impl AppState {
                         .push(DiagLevel::Error, format!("gateway control error: {error}"));
                 }
                 let _ = self.request_d5_gateway_status();
+                let _ = self.request_d5_gateway_doctor(TransportId::SingBox);
+                let _ = self.request_d5_gateway_doctor(TransportId::WireGuard);
                 true
             }
             D5BridgeEvent::Setup(data) => {
