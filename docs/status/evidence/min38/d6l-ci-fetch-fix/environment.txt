@@ -1,0 +1,9 @@
+date: 2026-12-27T21:25:13+08:00
+branch: dsh/pb2-d6l-ci-fetch-fix
+base_commit: 97a14c9e83c885b2cc29f45dd577db585dcf64aa
+worktree: <repo>/.agents/worktrees/dsh-pb2-d6l-ci-fetch-fix
+main_at_capture: 07233937073959a2005bc4dbbc3bef41a0db5796
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+host: Darwin 27.3.0 arm64
+note: MIN-38 D6-L CI fetch fix is uncommitted in this worktree; no main/push/Linear/tag/Release change and no existing tag moved

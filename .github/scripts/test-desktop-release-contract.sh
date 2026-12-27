@@ -1679,6 +1679,48 @@ for required_body_text in [
 ]:
     if required_body_text not in release_body:
         raise SystemExit(f"preview release body missing community/unsigned limitation: {required_body_text}")
+build_macos = preview_jobs.get("build-macos", {})
+build_steps = build_macos.get("steps", [])
+target_index = next(
+    (i for i, step in enumerate(build_steps) if step.get("name") == "Add macOS arm64 Rust target"),
+    None,
+)
+fetch_indices = [
+    i for i, step in enumerate(build_steps)
+    if "cargo fetch --locked --manifest-path desktop/Cargo.toml" in str(step.get("run", ""))
+]
+build_indices = [
+    i for i, step in enumerate(build_steps)
+    if "cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml"
+    in str(step.get("run", ""))
+]
+inventory_indices = [
+    i for i, step in enumerate(build_steps)
+    if "desktop_release_inventory.py" in str(step.get("run", ""))
+    and "--require-clear" in str(step.get("run", ""))
+    and "--community-release-policy" in str(step.get("run", ""))
+]
+cache_indices = [
+    i for i, step in enumerate(build_steps)
+    if str(step.get("uses", "")).startswith("actions/cache@")
+]
+if target_index is None:
+    raise SystemExit("preview build-macos missing Add macOS arm64 Rust target step")
+if not fetch_indices:
+    raise SystemExit("preview build-macos must run cargo fetch --locked for offline metadata inputs")
+if len(fetch_indices) != 1:
+    raise SystemExit(f"preview build-macos must have one locked cargo fetch step, got {fetch_indices}")
+fetch_index = fetch_indices[0]
+if not build_indices or not inventory_indices:
+    raise SystemExit("preview build-macos missing build or inventory gate step")
+if not (target_index < fetch_index):
+    raise SystemExit("preview build-macos fetch must run after Setup Rust/Add target")
+if cache_indices and not (cache_indices[0] < fetch_index):
+    raise SystemExit("preview build-macos fetch must run after cargo cache restore for cache reuse")
+if not (fetch_index < build_indices[0] and fetch_index < inventory_indices[0]):
+    raise SystemExit("preview build-macos fetch must run before build and inventory metadata gate")
+if "secrets." in yaml.safe_dump(build_steps[fetch_index], sort_keys=True):
+    raise SystemExit("preview build-macos locked cargo fetch must not reference secrets")
 if "desktop-v*" not in stable_text:
     raise SystemExit("stable workflow missing desktop-v* tag trigger")
 if "vars." in stable_text or "DESKTOP_STABLE_SIGNING_EVIDENCE" in stable_text:
@@ -1747,5 +1789,6 @@ for path in paths.values():
 print("workflow YAML/security assertions passed")
 PY
 pass "workflow YAML parse + preview unsigned/no-secrets + stable credential-gated step-scoped secrets/dry-run/no-publish semantics"
+pass "preview build-macos runs secret-free cargo fetch --locked after target/cache setup and before build/inventory metadata"
 
 echo "DESKTOP-RELEASE-CONTRACT RESULT: PASS=$PASS"

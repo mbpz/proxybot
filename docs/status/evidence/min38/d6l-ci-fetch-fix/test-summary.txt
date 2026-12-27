@@ -1,0 +1,7 @@
+MIN-38 D6-L CI fetch-fix verification summary
+workflow run 52113565145, tag desktop-v0.0.1-preview.1: Build macOS arm64 inventory gate failed on offline cargo metadata (bumpalo v3.20.4)
+root cause: build-macos had no cargo fetch before build/inventory; supply-chain passed because it ran `cargo fetch --locked --manifest-path desktop/Cargo.toml`
+fix: secret-free fetch step added to build-macos after Rust target + cargo cache restore and before pin check/build/inventory; fetch without --target covers all-target metadata dependencies; existing `~/.cargo/registry`, `~/.cargo/git` cache is populated then reused and saved under the lockfile-keyed cache
+contract test: DESKTOP-RELEASE-CONTRACT RESULT: PASS=30 (was PASS=29); see contract-test.txt
+new assertion: exactly one fetch step, after target/cache, before build/inventory, no secrets
+scope: workflow + contract + report + this independent evidence directory; no stable/D6-K/package/icon/desktop src change; no existing tag moved; no main/push/Linear/tag/Release change

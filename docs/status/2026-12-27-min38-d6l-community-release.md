@@ -221,3 +221,41 @@ Observed:
   `c6abcaba8e3ff4e8f10971984eee26363ad7efe18c68acd2db87ebf4b8d6d1e9`.
   Actual unsigned community publication is a separate external release step;
   this merge alone does not claim a downloaded artifact already exists.
+
+## 7. CI follow-up — build-macos offline metadata fetch
+
+- **Failure:** GitHub Actions workflow run `52113565145`
+  (`.github/workflows/desktop-preview-release.yml`, Preview tag
+  `desktop-v0.0.1-preview.1`) failed in the **Build macOS arm64 unsigned
+  Preview** job at the inventory gate with
+  `cargo metadata failed: failed to download bumpalo v3.20.4 ... --offline was
+  specified`.
+- **Root cause:** `build-macos` only built the
+  `aarch64-apple-darwin` target before the inventory gate. That target build
+  did not download every crate required by host/all-target `cargo metadata`
+  for the offline inventory pass. The separate `supply-chain` job passed
+  because it already ran `cargo fetch --locked` before its inventory step.
+- **Fix:** added one secret-free step to `build-macos`:
+  `cargo fetch --locked --manifest-path desktop/Cargo.toml`. It runs after
+  `Setup Rust` + `Add macOS arm64 Rust target` and after the `Cache cargo`
+  restore of `~/.cargo/registry`, `~/.cargo/git` and `desktop/target`, and
+  before the MIN-47 pin check, the `aarch64-apple-darwin` release build and
+  the inventory/license gate. Without `--target`, `cargo fetch` downloads the
+  dependencies for all targets, so the offline `cargo metadata` gate has the
+  complete host/all-target set. It is the same locked manifest and command the
+  passing `supply-chain` job uses, references no repository secrets, and the
+  existing `actions/cache` key on `desktop/Cargo.lock` saves/reuses the
+  populated registry and git cache for the build and later runs.
+- **Contract assertion:** `test-desktop-release-contract.sh` now requires the
+  `Add macOS arm64 Rust target` step, exactly one fetch step containing that
+  command, fetch after target setup and cache restore and before the build and
+  `--require-clear --community-release-policy` inventory steps, plus no
+  `secrets.` in the fetch step. Full suite result:
+  **`DESKTOP-RELEASE-CONTRACT RESULT: PASS=30`**.
+- **Scope:** only `.github/workflows/desktop-preview-release.yml`,
+  `.github/scripts/test-desktop-release-contract.sh`, this report and the
+  separate `docs/status/evidence/min38/d6l-ci-fetch-fix/` evidence directory
+  changed on branch `dsh/pb2-d6l-ci-fetch-fix` based on `main@97a14c9`. No
+  stable workflow, D6-K signing script, package/icon script, `desktop/src/**`
+  or `minimal/**` change; no existing tag was moved; nothing was pushed and no
+  `main`/Linear/tag/Release was modified.

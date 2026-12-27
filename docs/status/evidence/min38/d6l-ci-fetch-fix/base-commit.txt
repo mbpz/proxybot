@@ -1,0 +1,4 @@
+97a14c9e83c885b2cc29f45dd577db585dcf64aa
+branch=dsh/pb2-d6l-ci-fetch-fix
+base=main@97a14c9
+note=worktree was created from commit 97a14c9; main at capture time is recorded in environment.txt and may have advanced externally

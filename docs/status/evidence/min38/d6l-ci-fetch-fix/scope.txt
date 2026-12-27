@@ -1,0 +1,11 @@
+MIN-38 D6-L CI fetch-fix scope (pre-commit worktree)
+ M .github/scripts/test-desktop-release-contract.sh
+ M .github/workflows/desktop-preview-release.yml
+ M docs/status/2026-12-27-min38-d6l-community-release.md
+?? docs/status/evidence/min38/d6l-ci-fetch-fix/
+
+diffstat:
+ .github/scripts/test-desktop-release-contract.sh   | 43 ++++++++++++++++++++++
+ .github/workflows/desktop-preview-release.yml      |  3 ++
+ .../2026-12-27-min38-d6l-community-release.md      | 38 +++++++++++++++++++
+ 3 files changed, 84 insertions(+)

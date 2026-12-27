@@ -1,0 +1,3 @@
+# Captured diffs/logs must stay byte-for-byte as generated.
+* -text
+* whitespace=-blank-at-eol

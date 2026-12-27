@@ -1,0 +1,38 @@
+MIN-38 D6-L CI follow-up — build-macos offline metadata fetch
+
+Failure
+- Workflow run: 52113565145
+- Workflow: .github/workflows/desktop-preview-release.yml
+- Preview tag: desktop-v0.0.1-preview.1
+- Failed job: Build macOS arm64 unsigned Preview
+- Failed gate: cargo metadata / inventory
+- Error: cargo metadata failed: failed to download bumpalo v3.20.4 ... --offline was specified
+
+Root cause
+- build-macos only built target aarch64-apple-darwin before running the offline inventory gate.
+- That target build did not download every crate that host/all-target `cargo metadata --offline --locked` needs.
+- supply-chain job passed because it independently ran `cargo fetch --locked --manifest-path desktop/Cargo.toml` before its inventory step.
+
+Fix (only build-macos step added)
+- Step name: "Fetch locked crates and pinned Rune inputs for offline metadata (no secrets)"
+- Command: `cargo fetch --locked --manifest-path desktop/Cargo.toml`
+- Position: after "Setup Rust", "Add macOS arm64 Rust target" and "Cache cargo" restore; before the MIN-47 pin check, the aarch64-apple-darwin release build and the inventory/license gate.
+- `cargo fetch` with no `--target` fetches dependencies for all targets (Cargo docs: https://doc.rust-lang.org/cargo/commands/cargo-fetch.html), including the host/all-target metadata set.
+- The same `--locked` manifest command is already used by the passing supply-chain job; `--locked` prevents lockfile changes.
+- The step contains no repository secrets (contract asserts the YAML step has no `secrets.`).
+- Cache reuse: the existing actions/cache@v6 step restores ~/.cargo/registry, ~/.cargo/git and desktop/target under the key `desktop-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock') }}`. Running fetch after that restore populates the same registry/git paths; the later pin check, target build and inventory metadata reuse them, and actions/cache saves the populated cache under the same lockfile key for later runs.
+
+Contract assertion and verification
+- Added YAML assertions in test-desktop-release-contract.sh for build-macos:
+  * "Add macOS arm64 Rust target" step exists;
+  * exactly one step contains `cargo fetch --locked --manifest-path desktop/Cargo.toml`;
+  * fetch runs after target setup and after the cargo cache restore;
+  * fetch runs before the aarch64-apple-darwin build and before the inventory step that includes `--require-clear` and `--community-release-policy`;
+  * the fetch step's YAML dump contains no `secrets.`.
+- Full suite: DESKTOP-RELEASE-CONTRACT RESULT: PASS=30 (see contract-test.txt).
+
+Scope / non-actions
+- Changed only: .github/workflows/desktop-preview-release.yml, .github/scripts/test-desktop-release-contract.sh, docs/status/2026-12-27-min38-d6l-community-release.md, docs/status/evidence/min38/d6l-ci-fetch-fix/.
+- No change to stable workflow, D6-K signing scripts, package/icon scripts, desktop/src/**, minimal/**, or the existing d6l evidence/manifest.
+- No existing tag moved; no main change, push, Linear update, tag creation, or Release change.
+- Branch dsh/pb2-d6l-ci-fetch-fix, based on 97a14c9e83c885b2cc29f45dd577db585dcf64aa.
