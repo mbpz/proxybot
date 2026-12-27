@@ -529,6 +529,48 @@ separate and unchanged.
   notarization/Gatekeeper trust, no stable/GA, no Windows Preview artifact, no
   physical-device validation; no tag or Release is created by this checklist
   update itself.
+## MIN-53 — Bundled Gateway CLI sidecar
+
+- [x] **Sidecar build:** Preview workflow builds the arm64 minimal CLI
+  (`minimal/Cargo.toml`, `--target-dir desktop/target`) and passes
+  `desktop/target/aarch64-apple-darwin/release/proxybot` to the packager. The
+  secret-free fetch prefetches both desktop and minimal locked inputs; cache key
+  covers both lockfiles.
+- [x] **Bundle/archive/manifest:** `ProxyBot.app/Contents/Resources/bin/proxybot`
+  is required; tar mode is `0755`; manifest `bundle.gatewayHostProgram` records
+  path/kind (`bundled-lite-cli-sidecar`), bytes, SHA-256 and executable=true;
+  the sidecar is in `files`, the ad-hoc bundle signature (tampered sidecar
+  fails `codesign --verify --deep --strict`) and community policy verification.
+  Production packaging requires an explicit arm64 sidecar; the synthetic
+  contract-test fixture is allowed only in fake mode.
+- [x] **Resolver:** usable `PROXYBOT_GATEWAY_HOST_PROGRAM` override wins,
+  otherwise the current bundle's `Resources/bin/proxybot`; a development build
+  without either returns the diagnostic host-not-configured error. Unit tests
+  cover env/bundled priority and invalid/missing/non-executable fallbacks.
+- [x] **Negative tests:** missing/non-executable/x86_64/hash/bytes/kind/
+  metadata/files-record sidecar mutations are rejected by both packager verify
+  and community policy; production verify/policy reject the test fixture;
+  workflow assertions cover minimal build, sidecar path/arg, fetch and cache
+  key.
+- [x] **Real packaged arm64 App (LaunchServices, no host env):** WireGuard RC
+  opt-in Start returns a real `started:` outcome and daemon command using the
+  bundled App sidecar; Stop returns `stopped: already_stopped=false` and removes
+  daemon state/handoff key and frees UDP. App exit releases profile lease and
+  loopback ports. The detached daemon persists after the Start App exits by
+  design; final Stop run leaves no daemon/app. No-peer returns the real
+  peer-state error with Setup guidance. SingBox Beta non-root/no external
+  sing-box returns the concise root/external-sing-box hint, not host-not-
+  configured; no root/TUN/pf/sing-box/self-elevation claim.
+- [x] **Evidence/docs:** Desktop release notes/README/contract/checklist and
+  MIN-53 report/evidence under `docs/status/evidence/min53/` record commands,
+  archive/sidecar hashes, reviews, tests and non-claims. Contract PASS=34,
+  desktop tests 42+4, clippy/fmt and minimal arm64 check PASS. No tag, Release,
+  push, Linear or main change; published `preview.3` predates this fix and a
+  new Preview build/release is a separate owner step.
+- [ ] **Not claimed:** Developer ID signing/notarization/Gatekeeper/Apple trust,
+  stable/GA, App Store, Windows Preview artifact, root TUN/pf/SingBox
+  end-to-end, physical-device validation, or `rune-a11y` license clearance.
+
 ## Gateway open-source closure (MIN-23 / MIN-24 / MIN-26 / MIN-15, 2026-12-27)
 
 Policy and evidence: ADR-0020, `docs/status/2026-12-27-gateway-opensource-closure.md`,

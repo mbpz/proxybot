@@ -50,6 +50,9 @@ ICON_SOURCE = DESKTOP / "assets" / "ProxyBot.icns"
 ICON_RESOURCE_NAME = "ProxyBot.icns"
 ICON_NAME = "ProxyBot"
 ICON_BUNDLE_PATH = f"{APP_NAME}.app/Contents/Resources/{ICON_RESOURCE_NAME}"
+GATEWAY_HOST_BUNDLE_PATH = f"{APP_NAME}.app/Contents/Resources/bin/proxybot"
+GATEWAY_HOST_KIND = "bundled-lite-cli-sidecar"
+GATEWAY_HOST_FIXTURE_KIND = "contract-test-only-fixture"
 ICNS_REPRESENTATIVE_TYPES = {
     "16": {"icp4", "ic04"},
     "32": {"icp5", "ic05"},
@@ -78,6 +81,7 @@ REQUIRED_APP = [
     f"{APP_NAME}.app/Contents/Info.plist",
     f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}",
     f"{APP_NAME}.app/Contents/_CodeSignature/CodeResources",
+    GATEWAY_HOST_BUNDLE_PATH,
     f"{APP_NAME}.app/Contents/Resources/LICENSE",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_NOTICES.md",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_LICENSES.md",
@@ -98,6 +102,13 @@ def sha256_bytes(data: bytes) -> str:
 
 def sha256_file(path: Path) -> str:
     return sha256_bytes(path.read_bytes())
+
+
+def allowed_gateway_host_kinds() -> set[str]:
+    kinds = {GATEWAY_HOST_KIND}
+    if os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1":
+        kinds.add(GATEWAY_HOST_FIXTURE_KIND)
+    return kinds
 
 
 def adhoc_sign_preview_bundle(app: Path) -> str:
@@ -170,7 +181,7 @@ def desktop_package_version() -> str:
     return str(version)
 
 
-def validate_macho_arm64(path: Path) -> None:
+def validate_macho_arm64(path: Path, label: str = "desktop binary") -> None:
     """Require a real thin 64-bit little-endian arm64 Mach-O executable.
 
     A shell script, x86_64 Mach-O, fat/universal archive or malformed file is
@@ -178,28 +189,31 @@ def validate_macho_arm64(path: Path) -> None:
     check is deliberately about architecture/format, not runtime execution.
     """
     if not path.is_file():
-        fail(f"desktop binary is not a regular file: {path}")
+        fail(f"{label} is not a regular file: {path}")
     st = path.stat()
     if not stat.S_ISREG(st.st_mode):
-        fail(f"desktop binary is not a regular file: {path}")
+        fail(f"{label} is not a regular file: {path}")
     if not (st.st_mode & 0o111):
-        fail("desktop binary must have an executable mode bit")
+        fail(f"{label} must have an executable mode bit")
     with path.open("rb") as handle:
         data = handle.read(32)
     if len(data) < 32:
-        fail("desktop binary is too small to be a 64-bit Mach-O executable")
+        fail(f"{label} is too small to be a 64-bit Mach-O executable")
     magic = struct.unpack_from("<I", data, 0)[0]
     if magic != 0xFEEDFACF:
-        fail("desktop binary is not a 64-bit little-endian Mach-O executable")
+        fail(f"{label} is not a 64-bit little-endian Mach-O executable")
     cputype, _cpusubtype = struct.unpack_from("<II", data, 4)
     filetype = struct.unpack_from("<I", data, 12)[0]
     if cputype != 0x0100000C:
         fail(
-            "desktop binary is not arm64 (Mach-O cputype "
+            f"{label} is not arm64 (Mach-O cputype "
             f"0x{cputype:08x}; expected 0x0100000c)"
         )
     if filetype != 2:
-        fail(f"desktop binary is not a Mach-O executable (filetype {filetype}; expected 2 MH_EXECUTE)")
+        fail(
+            f"{label} is not a Mach-O executable "
+            f"(filetype {filetype}; expected 2 MH_EXECUTE)"
+        )
 
 
 def validate_inventory_against_lock(inventory: dict, sbom: dict) -> None:
@@ -351,7 +365,15 @@ def make_deterministic_tar(archive: Path, root: Path, names: list[str]) -> None:
                     info.gid = 0
                     info.uname = ""
                     info.gname = ""
-                    info.mode = 0o755 if name.endswith(f"/Contents/MacOS/{EXECUTABLE}") else 0o644
+                    info.mode = (
+                        0o755
+                        if name
+                        in {
+                            f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}",
+                            GATEWAY_HOST_BUNDLE_PATH,
+                        }
+                        else 0o644
+                    )
                     tar.addfile(info, __import__("io").BytesIO(data))
 
 
@@ -446,6 +468,29 @@ def package(args: argparse.Namespace) -> int:
     resources.mkdir(parents=True, exist_ok=True)
     copy_file(binary, app / "Contents/MacOS" / EXECUTABLE, mode=0o755)
     copy_file(icon_source, resources / ICON_RESOURCE_NAME, mode=0o644)
+    gateway_host_arg = getattr(args, "gateway_host_program", None)
+    gateway_host_bundle = output / GATEWAY_HOST_BUNDLE_PATH
+    gateway_host_bundle.parent.mkdir(parents=True, exist_ok=True)
+    if gateway_host_arg:
+        gateway_host_source = Path(gateway_host_arg)
+        if not gateway_host_source.is_file():
+            fail(f"Gateway host sidecar program not found: {gateway_host_source}")
+        validate_macho_arm64(gateway_host_source, "Gateway host sidecar")
+        copy_file(gateway_host_source, gateway_host_bundle, mode=0o755)
+        gateway_host_kind = GATEWAY_HOST_KIND
+    elif os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1":
+        gateway_host_bundle.write_text(
+            "contract-test-only bundled Gateway host sidecar fixture\n",
+            encoding="utf-8",
+        )
+        gateway_host_bundle.chmod(0o755)
+        gateway_host_kind = GATEWAY_HOST_FIXTURE_KIND
+    else:
+        fail(
+            "macOS Preview packaging requires --gateway-host-program "
+            "(arm64 minimal CLI sidecar at Resources/bin/proxybot)"
+        )
+    gateway_host_bytes = gateway_host_bundle.read_bytes()
     copy_file(REPO / "LICENSE", output / "LICENSE")
     copy_file(REPO / "LICENSE", resources / "LICENSE")
     inventory_dir = Path(args.inventory_dir)
@@ -523,6 +568,13 @@ def package(args: argparse.Namespace) -> int:
             "executable": EXECUTABLE,
             "version": args.version,
             "displayName": display_name,
+            "gatewayHostProgram": {
+                "path": GATEWAY_HOST_BUNDLE_PATH,
+                "kind": gateway_host_kind,
+                "sha256": sha256_bytes(gateway_host_bytes),
+                "bytes": len(gateway_host_bytes),
+                "executable": True,
+            },
         },
         "icon": {
             "file": ICON_BUNDLE_PATH,
@@ -655,6 +707,21 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
         or bundle.get("version") != version
     ):
         fail("manifest bundle identity/version differs from Desktop contract")
+    host_meta = bundle.get("gatewayHostProgram")
+    if (
+        not isinstance(host_meta, dict)
+        or host_meta.get("path") != GATEWAY_HOST_BUNDLE_PATH
+        or host_meta.get("kind") not in allowed_gateway_host_kinds()
+        or host_meta.get("executable") is not True
+        or not isinstance(host_meta.get("bytes"), int)
+        or host_meta.get("bytes", 0) <= 0
+        or not isinstance(host_meta.get("sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", host_meta["sha256"])
+    ):
+        fail("manifest Gateway host sidecar metadata is missing or invalid")
+    host_kind = host_meta["kind"]
+    host_sha256 = host_meta["sha256"]
+    host_bytes = host_meta["bytes"]
     icon_meta = manifest.get("icon")
     if not isinstance(icon_meta, dict):
         fail("manifest missing app icon metadata")
@@ -743,6 +810,7 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
             members = handle.getmembers()
             all_names: list[str] = []
             file_names: list[str] = []
+            archive_modes: dict[str, int] = {}
             for member in members:
                 name = member.name
                 validate_archive_entry_name(name)
@@ -750,6 +818,7 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
                 if not member.isreg():
                     fail(f"archive contains non-regular entry: {name} (type {member.type!r})")
                 file_names.append(name)
+                archive_modes[name] = member.mode
             if len(all_names) != len(set(all_names)):
                 fail("archive contains duplicate entries")
             required = set(REQUIRED_TOP_LEVEL + REQUIRED_APP)
@@ -791,6 +860,32 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
                 fail(f"manifest file checksum mismatch: {record['path']}")
         # Architecture/format check: reject scripts, x64, fat/malformed binaries.
         validate_macho_arm64(root / f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}")
+        host_path = root / GATEWAY_HOST_BUNDLE_PATH
+        if not host_path.is_file():
+            fail("bundled Gateway host sidecar missing from archive")
+        host_stat = host_path.stat()
+        if not stat.S_ISREG(host_stat.st_mode) or not (host_stat.st_mode & 0o111):
+            fail("bundled Gateway host sidecar is not executable after extraction")
+        if not (archive_modes.get(GATEWAY_HOST_BUNDLE_PATH, 0) & 0o111):
+            fail("archive Gateway host sidecar lost its executable mode")
+        if host_stat.st_size != host_bytes or sha256_file(host_path) != host_sha256:
+            fail("bundled Gateway host sidecar bytes/hash differs from manifest")
+        host_record = next(
+            (
+                record
+                for record in records
+                if record.get("path") == GATEWAY_HOST_BUNDLE_PATH
+            ),
+            None,
+        )
+        if (
+            host_record is None
+            or host_record.get("sha256") != host_sha256
+            or host_record.get("bytes") != host_bytes
+        ):
+            fail("manifest file record for bundled Gateway host sidecar is missing or mismatched")
+        if host_kind == GATEWAY_HOST_KIND:
+            validate_macho_arm64(host_path, "bundled Gateway host sidecar")
         # Info.plist identity/version checks.
         info_path = root / f"{APP_NAME}.app/Contents/Info.plist"
         info = plistlib.loads(info_path.read_bytes())
@@ -926,6 +1021,10 @@ def main() -> int:
     pkg.add_argument("--channel", required=True, choices=["preview", "stable"])
     pkg.add_argument("--output-dir", required=True)
     pkg.add_argument("--inventory-dir", required=True)
+    pkg.add_argument(
+        "--gateway-host-program",
+        help="arm64 minimal CLI sidecar bundled at ProxyBot.app/Contents/Resources/bin/proxybot",
+    )
     pkg.add_argument("--signing-evidence", help="rejected for preview; stable packaging is unconditionally blocked")
     pkg.set_defaults(func=package)
     ver = sub.add_parser("verify")

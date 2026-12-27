@@ -1,0 +1,27 @@
+MIN-53 pre-commit worktree scope
+ M .github/scripts/desktop_community_release_policy.py
+ M .github/scripts/desktop_release_package.py
+ M .github/scripts/test-desktop-release-contract.sh
+ M .github/workflows/desktop-preview-release.yml
+ M desktop/README.md
+ M desktop/src/d5_runtime_tests.rs
+ M desktop/src/engine_backend.rs
+ M docs/desktop-release-contract.md
+ M docs/desktop-release-notes.md
+ M docs/release-checklist.md
+?? desktop/scripts/min53-gateway-sidecar-gate.py
+?? docs/status/2026-12-27-min53-gateway-sidecar.md
+?? docs/status/evidence/min53/
+
+diffstat:
+ .../scripts/desktop_community_release_policy.py    |  72 +++++
+ .github/scripts/desktop_release_package.py         | 117 +++++++-
+ .github/scripts/test-desktop-release-contract.sh   | 225 ++++++++++++++-
+ .github/workflows/desktop-preview-release.yml      |  18 +-
+ desktop/README.md                                  |  35 +++
+ desktop/src/d5_runtime_tests.rs                    |  17 +-
+ desktop/src/engine_backend.rs                      | 309 +++++++++++++++++++--
+ docs/desktop-release-contract.md                   |  76 ++++-
+ docs/desktop-release-notes.md                      |  53 +++-
+ docs/release-checklist.md                          |  42 +++
+ 10 files changed, 916 insertions(+), 48 deletions(-)

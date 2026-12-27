@@ -966,8 +966,13 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
     assert!(rt.state.d5_setup.copy_peer_config().is_none());
     assert!(!tree(&rt).contains("PrivateKey"));
 
-    // Real Gateway status query; start without a configured host program must
-    // surface the typed provider error and never fabricate running state.
+    // Real Gateway status query. This test runs from a development cargo target
+    // without a bundled Resources/bin/proxybot sidecar: only in that development
+    // case, and without an explicit PROXYBOT_GATEWAY_HOST_PROGRAM, start must
+    // surface the diagnostic typed error and never fabricate running state.
+    // Packaged App bundled-sidecar resolution and env override priority are
+    // covered by the resolver tests in engine_backend.rs and by the real
+    // packaged arm64 App evidence in MIN-53.
     rt.click("nav-gateway");
     wait_until(&mut rt, Duration::from_secs(8), |state| {
         state.connection == crate::bridge::ConnectionState::Connected
@@ -989,6 +994,14 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
         assert!(
             error.contains("gateway host program is not configured"),
             "unexpected gateway control error: {error}"
+        );
+        assert!(
+            error.contains("PROXYBOT_GATEWAY_HOST_PROGRAM"),
+            "development error must name the explicit override: {error}"
+        );
+        assert!(
+            error.contains("Resources/bin/proxybot"),
+            "development error must name the packaged sidecar path: {error}"
         );
         assert_ne!(rt.state.d5_gateway.model().health, GatewayHealth::Running);
         assert!(rt.state.d5_gateway.last_control_outcome().is_none());

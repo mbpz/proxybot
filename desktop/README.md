@@ -66,6 +66,34 @@ dry-run; no stable/GA claim is made here.
    `ProxyBot` Desktop data directory; see the app's Setup page for the active
    path).
 
+### Gateway control and bundled CLI sidecar (MIN-53)
+
+Previews built from MIN-53 include the arm64 minimal ProxyBot CLI at
+`ProxyBot.app/Contents/Resources/bin/proxybot`. Gateway Start/Stop resolves a
+usable `PROXYBOT_GATEWAY_HOST_PROGRAM` override first and otherwise uses that
+bundled sidecar; no environment variable is needed when launching the packaged
+app normally. A development build without either a valid override or the
+bundled sidecar reports a diagnostic configuration error.
+
+- **WireGuard (Release Candidate, opt-in):** Start/Stop invoke the bundled CLI.
+  Start requires a peer configured in Setup (or with `gateway peer add`);
+  without peer state the UI shows the real peer-state error. The WireGuard
+  daemon is detached by design, so closing the UI after Start does not stop it:
+  use Stop to terminate it and clean its state and handoff key.
+- **SingBox Beta compatibility:** the Desktop app does not self-elevate and does
+  not bundle sing-box. A non-root Start shows an actionable message naming the
+  root requirement and external sing-box configuration
+  (`PROXYBOT_SINGBOX_PROGRAM`). SingBox Beta is not claimed to work without
+  root or an external sing-box.
+
+The packager records the sidecar path/kind/bytes/SHA-256/executable metadata in
+`release-manifest.json`, preserves mode `0755` in the archive and includes the
+file in the ad-hoc bundle signature. The release verifier and community policy
+reject missing, non-executable, wrong-architecture, hash/bytes-mismatched or
+fixture-only sidecars in production. See
+[`docs/desktop-release-notes.md`](../docs/desktop-release-notes.md) and the
+MIN-53 report/evidence for the real packaged arm64 app results.
+
 ### Build from source (alternative)
 
 The community edition can be built without Apple credentials on macOS arm64:
@@ -77,6 +105,9 @@ git checkout <release-commit-or-tag>
 cargo build --release --locked \
   --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
 # binary: desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike
+cargo build --release --locked --target aarch64-apple-darwin \
+  --manifest-path minimal/Cargo.toml --target-dir desktop/target
+# Gateway CLI sidecar: desktop/target/aarch64-apple-darwin/release/proxybot
 ```
 
 This requires Rust and the macOS command-line tools. A source build is not a
@@ -84,6 +115,10 @@ Developer ID signed/notarized app bundle either; the same unsigned/not-notarized
 limitations apply. The packaged unsigned Preview can also be reproduced with
 the release package/verification scripts documented in
 [`docs/desktop-release-contract.md`](../docs/desktop-release-contract.md).
+When packaging manually, pass
+`--gateway-host-program desktop/target/aarch64-apple-darwin/release/proxybot`
+to the packager. The published `preview.3` predates this sidecar; a new Preview
+tag/Release is a separate owner action and is not created by this document.
 
 ### License/notice policy for the community edition
 

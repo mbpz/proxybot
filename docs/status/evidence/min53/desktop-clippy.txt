@@ -1,0 +1,2 @@
+    Checking proxybot-desktop-spike v0.0.1 (<worktree>/desktop)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.40s

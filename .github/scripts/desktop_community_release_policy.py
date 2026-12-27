@@ -13,6 +13,9 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
+import re
+import struct
 import sys
 import tarfile
 from pathlib import Path
@@ -20,6 +23,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 INVENTORY_SCRIPT = ROOT / ".github/scripts/desktop_release_inventory.py"
 APP_RESOURCES = "ProxyBot.app/Contents/Resources/"
+GATEWAY_HOST_APP_PATH = "bin/proxybot"
+GATEWAY_HOST_BUNDLE_PATH = APP_RESOURCES + GATEWAY_HOST_APP_PATH
+GATEWAY_HOST_KIND = "bundled-lite-cli-sidecar"
+GATEWAY_HOST_FIXTURE_KIND = "contract-test-only-fixture"
 
 
 def fail(message: str) -> None:
@@ -29,6 +36,34 @@ def fail(message: str) -> None:
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def allowed_gateway_host_kinds() -> set[str]:
+    kinds = {GATEWAY_HOST_KIND}
+    if os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1":
+        kinds.add(GATEWAY_HOST_FIXTURE_KIND)
+    return kinds
+
+
+def validate_macho_arm64_bytes(data: bytes, label: str) -> None:
+    """Validate an in-archive thin arm64 Mach-O executable header."""
+    if len(data) < 32:
+        fail(f"{label} is too small to be a 64-bit Mach-O executable")
+    magic = struct.unpack_from("<I", data, 0)[0]
+    if magic != 0xFEEDFACF:
+        fail(f"{label} is not a 64-bit little-endian Mach-O executable")
+    cputype, _cpusubtype = struct.unpack_from("<II", data, 4)
+    filetype = struct.unpack_from("<I", data, 12)[0]
+    if cputype != 0x0100000C:
+        fail(
+            f"{label} is not arm64 (Mach-O cputype "
+            f"0x{cputype:08x}; expected 0x0100000c)"
+        )
+    if filetype != 2:
+        fail(
+            f"{label} is not a Mach-O executable "
+            f"(filetype {filetype}; expected 2 MH_EXECUTE)"
+        )
 
 
 def load_inventory_module():
@@ -77,6 +112,21 @@ def verify_artifact(artifact_dir: Path, policy_path: Path) -> int:
         fail("Preview manifest must not carry Apple signing/notarization evidence")
     if signing.get("signed") is True or signing.get("appleTrust") is True:
         fail("Preview manifest must not claim Apple signing or trust")
+    host_meta = (manifest.get("bundle") or {}).get("gatewayHostProgram")
+    if (
+        not isinstance(host_meta, dict)
+        or host_meta.get("path") != GATEWAY_HOST_BUNDLE_PATH
+        or host_meta.get("kind") not in allowed_gateway_host_kinds()
+        or host_meta.get("executable") is not True
+        or not isinstance(host_meta.get("bytes"), int)
+        or host_meta.get("bytes", 0) <= 0
+        or not isinstance(host_meta.get("sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", host_meta["sha256"])
+    ):
+        fail("Preview manifest must declare the bundled arm64 Lite CLI Gateway host sidecar")
+    host_kind = host_meta["kind"]
+    host_sha256 = host_meta["sha256"]
+    host_bytes = host_meta["bytes"]
     archive_info = manifest.get("archive") or {}
     archive_name = archive_info.get("name")
     if not isinstance(archive_name, str) or not archive_name.endswith("-preview-macos-arm64.tar.gz"):
@@ -93,11 +143,13 @@ def verify_artifact(artifact_dir: Path, policy_path: Path) -> int:
             fail("Preview checksum sidecar mismatch")
     top: dict[str, bytes] = {}
     app: dict[str, bytes] = {}
+    modes: dict[str, int] = {}
     with tarfile.open(archive_path, "r:gz") as handle:
         for member in handle.getmembers():
             if not member.isreg():
                 fail(f"Preview archive contains non-regular entry: {member.name}")
             data = handle.extractfile(member).read()
+            modes[member.name] = member.mode
             if member.name.startswith(APP_RESOURCES):
                 app[member.name[len(APP_RESOURCES):]] = data
             elif not member.name.startswith("ProxyBot.app/"):
@@ -116,6 +168,26 @@ def verify_artifact(artifact_dir: Path, policy_path: Path) -> int:
             fail(f"Preview app bundle missing required notice/license/SBOM file: {path}")
         if app[path] != top[path]:
             fail(f"Preview app bundle copy differs from archive file: {path}")
+    sidecar = app.get(GATEWAY_HOST_APP_PATH)
+    if sidecar is None:
+        fail("Preview app bundle missing bundled Gateway host sidecar at Resources/bin/proxybot")
+    if sha256(sidecar) != host_sha256 or len(sidecar) != host_bytes:
+        fail("Preview app bundle bundled Gateway host sidecar hash/bytes differs from manifest")
+    if not (modes.get(GATEWAY_HOST_BUNDLE_PATH, 0) & 0o111):
+        fail("Preview archive bundled Gateway host sidecar lacks its executable mode bit")
+    host_records = [
+        record
+        for record in manifest.get("files") or []
+        if record.get("path") == GATEWAY_HOST_BUNDLE_PATH
+    ]
+    if (
+        len(host_records) != 1
+        or host_records[0].get("sha256") != host_sha256
+        or host_records[0].get("bytes") != host_bytes
+    ):
+        fail("Preview manifest files record for the bundled Gateway host sidecar is missing or mismatched")
+    if host_kind == GATEWAY_HOST_KIND:
+        validate_macho_arm64_bytes(sidecar, "bundled Gateway host sidecar")
     for path, expected_hash in policy_result["policy"]["requiredRawBundleFiles"].items():
         if sha256(top[path]) != expected_hash:
             fail(f"Preview archive required notice/text hash mismatch: {path}")

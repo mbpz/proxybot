@@ -132,11 +132,14 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             desktop/target
-          key: desktop-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock') }}
+          key: desktop-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock', 'minimal/Cargo.lock') }}
           restore-keys: desktop-${{ runner.os }}-arm64-
-      - name: Fetch locked crates and pinned Rune inputs for offline metadata (no secrets)
+      - name: Fetch locked crates and pinned Rune inputs for build and offline metadata (no secrets)
         shell: bash
-        run: cargo fetch --locked --manifest-path desktop/Cargo.toml
+        run: |
+          set -euo pipefail
+          cargo fetch --locked --manifest-path desktop/Cargo.toml
+          cargo fetch --locked --manifest-path minimal/Cargo.toml
       - name: Check MIN-47 Rune pin/lock/license inputs
         run: python3 -I desktop/scripts/check_rune_pin.py --no-source
       - name: Build desktop arm64 release binary (pinned git source)
@@ -145,6 +148,12 @@ jobs:
           set -euo pipefail
           unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
           cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
+      - name: Build bundled arm64 Lite CLI Gateway host sidecar
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --release --locked --target aarch64-apple-darwin \
+            --manifest-path minimal/Cargo.toml --target-dir desktop/target
       - name: Generate + enforce strict license gate with owner-approved community notice policy
         shell: bash
         run: |
@@ -166,7 +175,8 @@ jobs:
             --commit "${{ needs.validate.outputs.commit }}" \
             --channel preview \
             --output-dir "$RUNNER_TEMP/desktop-preview-dist" \
-            --inventory-dir "$RUNNER_TEMP/desktop-inventory"
+            --inventory-dir "$RUNNER_TEMP/desktop-inventory" \
+            --gateway-host-program "desktop/target/aarch64-apple-darwin/release/proxybot"
           python3 .github/scripts/desktop_release_package.py verify \
             --artifact-dir "$RUNNER_TEMP/desktop-preview-dist" \
             --channel preview \
