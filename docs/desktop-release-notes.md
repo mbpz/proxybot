@@ -5,8 +5,12 @@
   SIGNED, NOT NOTARIZED, NOT STAPLED.** This is not a stable/GA release and is
   not submitted to the App Store. No Apple trust, Gatekeeper acceptance,
   signing, notarization, clean-external-Mac or Windows runtime claim is made.
-- **Channel / tag:** `desktop-vX.Y.Z-preview.N` (Preview prerelease only; this
-  document creates no tag or Release). Stable `desktop-vX.Y.Z` and the D6-K
+- **Current published Preview:**
+  [`desktop-v0.0.1-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.2)
+  (unsigned GitHub prerelease, 2026-12-27). The earlier `preview.1` tag produced
+  no Release because its macOS metadata-fetch gate failed closed.
+- **Channel / tag:** `desktop-vX.Y.Z-preview.N` (Preview prerelease only).
+  Stable `desktop-vX.Y.Z` and the D6-K
   credential-gated signed dry-run remain separate and fail closed.
 - **Source mapping:** use the GitHub Release's exact tag, version and commit
   and its `release-manifest.json` / checksum sidecar; never substitute another

@@ -18,11 +18,14 @@ A separate Rune-based native desktop client shares `proxybot-core` and
 outside the Apple App Store; community macOS artifacts are unsigned, not
 Developer ID signed and not notarized (ADR-0020).
 
-**Release status:** the annotated `minimal-v2.2.0` and
-`desktop-v0.0.1-preview.1` tags are pushed and their release workflows are
-building the unsigned community artifacts. The latest **published** CLI
-release remains **2.1.1** until the 2.2.0 GitHub Release appears; no Desktop
-Preview Release has been published yet. The 2.1.1 CLI predates Gateway.
+**Release status:** **ProxyBot CLI 2.2.0** is published at
+[`minimal-v2.2.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.2.0)
+with the Rust WireGuard Gateway RC opt-in. **ProxyBot Desktop 0.0.1 Preview 2**
+is published as an unsigned prerelease at
+[`desktop-v0.0.1-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.2).
+Both are open-source community builds outside the App Store; no Apple
+Developer ID signing, notarization or Gatekeeper acceptance is claimed. The
+historical 2.1.1 CLI predates Gateway and remains unchanged.
 
 Use ProxyBot only on devices, applications, and networks you own or are
 authorized to test. Captured traffic, private keys, and certificates are
@@ -56,19 +59,17 @@ curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh 
 proxybot --version
 ```
 
-The latest **published** `2.1.1` release is an unsigned community release for
-explicit HTTP proxy capture; its tag (`5eba36e`) predates Gateway. The
-`minimal-v2.2.0` tag is pushed and its release workflow is building the
-unsigned 2.2.0 assets, including the Rust WireGuard Gateway RC. Until that
-GitHub Release is published, build/install the current community source:
+The latest **published** `2.2.0` release is an unsigned open-source community
+build including the Rust WireGuard Gateway RC. For reproducible installation,
+pin `PROXYBOT_VERSION=2.2.0` if the moving `latest` channel is not desired:
 
 ```bash
-sh minimal/package.sh
-(cd minimal/dist && shasum -a 256 -c proxybot-min-*-apple-darwin.tar.gz.sha256)
-PROXYBOT_LOCAL_ARCHIVE="$PWD/minimal/dist/$(ls minimal/dist | grep 'proxybot-min-.*\.tar\.gz$' | head -1)" \
-  PROXYBOT_PREFIX="$HOME/.local/bin" sh minimal/install.sh
-proxybot --version                     # source build: proxybot 2.2.0
+curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
+proxybot --version                     # expected: proxybot 2.2.0
 ```
+
+Source builds remain available through `sh minimal/package.sh`; historical
+`2.1.1` assets remain unchanged and predate Gateway.
 
 These are **unsigned community** artifacts: no Developer ID signing,
 notarization, stapling or Gatekeeper verification is required or claimed. The
@@ -83,8 +84,9 @@ checksum, extract it, and run `proxybot.exe start`. See the
 commands.
 
 **Desktop Preview (macOS arm64)** — the unsigned
-`desktop-v0.0.1-preview.1` community Preview is being built from the pushed
-tag. It is not Developer ID signed or notarized; see the
+[`desktop-v0.0.1-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.2)
+community Preview is published as a GitHub prerelease. It is not Developer ID
+signed or notarized; see the
 [Desktop release notes](docs/desktop-release-notes.md) and
 [desktop/README.md](desktop/README.md) for verification, installation and
 current platform limits.
@@ -167,10 +169,8 @@ proxybot gateway doctor
 On the device import the one-time WireGuard config/QR for WireGuard, or set
 Wi-Fi **gateway** to the Mac's LAN IP with HTTP proxy off for SingBox; restore
 device networking to automatic when the Gateway is stopped. Source version
-**2.2.0** includes the Rust WireGuard Gateway RC. The `minimal-v2.2.0` tag is
-pushed and the unsigned release workflow is building; published 2.1.1 predates
-Gateway. Build/install
-current source until the 2.2.0 GitHub Release is published.
+**2.2.0** includes the Rust WireGuard Gateway RC and is published as an
+unsigned community release. Historical 2.1.1 predates Gateway.
 
 Gateway is Beta. Neither backend decrypts UDP, QUIC or DNS; certificate-pinned
 apps may fail; networking is not automatically reconfigured after Wi-Fi or IP
@@ -219,12 +219,11 @@ on phones must be removed manually. System Keychain removal may require
 
 ## Status and limitations
 
-- **Latest published CLI release:** **2.1.1** for macOS arm64/x64 and Windows
-  x64 ([release notes](docs/status/2026-12-26-release-2.1.1.md)). **2.2.0:**
-  the `minimal-v2.2.0` tag is pushed and its release workflow is building an
-  unsigned community build with the Rust WireGuard Gateway RC opt-in. Until
-  the GitHub Release appears, 2.1.1 remains the latest published CLI; it
-  predates Gateway. Gateway stays Beta with legacy SingBox Beta as the
+- **Latest published CLI release:** **2.2.0** for macOS arm64/x64 and Windows
+  x64 ([release](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.2.0),
+  [notes](docs/gateway-release-notes.md)). It is an unsigned community build
+  with the Rust WireGuard Gateway RC opt-in; historical 2.1.1 remains unchanged
+  and predates Gateway. Gateway stays Beta with legacy SingBox Beta as the
   default/fallback; the physical WireGuard matrix is incomplete and no Apple
   signing/notarization/Gatekeeper acceptance is claimed. See
   [Gateway community release notes](docs/gateway-release-notes.md) and
@@ -267,9 +266,9 @@ release commitment; support and evidence boundaries remain authoritative in
 
 | Area | Current state | Next / exploring |
 | --- | --- | --- |
-| Core CLI and Web UI | Rust MITM proxy, live UI, SQLite history, WebSocket/TLS diagnostics, rules, HAR export, and Copy as cURL on macOS. `minimal-v2.2.0` is tagged and its release workflow is building. | Maintenance and fixes from release feedback. No incompatible protocol change is planned. |
+| Core CLI and Web UI | Rust MITM proxy, live UI, SQLite history, WebSocket/TLS diagnostics, rules, HAR export, and Copy as cURL on macOS. `minimal-v2.2.0` is published as an unsigned community release. | Maintenance and fixes from release feedback. No incompatible protocol change is planned. |
 | Gateway (macOS Beta) | Rust-native WireGuard Release Candidate is opt-in; SingBox Beta compatibility remains the default and explicit fallback. Both share one host-wide backend lease; `gateway doctor` and migration/rollback guidance are included in 2.2.0. | Gateway GA or a default switch is only a future candidate: physical iPhone/Android/desktop WireGuard evidence, long-running soak/security results and privileged validation are still required. No GA date is committed. |
-| Native desktop (Rune) | macOS arm64 unsigned community Preview is being published: Traffic, Devices, Gateway and Setup on the shared engine, with local arm64 Preview install/uninstall evidence. Windows x64 is compile-only. | Harden the Preview from user feedback; signed/notarized stable distribution, license clearance for strict mode, Windows runtime/packaging, and physical OS input/accessibility validation. |
+| Native desktop (Rune) | macOS arm64 unsigned community [`desktop-v0.0.1-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.2) is published: Traffic, Devices, Gateway and Setup on the shared engine, with local arm64 Preview install/uninstall evidence. Windows x64 is compile-only. | Harden the Preview from user feedback; Windows runtime/packaging and physical OS input/accessibility validation remain future work. |
 | Shared engine and local service | Lite and Desktop share `proxybot-core`/`proxybot-engine`; one engine owns each profile through an OS lock. The Preview embeds the engine in-process. | Explore an authenticated local engine service so Lite and Desktop can attach simultaneously. This is a later v0.2 candidate and is not scheduled. |
 | Capture extensibility | Current capture, rules, passthrough, export and diagnostics are the supported toolset. | Rule actions, rewrite, mock, replay and addon hooks remain backlog candidates after Gateway work. |
 

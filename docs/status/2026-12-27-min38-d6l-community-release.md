@@ -222,6 +222,21 @@ Observed:
   Actual unsigned community publication is a separate external release step;
   this merge alone does not claim a downloaded artifact already exists.
 
+## 7. Actual community Preview publication
+
+- The corrected Preview.2 tag points to `7e5bfeecdd5445f9471660ad317ebe1c98ec9a7e`
+  and is published as an unsigned GitHub prerelease:
+  https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.2 .
+- The release was built from the real arm64 macOS binary, packaged with the
+  community inventory (435 files), and passed both `desktop_release_package.py
+  verify` and `desktop_community_release_policy.py verify-artifact`. Archive
+  SHA-256: `103ca3c8cbc610651a18141be85711c61d4590d6433f8a304428126e1598f583`.
+- Published assets include the archive/checksum, release manifest, unsigned
+  status, LICENSE, inventory, SBOM, notices and full license-text summary. The
+  release is explicitly unsigned/not-notarized/no-Apple-trust/no-App-Store;
+  `rune-a11y` remains UNKNOWN with notices preserved. Windows remains
+  compile-only and physical-device validation is not claimed.
+
 ## 7. CI follow-up — build-macos offline metadata fetch
 
 - **Failure:** GitHub Actions workflow run `52113565145`
