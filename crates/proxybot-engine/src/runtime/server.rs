@@ -162,6 +162,10 @@ struct RuntimeStart<H: HandoffProvider> {
     reply: StartReply<H>,
     proxy_task: JoinHandle<Result<(), String>>,
     transparent_task: JoinHandle<Result<(), String>>,
+    /// Kept alive from `start_runtime` through supervisor shutdown/teardown so
+    /// cancelling `CaptureRuntime::start` cannot release the profile lease
+    /// while listeners/CA/tasks are still being constructed or running.
+    profile_lease: Option<Arc<ProfileLease>>,
 }
 
 struct ShutdownRequest {
@@ -367,6 +371,10 @@ fn runtime_supervisor_main<H: HandoffProvider>(
     start_tx: oneshot::Sender<Result<StartReply<H>, String>>,
 ) {
     let join_timeout = config.join_timeout;
+    // Independent supervisor-owned lease clone. This survives cancellation of
+    // `CaptureRuntime::start` and every startup/error/shutdown branch, and is
+    // dropped only after the dedicated network runtime has been torn down.
+    let _supervisor_lease = config.profile_lease.clone();
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .thread_name("proxybot-runtime-io")
@@ -384,6 +392,7 @@ fn runtime_supervisor_main<H: HandoffProvider>(
         reply,
         proxy_task,
         transparent_task,
+        profile_lease: _runtime_lease,
     } = match started {
         Ok(started) => started,
         Err(error) => {
@@ -395,6 +404,8 @@ fn runtime_supervisor_main<H: HandoffProvider>(
 
     if start_tx.send(Ok(reply)).is_err() {
         // The start future was cancelled before CaptureRuntime was built.
+        // Tear the network runtime down before the supervisor/RuntimeStart
+        // lease clones release the profile lock.
         let _ = shutdown_tx.send(true);
         drop(runtime);
         return;
@@ -448,7 +459,7 @@ async fn start_runtime<H: HandoffProvider>(
         handoff,
         upstream_tls_roots,
         join_timeout: _,
-        profile_lease: _,
+        profile_lease,
     } = config;
 
     let proxy_listener = bind_capture_listener(proxy_listen, "explicit proxy").await?;
@@ -529,6 +540,7 @@ async fn start_runtime<H: HandoffProvider>(
         },
         proxy_task,
         transparent_task,
+        profile_lease,
     })
 }
 

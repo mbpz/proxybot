@@ -54,7 +54,11 @@ share one lock and hash.
   through shutdown/join. `RuntimeConfig::with_profile_lease` verifies the lease
   is active and covers `ca_dir` **before** binding listeners or loading/
   generating CA material, and retains a clone until the runtime is fully torn
-  down.
+  down. The runtime supervisor thread additionally owns an independent lease
+  clone and `RuntimeStart` carries the lease from `start_runtime` through
+  shutdown/teardown, so cancelling the `CaptureRuntime::start` future cannot
+  release the final lease while CA/listeners/tasks are still being constructed
+  or running.
 - The lease covers SQLite writes/worker, CA generation/loading, explicit proxy
   and transparent listeners, capture runtime shutdown, and the legacy in-process
   Gateway integration within the owning Lite runtime. The macOS root Gateway

@@ -636,3 +636,159 @@ async fn runtime_start_requires_lease_coverage_and_holds_lock_through_shutdown()
     let reacquired = ProfileLease::acquire(&env.dir).unwrap();
     assert!(reacquired.is_active());
 }
+
+/// Cancellation safety for `CaptureRuntime::start`: the supervisor/RuntimeStart
+/// must hold its own profile lease clone until the network runtime is torn down.
+/// The CA FIFO deterministically blocks startup after listeners are bound so we
+/// can cancel `start` while the caller owns no remaining lease clone.
+#[cfg(unix)]
+mod cancel_safety {
+    use super::*;
+    use proxybot_core::{CoreError, DeviceResolution, RequestSummary};
+    use proxybot_engine::{Captured, PeerObservation, WsFrameInput};
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    use std::time::Instant;
+
+    struct DummyStore;
+
+    impl CaptureSink for DummyStore {
+        fn record_request(&self, _: &Captured) -> Result<RequestSummary, CoreError> {
+            Err(CoreError::Unsupported {
+                feature: "dummy".into(),
+            })
+        }
+
+        fn record_ws_frame(&self, _: &WsFrameInput) -> Result<(), CoreError> {
+            Err(CoreError::Unsupported {
+                feature: "dummy".into(),
+            })
+        }
+
+        fn record_tls_attempt(
+            &self,
+            _: i64,
+            _: &str,
+            _: Option<&str>,
+            _: bool,
+        ) -> Result<(), CoreError> {
+            Err(CoreError::Unsupported {
+                feature: "dummy".into(),
+            })
+        }
+
+        fn update_response_body(
+            &self,
+            _: i64,
+            _: &[u8],
+            _: bool,
+            _: &[(String, String)],
+        ) -> Result<(), CoreError> {
+            Err(CoreError::Unsupported {
+                feature: "dummy".into(),
+            })
+        }
+
+        fn observe_observation(
+            &self,
+            _: &PeerObservation,
+            _: i64,
+        ) -> Result<DeviceResolution, CoreError> {
+            Err(CoreError::Unsupported {
+                feature: "dummy".into(),
+            })
+        }
+    }
+
+    impl EngineControl for DummyStore {
+        fn shutdown_engine(&self) -> Result<(), CoreError> {
+            Ok(())
+        }
+
+        fn join_engine(&self) -> Result<(), CoreError> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn cancelled_runtime_start_keeps_lease_until_supervisor_teardown() {
+        let env = TempEnv::new("cancel-lease");
+        let lease = Arc::new(ProfileLease::acquire(&env.dir).unwrap());
+        let proxy_port = reserve_port();
+        let transparent_port = reserve_port();
+        let fifo = env.dir.join("ca.pem");
+        let fifo_c = CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        // SAFETY: `fifo_c` is a valid NUL-terminated path and mkfifo does not
+        // retain the pointer after returning.
+        let rc = unsafe { libc::mkfifo(fifo_c.as_ptr(), 0o600) };
+        assert_eq!(rc, 0, "mkfifo failed: {}", std::io::Error::last_os_error());
+        std::fs::write(env.dir.join("ca.key"), b"not-a-key").unwrap();
+
+        let sink: Arc<dyn CaptureSink> = Arc::new(DummyStore);
+        let control: Arc<dyn EngineControl> = Arc::new(DummyStore);
+        let config = RuntimeConfig::new(
+            ([127, 0, 0, 1], proxy_port).into(),
+            ([127, 0, 0, 1], transparent_port).into(),
+            ([127, 0, 0, 1], proxy_port).into(),
+            &env.dir,
+            sink,
+            control,
+            Arc::new(RwLock::new(Rules::default())),
+            Arc::new(RwLock::new(Vec::new())),
+            NoHandoff,
+        )
+        .with_join_timeout(Duration::from_secs(2))
+        .with_profile_lease(lease.clone());
+        // After moving config into `start`, the caller owns no lease clone:
+        // only the start future + supervisor/config hold Arcs.
+        drop(lease);
+
+        {
+            let start_future = CaptureRuntime::start(config);
+            tokio::pin!(start_future);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                tokio::select! {
+                    result = &mut start_future => match result {
+                        Ok(_) => panic!("runtime unexpectedly started while CA FIFO was blocked"),
+                        Err(error) => panic!("runtime failed before the cancellation point: {error:#}"),
+                    },
+                    _ = tokio::time::sleep(Duration::from_millis(10)) => {}
+                }
+                if std::net::TcpStream::connect(("127.0.0.1", proxy_port)).is_ok() {
+                    break;
+                }
+                assert!(Instant::now() < deadline, "proxy listener was never bound");
+            }
+        }
+        // The start future (and its local lease clone) is now cancelled/dropped.
+        // The supervisor is still blocked reading the CA FIFO and must retain
+        // the OS lease via its own clone/RuntimeStart ownership.
+        let busy = ProfileLease::acquire(&env.dir).unwrap_err();
+        assert!(
+            matches!(busy, ProfileError::Busy { .. }),
+            "cancelled start future must not release profile lease while supervisor starts: {busy:?}"
+        );
+
+        // Unblock the supervisor's CA read (EOF/empty cert -> CA validation
+        // failure); its error/teardown path must release the lease only after
+        // the dedicated network runtime has shut down and listeners are gone.
+        let writer = std::fs::OpenOptions::new().write(true).open(&fifo).unwrap();
+        drop(writer);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            match ProfileLease::acquire(&env.dir) {
+                Ok(reacquired) => {
+                    assert!(reacquired.is_active());
+                    break;
+                }
+                Err(ProfileError::Busy { .. }) if Instant::now() < deadline => {
+                    tokio::time::sleep(Duration::from_millis(25)).await;
+                }
+                Err(other) => panic!("unexpected error waiting for supervisor teardown: {other:?}"),
+            }
+        }
+        std::net::TcpListener::bind(("127.0.0.1", proxy_port)).unwrap();
+        std::net::TcpListener::bind(("127.0.0.1", transparent_port)).unwrap();
+    }
+}

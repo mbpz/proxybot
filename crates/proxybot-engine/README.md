@@ -42,7 +42,11 @@ frontend. The permitted direct dependencies (including Unix-only `libc`) are pin
 
 Profile lease/discovery/schema (MIN-39): `ProfileLease` acquires an OS advisory exclusive
 lock (`profile.lock`) before any migration/SQLite open, CA work or listener bind, and is
-retained by engine/runtime handles until shutdown/join completes. `profile.json` is
+retained by engine/runtime handles until shutdown/join completes. The capture-runtime
+supervisor also owns an independent lease clone and `RuntimeStart` carries it through
+network-runtime teardown, so cancelling `CaptureRuntime::start` (including during CA load
+or listener startup) cannot release the lock while runtime work is still active.
+`profile.json` is
 atomically published non-sensitive metadata (version, PID + process-start hint, random
 startup `instance_id`, profile hash, capabilities, schema generation, loopback UI URL and
 ports; never tokens/private keys/peer config), strictly validated against symlinks,

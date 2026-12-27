@@ -6,15 +6,26 @@
 //! security/validation and pre-write incompatible-schema rejection.
 
 use serde_json::Value;
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
+/// Tests spawn real local listeners and must never overlap with another test
+/// that allocated/probed ports (even under default parallel `cargo test`).
+static TEST_SERIAL: Mutex<()> = Mutex::new(());
+
+fn serial_test_guard() -> MutexGuard<'static, ()> {
+    TEST_SERIAL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn binary() -> &'static str {
     env!("CARGO_BIN_EXE_proxybot")
@@ -52,14 +63,38 @@ struct Ports {
 }
 
 impl Ports {
+    /// Reliable exclusive allocation for this test process: keep the probing
+    /// listeners bound until all four ports are chosen, and never hand out a
+    /// port that any earlier test in this process already reserved. Combined
+    /// with `serial_test_guard`, parallel `cargo test` cannot collide even when
+    /// :0 allocation is rapidly reused by the OS.
     fn new() -> Self {
-        let mut chosen = Vec::new();
-        while chosen.len() < 4 {
+        static ALLOCATED: OnceLock<Mutex<HashSet<u16>>> = OnceLock::new();
+        let mut allocated = ALLOCATED
+            .get_or_init(|| Mutex::new(HashSet::new()))
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut listeners = Vec::new();
+        while listeners.len() < 4 {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             let port = listener.local_addr().unwrap().port();
-            if !chosen.contains(&port) {
-                chosen.push(port);
+            if allocated.contains(&port)
+                || listeners
+                    .iter()
+                    .any(|held: &TcpListener| held.local_addr().unwrap().port() == port)
+            {
+                drop(listener);
+                continue;
             }
+            listeners.push(listener);
+        }
+        let chosen: Vec<u16> = listeners
+            .iter()
+            .map(|listener| listener.local_addr().unwrap().port())
+            .collect();
+        drop(listeners);
+        for port in &chosen {
+            assert!(allocated.insert(*port), "duplicate port allocated: {port}");
         }
         Self {
             proxy: chosen[0],
@@ -322,6 +357,7 @@ fn assert_no_database_ca_or_rules(data_dir: &Path) {
 
 #[test]
 fn double_start_same_profile_fails_before_side_effects_and_different_profiles_run_parallel() {
+    let _serial = serial_test_guard();
     let first_dir = TempDir::new("double-first");
     let second_dir = TempDir::new("double-second");
     let first_ports = Ports::new();
@@ -421,6 +457,7 @@ fn double_start_same_profile_fails_before_side_effects_and_different_profiles_ru
 
 #[test]
 fn sigkill_releases_os_lock_and_next_start_recovers_stale_discovery() {
+    let _serial = serial_test_guard();
     let dir = TempDir::new("sigkill");
     let ports = Ports::new();
     let mut first = Server::spawn(&dir.path, ports);
@@ -458,6 +495,7 @@ fn sigkill_releases_os_lock_and_next_start_recovers_stale_discovery() {
 #[cfg(unix)]
 #[test]
 fn graceful_exit_removes_discovery_and_profile_restarts_cleanly() {
+    let _serial = serial_test_guard();
     let dir = TempDir::new("graceful");
     let ports = Ports::new();
     let mut first = Server::spawn(&dir.path, ports);
@@ -487,6 +525,7 @@ fn graceful_exit_removes_discovery_and_profile_restarts_cleanly() {
 
 #[test]
 fn occupied_port_fails_without_partial_database_ca_rules_or_discovery() {
+    let _serial = serial_test_guard();
     let dir = TempDir::new("port-occupied");
     let ports = Ports::new();
     let blocker = TcpListener::bind(("0.0.0.0", ports.proxy)).unwrap();
@@ -505,6 +544,7 @@ fn occupied_port_fails_without_partial_database_ca_rules_or_discovery() {
 
 #[test]
 fn concurrent_same_profile_launches_have_exactly_one_owner() {
+    let _serial = serial_test_guard();
     let dir = TempDir::new("race");
     let ports_a = Ports::new();
     let ports_b = Ports::new();
@@ -572,6 +612,7 @@ fn concurrent_same_profile_launches_have_exactly_one_owner() {
 #[cfg(unix)]
 #[test]
 fn corrupt_discovery_is_recovered_while_symlink_and_insecure_permissions_fail_closed() {
+    let _serial = serial_test_guard();
     use std::os::unix::fs::{symlink, PermissionsExt};
 
     // Corrupt, safely-permissioned stale file is recovered on lock acquisition.
@@ -656,6 +697,7 @@ fn corrupt_discovery_is_recovered_while_symlink_and_insecure_permissions_fail_cl
 
 #[test]
 fn forged_busy_discovery_is_untrusted_and_does_not_leak_unverified_fields() {
+    let _serial = serial_test_guard();
     let dir = TempDir::new("forged-busy");
     let ports = Ports::new();
     let mut first = Server::spawn(&dir.path, ports);
@@ -694,6 +736,7 @@ fn forged_busy_discovery_is_untrusted_and_does_not_leak_unverified_fields() {
 
 #[test]
 fn incompatible_newer_schema_is_rejected_before_any_runtime_or_database_write() {
+    let _serial = serial_test_guard();
     let dir = TempDir::new("schema-newer");
     let db_path = dir.path.join("history.sqlite");
     {
