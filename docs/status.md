@@ -1,13 +1,17 @@
 # ProxyBot status
 
-Last updated: 2026-12-27 (published source version **2.1.1**, tag
-`minimal-v2.1.1`; **Gateway open-source closure / ADR-0020**: open-source
+Last updated: 2026-12-27 (latest published version **2.1.1**, tag
+`minimal-v2.1.1`; current source version **2.2.0** prepared for upcoming
+`minimal-v2.2.0` unsigned community release including Rust WireGuard Gateway
+RC opt-in; tag/CI publication by supervisor not yet performed; **Gateway
+open-source closure / ADR-0020**: open-source
 community distribution is unsigned / not Developer ID signed / not notarized,
 Apple signing is no longer a release blocker; MIN-26 decision keeps Gateway
 Beta + WireGuard RC opt-in + SingBox Beta default/fallback; MIN-24 physical
 matrix remains BLOCKED/UNEXECUTED and is recommended Canceled/non-blocking for
-community Preview; no new tag/release was published. The published 2.1.1 tag
-predates the Rust WireGuard Gateway code. The 2.0.1 candidate was never
+community Preview; no new tag/release was published by closure; the published 2.1.1 tag
+predates the Rust WireGuard Gateway code, while source 2.2.0/upcoming
+`minimal-v2.2.0` will include it. The 2.0.1 candidate was never
 published, and the pushed `minimal-v2.1.0` tag produced no GitHub Release; both
 are superseded by 2.1.1)
 
@@ -15,6 +19,15 @@ This is the single status overview. Phase records live under `docs/status/`.
 Evidence levels stay separate: published assets, hosted CI results, local
 verification, and physical-device/root-isolated acceptance. Hosted CI is not
 physical-device evidence.
+
+**Current 2.2.0 preparation (2026-12-27):** `minimal/Cargo.toml`/`Cargo.lock`
+and CHANGELOG are bumped to **2.2.0** for the upcoming unsigned community
+`minimal-v2.2.0` release, which includes the Rust WireGuard Gateway RC opt-in
+(`--transport wireguard`); Gateway remains Beta with legacy SingBox Beta
+compatibility default/fallback; physical iPhone/Android/desktop matrix is not
+complete; no Apple Developer ID/notarization/stapling/Gatekeeper claim is made.
+Latest published assets remain 2.1.1 (which predates Gateway) until supervisor
+tag/CI publication; historical 2.1.1 records remain unchanged.
 
 ## Status vocabulary
 

@@ -14,6 +14,11 @@ sing-box that is never bundled). ProxyBot is an open-source community edition
 distributed outside the Apple App Store; macOS community artifacts are
 unsigned / not Developer ID signed / not notarized (ADR-0020).
 
+**Upcoming release:** source version **2.2.0** is prepared for the upcoming
+`minimal-v2.2.0` tag/CI publication and includes the Rust WireGuard Gateway RC.
+The latest **published** release remains **2.1.1** until the supervisor creates
+the tag and CI publishes; 2.1.1 predates the Rust WireGuard Gateway code.
+
 Use ProxyBot only on devices, applications, and networks you own or are
 authorized to test. Captured traffic, private keys, and certificates are
 sensitive.
@@ -43,15 +48,19 @@ curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh 
 proxybot --version
 ```
 
-Published **2.1.1** is an unsigned community release for explicit HTTP proxy
-capture; its tag (`5eba36e`) predates the Rust WireGuard Gateway code. For the
-current Gateway RC, build/install the unsigned community source archive:
+The latest **published** `2.1.1` release is an unsigned community release for
+explicit HTTP proxy capture; its tag (`5eba36e`) predates the Rust WireGuard
+Gateway code. Source version **2.2.0** is prepared for the upcoming
+`minimal-v2.2.0` tag/CI publication and includes the Rust WireGuard Gateway RC.
+Until that tag is published, build/install the unsigned community source
+archive (2.2.0) for Gateway:
 
 ```bash
 sh minimal/package.sh
 (cd minimal/dist && shasum -a 256 -c proxybot-min-*-apple-darwin.tar.gz.sha256)
 PROXYBOT_LOCAL_ARCHIVE="$PWD/minimal/dist/$(ls minimal/dist | grep 'proxybot-min-.*\.tar\.gz$' | head -1)" \
   PROXYBOT_PREFIX="$HOME/.local/bin" sh minimal/install.sh
+proxybot --version                     # source build: proxybot 2.2.0
 ```
 
 These are **unsigned community** artifacts: no Developer ID signing,
@@ -143,9 +152,9 @@ proxybot gateway doctor
 
 On the device import the one-time WireGuard config/QR for WireGuard, or set
 Wi-Fi **gateway** to the Mac's LAN IP with HTTP proxy off for SingBox; restore
-device networking to automatic when the Gateway is stopped. Community binaries
-that include the Rust WireGuard Gateway must be built from current source or a
-future owner-published unsigned community release; published 2.1.1 predates it.
+device networking to automatic when the Gateway is stopped. Source version **2.2.0** (prepared for upcoming `minimal-v2.2.0`) includes the
+Rust WireGuard Gateway RC; published 2.1.1 predates it. Build/install current
+source until the supervisor tags and CI publishes the unsigned 2.2.0 assets.
 
 Gateway is Beta. Neither backend decrypts UDP, QUIC or DNS; certificate-pinned
 apps may fail; networking is not automatically reconfigured after Wi-Fi or IP
@@ -194,8 +203,15 @@ on phones must be removed manually. System Keychain removal may require
 
 ## Status and limitations
 
-- **Latest release:** ProxyBot CLI **2.1.1** for macOS arm64/x64 and Windows
-  x64. See [release notes](docs/status/2026-12-26-release-2.1.1.md).
+- **Latest published release:** ProxyBot CLI **2.1.1** for macOS arm64/x64 and
+  Windows x64 ([release notes](docs/status/2026-12-26-release-2.1.1.md)).
+  **Upcoming prepared release:** source version **2.2.0** for
+  `minimal-v2.2.0` (unsigned community build, includes Rust WireGuard Gateway
+  RC opt-in, Gateway Beta/legacy SingBox Beta default, physical matrix not
+  complete, no Apple signing/notarization/Gatekeeper claim); tag/CI
+  publication is a supervisor action and not yet performed. See
+  [Gateway community release notes](docs/gateway-release-notes.md) and
+  [2.2.0 changelog](minimal/CHANGELOG.md).
 - **HTTP proxy** is the supported Core mode. It only captures applications that
   honor the configured proxy; certificate-pinned apps may reject interception
   and can be added to the passthrough list.
@@ -205,7 +221,7 @@ on phones must be removed manually. System Keychain removal may require
 - **Gateway Beta** is macOS only and has additional routing and compatibility
   limits. It is not covered by the Core HTTP-proxy support claim.
 - **Signing/distribution:** open-source community edition outside the App Store
-  (ADR-0020). Published 2.0.0/2.1.1 and future community macOS archives are
+  (ADR-0020). Published 2.0.0/2.1.1 and the upcoming 2.2.0 community macOS archives are
   checksum-verified **unsigned / not Developer ID signed / not notarized**
   artifacts; the release workflow requires no Apple credentials and performs no
   Developer ID or ad-hoc signing step or notarization/Gatekeeper verification

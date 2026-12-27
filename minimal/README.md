@@ -1,15 +1,17 @@
 # ProxyBot minimal (CLI + local web UI)
 
 The active lightweight ProxyBot implementation: **one binary**, a local web UI,
-and an explicit HTTP-proxy mode on macOS and Windows x64. The latest published
-release is **2.1.1**, which ships macOS arm64/x64 archives and a Windows x64
-ZIP (GitHub Release `ProxyBot CLI v2.1.1`, tag `minimal-v2.1.1` -> `5eba36e`;
-hosted CI `51889312128`, release run `51890630390`, all 10 assets verified).
-It consolidates the 2.1 work with P1 fixes and supersedes the unpublished 2.0.1
-candidate. The pushed `minimal-v2.1.0` tag is preserved but produced no GitHub
-Release (run `51887485377`: arm64 `macos-14` cancelled twice before runner
-allocation, publish skipped); 2.1.1 fixes the runner label and supersedes it.
-See [`docs/status/2026-12-26-release-2.1.1.md`](../docs/status/2026-12-26-release-2.1.1.md).
+an explicit HTTP-proxy mode on macOS and Windows x64, and the optional macOS
+Gateway Beta. **Source version is 2.2.0**, prepared for the upcoming
+`minimal-v2.2.0` tag/CI publication (unsigned open-source community build;
+includes the Rust WireGuard Gateway Release Candidate opt-in). The latest
+**published** release remains **2.1.1** (GitHub Release `ProxyBot CLI v2.1.1`,
+tag `minimal-v2.1.1` -> `5eba36e`; hosted CI `51889312128`, release run
+`51890630390`, all 10 assets verified) until the supervisor creates the
+`minimal-v2.2.0` tag and CI publishes it. Published 2.1.1 predates the Rust
+WireGuard Gateway code. Historical 2.1.1 release notes and tags are unchanged;
+see [`docs/status/2026-12-26-release-2.1.1.md`](../docs/status/2026-12-26-release-2.1.1.md)
+and [`docs/gateway-release-notes.md`](../docs/gateway-release-notes.md).
 
 For published 2.1.1, Windows x64 passed hosted CI tests, packaging, and
 server/CA/HTTP smoke checks, but the physical Windows x64 lane (MIN-9) was
@@ -29,7 +31,7 @@ linker signature, which is not Apple signing). Gatekeeper may warn or block
 depending on download path and host policy. The published **2.1.1** tag
 (`5eba36e`) predates the Rust WireGuard Gateway implementation and contains only
 the explicit HTTP proxy/legacy gateway code; build/install the current source or
-use a future owner-published unsigned community release for the Gateway RC.
+use the upcoming unsigned community `minimal-v2.2.0` release when the supervisor publishes it.
 
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI
@@ -89,9 +91,10 @@ on macOS.
 
 Prerequisites:
 
-- Current source/local unsigned community build (published 2.1.1 predates the
-  Rust WireGuard Gateway code; see Install/Local development and
-  `docs/gateway-release-notes.md`).
+- Current source version **2.2.0** unsigned community build (prepared for
+  upcoming `minimal-v2.2.0`; includes Rust WireGuard Gateway RC). Published
+  2.1.1 predates the Gateway code; see Install/Local development and
+  `docs/gateway-release-notes.md`.
 - ProxyBot running as the normal user (default local proxy ports `8088/8089`).
 - WireGuard RC opt-in: no root/TUN/pf/launchd/sing-box required.
 - SingBox Beta compatibility: macOS root/TUN/pf + user-supplied sing-box
@@ -160,7 +163,7 @@ Other options:
 
 ```bash
 sh minimal/install.sh
-PROXYBOT_VERSION=2.1.1 sh minimal/install.sh
+PROXYBOT_VERSION=2.1.1 sh minimal/install.sh   # currently published; 2.2.0 becomes usable after minimal-v2.2.0 publication
 PROXYBOT_LOCAL_BINARY=<release-binary> sh minimal/install.sh
 PROXYBOT_PREFIX=/usr/local/bin sh minimal/install.sh
 ```
@@ -168,10 +171,13 @@ PROXYBOT_PREFIX=/usr/local/bin sh minimal/install.sh
 The script downloads the matching macOS archive, verifies SHA-256, and installs
 `proxybot` (default `~/.local/bin`). No Rust/Node/Python toolchain required.
 Published 2.1.1 assets are unsigned/unnotarized community artifacts (explicit
-HTTP proxy; they predate the Rust WireGuard Gateway code). Gatekeeper may warn
-or block depending on download path/policy; do not disable Gatekeeper.
+HTTP proxy; they predate the Rust WireGuard Gateway code). The upcoming
+`minimal-v2.2.0` release (source version 2.2.0, prepared here) is an unsigned
+community build that includes the Rust WireGuard Gateway RC; tag/CI publication
+is a supervisor action. Gatekeeper may warn or block depending on download
+path/policy; do not disable Gatekeeper.
 
-For the current Gateway RC from source (unsigned community build):
+For the current Gateway RC from source 2.2.0 (unsigned community build):
 
 ```bash
 sh minimal/package.sh
@@ -179,7 +185,7 @@ ls minimal/dist/proxybot-min-*-apple-darwin.tar.gz.sha256
 (cd minimal/dist && shasum -a 256 -c proxybot-min-*-apple-darwin.tar.gz.sha256)
 PROXYBOT_LOCAL_ARCHIVE="$PWD/minimal/dist/$(ls minimal/dist | grep 'proxybot-min-.*\.tar\.gz$' | head -1)" \
   PROXYBOT_PREFIX="$HOME/.local/bin" sh minimal/install.sh
-proxybot --version
+proxybot --version                     # source build: proxybot 2.2.0
 ```
 
 The local archive contains `proxybot`, `LICENSE`, `THIRD_PARTY.md`, inventory,
@@ -190,7 +196,9 @@ arm64 linker may attach an ad-hoc signature (not Apple signing).
 ### Windows x64
 
 The published 2.1.1 CLI release includes
-`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file. Hosted CI on
+`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file; the upcoming
+`minimal-v2.2.0` release will build the same Windows x64 package from version
+2.2.0 (unsigned community, no Authenticode claim). Hosted CI on
 `windows-latest` passed tests, archive/checksum checks, web UI/CA startup and
 explicit HTTP proxy capture; the physical Windows x64 lane (MIN-9) is canceled
 because hardware is unavailable — not passed and not pending. In PowerShell,
@@ -329,8 +337,8 @@ baseline v1.14.4; exact version/revision/build tags are documented, not enforced
 at runtime—gateway startup checks the binary path and runs `sing-box check`).
 
 ProxyBot is an open-source community edition distributed outside the Apple App
-Store (ADR-0020, 2026-12-27). Published 2.0.0/2.1.1 and future community macOS
-archives are checksum-verified **unsigned community artifacts** — no Developer
+Store (ADR-0020, 2026-12-27). Published 2.0.0/2.1.1 and the upcoming 2.2.0
+community macOS archives are checksum-verified **unsigned community artifacts** — no Developer
 ID signing, no notarization, no stapling and no Gatekeeper verification is
 required or claimed. On arm64 the Rust linker may attach an ad-hoc linker
 signature (`adhoc,linker-signed`), which is not Apple signing/notarization/

@@ -16,8 +16,14 @@ and does not change the computer's routing.
 | macOS arm64/x64 | 2.1.1 archives in `minimal-v2.1.1` | Passed (`51889312128`; release run `51890630390`) | Hosted clean ARM64 VM published-install/System-keychain trust **PASS=87/0** (not physical Mac); local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32; real Mi 10 explicit-proxy with MIUI limitation; physical-Mac interactive Gateway open; unsigned community artifacts (no Apple signing/Gatekeeper claim); Intel physical lane Canceled (MIN-10, not passed) |
 | Windows x64 | 2.1.1 ZIP in `minimal-v2.1.1` | Passed (`51889312128`): tests, package, web UI/CA/HTTP smoke | Canceled — hardware unavailable (MIN-9, not passed); no physical device proxy/CA/firewall checks |
 
-**2.1.1 is published** as `minimal-v2.1.1` (GitHub Release `ProxyBot CLI
-v2.1.1`, published 2026-12-26T03:49:54Z) for macOS arm64/x64 and Windows x64.
+**2.1.1 is the latest published release** as `minimal-v2.1.1` (GitHub Release
+`ProxyBot CLI v2.1.1`, published 2026-12-26T03:49:54Z) for macOS arm64/x64 and
+Windows x64. **Source version 2.2.0 is prepared for the upcoming
+`minimal-v2.2.0` unsigned community release** (includes Rust WireGuard Gateway
+RC opt-in; Gateway remains Beta with SingBox Beta default/fallback; physical
+iPhone/Android/desktop WireGuard matrix incomplete; no Apple Developer ID/
+notarization/Gatekeeper claim). Tag/CI publication is a supervisor action and
+has not occurred yet.
 Hosted CI run `51889312128`, Pages run `51889312113` and tag release run
 `51890630390` succeeded (the arm64 job was cancelled once while queued for 15
 minutes due to macOS capacity; the same job rerun succeeded); all 10 assets
@@ -57,8 +63,8 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-From a checkout (current source includes the Rust WireGuard Gateway RC; the
-published 2.1.1 tag predates it):
+From a checkout (source version 2.2.0 includes the Rust WireGuard Gateway RC;
+the published 2.1.1 tag predates it):
 
 ```bash
 sh minimal/package.sh
@@ -79,7 +85,9 @@ Gatekeeper may warn or block depending on download path/policy. See
 ## Install on Windows x64
 
 The published 2.1.1 CLI release includes
-`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file. Hosted CI
+`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file; the upcoming
+`minimal-v2.2.0` release will publish the version 2.2.0 Windows x64 ZIP
+(unsigned community, no Authenticode claim). Hosted CI
 passed tests, archive/checksum checks, web UI/CA startup and explicit HTTP proxy
 capture; the physical Windows x64 lane (MIN-9) was canceled because hardware is
 unavailable — not passed and not pending. In PowerShell:
@@ -158,10 +166,10 @@ compatibility path retains TUN + pf + root and requires a separately installed,
 non-bundled sing-box built with `-tags with_gvisor`. The MIN-26 decision
 (ADR-0020) keeps the legacy `gateway start` default as SingBox Beta
 compatibility and explicit `--transport singbox` as fallback/rollback; no GA,
-default switch or physical-device acceptance is claimed. Published 2.1.1
-predates the Rust WireGuard Gateway code, so use current source/local unsigned
-community build for Gateway. See [Gateway Beta](gateway-beta.md) and
-[Gateway release notes](gateway-release-notes.md).
+default switch or physical-device acceptance is claimed. Source version 2.2.0 (prepared for upcoming `minimal-v2.2.0`) includes the
+Rust WireGuard Gateway RC; published 2.1.1 predates it, so use current
+source/local unsigned community build for Gateway until publication. See
+[Gateway Beta](gateway-beta.md) and [Gateway release notes](gateway-release-notes.md).
 
 ## Uninstall / update
 

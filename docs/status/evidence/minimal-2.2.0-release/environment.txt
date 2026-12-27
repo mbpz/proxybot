@@ -1,0 +1,10 @@
+issue=MIN-38 / Gateway open-source follow-up: minimal 2.2.0 release preparation
+date=2026-12-27
+base_main=549ef70d0ca0c06081aea3d27eca8730da2bedc5
+branch=claude/gw-2.2.0-release
+worktree=.agents/worktrees/claude-gw-2.2.0-release
+source_version=2.2.0
+latest_published=2.1.1 (minimal-v2.1.1) unchanged; tag/Release not created by this branch
+host=macOS 27.3.1 arm64; rustc/cargo 1.100.1
+distribution=unsigned open-source community build (ADR-0020); no App Store/Apple Developer ID/notarization/Gatekeeper claim
+gateway=Rust WireGuard RC opt-in --transport wireguard; Gateway Beta; legacy default SingBox Beta compatibility; physical matrix incomplete

@@ -73,9 +73,11 @@ Use `<data-dir>/wireguard/peers.json` consistently for peer state and
 networking and releases the backend lease. If a WireGuard start fails, run
 `proxybot gateway stop`, check `proxybot gateway status` / `gateway doctor`,
 and fall back to explicit HTTP proxy or explicit SingBox Beta compatibility.
-Published `minimal-v2.1.1` assets predate this Rust WireGuard Gateway code; use
-a current source/local unsigned community build (see release notes) or a newer
-owner-published unsigned community release when available.
+Published `minimal-v2.1.1` assets predate this Rust WireGuard Gateway code;
+source version **2.2.0** is prepared for the upcoming unsigned community
+`minimal-v2.2.0` release and includes Gateway RC. Until the supervisor/CI
+publishes it, use a current source/local unsigned community build (see release
+notes).
 
 ## Compatibility doctor
 
@@ -200,7 +202,7 @@ checksums, license hashes and unsigned-community status reports.
 Under the owner's open-source community decision (ADR-0020, 2026-12-27) the
 App Store is not used and Apple Developer ID signing, notarization, stapling and
 Gatekeeper verification are **no longer release blockers or claimed**. Published
-2.0.0/2.1.1 macOS assets and the unsigned community release workflow are
+2.0.0/2.1.1 and upcoming 2.2.0 macOS assets and the unsigned community release workflow are
 explicitly **unsigned / not Developer ID signed / not notarized**; the release
 workflow performs no Apple signing or ad-hoc signing step. On arm64 macOS the
 Rust linker may embed an ad-hoc linker signature (`adhoc,linker-signed`), which

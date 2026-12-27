@@ -10,7 +10,10 @@ builds workflow artifacts without any tag, release, or write permission.
 `minimal/Cargo.toml` is the single CLI version source. Keep
 `minimal/Cargo.lock` (`proxybot-min`) and `minimal/CHANGELOG.md` in sync. The
 annotated tag `minimal-v<version>` must point at a commit whose Cargo.toml and
-Cargo.lock carry that same version.
+Cargo.lock carry that same version. **Current source version is 2.2.0**
+(prepared for the upcoming `minimal-v2.2.0` unsigned community release; the
+latest published release remains 2.1.1 until the supervisor creates the tag and
+CI publishes).
 
 Existing release tags and releases are immutable history. In particular, do not
 move, delete, or rewrite `minimal-v2.0.0`, `minimal-v2.1.0`, or the currently
@@ -19,8 +22,9 @@ The earlier 2.0.1 candidate was never published and is superseded by 2.1.1; do
 not create a `minimal-v2.0.1` tag. The pushed `minimal-v2.1.0` tag is preserved
 and must not be moved or deleted; its release run `51887485377` failed in the
 arm64 `macos-14` build before runner allocation, so it has no GitHub Release
-and is superseded by 2.1.1. For a future release, use a new version and
-annotated tag at the final CI-tested version commit.
+and is superseded by 2.1.1. For the upcoming **2.2.0** release, use a new
+annotated tag `minimal-v2.2.0` at the final CI-tested version commit; do not
+reuse 2.1.1 or move any existing tag.
 
 ```bash
 # after editing Cargo.toml
@@ -44,14 +48,14 @@ does not require or claim Apple Developer ID signing/notarization/Gatekeeper.
 ## Release
 
 1. Bump `minimal/Cargo.toml` (and the `proxybot-min` lock entry).
-2. Update `minimal/CHANGELOG.md`, release notes (see
-   `docs/gateway-release-notes.md` for the unpublished Gateway Release draft and
+2. Update `minimal/CHANGELOG.md` (`[2.2.0]` section), `minimal/README.md`,
+   `docs/gateway-release-notes.md` (unsigned community 2.2.0 release notes and
    required manifest/signing/license content), and `docs/release-checklist.md`.
 3. Commit and push `main`; wait for Minimal CLI CI to pass on that commit.
 4. Create an annotated tag at the tested commit and push only that tag:
    ```bash
-   git tag -a minimal-v2.1.2 -m "ProxyBot CLI 2.1.2"
-   git push origin minimal-v2.1.2
+   git tag -a minimal-v2.2.0 -m "ProxyBot CLI 2.2.0 (unsigned community)"
+   git push origin minimal-v2.2.0
    ```
    The tag push is the sole publishing entry point for
    `minimal-release.yml`.
@@ -71,7 +75,7 @@ does not require or claim Apple Developer ID signing/notarization/Gatekeeper.
 7. Verify the downloaded asset checksums and `release-manifest.json`, and run
    the smoke test against the GitHub asset:
    ```bash
-   gh release download minimal-v2.1.2 -D /tmp/release
+   gh release download minimal-v2.2.0 -D /tmp/release
    cd /tmp/release
    shasum -a 256 -c proxybot-min-aarch64-apple-darwin.tar.gz.sha256
    ```
@@ -117,8 +121,8 @@ Each macOS build writes `signing-report-<target>.json` with
 `gatekeeperVerified=false`, `status=unsigned-community-not-notarized`. The
 manifest requires those reports and rejects forged signed/notarized claims.
 
-- **Truthful unsigned status:** published 2.0.0/2.1.1 and future community
-  artifacts are **unsigned / not Developer ID signed / not notarized**. On arm64
+- **Truthful unsigned status:** published 2.0.0/2.1.1 and upcoming 2.2.0
+  community artifacts are **unsigned / not Developer ID signed / not notarized**. On arm64
   macOS the Rust linker may embed an ad-hoc linker signature
   (`adhoc,linker-signed`); this is a toolchain artifact, not Apple signing, not
   notarization and not Gatekeeper acceptance. Never describe an unsigned

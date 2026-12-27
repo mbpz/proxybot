@@ -13,7 +13,8 @@
   (see §6). Under the owner's open-source community decision (ADR-0020,
   2026-12-27), Apple Developer ID credentials/notarization/stapling/Gatekeeper
   are **no longer release blockers or claimed**; community artifacts are
-  unsigned / not Developer ID signed / not notarized (arm64 linker ad-hoc
+  unsigned / not Developer ID signed / not notarized; upcoming 2.2.0 release
+  includes the Rust WireGuard Gateway RC (arm64 linker ad-hoc
   signature may exist and is not Apple signing). This is not legal advice.
 
 ## 1. What is actually shipped (default vs compatibility)
@@ -224,8 +225,8 @@ dev-only or non-release lock packages (flagged in the inventory).
 - **Apple signing/notarization:** **not required and not claimed** under the
   open-source community policy (ADR-0020). The release workflow no longer
   references Apple credentials or signing/notarization tools; community
-  artifacts are labeled unsigned / not Developer ID signed / not notarized
-  (`unsigned-community-not-notarized`). On arm64 macOS the linker may embed an
+  artifacts (including upcoming 2.2.0) are labeled unsigned / not Developer ID
+  signed / not notarized (`unsigned-community-not-notarized`). On arm64 macOS the linker may embed an
   ad-hoc signature that is not Apple signing/notarization/Gatekeeper acceptance.
   No real Apple signature/notarization/receipt exists or is claimed.
 - **Stapling / Gatekeeper:** not performed or claimed; raw Mach-O CLI tarball is
