@@ -1,0 +1,17 @@
+$ adb devices -l
+List of devices attached
+
+adb_exit=0
+
+$ xcrun devicectl list devices
+xcrun: error: unable to find utility "devicectl", not a developer tool or in PATH
+devicectl_exit=72
+
+$ ls /Applications | grep -iE "wireguard|tailscale|tunnelblick|openvpn"
+(none)
+
+$ command -v wg
+(none)
+
+$ system_profiler SPUSBDataType | grep -iE "iPhone|Android|Pixel|Xiaomi|Samsung|Google|USB"
+(no matching phone/Android/iPhone USB device lines)

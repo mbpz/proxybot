@@ -1,0 +1,9 @@
+MIN-24 / GW-R9 uncovered / BLOCKED list (not passed):
+1. Physical iPhone: no device/pairing; no iOS WireGuard client; all R9-D checks BLOCKED.
+2. Physical Android: adb devices -l empty (no authorized device); no WireGuard app/browser test executed.
+3. Standard desktop WireGuard client: no WireGuard app in /Applications, no wg CLI, no other desktop host; BLOCKED.
+4. R9-D checks all BLOCKED/UNEXECUTED: first unpinned HTTPS decrypt/capture; IPv4 capture; IPv6 policy/no-leak; UDP/QUIC policy; disconnect/reconnect; host IP/network change; stop/restart; delete device/cleanup; failure recovery.
+5. MIN-25/R10 Go/No-Go verdict: not produced here; R10b ignored soak not rerun in R9-B; no physical interop/long-hours soak.
+6. MIN-26/R11 default switch/GA decision: NOT EXECUTED; default remains SingBox Beta compatibility.
+7. MIN-23/R8 Apple Developer ID signing/notarization/clean external Mac Gatekeeper and legal review: remain BLOCKED/UNKNOWN (no credentials; 6 license-text UNKNOWNs).
+8. Prior Mi 10 Android 13 evidence is explicit LAN proxy only, not Gateway/WireGuard; hosted VM/root run and loopback soak are not physical-device acceptance.

@@ -1,0 +1,8 @@
+base=02f9467f5809ca566b396f11c9e58f54aa9bec44
+branch=dsh/pb2-gw-r9-acceptance
+issue=MIN-24 / GW-R9
+proxybot_version=2.1.1
+host=macOS 27.3.1 arm64; rustc/cargo 1.100.1
+release_binary_sha256=af102573bf6cdc750b72b91fbd13c883586542e593707ead97a845627da7f3ad
+not_done: main/push/Linear/tag/Release; desktop/Rune; cmux MIN-34 worktree; MIN-26 GA/default switch; physical-device acceptance (BLOCKED)
+evidence_policy: sanitized test names/results, PASS summaries, hashes/versions, command outputs; no capture bodies, private keys, tokens or sensitive logs

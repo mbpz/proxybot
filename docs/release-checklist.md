@@ -370,3 +370,68 @@ unsigned/unnotarized.
       `gateway start` default remain unchanged; the Rust WireGuard-first
       release artifact ships the RC opt-in path without claiming the default
       has flipped.
+
+## MIN-24 / GW-R9 acceptance matrix and automated evidence (2026-12-27, not a Release)
+
+Baseline: `main@02f9467f5809ca566b396f11c9e58f54aa9bec44`; worktree
+`dsh/pb2-gw-r9-acceptance`; ProxyBot 2.1.1; macOS 27.3.1 arm64; rustc/cargo
+1.100.1; local release binary SHA-256
+`af102573bf6cdc750b72b91fbd13c883586542e593707ead97a845627da7f3ad`.
+
+- [x] **Matrix (R9-A):** machine-readable
+      `docs/status/evidence/min24/acceptance-matrix.json` and human
+      `docs/gateway-release-acceptance-matrix.md` map R1–R12, MIN-15..29,
+      MIN-23/MIN-25/MIN-26 and R10a/b/c with automated contract, local release
+      smoke, physical status, commands, version/commit, evidence paths and
+      gaps. Overall status is **NOT_RELEASE**.
+- [x] **Crates/engine automated gate on main@02f9467 (R9-B):**
+      `cargo test --locked --manifest-path crates/Cargo.toml` exit 0 — core
+      3+18, engine unit 174 passed/6 ignored, engine integration suites
+      passed; gateway runtime/compat/lease contracts exit 0 (runtime 3, compat
+      1, lease 1 + helper ignored). Evidence:
+      `docs/status/evidence/min24/crates-test.txt`,
+      `gateway-contracts-test.txt`.
+- [x] **Minimal/release automated gate:** `cargo test --locked --manifest-path
+      minimal/Cargo.toml` exit 0 — main 43 passed + `tests/min39_profile` 8
+      passed; `cargo build --release --locked --manifest-path
+      minimal/Cargo.toml` exit 0.
+- [x] **Local release/loopback smokes:** Gateway CLI compat smoke exit 0
+      (`MIN29_GATEWAY_COMPAT_SMOKE_PASS`, 58 PASS); MIN-49 CLI smoke exit 0
+      (`MIN49_GATEWAY_CLI_SMOKE_PASS`, 27 PASS); Lite runtime smoke exit 0
+      (`LITE_RUNTIME_SMOKE_PASS`, 27 PASS); `sh minimal/rc-smoke-test.sh` exit
+      0 (`SMOKE RESULT: PASS (PASS=25 FAIL=0)`, controlled loopback ports
+      18088/18089/18899/18090). Evidence:
+      `docs/status/evidence/min24/`.
+- [x] **Supporting gates:** pinned cargo-deny 0.22.3 `advisories ok, licenses
+      ok, sources ok`; deterministic license inventory/SBOM check OK
+      (`locked=300 external=297 release_union=258 release_external=255
+      missing_text=6`); MIN-23 release-assets/signing fake-tool regression
+      PASS=9; Node UI regression 9 passed. No capture bodies, private keys,
+      tokens or sensitive logs committed; evidence has `MANIFEST.sha256`.
+- [x] **Device capability probe (R9-C) executed, result BLOCKED:** `adb
+      devices -l` returned an empty attached-device list; `xcrun devicectl` is
+      unavailable; no iPhone/USB phone was observed; no `/Applications`
+      WireGuard/Tailscale/Tunnelblick/OpenVPN app and no `wg` CLI. No unknown
+      software installed; no phone/desktop network/VPN/proxy/CA settings
+      changed. Evidence: `docs/status/evidence/min24/device-probe.txt`.
+- [ ] **R9-D physical matrix — BLOCKED/UNEXECUTED:** physical iPhone,
+      physical Android and standard desktop WireGuard client are all
+      unavailable. Every check in `physical-matrix.json`
+      (`first_unpinned_https_decrypt_capture`, `ipv4_capture`, `ipv6_policy`,
+      `udp_quic_policy`, `disconnect_reconnect`, `host_ip_network_change`,
+      `stop_restart`, `delete_device_cleanup`, `failure_recovery`) is
+      **BLOCKED**; no physical Gateway/WireGuard acceptance is claimed.
+- [ ] **Prior records not accepted as Gateway physical evidence:** Xiaomi Mi
+      10 Android 13 is explicit-LAN-proxy only (not Gateway/WireGuard);
+      hosted ephemeral macOS VM root run is not a physical Mac; R10b loopback
+      soak is not a physical client.
+- [ ] **MIN-24 Done gate:** only after all P0/physical gates pass; this matrix
+      and automated evidence do not satisfy them. No MIN-26 GA/default switch
+      (`LEGACY_DEFAULT_TRANSPORT=SingBox`, `gateway start` default remains
+      SingBox Beta compatibility) and no formal Release is declared.
+- [ ] **Inherited MIN-23 gates remain BLOCKED/UNKNOWN:** real Apple Developer
+      ID signing/notarization/clean external-Mac Gatekeeper and qualified
+      legal review of the 6 `UNKNOWN` license-text packages are not executed.
+
+See `docs/status/2026-12-27-min24-gw-r9-acceptance-matrix.md` and
+`docs/gateway-release-acceptance-matrix.md`.

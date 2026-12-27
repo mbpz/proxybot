@@ -1,0 +1,4 @@
+gateway_cli_compat_smoke_pass=58 marker=MIN29_GATEWAY_COMPAT_SMOKE_PASS
+min49_gateway_cli_smoke_pass=27 marker=MIN49_GATEWAY_CLI_SMOKE_PASS
+lite_runtime_smoke_pass=27 marker=LITE_RUNTIME_SMOKE_PASS
+rc_smoke=SMOKE RESULT: PASS (PASS=25 FAIL=0)

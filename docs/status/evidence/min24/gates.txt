@@ -1,0 +1,16 @@
+crates_test_exit=0
+gateway_contracts_exit=0
+minimal_test_exit=0
+release_build_exit=0
+gateway_cli_compat_smoke_exit=0
+min49_gateway_cli_smoke_exit=0
+lite_runtime_smoke_exit=0
+package_exit=0
+rc_smoke_exit=0
+cargo_deny_exit=0
+license_inventory_check_exit=0
+min23_assets_test_exit=0
+ui_regression_exit=0
+adb_devices_l_exit=0 (empty device list)
+device_acceptance=BLOCKED_NO_AUTHORIZED_DEVICE
+physical_wireguard_matrix=BLOCKED_UNEXECUTED

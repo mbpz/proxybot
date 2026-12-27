@@ -1,0 +1,11 @@
+date_utc=2026-12-27T09:45:40Z
+base_commit=02f9467f5809ca566b396f11c9e58f54aa9bec44
+branch=dsh/pb2-gw-r9-acceptance
+macos=27.3.1
+arch=arm64
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo=cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+proxybot=proxybot 2.1.1
+release_binary_sha256=af102573bf6cdc750b72b91fbd13c883586542e593707ead97a845627da7f3ad
+adb_version=Android Debug Bridge version 1.0.41
+cargo_deny=cargo-deny 0.22.3

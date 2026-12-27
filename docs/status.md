@@ -2,9 +2,11 @@
 
 Last updated: 2026-12-27 (published source version **2.1.1**, tag
 `minimal-v2.1.1`; MIN-23 adds an unpublished Rust-WireGuard-first Gateway
-Release readiness/license audit and signing gate; no new tag/release was
-published. The 2.0.1 candidate was never published, and the pushed
-`minimal-v2.1.0` tag produced no GitHub Release; both are superseded by 2.1.1)
+Release readiness/license audit and signing gate; MIN-24 adds the Gateway
+Release acceptance matrix and automated evidence on main@02f9467, with
+physical-device acceptance BLOCKED; no new tag/release was published. The
+2.0.1 candidate was never published, and the pushed `minimal-v2.1.0` tag
+produced no GitHub Release; both are superseded by 2.1.1)
 
 This is the single status overview. Phase records live under `docs/status/`.
 Evidence levels stay separate: published assets, hosted CI results, local
@@ -67,13 +69,27 @@ downloaded assets matched their `.sha256` files and GitHub API digests; see
 `docs/status/2026-12-26-release-2.1.1.md` for the table. Hosted CI is still not
 physical-device evidence. `minimal-v2.0.0` was not modified.
 
+**MIN-24 / GW-R9 acceptance matrix (2026-12-27, main@02f9467, NOT a Release):**
+`docs/gateway-release-acceptance-matrix.md` and
+`docs/status/evidence/min24/acceptance-matrix.json` map R1–R12/MIN-15–29/
+MIN-23/MIN-25/MIN-26 with evidence/gaps. Automated local evidence passed
+(crates tests including engine 174 passed/6 ignored, gateway runtime/compat/
+lease contracts, minimal 43+8 tests, release build, Gateway CLI compat smoke
+58 PASS, MIN-49 CLI smoke 27 PASS, Lite runtime smoke 27 PASS, rc-smoke
+PASS=25 FAIL=0, cargo-deny/inventory/UI gates). Device probe was executed:
+`adb devices -l` empty, no `devicectl`/iPhone, no desktop WireGuard app/`wg`;
+physical iPhone/Android/desktop WG matrix is **BLOCKED/UNEXECUTED** (no
+physical Gateway acceptance; prior Mi 10 is explicit proxy only). MIN-24
+remains In Progress; no MIN-26 default switch or Release claim. Evidence:
+`docs/status/evidence/min24/` with `MANIFEST.sha256`.
+
 ## Capture modes
 
 | Mode | Status | Notes |
 | --- | --- | --- |
 | Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device evidence** | iPhone Safari/WeChat verified on 2.0.0; 2.1.1 additionally tested with a real Mi 10 over same-LAN explicit proxy (Chrome HTTPS with Android user CA; MIUI HTTPS limitation). Hosted clean ARM64 VM run `51904935024` verified published 2.1.1 assets, real macOS System-keychain trust, captured HTTPS, and uninstall cleanup (**PASS=87 FAIL=0**); it is not a physical Mac. No admin for explicit proxy. |
 | Explicit HTTP proxy (Windows x64) | **Published + hosted CI passed; physical-device lane Canceled (MIN-9, not passed)** | 2.1.1 ZIP is published and 2.0.0 remains published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke. Physical Windows x64 hardware was confirmed unavailable; the lane is Canceled, not passed and not pending. Copy-as-cURL is hidden on Windows until PowerShell quoting is verified. |
-| Gateway (Rust WireGuard-first; SingBox Beta compatibility) | **macOS Beta** | Release binary ships the Rust-native WireGuard Release Candidate opt-in path (`--transport wireguard`; no root/TUN/pf/sing-box) and the explicit SingBox Beta compatibility path (root/TUN/pf + separately installed external GPL-3.0 sing-box, never bundled). Legacy `gateway start` default selection remains SingBox Beta compatibility until MIN-26 (MIN-29 boundary); no default switch by MIN-23. Not a Core support claim. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed the non-interactive launchd/TUN/pf/recovery/crash-after-uninstall subset (`PASS=54 FAIL=0`). Interactive sleep/Wi-Fi/CIDR/phone and physical-Mac validation remain pending; this does not promote Gateway Beta. The Mi 10 evidence is explicit proxy only, not the Gateway phone path. |
+| Gateway (Rust WireGuard-first; SingBox Beta compatibility) | **macOS Beta** | Release binary ships the Rust-native WireGuard Release Candidate opt-in path (`--transport wireguard`; no root/TUN/pf/sing-box) and the explicit SingBox Beta compatibility path (root/TUN/pf + separately installed external GPL-3.0 sing-box, never bundled). Legacy `gateway start` default selection remains SingBox Beta compatibility until MIN-26 (MIN-29 boundary); no default switch by MIN-23. Not a Core support claim. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed the non-interactive launchd/TUN/pf/recovery/crash-after-uninstall subset (`PASS=54 FAIL=0`). MIN-24 acceptance matrix/automated evidence on main@02f9467 is recorded with physical iPhone/Android/desktop WG **BLOCKED/UNEXECUTED** (`docs/gateway-release-acceptance-matrix.md`); this does not promote Gateway Beta. The Mi 10 evidence is explicit proxy only, not the Gateway phone path. |
 | Passive sniff | Experimental / macOS only | Metadata only; no decryption |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | Historical research only; not the gateway implementation |
 

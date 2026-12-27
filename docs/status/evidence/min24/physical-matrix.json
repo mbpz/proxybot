@@ -1,0 +1,275 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED/UNEXECUTED: no authorized physical device in this environment",
+  "policy": "Only real iPhone + real Android + standard desktop WireGuard client evidence can satisfy R9-D; single tests/CI/VM/Mi 10 explicit-proxy evidence do not count as Gateway physical acceptance.",
+  "priorEvidenceNotGatewayPhysical": [
+    "docs/status/2026-12-26-physical-android-phone-validation.md \u2014 Xiaomi Mi 10 Android 13 explicit-LAN-proxy HTTP/HTTPS only (not Gateway/WireGuard; no WireGuard client)",
+    "docs/status/2026-12-26-min11-clean-host-validation.md \u2014 hosted GitHub ephemeral macOS VM (not physical Mac; explicit proxy/System-keychain path, not Gateway physical)",
+    "docs/status/2026-12-26-min41-gateway-r10b-soak.md \u2014 local loopback/in-process WireGuard soak (not physical client)"
+  ],
+  "devices": [
+    {
+      "id": "iphone",
+      "required": true,
+      "label": "Physical iPhone",
+      "status": "BLOCKED",
+      "detected": false,
+      "evidence": [
+        "docs/status/evidence/min24/device-probe.txt"
+      ],
+      "requiredEnvironment": [
+        "Authorized physical iPhone with TestFlight/App Store WireGuard client installed",
+        "macOS host with iPhone pairing/USB or LAN access",
+        "CA/trust setup and ability to restore Wi-Fi/VPN/proxy after test"
+      ],
+      "gaps": [
+        "No iPhone detected; xcrun devicectl unavailable; no iPhone WireGuard client tested",
+        "No physical Gatekeeper/iPhone Gateway phone evidence"
+      ],
+      "tests": {
+        "first_unpinned_https_decrypt_capture": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "ipv4_capture": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "ipv6_policy": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "udp_quic_policy": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "disconnect_reconnect": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "host_ip_network_change": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "stop_restart": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "delete_device_cleanup": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "failure_recovery": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        }
+      }
+    },
+    {
+      "id": "android",
+      "required": true,
+      "label": "Physical Android phone",
+      "status": "BLOCKED",
+      "detected": false,
+      "evidence": [
+        "docs/status/evidence/min24/device-probe.txt"
+      ],
+      "requiredEnvironment": [
+        "Authorized Android phone with USB debugging authorized",
+        "Existing WireGuard app/browser available; do not install unknown applications",
+        "macOS host + same authorized LAN; ability to restore Wi-Fi/proxy/VPN"
+      ],
+      "gaps": [
+        "adb devices -l returned an empty list (no authorized device)",
+        "No Android WireGuard app/browser test executed in this run"
+      ],
+      "tests": {
+        "first_unpinned_https_decrypt_capture": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "ipv4_capture": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "ipv6_policy": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "udp_quic_policy": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "disconnect_reconnect": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "host_ip_network_change": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "stop_restart": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "delete_device_cleanup": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "failure_recovery": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        }
+      }
+    },
+    {
+      "id": "desktop_wireguard",
+      "required": true,
+      "label": "Standard desktop WireGuard client",
+      "status": "BLOCKED",
+      "detected": false,
+      "evidence": [
+        "docs/status/evidence/min24/device-probe.txt"
+      ],
+      "requiredEnvironment": [
+        "macOS/Windows/Linux desktop with standard WireGuard client (WireGuard app or wg) installed",
+        "Same controlled LAN/loopback topology as ProxyBot host",
+        "Ability to restore VPN/network state after each test"
+      ],
+      "gaps": [
+        "No WireGuard app in /Applications and no wg CLI found",
+        "No desktop client import/capture policy/reconnect test"
+      ],
+      "tests": {
+        "first_unpinned_https_decrypt_capture": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "ipv4_capture": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "ipv6_policy": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "udp_quic_policy": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "disconnect_reconnect": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "host_ip_network_change": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "stop_restart": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "delete_device_cleanup": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        },
+        "failure_recovery": {
+          "status": "BLOCKED",
+          "evidence": [],
+          "gap": "device unavailable/not authorized"
+        }
+      }
+    }
+  ],
+  "tests": [
+    {
+      "id": "first_unpinned_https_decrypt_capture",
+      "requirement": "First unpinned HTTPS request decrypted and captured; device identity confirmed/inferred correctly",
+      "status": "BLOCKED",
+      "evidence": [],
+      "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+    },
+    {
+      "id": "ipv4_capture",
+      "requirement": "IPv4 TCP/80 and TCP/443 capture reaches Hudsucker/registry",
+      "status": "BLOCKED",
+      "evidence": [],
+      "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+    },
+    {
+      "id": "ipv6_policy",
+      "requirement": "IPv6 handled as blocked/unsupported with no silent leak; not claimed decrypted",
+      "status": "BLOCKED",
+      "evidence": [],
+      "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+    },
+    {
+      "id": "udp_quic_policy",
+      "requirement": "UDP/QUIC policy matches relay/blocked/uninspected reports and counts",
+      "status": "BLOCKED",
+      "evidence": [],
+      "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+    },
+    {
+      "id": "disconnect_reconnect",
+      "requirement": "Disconnect/reconnect restores session and capture without identity crossover",
+      "status": "BLOCKED",
+      "evidence": [],
+      "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+    },
+    {
+      "id": "host_ip_network_change",
+      "requirement": "Host IP/network change detected; stale/restart recovery documented; no silent broken state",
+      "status": "BLOCKED",
+      "evidence": [],
+      "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+    },
+    {
+      "id": "stop_restart",
+      "requirement": "Gateway stop/restart releases/rebinds ports and preserves peer/device data",
+      "status": "BLOCKED",
+      "evidence": [],
+      "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+    },
+    {
+      "id": "delete_device_cleanup",
+      "requirement": "Delete/revoke peer and cleanup key/state/ports; removed device no longer captures",
+      "status": "BLOCKED",
+      "evidence": [],
+      "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+    },
+    {
+      "id": "failure_recovery",
+      "requirement": "Failure/restart recovery leaves no orphan listeners or stale ownership; documented rollback",
+      "status": "BLOCKED",
+      "evidence": [],
+      "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+    }
+  ]
+}

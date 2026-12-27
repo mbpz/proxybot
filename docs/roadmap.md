@@ -95,11 +95,26 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
   physical-Mac validation remain outstanding. Tag publication and asset
   checksum verification are complete in the 2.1.1 release notes.
 
+- **MIN-24 / GW-R9 acceptance matrix (2026-12-27, main@02f9467, NOT a Release):**
+  automated matrix and local evidence are recorded in
+  `docs/gateway-release-acceptance-matrix.md` /
+  `docs/status/evidence/min24/` (crates/minimal tests, gateway runtime/compat/
+  lease contracts, release build, Gateway CLI compat smoke 58 PASS, MIN-49 CLI
+  27 PASS, Lite runtime 27 PASS, rc-smoke PASS=25, cargo-deny/inventory/UI).
+  Device probe found no authorized Android (`adb devices -l` empty), no
+  iPhone/`devicectl`, and no standard desktop WireGuard app/`wg`; physical
+  iPhone/Android/desktop WG matrix is **BLOCKED/UNEXECUTED**. MIN-24 remains
+  In Progress; no MIN-26 default switch or Release claim. Prior Mi 10
+  explicit-proxy, hosted VM and loopback evidence are not physical Gateway
+  acceptance.
+
 ## Next
 
 1. Complete interactive sleep/wake, Wi-Fi/CIDR, real-phone Gateway routing and
    physical-Mac Gateway checks on an isolated interactive root host. The
-   automated non-interactive root subset passed run `51898438567`. MIN-9
+   automated non-interactive root subset passed run `51898438567`; the MIN-24
+   R9-D physical WireGuard matrix (real iPhone, Android, desktop WG client) is
+   BLOCKED/UNEXECUTED in the current environment (see matrix/evidence). MIN-9
    (Windows physical) and MIN-10 (Intel physical) lanes are canceled due
    unavailable hardware, not pending.
 2. Expand lifecycle fault injection and release packaging checks. Clean-host

@@ -138,6 +138,32 @@ kills an orphan sing-box whose command still references this instance's config.
   network reconfiguration on Wi-Fi/IP change and multi-device-at-scale remain
   unsupported gates. See `docs/status.md` and `docs/release-checklist.md`.
 
+## Release acceptance status (MIN-24 / GW-R9)
+
+The current acceptance matrix is [Gateway Release acceptance matrix](gateway-release-acceptance-matrix.md);
+its machine-readable form and sanitized evidence are in
+`docs/status/evidence/min24/` with `MANIFEST.sha256`.
+
+- **Automated/local evidence on `main@02f9467` (2026-12-27, not a Release):**
+  crates/engine unit and integration tests, gateway runtime/compat/lease
+  contracts, minimal tests, release build, Gateway CLI compat smoke (58 PASS),
+  MIN-49 CLI smoke (27 PASS), Lite runtime smoke (27 PASS), `rc-smoke`
+  (PASS=25 FAIL=0, controlled loopback ports) and UI/support gates pass
+  locally. These are automated/local evidence, not whole-device acceptance.
+- **Physical-device acceptance is BLOCKED/UNEXECUTED:** no authorized iPhone,
+  Android phone or standard desktop WireGuard client was available; `adb
+  devices -l` was empty, no `devicectl`, and no desktop WireGuard app/`wg`
+  CLI. The required R9-D matrix (first unpinned HTTPS decrypt/capture, IPv4/
+  IPv6/UDP/QUIC policy, disconnect/reconnect, Host IP/network change,
+  stop/restart, delete/cleanup, failure recovery) is recorded as BLOCKED in
+  `docs/status/evidence/min24/physical-matrix.json`. No physical Gateway
+  claim is made; the prior Mi 10 record is explicit proxy only, and hosted VM
+  / loopback results are not physical evidence.
+- **No Release/GA claim:** `LEGACY_DEFAULT_TRANSPORT` remains `SingBox` and
+  the legacy `gateway start` default remains SingBox Beta compatibility until
+  MIN-26; MIN-24 remains In Progress until all P0/physical gates are met.
+  Real Apple signing/notarization/Gatekeeper (MIN-23) remains BLOCKED/UNKNOWN.
+
 ## Legacy PF warning
 
 The old `proxybot start --gateway` / `proxybot gateway install|uninstall`

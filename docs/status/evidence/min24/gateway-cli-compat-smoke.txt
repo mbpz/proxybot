@@ -1,0 +1,59 @@
+PASS proxybot list exits 0
+PASS help labels default SingBox as Beta compatibility
+PASS help states external sing-box is not bundled
+PASS help labels WireGuard as Release Candidate opt-in
+PASS help keeps the legacy default and MIN-26 boundary
+PASS help lists the compatibility doctor
+PASS help states doctor does not execute user paths
+PASS gateway doctor default exits 0
+PASS doctor default backend is SingBox Beta compatibility
+PASS doctor reports legacy default selection
+PASS doctor keeps MIN-26 default boundary
+PASS doctor marks sing-box version/build tags UNKNOWN
+PASS doctor never reports fully verified with UNKNOWN checks
+PASS doctor never reports overall OK while checks are UNKNOWN/blocked
+PASS gateway doctor --transport singbox exits 0
+PASS doctor never executed the user-supplied sing-box path
+PASS doctor reports executable external binary availability
+PASS doctor says sing-box is not bundled
+PASS doctor keeps version compatibility UNKNOWN
+PASS doctor singbox overall is not OK with UNKNOWN checks
+PASS gateway doctor --transport wireguard exits 0
+PASS doctor reports explicit WireGuard RC opt-in
+PASS WireGuard doctor reports root is not required
+PASS missing WireGuard peer state is BLOCKED
+PASS WireGuard doctor shows migration/rollback hints
+PASS doctor includes migration/rollback check
+PASS WireGuard doctor rejects block_quic like preflight
+PASS wireguard peer add initializes CLI peer state
+PASS one-time private key delivery happened for the setup
+PASS gateway doctor with initialized peer state exits 0
+PASS doctor reports initialized WireGuard peer state OK
+PASS doctor never prints the one-time device private key
+PASS gateway start --transport wireguard exits 0
+PASS WireGuard start prints typed outcome
+PASS WireGuard start prints RC opt-in label
+PASS doctor while WireGuard active exits 0
+PASS doctor reports WireGuard lease holds default SingBox
+PASS doctor names the WireGuard lease holder
+PASS doctor reports the exclusivity rule
+PASS WireGuard doctor warns it is already active
+PASS WireGuard doctor says selected backend already active
+PASS SingBox start is refused while WireGuard RC is active
+PASS SingBox refusal names the active WireGuard backend
+PASS refusal is a plain conflict error
+PASS WireGuard remains running after the refused SingBox start
+PASS WireGuard still holds the lease after the refused SingBox start
+PASS gateway stop stops the owned WireGuard daemon
+PASS gateway status reports stopped after WireGuard stop
+PASS lease is free after WireGuard stop
+PASS default remains SingBox after rollback/stop
+PASS doctor still reports the unchanged legacy default
+PASS WireGuard doctor sees the free lease after stop
+PASS WireGuard peer state remains valid after switch/stop
+PASS peer list still shows the active peer after stop
+PASS WireGuard peers.json bytes are unchanged by start/stop and doctor
+PASS explicit SingBox rollback selection is rendered
+PASS explicit SingBox rollback sees a free lease after WireGuard stop
+PASS explicit selection does not flip the default
+MIN29_GATEWAY_COMPAT_SMOKE_PASS

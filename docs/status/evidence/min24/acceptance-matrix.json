@@ -1,0 +1,1078 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "MIN-24 / GW-R9 acceptance matrix (hand-authored; evidence links verified against this worktree)",
+  "date": "2026-12-27",
+  "baseline": {
+    "mainCommit": "02f9467f5809ca566b396f11c9e58f54aa9bec44",
+    "worktreeBranch": "dsh/pb2-gw-r9-acceptance",
+    "proxybotVersion": "2.1.1",
+    "host": "macOS 27.3.1 arm64 (Darwin), rustc/cargo 1.100.1",
+    "releaseBinarySha256": "af102573bf6cdc750b72b91fbd13c883586542e593707ead97a845627da7f3ad"
+  },
+  "releaseState": "NOT_A_RELEASE: MIN-26 GA/default switch not executed; MATRIX/AUTOMATED EVIDENCE ONLY",
+  "defaultTransport": "SingBox (Beta compatibility) remains legacy default; WireGuard is explicit --transport wireguard RC opt-in",
+  "statusLegend": {
+    "PASS": "executed with linked evidence in this worktree or named prior record",
+    "PARTIAL": "some evidence exists but a required test/verdict is missing",
+    "BLOCKED": "required environment/credential/device unavailable; not passed",
+    "NOT_EXECUTED": "not run",
+    "NOT_APPLICABLE": "not a requirement for this row",
+    "CANCELED": "explicitly canceled by owner"
+  },
+  "evidenceLevels": [
+    "automated_contract (unit/integration/local engine or CLI tests; not physical)",
+    "local_release_smoke (release binary/package/loopback smoke; not physical)",
+    "hosted_ci_or_vm (prior CI/VM evidence; not physical)",
+    "physical_device (real iPhone/Android/desktop client; only this level satisfies R9-D)"
+  ],
+  "entries": [
+    {
+      "id": "GW-RELEASE",
+      "issue": "MIN-15",
+      "title": "Gateway Release umbrella / GA closure",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PARTIAL",
+        "summary": "R1-R8/R12 implementation slices and automated tests exist; R9 physical matrix and R10 Go/No-Go and R11 decision are not complete.",
+        "evidence": [
+          "docs/roadmap.md",
+          "docs/status.md",
+          "docs/status/2026-12-27-min24-gw-r9-acceptance-matrix.md"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PARTIAL",
+        "summary": "Main@02f9467 tests/smokes pass locally; no signed Release artifact or physical acceptance.",
+        "evidence": [
+          "docs/status/evidence/min24/gates.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "No physical iPhone/Android/desktop WireGuard client in this environment; no signed/notarized Release; no MIN-26 decision.",
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt",
+          "docs/status/evidence/min24/physical-matrix.json"
+        ],
+        "requiredEnvironment": []
+      },
+      "overall": "NOT_RELEASE",
+      "evidencePaths": [
+        "docs/gateway-release-acceptance-matrix.md",
+        "docs/status/evidence/min24/acceptance-matrix.json"
+      ],
+      "gaps": [
+        "R9-D physical matrix not executed",
+        "MIN-26 GA/default decision not made",
+        "MIN-25 Go/No-Go technical verdict not completed here",
+        "MIN-23 Apple credentials/notarization/Gatekeeper/legal review BLOCKED or UNKNOWN"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R1/GW-R1",
+      "issue": "MIN-16",
+      "title": "GatewayTransport boundary and WireGuard/SingBox dual-backend contract",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Fake transport lifecycle/snapshot/capability/failure tests and engine lease/exclusivity contracts pass on main@02f9467; default remains SingBox until MIN-26.",
+        "evidence": [
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/evidence/min24/gateway-contracts-test.txt",
+          "crates/proxybot-engine/src/gateway/transport.rs",
+          "docs/adr/0015-gateway-transport-boundary.md"
+        ],
+        "commands": [
+          "cargo test --locked --manifest-path crates/Cargo.toml",
+          "cargo test --locked --manifest-path crates/Cargo.toml --test gateway_lease_contract --test gateway_runtime_contract --test gateway_compat_contract"
+        ]
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Gateway CLI compatibility smoke and fresh default-not-flipped checks pass.",
+        "evidence": [
+          "docs/status/evidence/min24/gateway-cli-compat-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "NOT_APPLICABLE",
+        "summary": "Contract boundary has no separate physical-device gate; device behavior is covered by R2-R7/R9 rows.",
+        "evidence": [],
+        "requiredEnvironment": []
+      },
+      "overall": "AUTOMATED_PASS_NOT_RELEASE",
+      "evidencePaths": [
+        "docs/status/2026-12-27-min29-gw-r12-singbox-compat.md",
+        "docs/status/evidence/min24/gateway-cli-compat-smoke.txt"
+      ],
+      "gaps": [
+        "Physical/Release acceptance is tracked by R9/R11",
+        "Default switch is deferred to MIN-26"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R2/GW-R2",
+      "issue": "MIN-17",
+      "title": "Rust-native WireGuard data plane (boringtun/smoltcp, TCP handoff)",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Engine WireGuard runtime tests (real loopback handshake, netstack TCP, DNS/UDP policy, revocation, restart/port release) pass in crates tests; gateway runtime contract starts real WireGuard transport.",
+        "evidence": [
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/evidence/min24/gateway-contracts-test.txt",
+          "docs/adr/0016-wireguard-transport-data-plane.md",
+          "docs/status/2026-12-26-min25-gateway-r10-hardening.md"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Local release CLI smoke starts/stops the Rust WireGuard daemon and prints typed outcomes; no physical client was used.",
+        "evidence": [
+          "docs/status/evidence/min24/min49-gateway-cli-smoke.txt",
+          "docs/status/evidence/min24/gateway-cli-compat-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "No real iPhone/Android/desktop WireGuard client available; standard-client interop and first unpinned HTTPS capture on a physical device are not executed.",
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt"
+        ],
+        "requiredEnvironment": [
+          "Authorized physical iPhone/Android/desktop with installed standard WireGuard client"
+        ]
+      },
+      "overall": "AUTOMATED_PASS_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/evidence/min24/crates-test.txt",
+        "docs/status/evidence/min24/gateway-contracts-summary.txt"
+      ],
+      "gaps": [
+        "No independent real client handshake/first HTTPS capture",
+        "No MTU/fragmentation/physical reconnect evidence"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R3/GW-R3",
+      "issue": "MIN-18",
+      "title": "WireGuard peer configuration, key lifecycle and QR onboarding",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "WireGuard peer manager key/permission/redaction/rotation tests pass; CLI smoke covers peer add/list/rotate/revoke/server-config with one-time key delivery and no secret leaks.",
+        "evidence": [
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/evidence/min24/min49-gateway-cli-smoke.txt",
+          "crates/proxybot-engine/src/gateway/wireguard_peer.rs"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Local peer CLI and QR/config generation checks pass in min49 CLI smoke; no physical import.",
+        "evidence": [
+          "docs/status/evidence/min24/min49-gateway-cli-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "No physical standard WireGuard client to import config/QR and complete onboarding.",
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt"
+        ],
+        "requiredEnvironment": [
+          "Authorized phone or desktop WireGuard client"
+        ]
+      },
+      "overall": "AUTOMATED_PASS_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/evidence/min24/min49-gateway-cli-smoke.txt"
+      ],
+      "gaps": [
+        "Physical config/QR import and endpoint change flow not exercised"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R4/GW-R4",
+      "issue": "MIN-19",
+      "title": "Authenticated handoff and typed PeerContext metadata",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Handoff key/signature/redaction tests, forged/replayed token rejection, WireGuard/TUN typed identity tests and gateway runtime contract pass on main.",
+        "evidence": [
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/evidence/min24/gateway-contracts-test.txt",
+          "docs/status/2026-12-26-min19-gateway-handoff.md",
+          "crates/proxybot-engine/src/gateway/handoff.rs"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "CLI/daemon lifecycle smoke confirms typed WireGuard daemon state without exposing handoff tokens.",
+        "evidence": [
+          "docs/status/evidence/min24/min49-gateway-cli-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "Physical WireGuard flow to Hudsucker capture/confirmed device on a real client not executed.",
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt"
+        ],
+        "requiredEnvironment": [
+          "Authorized physical WireGuard client"
+        ]
+      },
+      "overall": "AUTOMATED_PASS_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/2026-12-26-min19-gateway-handoff.md",
+        "docs/status/2026-12-26-min25-gateway-r10-hardening.md"
+      ],
+      "gaps": [
+        "Physical-device identity/handoff acceptance not executed"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R5/GW-R5",
+      "issue": "MIN-20",
+      "title": "DNS/UDP/QUIC policy and non-HTTP observability",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Policy/counter truthfulness tests and engine WireGuard DNS/UDP/QUIC/IPv6 fail-closed tests pass; no counter is fabricated as zero/unknown; no physical IPv6/UDP/QUIC leak test.",
+        "evidence": [
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/2026-12-26-min20-gateway-policy.md"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Gateway CLI compatibility smoke and local release checks report policy without overclaiming.",
+        "evidence": [
+          "docs/status/evidence/min24/gateway-cli-compat-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "No physical device evidence for IPv4 capture, IPv6 no-leak, UDP/QUIC blocking/counters or DNS behavior.",
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt"
+        ],
+        "requiredEnvironment": [
+          "Authorized physical device + DNS/QUIC/IPv6-capable test network"
+        ]
+      },
+      "overall": "AUTOMATED_PASS_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/2026-12-26-min20-gateway-policy.md"
+      ],
+      "gaps": [
+        "Physical IPv6/UDP/QUIC policy and DNS observations not executed; no decryption of DNS/QUIC claimed"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R6/GW-R6",
+      "issue": "MIN-21",
+      "title": "Rust device registry and WireGuard confirmed / TUN inferred identity semantics",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Engine registry/identity tests and real Hudsucker TLS/registry E2E tests pass; revoked/unknown peers rejected; TUN remains inferred/unknown.",
+        "evidence": [
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/evidence/min24/gateway-contracts-test.txt",
+          "docs/status/2026-12-26-min25-gateway-r10-hardening.md",
+          "docs/adr/0017-gateway-device-registry.md"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "CLI/daemon smoke confirms running daemon state and peer list; no physical peer identity session.",
+        "evidence": [
+          "docs/status/evidence/min24/min49-gateway-cli-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "No physical device session to confirm registry row/session count/revocation on real client.",
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt"
+        ],
+        "requiredEnvironment": [
+          "Authorized physical WireGuard client"
+        ]
+      },
+      "overall": "AUTOMATED_PASS_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/2026-12-26-min25-gateway-r10-hardening.md",
+        "docs/status/2026-12-26-min41-gateway-r10b-soak.md"
+      ],
+      "gaps": [
+        "No physical-device registry/session evidence"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R7/GW-R7",
+      "issue": "MIN-22",
+      "title": "Gateway Web UI, health timeline and onboarding guidance",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Node UI regression 9/9 and Rust gateway UI/core parity tests pass on main; localized/transport labels and no-overclaim checks pass.",
+        "evidence": [
+          "docs/status/evidence/min24/ui-regression.txt",
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/2026-12-26-min22-gateway-ui.md"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Release binary package/UI assets present; no live browser/physical-device UI session.",
+        "evidence": [
+          "docs/status/evidence/min24/package.txt",
+          "docs/status/evidence/min24/rc-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "No physical iPhone/Android/desktop browser or interactive UI automation was run; earlier min22 record explicitly says no real browser automation.",
+        "evidence": [
+          "docs/status/2026-12-26-min22-gateway-ui.md"
+        ],
+        "requiredEnvironment": [
+          "Authorized phone/desktop browser + running Gateway daemon and peer"
+        ]
+      },
+      "overall": "AUTOMATED_PASS_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/2026-12-26-min22-gateway-ui.md"
+      ],
+      "gaps": [
+        "No physical/browser UI acceptance",
+        "No screenshots/narrow-screen physical evidence in this run"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R8/GW-R8",
+      "issue": "MIN-23",
+      "title": "Rust Gateway Release packaging, signing/notarization and license compliance",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Pinned cargo-deny advisories/licenses/sources ok; deterministic inventory/SBOM/license bundle check ok; release-asset/signing workflow fake-tool regression PASS=9 on main.",
+        "evidence": [
+          "docs/status/evidence/min24/cargo-deny.txt",
+          "docs/status/evidence/min24/license-inventory-check.txt",
+          "docs/status/evidence/min24/min23-release-assets-test.txt",
+          "docs/status/2026-12-27-min23-gw-r8-release-license.md",
+          "docs/legal/gateway-dependency-audit.md"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Local package build + archive/checksum/notice content + rc-smoke pass; release manifest/signing scripts are verified with fake tools only.",
+        "evidence": [
+          "docs/status/evidence/min24/package.txt",
+          "docs/status/evidence/min24/rc-smoke.txt",
+          "docs/status/evidence/min24/min23-release-assets-test.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "Apple Developer ID/notary credentials absent; no signed/notarized Gateway Release; clean external-Mac Gatekeeper and qualified legal review of the 6 UNKNOWN text packages not executed.",
+        "evidence": [
+          "docs/status/evidence/min23/signing-preflight-blocked.txt",
+          "docs/status/evidence/min23/signing-blockers.txt"
+        ],
+        "requiredEnvironment": [
+          "Apple Developer ID P12/keychain/notary secrets in CI; real tag run; external macOS machine; qualified legal review"
+        ]
+      },
+      "overall": "AUTOMATED_PASS_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/2026-12-27-min23-gw-r8-release-license.md",
+        "docs/legal/gateway-dependency-audit.md"
+      ],
+      "gaps": [
+        "Apple signing/notarization/Gatekeeper BLOCKED",
+        "6 license-text packages UNKNOWN",
+        "No signed Release artifact"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R9/GW-R9",
+      "issue": "MIN-24",
+      "title": "Rust WireGuard Gateway Release acceptance matrix and physical-device evidence (this task)",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Independent main@02f9467 automated batch: crates tests (core 3+18, engine 174 passed/6 ignored, integration suites), gateway runtime/compat/lease contracts, minimal 43+8 tests, release build, Gateway CLI compat smoke 58 PASS, min49 CLI smoke 27 PASS, Lite runtime smoke 27 PASS, rc-smoke 25 PASS, cargo-deny/inventory/UI tests all pass.",
+        "evidence": [
+          "docs/status/evidence/min24/gates.txt",
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/evidence/min24/gateway-contracts-test.txt",
+          "docs/status/evidence/min24/minimal-test.txt",
+          "docs/status/evidence/min24/release-build.txt",
+          "docs/status/evidence/min24/smoke-summary.txt"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "All requested local release smokes executed on main@02f9467 with temporary loopback ports; evidence sanitized (no capture bodies/keys/tokens).",
+        "evidence": [
+          "docs/status/evidence/min24/gateway-cli-compat-smoke.txt",
+          "docs/status/evidence/min24/lite-runtime-smoke.txt",
+          "docs/status/evidence/min24/rc-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "adb devices -l empty; no authorized Android/iOS/desktop WireGuard client; no physical R9-D test executed. R9-D matrix remains BLOCKED/UNEXECUTED.",
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt",
+          "docs/status/evidence/min24/physical-matrix.json"
+        ],
+        "requiredEnvironment": [
+          "Authorized real iPhone, Android phone and desktop WG client; test network/host; ability to restore network/VPN/proxy"
+        ]
+      },
+      "overall": "AUTOMATED_PASS_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/evidence/min24/acceptance-matrix.json",
+        "docs/gateway-release-acceptance-matrix.md",
+        "docs/status/2026-12-27-min24-gw-r9-acceptance-matrix.md"
+      ],
+      "gaps": [
+        "R9-D physical matrix not executed",
+        "MIN-24 may be Done only after all P0/physical gates pass"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R10/GW-R10",
+      "issue": "MIN-25",
+      "title": "Rust WireGuard performance, compatibility, security and long-run hardening",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PARTIAL",
+        "summary": "Current main unit/integration tests (real handshake, netstack, handoff, policy, caps, key lifecycle, R10a timeout tests) pass; prior MIN-25 local benchmark/soak reports exist. R10b ignored daemon/TLS/slow-sink soak gates were NOT rerun in this R9-B batch; no physical WireGuard implementation interop.",
+        "evidence": [
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/2026-12-26-min25-gateway-r10-hardening.md",
+          "docs/status/2026-12-26-min40-transparent-timeouts.md",
+          "docs/status/2026-12-26-min41-gateway-r10b-soak.md",
+          "docs/status/2026-12-26-min42-supply-chain.md"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Release build and local smokes have no leak/errors; R10 benchmark/soak thresholds are not re-validated in this R9-B run.",
+        "evidence": [
+          "docs/status/evidence/min24/release-build.txt",
+          "docs/status/evidence/min24/gateway-contracts-test.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "No physical standard WireGuard client at iPhone/Android/desktop level; no independent implementation interop, physical IPv6/QUIC, sleep/Wi-Fi/network-change, long-hours soak or production benchmark.",
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt"
+        ],
+        "requiredEnvironment": [
+          "Physical iPhone/Android/desktop WireGuard clients on controlled network; long soak environment; independent WireGuard implementation"
+        ]
+      },
+      "overall": "PARTIAL_AUTOMATED_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/2026-12-26-min25-gateway-r10-hardening.md",
+        "docs/status/2026-12-26-min41-gateway-r10b-soak.md"
+      ],
+      "gaps": [
+        "R10b ignored soak not rerun in R9-B",
+        "No Go/No-Go performance/security verdict in this task",
+        "Physical client interop/IPv6/QUIC/sleep/Wi-Fi/restart/network-change evidence absent",
+        "No long-hours production soak"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R10a/GW-R10a",
+      "issue": "MIN-40",
+      "title": "Transparent adapter first-byte/idle timeouts and slowloris bounds",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Transparent adapter first-byte/idle timeout, partial HTTP/TLS record, slow-upload/keepalive and idle-TLS tests pass in minimal-test on main@02f9467 (slow_first_byte_connections_time_out_release_slots_and_count_limit, partial_http_header..., partial_tls_record...); prior MIN-40 record documents bounds.",
+        "evidence": [
+          "docs/status/evidence/min24/crates-test.txt",
+          "docs/status/2026-12-26-min40-transparent-timeouts.md",
+          "docs/status/evidence/min24/minimal-test.txt"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Local Lite runtime smoke and gateway compat smoke complete without timeout-related failures.",
+        "evidence": [
+          "docs/status/evidence/min24/lite-runtime-smoke.txt",
+          "docs/status/evidence/min24/gateway-cli-compat-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "NOT_APPLICABLE",
+        "summary": "Local adapter timeout behavior is not separately required as a physical-device gate; physical device coverage is under R9-D/R10.",
+        "evidence": [],
+        "requiredEnvironment": []
+      },
+      "overall": "AUTOMATED_PASS",
+      "evidencePaths": [
+        "docs/status/2026-12-26-min40-transparent-timeouts.md"
+      ],
+      "gaps": [
+        "No physical-device-specific slowloris test"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R10b/GW-R10b",
+      "issue": "MIN-41",
+      "title": "Detached WireGuard daemon key lifecycle E2E and soak/RSS baseline",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PARTIAL",
+        "summary": "Prior MIN-41 report records detached daemon E2E + short/moderate soak PASS with RSS/fd/thread observations; current R9-B ran engine tests but did NOT rerun the ignored r10b soak script (not part of requested batch).",
+        "evidence": [
+          "docs/status/2026-12-26-min41-gateway-r10b-soak.md",
+          "docs/status/evidence/min24/crates-test.txt"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PARTIAL",
+        "summary": "Current release build and CLI daemon smoke pass; ignored r10b soak was not rerun in this worktree.",
+        "evidence": [
+          "docs/status/evidence/min24/min49-gateway-cli-smoke.txt",
+          "docs/status/2026-12-26-min41-gateway-r10b-soak.md"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "No physical-device detach-after-crash/long soak; prior report explicitly no physical WireGuard device/independent implementation.",
+        "evidence": [
+          "docs/status/2026-12-26-min41-gateway-r10b-soak.md"
+        ],
+        "requiredEnvironment": [
+          "Long soak host + physical WireGuard client"
+        ]
+      },
+      "overall": "PARTIAL_AUTOMATED_PHYSICAL_BLOCKED",
+      "evidencePaths": [
+        "docs/status/2026-12-26-min41-gateway-r10b-soak.md"
+      ],
+      "gaps": [
+        "r10b ignored soak/RSS gate not rerun in R9-B",
+        "Short/moderate soak is not hours-long production proof",
+        "No physical interop"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R10c/GW-R10c",
+      "issue": "MIN-42",
+      "title": "Dependency vulnerability and license gate (cargo-deny/advisory)",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Pinned cargo-deny 0.22.3 offline gate: advisories ok, licenses ok, sources ok against deny.toml; deterministic inventory/SBOM/license bundle check passes; 6 license-text UNKNOWNs explicit; legal review not completed.",
+        "evidence": [
+          "docs/status/evidence/min24/cargo-deny.txt",
+          "docs/status/evidence/min24/license-inventory-check.txt",
+          "docs/status/2026-12-26-min42-supply-chain.md",
+          "docs/legal/gateway-dependency-audit.md"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Release/package local checks pass; no GPL/sing-box bundled; signing/notarization remains BLOCKED under R8/MIN-23.",
+        "evidence": [
+          "docs/status/evidence/min24/package.txt",
+          "docs/status/evidence/min24/min23-release-assets-test.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "NOT_APPLICABLE",
+        "summary": "Dependency/license gate is local metadata/tooling; legal review remains an external gate (UNKNOWN).",
+        "evidence": [],
+        "requiredEnvironment": []
+      },
+      "overall": "AUTOMATED_PASS_LEGAL_UNKNOWN",
+      "evidencePaths": [
+        "docs/status/2026-12-26-min42-supply-chain.md"
+      ],
+      "gaps": [
+        "Qualified legal review and 6 UNKNOWN license texts remain open",
+        "RUSTSEC-2026-0620 time-boxed ignore to 2027-06-30"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R11/GW-R11",
+      "issue": "MIN-26",
+      "title": "WireGuard Gateway Release Candidate default switch and GA decision",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "NOT_EXECUTED",
+        "summary": "Default is NOT switched: LEGACY_DEFAULT_TRANSPORT=SingBox and gateway start defaults to singbox; gateway compat smoke asserts explicit WireGuard selection only.",
+        "evidence": [
+          "docs/status/evidence/min24/gateway-cli-compat-smoke.txt",
+          "crates/proxybot-engine/src/gateway/transport.rs"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "NOT_EXECUTED",
+        "summary": "No GA/default switch or Release publication performed; must await R1-R10/R12 and physical evidence + MIN-25 Go/No-Go.",
+        "evidence": [
+          "docs/status.md",
+          "docs/roadmap.md"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "BLOCKED",
+        "summary": "MIN-24 physical acceptance is BLOCKED; R10 Go/No-Go and MIN-23 signing/legal gates open. No Release declaration.",
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt",
+          "docs/status/2026-12-27-min23-gw-r8-release-license.md"
+        ],
+        "requiredEnvironment": [
+          "All P0/physical/security/license/signing gates, then explicit MIN-26 decision"
+        ]
+      },
+      "overall": "NOT_EXECUTED_BLOCKED",
+      "evidencePaths": [
+        "docs/status/2026-12-27-min29-gw-r12-singbox-compat.md"
+      ],
+      "gaps": [
+        "Default switch intentionally not done",
+        "GA decision not made",
+        "No Release claim"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "R12/GW-R12",
+      "issue": "MIN-29",
+      "title": "SingBoxTransport Beta compatibility boundary, downgrade and migration",
+      "releaseGate": true,
+      "automatedContract": {
+        "status": "PASS",
+        "summary": "Engine lease/transition/compat/doctor contracts and 58-pass gateway CLI compat smoke on main@02f9467; default stays SingBox until MIN-26; data preservation tested.",
+        "evidence": [
+          "docs/status/evidence/min24/gateway-contracts-test.txt",
+          "docs/status/evidence/min24/gateway-cli-compat-smoke.txt",
+          "docs/status/2026-12-27-min29-gw-r12-singbox-compat.md",
+          "docs/gateway-compatibility-migration.md"
+        ],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "PASS",
+        "summary": "Gateway CLI compat smoke verifies explicit selection, lease conflict, doctor and rollback with no secret leak.",
+        "evidence": [
+          "docs/status/evidence/min24/gateway-cli-compat-smoke.txt"
+        ],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "NOT_APPLICABLE",
+        "summary": "Compatibility/migration boundary is not a physical-device claim; physical Gate for WireGuard is R9-D.",
+        "evidence": [],
+        "requiredEnvironment": []
+      },
+      "overall": "AUTOMATED_PASS_NOT_RELEASE",
+      "evidencePaths": [
+        "docs/status/2026-12-27-min29-gw-r12-singbox-compat.md"
+      ],
+      "gaps": [
+        "No MIN-26 default switch",
+        "SingBox Beta compatibility GPL external boundary unchanged"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "MIN-27",
+      "issue": "MIN-27",
+      "title": "Post-GA capture enhancements (rules/actions/replay/addon hooks)",
+      "releaseGate": false,
+      "automatedContract": {
+        "status": "NOT_EXECUTED",
+        "summary": "Post-GA enhancement; no implementation/evidence in this release gate.",
+        "evidence": [],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "NOT_APPLICABLE",
+        "summary": "Not part of the Gateway Release acceptance gate.",
+        "evidence": [],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "NOT_APPLICABLE",
+        "summary": "Post-GA row, not a physical-device gate for MIN-24.",
+        "evidence": [],
+        "requiredEnvironment": []
+      },
+      "overall": "POST_GA_NOT_APPLICABLE",
+      "evidencePaths": [
+        "docs/roadmap.md"
+      ],
+      "gaps": [
+        "Not implemented; must not be counted as Gateway Release evidence"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "MIN-28",
+      "issue": "MIN-28",
+      "title": "Canceled gost MIT fallback evaluation",
+      "releaseGate": false,
+      "automatedContract": {
+        "status": "CANCELED",
+        "summary": "Owner canceled fallback evaluation after Rust WireGuard-first decision.",
+        "evidence": [],
+        "commands": []
+      },
+      "localReleaseSmoke": {
+        "status": "NOT_APPLICABLE",
+        "summary": "No release artifact requirement.",
+        "evidence": [],
+        "commands": []
+      },
+      "physicalDevice": {
+        "status": "NOT_APPLICABLE",
+        "summary": "Canceled row.",
+        "evidence": [],
+        "requiredEnvironment": []
+      },
+      "overall": "CANCELED_NOT_APPLICABLE",
+      "evidencePaths": [
+        "docs/status.md"
+      ],
+      "gaps": [
+        "Canceled by owner; not a Gateway Release gate"
+      ],
+      "notes": ""
+    }
+  ],
+  "physicalMatrix": {
+    "schemaVersion": 1,
+    "status": "BLOCKED/UNEXECUTED: no authorized physical device in this environment",
+    "policy": "Only real iPhone + real Android + standard desktop WireGuard client evidence can satisfy R9-D; single tests/CI/VM/Mi 10 explicit-proxy evidence do not count as Gateway physical acceptance.",
+    "priorEvidenceNotGatewayPhysical": [
+      "docs/status/2026-12-26-physical-android-phone-validation.md \u2014 Xiaomi Mi 10 Android 13 explicit-LAN-proxy HTTP/HTTPS only (not Gateway/WireGuard; no WireGuard client)",
+      "docs/status/2026-12-26-min11-clean-host-validation.md \u2014 hosted GitHub ephemeral macOS VM (not physical Mac; explicit proxy/System-keychain path, not Gateway physical)",
+      "docs/status/2026-12-26-min41-gateway-r10b-soak.md \u2014 local loopback/in-process WireGuard soak (not physical client)"
+    ],
+    "devices": [
+      {
+        "id": "iphone",
+        "required": true,
+        "label": "Physical iPhone",
+        "status": "BLOCKED",
+        "detected": false,
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt"
+        ],
+        "requiredEnvironment": [
+          "Authorized physical iPhone with TestFlight/App Store WireGuard client installed",
+          "macOS host with iPhone pairing/USB or LAN access",
+          "CA/trust setup and ability to restore Wi-Fi/VPN/proxy after test"
+        ],
+        "gaps": [
+          "No iPhone detected; xcrun devicectl unavailable; no iPhone WireGuard client tested",
+          "No physical Gatekeeper/iPhone Gateway phone evidence"
+        ],
+        "tests": {
+          "first_unpinned_https_decrypt_capture": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "ipv4_capture": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "ipv6_policy": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "udp_quic_policy": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "disconnect_reconnect": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "host_ip_network_change": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "stop_restart": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "delete_device_cleanup": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "failure_recovery": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          }
+        }
+      },
+      {
+        "id": "android",
+        "required": true,
+        "label": "Physical Android phone",
+        "status": "BLOCKED",
+        "detected": false,
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt"
+        ],
+        "requiredEnvironment": [
+          "Authorized Android phone with USB debugging authorized",
+          "Existing WireGuard app/browser available; do not install unknown applications",
+          "macOS host + same authorized LAN; ability to restore Wi-Fi/proxy/VPN"
+        ],
+        "gaps": [
+          "adb devices -l returned an empty list (no authorized device)",
+          "No Android WireGuard app/browser test executed in this run"
+        ],
+        "tests": {
+          "first_unpinned_https_decrypt_capture": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "ipv4_capture": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "ipv6_policy": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "udp_quic_policy": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "disconnect_reconnect": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "host_ip_network_change": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "stop_restart": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "delete_device_cleanup": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "failure_recovery": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          }
+        }
+      },
+      {
+        "id": "desktop_wireguard",
+        "required": true,
+        "label": "Standard desktop WireGuard client",
+        "status": "BLOCKED",
+        "detected": false,
+        "evidence": [
+          "docs/status/evidence/min24/device-probe.txt"
+        ],
+        "requiredEnvironment": [
+          "macOS/Windows/Linux desktop with standard WireGuard client (WireGuard app or wg) installed",
+          "Same controlled LAN/loopback topology as ProxyBot host",
+          "Ability to restore VPN/network state after each test"
+        ],
+        "gaps": [
+          "No WireGuard app in /Applications and no wg CLI found",
+          "No desktop client import/capture policy/reconnect test"
+        ],
+        "tests": {
+          "first_unpinned_https_decrypt_capture": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "ipv4_capture": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "ipv6_policy": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "udp_quic_policy": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "disconnect_reconnect": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "host_ip_network_change": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "stop_restart": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "delete_device_cleanup": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          },
+          "failure_recovery": {
+            "status": "BLOCKED",
+            "evidence": [],
+            "gap": "device unavailable/not authorized"
+          }
+        }
+      }
+    ],
+    "tests": [
+      {
+        "id": "first_unpinned_https_decrypt_capture",
+        "requirement": "First unpinned HTTPS request decrypted and captured; device identity confirmed/inferred correctly",
+        "status": "BLOCKED",
+        "evidence": [],
+        "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+      },
+      {
+        "id": "ipv4_capture",
+        "requirement": "IPv4 TCP/80 and TCP/443 capture reaches Hudsucker/registry",
+        "status": "BLOCKED",
+        "evidence": [],
+        "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+      },
+      {
+        "id": "ipv6_policy",
+        "requirement": "IPv6 handled as blocked/unsupported with no silent leak; not claimed decrypted",
+        "status": "BLOCKED",
+        "evidence": [],
+        "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+      },
+      {
+        "id": "udp_quic_policy",
+        "requirement": "UDP/QUIC policy matches relay/blocked/uninspected reports and counts",
+        "status": "BLOCKED",
+        "evidence": [],
+        "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+      },
+      {
+        "id": "disconnect_reconnect",
+        "requirement": "Disconnect/reconnect restores session and capture without identity crossover",
+        "status": "BLOCKED",
+        "evidence": [],
+        "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+      },
+      {
+        "id": "host_ip_network_change",
+        "requirement": "Host IP/network change detected; stale/restart recovery documented; no silent broken state",
+        "status": "BLOCKED",
+        "evidence": [],
+        "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+      },
+      {
+        "id": "stop_restart",
+        "requirement": "Gateway stop/restart releases/rebinds ports and preserves peer/device data",
+        "status": "BLOCKED",
+        "evidence": [],
+        "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+      },
+      {
+        "id": "delete_device_cleanup",
+        "requirement": "Delete/revoke peer and cleanup key/state/ports; removed device no longer captures",
+        "status": "BLOCKED",
+        "evidence": [],
+        "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+      },
+      {
+        "id": "failure_recovery",
+        "requirement": "Failure/restart recovery leaves no orphan listeners or stale ownership; documented rollback",
+        "status": "BLOCKED",
+        "evidence": [],
+        "gap": "No authorized physical iPhone/Android/desktop WireGuard client; R9-D not executed"
+      }
+    ]
+  }
+}
