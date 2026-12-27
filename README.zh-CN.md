@@ -41,8 +41,12 @@ Gatekeeper 通过；历史 2.1.1 早于 Gateway 且保持不变。
   高级/开发者 VPN opt-in（**不是 Wi-Fi-only**）：手机必须运行 WireGuard 客户端、导入
   配置/QR 并开启 VPN 隧道。
 - **原生桌面 Preview** — 基于 Rune 的纯 Rust macOS arm64 客户端，通过共享
-  engine 提供 Traffic、Devices、Gateway 和 Setup 页面。社区构建未签名；
-  Windows x64 仅完成编译验证。
+  engine 提供 Traffic、Devices、Gateway 和 Setup 页面，并带应用内中文使用指南
+  与公开 CA 二维码（后端真实绑定 `ca_page_url`：扫码 → 打开页面 → 下载 `ca.crt`
+  → 手动安装）。普通 HTTP 代理与普通网关主路径只使用手机 Wi‑Fi 设置接入，普通
+  用户流程不要求 WireGuard 客户端或 VPN；普通网关仅支持 SingBox 透明网关
+  （macOS root/TUN/pf + 外部 GPL-3.0 sing-box，Desktop 不自提权）；WireGuard 仅
+  为明确的高级/开发者 opt-in。社区构建未签名；Windows x64 仅完成编译验证。
 
 ## 安装
 
@@ -78,6 +82,15 @@ ZIP 和 `.sha256`，校验后解压，并运行 `proxybot.exe start`。完整 Po
 校验、安装与当前平台限制见
 [Desktop 发布说明](docs/desktop-release-notes.md) 和
 [desktop/README.md](desktop/README.md)。
+
+Desktop Setup/使用指南只在后端真实绑定公开 CA 页面 URL（`ca_page_url`，
+`http://<LAN>:<ca_port>/`）后显示**公开 CA 二维码**：手机扫码先打开页面 → 点击
+下载 `ca.crt` → 手动安装；不编码 `/ca.crt` 直链、不含私钥。普通 HTTP 代理与普通
+网关主路径只使用手机 Wi‑Fi 设置接入，普通用户流程不要求 WireGuard 客户端或 VPN；
+普通 Wi‑Fi-only 网关仅支持 SingBox 透明网关（macOS root/TUN/pf + 用户自行安装的
+外部 GPL-3.0 sing-box；ProxyBot 不捆绑，Desktop 不自提权），不可用/未知时回退
+显式 HTTP 代理；WireGuard 仅作为明确的高级/开发者 opt-in，需要 WireGuard 客户端/
+配置/VPN。
 
 ## 快速开始
 

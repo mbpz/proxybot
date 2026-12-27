@@ -1,0 +1,11 @@
+issue=MIN-66 (parent MIN-63; ADR-0021 from MIN-64 commit 7dbb6f6) Desktop public CA QR + unified Wi-Fi-only copy/model
+date=2026-12-27
+base_main=fdb6136a4e4938cd3f3e04852f4057e6bf4774d1
+branch=claude/min66-public-ca-qr
+worktree=.agents/worktrees/claude-min66-public-ca-qr
+host=macOS 27.3.1 arm64; rustc/cargo 1.100.1
+binary=Mach-O 64-bit executable arm64 release proxybot-desktop-spike
+binary_sha256=81f614b23f1e589c3755d201b5daf0162dd9f6149484d628e1cb89d3f30563ea
+binary_size_bytes=58559328
+evidence_mode=headless real arm64 release binary + real engine temp profile; PB2_BIND_LOOPBACK=1; PB2_CA_PORT set for QR display gate; Desktop CA HTTP listener/bind is MIN-65 backend work (not modified here)
+linear_note=Linear issue MIN-63/MIN-66 descriptions/comments were not reachable from this shell environment; implementation follows assigned task brief, supervisor mid-turn requirements, and ADR-0021 at dsh-min64-gateway-decision commit 7dbb6f6.

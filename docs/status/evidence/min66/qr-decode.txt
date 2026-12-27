@@ -1,0 +1,8 @@
+QR decode from real arm64 screenshots via OpenCV QRCodeDetector
+setup-ca-qr.png: decoded='http://192.168.3.207:56745/'
+guide-public-ca-qr.png: decoded='http://192.168.3.207:56745/'
+setup-ca-qr-unavailable.png: decoded=''
+gateway-wifi-advanced-split.png: decoded=''
+expected_page_url=http://192.168.3.207:56745/
+payload_is_page_url_not_direct_ca_crt=true
+no_secret_material_in_qr_payload=true

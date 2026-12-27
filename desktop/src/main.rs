@@ -5,6 +5,7 @@
 
 mod app;
 mod bridge;
+mod ca_qr;
 mod components;
 mod d5_bridge;
 mod d5_models;

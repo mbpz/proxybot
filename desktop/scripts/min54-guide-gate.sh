@@ -68,9 +68,9 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min54-guide-") as tmp:
     assert "开始使用" in first
     assert re.search(r"HTTP 代理 \d+\.\d+\.\d+\.\d+:\d+", first), "first-open prompt missing dynamic proxy target"
     assert f":{proxy_port}" in first, "first-open prompt missing configured proxy port"
-    assert "CA 页面：" in first
+    assert "公开 CA 二维码" in first
     assert "隔空投送" in first and "系统文件" in first
-    assert "只传 ca.crt" in first and "绝不要传 ca.key" in first
+    assert "只传公开 CA 证书（ca.crt）" in first and "绝不要传 ca.key" in first
     # Closed guide/prompt does not remove core controls.
     for key in ["app-header", "nav-traffic", "nav-devices", "nav-gateway", "nav-setup",
                 "bridge-toolbar", "refresh-button", "disconnect-button", "reconnect-button"]:
@@ -80,8 +80,9 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min54-guide-") as tmp:
     narrow_prompt_tree, narrow_prompt = run("first-open-prompt-narrow", "620x720", at="0.9")
     assert "guide-button" in narrow_prompt and "guide-prompt" in narrow_prompt
     assert "开始使用" in narrow_prompt
+    assert "公开 CA 二维码" in narrow_prompt
     assert "隔空投送" in narrow_prompt and "系统文件" in narrow_prompt
-    assert "只传 ca.crt" in narrow_prompt and "绝不要传 ca.key" in narrow_prompt
+    assert "只传公开 CA 证书（ca.crt）" in narrow_prompt and "绝不要传 ca.key" in narrow_prompt
     assert re.search(r"HTTP 代理 \d+\.\d+\.\d+\.\d+:\d+", narrow_prompt)
     assert f":{proxy_port}" in narrow_prompt
     assert '"key": "guide-modal"' not in narrow_prompt
@@ -91,36 +92,52 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min54-guide-") as tmp:
                 "guide-dynamic", "guide-dynamic-http", "guide-dynamic-ca", "guide-dynamic-gateway",
                 "guide-section-http", "guide-section-wireguard", "guide-section-singbox",
                 "guide-section-pages", "guide-section-safety", "guide-http-step-1",
-                "guide-http-step-2", "guide-http-step-3", "guide-android-ca-note", "guide-http-step-4",
-                "guide-http-step-5", "guide-wireguard-step-1", "guide-wireguard-step-2",
+                "guide-http-step-2", "guide-http-step-3", "guide-ca-qr-panel",
+                "guide-ca-qr-title", "guide-ca-qr-instructions", "guide-ca-qr-unavailable",
+                "guide-android-ca-note", "guide-http-step-4",
+                "guide-http-step-5", "guide-wifi-gateway-note",
+                "guide-singbox-step-1", "guide-singbox-step-2", "guide-singbox-step-3",
+                "guide-singbox-step-4", "guide-singbox-step-5",
+                "guide-wireguard-advanced-note", "guide-wireguard-step-1", "guide-wireguard-step-2",
                 "guide-wireguard-step-3", "guide-wireguard-step-4", "guide-wireguard-step-5",
-                "guide-singbox-step-1", "guide-singbox-step-2", "guide-page-traffic",
+                "guide-page-traffic",
                 "guide-page-devices", "guide-page-gateway", "guide-page-setup",
                 "guide-safety-1", "guide-stop-uninstall", "guide-troubleshooting"]:
         assert f'"key": "{key}"' in guide, f"guide-desktop missing {key}"
-    for text in ["使用指南 · 开始使用", "推荐：HTTP 代理 + CA", "WireGuard（Beta / Release Candidate",
-                 "SingBox Beta（仅高级用户", "页面说明（Traffic / Devices / Gateway / Setup）",
-                 "最低排障", "停止/卸载", "ca.key", "显示 CA 证书", "CA 页面：未监听/未提供",
-                 "隔空投送", "系统文件", "只传 CA 证书（ca.crt）", "绝不要传 ca.key",
+    for text in ["使用指南 · 开始使用", "推荐：通过 Wi‑Fi 设置接入（HTTP 代理 + 公开 CA 二维码）",
+                 "普通网关（Wi‑Fi-only）：SingBox 透明网关", "高级/开发者 opt-in：WireGuard RC",
+                 "页面说明（Traffic / Devices / Gateway / Setup）",
+                 "最低排障", "停止/卸载", "ca.key", "显示 CA 证书", "公开 CA 二维码暂不可用",
+                 "隔空投送", "系统文件", "只传公开 CA 证书（ca.crt）", "绝不要传 ca.key",
                  "Android HTTPS / 用户 CA 说明", "信任的凭据 → 用户",
                  "小米/MIUI 自带浏览器", "并非来自可信的授权中心", "curl --cacert",
                  "仅用于排查", "退出 60", "不会自动安装为系统根 CA",
                  "不要关闭或忽略安全警告",
                  "WireGuard RC opt-in 不需要管理员权限",
-                 "只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限和用户自备外部 sing-box"]:
+                 "手机只通过 Wi‑Fi 设置接入",
+                 "不需要安装 WireGuard 客户端，也不需要手机 VPN",
+                 "需要 root/管理员权限、TUN/pf",
+                 "外部 GPL-3.0 sing-box",
+                 "Desktop 不自提权",
+                 "改用第 1 节 HTTP 代理",
+                 "手机必须安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN",
+                 "不属于普通 Wi‑Fi-only 网关主流程"]:
         assert text in guide, f"guide-desktop missing text {text}"
     assert "WireGuard 验收矩阵未完成，不声称真机验收；需要 macOS 与管理员权限" not in guide
+    assert "用设备 WireGuard 客户端扫码/导入" not in guide
+    assert "设备开启 WireGuard VPN 后访问" not in guide
     assert re.search(r"HTTP 代理：\d+\.\d+\.\d+\.\d+:\d+", guide), "guide-desktop missing dynamic real proxy target"
     assert f":{proxy_port}" in guide, "guide-desktop missing real configured proxy port"
-    assert "Gateway：" in guide and "CA 页面：" in guide
+    assert "Gateway：" in guide and "公开 CA 二维码" in guide
 
     narrow_tree, narrow = run("guide-narrow", "620x720", use_script=True, at="0.9")
     for key in ["guide-modal", "guide-title", "guide-scroll", "guide-close-button",
                 "guide-section-http", "guide-section-wireguard", "guide-section-singbox",
                 "guide-section-pages", "guide-section-safety", "guide-troubleshooting"]:
         assert f'"key": "{key}"' in narrow, f"guide-narrow missing {key}"
-    for text in ["推荐：HTTP 代理 + CA", "WireGuard（Beta / Release Candidate",
-                 "SingBox Beta（仅高级用户", "最低排障", "关闭指南"]:
+    for text in ["推荐：通过 Wi‑Fi 设置接入（HTTP 代理 + 公开 CA 二维码）",
+                 "普通网关（Wi‑Fi-only）：SingBox 透明网关",
+                 "高级/开发者 opt-in：WireGuard RC", "最低排障", "关闭指南"]:
         assert text in narrow, f"guide-narrow missing {text}"
 
     setup_tree, setup = run("setup-guide-entry", "920x720", route="setup", at="0.9")

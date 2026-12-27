@@ -49,9 +49,14 @@ sensitive.
   config/QR and an active VPN tunnel. See [Gateway Beta](docs/gateway-beta.md).
 - **Native desktop Preview** — a Rune-based pure Rust macOS arm64 client with
   Traffic, Devices, Gateway and Setup pages over the shared engine, plus an
-  in-app Chinese **使用指南/开始使用** entry (header button, first-open card and
-  Setup/Gateway entries) with live address/port/status steps. The community
-  build is unsigned; Windows x64 is compile-only.
+  in-app Chinese **使用指南/开始使用** entry with a public CA QR code
+  (backend-bound `ca_page_url`: scan → open page → download `ca.crt` → manual
+  install). Ordinary HTTP proxy and Wi-Fi-only gateway onboarding use phone
+  Wi-Fi settings only; no WireGuard client/VPN is required for normal users.
+  Ordinary gateway means SingBox transparent gateway only (macOS root/TUN/pf +
+  external GPL-3.0 sing-box; Desktop does not self-elevate); WireGuard is an
+  explicit advanced/developer opt-in. The community build is unsigned; Windows
+  x64 is compile-only.
 
 ## Install
 
@@ -94,6 +99,17 @@ signed or notarized; see the
 [Desktop release notes](docs/desktop-release-notes.md) and
 [desktop/README.md](desktop/README.md) for verification, installation and
 current platform limits.
+
+Desktop Setup/使用指南 shows a **public CA QR code** only from the backend-bound
+public CA page URL (`ca_page_url`, `http://<LAN>:<ca_port>/`): scan → open page
+→ tap download for `ca.crt` → manual install; it never encodes a direct
+`/ca.crt` link or private keys. Ordinary HTTP proxy and ordinary gateway
+onboarding use phone Wi-Fi settings only; normal users do not need a WireGuard
+client or VPN. The ordinary Wi-Fi-only gateway is SingBox transparent gateway
+only (macOS root/TUN/pf + operator-installed external GPL-3.0 sing-box;
+ProxyBot does not bundle it and Desktop does not self-elevate) and falls back to
+explicit HTTP proxy when unavailable/unknown; WireGuard is an explicit
+advanced/developer opt-in requiring a WireGuard client/config/VPN.
 
 ## Quick start
 
