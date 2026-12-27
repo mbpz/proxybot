@@ -2,16 +2,19 @@
 
 - **Date:** 2026-12-27
 - **Branch / worktree:** `claude/pb2-d3-rune-shell` at
-  `.agents/worktrees/claude-pb2-d3-rune-shell`
-- **Base:** `main@3562649` (MIN-39 accepted). No main changes, push, Linear state
-  change, tag/Release change, `minimal/` application changes, Rune types in
-  core/engine, or DeepSeek MIN-23 release/license worktree changes.
+  `.agents/worktrees/claude-pb2-d3-rune-shell`; accepted into `main` by merge
+  commit `0c226eef4e8cb6cedb04b90537a53bca9dc74b6b`.
+- **Implementation base:** `main@3562649` (MIN-39 accepted). While the feature
+  branch was in review it did not change main, push, Linear state, tag/Release,
+  `minimal/`, Rune types in core/engine, or DeepSeek MIN-23 release/license
+  files; the supervisor merged the accepted result into current main.
 - **Commits:** initial D3 commit `7403cb1`; real-engine fix commit `de818fd`;
-  **reconnect event-stream fix commit** on this branch (SHA reported to the
-  supervisor) makes Reconnect adopt the real worker event stream and adds the
+  reconnect event-stream fix commit `2a1ff18` makes Reconnect adopt the real
+  worker event stream and adds the
   Busy→release→Reconnect→real-request integration test/stability evidence.
-- **Status:** real-engine follow-up implemented and locally verified; **MIN-34
-  remains In Progress pending supervisor review/merge**.
+- **Status:** supervisor independently verified the final fix and **MIN-34 is
+  accepted/merged into `main`**. Platform and packaging limits below remain
+  explicitly unverified or blocked and are not implied by this D3 merge.
 - **Protocol / limits:** [`docs/desktop-shell-contract.md`](../desktop-shell-contract.md).
 
 ## 0. Supervisor review follow-up — what changed

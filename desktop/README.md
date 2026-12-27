@@ -1,8 +1,10 @@
 # ProxyBot native desktop shell (PB2-D3 / MIN-34)
 
 **Status: D3 entry gate + modular production shell with real
-`proxybot-engine`/`proxybot-core` integration, on branch
-`claude/pb2-d3-rune-shell` from `main@3562649`; pending supervisor review.**
+`proxybot-engine`/`proxybot-core` integration; accepted and merged into `main`
+by `0c226eef4e8cb6cedb04b90537a53bca9dc74b6b` after independent supervisor
+review (desktop 26/26, engine 174 + contract suites, minimal 43 + 8,
+clippy/fmt and evidence verification).**
 It remains isolated from the shipping `minimal/` application: no Rune dependency,
 source or build flag enters the Lite CLI, and `minimal/` is unchanged. The fixed
 Rune pin URL/rev/features (`fe9b5cfd5409a32d66958d3ecad4645197ae2c75`) is
