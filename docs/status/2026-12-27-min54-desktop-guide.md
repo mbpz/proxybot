@@ -4,8 +4,10 @@
 - **Branch / worktree:** `claude/min54-desktop-guide` at
   `.agents/worktrees/claude-min54-desktop-guide`
 - **Base:** `main@13a4f9ce8cebbaaec56de245d24c3c4b703db7e8`
-- **Status:** implemented and validated; independent commit pending supervisor
-  review/merge. No main/push/Linear/tag/Release changes.
+- **Status:** independently reviewed, corrected in `a4ba752`, and merged into
+  `main` at `509a7c3`. The supervisor review corrected the WireGuard permission
+  wording and made the default zero-CA-port transfer steps explicit; the real
+  arm64 guide gate was independently rerun successfully after that correction.
 - **Ownership:** UI/guide only. **Not modified:** `desktop/src/engine_backend.rs`,
   `desktop/src/d5_runtime_tests.rs`, release package/policy/preview workflow,
   `crates/**`, `minimal/**`. No Rust engine/core business logic changes.
