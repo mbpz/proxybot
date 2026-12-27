@@ -1,0 +1,4 @@
+command: cargo fmt --manifest-path crates/Cargo.toml -- --check
+result: PASS (exit 0)
+command: cargo fmt --manifest-path desktop/Cargo.toml -- --check
+result: PASS (exit 0)

@@ -2,6 +2,8 @@
 //!
 //! Assets in this module:
 //! * [`ca`]: root CA generation/loading/validation (`ca.pem`/`ca.key`).
+//! * [`ca_page`]: optional public LAN CA download page owned by the runtime
+//!   (only `GET /` and `GET /ca.crt`; never `ca.key` or peer/handoff secrets).
 //! * [`handoff`]: transport-neutral authenticated gateway handoff boundary.
 //! * [`capture`]: Hudsucker HTTP/WS/TLS capture handler and engine sink.
 //! * [`transparent`]: transparent HTTP/TLS/adapter listener with bounded
@@ -14,6 +16,7 @@
 //! implements [`handoff::HandoffProvider`] for its gateway handoff type.
 
 pub mod ca;
+pub mod ca_page;
 pub mod capture;
 pub mod handoff;
 pub mod server;

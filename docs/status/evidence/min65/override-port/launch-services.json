@@ -1,0 +1,40 @@
+{
+  "caCertServed": true,
+  "caPageServed": true,
+  "caPublicCertificateSha256": "8d21664634a3b6c922e0af8dc54fc52dab45974739ba325bd4eafec9f30ef350",
+  "certEqualsEngineCaPem": true,
+  "conflictBlockerStillHeldPort": null,
+  "defaultCaPort": 8090,
+  "expectedPort": 56564,
+  "launchEnv": {
+    "D6H_ALLOW_FAKE_ADHOC": "ABSENT",
+    "PB2_CA_PORT": "56564",
+    "PB2_DATA_DIR": "<tmp-profile>",
+    "PB2_GATEWAY_CA_PORT": "not used (only PB2_CA_PORT is supported)",
+    "PROXYBOT_GATEWAY_HOST_PROGRAM": "ABSENT"
+  },
+  "launchMethod": "LaunchServices /usr/bin/open -W -n -a <temp installed ProxyBot.app> --env ... --args --realtime",
+  "openReturnCode": 0,
+  "passed": true,
+  "portBindableAfterExit": true,
+  "profileCaKeyCopiedToEvidence": false,
+  "profileCaKeyPresent": true,
+  "secretPaths": {
+    "/../ca.pem": 404,
+    "/ca.key": 404,
+    "/gateway-handoff.json": 404,
+    "/wireguard/peers.json": 404
+  },
+  "setupCaSummary": "CA：url=http://<lan-ip>:56564/ca.crt · page=http://<lan-ip>:56564/ · certificate_visible=false",
+  "setupPorts": "platform=macos · proxy=56565 · transparent=56566 · web=未监听 · ca=56564 · lan=<lan-ip>",
+  "status": {
+    "backend": "proxybot-engine",
+    "bridge_closed": true,
+    "bridge_joined": true,
+    "phase": "stopped",
+    "quit_cleanup_count": 1,
+    "route": "setup",
+    "tasks_stopped": true
+  },
+  "treeWarnings": []
+}

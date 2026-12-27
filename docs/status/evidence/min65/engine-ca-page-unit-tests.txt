@@ -1,0 +1,33 @@
+   Compiling aws-lc-sys v0.48.0
+   Compiling zstd-sys v2.2.1+zstd.1.6.0
+   Compiling ring v0.17.14
+   Compiling libsqlite3-sys v0.41.0
+   Compiling proxybot-core v0.1.0 (<worktree>/crates/proxybot-core)
+   Compiling zstd-safe v8.5.0
+   Compiling rusqlite v0.44.0
+   Compiling zstd v0.14.6
+   Compiling aws-lc-rs v1.20.0
+   Compiling compression-codecs v0.4.50
+   Compiling async-compression v0.4.55
+   Compiling x509-parser v0.18.1
+   Compiling rustls-webpki v0.103.17
+   Compiling boringtun v0.7.1
+   Compiling rustls v0.23.49
+   Compiling rcgen v0.14.12
+   Compiling tokio-rustls v0.26.6
+   Compiling tungstenite v0.30.0
+   Compiling hyper-rustls v0.27.11
+   Compiling tokio-tungstenite v0.30.0
+   Compiling hyper-tungstenite v0.30.0
+   Compiling hudsucker v0.25.0
+   Compiling proxybot-engine v0.1.0 (<worktree>/crates/proxybot-engine)
+    Finished `release` profile [optimized] target(s) in 23.24s
+     Running unittests src/lib.rs (<tmp-release-target>/release/build/proxybot-engine/b26f3a61025d169e/out/proxybot_engine-b26f3a61025d169e)
+
+running 3 tests
+test runtime::ca_page::tests::ca_bind_address_uses_only_usable_phone_facing_ipv4 ... ok
+test runtime::ca_page::tests::serves_only_public_ca_page_and_certificate_and_releases_port ... ok
+test runtime::ca_page::tests::slow_partial_client_does_not_block_a_normal_ca_request ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 191 filtered out; finished in 0.16s
+

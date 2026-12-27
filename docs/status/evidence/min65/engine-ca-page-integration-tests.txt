@@ -1,0 +1,10 @@
+   Compiling proxybot-engine v0.1.0 (<worktree>/crates/proxybot-engine)
+    Finished `release` profile [optimized] target(s) in 10.00s
+     Running tests/min65_ca_page.rs (<tmp-release-target>/release/build/proxybot-engine/6209c2a1994e137b/out/min65_ca_page-6209c2a1994e137b)
+
+running 2 tests
+test failed_ca_page_bind_is_unavailable_not_a_fake_url_and_runtime_still_stops ... ok
+test public_ca_page_serves_only_public_cert_and_releases_port_across_restart ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

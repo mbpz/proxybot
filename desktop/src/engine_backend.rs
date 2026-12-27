@@ -21,6 +21,7 @@ use crate::bridge::{
 };
 use crate::d5_bridge::{D5DeviceCommandOutcome, D5DeviceData, D5DeviceRequest, D5SetupData};
 use crate::d5_models::D5DeviceCommand;
+use crate::lan::usable_lan_ip;
 use crate::redaction::{RedactedText, redact_text};
 use crate::traffic::{
     BoundedVecWriter, DETAIL_WS_FRAME_LIMIT, HAR_EXPORT_MAX_BYTES, MAX_TRAFFIC_ENGINE_PAGE,
@@ -133,10 +134,14 @@ impl EngineResources {
     }
 
     fn build_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        let ca_page_addr = self
+            .runtime
+            .as_ref()
+            .and_then(|runtime| runtime.ca_page_addr());
         let engine = self.engine.as_ref().ok_or_else(|| {
             BridgeBackendError::new(BackendErrorKind::Backend, "engine is not open")
         })?;
-        let setup = match engine.query(Query::Setup).map_err(map_core_error)? {
+        let mut setup = match engine.query(Query::Setup).map_err(map_core_error)? {
             QueryResponse::Setup(setup) => setup,
             _ => {
                 return Err(BridgeBackendError::new(
@@ -145,6 +150,7 @@ impl EngineResources {
                 ));
             }
         };
+        apply_ca_page_addr(&mut setup, ca_page_addr);
         let sources_groups = match engine.query(Query::Sources).map_err(map_core_error)? {
             QueryResponse::Sources(groups) => groups,
             _ => {
@@ -272,6 +278,8 @@ impl EngineBackend {
     fn open_resources(&self) -> Result<EngineResources, BridgeBackendError> {
         let options = &self.options;
         let data_dir = &options.data_dir;
+        let lan_ip = proxybot_engine::platform::lan_ip();
+        let ca_page_bind = ca_page_bind_address(&lan_ip, options.ca_port);
         // 1. D2 ProfileLease must be acquired before any DB/CA/listener work.
         let lease =
             Arc::new(ProfileLease::acquire(data_dir).map_err(|error| map_profile_error(&error))?);
@@ -281,7 +289,7 @@ impl EngineBackend {
             runtime: None,
             event_thread: None,
             event_rx: None,
-            setup: build_setup(options),
+            setup: build_setup(options, &lan_ip),
             profile_label: profile_label(data_dir),
         };
         // If any subsequent step fails, Drop of the partially-filled guard
@@ -398,6 +406,10 @@ impl EngineBackend {
             options.runtime_join_timeout_ms.max(50),
         ))
         .with_profile_lease(lease);
+        let runtime_config = match ca_page_bind {
+            Some(addr) => runtime_config.with_ca_page_bind(addr),
+            None => runtime_config,
+        };
         let runtime_result: Result<CaptureRuntime<NoHandoff>, String> =
             match tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -409,7 +421,11 @@ impl EngineBackend {
                 Err(error) => Err(format!("build capture runtime starter: {error}")),
             };
         match runtime_result {
-            Ok(runtime) => resources.runtime = Some(runtime),
+            Ok(runtime) => {
+                let ca_page_addr = runtime.ca_page_addr();
+                resources.runtime = Some(runtime);
+                apply_ca_page_addr(&mut resources.setup, ca_page_addr);
+            }
             Err(message) => {
                 resources.shutdown();
                 return Err(BridgeBackendError::new(
@@ -835,6 +851,13 @@ impl BridgeBackend for EngineBackend {
                 ));
             }
         };
+        let mut setup = setup;
+        let ca_page_addr = self
+            .inner
+            .as_ref()
+            .and_then(|resources| resources.runtime.as_ref())
+            .and_then(|runtime| runtime.ca_page_addr());
+        apply_ca_page_addr(&mut setup, ca_page_addr);
         let ca_certificate = std::fs::read_to_string(self.options.data_dir.join("ca.pem"))
             .ok()
             .map(|pem| CaCertificate { pem });
@@ -906,8 +929,30 @@ impl Drop for EngineBackend {
     }
 }
 
-fn build_setup(options: &EngineBackendOptions) -> SetupInfo {
-    let lan_ip = proxybot_engine::platform::lan_ip();
+fn ca_page_bind_address(lan_raw: &str, ca_port: u16) -> Option<SocketAddr> {
+    if ca_port == 0 {
+        return None;
+    }
+    let ip: IpAddr = usable_lan_ip(lan_raw)?.parse().ok()?;
+    Some(SocketAddr::new(ip, ca_port))
+}
+
+fn apply_ca_page_addr(setup: &mut SetupInfo, bound: Option<SocketAddr>) {
+    match bound {
+        Some(addr) => {
+            setup.ca_port = addr.port();
+            setup.ca_url = format!("http://{addr}/ca.crt");
+            setup.ca_page_url = format!("http://{addr}/");
+        }
+        None => {
+            setup.ca_port = 0;
+            setup.ca_url.clear();
+            setup.ca_page_url.clear();
+        }
+    }
+}
+
+fn build_setup(options: &EngineBackendOptions, lan_ip: &str) -> SetupInfo {
     let data_dir = options.data_dir.display().to_string();
     SetupInfo {
         platform: std::env::consts::OS.into(),
@@ -916,22 +961,14 @@ fn build_setup(options: &EngineBackendOptions) -> SetupInfo {
             .display()
             .to_string(),
         gateway_supported: cfg!(target_os = "macos"),
-        lan_ip: lan_ip.clone(),
+        lan_ip: lan_ip.to_string(),
         quic_policy: "allow".into(),
         proxy_port: options.proxy_listen.port(),
         transparent_port: options.transparent_listen.port(),
         web_port: options.web_port,
-        ca_port: options.ca_port,
-        ca_url: if options.ca_port == 0 {
-            String::new()
-        } else {
-            format!("http://{lan_ip}:{}/ca.crt", options.ca_port)
-        },
-        ca_page_url: if options.ca_port == 0 {
-            String::new()
-        } else {
-            format!("http://{lan_ip}:{}/", options.ca_port)
-        },
+        ca_port: 0,
+        ca_url: String::new(),
+        ca_page_url: String::new(),
         gateway_active: false,
     }
 }
@@ -1483,6 +1520,48 @@ mod gateway_host_resolution_tests {
             profile_b.join("wireguard").join("peers.json")
         );
         assert_ne!(options_a.state_path, options_b.state_path);
+    }
+
+    #[test]
+    fn ca_page_binding_and_setup_only_report_a_real_listener() {
+        assert_eq!(
+            ca_page_bind_address("192.168.3.207", 18090),
+            Some(([192, 168, 3, 207], 18090).into())
+        );
+        assert_eq!(
+            ca_page_bind_address("192.0.2.10", 18090),
+            Some(([192, 0, 2, 10], 18090).into())
+        );
+        assert_eq!(ca_page_bind_address("127.0.0.1", 18090), None);
+        assert_eq!(ca_page_bind_address("198.18.0.1", 18090), None);
+        assert_eq!(ca_page_bind_address("169.254.1.2", 18090), None);
+        assert_eq!(ca_page_bind_address("192.168.3.207", 0), None);
+        assert_eq!(ca_page_bind_address("", 18090), None);
+
+        let options = EngineBackendOptions::new(
+            PathBuf::from("/tmp/min65-profile"),
+            8088,
+            8089,
+            0,
+            18090,
+            false,
+            0,
+        );
+        let mut setup = build_setup(&options, "192.168.3.207");
+        // Before a listener is confirmed, the setup must not claim a CA URL.
+        assert_eq!(setup.ca_port, 0);
+        assert!(setup.ca_url.is_empty());
+        assert!(setup.ca_page_url.is_empty());
+
+        apply_ca_page_addr(&mut setup, ca_page_bind_address("192.168.3.207", 18090));
+        assert_eq!(setup.ca_port, 18090);
+        assert_eq!(setup.ca_url, "http://192.168.3.207:18090/ca.crt");
+        assert_eq!(setup.ca_page_url, "http://192.168.3.207:18090/");
+
+        apply_ca_page_addr(&mut setup, None);
+        assert_eq!(setup.ca_port, 0);
+        assert!(setup.ca_url.is_empty());
+        assert!(setup.ca_page_url.is_empty());
     }
 
     #[test]

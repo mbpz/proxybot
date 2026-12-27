@@ -1,0 +1,17 @@
+MIN-65 pre-commit worktree scope
+ M crates/proxybot-engine/src/runtime/mod.rs
+ M crates/proxybot-engine/src/runtime/server.rs
+ M desktop/src/app.rs
+ M desktop/src/engine_backend.rs
+?? crates/proxybot-engine/src/runtime/ca_page.rs
+?? crates/proxybot-engine/tests/min65_ca_page.rs
+?? desktop/scripts/min65-ca-page-gate.py
+?? docs/status/2026-12-27-min65-desktop-ca-http.md
+?? docs/status/evidence/min65/
+
+diffstat:
+ crates/proxybot-engine/src/runtime/mod.rs    |   3 +
+ crates/proxybot-engine/src/runtime/server.rs |  72 +++++++++++++++++
+ desktop/src/app.rs                           |  31 +++++++-
+ desktop/src/engine_backend.rs                | 113 +++++++++++++++++++++++----
+ 4 files changed, 200 insertions(+), 19 deletions(-)
