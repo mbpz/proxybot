@@ -7,8 +7,8 @@
   on main). D6-G adds only `desktop/scripts/d6g-arm64-preview-gate.py`, this
   report, and `docs/status/evidence/min38/d6g/`; the compiled product source is
   `main@2872914` (no `desktop/src` or Cargo manifest/lock change).
-- **Status:** **D6-G local real arm64 Preview verification PASS; pending
-  supervisor review. NOT A RELEASE / NOT DONE.** This is a local temporary
+- **Status:** **D6-G local real arm64 Preview verification PASS; independently
+  reviewed and merged into `main` at `21bdb93`. NOT A RELEASE / MIN-38 NOT DONE.** This is a local temporary
   extracted-bundle direct launch, **not** a clean external Mac install and not
   a signing/notarization/Gatekeeper or release-publication claim.
 - **Isolation:** read-only use of current
@@ -18,7 +18,9 @@
   `desktop/scripts/{headless,d4-traffic,d5-headless}-gate.sh`. No edit to
   `desktop_release_inventory.py`, `desktop/src/**`, `desktop/tests/**`, D5/D4
   source or evidence, `minimal/`, or formal `desktop/target`/`desktop/artifacts`.
-  No main/push/Linear/tag/Release change and no artifact publication occurred.
+  The implementation work made no main/push/Linear/tag/Release change and no
+  artifact publication occurred; the supervisor merged and pushed the accepted
+  verification only.
 
 ## 1. Result
 
