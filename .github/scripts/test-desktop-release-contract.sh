@@ -131,8 +131,12 @@ python3 "$INVENTORY" --output-dir "$TMP/inventory" > "$TMP/inventory.out" 2>&1 |
 python3 "$INVENTORY" --output-dir "$TMP/inventory2" >/dev/null 2>&1 || fail "desktop inventory second run failed"
 cmp "$TMP/inventory/THIRD_PARTY_INVENTORY.json" "$TMP/inventory2/THIRD_PARTY_INVENTORY.json" || fail "desktop inventory is not deterministic"
 cmp "$TMP/inventory/THIRD_PARTY_SBOM.cdx.json" "$TMP/inventory2/THIRD_PARTY_SBOM.cdx.json" || fail "desktop SBOM is not deterministic"
+cmp "$TMP/inventory/THIRD_PARTY_LICENSES.md" "$TMP/inventory2/THIRD_PARTY_LICENSES.md" || fail "desktop license bundle is not deterministic"
+cmp "$TMP/inventory/THIRD_PARTY_NOTICES.md" "$TMP/inventory2/THIRD_PARTY_NOTICES.md" || fail "desktop notice bundle is not deterministic"
+cmp "$TMP/inventory/LICENSE" "$TMP/inventory2/LICENSE" || fail "desktop root LICENSE copy is not deterministic"
+diff -r "$TMP/inventory/licenses" "$TMP/inventory2/licenses" >/dev/null || fail "desktop licenses/ bundle is not deterministic"
 python3 - "$TMP/inventory" "$ROOT" <<'PY'
-import json, sys, tomllib
+import hashlib, json, sys, tomllib
 from pathlib import Path
 out = Path(sys.argv[1])
 root = Path(sys.argv[2])
@@ -152,40 +156,96 @@ registry_packages = [p for p in packages if str(p.get("source", "")).startswith(
 workspace_packages = [p for p in packages if not p.get("source")]
 root_count = sum(1 for p in packages if p.get("name") == package_name)
 summary = inv["summary"]
-assert summary["lock_packages"] == len(packages)
-assert summary["rune_git_packages"] == len(git_packages) == len(rune_names)
-assert summary["registry_packages"] == len(registry_packages)
-assert summary["workspace_packages"] == len(workspace_packages)
-assert summary["recorded_license_files"] == len(pin["licenses"])
+assert inv["schemaVersion"] == 2
+assert summary["lock_packages"] == len(packages) == 307
+assert summary["rune_git_packages"] == len(git_packages) == len(rune_names) == 50
+assert summary["registry_packages"] == len(registry_packages) == 254
+assert summary["workspace_packages"] == len(workspace_packages) == 3
+assert summary["recorded_license_files"] == len(pin["licenses"]) == 6
 assert summary["license_files_verified"] is True
 assert summary["unknown_license_packages"] == len(inv["unknowns"])
 assert summary["unknown_registry_packages"] == sum(1 for x in inv["unknowns"] if x["kind"] == "registry")
 assert summary["unknown_rune_packages"] == sum(1 for x in inv["unknowns"] if x["kind"] == "rune")
 assert summary["notice_required_packages"] == sum(1 for e in inv["packages"] if e["noticeRequired"])
-assert len(inv["unknowns"]) == summary["unknown_license_packages"]
+assert len(inv["unknowns"]) == summary["unknown_license_packages"] == 8
 assert all(x["status"] == "UNKNOWN" for x in inv["unknowns"])
+assert summary["traceable_packages"] == len(packages) - 8 == 299
+assert summary["clear_for_release"] is False
+assert summary["direct_packages"] == 4
+assert summary["release_graph_packages"] == len(packages)
+assert summary["unique_license_texts"] > 150
+assert summary["license_text_files_collected"] > 500
+unknown_ids = {x["id"] for x in inv["unknowns"]}
+expected_unknown_registry = {
+    "license:alloc-stdlib@0.2.4",
+    "license:alloc-stdlib@0.3.0",
+    "license:asn1-rs-impl@0.2.0",
+    "license:boringtun@0.7.1",
+    "license:r-efi@7.2.0",
+    "license:rsqlite-vfs@0.2.0",
+    "license:valuable@0.1.1",
+}
+assert {x["id"] for x in inv["unknowns"] if x["kind"] == "registry"} == expected_unknown_registry
+assert {x["id"] for x in inv["unknowns"] if x["kind"] == "rune"} == {"license:rune-a11y@0.0.1"}
 assert sbom["bomFormat"] == "CycloneDX" and sbom["specVersion"] == "1.5"
 assert len(sbom["components"]) == len(packages) - root_count == summary["sbom_components"]
 names = {c["name"] for c in sbom["components"]}
 assert "rune" in names and "tokio" in names and "sing-box" not in names
 by_name = {e["name"]: e for e in inv["packages"]}
 assert by_name["rune-svg"]["license"] == "MIT AND BSD-3-Clause"
+assert by_name["rune-svg"]["licenseStatus"] == "traceable"
 assert "desktop/licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt" in by_name["rune-svg"]["noticeFiles"]
 assert by_name["rune-text-fonts"]["license"] == "MIT AND OFL-1.1"
+assert by_name["rune-text-fonts"]["licenseStatus"] == "traceable"
 assert "desktop/licenses/Inter-LICENSE.txt" in by_name["rune-text-fonts"]["noticeFiles"]
 assert by_name["rune-a11y"]["license"] == "UNKNOWN"
 assert by_name["rune-a11y"]["licenseStatus"] == "unknown"
 assert "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md" in by_name["rune-a11y"]["noticeFiles"]
-assert any(x["id"].startswith("license:rune-a11y@") for x in inv["unknowns"])
+assert by_name["tokio"]["license"] == "MIT" and by_name["tokio"]["licenseStatus"] == "traceable"
+assert by_name["tokio"]["licenseFiles"]
+assert by_name["proxybot-desktop-spike"]["licenseStatus"] == "traceable"
+assert by_name["proxybot-core"]["licenseStatus"] == "traceable"
+assert by_name["proxybot-engine"]["licenseStatus"] == "traceable"
+legacy = next(
+    e for e in inv["packages"]
+    if e["declaredLicenseRaw"] == "MIT/Apache-2.0" and e["licenseStatus"] == "traceable"
+)
+assert legacy["license"] == "MIT OR Apache-2.0"
+invalid_hash = []
+for entry in inv["packages"]:
+    assert entry["source"] is not None or entry["kind"] == "workspace"
+    assert "releaseGraph" in entry and "direct" in entry
+    if entry["licenseStatus"] == "traceable":
+        assert entry["license"] != "UNKNOWN"
+        assert entry["licenseFiles"], entry["name"]
+        assert entry["noticeFiles"], entry["name"]
+        for f in entry["licenseFiles"]:
+            p = out / f["bundlePath"]
+            if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != f["sha256"]:
+                invalid_hash.append((entry["name"], f["bundlePath"]))
+assert not invalid_hash, invalid_hash[:5]
+for record in inv["bundle"]["files"]:
+    p = out / record["path"]
+    assert p.is_file(), record["path"]
+    assert hashlib.sha256(p.read_bytes()).hexdigest() == record["sha256"]
+    assert p.stat().st_size == record["bytes"]
+notices = (out / "THIRD_PARTY_NOTICES.md").read_text()
+licenses = (out / "THIRD_PARTY_LICENSES.md").read_text()
+for uid in sorted(unknown_ids):
+    assert uid in notices
+assert "MIT AND BSD-3-Clause" in notices and "MIT AND OFL-1.1" in notices
+assert "rune-a11y" in notices and "AccessKit" in notices
+assert "MIT License" in licenses
 by_sbom = {c["name"]: c for c in sbom["components"]}
 assert by_sbom["rune-svg"]["licenses"] == [{"expression": "MIT AND BSD-3-Clause"}]
 assert by_sbom["rune-text-fonts"]["licenses"] == [{"expression": "MIT AND OFL-1.1"}]
 assert by_sbom["rune-a11y"]["licenses"][0]["name"].startswith("UNKNOWN")
+assert by_sbom["tokio"]["licenses"] == [{"license": {"id": "MIT"}}]
 assert any(
     "RUNE-A11Y-THIRD_PARTY_NOTICES.md" in p["value"]
     for p in by_sbom["rune-a11y"]["properties"] if p["name"] == "proxybot:notice_files"
 )
-print("inventory/SBOM assertions passed")
+print("inventory/SBOM/license-notice bundle assertions passed")
 PY
 pass "deterministic desktop inventory/SBOM (counts derived from Cargo.lock; per-package Rune licenses/notices and UNKNOWN rune-a11y modeled)"
 if python3 "$INVENTORY" --output-dir "$TMP/inventory-strict" --require-clear \
@@ -194,6 +254,83 @@ if python3 "$INVENTORY" --output-dir "$TMP/inventory-strict" --require-clear \
 fi
 grep -q 'UNKNOWN license packages block stable' "$TMP/inventory-strict.out" || fail "UNKNOWN license stable block diagnostic missing"
 pass "inventory --require-clear blocks stable while UNKNOWN license/notice packages exist"
+python3 - "$ROOT" "$TMP/inventory" <<'PY'
+import importlib.util, json, shutil, sys, tarfile, tempfile
+from pathlib import Path
+
+root, inv_dir = Path(sys.argv[1]), Path(sys.argv[2])
+spec = importlib.util.spec_from_file_location("desktop_release_inventory", root / ".github/scripts/desktop_release_inventory.py")
+mod = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = mod
+spec.loader.exec_module(mod)
+LicenseFile = mod.LicenseFile
+LicenseError = mod.LicenseError
+
+def textfile(name="LICENSE-MIT", text="MIT License\n"):
+    norm = mod.normalize_license_text(text)
+    return LicenseFile(name, norm, mod.sha256_text(norm), len(norm.encode()), "test")
+
+def expect_raises(fn, needle):
+    try:
+        fn()
+    except LicenseError as error:
+        assert needle in str(error), (needle, str(error))
+    else:
+        raise AssertionError(f"expected LicenseError containing {needle!r}")
+
+assert mod.parse_spdx_expression("MIT AND")[0] is None
+assert mod.parse_spdx_expression("Not-A-License")[0] is None
+assert mod.parse_spdx_expression("(MIT OR Apache-2.0")[0] is None
+assert mod.parse_spdx_expression("MIT/Apache-2.0") == ("MIT OR Apache-2.0", "legacy-slash-normalized")
+assert mod.resolve_registry_license("MIT AND", [textfile()])[1] == "unknown"
+assert mod.resolve_registry_license("Not-A-License", [textfile()])[1] == "unknown"
+empty_tar = Path(tempfile.mkdtemp()) / "missing-1.0.0.crate"
+with tarfile.open(empty_tar, "w:gz") as archive:
+    data = b"readme only"
+    import io
+    info = tarfile.TarInfo("missing-1.0.0/README.md")
+    info.size = len(data)
+    archive.addfile(info, io.BytesIO(data))
+files, errors = mod.scan_crate_license_texts(empty_tar, "missing@1.0.0")
+assert files == [] and errors == []
+license_expr, status, reason = mod.resolve_registry_license("MIT", files)
+assert status == "unknown" and "no LICENSE" in reason and license_expr == "MIT"
+assert mod.resolve_rune_policy("rune-not-in-audited-policy", {})[1] == "unknown"
+root_notices = {"LICENSE": textfile("LICENSE"), "THIRD_PARTY_NOTICES.md": textfile("THIRD_PARTY_NOTICES.md")}
+expect_raises(lambda: mod.resolve_rune_policy("rune-svg", root_notices), "Rune notice missing")
+expect_raises(lambda: mod.resolve_rune_policy("rune-text-fonts", root_notices), "Rune notice missing")
+expect_raises(lambda: mod.resolve_rune_policy("rune-a11y", root_notices), "Rune notice missing")
+expect_raises(
+    lambda: mod.verify_required_files(
+        {"desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md"}, set(), "desktop/licenses"
+    ),
+    "missing required files",
+)
+assert mod.resolve_rune_policy("rune-a11y", {
+    **root_notices,
+    "crates/rune-a11y/THIRD_PARTY_NOTICES.md": textfile("THIRD_PARTY_NOTICES.md"),
+})[1] == "unknown"
+tmp_copy = Path(tempfile.mkdtemp()) / "bundle"
+shutil.copytree(inv_dir, tmp_copy)
+inv = json.loads((tmp_copy / "THIRD_PARTY_INVENTORY.json").read_text())
+mod.verify_bundle_integrity(tmp_copy, inv)
+notices = tmp_copy / "THIRD_PARTY_NOTICES.md"
+notices.write_text(notices.read_text() + "tampered\n")
+expect_raises(lambda: mod.verify_bundle_integrity(tmp_copy, inv), "hash/bytes mismatch")
+shutil.rmtree(tmp_copy)
+shutil.copytree(inv_dir, tmp_copy)
+license_text = next((tmp_copy / "licenses/texts").glob("*.txt"))
+license_text.write_text(license_text.read_text() + "tampered\n")
+expect_raises(lambda: mod.verify_bundle_integrity(tmp_copy, inv), "hash/bytes mismatch")
+shutil.rmtree(tmp_copy)
+hash_file = Path(tempfile.mkdtemp()) / "notice.txt"
+hash_file.write_text("real\n")
+expect_raises(lambda: mod.verify_hash(hash_file, "0" * 64, "test"), "SHA-256 mismatch")
+print("negative license/notice/hash tests passed")
+PY
+pass "negative license tests: wrong SPDX/missing text/unknown package rejected"
+pass "negative Rune notice tests: missing BSD/OFL/A11y/root notice rejected (rune-a11y stays UNKNOWN)"
+pass "negative notice/hash tests: tampered notices/license text/recorded hash rejected; --require-clear blocks 8 UNKNOWN"
 
 # 4. Preview bundle/archive/manifest + fail-closed negative cases.
 VERSION="$(python3 - "$ROOT/desktop/Cargo.toml" <<'PY'
@@ -244,7 +381,7 @@ python3 "$PACKAGE" verify --artifact-dir "$PACKAGE_OUT" --channel preview \
   --expected-tag "$TAG" --expected-commit "$COMMIT" > "$TMP/verify.out" 2>&1 || { cat "$TMP/verify.out" >&2; fail "preview verify failed"; }
 grep -qx 'DESKTOP_PREVIEW_VERIFY: PASS' "$TMP/verify.out" || fail "preview verify marker missing"
 python3 - "$PACKAGE_OUT" "$TAG" "$VERSION" "$COMMIT" "$TMP/inventory/THIRD_PARTY_INVENTORY.json" <<'PY'
-import json, tarfile, sys
+import hashlib, json, tarfile, sys
 from pathlib import Path
 out = Path(sys.argv[1]); tag, version, commit = sys.argv[2:5]
 inv = json.loads(Path(sys.argv[5]).read_text())
@@ -264,6 +401,9 @@ assert manifest["licenses"]["unknownLicensePackages"] == inv["summary"]["unknown
 assert manifest["licenses"]["unknownRegistryPackages"] == inv["summary"]["unknown_registry_packages"]
 assert manifest["licenses"]["unknownRunePackages"] == inv["summary"]["unknown_rune_packages"]
 assert manifest["licenses"]["noticeRequiredPackages"] == inv["summary"]["notice_required_packages"]
+assert manifest["licenses"]["thirdPartyLicenses"] == "THIRD_PARTY_LICENSES.md"
+assert manifest["licenses"]["thirdPartyNoticesSha256"] == hashlib.sha256((out / "THIRD_PARTY_NOTICES.md").read_bytes()).hexdigest()
+assert manifest["licenses"]["thirdPartyLicensesSha256"] == hashlib.sha256((out / "THIRD_PARTY_LICENSES.md").read_bytes()).hexdigest()
 with tarfile.open(out / manifest["archive"]["name"], "r:gz") as archive:
     members = {m.name: m for m in archive.getmembers()}
     names = set(members)
@@ -272,9 +412,11 @@ assert binary_header[:4] == b"\xcf\xfa\xed\xfe"
 assert binary_header[4:8] == (0x0100000C).to_bytes(4, "little")
 for required in [
     "ProxyBot.app/Contents/Info.plist", "ProxyBot.app/Contents/MacOS/ProxyBot",
-    "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_INVENTORY.json", "THIRD_PARTY_SBOM.cdx.json",
+    "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.md",
+    "THIRD_PARTY_INVENTORY.json", "THIRD_PARTY_SBOM.cdx.json",
     "RELEASE-STATUS.txt", "LICENSE", "licenses/RUNE-LICENSE.txt", "licenses/Inter-LICENSE.txt",
     "licenses/IBMPlexMono-LICENSE.txt",
+    "ProxyBot.app/Contents/Resources/THIRD_PARTY_LICENSES.md",
 ]:
     assert required in names, required
 assert not any("proxybot-min" in name or name.startswith("minimal/") for name in names)
@@ -495,6 +637,9 @@ def mutate_archive(mode: str) -> Path:
     if mode == "missing":
         entries.pop("THIRD_PARTY_INVENTORY.json", None)
         entries.pop("THIRD_PARTY_SBOM.cdx.json", None)
+    elif mode == "missing-bundle":
+        entries.pop("THIRD_PARTY_LICENSES.md", None)
+        entries.pop("THIRD_PARTY_NOTICES.md", None)
     elif mode == "lite":
         entries["proxybot-min-aarch64-apple-darwin.tar.gz"] = b"lite asset"
     elif mode == "extra-unlisted":
@@ -523,7 +668,7 @@ def mutate_archive(mode: str) -> Path:
     else:
         raise AssertionError(mode)
     write_tar(archive_path, entries, extra_members, duplicate)
-    if mode in ("missing", "bundle-id", "bundle-version", "wrong-arch", "malformed-binary"):
+    if mode in ("missing", "missing-bundle", "bundle-id", "bundle-version", "wrong-arch", "malformed-binary"):
         for record in manifest["files"]:
             if record["path"] in entries:
                 record["sha256"] = hashlib.sha256(entries[record["path"]]).hexdigest()
@@ -548,6 +693,7 @@ def expect_failure(mode: str, needles: list[str]) -> None:
 for mode, needles in [
     ("tamper", ["checksum mismatch"]),
     ("missing", ["missing required license/SBOM/bundle files"]),
+    ("missing-bundle", ["missing required license/SBOM/bundle files"]),
     ("lite", ["forbidden Lite/profile assets"]),
     ("extra-unlisted", ["files not listed in manifest"]),
     ("symlink", ["non-regular entry"]),
@@ -563,7 +709,7 @@ for mode, needles in [
 ]:
     expect_failure(mode, needles)
 PY
-pass "negative archive tests: tamper checksum, missing license/SBOM, Lite asset, extra unlisted file, wrong bundle id/version, links, duplicate, traversal, previewNumber/archive-name mismatch"
+pass "negative archive tests: tamper checksum, missing license/SBOM/notice bundle, Lite asset, extra unlisted file, wrong bundle id/version, links, duplicate, traversal, previewNumber/archive-name mismatch"
 pass "negative binary tests: x86_64 Mach-O and malformed/script payload rejected by verify"
 
 # 5. Signing preflight: preview unsigned status; stable missing secrets BLOCKED;
@@ -632,6 +778,14 @@ if "secrets." in preview_text:
     raise SystemExit("preview workflow must not reference signing secrets")
 if "UNSIGNED" not in preview_text or "NOT NOTARIZED" not in preview_text:
     raise SystemExit("preview workflow must label unsigned/not-notarized")
+if "cargo fetch --locked --manifest-path desktop/Cargo.toml" not in preview_text:
+    raise SystemExit("preview workflow must fetch locked registry/Rune inputs before inventory")
+if preview_text.count("--require-clear") < 2:
+    raise SystemExit("preview workflow must run --require-clear license gate before build and release")
+if "THIRD_PARTY_LICENSES.md" not in preview_text:
+    raise SystemExit("preview workflow must upload generated THIRD_PARTY_LICENSES.md bundle")
+if "licenses/**" not in preview_text:
+    raise SystemExit("preview workflow must upload recursive licenses bundle")
 for required_target_text in (
     "rustup target add aarch64-apple-darwin",
     "cargo build --release --locked --target aarch64-apple-darwin",

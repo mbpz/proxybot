@@ -1,0 +1,9 @@
+issue=MIN-38 / PB2-D6-E desktop license/notice closure
+branch=claude/pb2-d6e-license-closure
+base_main_commit=37f28ea (main@37f28ea at worktree creation)
+worktree=.agents/worktrees/claude-pb2-d6e-license-closure
+scope=D6-E only: .github/scripts/desktop_release_inventory.py, desktop_release_package.py, test-desktop-release-contract.sh, .github/workflows/desktop-preview-release.yml, docs/desktop-release-contract.md, MIN-38 report/evidence
+untouched_forbidden=desktop/src/** desktop/tests/** D4 traffic evidence minimal/ release flow MIN-23 accepted files main/push/Linear/tag/Release
+not_done=MIN-38 Done; tag/Release/GA; real signing/notarization; legal clearance; 8 UNKNOWN packages remain; Preview/stable field gates remain blocked
+commit_sha=reported in final handoff (this evidence snapshot is committed in the same commit)
+status=phase implementation complete pending supervisor review

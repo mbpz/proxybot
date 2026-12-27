@@ -33,6 +33,8 @@ import tarfile
 import tempfile
 from pathlib import Path
 
+from desktop_release_inventory import LicenseError, verify_bundle_integrity
+
 REPO = Path(__file__).resolve().parents[2]
 DESKTOP = REPO / "desktop"
 LOCK_FILE = DESKTOP / "Cargo.lock"
@@ -43,6 +45,7 @@ TAG_RE = re.compile(r"^desktop-v([0-9]+\.[0-9]+\.[0-9]+)(?:-preview\.([1-9][0-9]
 REQUIRED_TOP_LEVEL = [
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
+    "THIRD_PARTY_LICENSES.md",
     "THIRD_PARTY_INVENTORY.json",
     "THIRD_PARTY_SBOM.cdx.json",
     "RELEASE-STATUS.txt",
@@ -58,6 +61,7 @@ REQUIRED_APP = [
     f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}",
     f"{APP_NAME}.app/Contents/Resources/LICENSE",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_NOTICES.md",
+    f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_LICENSES.md",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_INVENTORY.json",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_SBOM.cdx.json",
 ]
@@ -233,6 +237,10 @@ def load_inventory(inventory_dir: Path, version: str) -> tuple[dict, dict, bytes
         path = REPO / rel
         if not path.is_file() or sha256_file(path) != item.get("sha256"):
             fail(f"desktop inventory license file hash is stale: {rel}")
+    try:
+        verify_bundle_integrity(inventory_dir, inventory)
+    except LicenseError as error:
+        fail(f"desktop license/notice bundle integrity check failed: {error}")
     return inventory, sbom, inv_bytes, sbom_bytes
 
 
@@ -324,12 +332,15 @@ def package(args: argparse.Namespace) -> int:
     copy_file(binary, app / "Contents/MacOS" / EXECUTABLE, mode=0o755)
     copy_file(REPO / "LICENSE", output / "LICENSE")
     copy_file(REPO / "LICENSE", resources / "LICENSE")
-    copy_file(DESKTOP / "THIRD_PARTY_NOTICES.md", output / "THIRD_PARTY_NOTICES.md")
-    copy_file(DESKTOP / "THIRD_PARTY_NOTICES.md", resources / "THIRD_PARTY_NOTICES.md")
-    for source in sorted((DESKTOP / "licenses").iterdir()):
-        if source.is_file():
-            copy_file(source, output / "licenses" / source.name)
-            copy_file(source, resources / "licenses" / source.name)
+    inventory_dir = Path(args.inventory_dir)
+    copy_file(inventory_dir / "THIRD_PARTY_NOTICES.md", output / "THIRD_PARTY_NOTICES.md")
+    copy_file(inventory_dir / "THIRD_PARTY_NOTICES.md", resources / "THIRD_PARTY_NOTICES.md")
+    copy_file(inventory_dir / "THIRD_PARTY_LICENSES.md", output / "THIRD_PARTY_LICENSES.md")
+    copy_file(inventory_dir / "THIRD_PARTY_LICENSES.md", resources / "THIRD_PARTY_LICENSES.md")
+    for source in sorted(path for path in (inventory_dir / "licenses").rglob("*") if path.is_file()):
+        rel = source.relative_to(inventory_dir / "licenses")
+        copy_file(source, output / "licenses" / rel)
+        copy_file(source, resources / "licenses" / rel)
     (output / "THIRD_PARTY_INVENTORY.json").write_bytes(inv_bytes)
     (output / "THIRD_PARTY_SBOM.cdx.json").write_bytes(sbom_bytes)
     (resources / "THIRD_PARTY_INVENTORY.json").write_bytes(inv_bytes)
@@ -419,7 +430,10 @@ def package(args: argparse.Namespace) -> int:
         },
         "licenses": {
             "thirdPartyNotices": "THIRD_PARTY_NOTICES.md",
-            "thirdPartyNoticesSha256": sha256_file(DESKTOP / "THIRD_PARTY_NOTICES.md"),
+            "thirdPartyNoticesSha256": sha256_file(inventory_dir / "THIRD_PARTY_NOTICES.md"),
+            "thirdPartyLicenses": "THIRD_PARTY_LICENSES.md",
+            "thirdPartyLicensesSha256": sha256_file(inventory_dir / "THIRD_PARTY_LICENSES.md"),
+            "bundleFileCount": len((inventory.get("bundle") or {}).get("files") or []),
             "inventory": "THIRD_PARTY_INVENTORY.json",
             "inventorySha256": sha256_bytes(inv_bytes),
             "sbom": "THIRD_PARTY_SBOM.cdx.json",
@@ -638,6 +652,13 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
             path = root / item["path"]
             if not path.is_file() or sha256_file(path) != item["sha256"]:
                 fail(f"license file missing or tampered: {item['path']}")
+        for field, rel_name in (
+            ("thirdPartyNoticesSha256", "THIRD_PARTY_NOTICES.md"),
+            ("thirdPartyLicensesSha256", "THIRD_PARTY_LICENSES.md"),
+        ):
+            path = root / rel_name
+            if not path.is_file() or licenses_meta.get(field) != sha256_file(path):
+                fail(f"generated license/notice bundle missing or tampered: {rel_name}")
         inventory = json.loads((root / "THIRD_PARTY_INVENTORY.json").read_text(encoding="utf-8"))
         sbom = json.loads((root / "THIRD_PARTY_SBOM.cdx.json").read_text(encoding="utf-8"))
         if inventory.get("scope", {}).get("version") != version:
@@ -648,6 +669,10 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
             fail("inventory checksum mismatch")
         if licenses_meta.get("sbomSha256") != sha256_file(root / "THIRD_PARTY_SBOM.cdx.json"):
             fail("SBOM checksum mismatch")
+        try:
+            verify_bundle_integrity(root, inventory, strict=False)
+        except LicenseError as error:
+            fail(f"archive license/notice bundle integrity check failed: {error}")
         summary = inventory.get("summary") or {}
         for manifest_key, summary_key in (
             ("unknownLicensePackages", "unknown_license_packages"),

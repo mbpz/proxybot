@@ -1,0 +1,29 @@
+MIN-38 D6-E remaining UNKNOWN license/notice packages
+
+- license:alloc-stdlib@0.2.4 [registry] status=UNKNOWN
+  declared='BSD-3-Clause' repo='https://github.com/dropbox/rust-alloc-no-stdlib'
+  reason=registry crate ships no LICENSE/COPYING/NOTICE/UNLICENSE text; license text UNKNOWN
+- license:alloc-stdlib@0.3.0 [registry] status=UNKNOWN
+  declared='BSD-3-Clause' repo='https://github.com/dropbox/rust-alloc-no-stdlib'
+  reason=registry crate ships no LICENSE/COPYING/NOTICE/UNLICENSE text; license text UNKNOWN
+- license:asn1-rs-impl@0.2.0 [registry] status=UNKNOWN
+  declared='MIT/Apache-2.0' repo='https://github.com/rusticata/asn1-rs.git'
+  reason=registry crate ships no LICENSE/COPYING/NOTICE/UNLICENSE text; license text UNKNOWN
+- license:boringtun@0.7.1 [registry] status=UNKNOWN
+  declared='BSD-3-Clause' repo='https://github.com/cloudflare/boringtun'
+  reason=registry crate ships no LICENSE/COPYING/NOTICE/UNLICENSE text; license text UNKNOWN
+- license:r-efi@7.2.0 [registry] status=UNKNOWN
+  declared='MIT OR Apache-2.0 OR LGPL-2.1-or-later' repo='https://github.com/r-efi/r-efi'
+  reason=registry crate ships no LICENSE/COPYING/NOTICE/UNLICENSE text; license text UNKNOWN
+- license:rsqlite-vfs@0.2.0 [registry] status=UNKNOWN
+  declared='MIT' repo='https://github.com/Spxg/sqlite-wasm-rs'
+  reason=registry crate ships no LICENSE/COPYING/NOTICE/UNLICENSE text; license text UNKNOWN
+- license:rune-a11y@0.0.1 [rune] status=UNKNOWN
+  declared='MIT' repo='https://github.com/anomalyco/rune'
+  reason=rune-a11y third-party notices (AccessKit Apache-2.0 OR MIT, Chromium BSD-style, kurbo Apache-2.0 OR MIT) require notice review; SPDX composition is not cleared
+- license:valuable@0.1.1 [registry] status=UNKNOWN
+  declared='MIT' repo='https://github.com/tokio-rs/valuable'
+  reason=registry crate ships no LICENSE/COPYING/NOTICE/UNLICENSE text; license text UNKNOWN
+
+total=8 registry=7 rune=1 workspace=0
+clear_for_release=false (engineering gate, not legal advice)

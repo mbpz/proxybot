@@ -1,0 +1,4 @@
+contract_test_result=DESKTOP-RELEASE-CONTRACT RESULT: PASS=23
+contract_pass_lines=23
+negative_license_tests=6
+require_clear_rc=gate_rc=1

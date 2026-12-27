@@ -355,3 +355,47 @@ validation: `PASS=20`; evidence/MANIFEST regenerated and verified; no amend of
 The supervisor accepted and merged the hardening skeleton. It does not claim
 release readiness, installation success, Apple trust, Windows runtime or
 physical device acceptance; those gates keep MIN-38 In Progress.
+
+
+## 8. D6-E — License/notice closure bring-up (pending supervisor review)
+
+- **Branch / worktree / base:** `claude/pb2-d6e-license-closure` at
+  `.agents/worktrees/claude-pb2-d6e-license-closure`, based on `main@37f28ea`
+  (no main/push/Linear/tag/Release; no edits to `desktop/src/**`,
+  `desktop/tests/**`, D4 traffic evidence, `minimal/` release flow or MIN-23
+  accepted files).
+- **Implemented:** deterministic Desktop inventory schema 2 using
+  `cargo metadata --locked --offline` + local fetched registry `.crate` archives
+  + pinned Rune checkout git objects; per-package SPDX normalization/validation
+  (legacy `A/B` -> `A OR B`, raw retained), source/checksum/repository/direct/
+  release-graph flags, LF-normalized sorted/hashed license/notice texts, and
+  generated `THIRD_PARTY_LICENSES.md`, `THIRD_PARTY_NOTICES.md`, `LICENSE`,
+  `licenses/` bundle. Rune obligations preserved (`rune-svg` MIT AND
+  BSD-3-Clause; `rune-text-fonts` MIT AND OFL-1.1 with Inter/Plex; root
+  notices; `rune-a11y` remains UNKNOWN). Preview workflow now fetches locked
+  inputs and runs `desktop_release_inventory.py --require-clear` before build and
+  package/publish, failing closed on any UNKNOWN. Packager/verifier require and
+  hash-check the generated bundle; existing tag/arm64/Mach-O/archive/stable
+  negative tests preserved.
+- **Result:** 307 locked packages = 50 Rune git + 254 registry + 3 local;
+  **299 traceable**, **8 UNKNOWN**; 199 unique normalized texts; 208 bundle
+  files; `--require-clear` fails closed (8 UNKNOWN); contract test `PASS=23`.
+  Full bundle/logs/MANIFEST in `docs/status/evidence/min38/d6e/`.
+- **Remaining UNKNOWN (not silently cleared; no unpinned upstream text used):**
+  1. `alloc-stdlib@0.2.4` (registry, BSD-3-Clause declared; crate ships no
+     LICENSE/COPYING/NOTICE/UNLICENSE text).
+  2. `alloc-stdlib@0.3.0` (registry, BSD-3-Clause declared; no shipped text).
+  3. `asn1-rs-impl@0.2.0` (registry, declared `MIT/Apache-2.0`; no shipped text).
+  4. `boringtun@0.7.1` (registry, BSD-3-Clause declared; no shipped text).
+  5. `r-efi@7.2.0` (registry, MIT OR Apache-2.0 OR LGPL-2.1-or-later declared;
+     no shipped text).
+  6. `rsqlite-vfs@0.2.0` (registry, MIT declared; no shipped text).
+  7. `valuable@0.1.1` (registry, MIT declared; no shipped text).
+  8. `rune-a11y@0.0.1` (Rune git; AccessKit Apache-2.0 OR MIT, Chromium
+     BSD-style, kurbo Apache-2.0 OR MIT notices not yet clearly mapped;
+     `RUNE-A11Y-THIRD_PARTY_NOTICES.md` preserved).
+- **Legal/review boundary:** engineering notice bundle only, not legal advice or
+  legal clearance. `rune-a11y` must remain UNKNOWN until per-notice mapping
+  review; the 7 registry crates remain UNKNOWN unless fixed-source/public texts
+  are obtained with recorded origin/hash. MIN-38 remains In Progress, not Done;
+  Preview/stable remain blocked while UNKNOWN > 0.

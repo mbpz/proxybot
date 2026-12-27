@@ -70,9 +70,17 @@ jobs:
           # six recorded license hashes without needing the Rune checkout;
           # the full MIN-47 clean git-source blob gate remains a prerequisite.
           python3 -I desktop/scripts/check_rune_pin.py --no-source
-      - name: Generate deterministic desktop dependency inventory/SBOM
-        run: python3 .github/scripts/desktop_release_inventory.py --output-dir "$RUNNER_TEMP/desktop-inventory"
-      - name: Upload desktop inventory/SBOM
+      - name: Fetch locked crates and pinned Rune source (read-only inputs)
+        shell: bash
+        run: cargo fetch --locked --manifest-path desktop/Cargo.toml
+      - name: Generate + enforce license/notice closure gate (fail closed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_release_inventory.py \
+            --output-dir "$RUNNER_TEMP/desktop-inventory" \
+            --require-clear
+      - name: Upload desktop inventory/SBOM/notice bundle
         uses: actions/upload-artifact@v7
         with:
           name: desktop-supply-chain
@@ -80,6 +88,10 @@ jobs:
           path: |
             ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_INVENTORY.json
             ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_SBOM.cdx.json
+            ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_NOTICES.md
+            ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_LICENSES.md
+            ${{ runner.temp }}/desktop-inventory/LICENSE
+            ${{ runner.temp }}/desktop-inventory/licenses/**
 
   build-macos:
     name: Build macOS arm64 unsigned Preview
@@ -123,8 +135,13 @@ jobs:
           set -euo pipefail
           unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
           cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
-      - name: Generate deterministic desktop inventory/SBOM
-        run: python3 .github/scripts/desktop_release_inventory.py --output-dir "$RUNNER_TEMP/desktop-inventory"
+      - name: Generate + enforce license/notice closure gate (fail closed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_release_inventory.py \
+            --output-dir "$RUNNER_TEMP/desktop-inventory" \
+            --require-clear
       - name: Verify Preview is unsigned (no signing secrets read)
         run: bash .github/scripts/desktop-signing-preflight.sh --preview
       - name: Package unsigned macOS Preview bundle/archive/manifest
@@ -157,8 +174,9 @@ jobs:
             ${{ runner.temp }}/desktop-preview-dist/THIRD_PARTY_SBOM.cdx.json
             ${{ runner.temp }}/desktop-preview-dist/RELEASE-STATUS.txt
             ${{ runner.temp }}/desktop-preview-dist/THIRD_PARTY_NOTICES.md
+            ${{ runner.temp }}/desktop-preview-dist/THIRD_PARTY_LICENSES.md
             ${{ runner.temp }}/desktop-preview-dist/LICENSE
-            ${{ runner.temp }}/desktop-preview-dist/licenses/*
+            ${{ runner.temp }}/desktop-preview-dist/licenses/**
 
   windows-compile-boundary:
     name: Windows x64 compile-only boundary (no Preview artifact)

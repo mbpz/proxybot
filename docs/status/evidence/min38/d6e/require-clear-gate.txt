@@ -1,0 +1,2 @@
+DESKTOP_RELEASE_INPUTS_BLOCKED: 8 UNKNOWN license packages block stable and release; inventory summary clear_for_release is not true; package alloc-stdlib@0.2.4 is not traceable; package alloc-stdlib@0.3.0 is not traceable; package asn1-rs-impl@0.2.0 is not traceable; package boringtun@0.7.1 is not traceable; package r-efi@7.2.0 is not traceable; package rsqlite-vfs@0.2.0 is not traceable; package rune-a11y@0.0.1 is not traceable; package rune-a11y@0.0.1 has no valid license; package valuable@0.1.1 is not traceable
+gate_rc=1

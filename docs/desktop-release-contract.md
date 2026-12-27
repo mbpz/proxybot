@@ -1,11 +1,14 @@
 # Desktop release channel, artifact and signing contract (MIN-38 / PB2-D6)
 
-- **Status:** **SKELETON / NOT A RELEASE.** D6-A/B/C engineering skeleton only;
-  no Desktop tag, GitHub Release, real signing, notarization, Gatekeeper,
-  clean-external-Mac, Windows runtime or physical-device acceptance is claimed.
-  The supervisor accepted and merged the hardened skeleton into `main` at
-  `80d685c`; MIN-38 remains In Progress until the external gates below exist.
-  Review fixes are in `894a996` and D3-lock evidence sync in `80d685c`.
+- **Status:** **SKELETON / NOT A RELEASE.** D6-A/B/C engineering skeleton plus
+  D6-D fake-tool regression were accepted and merged into `main` at `80d685c`;
+  **D6-E license/notice closure** is implemented on
+  `claude/pb2-d6e-license-closure` (worktree
+  `.agents/worktrees/claude-pb2-d6e-license-closure`, based on `main@37f28ea`)
+  and is pending supervisor review. No Desktop tag, GitHub Release, real
+  signing, notarization, Gatekeeper, clean-external-Mac, Windows runtime or
+  physical-device acceptance is claimed. MIN-38 remains In Progress until the
+  external gates below exist.
 - **Date:** 2026-12-27
 - **Baseline / worktree:** originally `main@02c2875a24a000de7d73465bea57f13af7d1c04a`;
   synced in this branch with `main@b498080ba06faa88ce727d4b744e80189de0e6cf`
@@ -106,17 +109,27 @@ no-Rune guard for `minimal/`, and the required recorded
 Rune/Inter/Plex license hashes (required-file set, not a fixed count). It emits
 deterministic:
 
-- `THIRD_PARTY_INVENTORY.json` (schema 1). Package, registry, workspace,
-  Rune-git, component, notice and UNKNOWN counts are **derived from
-  `desktop/Cargo.lock` and the inputs**, not fixed constants. With the merged
-  D3 final lock the snapshot is 307 locked packages, 50 Rune git, 254 registry,
-  3 workspace/local packages, 6 recorded license files, 306 SBOM components,
-  54 notice-required packages and **254 UNKNOWN license/notice packages** (253
-  unaudited registry transitive packages plus `rune-a11y`). After any future
-  lock/pin change, regenerate and re-evidence; do not edit these snapshot
-  numbers into the script.
+- `THIRD_PARTY_INVENTORY.json` (schema 2, D6-E). Package, registry, workspace,
+  Rune-git, direct/release-graph, text, bundle, component, notice and UNKNOWN
+  counts are **derived from `desktop/Cargo.lock`, `cargo metadata` and the
+  local fetched inputs**, not fixed constants. With the D3 final lock the
+  D6-E snapshot is 307 locked packages, 50 Rune git, 254 registry, 3
+  workspace/local packages, 6 recorded pinned license files, 306 SBOM
+  components, 300 notice-required packages, **299 traceable packages**, and
+  **8 UNKNOWN license/notice packages** (7 registry crates that ship no
+  license/notice text plus `rune-a11y`). After any future lock/pin change,
+  regenerate and re-evidence; do not edit snapshot numbers into the script.
+- `THIRD_PARTY_LICENSES.md`: deterministic full unique normalized
+  license/notice text bundle (LF-normalized, sorted, SHA-256 hashed) collected
+  from local fetched registry `.crate` archives and the pinned Rune checkout.
+- `THIRD_PARTY_NOTICES.md`: generated deterministic notice/attribution index,
+  preserved Rune obligations, remaining UNKNOWN list and bundle text index.
+- `licenses/`: byte-verified pinned Rune/Inter/Plex/A11y/SVG copies plus
+  deduplicated normalized `licenses/texts/<sha256>.txt` files referenced by
+  every `licenseFiles` entry in the inventory.
 - `THIRD_PARTY_SBOM.cdx.json`: CycloneDX 1.5 with components derived from the
-  same lock/package set (root excluded); no `sing-box`.
+  same lock/package set (root excluded), declared/normalized SPDX or explicit
+  UNKNOWN license states and notice/text SHA-256 properties; no `sing-box`.
 
 License modeling is per package/notice, not blanket Rune MIT:
 
@@ -130,18 +143,33 @@ License modeling is per package/notice, not blanket Rune MIT:
 - `rune-a11y` is **`UNKNOWN`** (not cleared SPDX composition) and carries its
   `RUNE-A11Y-THIRD_PARTY_NOTICES.md` obligations: AccessKit (Apache-2.0 OR
   MIT), Chromium BSD-style and kurbo (Apache-2.0 OR MIT).
-- Other registry packages remain `UNKNOWN`; `tokio` is MIT per the Desktop
-  notices; the first-party local workspace packages (`proxybot-desktop-spike`,
-  `proxybot-core`, `proxybot-engine`) are MIT from the root LICENSE and their
-  crate manifests, with root/third-party notice obligations; a local crate whose
-  manifest is not explicitly MIT becomes `UNKNOWN`.
+- Registry packages are `traceable` only when their Cargo metadata license
+  expression is valid SPDX (legacy Cargo `A/B` slash forms are normalized to
+  `A OR B` and the raw expression is retained) **and** at least one actual
+  LICENSE/COPYING/NOTICE/UNLICENSE/OFL text was collected from the local
+  fetched `.crate` archive (or extracted source fallback) and hashed. Malformed
+  SPDX, missing text, or unrecognized packages stay `UNKNOWN` with explicit
+  reasons; 7 registry crates (`alloc-stdlib` 0.2.4/0.3.0, `asn1-rs-impl`,
+  `boringtun`, `r-efi`, `rsqlite-vfs`, `valuable`) ship no license/notice text
+  and remain UNKNOWN; `tokio` is MIT and traceable from collected crate texts.
+- First-party root/local workspace packages (`proxybot-desktop-spike` MIT from
+  root `LICENSE`; `proxybot-core`/`proxybot-engine` MIT from their manifests)
+  are traceable with root LICENSE/notice bundle obligations; any local crate
+  not explicitly MIT becomes `UNKNOWN`.
+- `rune-a11y` remains `UNKNOWN` (its NOTICE file is bundled and preserved); no
+  declared SPDX value is ever reported as cleared without collected text.
 
-`--require-clear` fails closed while any UNKNOWN license/notice package exists;
-stable is additionally unconditionally blocked as described in §4.
+`--require-clear` passes only when every package is traceable (valid SPDX or
+explicit workspace MIT, collected/hashed license text, verified notices, zero
+UNKNOWN). Preview and stable both fail closed while any UNKNOWN exists; stable
+is additionally unconditionally blocked as described in §4.
 
 The Preview workflow calls the existing
 `desktop/scripts/check_rune_pin.py --no-source` (manifest, git-source lock,
-features, required license hashes) and runs the inventory/SBOM generator. **The full
+features, required license hashes), runs `cargo fetch --locked` to populate the
+registry cache and pinned Rune checkout, and runs
+`desktop_release_inventory.py --require-clear` before build/package/publish so
+any remaining UNKNOWN fails the workflow closed (no release artifact). **The full
 MIN-47 clean git-source fetch/build gate remains a separate prerequisite**:
 `desktop/scripts/git-source-gate.sh` requires a clean isolated Cargo home and
 network/proxy fetch and is not re-run by this D6 task or by the lightweight
@@ -160,15 +188,20 @@ including the pinned rev, lock and rune-preview build-script fingerprint.
 
 1. `validate`: checkout full history, run the tag/version/commit validator and
    require `channel=preview`.
-2. `supply-chain`: checkout the validated commit, run the MIN-47 pin checker and
-   deterministic inventory/SBOM generation, upload `desktop-supply-chain`.
+2. `supply-chain`: checkout the validated commit, run the MIN-47 pin checker,
+   `cargo fetch --locked`, then deterministic inventory/SBOM/license-notice
+   bundle generation **with `--require-clear`** (fail closed on any UNKNOWN),
+   and upload `desktop-supply-chain` including notices, `THIRD_PARTY_LICENSES.md`
+   and the recursive `licenses/` bundle.
 3. `build-macos` (`macos-latest`): verify checkout equals the validated commit,
    install stable Rust and `rustup target add aarch64-apple-darwin`, run the pin
    check, build with `cargo build --release --locked --target
    aarch64-apple-darwin --manifest-path desktop/Cargo.toml`, regenerate the
-   inventory, assert the unsigned Preview status, package/verify the bundle and
-   upload `desktop-preview-macos-arm64`. The workflow uses the fixed arm64
-   binary path, not the host-default path.
+   inventory/license-notice bundle with `--require-clear`, assert the unsigned
+   Preview status, package/verify the bundle and upload
+   `desktop-preview-macos-arm64` including `THIRD_PARTY_LICENSES.md` and the
+   recursive `licenses/` directory. The workflow uses the fixed arm64 binary
+   path, not the host-default path.
 4. `windows-compile-boundary` (`windows-latest`): verify checkout equals the
    validated commit and run `cargo check --locked`; upload only
    `windows-status.txt` containing `COMPILE_ONLY_NO_PREVIEW_ARTIFACT`.
@@ -203,10 +236,12 @@ identity:
 - `LSMinimumSystemVersion`: `13.0`, `CFBundlePackageType=APPL`
 
 The app contains `Contents/Info.plist`, the executable, the root `LICENSE`, the
-Desktop `THIRD_PARTY_NOTICES.md`, the pinned license files, the deterministic
-inventory/SBOM and `RELEASE-STATUS.txt` under `Contents/Resources/`. The same
-license, notice, inventory, SBOM and status files are also at the archive top
-level for auditability.
+generated `THIRD_PARTY_NOTICES.md` and `THIRD_PARTY_LICENSES.md`, the pinned and
+normalized license bundle under `licenses/`, the deterministic inventory/SBOM
+and `RELEASE-STATUS.txt` under `Contents/Resources/`. The same license, notice,
+license-text bundle, inventory, SBOM and status files are also at the archive
+top level for auditability; the packager/verifier check inventory bundle hashes
+and reject tampered/missing notice or license text files.
 
 The deterministic archive is named
 `proxybot-desktop-<version>-<channel>-macos-arm64.tar.gz` (for the current
@@ -293,8 +328,9 @@ unconditionally failing gate** in this skeleton:
   test suite explicitly verifies that all-true JSON and other-commit/
   other-artifact receipts fail through `stable-gate`, `package` and `verify`.
 - `desktop_release_inventory.py --require-clear` also fails while unknown
-  license/notice packages exist (D3 snapshot currently 254: 253 registry plus
-  `rune-a11y`).
+  license/notice packages exist (D6-E snapshot currently 8: 7 registry crates
+  with no shipped license text plus `rune-a11y`; Preview workflow runs this gate
+  before package/publish and fails closed).
 - Until a real codesign/notarytool/stapler/Gatekeeper chain is implemented and
   actually executed against the artifact, every stable path stays blocked. This
   skeleton contains none of that signing chain.
@@ -327,8 +363,8 @@ bash .github/scripts/test-desktop-release-contract.sh
 The test uses temporary git repositories, synthetic tags/commits, a minimal
 synthetic arm64 Mach-O header fixture (plus x86_64/script negative fixtures) and
 fake signing tools/environment only. It does not fetch Rune, sign, notarize,
-call Gatekeeper, read real secrets, tag this repo or publish anything. `PASS=20`
-currently covers:
+call Gatekeeper, read real secrets, tag this repo or publish anything. `PASS=23`
+currently covers (D6-E adds license/notice bundle and negative tests):
 
 1. Bash/Python syntax for the new scripts.
 2. Annotated Preview/stable tags with matching version/commit accepted;
@@ -339,7 +375,12 @@ currently covers:
    from `desktop/Cargo.lock` (no 74/23/22/73 literals in scripts/tests);
    `rune-svg` is `MIT AND BSD-3-Clause`, `rune-text-fonts` is `MIT AND OFL-1.1`,
    `rune-a11y` is `UNKNOWN` with its third-party notice in both inventory and
-   SBOM; `--require-clear` fails while UNKNOWN packages exist.
+   SBOM; 299 packages are traceable from collected crate/Rune texts, 8 UNKNOWN
+   remain explicitly listed; `--require-clear` fails while UNKNOWN packages exist;
+   negative tests reject malformed/wrong SPDX, missing crate text, unrecognized
+   package, missing Rune BSD/OFL/A11y/root notices and tampered notice/hash
+   files; generated `THIRD_PARTY_LICENSES.md`/`THIRD_PARTY_NOTICES.md`/`licenses/`
+   are deterministic and included/verified in the package.
 4. `package` requires an arm64 Mach-O executable and rejects x86_64 Mach-O and
    script fixtures; Preview bundle/archive/checksums/source manifest/license/
    SBOM inclusion; identical inputs produce byte-identical archive, sidecar and
@@ -375,11 +416,15 @@ currently covers:
 - **UNKNOWN:** Rune Windows x64 bundle capability; no Windows Preview artifact
   or Windows real runtime evidence exists. Windows signing is separately
   recorded as `unsigned-not-configured`.
-- **UNRESOLVED:** 254 license/notice packages are `UNKNOWN` at the current
-  D3 baseline (253 unaudited registry transitive packages plus `rune-a11y`, whose
-  AccessKit/Chromium/kurbo third-party obligations are not reduced to a cleared
-  SPDX expression); `--require-clear` and stable are blocked. The recorded
-  Rune/Inter/Plex notices are verified hashes only, not legal clearance.
+- **UNRESOLVED:** 8 license/notice packages remain `UNKNOWN` in D6-E: 7
+  registry crates whose `.crate` archives ship no LICENSE/COPYING/NOTICE/
+  UNLICENSE text (`alloc-stdlib` 0.2.4, `alloc-stdlib` 0.3.0, `asn1-rs-impl`
+  0.2.0, `boringtun` 0.7.1, `r-efi` 7.2.0, `rsqlite-vfs` 0.2.0, `valuable`
+  0.1.1) plus `rune-a11y` (AccessKit/Chromium/kurbo notice composition needs
+  review). `--require-clear` fails closed and Preview/stable remain blocked.
+  All collected texts/hashes are an engineering notice bundle, not legal advice
+  or legal clearance; the 7 crates were not silently resolved from unpinned
+  upstream copies.
 - **D3 SYNCED / FUTURE LOCK DRIFT:** `main` now includes MIN-34/D3 at
   `b498080`; this branch merged it and regenerated inventory/SBOM/evidence
   against lock SHA-256 `d564d837...` (307 packages). Counts are lock-derived at
@@ -394,3 +439,46 @@ currently covers:
 This D6-A/B/C skeleton and D6-D fake-tool evidence were accepted and merged
 to `main`. Real signing, release publication and productization remain blocked
 and keep MIN-38 In Progress.
+
+
+## 7. D6-E — License/notice closure implementation (pending review)
+
+- **Branch / base:** `claude/pb2-d6e-license-closure` at
+  `.agents/worktrees/claude-pb2-d6e-license-closure`, based on `main@37f28ea`;
+  does not modify `main`, push, Linear, tags, Releases or `desktop/src/**`,
+  `desktop/tests/**`, D4 traffic evidence, `minimal/` release flow or MIN-23
+  accepted files.
+- **Generator:** `.github/scripts/desktop_release_inventory.py` (schema 2)
+  reads `desktop/Cargo.lock`, `desktop/Cargo.toml`/`Cargo.git.toml`,
+  `desktop/rune-pin.json`, `cargo metadata --locked --offline`, local fetched
+  registry `.crate` archives (or extracted source fallback), and the pinned
+  Rune git checkout via read-only git objects. It records every locked package's
+  normalized/raw SPDX, source, checksum, repository, direct flag and
+  release-graph flag; LF-normalizes/sorts/SHA-256-hashes all license/notice
+  texts; emits `THIRD_PARTY_INVENTORY.json`, `THIRD_PARTY_SBOM.cdx.json`,
+  `THIRD_PARTY_LICENSES.md`, `THIRD_PARTY_NOTICES.md`, `LICENSE` and
+  `licenses/` (byte-verified pinned copies plus deduplicated normalized
+  `licenses/texts/<sha256>.txt`).
+- **Traceability:** 307 lock packages = 50 Rune git + 254 registry + 3
+  workspace/local; 299 traceable; 8 UNKNOWN (7 registry crates with no shipped
+  text + `rune-a11y`); 199 unique normalized texts; 208 bundle files; 6 pinned
+  license copies verified against pin and pinned checkout. `--require-clear`
+  requires zero UNKNOWN, `clear_for_release=true`, every package `traceable`
+  with valid license and collected text/notice files; the Preview workflow runs
+  `cargo fetch --locked` and `--require-clear` in supply-chain and build jobs
+  before package/publish, failing closed while 8 UNKNOWN remain.
+- **Rune obligations preserved:** `rune-svg` MIT AND BSD-3-Clause,
+  `rune-text-fonts` MIT AND OFL-1.1 with Inter/IBM Plex Mono, root Rune LICENSE
+  and THIRD_PARTY_NOTICES, all six recorded pinned copies verified; `rune-a11y`
+  remains UNKNOWN with AccessKit/Chromium/kurbo notice. Missing Rune
+  BSD/OFL/A11y/root notice fails closed.
+- **Packager/verifier:** `desktop_release_package.py` requires and copies
+  generated `THIRD_PARTY_LICENSES.md`, `THIRD_PARTY_NOTICES.md` and recursive
+  `licenses/`, records their SHA-256 in the manifest, and verifies inventory
+  bundle hashes; all existing tag/arm64/Mach-O/archive/stable safety checks are
+  preserved. Contract test `PASS=23` includes wrong SPDX, missing text,
+  unknown package, missing Rune notices and tampered notice/hash negatives.
+- **Not closed:** 8 UNKNOWN/legal-review items block `--require-clear` and
+  Preview publication; no legal advice or legal clearance is claimed, no tag/
+  Release/GA/Done status change, no real signing. Evidence: full generated
+  bundle and MANIFEST under `docs/status/evidence/min38/d6e/`.

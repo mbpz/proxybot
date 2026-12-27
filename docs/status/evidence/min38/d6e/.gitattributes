@@ -1,0 +1,4 @@
+# Preserve byte-identical pinned license copies (including IBM Plex CRLF) and
+# ignore whitespace inherited from verbatim license texts in evidence checks.
+licenses/** -text -whitespace
+THIRD_PARTY_LICENSES.md -whitespace

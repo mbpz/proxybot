@@ -1,0 +1,11 @@
+date=2026-12-27
+os=Darwin 27.3.0 arm64
+python=Python 3.12.2
+cargo=cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+lock_packages=307
+lock_sha256=d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead
+rune_rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75
+local_registry_crate_cache_count=483
+pinned_rune_checkout_present=1
+network_used_for_generation=false (reads local fetched registry cache and pinned checkout only)
