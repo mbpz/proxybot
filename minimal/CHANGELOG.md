@@ -1,30 +1,52 @@
 # ProxyBot minimal changelog
 
-## [Unreleased] — open-source community closure documentation/CI
+## [2.2.0] — 2026-12-27
 
-No new version/tag/Release has been created. Documentation and release CI now
-reflect the owner's open-source community policy (ADR-0020) and the Gateway
-status decision; business/Rust behavior is unchanged:
+**Unsigned open-source community build; includes the Rust WireGuard Gateway
+Release Candidate.** Prepared for the upcoming `minimal-v2.2.0` tag/CI
+publication by the supervisor; this source/changelog entry is not a claim that
+the tag or GitHub Release already exists. Historical 2.1.1 release notes and
+assets remain unchanged.
 
-- **Unsigned community distribution:** macOS Developer ID signing/notarization/
-  stapling/Gatekeeper are no longer release blockers or claimed. The release
-  workflow performs no Apple signing or ad-hoc signing step and requires
+### Added / Changed (release content)
+
+- **Rust-native WireGuard Gateway Release Candidate, opt-in**
+  (`proxybot gateway start --transport wireguard`): no root/TUN/pf/launchd or
+  sing-box required; authenticated handoff, WireGuard-confirmed device
+  registry, DNS/UDP/QUIC/IPv6 fail-closed policy, `gateway doctor` and Web UI
+  gateway panel/status timeline. Physical iPhone/Android/desktop WireGuard
+  matrix (MIN-24) is **not complete** and no physical-device acceptance is
+  claimed.
+- **Gateway remains Beta** (MIN-26 decision / ADR-0020): legacy default
+  `gateway start` remains **SingBox Beta compatibility** (root/TUN/pf +
+  operator-supplied external GPL-3.0 sing-box, never bundled); WireGuard is
+  explicit RC opt-in; explicit `--transport singbox` remains fallback/rollback;
+  no GA/default switch/stable Gateway Release is claimed.
+- **Unsigned community distribution:** open-source community build outside the
+  Apple App Store; macOS artifacts are checksum-verified **unsigned / not
+  Developer ID signed / not notarized**; no Apple Developer ID, notarization,
+  stapling or Gatekeeper verification is required or claimed. The release
+  workflow performs no Developer ID or ad-hoc signing step and requires
   unsigned-community status reports; the release manifest rejects forged
-  signed/notarized claims. Existing 2.1.1 assets remain unsigned history; on
-  arm64 the Rust linker may attach an ad-hoc linker signature (not Apple
-  signing).
-- **Gateway Beta/RC decision:** Gateway remains Beta; WireGuard remains Release
-  Candidate opt-in (`--transport wireguard`); legacy default `gateway start`
-  remains SingBox Beta compatibility; explicit `--transport singbox` remains
-  fallback/rollback. No GA/default switch/stable Gateway Release; physical
-  iPhone/Android/desktop WireGuard matrix (MIN-24) remains uncovered and is
-  recommended Canceled/non-blocking for community Preview.
-- **Standalone/no-sing-box/unInstall data boundary unchanged:** no sing-box/GPL
-  binary is bundled; six license-text `UNKNOWN` crates remain disclosed (not
-  legal advice/clearance).
-- Published `minimal-v2.1.1` tag predates the Rust WireGuard Gateway code; use
-  current source/local unsigned community build or a future owner-published
-  unsigned release for Gateway RC.
+  signed/notarized claims. On arm64 macOS the Rust linker may attach an ad-hoc
+  linker signature (`adhoc,linker-signed`), which is not Apple signing.
+  Gatekeeper may warn or block depending on download path/policy.
+- Explicit HTTP proxy / local Web UI / CA / capture history, rules, HAR export,
+  profile lease and the existing platform boundaries remain; no sing-box/GPL
+  binary is bundled (release archives/manifest reject such entries).
+- Dependency/license inventory/SBOM/notice bundle regenerated for the 2.2.0
+  lock/version; six license-text `UNKNOWN` crates remain explicitly disclosed
+  (engineering notice bundle, **not legal advice or legal clearance**).
+- CLI version is **2.2.0** in `minimal/Cargo.toml` and synchronized in
+  `minimal/Cargo.lock`; version-related tests updated accordingly. No Rust
+  business logic was changed for this release-preparation commit.
+
+### Notes
+
+- `minimal-v2.1.1` and earlier published tags/releases remain immutable
+  history; published 2.1.1 assets predate the Rust WireGuard Gateway code.
+- `minimal-v2.2.0` tag creation, CI publication and Linear updates are
+  supervisor actions after review; this branch creates no tag/Release.
 
 ## [2.1.1] — 2026-12-26
 

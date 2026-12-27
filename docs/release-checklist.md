@@ -5,9 +5,11 @@ The prepared 2.0.1 candidate was never tagged or published and is superseded by
 The pushed `minimal-v2.1.0` tag is preserved but produced no GitHub Release:
 release run `51887485377` passed validate/Windows x64/macOS x64, while the arm64
 `macos-14` build was cancelled twice before runner allocation and publish was
-skipped. This checklist covers the published 2.1.1 release (the pushed 2.1.0 tag remains
-unreleased). 2.1.1 is the current published release; 2.0.0 remains previously
-published.
+skipped. This checklist covers the published 2.1.1 release history (the pushed 2.1.0 tag remains
+unreleased), and adds the **2.2.0 release-preparation section below**. 2.1.1 remains the latest
+published release until the supervisor creates the `minimal-v2.2.0` tag and CI publishes; 2.0.0
+remains previously published. Source version is now **2.2.0** and includes the Rust WireGuard
+Gateway RC; historical 2.1.1 assets/notes are unchanged.
 
 Gateway is Beta. The items below are the evidence/release gates, not a wish
 list; normally every blocking gate must pass before a general-availability
@@ -28,6 +30,40 @@ block unsigned downloads; no frictionless Gatekeeper claim is made. The 2.1.1
 items below are historical/scoped release evidence; the current closure policy
 and MIN-23/MIN-24/MIN-26/MIN-15 decisions are recorded in ADR-0020 and
 `docs/status/2026-12-27-gateway-opensource-closure.md`.
+
+## 2.2.0 release preparation — upcoming `minimal-v2.2.0` (2026-12-27, not yet published)
+
+This section is the authoritative checklist for the **unsigned open-source community
+2.2.0 release**; tag creation, CI publication and Linear updates are supervisor actions.
+Historical 2.1.1 sections below remain unchanged.
+
+- [x] **Version/lock consistency:** `minimal/Cargo.toml` and `minimal/Cargo.lock`
+  (`proxybot-min`) are **2.2.0**; version-sensitive tests and CHANGELOG updated;
+  no Rust business logic changed.
+- [x] **Release content:** `minimal/CHANGELOG.md` `[2.2.0]` records an unsigned
+  community build containing the Rust WireGuard Gateway RC opt-in
+  (`--transport wireguard`), Gateway remains Beta, legacy default remains
+  SingBox Beta compatibility, explicit `--transport singbox` fallback, physical
+  iPhone/Android/desktop matrix incomplete (MIN-24), and no Apple Developer ID/
+  notarization/stapling/Gatekeeper claim. Published 2.1.1 predates Gateway.
+- [x] **Unsigned community workflow/manifest:** `minimal-release.yml` has no
+  Apple secrets/signing gate; unsigned-community status reports are required;
+  manifest rejects forged signed/notarized claims (`test-release-assets-and-signing.sh`
+  PASS=7); version/lock validator PASS=11; license inventory `--check` OK
+  (300 locked/258 release union/255 external release, 6 `UNKNOWN` text crates
+  disclosed, no sing-box/GPL archive entry); local Rust/CLI tests pass.
+- [x] **Docs:** README/README.zh-CN, `minimal/README.md`, `docs/releasing.md`,
+  `docs/gateway-release-notes.md`, `docs/status.md`, getting-started/index
+  (EN/ZH) describe 2.2.0 as upcoming/prepared and keep 2.1.1 published history
+  accurate.
+- [ ] **Supervisor/CI only:** create annotated tag `minimal-v2.2.0` at the
+  reviewed commit, run tag CI/publish, verify manifest/checksums/unsigned
+  reports/archive contents/no-sing-box, then update Linear and published
+  release references. Not done by this branch.
+- [ ] **Non-claims:** no Apple Developer ID/notarization/stapling/Gatekeeper
+  acceptance, no App Store listing, no physical iPhone/Android/desktop
+  WireGuard acceptance, no qualified GPL legal clearance; Gatekeeper may
+  warn/block unsigned downloads.
 
 **2.1.1 release decision (2026-12-26, maintainer/supervisor):** maintainer and
 supervisor authorized publishing 2.1.1 with the limitations disclosed

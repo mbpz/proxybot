@@ -2,9 +2,13 @@
 
 **A lightweight MITM traffic debugger for mobile developers.**
 
-The current published CLI is **2.1.1** as **`minimal-v2.1.1`** (GitHub Release
+The latest **published** CLI is **2.1.1** as **`minimal-v2.1.1`** (GitHub Release
 `ProxyBot CLI v2.1.1`, published 2026-12-26T03:49:54Z) for macOS arm64/x64 and
-Windows x64 with verified SHA-256 checksums. All 10 release assets matched
+Windows x64 with verified SHA-256 checksums. **Source version 2.2.0 is prepared
+for the upcoming `minimal-v2.2.0` unsigned community release** (includes Rust
+WireGuard Gateway RC; Gateway remains Beta/legacy SingBox Beta default; physical
+matrix incomplete; no Apple signing/notarization/Gatekeeper claim); tag/CI
+publication is a supervisor action and has not occurred. All 10 release assets matched
 `.sha256` files and GitHub API digests. Hosted CI run `51889312128` passed
 macOS/Windows tests; Pages run `51889312113` succeeded. The previous
 `minimal-v2.0.0` release remains published and unchanged. The earlier 2.0.1
@@ -29,8 +33,9 @@ policy (ADR-0020): Apple Developer ID signing/notarization/Gatekeeper are no
 longer release blockers or claimed; published and future community macOS
 archives are checksum-verified **unsigned / not Developer ID signed / not
 notarized** (arm64 linker ad-hoc signature may exist; not Apple signing).
-Published 2.1.1 predates the Rust WireGuard Gateway code; current source/local
-unsigned build is the Gateway RC path.
+Published 2.1.1 predates the Rust WireGuard Gateway code; source version 2.2.0
+(prepared for upcoming `minimal-v2.2.0`) and a current source/local unsigned
+build are the Gateway RC path.
 
 ProxyBot is one Rust CLI plus a local web UI. It starts an explicit HTTP proxy,
 terminates TLS with a local CA, records HTTP/HTTPS/WebSocket traffic, and can
@@ -38,18 +43,22 @@ optionally run a Gateway Beta for full-device TCP testing.
 
 !!! warning "Gateway Beta"
 
-    Explicit HTTP proxy is the supported default. Gateway Beta is macOS only and requires root and
-    a user-supplied sing-box; it is not a bundled dependency. See
-    [Gateway Beta](gateway-beta.md) before enabling it.
+    Explicit HTTP proxy is the supported default. Gateway remains Beta; WireGuard
+    is Release Candidate opt-in (`--transport wireguard`) and legacy SingBox Beta
+    compatibility remains the default/fallback requiring root and a user-supplied
+    sing-box (not bundled). Physical iPhone/Android/desktop WireGuard matrix is
+    incomplete. See [Gateway Beta](gateway-beta.md) before enabling it.
 
 !!! note "License and signing"
 
     ProxyBot is MIT-licensed. Gateway Beta uses a separately installed, unmodified GPL-3.0
     sing-box that ProxyBot does not bundle or modify; the operator supplies it and is responsible
-    for GPL compliance. Published 2.0.0 and 2.1.1 macOS archives are checksum-verified but unsigned and not
-    notarized; Gatekeeper behavior depends on download path and host policy. See
-    [distribution, GPL and signing boundary](legal/sing-box.md) and ADR-0014 before bundling,
-    modifying or commercial/external distribution.
+    for GPL compliance. Published 2.0.0/2.1.1 and upcoming 2.2.0 community macOS
+    archives are checksum-verified **unsigned / not Developer ID signed / not
+    notarized**; no Apple signing/Gatekeeper acceptance is claimed (arm64 linker
+    ad-hoc signature is not Apple signing). Gatekeeper behavior depends on download
+    path and host policy. See [distribution/GPL boundary](legal/sing-box.md),
+    ADR-0014 and ADR-0020 before bundling/modifying/commercial distribution.
 
 ## Start here
 
@@ -83,8 +92,9 @@ sing-box binary with `-tags with_gvisor` (never bundled). Under the MIN-26
 decision (ADR-0020) Gateway stays Beta, WireGuard stays RC opt-in, and the
 legacy `gateway start` default remains SingBox Beta compatibility with explicit
 `--transport singbox` fallback; no GA/default switch is claimed. Current source
-includes Gateway RC; published 2.1.1 predates it. See
-[Gateway Beta](gateway-beta.md) and [community release notes](gateway-release-notes.md).
+source version 2.2.0 (prepared for upcoming `minimal-v2.2.0`) includes Gateway
+RC; published 2.1.1 predates it. See [Gateway Beta](gateway-beta.md) and
+[community release notes](gateway-release-notes.md).
 
 ## What it records
 

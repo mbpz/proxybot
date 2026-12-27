@@ -17,7 +17,7 @@ qualified open-source licensing professional review the obligations.
 | Tested validation baseline | sing-box v1.14.4, revision `c005f35300ce76427dc285481ec5695f5b179cd2`, Go 1.26.10, tags include `with_gvisor`, `with_quic` (from earlier validation record) |
 | Runtime version check | **not enforced**; gateway checks binary path and runs `sing-box check -c <config>`, then launches; no `sing-box version`/revision/build-tag validation |
 | Where binary comes from | operator supplies via `--singbox`, `PROXYBOT_SINGBOX_BIN`, known paths or `PATH` |
-| macOS code signing | **unsigned open-source community policy (ADR-0020)**: no Developer ID signing, no notarization, no stapling, no Gatekeeper verification required or claimed; published 2.0.0/2.1.1 and future community artifacts are labeled unsigned / not Developer ID signed / not notarized (arm64 Rust linker may attach an ad-hoc linker signature; not Apple signing) |
+| macOS code signing | **unsigned open-source community policy (ADR-0020)**: no Developer ID signing, no notarization, no stapling, no Gatekeeper verification required or claimed; published 2.0.0/2.1.1 and upcoming 2.2.0 community artifacts are labeled unsigned / not Developer ID signed / not notarized (arm64 Rust linker may attach an ad-hoc linker signature; not Apple signing) |
 | Windows code signing | no Authenticode step in packaging/release workflow (`unsigned` in the release manifest) |
 | Rust release artifact | Rust-native WireGuard-first Gateway path is compiled in; no sing-box binary/source is bundled, linked or redistributed. Legacy `gateway start` default selection remains SingBox Beta compatibility under the MIN-26 decision (ADR-0020: no default switch); WireGuard is explicit `--transport wireguard` |
 
@@ -63,7 +63,7 @@ qualified open-source licensing professional review the obligations.
     `developerIdSigned=false`, `notarized=false`, `gatekeeperVerified=false`),
     and `generate-release-manifest.py` requires those reports while rejecting
     forged signed/notarized claims.
-  - Published 2.0.0 and 2.1.1 assets and future community artifacts are
+  - Published 2.0.0/2.1.1 assets and the upcoming 2.2.0 community artifacts are
     **unsigned / not Developer ID signed / not notarized**. On arm64 macOS the
     Rust linker may embed an ad-hoc linker signature (`adhoc,linker-signed`);
     that is a toolchain artifact, not Apple signing, not notarization and not

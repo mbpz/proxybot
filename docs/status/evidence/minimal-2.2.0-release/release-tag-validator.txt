@@ -1,0 +1,12 @@
+PASS: matching annotated tag resolves to its commit and version
+PASS: branch commit differing from tag commit is rejected before build
+PASS: tag version differing from Cargo.toml is rejected
+PASS: missing tag is rejected
+PASS: malformed tag is rejected
+PASS: Cargo.lock version mismatch is rejected
+PASS: missing Cargo.lock is rejected
+PASS: lightweight tag is rejected (annotated release tag required)
+PASS: tag-only release and separate non-publishing trial workflow assertions
+PASS: Windows smoke reads paginated /api/requests items
+PASS: arm64 release/trial builds use supported macos-latest runner
+RELEASE-VALIDATION RESULT: PASS=11

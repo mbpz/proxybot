@@ -12,6 +12,10 @@ Web UI、本地生成的 CA，以及可选的 macOS Gateway Beta（Rust 原生 W
 显式 SingBox Beta 兼容路径使用单独安装的 GPL-3.0 sing-box，绝不捆绑在发布包中）。
 macOS 社区发布包均为 **unsigned / 未 Developer ID 签名 / 未公证**（ADR-0020）。
 
+**即将发布的版本：** 源码版本 **2.2.0** 已为即将生成的 `minimal-v2.2.0` tag/CI
+发布准备，包含 Rust WireGuard Gateway RC；在监督创建 tag 并由 CI 发布之前，
+最新**已发布**版本仍为 **2.1.1**（其 tag 早于 Rust WireGuard Gateway 代码）。
+
 请仅在你拥有或获准测试的设备、应用和网络上使用 ProxyBot。抓包流量、私钥和
 证书均属于敏感信息。
 
@@ -36,15 +40,17 @@ curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh 
 proxybot --version
 ```
 
-已发布的 **2.1.1** 是用于显式 HTTP 代理的未签名社区版，其 tag（`5eba36e`）
-早于 Rust WireGuard Gateway 实现。要立即使用当前 Gateway RC，可从当前源码
-构建并安装未签名社区包：
+最新**已发布**的 **2.1.1** 是用于显式 HTTP 代理的未签名社区版，其 tag（`5eba36e`）
+早于 Rust WireGuard Gateway 实现。源码版本 **2.2.0** 已为即将生成的
+`minimal-v2.2.0` tag/CI 发布准备，包含 Rust WireGuard Gateway RC；在发布之前，
+可先从当前源码构建并安装未签名社区包：
 
 ```bash
 sh minimal/package.sh
 (cd minimal/dist && shasum -a 256 -c proxybot-min-*-apple-darwin.tar.gz.sha256)
 PROXYBOT_LOCAL_ARCHIVE="$PWD/minimal/dist/$(ls minimal/dist | grep 'proxybot-min-.*\.tar\.gz$' | head -1)" \
   PROXYBOT_PREFIX="$HOME/.local/bin" sh minimal/install.sh
+proxybot --version                     # 源码构建：proxybot 2.2.0
 ```
 
 这些产物是 **unsigned 社区构建**：不要求也不声称 Developer ID 签名、公证、
@@ -101,8 +107,9 @@ opt-in；旧默认 `gateway start` 仍为 SingBox Beta 兼容；不做 GA/默认
   `-tags with_gvisor` 构建的 sing-box v1.14.4 兼容二进制（ProxyBot 不捆绑）。
   显式 `--transport singbox` 保持为回退/回滚路径。
 
-包含 Rust WireGuard Gateway 的社区构建需由当前源码或未来 owner 发布的未签名
-社区包提供（已发布 2.1.1 早于 Gateway 代码）。
+源码版本 **2.2.0**（为即将生成的 `minimal-v2.2.0` 准备）包含 Rust WireGuard
+Gateway RC；已发布 2.1.1 早于 Gateway 代码。在监督打 tag 并由 CI 发布未签名
+2.2.0 资产前，请从当前源码构建/安装。
 
 ```bash
 # 终端 1：普通用户启动本地 HTTP 代理/捕获入口
@@ -164,8 +171,13 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
 
 ## 状态与限制
 
-- **最新版本：** ProxyBot CLI **2.1.1**，提供 macOS arm64/x64 和 Windows x64
-  发布包。详见[发布说明](docs/status/2026-12-26-release-2.1.1.md)。
+- **最新已发布版本：** ProxyBot CLI **2.1.1**，提供 macOS arm64/x64 和 Windows
+  x64 发布包（[发布说明](docs/status/2026-12-26-release-2.1.1.md)）。
+  **即将准备的版本：** 源码 **2.2.0** 对应 `minimal-v2.2.0`（未签名社区版，
+  包含 Rust WireGuard Gateway RC opt-in；Gateway 保持 Beta，旧默认为 SingBox
+  Beta 兼容；物理矩阵未完成；不声称 Apple 签名/公证/Gatekeeper）；tag/CI 发布
+  由监督执行，尚未发生。详见 [Gateway 社区发布说明](docs/gateway-release-notes.md)
+  和 [2.2.0 changelog](minimal/CHANGELOG.md)。
 - **HTTP 代理**是受支持的核心模式，只能捕获遵循代理配置的应用。使用证书固定的
   应用可能拒绝拦截，可将其加入直通列表。
 - **Windows x64**提供 CLI、显式 HTTP 代理、Web UI、规则和 HAR 导出，但尚未完成
@@ -173,7 +185,7 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
 - **Gateway Beta**仅支持 macOS，并存在额外的路由与兼容性限制，不属于核心 HTTP
   代理的支持承诺。
 - **签名/分发：** 开源社区版，不上架 Apple App Store（ADR-0020）。已发布
-  2.0.0/2.1.1 及未来社区 macOS 包均为校验和验证的 **unsigned / 未 Developer ID
+  2.0.0/2.1.1 及即将发布的 2.2.0 社区 macOS 包均为校验和验证的 **unsigned / 未 Developer ID
   签名 / 未公证** 产物；release workflow 不要求 Apple 凭据，也不执行 Developer
   ID/公证/staple/Gatekeeper 验证或 ad-hoc 签名步骤（arm64 链接器 ad-hoc 链接
   签名属于工具链行为，不是 Apple 签名）。Gatekeeper 可能按下载路径/策略警告

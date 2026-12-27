@@ -111,9 +111,11 @@ parent that silently requires a future GA/default switch.
 - Open-source users can download/install the published unsigned community CLI
   for the explicit HTTP-proxy workflows and can build/install the current
   unsigned community binary from source (including the Rust WireGuard Gateway
-  RC opt-in). A **new published Gateway release is still a separate owner
-  action**; this branch creates no tag/Release and the existing 2.1.1 tag
-  predates the new Rust WireGuard Gateway code.
+  RC opt-in). Source version **2.2.0** is prepared for the upcoming
+  `minimal-v2.2.0` unsigned community release, which includes the Rust
+  WireGuard Gateway RC. A **new published Gateway release is still a separate
+  owner/CI action**; the existing 2.1.1 tag predates the new Rust WireGuard
+  Gateway code and remains unchanged.
 - Apple-signed/notarized/Gatekeeper-verified claims are removed from release
   requirements and documentation; unsigned/Gatekeeper limitations remain
   visible.

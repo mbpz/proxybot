@@ -1,6 +1,6 @@
 [package]
 name = "proxybot-min"
-version = "2.1.1"
+version = "2.2.0"
 edition = "2021"
 description = "Minimal macOS and Windows traffic debugger with a local web UI"
 license = "MIT"

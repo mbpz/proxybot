@@ -30,7 +30,7 @@ MIN-26 GA decision (see `docs/gateway-compatibility-migration.md`).
 
 Release graph: 258 packages (255 external + 3 workspace);
 locked packages: 300 (297 external).
-Lockfile SHA-256: `6c5002208240945e659701872cf374bf9f69bdc0bf929d997b44d3571113fc5b`.
+Lockfile SHA-256: `e205ecdbf79ab36e24fcd8c344e4b64e8d4e8ecec622af7790f79ea7bfdbf3e8`.
 
 ## License texts by crate
 

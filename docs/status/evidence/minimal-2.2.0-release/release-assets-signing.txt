@@ -1,0 +1,9 @@
+PASS: license inventory, SBOM and notice bundle are current and deterministic
+inventory/SBOM/license-text assertions passed
+PASS: inventory lists actual lock/release graph, no GPL/sing-box, key licenses and UNKNOWN text gaps
+PASS: release manifest maps source tag/commit, checksums, licenses and unsigned community macOS reports deterministically
+PASS: release manifest rejects forged signed/notarized claims in unsigned community reports
+PASS: release manifest rejects a checksum mismatch
+PASS: release manifest rejects an archive containing a sing-box entry
+PASS: unsigned community release workflow: no Apple secrets/signing gates; build < unsigned report < package/upload; manifest/tag-only/trial guards
+RELEASE-ASSETS-AND-SIGNING RESULT: PASS=7

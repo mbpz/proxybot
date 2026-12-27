@@ -1,0 +1,7 @@
+Version/lock/inventory consistency
+minimal_Cargo_toml_package_version=2.2.0
+minimal_Cargo_lock_proxybot_min_version=['2.2.0']
+inventory_scope_version=2.2.0
+sbom_metadata_component_version=2.2.0
+lock_sha256=e205ecdbf79ab36e24fcd8c344e4b64e8d4e8ecec622af7790f79ea7bfdbf3e8
+VERSION_LOCK_INVENTORY_CONSISTENT=true

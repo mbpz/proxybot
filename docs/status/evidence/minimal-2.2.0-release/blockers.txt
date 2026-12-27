@@ -1,0 +1,7 @@
+2.2.0 release preparation non-claims / supervisor actions
+- minimal-v2.2.0 tag and GitHub Release NOT created here; supervisor must review, tag reviewed commit and let CI publish; verify assets/manifest after publication.
+- Latest published assets remain 2.1.1 (predates Rust WireGuard Gateway); upcoming 2.2.0 includes Gateway RC; historical 2.1.1 saved unchanged.
+- No App Store, Apple Developer ID/notarization/stapling/Gatekeeper acceptance; unsigned community artifacts only (arm64 linker ad-hoc signature is not Apple signing).
+- Gateway remains Beta; WireGuard RC opt-in; legacy default SingBox Beta compatibility; explicit --transport singbox fallback; no GA/default switch/stable Gateway Release.
+- Physical iPhone/Android/desktop WireGuard matrix incomplete (MIN-24), Windows/Intel physical lanes not passed, qualified GPL/legal review not clearance; six license-text UNKNOWN crates disclosed.
+- No Rust business-code changes; no new performance/physical evidence claimed.
