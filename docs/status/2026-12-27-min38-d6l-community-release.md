@@ -10,9 +10,9 @@
   report/evidence are changed. `desktop/src/**`, `minimal/**`, D6-K stable
   signing scripts/workflow, package/icon scripts, D6-G/D6-H files and cmux
   Gateway docs are untouched.
-- **Status:** **engineering work complete; pending supervisor review.**
-  MIN-38 is not marked Done; no tag or Release was created and no
-  main/push/Linear/tag/Release change was made.
+- **Status:** **independently reviewed and merged into `main` at `8363b3c`.**
+  This task created no tag or Release and made no signed/notarized claims;
+  actual publication remains the separate release step.
 
 ## 0. Owner decision and two modes
 
@@ -203,3 +203,21 @@ Observed:
 | `rune-a11y@0.0.1` license clearance | Still **UNKNOWN**; community policy is notice-preserved and requires verified AccessKit/kurbo/Chromium texts, RUNE-A11Y notice, registry notices and SBOM. Not a license-clearance rewrite or legal conclusion. |
 | Windows x64 | Compile-only boundary; no Windows Preview artifact or Windows signing claim. |
 | Other product/device/Apple-external gates | Physical devices, root/Gateway, clean external Mac, signing/notarization and MIN-38 Done are not claimed. cmux Gateway docs and D6-J files were not touched. |
+
+## 6. Supervisor verification and merge
+
+- The supervisor independently verified that strict `--require-clear` without a
+  community policy still exits 1 with the one `rune-a11y` UNKNOWN, while the
+  explicit hash-pinned owner policy makes the notice-preserved community
+  Preview generation pass. In community mode `rune-a11y` remains
+  `license=UNKNOWN`; no SPDX or legal conclusion was rewritten.
+- Independent checks on `d5c27b2`: policy validation **PASS**, community
+  `--require-clear --community-release-policy ... --verify-output` **PASS**,
+  contract suite **PASS=29**, and all **227** D6-L evidence-manifest entries
+  verified OK. The resulting bundle has 307 packages, 306 traceable, 1
+  disclosed UNKNOWN, 204 unique normalized texts and 213 bundle files.
+- D6-L was merged into `main` at `8363b3c`. The parent MIN-38 evidence manifest
+  records `./d6l/MANIFEST.sha256` with digest
+  `c6abcaba8e3ff4e8f10971984eee26363ad7efe18c68acd2db87ebf4b8d6d1e9`.
+  Actual unsigned community publication is a separate external release step;
+  this merge alone does not claim a downloaded artifact already exists.
