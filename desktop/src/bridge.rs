@@ -15,16 +15,19 @@
 //! cancelled and joined (the `BridgeBackend` drop marker in tests models that release order).
 
 use crate::d5_bridge::{
-    D5BridgeEvent, D5DeviceData, D5DeviceRequest, D5GatewayControlResponse, D5GatewayStatusEvent,
-    D5PeerAdminEvent, D5SetupData,
+    D5BridgeEvent, D5DeviceData, D5DeviceRequest, D5GatewayControlResponse,
+    D5GatewayDoctorResponse, D5GatewayStatusEvent, D5PeerAdminEvent, D5SetupData,
 };
+use crate::doctor::GatewayDoctorReport;
 use crate::redaction::{RedactedText, redact_text};
 pub use crate::traffic::{
     TrafficDetailRequest, TrafficDetailResponse, TrafficDetailView, TrafficExportRequest,
     TrafficExportResponse, TrafficExportResult, TrafficFailure, TrafficLiveBatch, TrafficQueryData,
     TrafficQueryRequest, TrafficQueryResponse, TrafficRow,
 };
-use proxybot_core::{GatewayControlOutcome, GatewayControlRequest, GatewayUiStatus, SourceGroups};
+use proxybot_core::{
+    GatewayControlOutcome, GatewayControlRequest, GatewayUiStatus, SourceGroups, TransportId,
+};
 use proxybot_engine::gateway::wireguard_peer::{PeerDelivery, PeerSummary};
 use proxybot_engine::{PeerAdminCommand, PeerAdminResponse};
 use rune::Waker;
@@ -444,6 +447,7 @@ pub enum BridgeCommand {
     D5Device(D5DeviceRequest),
     D5GatewayStatus,
     D5GatewayControl(GatewayControlRequest),
+    D5GatewayDoctor(TransportId),
     D5Setup,
     D5PeerAdmin {
         command: PeerAdminCommand,
@@ -778,6 +782,20 @@ pub trait BridgeBackend: Send + 'static {
         Ok(None)
     }
 
+    /// Read-only engine compatibility doctor for one explicit transport.
+    /// Implementations must not start/stop a gateway, elevate privileges or
+    /// include secrets in the report.
+    fn d5_gateway_doctor(
+        &mut self,
+        transport: TransportId,
+    ) -> Result<GatewayDoctorReport, BridgeBackendError> {
+        let _ = transport;
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            "Gateway doctor is not available for this backend",
+        ))
+    }
+
     fn d5_gateway_control(
         &mut self,
         request: GatewayControlRequest,
@@ -864,6 +882,13 @@ impl<T: BridgeBackend + ?Sized> BridgeBackend for Box<T> {
         (**self).d5_gateway_status()
     }
 
+    fn d5_gateway_doctor(
+        &mut self,
+        transport: TransportId,
+    ) -> Result<GatewayDoctorReport, BridgeBackendError> {
+        (**self).d5_gateway_doctor(transport)
+    }
+
     fn d5_gateway_control(
         &mut self,
         request: GatewayControlRequest,
@@ -900,6 +925,7 @@ enum BackendRequestKind {
     D5Device(D5DeviceRequest),
     D5GatewayStatus,
     D5GatewayControl(GatewayControlRequest),
+    D5GatewayDoctor(TransportId),
     D5Setup,
     D5PeerAdmin {
         command: PeerAdminCommand,
@@ -923,6 +949,7 @@ enum D5BackendReply {
     Device(D5DeviceData),
     GatewayStatus(Option<Box<GatewayUiStatus>>),
     GatewayControl(GatewayControlOutcome),
+    GatewayDoctor(Box<GatewayDoctorReport>),
     Setup(Option<D5SetupData>),
     PeerAdmin(PeerAdminResponse),
 }
@@ -1070,6 +1097,19 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             d5: Some(result.map(D5BackendReply::GatewayControl)),
                         });
                     }
+                    BackendRequestKind::D5GatewayDoctor(transport) => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.d5_gateway_doctor(transport);
+                        let _ = reply.send(BackendReply {
+                            result: Ok(None),
+                            events: None,
+                            traffic: None,
+                            d5: Some(
+                                result
+                                    .map(|report| D5BackendReply::GatewayDoctor(Box::new(report))),
+                            ),
+                        });
+                    }
                     BackendRequestKind::D5Setup => {
                         let Some(b) = backend.as_mut() else { break };
                         let result = b.d5_setup();
@@ -1154,6 +1194,8 @@ pub struct MockEngineBackend {
     clear_error: Option<String>,
     reconnect_error: Option<String>,
     drop_marker: Option<Arc<AtomicBool>>,
+    gateway_doctor_singbox: Option<Result<GatewayDoctorReport, String>>,
+    gateway_doctor_wireguard: Option<Result<GatewayDoctorReport, String>>,
 }
 
 #[cfg(test)]
@@ -1206,11 +1248,25 @@ impl MockEngineBackend {
             clear_error: None,
             reconnect_error: None,
             drop_marker: None,
+            gateway_doctor_singbox: None,
+            gateway_doctor_wireguard: None,
         }
     }
 
     pub fn with_drop_marker(mut self, marker: Arc<AtomicBool>) -> Self {
         self.drop_marker = Some(marker);
+        self
+    }
+
+    pub fn with_gateway_doctor(
+        mut self,
+        transport: TransportId,
+        result: Result<GatewayDoctorReport, String>,
+    ) -> Self {
+        match transport {
+            TransportId::SingBox => self.gateway_doctor_singbox = Some(result),
+            TransportId::WireGuard => self.gateway_doctor_wireguard = Some(result),
+        }
         self
     }
 
@@ -1325,6 +1381,19 @@ impl BridgeBackend for MockEngineBackend {
             return Err(BridgeBackendError::new(BackendErrorKind::Backend, error));
         }
         Ok(self.build_snapshot())
+    }
+
+    fn d5_gateway_doctor(
+        &mut self,
+        transport: TransportId,
+    ) -> Result<GatewayDoctorReport, BridgeBackendError> {
+        let configured = match transport {
+            TransportId::SingBox => self.gateway_doctor_singbox.clone(),
+            TransportId::WireGuard => self.gateway_doctor_wireguard.clone(),
+        };
+        configured
+            .unwrap_or_else(|| Err("Gateway doctor is not available for this backend".into()))
+            .map_err(|error| BridgeBackendError::new(BackendErrorKind::Backend, error))
     }
 }
 
@@ -1528,6 +1597,7 @@ impl EngineBridge {
             | BridgeCommand::D5Device(_)
             | BridgeCommand::D5GatewayStatus
             | BridgeCommand::D5GatewayControl(_)
+            | BridgeCommand::D5GatewayDoctor(_)
             | BridgeCommand::D5Setup
             | BridgeCommand::D5PeerAdmin { .. }
             | BridgeCommand::StressEvents { .. } => {
@@ -2057,6 +2127,38 @@ async fn bridge_task(
                                     error,
                                 },
                             )),
+                        )));
+                        wake();
+                    }
+                    BridgeCommand::D5GatewayDoctor(transport) => {
+                        let reply = call_backend(
+                            &backend_tx,
+                            BackendRequestKind::D5GatewayDoctor(transport),
+                        )
+                        .await;
+                        let (report, error) = match reply {
+                            Ok(BackendReply {
+                                d5: Some(Ok(D5BackendReply::GatewayDoctor(report))),
+                                ..
+                            }) => (Some(*report), None),
+                            Ok(BackendReply {
+                                d5: Some(Err(error)),
+                                ..
+                            }) => (None, Some(backend_error_message(&error))),
+                            Ok(_) => (
+                                None,
+                                Some(RedactedText::from_trusted_safe(
+                                    "unexpected D5 gateway doctor reply",
+                                )),
+                            ),
+                            Err(error) => (None, Some(backend_error_message(&error))),
+                        };
+                        queue.push(BridgeEvent::D5(Box::new(
+                            D5BridgeEvent::GatewayDoctor(Box::new(D5GatewayDoctorResponse {
+                                transport,
+                                report,
+                                error,
+                            })),
                         )));
                         wake();
                     }

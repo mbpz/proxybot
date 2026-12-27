@@ -4,10 +4,11 @@
 //! one-shot backend/EngineBridge channel.
 
 use crate::d5_models::D5DeviceCommand;
+use crate::doctor::GatewayDoctorReport;
 use crate::redaction::RedactedText;
 use proxybot_core::{
     CaCertificate, DeviceRecord, GatewayControlOutcome, GatewayControlRequest, GatewayUiStatus,
-    SetupInfo, SourceGroups,
+    SetupInfo, SourceGroups, TransportId,
 };
 use proxybot_engine::gateway::wireguard_peer::{EndpointChangeHint, PeerSummary, ServerRotation};
 
@@ -65,6 +66,15 @@ pub struct D5GatewayControlResponse {
     pub error: Option<RedactedText>,
 }
 
+/// Typed read-only doctor response. `report` is the engine compatibility
+/// doctor mapped 1:1 after redaction; `error` is an honest query failure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct D5GatewayDoctorResponse {
+    pub transport: TransportId,
+    pub report: Option<GatewayDoctorReport>,
+    pub error: Option<RedactedText>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum D5GatewayStatusEvent {
     Status(Box<GatewayUiStatus>),
@@ -77,6 +87,7 @@ pub enum D5BridgeEvent {
     DeviceError { message: RedactedText },
     GatewayStatus(D5GatewayStatusEvent),
     GatewayControl(Box<D5GatewayControlResponse>),
+    GatewayDoctor(Box<D5GatewayDoctorResponse>),
     Setup(Option<Box<D5SetupData>>),
     SetupError { message: RedactedText },
     PeerAdmin(D5PeerAdminEvent),

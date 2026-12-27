@@ -10,13 +10,14 @@ use crate::bridge::ConnectionState;
 use crate::ca_qr::PublicCaQrModel;
 use crate::d5_models::{D5DangerousAction, DeviceFilter, GatewayTrafficModel};
 use crate::dialogs::{confirm_dialog_view, toasts_view};
+use crate::doctor::{GatewayDoctorReport, GatewayDoctorStatus, availability_text, overall_text};
 use crate::guide::{GuideModel, WIFI_ONLY_GATEWAY_NOTE, WIREGUARD_ADVANCED_NOTE};
 use crate::lan::{NO_LAN_HINT, usable_lan_ip};
 use crate::navigation::NavRoute;
 use crate::redaction::RedactedText;
 use crate::theme::{ThemeMode, Tokens};
 use proxybot_core::TransportId;
-use rune::{Cx, El, GrowthSpec, ScrollSpec, TextStyle, Tx, col, el, row, text, text_input};
+use rune::{Color, Cx, El, GrowthSpec, ScrollSpec, TextStyle, Tx, col, el, row, text, text_input};
 
 pub fn view(state: &AppState, _cx: &mut Cx<AppState>) -> El {
     let tokens = Tokens::for_mode(if state.dark {
@@ -1487,6 +1488,100 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
     content
 }
 
+fn doctor_status_color(status: GatewayDoctorStatus, tokens: &Tokens) -> Color {
+    match status {
+        GatewayDoctorStatus::Blocked => tokens.danger,
+        GatewayDoctorStatus::Warning | GatewayDoctorStatus::Unknown => tokens.warning,
+        GatewayDoctorStatus::Info => tokens.base.text_secondary,
+        GatewayDoctorStatus::Ok => tokens.success,
+    }
+}
+
+fn doctor_overall_color(
+    report: Option<&GatewayDoctorReport>,
+    error: Option<&str>,
+    tokens: &Tokens,
+) -> Color {
+    match (report, error) {
+        (Some(report), _) => doctor_status_color(report.overall, tokens),
+        (None, Some(_)) => tokens.danger,
+        (None, None) => tokens.warning,
+    }
+}
+
+fn doctor_check_key(prefix: &str, id: &str) -> String {
+    let safe: String = id
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '_' {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("{prefix}-{safe}")
+}
+
+fn doctor_overall_element(
+    prefix: &str,
+    label: &str,
+    report: Option<&GatewayDoctorReport>,
+    error: Option<&str>,
+    tokens: &Tokens,
+) -> El {
+    text(format!("{label}：{}", overall_text(report, error)))
+        .key(format!("{prefix}-overall"))
+        .font(tokens.font_label)
+        .color(doctor_overall_color(report, error, tokens))
+        .wrap()
+}
+
+fn doctor_check_elements(
+    prefix: &str,
+    report: Option<&GatewayDoctorReport>,
+    tokens: &Tokens,
+) -> Vec<El> {
+    let Some(report) = report else {
+        return Vec::new();
+    };
+    report
+        .checks
+        .iter()
+        .map(|check| {
+            text(check.render_line())
+                .key(doctor_check_key(prefix, &check.id))
+                .font(tokens.font_caption)
+                .color(doctor_status_color(check.status, tokens))
+                .wrap()
+        })
+        .collect()
+}
+
+fn doctor_check_box(
+    prefix: &str,
+    report: Option<&GatewayDoctorReport>,
+    tokens: &Tokens,
+) -> Option<El> {
+    let report = report?;
+    if report.checks.is_empty() {
+        return None;
+    }
+    let mut box_el = col()
+        .key(format!("{prefix}-box"))
+        .w_full()
+        .h(84.0)
+        .min_h(0.0)
+        .gap(2.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        });
+    for child in doctor_check_elements(prefix, Some(report), tokens) {
+        box_el = box_el.child(child);
+    }
+    Some(box_el)
+}
+
 fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
     let mut content = col()
         .key("gateway-page")
@@ -1584,7 +1679,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
     )
     .on_press(|s: &mut AppState, tx: &mut Tx| {
         s.note_input(tx.input_time());
-        s.request_d5_gateway_status();
+        let _ = s.request_d5_gateway_refresh();
     });
     let start_singbox = button_base(
         "d5-gateway-start-singbox",
@@ -1639,26 +1734,25 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
         });
     });
     let wifi_supported = state.d5_setup.model().gateway_supported || model.supported;
+    let singbox_report = state.d5_gateway.doctor(TransportId::SingBox);
+    let singbox_error = state.d5_gateway.doctor_error(TransportId::SingBox);
+    let wireguard_report = state.d5_gateway.doctor(TransportId::WireGuard);
+    let wireguard_error = state.d5_gateway.doctor_error(TransportId::WireGuard);
     let availability = if !wifi_supported {
         "BLOCKED：当前平台不支持 macOS 透明网关；请回退到 HTTP 代理 + 公开 CA 二维码。".to_string()
-    } else if let Some(error) = state.d5_gateway.last_error() {
-        let error = RedactedText::new(error);
-        format!(
-            "BLOCKED/ERROR（已脱敏）：{}；请修复前置条件或回退 HTTP 代理。",
-            error.as_str()
-        )
-    } else if model.available {
-        format!(
-            "后端报告 available=true · health={} · source={}；仍需满足 macOS root/TUN/pf + 外部 GPL-3.0 sing-box（Desktop 不自提权）；共享 doctor 的 root/外部 sing-box/TUN-pf/lease/本地 capture proxy 检查未在此证明通过，不能仅凭 available 视为就绪。",
-            model.health_label, model.source
-        )
     } else {
-        format!(
-            "UNKNOWN/BLOCKED：需要 macOS root/TUN/pf + 外部 GPL-3.0 sing-box（ProxyBot 不捆绑、Desktop 不自提权）；后端当前未报告可用（health={} · source={}），前置条件未验证前不得视为就绪，请检查或回退 HTTP 代理。",
-            model.health_label, model.source
-        )
+        availability_text(singbox_report, singbox_error)
     };
-    let wifi_card = col()
+    let availability_color = if !wifi_supported {
+        tokens.danger
+    } else {
+        match (singbox_report, singbox_error) {
+            (Some(report), _) => doctor_status_color(report.overall, tokens),
+            (None, Some(_)) => tokens.danger,
+            (None, None) => tokens.warning,
+        }
+    };
+    let mut wifi_card = col()
         .key("gateway-wifi-card")
         .w_full()
         .gap(tokens.gap_xs)
@@ -1682,17 +1776,10 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
                 .wrap(),
         )
         .child(
-            text(format!("可用性状态：{availability}"))
+            text(availability)
                 .key("gateway-wifi-availability")
                 .font(tokens.font_label)
-                .color(tokens.warning)
-                .wrap(),
-        )
-        .child(
-            text("不可用/未知时回退：使用 HTTP 代理 + Setup/使用指南的公开 CA 二维码（不需要 root、TUN/pf 或外部 sing-box）。")
-                .key("gateway-wifi-fallback")
-                .font(tokens.font_caption)
-                .color(tokens.base.text_secondary)
+                .color(availability_color)
                 .wrap(),
         )
         .child(
@@ -1705,8 +1792,25 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
                 .child(refresh)
                 .child(start_singbox)
                 .child(stop_singbox),
-        );
-    let wireguard_advanced_card = col()
+        )
+        .child(doctor_overall_element(
+            "gateway-wifi-doctor",
+            "只读 doctor（SingBox/TUN/pf）",
+            singbox_report,
+            singbox_error,
+            tokens,
+        ));
+    if let Some(checks) = doctor_check_box("gateway-wifi-doctor-check", singbox_report, tokens) {
+        wifi_card = wifi_card.child(checks);
+    }
+    wifi_card = wifi_card.child(
+        text("不可用/未知时回退：使用 HTTP 代理 + Setup/使用指南的公开 CA 二维码（不需要 root、TUN/pf 或外部 GPL-3.0 sing-box）。doctor 仅只读检查，不会启动/停止网关，也不会提权或输出密钥。")
+            .key("gateway-wifi-fallback")
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap(),
+    );
+    let mut wireguard_advanced_card = col()
         .key("gateway-wireguard-advanced-card")
         .w_full()
         .gap(tokens.gap_xs)
@@ -1738,7 +1842,26 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
                 .flex_wrap()
                 .child(start_wireguard)
                 .child(stop_wireguard),
-        );
+        )
+        .child(doctor_overall_element(
+            "gateway-wireguard-doctor",
+            "只读 doctor（WireGuard VPN opt-in）",
+            wireguard_report,
+            wireguard_error,
+            tokens,
+        ));
+    if let Some(checks) =
+        doctor_check_box("gateway-wireguard-doctor-check", wireguard_report, tokens)
+    {
+        wireguard_advanced_card = wireguard_advanced_card.child(checks);
+    }
+    wireguard_advanced_card = wireguard_advanced_card.child(
+        text("高级 WireGuard 前置未满足时请回退 HTTP 代理 + 公开 CA 二维码；doctor 仅只读检查，不会启动/停止、提权或输出密钥。")
+            .key("gateway-wireguard-doctor-fallback")
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap(),
+    );
     content = content.child(
         col()
             .key("d5-gateway-controls")

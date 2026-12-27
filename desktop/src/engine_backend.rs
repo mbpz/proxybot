@@ -21,6 +21,7 @@ use crate::bridge::{
 };
 use crate::d5_bridge::{D5DeviceCommandOutcome, D5DeviceData, D5DeviceRequest, D5SetupData};
 use crate::d5_models::D5DeviceCommand;
+use crate::doctor::{GatewayDoctorCheck, GatewayDoctorReport, GatewayDoctorStatus};
 use crate::lan::usable_lan_ip;
 use crate::redaction::{RedactedText, redact_text};
 use crate::traffic::{
@@ -821,6 +822,28 @@ impl BridgeBackend for EngineBackend {
         }
     }
 
+    fn d5_gateway_doctor(
+        &mut self,
+        transport: TransportId,
+    ) -> Result<GatewayDoctorReport, BridgeBackendError> {
+        self.ensure_open()?;
+        #[cfg(target_os = "macos")]
+        {
+            let singbox = std::env::var_os("PROXYBOT_SINGBOX_PROGRAM").map(PathBuf::from);
+            let request = gateway_doctor_request(&self.options.data_dir, transport, singbox);
+            let report = proxybot_engine::gateway::doctor::compatibility_doctor(&request);
+            Ok(map_doctor_report(report))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = transport;
+            Err(BridgeBackendError::new(
+                BackendErrorKind::Backend,
+                "Gateway doctor is unsupported on this platform",
+            ))
+        }
+    }
+
     fn d5_gateway_control(
         &mut self,
         request: GatewayControlRequest,
@@ -999,6 +1022,61 @@ fn profile_label(data_dir: &Path) -> String {
         .filter(|name| !name.is_empty())
         .unwrap_or("default")
         .to_string()
+}
+
+#[cfg(target_os = "macos")]
+fn gateway_doctor_request(
+    data_dir: &Path,
+    transport: TransportId,
+    singbox: Option<PathBuf>,
+) -> proxybot_engine::gateway::doctor::CompatibilityDoctorRequest {
+    proxybot_engine::gateway::doctor::CompatibilityDoctorRequest {
+        transport: Some(transport),
+        singbox,
+        tun: "utun6".into(),
+        wireguard_state: Some(data_dir.join("wireguard").join("peers.json")),
+        block_quic: false,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn map_doctor_status(
+    status: proxybot_engine::gateway::doctor::DoctorStatus,
+) -> GatewayDoctorStatus {
+    use proxybot_engine::gateway::doctor::DoctorStatus as EngineStatus;
+    match status {
+        EngineStatus::Info => GatewayDoctorStatus::Info,
+        EngineStatus::Ok => GatewayDoctorStatus::Ok,
+        EngineStatus::Warning => GatewayDoctorStatus::Warning,
+        EngineStatus::Unknown => GatewayDoctorStatus::Unknown,
+        EngineStatus::Blocked => GatewayDoctorStatus::Blocked,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn map_doctor_report(
+    report: proxybot_engine::gateway::doctor::CompatibilityDoctorReport,
+) -> GatewayDoctorReport {
+    GatewayDoctorReport {
+        schema_version: report.schema_version,
+        platform: clean(&report.platform),
+        default_transport: report.default_transport,
+        effective_transport: report.effective_transport,
+        selection_source: clean(report.selection_source.as_str()),
+        block_quic: report.block_quic,
+        checks: report
+            .checks
+            .into_iter()
+            .map(|check| GatewayDoctorCheck {
+                id: clean(&check.id),
+                title: clean(&check.title),
+                status: map_doctor_status(check.status),
+                detail: clean(&check.detail),
+                hint: check.hint.map(|hint| clean(&hint)),
+            })
+            .collect(),
+        overall: map_doctor_status(report.overall),
+    }
 }
 
 fn clean(raw: &str) -> String {
@@ -1503,6 +1581,105 @@ mod gateway_host_resolution_tests {
             bundled_gateway_host_program_from_exe(Path::new("/ProxyBot")),
             None
         );
+    }
+
+    #[test]
+    fn gateway_doctor_request_uses_profile_state_and_explicit_singbox_only() {
+        let profile_a = Path::new("/tmp/min69-profile-a");
+        let profile_b = Path::new("/tmp/min69-profile-b");
+        let singbox = PathBuf::from("/opt/homebrew/bin/sing-box");
+        let req_a = gateway_doctor_request(profile_a, TransportId::SingBox, Some(singbox.clone()));
+        assert_eq!(req_a.transport, Some(TransportId::SingBox));
+        assert_eq!(req_a.singbox, Some(singbox));
+        assert_eq!(
+            req_a.wireguard_state,
+            Some(profile_a.join("wireguard").join("peers.json"))
+        );
+        assert_eq!(req_a.tun, "utun6");
+        assert!(!req_a.block_quic);
+        let req_b = gateway_doctor_request(profile_b, TransportId::WireGuard, None);
+        assert_eq!(req_b.transport, Some(TransportId::WireGuard));
+        assert_eq!(req_b.singbox, None);
+        assert_eq!(
+            req_b.wireguard_state,
+            Some(profile_b.join("wireguard").join("peers.json"))
+        );
+        assert_ne!(req_a.wireguard_state, req_b.wireguard_state);
+    }
+
+    #[test]
+    fn doctor_report_mapping_preserves_engine_statuses_and_redacts_text() {
+        use proxybot_engine::gateway::doctor::{
+            CompatibilityCheck, CompatibilityDoctorReport, DoctorSelectionSource, DoctorStatus,
+        };
+        let engine_report = CompatibilityDoctorReport {
+            schema_version: 1,
+            platform: "macos".into(),
+            default_transport: TransportId::SingBox,
+            effective_transport: TransportId::SingBox,
+            selection_source: DoctorSelectionSource::Explicit,
+            block_quic: false,
+            checks: vec![
+                CompatibilityCheck {
+                    id: "privileges".into(),
+                    title: "root privilege".into(),
+                    status: DoctorStatus::Blocked,
+                    detail: "failed token=SECRET_TOKEN_VALUE".into(),
+                    hint: Some("set authorization: Bearer SECRET_BEARER_VALUE".into()),
+                },
+                CompatibilityCheck {
+                    id: "singbox_version_compatibility".into(),
+                    title: "sing-box version".into(),
+                    status: DoctorStatus::Unknown,
+                    detail: "not verified".into(),
+                    hint: None,
+                },
+                CompatibilityCheck {
+                    id: "launchd_service".into(),
+                    title: "LaunchDaemon".into(),
+                    status: DoctorStatus::Warning,
+                    detail: "installed".into(),
+                    hint: None,
+                },
+                CompatibilityCheck {
+                    id: "external_singbox_binary".into(),
+                    title: "external sing-box".into(),
+                    status: DoctorStatus::Ok,
+                    detail: "present".into(),
+                    hint: None,
+                },
+                CompatibilityCheck {
+                    id: "backend_selection".into(),
+                    title: "selection".into(),
+                    status: DoctorStatus::Info,
+                    detail: "explicit".into(),
+                    hint: None,
+                },
+            ],
+            overall: DoctorStatus::Blocked,
+        };
+        let mapped = map_doctor_report(engine_report);
+        assert_eq!(mapped.overall, GatewayDoctorStatus::Blocked);
+        assert_eq!(mapped.overall_label(), "BLOCKED");
+        assert_eq!(mapped.effective_transport, TransportId::SingBox);
+        assert_eq!(mapped.selection_source, "explicit");
+        assert_eq!(
+            mapped
+                .checks
+                .iter()
+                .map(|check| check.status.label())
+                .collect::<Vec<_>>(),
+            vec!["BLOCKED", "UNKNOWN", "WARN", "OK", "INFO"]
+        );
+        assert!(mapped.checks[0].detail.contains("[REDACTED]"));
+        assert!(!mapped.checks[0].detail.contains("SECRET_TOKEN_VALUE"));
+        let hint = mapped.checks[0].hint.as_deref().unwrap();
+        assert!(!hint.contains("SECRET_BEARER_VALUE"));
+        let debug = format!("{mapped:?}");
+        assert!(!debug.contains("SECRET_TOKEN_VALUE"));
+        assert!(!debug.contains("SECRET_BEARER_VALUE"));
+        assert!(!mapped.is_ready());
+        assert!(!mapped.summary().contains("overall=OK"));
     }
 
     #[test]

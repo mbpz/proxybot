@@ -12,6 +12,7 @@ mod d5_models;
 mod d5_render_fixture;
 mod diagnostics;
 mod dialogs;
+mod doctor;
 mod engine_backend;
 mod guide;
 mod lan;

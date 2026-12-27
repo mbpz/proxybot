@@ -1,0 +1,9 @@
+base=8f1504e1b536d75bcb54822d680286124090903d
+branch=claude/min69-desktop-doctor
+date=2026-12-27T16:02:21Z
+host=Darwin 27.3.0 arm64
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo=cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+binary=desktop/target/release/proxybot-desktop-spike
+binary_sha256=bb90dc6d73d3d697a651ff107eca936dbb337821f993e38bf10f500888ead9a9
+linear_note=MIN-69 issue/comments not fetched in this shell; implemented from assigned brief and ADR-0021/MIN-64-66 reports

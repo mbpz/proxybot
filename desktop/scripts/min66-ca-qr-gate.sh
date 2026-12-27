@@ -194,10 +194,13 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min66-ca-qr-") as tmp:
 
     gateway_tree, gateway = run("gateway-wifi-advanced-split", "920x720", route="gateway", ca_port=ca_port, at="0.9")
     for key in ["gateway-wifi-card", "gateway-wifi-title", "gateway-wifi-prerequisites",
-                "gateway-wifi-availability", "gateway-wifi-fallback", "gateway-wifi-controls",
+                "gateway-wifi-availability", "gateway-wifi-doctor-overall",
+                "gateway-wifi-doctor-check-box", "gateway-wifi-fallback", "gateway-wifi-controls",
                 "d5-gateway-refresh", "d5-gateway-start-singbox", "d5-gateway-stop-singbox",
                 "gateway-wireguard-advanced-card", "gateway-wireguard-advanced-title",
-                "gateway-wireguard-advanced-note", "gateway-wireguard-advanced-controls",
+                "gateway-wireguard-advanced-note", "gateway-wireguard-doctor-overall",
+                "gateway-wireguard-doctor-check-box", "gateway-wireguard-doctor-fallback",
+                "gateway-wireguard-advanced-controls",
                 "d5-gateway-start-wireguard", "d5-gateway-stop-wireguard"]:
         assert f'"key": "{key}"' in gateway, f"gateway split missing {key}"
     for text in ["普通网关（Wi‑Fi-only）：SingBox 透明网关",
@@ -205,10 +208,13 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min66-ca-qr-") as tmp:
                  "root/TUN/pf", "外部 GPL-3.0 sing-box", "Desktop 不自提权",
                  "回退 HTTP 代理", "高级/开发者 opt-in：WireGuard RC",
                  "WireGuard 客户端", "VPN", "不属于普通 Wi‑Fi-only 网关主流程",
-                 "UNKNOWN/BLOCKED"]:
+                 "只读 doctor（SingBox/TUN/pf）", "只读 doctor（WireGuard VPN opt-in）",
+                 "doctor overall=", "effective=singbox", "effective=wireguard"]:
         assert text in gateway, f"gateway split missing text {text}"
     assert gateway.find("gateway-wifi-card") < gateway.find("gateway-wireguard-advanced-card")
     assert "设备开启 WireGuard VPN 后访问" not in gateway
+    assert "doctor overall=OK" not in gateway
+    assert "可用性：doctor overall=OK" not in gateway
 
     unavail_tree, unavail = run("setup-ca-qr-unavailable", "920x720", route="setup", ca_port=0, at="0.9")
     assert '"key": "setup-ca-qr-unavailable"' in unavail
