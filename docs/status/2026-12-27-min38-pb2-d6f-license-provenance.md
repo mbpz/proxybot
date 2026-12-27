@@ -4,12 +4,16 @@
 - **Branch / worktree:** `dsh/pb2-d6f-license-provenance` at
   `.agents/worktrees/dsh-pb2-d6f-license-provenance`.
 - **Base:** `main@2872914a854c8ff8912dbfb5f30b5d39d3f53d57`.
+- **Merge:** independently verified and merged into `main` by
+  `c25d4f7a222ba32529d89e94189aa0741585541d` (including the already-merged
+  D6-G/D6-H changes).
 - **Scope / ownership:** only this branch, the inventory generator, its
   contract test, the pinned provenance manifest/texts added beside the
   generator, and D6-F docs/evidence are changed. `desktop/src/**`,
   `desktop/tests/**`, D5/D4 files, `minimal/**` and cmux's arm64 Preview
-  validation files are untouched. No main, push, Linear, tag or Release change.
-- **Status:** **engineering work complete; pending supervisor review.**
+  validation files are untouched by this work. The implementation made no
+  Linear, tag or Release change; the supervisor merged the reviewed change.
+- **Status:** **engineering work complete, independently verified and merged.**
   MIN-38 remains In Progress; this is not a release, not a legal opinion and
   not legal clearance. The license gate intentionally remains fail-closed
   because `rune-a11y` is still UNKNOWN.

@@ -400,3 +400,22 @@ physical device acceptance; those gates keep MIN-38 In Progress.
   review; the 7 registry crates remain UNKNOWN unless fixed-source/public texts
   are obtained with recorded origin/hash. MIN-38 remains In Progress, not Done;
   Preview/stable remain blocked while UNKNOWN > 0.
+
+## 9. Consolidated status after D6-F and D6-H (current main)
+
+- **D6-F — license provenance:** accepted and merged at `479e1b1` / `c25d4f7`.
+  The seven registry crates listed above now have official upstream provenance
+  pinned to the published `.crate` source commits, with stored raw texts,
+  raw/LF SHA-256, explicit SPDX options and negative provenance tests. Current
+  inventory: 307 locked packages, 306 traceable, **1 UNKNOWN**
+  (`rune-a11y`); `--require-clear` remains fail closed.
+- **D6-H — app icon:** accepted and merged at `812700a`. Project-owned ProxyBot
+  SVG was recovered from repository history, converted to a validated multi-size
+  ICNS, embedded in `ProxyBot.app/Contents/Resources`, referenced by Info.plist,
+  hashed in manifest/archive and verified through real arm64 repackage/runtime
+  evidence. Icon gap is closed.
+- **Integrated verification:** merged main contract regression passes
+  **PASS=25** with both provenance and icon negative suites. MIN-38 remains
+  In Progress for the remaining `rune-a11y` notice/SPDX review, real signing/
+  notarization/Gatekeeper, clean external Mac install/upgrade/uninstall,
+  Windows and physical-device gates. No tag or Release was created.

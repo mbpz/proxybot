@@ -113,11 +113,12 @@ deterministic:
   Rune-git, direct/release-graph, text, bundle, component, notice and UNKNOWN
   counts are **derived from `desktop/Cargo.lock`, `cargo metadata` and the
   local fetched inputs**, not fixed constants. With the D3 final lock the
-  D6-E snapshot is 307 locked packages, 50 Rune git, 254 registry, 3
+  current D6-F result is 307 locked packages, 50 Rune git, 254 registry, 3
   workspace/local packages, 6 recorded pinned license files, 306 SBOM
-  components, 300 notice-required packages, **299 traceable packages**, and
-  **8 UNKNOWN license/notice packages** (7 registry crates that ship no
-  license/notice text plus `rune-a11y`). After any future lock/pin change,
+  components, **306 traceable packages**, and **1 UNKNOWN license/notice
+  package** (`rune-a11y`). D6-F verified the seven previously text-less
+  registry packages from exact upstream provenance; the earlier D6-E snapshot
+  was 299 traceable / 8 UNKNOWN. After any future lock/pin change,
   regenerate and re-evidence; do not edit snapshot numbers into the script.
 - `THIRD_PARTY_LICENSES.md`: deterministic full unique normalized
   license/notice text bundle (LF-normalized, sorted, SHA-256 hashed) collected
@@ -375,8 +376,9 @@ currently covers (D6-E adds license/notice bundle and negative tests):
    from `desktop/Cargo.lock` (no 74/23/22/73 literals in scripts/tests);
    `rune-svg` is `MIT AND BSD-3-Clause`, `rune-text-fonts` is `MIT AND OFL-1.1`,
    `rune-a11y` is `UNKNOWN` with its third-party notice in both inventory and
-   SBOM; 299 packages are traceable from collected crate/Rune texts, 8 UNKNOWN
-   remain explicitly listed; `--require-clear` fails while UNKNOWN packages exist;
+   SBOM; 306 packages are traceable from collected crate/Rune texts and seven
+   exact provenance entries, 1 UNKNOWN remains explicitly listed;
+   `--require-clear` fails while UNKNOWN packages exist;
    negative tests reject malformed/wrong SPDX, missing crate text, unrecognized
    package, missing Rune BSD/OFL/A11y/root notices and tampered notice/hash
    files; generated `THIRD_PARTY_LICENSES.md`/`THIRD_PARTY_NOTICES.md`/`licenses/`
@@ -461,13 +463,13 @@ and keep MIN-38 In Progress.
   `licenses/` (byte-verified pinned copies plus deduplicated normalized
   `licenses/texts/<sha256>.txt`).
 - **Traceability:** 307 lock packages = 50 Rune git + 254 registry + 3
-  workspace/local; 299 traceable; 8 UNKNOWN (7 registry crates with no shipped
-  text + `rune-a11y`); 199 unique normalized texts; 208 bundle files; 6 pinned
+  workspace/local; 306 traceable; 1 UNKNOWN (`rune-a11y`); 202 unique
+  normalized texts; 211 bundle files; 6 pinned
   license copies verified against pin and pinned checkout. `--require-clear`
   requires zero UNKNOWN, `clear_for_release=true`, every package `traceable`
   with valid license and collected text/notice files; the Preview workflow runs
   `cargo fetch --locked` and `--require-clear` in supply-chain and build jobs
-  before package/publish, failing closed while 8 UNKNOWN remain.
+  before package/publish, failing closed while 1 UNKNOWN remains.
 - **Rune obligations preserved:** `rune-svg` MIT AND BSD-3-Clause,
   `rune-text-fonts` MIT AND OFL-1.1 with Inter/IBM Plex Mono, root Rune LICENSE
   and THIRD_PARTY_NOTICES, all six recorded pinned copies verified; `rune-a11y`
@@ -479,7 +481,7 @@ and keep MIN-38 In Progress.
   bundle hashes; all existing tag/arm64/Mach-O/archive/stable safety checks are
   preserved. Contract test `PASS=23` includes wrong SPDX, missing text,
   unknown package, missing Rune notices and tampered notice/hash negatives.
-- **Not closed:** 8 UNKNOWN/legal-review items block `--require-clear` and
+- **Not closed:** `rune-a11y` remains UNKNOWN and blocks `--require-clear` and
   Preview publication; no legal advice or legal clearance is claimed, no tag/
   Release/GA/Done status change, no real signing. Evidence: full generated
   bundle and MANIFEST under `docs/status/evidence/min38/d6e/`.

@@ -4,14 +4,18 @@
 - **Branch / worktree:** `claude/pb2-d6h-app-icon` at
   `.agents/worktrees/claude-pb2-d6h-app-icon`
 - **Base:** `main@e12a0b25d2df51ba3994848cc09f8d5a7137d5c8` (D6-G accepted).
-- **Status:** **D6-H icon closure implemented and locally verified; pending
-  supervisor review. NOT A RELEASE / NOT DONE.** No Developer ID signing,
+- **Status:** **D6-H icon closure implemented, independently verified and merged
+  into `main` at `812700a`. NOT A RELEASE / MIN-38 NOT DONE.** No Developer ID signing,
   hardened runtime, notarization, stapling, Gatekeeper, clean external Mac
-  install or release publication is claimed. The 8 license UNKNOWN packages
-  remain blocked for `--require-clear`/publication.
+  install or release publication is claimed. The inventory snapshot captured
+  for D6-H still listed 8 UNKNOWN packages; D6-F was merged after D6-H and
+  reduced the current main inventory to 1 UNKNOWN (`rune-a11y`), which still
+  blocks `--require-clear`/publication.
 - **Isolation:** did not modify `desktop_release_inventory.py`, D6-F
   provenance/license evidence, `desktop/src/**`, `desktop/tests/**`, `minimal/`
-  or D4/D5 evidence/scripts; no main/push/Linear/tag/Release change. Owned
+  or D4/D5 evidence/scripts; the implementation work made no
+  main/push/Linear/tag/Release change; the supervisor merged the reviewed
+  icon change. Owned
   changes are `desktop/assets/**`, `.github/scripts/desktop_release_package.py`,
   D6-G gate icon assertions, minimal icon sync in
   `.github/scripts/test-desktop-release-contract.sh`, and D6-H
@@ -152,7 +156,8 @@
   LaunchServices/Finder/Spotlight; Windows runtime/Preview/signing; physical
   device WireGuard onboarding; real privileged Gateway start/stop; release
   tag/Release/GA/publication.
-- **UNRESOLVED license gate:** the same 8 UNKNOWN packages remain; local
+- **UNRESOLVED license gate:** the D6-H snapshot contained 8 UNKNOWN packages;
+  after D6-F merged, current main has 1 UNKNOWN (`rune-a11y`). Local
   package/verify was permitted without `--require-clear`, while preview/stable
   publication remains fail-closed. No legal advice or legal clearance.
 - **D6-H icon gap:** closed; no icon-resource gap remains in the current bundle,
