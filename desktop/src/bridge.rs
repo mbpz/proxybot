@@ -14,12 +14,19 @@
 //! and retained by a bridge-owned resource guard that is dropped only after the task has been
 //! cancelled and joined (the `BridgeBackend` drop marker in tests models that release order).
 
+use crate::d5_bridge::{
+    D5BridgeEvent, D5DeviceData, D5DeviceRequest, D5GatewayControlResponse, D5GatewayStatusEvent,
+    D5PeerAdminEvent, D5SetupData,
+};
 use crate::redaction::{RedactedText, redact_text};
 pub use crate::traffic::{
     TrafficDetailRequest, TrafficDetailResponse, TrafficDetailView, TrafficExportRequest,
     TrafficExportResponse, TrafficExportResult, TrafficFailure, TrafficLiveBatch, TrafficQueryData,
     TrafficQueryRequest, TrafficQueryResponse, TrafficRow,
 };
+use proxybot_core::{GatewayControlOutcome, GatewayControlRequest, GatewayUiStatus, SourceGroups};
+use proxybot_engine::gateway::wireguard_peer::{PeerDelivery, PeerSummary};
+use proxybot_engine::{PeerAdminCommand, PeerAdminResponse};
 use rune::Waker;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
@@ -311,6 +318,7 @@ pub enum BridgeEvent {
     TrafficDetail(Box<TrafficDetailResponse>),
     TrafficExport(Box<TrafficExportResponse>),
     TrafficLive(TrafficLiveBatch),
+    D5(Box<D5BridgeEvent>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -332,7 +340,8 @@ fn event_class(event: &BridgeEvent) -> EventClass {
         | BridgeEvent::Operation { .. }
         | BridgeEvent::TrafficQuery(_)
         | BridgeEvent::TrafficDetail(_)
-        | BridgeEvent::TrafficExport(_) => EventClass::NonCoalescible,
+        | BridgeEvent::TrafficExport(_)
+        | BridgeEvent::D5(_) => EventClass::NonCoalescible,
     }
 }
 
@@ -432,6 +441,14 @@ pub enum BridgeCommand {
     TrafficQuery(TrafficQueryRequest),
     TrafficDetail(TrafficDetailRequest),
     TrafficExport(TrafficExportRequest),
+    D5Device(D5DeviceRequest),
+    D5GatewayStatus,
+    D5GatewayControl(GatewayControlRequest),
+    D5Setup,
+    D5PeerAdmin {
+        command: PeerAdminCommand,
+        confirmed: bool,
+    },
     /// Test/performance hook: enqueue `count` coalescible metric events on the Tokio task.
     #[allow(dead_code)]
     StressEvents {
@@ -740,6 +757,58 @@ pub trait BridgeBackend: Send + 'static {
         ))
     }
 
+    fn d5_device(&mut self, request: D5DeviceRequest) -> Result<D5DeviceData, BridgeBackendError> {
+        match request {
+            D5DeviceRequest::List => Ok(D5DeviceData::List {
+                devices: Vec::new(),
+                sources: SourceGroups {
+                    sources: Vec::new(),
+                    unknown_count: 0,
+                },
+            }),
+            D5DeviceRequest::Detail { .. } => Ok(D5DeviceData::Detail(None)),
+            D5DeviceRequest::Execute(_) => Err(BridgeBackendError::new(
+                BackendErrorKind::Backend,
+                "device administration is not available for this backend",
+            )),
+        }
+    }
+
+    fn d5_gateway_status(&mut self) -> Result<Option<GatewayUiStatus>, BridgeBackendError> {
+        Ok(None)
+    }
+
+    fn d5_gateway_control(
+        &mut self,
+        request: GatewayControlRequest,
+    ) -> Result<GatewayControlOutcome, BridgeBackendError> {
+        let _ = request;
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            "Gateway control is not available for this backend",
+        ))
+    }
+
+    fn d5_setup(&mut self) -> Result<Option<D5SetupData>, BridgeBackendError> {
+        Ok(None)
+    }
+
+    fn d5_peer_admin(
+        &mut self,
+        command: PeerAdminCommand,
+        confirmed: bool,
+    ) -> Result<PeerAdminResponse, BridgeBackendError> {
+        let _ = confirmed;
+        match command {
+            PeerAdminCommand::List => Ok(PeerAdminResponse::Peers(Vec::new())),
+            PeerAdminCommand::EndpointHints => Ok(PeerAdminResponse::EndpointHints(Vec::new())),
+            _ => Err(BridgeBackendError::new(
+                BackendErrorKind::Backend,
+                "WireGuard peer administration is not available for this backend",
+            )),
+        }
+    }
+
     /// Explicitly stop/join backend resources (engine/runtime/lease guard) on
     /// the backend worker thread before the worker reports stopped.
     fn shutdown(&mut self) {}
@@ -787,6 +856,33 @@ impl<T: BridgeBackend + ?Sized> BridgeBackend for Box<T> {
         (**self).traffic_export(request)
     }
 
+    fn d5_device(&mut self, request: D5DeviceRequest) -> Result<D5DeviceData, BridgeBackendError> {
+        (**self).d5_device(request)
+    }
+
+    fn d5_gateway_status(&mut self) -> Result<Option<GatewayUiStatus>, BridgeBackendError> {
+        (**self).d5_gateway_status()
+    }
+
+    fn d5_gateway_control(
+        &mut self,
+        request: GatewayControlRequest,
+    ) -> Result<GatewayControlOutcome, BridgeBackendError> {
+        (**self).d5_gateway_control(request)
+    }
+
+    fn d5_setup(&mut self) -> Result<Option<D5SetupData>, BridgeBackendError> {
+        (**self).d5_setup()
+    }
+
+    fn d5_peer_admin(
+        &mut self,
+        command: PeerAdminCommand,
+        confirmed: bool,
+    ) -> Result<PeerAdminResponse, BridgeBackendError> {
+        (**self).d5_peer_admin(command, confirmed)
+    }
+
     fn shutdown(&mut self) {
         (**self).shutdown();
     }
@@ -801,6 +897,14 @@ enum BackendRequestKind {
     TrafficQuery(TrafficQueryRequest),
     TrafficDetail(TrafficDetailRequest),
     TrafficExport(TrafficExportRequest),
+    D5Device(D5DeviceRequest),
+    D5GatewayStatus,
+    D5GatewayControl(GatewayControlRequest),
+    D5Setup,
+    D5PeerAdmin {
+        command: PeerAdminCommand,
+        confirmed: bool,
+    },
     Shutdown,
 }
 
@@ -815,10 +919,19 @@ enum TrafficBackendReply {
     Export(Box<TrafficExportResult>),
 }
 
+enum D5BackendReply {
+    Device(D5DeviceData),
+    GatewayStatus(Option<Box<GatewayUiStatus>>),
+    GatewayControl(GatewayControlOutcome),
+    Setup(Option<D5SetupData>),
+    PeerAdmin(PeerAdminResponse),
+}
+
 struct BackendReply {
     result: Result<Option<AppSnapshot>, BridgeBackendError>,
     events: Option<mpsc::Receiver<BridgeBackendEvent>>,
     traffic: Option<Result<TrafficBackendReply, BridgeBackendError>>,
+    d5: Option<Result<D5BackendReply, BridgeBackendError>>,
 }
 
 /// Dedicated blocking worker owning the synchronous engine/runtime APIs so no
@@ -852,6 +965,7 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             result: result.map(Some),
                             events,
                             traffic: None,
+                            d5: None,
                         });
                     }
                     BackendRequestKind::Refresh => {
@@ -860,6 +974,7 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             result: b.refresh_snapshot().map(Some),
                             events: None,
                             traffic: None,
+                            d5: None,
                         });
                     }
                     BackendRequestKind::Clear => {
@@ -868,6 +983,7 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             result: b.clear_traffic().map(Some),
                             events: None,
                             traffic: None,
+                            d5: None,
                         });
                     }
                     BackendRequestKind::Reconnect => {
@@ -882,6 +998,7 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             result: result.map(Some),
                             events,
                             traffic: None,
+                            d5: None,
                         });
                     }
                     BackendRequestKind::TrafficQuery(traffic_request) => {
@@ -893,6 +1010,7 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             traffic: Some(
                                 result.map(|data| TrafficBackendReply::Query(Box::new(data))),
                             ),
+                            d5: None,
                         });
                     }
                     BackendRequestKind::TrafficDetail(traffic_request) => {
@@ -904,6 +1022,7 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             traffic: Some(
                                 result.map(|detail| TrafficBackendReply::Detail(Box::new(detail))),
                             ),
+                            d5: None,
                         });
                     }
                     BackendRequestKind::TrafficExport(traffic_request) => {
@@ -915,6 +1034,60 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             traffic: Some(
                                 result.map(|result| TrafficBackendReply::Export(Box::new(result))),
                             ),
+                            d5: None,
+                        });
+                    }
+                    BackendRequestKind::D5Device(request) => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.d5_device(request);
+                        let _ = reply.send(BackendReply {
+                            result: Ok(None),
+                            events: None,
+                            traffic: None,
+                            d5: Some(result.map(D5BackendReply::Device)),
+                        });
+                    }
+                    BackendRequestKind::D5GatewayStatus => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.d5_gateway_status();
+                        let _ =
+                            reply.send(BackendReply {
+                                result: Ok(None),
+                                events: None,
+                                traffic: None,
+                                d5: Some(result.map(|status| {
+                                    D5BackendReply::GatewayStatus(status.map(Box::new))
+                                })),
+                            });
+                    }
+                    BackendRequestKind::D5GatewayControl(request) => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.d5_gateway_control(request);
+                        let _ = reply.send(BackendReply {
+                            result: Ok(None),
+                            events: None,
+                            traffic: None,
+                            d5: Some(result.map(D5BackendReply::GatewayControl)),
+                        });
+                    }
+                    BackendRequestKind::D5Setup => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.d5_setup();
+                        let _ = reply.send(BackendReply {
+                            result: Ok(None),
+                            events: None,
+                            traffic: None,
+                            d5: Some(result.map(D5BackendReply::Setup)),
+                        });
+                    }
+                    BackendRequestKind::D5PeerAdmin { command, confirmed } => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.d5_peer_admin(command, confirmed);
+                        let _ = reply.send(BackendReply {
+                            result: Ok(None),
+                            events: None,
+                            traffic: None,
+                            d5: Some(result.map(D5BackendReply::PeerAdmin)),
                         });
                     }
                     BackendRequestKind::Shutdown => {
@@ -926,6 +1099,7 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             result: Ok(None),
                             events: None,
                             traffic: None,
+                            d5: None,
                         });
                         return;
                     }
@@ -1169,6 +1343,7 @@ pub struct EngineBridge {
     state: Arc<AtomicU8>,
     pending_op: Arc<AtomicU8>,
     last_report: Option<BridgeShutdownReport>,
+    peer_deliveries: Mutex<Option<std_mpsc::Receiver<PeerDelivery>>>,
 }
 
 impl EngineBridge {
@@ -1200,6 +1375,7 @@ impl EngineBridge {
             .build()
             .map_err(|error| format!("tokio runtime build failed: {error}"))?;
         let (backend_tx, backend_thread) = spawn_backend_worker(backend)?;
+        let (peer_tx, peer_rx) = std_mpsc::sync_channel::<PeerDelivery>(1);
         let task_queue = queue.clone();
         let task_counters = counters.clone();
         let task_state = state.clone();
@@ -1217,6 +1393,7 @@ impl EngineBridge {
                 waker,
                 command_rx,
                 cancel_rx,
+                peer_tx,
             )
             .await;
         });
@@ -1230,6 +1407,7 @@ impl EngineBridge {
             state,
             pending_op,
             last_report: None,
+            peer_deliveries: Mutex::new(Some(peer_rx)),
         })
     }
 
@@ -1252,6 +1430,14 @@ impl EngineBridge {
 
     pub fn poll_events(&self, max: usize) -> Vec<BridgeEvent> {
         self.queue.drain(max.max(1))
+    }
+
+    /// Take the one-time peer delivery moved from the backend worker outside
+    /// the Clone/Debug/Broadcast event queue. Dropping the receiver (or never
+    /// taking it) zeroizes any pending delivery.
+    pub fn take_one_time_peer_delivery(&self) -> Option<PeerDelivery> {
+        let guard = self.peer_deliveries.lock().ok()?;
+        guard.as_ref()?.try_recv().ok()
     }
 
     pub fn submit(&self, command: BridgeCommand) -> Result<(), BridgeSubmitError> {
@@ -1339,6 +1525,11 @@ impl EngineBridge {
             BridgeCommand::TrafficQuery(_)
             | BridgeCommand::TrafficDetail(_)
             | BridgeCommand::TrafficExport(_)
+            | BridgeCommand::D5Device(_)
+            | BridgeCommand::D5GatewayStatus
+            | BridgeCommand::D5GatewayControl(_)
+            | BridgeCommand::D5Setup
+            | BridgeCommand::D5PeerAdmin { .. }
             | BridgeCommand::StressEvents { .. } => {
                 if state != ConnectionState::Connected {
                     return Err(BridgeSubmitError::NotConnected { state });
@@ -1418,6 +1609,9 @@ impl EngineBridge {
         self.commands = None;
         let tasks_stopped = self.counters.tasks_stopped.load(Ordering::SeqCst);
         self.queue.close();
+        if let Ok(mut deliveries) = self.peer_deliveries.lock() {
+            deliveries.take();
+        }
         self.state
             .store(ConnectionState::Closed as u8, Ordering::SeqCst);
         let report = BridgeShutdownReport {
@@ -1463,6 +1657,7 @@ async fn bridge_task(
     waker: Option<Waker>,
     mut command_rx: mpsc::Receiver<BridgeCommand>,
     mut cancel_rx: oneshot::Receiver<()>,
+    peer_tx: std_mpsc::SyncSender<PeerDelivery>,
 ) {
     counters.tasks_started.fetch_add(1, Ordering::SeqCst);
     let wake = || {
@@ -1761,6 +1956,194 @@ async fn bridge_task(
                             result,
                             error,
                         })));
+                        wake();
+                    }
+                    BridgeCommand::D5Device(request) => {
+                        let reply = call_backend(
+                            &backend_tx,
+                            BackendRequestKind::D5Device(request),
+                        )
+                        .await;
+                        let event = match reply {
+                            Ok(BackendReply {
+                                d5: Some(Ok(D5BackendReply::Device(data))),
+                                ..
+                            }) => D5BridgeEvent::Device(Box::new(data)),
+                            Ok(BackendReply {
+                                d5: Some(Err(error)),
+                                ..
+                            }) => D5BridgeEvent::DeviceError {
+                                message: backend_error_message(&error),
+                            },
+                            Ok(_) => D5BridgeEvent::DeviceError {
+                                message: RedactedText::from_trusted_safe(
+                                    "unexpected D5 device reply",
+                                ),
+                            },
+                            Err(error) => D5BridgeEvent::DeviceError {
+                                message: backend_error_message(&error),
+                            },
+                        };
+                        queue.push(BridgeEvent::D5(Box::new(event)));
+                        wake();
+                    }
+                    BridgeCommand::D5GatewayStatus => {
+                        let reply =
+                            call_backend(&backend_tx, BackendRequestKind::D5GatewayStatus).await;
+                        let event = match reply {
+                            Ok(BackendReply {
+                                d5: Some(Ok(D5BackendReply::GatewayStatus(Some(status)))),
+                                ..
+                            }) => D5BridgeEvent::GatewayStatus(D5GatewayStatusEvent::Status(status)),
+                            Ok(BackendReply {
+                                d5: Some(Ok(D5BackendReply::GatewayStatus(None))),
+                                ..
+                            }) => D5BridgeEvent::GatewayStatus(D5GatewayStatusEvent::Status(
+                                Box::new(proxybot_core::empty_gateway_status(
+                                    true,
+                                    "none",
+                                    "unknown",
+                                    Some("Gateway status provider is not available".into()),
+                                )),
+                            )),
+                            Ok(BackendReply {
+                                d5: Some(Err(error)),
+                                ..
+                            }) => D5BridgeEvent::GatewayStatus(D5GatewayStatusEvent::Error {
+                                message: backend_error_message(&error),
+                            }),
+                            Ok(_) => D5BridgeEvent::GatewayStatus(D5GatewayStatusEvent::Error {
+                                message: RedactedText::from_trusted_safe(
+                                    "unexpected D5 gateway status reply",
+                                ),
+                            }),
+                            Err(error) => D5BridgeEvent::GatewayStatus(
+                                D5GatewayStatusEvent::Error {
+                                    message: backend_error_message(&error),
+                                },
+                            ),
+                        };
+                        queue.push(BridgeEvent::D5(Box::new(event)));
+                        wake();
+                    }
+                    BridgeCommand::D5GatewayControl(request) => {
+                        let reply = call_backend(
+                            &backend_tx,
+                            BackendRequestKind::D5GatewayControl(request.clone()),
+                        )
+                        .await;
+                        let (outcome, error) = match reply {
+                            Ok(BackendReply {
+                                d5: Some(Ok(D5BackendReply::GatewayControl(outcome))),
+                                ..
+                            }) => (Some(outcome), None),
+                            Ok(BackendReply {
+                                d5: Some(Err(error)),
+                                ..
+                            }) => (None, Some(backend_error_message(&error))),
+                            Ok(_) => (
+                                None,
+                                Some(RedactedText::from_trusted_safe(
+                                    "unexpected D5 gateway control reply",
+                                )),
+                            ),
+                            Err(error) => (None, Some(backend_error_message(&error))),
+                        };
+                        queue.push(BridgeEvent::D5(Box::new(
+                            D5BridgeEvent::GatewayControl(Box::new(
+                                D5GatewayControlResponse {
+                                    request,
+                                    outcome,
+                                    error,
+                                },
+                            )),
+                        )));
+                        wake();
+                    }
+                    BridgeCommand::D5Setup => {
+                        let reply = call_backend(&backend_tx, BackendRequestKind::D5Setup).await;
+                        let event = match reply {
+                            Ok(BackendReply {
+                                d5: Some(Ok(D5BackendReply::Setup(data))),
+                                ..
+                            }) => D5BridgeEvent::Setup(data.map(Box::new)),
+                            Ok(BackendReply {
+                                d5: Some(Err(error)),
+                                ..
+                            }) => {
+                                queue.push(BridgeEvent::D5(Box::new(D5BridgeEvent::Setup(None))));
+                                queue.push(BridgeEvent::D5(Box::new(
+                                    D5BridgeEvent::SetupError {
+                                        message: backend_error_message(&error),
+                                    },
+                                )));
+                                wake();
+                                continue;
+                            }
+                            Ok(_) => D5BridgeEvent::Setup(None),
+                            Err(error) => {
+                                queue.push(BridgeEvent::D5(Box::new(D5BridgeEvent::Setup(None))));
+                                queue.push(BridgeEvent::D5(Box::new(
+                                    D5BridgeEvent::SetupError {
+                                        message: backend_error_message(&error),
+                                    },
+                                )));
+                                wake();
+                                continue;
+                            }
+                        };
+                        queue.push(BridgeEvent::D5(Box::new(event)));
+                        wake();
+                    }
+                    BridgeCommand::D5PeerAdmin { command, confirmed } => {
+                        let reply = call_backend(
+                            &backend_tx,
+                            BackendRequestKind::D5PeerAdmin { command, confirmed },
+                        )
+                        .await;
+                        let event = match reply {
+                            Ok(BackendReply {
+                                d5: Some(Ok(D5BackendReply::PeerAdmin(response))),
+                                ..
+                            }) => match response {
+                                PeerAdminResponse::Peers(peers) => D5PeerAdminEvent::Peers(peers),
+                                PeerAdminResponse::Peer(peer) => D5PeerAdminEvent::Peer(peer),
+                                PeerAdminResponse::ServerRotation(rotation) => {
+                                    D5PeerAdminEvent::ServerRotation(rotation)
+                                }
+                                PeerAdminResponse::EndpointHints(hints) => {
+                                    D5PeerAdminEvent::EndpointHints(hints)
+                                }
+                                PeerAdminResponse::Delivery(delivery) => {
+                                    let peer: PeerSummary = delivery.peer().clone();
+                                    match peer_tx.try_send(delivery) {
+                                        Ok(()) => D5PeerAdminEvent::DeliveryReady { peer },
+                                        Err(_) => D5PeerAdminEvent::Error {
+                                            message: RedactedText::from_trusted_safe(
+                                                "one-time peer secret is already pending; clear it first",
+                                            ),
+                                        },
+                                    }
+                                }
+                            },
+                            Ok(BackendReply {
+                                d5: Some(Err(error)),
+                                ..
+                            }) => D5PeerAdminEvent::Error {
+                                message: backend_error_message(&error),
+                            },
+                            Ok(_) => D5PeerAdminEvent::Error {
+                                message: RedactedText::from_trusted_safe(
+                                    "unexpected D5 peer admin reply",
+                                ),
+                            },
+                            Err(error) => D5PeerAdminEvent::Error {
+                                message: backend_error_message(&error),
+                            },
+                        };
+                        queue.push(BridgeEvent::D5(Box::new(
+                            D5BridgeEvent::PeerAdmin(event),
+                        )));
                         wake();
                     }
                     BridgeCommand::StressEvents { count } => {

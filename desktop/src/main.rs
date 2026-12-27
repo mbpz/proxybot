@@ -6,6 +6,9 @@
 mod app;
 mod bridge;
 mod components;
+mod d5_bridge;
+mod d5_models;
+mod d5_render_fixture;
 mod diagnostics;
 mod dialogs;
 mod engine_backend;
@@ -16,6 +19,8 @@ mod rune_ui;
 mod theme;
 mod traffic;
 
+#[cfg(test)]
+mod d5_runtime_tests;
 #[cfg(test)]
 mod tests;
 

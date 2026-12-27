@@ -1,6 +1,8 @@
 //! Deterministic D5 render fixtures for the pure page models. These are text
 //! renderings only (no Rune views, no production secrets, no bridge calls).
 
+#![allow(dead_code)]
+
 use proxybot_core::{
     CaCertificate, DeviceRecord, DeviceStatus, DeviceTransport, GatewayCountersView,
     GatewayLifecycleView, GatewayPeerView, GatewayRecoveryView, GatewayTimelineEntry,

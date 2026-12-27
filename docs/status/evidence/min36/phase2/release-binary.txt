@@ -1,0 +1,2 @@
+57fdb7c0f349237532ebe6447d73670d98ced86185c3196ba4d6b4b0129b2897  /private/tmp/min50-crates-target/release/proxybot-desktop-spike
+-rwxr-xr-x@ 1 doug  wheel  58417424 Dec 27 19:15 /private/tmp/min50-crates-target/release/proxybot-desktop-spike

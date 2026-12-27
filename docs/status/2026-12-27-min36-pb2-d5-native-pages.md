@@ -3,22 +3,26 @@
 - **Date:** 2026-12-27
 - **Branch / worktree:** `dsh/pb2-d5-native-pages` at
   `.agents/worktrees/dsh-pb2-d5-native-pages`
-- **Base / merge:** implemented from
-  `main@c6b9b2f35bc35afb663e3fb6195b79fb6eab34fe`; accepted by the supervisor
-  and fast-forward merged into `main` at `1954f91`.
-- **Status:** **D5-A/D5-B/D5-C engine/core + pure page-model phase complete;
-  shared Desktop wiring intentionally deferred to the post-D4 supervisor
-  phase.** This foundation is merged into `main`; **MIN-36 remains In Progress**,
-  not a release, with no physical-device claim.
-- **Isolation:** only `crates/proxybot-core/src/**`,
-  `crates/proxybot-engine/src/**`, new `desktop/src/d5_*.rs` files and the
-  reviewer-requested `desktop/tests/d5_model_harness.rs` were edited/added.
-  Shared Desktop files owned by D4
-  (`bridge.rs`, `app.rs`, `components.rs`, `engine_backend.rs`, `tests.rs`,
-  `navigation.rs`, `diagnostics.rs`, `redaction.rs`) were not edited;
-  `minimal/` and MIN-38 release scripts were not edited. The implementation
-  work made no main, push, Linear, tag or Release change; the supervisor merged
-  and pushed this reviewed foundation only.
+- **Base / merge:** D5-A/B/C foundation was implemented from
+  `main@c6b9b2f35bc35afb663e3fb6195b79fb6eab34fe` and accepted/merged into
+  `main` at `1954f91`/`aa7a468`. Phase 2 is implemented on branch
+  `dsh/pb2-d5-native-pages` after merging the accepted D4/MIN-37
+  `main@37f28ea200b587b21d093963a40eeb917d6e34e1`; it is committed on this
+  branch only and is pending supervisor review.
+- **Status:** **Phase 2 shared Desktop wiring, real Rune views, real
+  EngineBackend D5 paths and release-binary D5 headless/perf gates are
+  implemented and locally verified.** **MIN-36 remains In Progress**, not a
+  release, with no physical-device or real root/Gateway start-stop claim.
+- **Isolation:** sections 1–6 below describe the historical Phase 1
+  foundation and its isolation. Phase 2 (section 7) intentionally edits the
+  shared Desktop files `bridge.rs`, `app.rs`, `components.rs`,
+  `engine_backend.rs`, `lifecycle.rs`, `main.rs`, `d5_models.rs` and
+  `d5_render_fixture.rs`, adds `desktop/src/d5_bridge.rs`,
+  `desktop/src/d5_runtime_tests.rs` and the D5 headless script/gate, and
+  updates this report and `docs/status/evidence/min36/phase2/**` plus the
+  MIN-36 evidence manifest. D4 `traffic.rs`/MIN-37 evidence are not modified;
+  `minimal/`, MIN-38 release scripts and `desktop/Cargo.toml` are untouched.
+  No main, push, Linear, tag or Release change is made by this phase.
 
 ## 0. Result
 
@@ -261,3 +265,189 @@ The D5-A/B/C engine/core and pure page-model foundation was accepted and
 merged into `main`. MIN-36 remains In Progress until the post-D4 shared
 Desktop wiring, real provider/UI integration and external validation are
 completed.
+
+## 7. Phase 2 — shared Desktop wiring (current)
+
+**Result:** the D5 page models are now wired through the shared typed
+`BridgeCommand`/`BridgeEvent`/`BridgeBackend` boundary into the production
+Rune views. Devices/Gateway/Setup are no longer placeholders. A deterministic
+runtime suite and a real `EngineBackend`/release-binary headless suite exercise
+the shared path; existing D3/D4 gates and the release perf gate still pass.
+
+### 7.1 Shared bridge and EngineBackend
+
+- **New `desktop/src/d5_bridge.rs`:** typed D5 bridge DTOs
+  (`D5DeviceRequest`, `D5DeviceData`, `D5DeviceCommandOutcome`,
+  `D5SetupData`, `D5PeerAdminEvent`, `D5GatewayStatusEvent`,
+  `D5GatewayControlResponse`, `D5BridgeEvent`). Safe peer metadata is
+  `PeerSummary`; `PeerDelivery` is not placed in any Clone/Debug/Broadcast
+  event.
+- **`desktop/src/bridge.rs`:** `BridgeEvent::D5(Box<D5BridgeEvent>)`
+  (non-coalescible), D5 `BridgeCommand` variants, default `BridgeBackend`
+  methods (old mock/test backends remain source-compatible), backend worker
+  request/reply kinds, and EngineBridge handling. One-time `PeerDelivery`
+  moves from the backend reply through a dedicated bounded
+  `std::sync::mpsc::sync_channel(1)` consumed by
+  `EngineBridge::take_one_time_peer_delivery()`; only a safe
+  `DeliveryReady { peer: PeerSummary }` is broadcast. A pending delivery is
+  dropped/zeroized when cleared, the receiver is dropped at shutdown, or a new
+  delivery replaces it. Backend errors are converted to `RedactedText` via
+  `backend_error_message`.
+- **`desktop/src/engine_backend.rs`:** real D5 queries/commands:
+  `d5_device` uses `Query::ListDevices`/`Query::Device` plus
+  `Command::RenameDevice`/`RevokeDevice`/`DeleteDevice`; `d5_gateway_status`
+  uses `Query::GatewayStatus`; `d5_gateway_control` uses
+  `Engine::control_gateway`; `d5_setup` uses `Query::Setup`, reads
+  `<data_dir>/ca.pem`, and lists peers through `GatewayPeerAdmin`;
+  `d5_peer_admin` uses the real `<data_dir>/wireguard/peers.json` state with
+  `confirmed` passed through and the real LAN IP. Device/source/peer summaries
+  and errors are cleaned through the D3 `redact_text` choke point.
+- **Gateway provider boundary (macOS):** `EngineConfig` now receives a real
+  `gateway_control_provider(data_dir)`. It requires an existing executable
+  `PROXYBOT_GATEWAY_HOST_PROGRAM`; otherwise it returns typed
+  `CoreError::Unsupported` and never starts/restarts an arbitrary process.
+  Start/stop delegates only to the existing lease/privilege-enforcing
+  `gateway::run::start/stop` (SingBox, optional
+  `PROXYBOT_SINGBOX_PROGRAM`) or
+  `wireguard_daemon::start_detached/stop_detached` (WireGuard, state
+  `<data_dir>/wireguard/peers.json`). Errors become typed `Unsupported`; no
+  success is fabricated. Non-macOS platforms return typed `Unsupported`.
+
+### 7.2 App, Rune views and sensitive-data lifecycle
+
+- **`desktop/src/app.rs`:** `AppState` holds `DevicesPage`, `GatewayPage`,
+  `SetupPage`, device rename/notes `TextEdit`s and peer-name `TextEdit`;
+  typed load/select/filter/rename/confirm/peer/CA methods submit D5 bridge
+  commands and apply events. `ApplyBridgeEvents` drains the one-time delivery
+  channel after broadcast events and reveals it hidden.
+- `ConfirmAction` is now `Clone + PartialEq + Eq` (not Copy) and includes
+  `ConfirmAction::D5(D5DangerousAction)`; dangerous devices/gateway/peers
+  reuse the existing `confirm-modal`/`confirm-confirm`/`confirm-cancel`
+  modal, with typed payloads and no optimistic mutation.
+- **`desktop/src/components.rs`:** replaced the Devices/Gateway/Setup
+  placeholders with real Rune views using the D5 models:
+  devices list/filter/detail/rename/notes/revoke/delete; gateway
+  health/counters/recovery/timeline/peers/controls/outcome; setup proxy/CA,
+  peer add/revoke/reissue/rotate-key/rotate-server and explicit one-time
+  config/QR show/copy/clear. Control rows use `flex_wrap()` so actions do not
+  overflow at narrow widths. Peer secret display nodes are below the action
+  controls so long config/QR payloads cannot push buttons off-screen.
+- **Redaction:** all D5 backend errors/status/diagnostic/snapshot-facing text
+  passes through the shared `RedactedText`/`redact_text` boundary before
+  display, toast, diagnostics or status persistence. No private key, peer
+  config or QR enters status, diagnostics, Debug, Broadcast or committed
+  evidence.
+- **`desktop/src/lifecycle.rs` / `app.rs`:** `clear_d5_sensitive()` drops the
+  one-time peer delivery and CA display on route change, disconnect,
+  closing/closed, shutdown, Drop and lifecycle force-cleanup. A one-time
+  `PeerDelivery` zeroizes on drop.
+
+### 7.3 Tests, headless gate and real-backend coverage
+
+- **`desktop/src/d5_runtime_tests.rs` (new, cfg(test)):**
+  - 3 deterministic Rune runtime tests cover regular `920x720` and narrow
+    `640x900` views. Devices cover confirmed/inferred/unknown/revoked history,
+    filters, detail, rename+notes, revoke cancel/confirm and delete. Gateway
+    covers running/stopped/stale/error/recovery/timeline/counters and
+    confirmed start/stop: a typed provider permission error does not change
+    health; stop records a typed outcome but health still comes from a fresh
+    real status query. Setup covers CA show/copy/clear and peer add through
+    the real WireGuard peer state manager, one-time delivery hidden by
+    default, explicit config/QR show/copy/clear, re-add, and navigation
+    cleanup. Peer status/diagnostics/tree do not contain `PrivateKey`.
+  - 1 real `EngineBackend` runtime test seeds a verified device through
+    `Engine::device_registry().observe_observation`, then exercises real
+    List/Detail/rename+notes/revoke/delete, real Setup/CA, real
+    `GatewayPeerAdmin::Add` producing a one-time `PeerDelivery` over the
+    dedicated bridge channel, explicit config show, navigation cleanup, and
+    real Gateway status plus the typed Unsupported start error when no host
+    program is configured.
+- **`desktop/scripts/d5-headless-script.json` + `d5-headless-gate.sh`
+  (new):** drives the release binary on a fresh real temp profile per case:
+  seeded verified device rename/revoke, real Gateway status with a typed
+  Unsupported start error (the gate explicitly unsets host-program env),
+  real CA show/clear, real peer Add + one-time delivery hidden by default,
+  scratch-only explicit config show (deleted, not kept in evidence), clear
+  before the final capture, and navigation cleanup. The final evidence tree
+  and status contain no `PrivateKey`; the gate scans all emitted evidence
+  for private-key markers.
+- **Existing D3/D4 regression gates** (`headless-gate.sh`,
+  `d4-traffic-gate.sh`, `release-perf-gate.py`) were rerun against the final
+  release binary with unchanged scripts; D4 traffic remains regular
+  `920x720` + narrow `640x520`.
+
+### 7.4 Verification results (Phase 2)
+
+Commands:
+
+```sh
+CARGO_TARGET_DIR=/private/tmp/min50-crates-target \
+  cargo test --locked --manifest-path desktop/Cargo.toml
+CARGO_TARGET_DIR=/private/tmp/min50-crates-target \
+  cargo test --locked --manifest-path crates/Cargo.toml
+CARGO_TARGET_DIR=/private/tmp/min50-crates-target \
+  cargo check --locked --manifest-path minimal/Cargo.toml
+CARGO_TARGET_DIR=/private/tmp/min50-crates-target \
+  cargo clippy --locked --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
+CARGO_TARGET_DIR=/private/tmp/min50-crates-target \
+  cargo clippy --locked --manifest-path crates/Cargo.toml --all-targets -- -D warnings
+cargo fmt --manifest-path desktop/Cargo.toml -- --check
+cargo fmt --manifest-path crates/Cargo.toml -- --check
+python3 -I desktop/scripts/check_rune_pin.py --no-source
+CARGO_TARGET_DIR=/private/tmp/min50-crates-target \
+  cargo build --release --locked --manifest-path desktop/Cargo.toml
+desktop/scripts/headless-gate.sh <release-binary> <out>
+desktop/scripts/d4-traffic-gate.sh <release-binary> <out>
+python3 -I desktop/scripts/release-perf-gate.py <release-binary> <out>
+desktop/scripts/d5-headless-gate.sh <release-binary> <out>
+```
+
+Observed results:
+
+| Check | Result |
+| --- | --- |
+| Desktop bin tests | **39 passed**, 0 failed (includes 4 D5 runtime tests) |
+| Permanent `d5_model_harness` target | **4 passed**, 0 failed |
+| Full crates suite | PASS (core 3 + contract 18; engine lib **177 passed / 6 ignored**; all integration suites pass) |
+| Minimal check | PASS |
+| Desktop clippy `--all-targets -D warnings` | PASS |
+| Crates clippy `--all-targets -D warnings` | PASS |
+| Desktop/crates `fmt --check` | PASS |
+| Rune pin check `--no-source` | PASS (`fe9b5cfd5409a32d66958d3ecad4645197ae2c75`; 39 crates, 0 blobs, 11 features) |
+| D3 headless gate (real engine temp profile) | PASS |
+| D4 traffic gate | PASS, regular `920x720` + narrow `640x520`, typed filters/detail/pause/older/export |
+| Release perf gate | **MIN34_RELEASE_PERF_GATE_PASS** |
+| D5 real headless gate (release binary) | PASS: devices rename/revoke, Gateway typed error, CA, peer add/hidden delivery/explicit show/cleanup/navigation, no secret in final evidence |
+
+Release binary: `/private/tmp/min50-crates-target/release/proxybot-desktop-spike`,
+58,417,424 bytes. Selected perf metrics from the final run:
+setup 147 ms (budget 500), first poll 238 ms (budget 1000), input p95
+11.589 ms / max 16.146 ms (budget 16.67/33.34), idle marginal CPU 0.01 s
+(budget 0.10), idle RSS 192,233,472 bytes (budget 314,572,800), idle RSS
+growth 278,528 bytes (budget 8,388,608), scripted frame p95 1.461 ms with
+0 over-budget frames, scroll frame p95 2.077 ms with 0 over-budget frames,
+scroll mounted rows 20 (budget 64), binary 58,417,424 bytes (budget
+83,886,080). All gate statuses report real backend `proxybot-engine`, joined
+bridges, stopped tasks and freed listener ports.
+
+Phase 2 evidence lives under `docs/status/evidence/min36/phase2/`:
+`d5-headless-gate.log` + `d5-headless/` (devices/gateway/peer-hidden/final/
+navigated PNG/tree/status), `d3-regression/` (headless PNG/tree + gate log),
+`d4-traffic-gate/` + `d4-traffic-gate.log`, `perf/` +
+`release-perf-gate.log`, `desktop-tests.txt`, `crates-tests.txt`,
+`desktop-clippy.txt`, `crates-clippy.txt`, `desktop-fmt.txt`,
+`crates-fmt.txt`, `minimal-check.txt`, `rune-pin.txt`, `release-binary.txt`,
+`environment.txt`, `scope.txt`, `secret-scan.txt`. The top-level
+`docs/status/evidence/min36/MANIFEST.sha256` covers Phase 1 and Phase 2 files.
+
+### 7.5 Phase 2 blockers / not claimed
+
+| Item | Status |
+| --- | --- |
+| Real Gateway start/stop with a configured executable `PROXYBOT_GATEWAY_HOST_PROGRAM` and root/TUN/pf/launchd/WireGuard daemon | **BLOCKED / NOT RUN** in this environment. The provider wiring exists and requires that explicit program; the headless gate and real backend test verify the typed `Unsupported` error and truthful unchanged status when unset. Actual privileged start/stop/recovery remains external validation. |
+| Physical phone/PC WireGuard QR/config onboarding and handshake | **BLOCKED**, owned by MIN-24. Only temporary generated local state and one-time config/QR display/copy/clear were exercised; no real device connected. |
+| Live Gateway/TUN/WireGuard traffic producing device observations | **NOT RUN end-to-end** here. The real registry query/commands were exercised on a verified observation seeded through `DeviceRegistry`; live admission is owned by the gateway runtime and existing engine tests. |
+| Real reissue/rotate-key/rotate-server and Gateway stop through the real provider | Covered at the typed UI/runtime level with deterministic backends; real host-program operations remain blocked by the root/program condition above. |
+| Manual visual/accessibility acceptance of the native window | **NOT CLAIMED**. Rune headless PNG/tree captures and the native release perf gate passed; no human visual sign-off was performed. |
+| Signing/notarization/arm packaging and GA/default switch | Not in this task (MIN-23/MIN-38/D6); no release or tag was created. |
+| MIN-36 Done / merge to main | **NOT DONE**; this branch commit is pending supervisor review. No main, push, Linear, tag or Release change. |

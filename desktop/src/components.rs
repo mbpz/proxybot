@@ -7,10 +7,12 @@
 use crate::RUNE_REV;
 use crate::app::{AppState, SnapshotState, ToastKind};
 use crate::bridge::ConnectionState;
+use crate::d5_models::{D5DangerousAction, DeviceFilter, GatewayTrafficModel};
 use crate::dialogs::{confirm_dialog_view, toasts_view};
 use crate::navigation::NavRoute;
 use crate::redaction::RedactedText;
 use crate::theme::{ThemeMode, Tokens};
+use proxybot_core::TransportId;
 use rune::{Cx, El, GrowthSpec, ScrollSpec, TextStyle, Tx, col, el, row, text, text_input};
 
 pub fn view(state: &AppState, _cx: &mut Cx<AppState>) -> El {
@@ -1233,121 +1235,173 @@ fn traffic_list(state: &AppState, tokens: &Tokens) -> El {
 }
 
 fn devices_page(state: &AppState, tokens: &Tokens) -> El {
-    let banner = snapshot_banner(
-        state,
-        tokens,
-        "devices",
-        |snapshot| format!("{} 个脱敏设备摘要", snapshot.devices.len()),
-        "暂无设备（空状态）",
-    );
     let mut content = col()
         .key("devices-list")
         .w_full()
         .gap(tokens.gap_sm)
         .child(page_heading(state.route.title(), tokens))
-        .child(banner);
-    if let SnapshotState::Ready(snapshot) = &state.snapshot {
-        if !snapshot.sources.is_empty() {
-            content = content.child(
-                text(format!(
-                    "Sources：{} 组来源（真实 Engine Sources 查询，已脱敏）",
-                    snapshot.sources.len()
-                ))
-                .key("sources-summary")
+        .child(snapshot_banner(
+            state,
+            tokens,
+            "devices",
+            |_snapshot| {
+                format!(
+                    "{} 个设备（typed Devices 查询，含已撤销历史）",
+                    state.d5_devices.rows().len()
+                )
+            },
+            "暂无设备（空状态）",
+        ));
+    if let Some(error) = state.d5_devices.last_error() {
+        let error = RedactedText::new(error);
+        content = content.child(
+            text(format!("设备操作/加载失败（已脱敏）：{}", error.as_str()))
+                .key("d5-devices-error")
                 .font(tokens.font_label)
-                .color(tokens.base.text),
-            );
-            for (index, source) in snapshot.sources.iter().take(256).enumerate() {
-                content = content.child(
-                    col()
-                        .key(format!("source-{index}"))
-                        .w_full()
-                        .gap(tokens.gap_xs)
-                        .px(tokens.gap_md)
-                        .py(tokens.gap_sm)
-                        .radius(tokens.radius_md)
-                        .fill(tokens.base.card)
-                        .border(1.0, tokens.base.card_border)
-                        .child(
-                            text(format!(
-                                "{} · source_type={} · identity={} · confidence={}",
-                                source.client_ip,
-                                source.source_type,
-                                source.identity_source,
-                                source.confidence
-                            ))
-                            .font(tokens.font_body)
-                            .color(tokens.base.text)
-                            .wrap(),
-                        )
-                        .child(
-                            text(format!(
-                                "device={} · count={} · last_ts={}",
-                                source.device_id, source.count, source.last_ts_ms
-                            ))
-                            .font(tokens.font_caption)
-                            .color(tokens.base.text_secondary)
-                            .wrap(),
-                        ),
-                );
-            }
-        }
-        for (index, device) in snapshot.devices.iter().enumerate() {
-            content = content.child(
-                col()
-                    .key(format!("device-{index}"))
-                    .w_full()
-                    .gap(tokens.gap_xs)
-                    .px(tokens.gap_md)
-                    .py(tokens.gap_sm)
-                    .radius(tokens.radius_md)
-                    .fill(tokens.base.card)
-                    .border(1.0, tokens.base.card_border)
-                    .child(
-                        text(format!("{} · {}", device.display_name, device.status))
-                            .font(tokens.font_body)
-                            .color(tokens.base.text),
-                    )
-                    .child(
-                        text(format!(
-                            "{} · transport={} · confidence={} · 不显示密钥/Peer配置",
-                            device.id, device.transport, device.confidence
-                        ))
-                        .font(tokens.font_caption)
-                        .color(tokens.base.text_secondary)
-                        .wrap(),
-                    ),
-            );
-        }
+                .color(tokens.danger)
+                .wrap(),
+        );
     }
-    content.child(
-        text(state.route.placeholder_summary())
-            .key("devices-placeholder")
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap(),
-    )
-}
-
-fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
-    let banner = snapshot_banner(
-        state,
-        tokens,
-        "gateway",
-        |snapshot| format!("Gateway 状态（真实 Engine）：{}", snapshot.gateway.state),
-        "Gateway 未就绪",
+    content = content.child(
+        text(format!(
+            "GLOBAL evidence view：{} 行 · unknown sources={} · 不显示私钥或 Peer 配置",
+            state.d5_devices.rows().len(),
+            state.d5_devices.unknown_source_count()
+        ))
+        .key("d5-devices-summary")
+        .font(tokens.font_caption)
+        .color(tokens.base.text_secondary)
+        .wrap(),
     );
-    let mut content = col()
-        .key("gateway-page")
+    let mut filters = row()
+        .key("d5-device-filters")
         .w_full()
-        .gap(tokens.gap_sm)
-        .child(page_heading(state.route.title(), tokens))
-        .child(banner);
-    if let SnapshotState::Ready(snapshot) = &state.snapshot {
-        let gateway = &snapshot.gateway;
+        .gap(tokens.gap_xs)
+        .items_center()
+        .flex_wrap();
+    for (key, label, filter) in [
+        ("all", "全部", DeviceFilter::All),
+        ("confirmed", "Confirmed", DeviceFilter::Confirmed),
+        ("inferred", "Inferred", DeviceFilter::Inferred),
+        ("unknown", "Unknown", DeviceFilter::Unknown),
+        ("revoked", "Revoked 历史", DeviceFilter::Revoked),
+    ] {
+        filters = filters.child(
+            button_base(
+                &format!("d5-devices-filter-{key}"),
+                label,
+                tokens,
+                false,
+                false,
+            )
+            .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                s.note_input(tx.input_time());
+                s.set_d5_device_filter(filter);
+            }),
+        );
+    }
+    content = content.child(filters);
+    for (index, row) in state
+        .d5_devices
+        .filtered_rows()
+        .into_iter()
+        .enumerate()
+        .take(128)
+    {
+        let device_id = row.id.clone();
+        let label = format!(
+            "{} · {} · {} · {} · {} · sessions={}",
+            row.display_name,
+            row.transport
+                .map(|transport| transport.as_str())
+                .unwrap_or("unknown"),
+            row.evidence.label(),
+            if row.revoked {
+                "revoked history"
+            } else {
+                "active"
+            },
+            row.id,
+            row.session_count
+        );
+        let label_for_cell = label.clone();
+        content = content.child(
+            el().key(format!("d5-device-row-{index}"))
+                .role("button")
+                .label(label)
+                .focusable(true)
+                .w_full()
+                .px(tokens.gap_md)
+                .py(tokens.gap_sm)
+                .radius(tokens.radius_md)
+                .fill(tokens.base.card)
+                .border(1.0, tokens.base.card_border)
+                .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                    s.note_input(tx.input_time());
+                    s.select_d5_device(&device_id);
+                })
+                .child(
+                    text(label_for_cell)
+                        .font(tokens.font_body)
+                        .color(tokens.base.text)
+                        .wrap(),
+                ),
+        );
+    }
+    if let Some(detail) = state.d5_devices.detail() {
+        let device_id = detail.device_id.clone();
+        let rename_input = text_input(&state.d5_device_rename, TextStyle::new(13.0, 400.0))
+            .key("d5-device-rename-input")
+            .label("设备名称")
+            .w_full()
+            .min_h(30.0)
+            .px(tokens.gap_xs)
+            .py(3.0)
+            .radius(tokens.radius_sm)
+            .fill(tokens.base.bg)
+            .color(tokens.base.text)
+            .on_edit(|s: &mut AppState| &mut s.d5_device_rename);
+        let notes_input = text_input(&state.d5_device_notes, TextStyle::new(13.0, 400.0))
+            .key("d5-device-notes-input")
+            .label("设备备注")
+            .w_full()
+            .min_h(30.0)
+            .px(tokens.gap_xs)
+            .py(3.0)
+            .radius(tokens.radius_sm)
+            .fill(tokens.base.bg)
+            .color(tokens.base.text)
+            .on_edit(|s: &mut AppState| &mut s.d5_device_notes);
+        let save = button_base(
+            "d5-device-rename-button",
+            "保存名称/备注",
+            tokens,
+            false,
+            false,
+        )
+        .on_press(|s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.request_d5_device_rename();
+        });
+        let revoke_id = device_id.clone();
+        let revoke = button_base("d5-device-revoke-button", "撤销设备", tokens, false, true)
+            .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                s.note_input(tx.input_time());
+                s.open_d5_confirm(D5DangerousAction::RevokeDevice {
+                    device_id: revoke_id.clone(),
+                });
+            });
+        let delete_id = device_id.clone();
+        let delete = button_base("d5-device-delete-button", "删除设备", tokens, false, true)
+            .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                s.note_input(tx.input_time());
+                s.open_d5_confirm(D5DangerousAction::DeleteDevice {
+                    device_id: delete_id.clone(),
+                });
+            });
         content = content.child(
             col()
-                .key("gateway-card")
+                .key("d5-device-detail")
                 .w_full()
                 .gap(tokens.gap_xs)
                 .px(tokens.gap_md)
@@ -1357,104 +1411,597 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
                 .border(1.0, tokens.base.card_border)
                 .child(
                     text(format!(
-                        "{} · transport={} · active_peers={}",
-                        gateway.state, gateway.transport, gateway.active_peers
+                        "详情 {} · {} · {} · status={} · identity={} · confidence={} · public_key_present={} · revoked_at={:?}",
+                        detail.device_id,
+                        detail.display_name,
+                        detail.evidence.label(),
+                        detail.status.as_str(),
+                        detail.identity_source,
+                        detail.confidence,
+                        detail.public_key_present,
+                        detail.revoked_at_ms
+                    ))
+                    .key("d5-device-detail-summary")
+                    .font(tokens.font_body)
+                    .color(tokens.base.text)
+                    .wrap(),
+                )
+                .child(
+                    text(format!(
+                        "notes={} · tunnel={} · source_ip={} · sessions={} · network={}",
+                        detail.notes,
+                        detail.tunnel_addr.as_deref().unwrap_or("–"),
+                        detail.source_ip.as_deref().unwrap_or("–"),
+                        detail.session_count,
+                        detail.network.as_deref().unwrap_or("–")
+                    ))
+                    .key("d5-device-detail-notes")
+                    .font(tokens.font_caption)
+                    .color(tokens.base.text_secondary)
+                    .wrap(),
+                )
+                .child(rename_input)
+                .child(notes_input)
+                .child(
+                    row()
+                        .gap(tokens.gap_xs)
+                        .items_center()
+                        .child(save)
+                        .child(revoke)
+                        .child(delete),
+                ),
+        );
+    } else {
+        content = content.child(
+            text("选择设备查看详情、重命名/编辑备注、撤销或删除（危险操作二次确认）。")
+                .key("d5-device-detail-empty")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+        );
+    }
+    content
+}
+
+fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
+    let mut content = col()
+        .key("gateway-page")
+        .w_full()
+        .gap(tokens.gap_sm)
+        .child(page_heading(state.route.title(), tokens))
+        .child(snapshot_banner(
+            state,
+            tokens,
+            "gateway",
+            |_snapshot| "Gateway 状态（真实 Engine 查询）".into(),
+            "Gateway 未就绪",
+        ));
+    if let Some(error) = state.d5_gateway.last_error() {
+        let error = RedactedText::new(error);
+        content = content.child(
+            text(format!("Gateway 错误（已脱敏）：{}", error.as_str()))
+                .key("d5-gateway-error")
+                .font(tokens.font_label)
+                .color(tokens.danger)
+                .wrap(),
+        );
+    }
+    let model = state.d5_gateway.model();
+    content = content.child(
+        col()
+            .key("gateway-card")
+            .w_full()
+            .gap(tokens.gap_xs)
+            .px(tokens.gap_md)
+            .py(tokens.gap_sm)
+            .radius(tokens.radius_md)
+            .fill(tokens.base.card)
+            .border(1.0, tokens.base.card_border)
+            .child(
+                text(format!(
+                    "{} · health={} · source={} · endpoint={} · block_quic={}",
+                    model.transport_label,
+                    model.health_label,
+                    model.source,
+                    model.listen_endpoint.as_deref().unwrap_or("unknown"),
+                    model.requested_block_quic
+                ))
+                .key("d5-gateway-summary")
+                .font(tokens.font_body)
+                .color(tokens.base.text)
+                .wrap(),
+            )
+            .child(
+                text(match &model.traffic {
+                    Some(traffic) => format!(
+                        "counters: status={} age_ms={} http={} https={} dns_queries={} dns_failures={} udp_blocked={} quic_blocked={} quic_direct={} ipv6_dropped={} rejected={}",
+                        traffic.status_label,
+                        traffic
+                            .age_ms
+                            .map(|age| age.to_string())
+                            .unwrap_or_else(|| "unknown".into()),
+                        GatewayTrafficModel::counter_text(traffic.counters.http_captured),
+                        GatewayTrafficModel::counter_text(traffic.counters.https_captured),
+                        GatewayTrafficModel::counter_text(traffic.counters.dns_queries),
+                        GatewayTrafficModel::counter_text(traffic.counters.dns_failures),
+                        GatewayTrafficModel::counter_text(traffic.counters.udp_blocked),
+                        GatewayTrafficModel::counter_text(traffic.counters.quic_blocked),
+                        GatewayTrafficModel::counter_text(traffic.counters.quic_direct),
+                        GatewayTrafficModel::counter_text(traffic.counters.ipv6_dropped),
+                        GatewayTrafficModel::counter_text(traffic.counters.rejected_packets)
+                    ),
+                    None => "counters: unavailable (no traffic view; unknown, not zero)".into(),
+                })
+                .key("d5-gateway-counters")
+                .font(tokens.font_mono)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+            )
+            .child(
+                text(format!(
+                    "recovery: status={} errors={} timeline_events={}",
+                    model.recovery.status,
+                    model.recovery.errors.len(),
+                    model.timeline.len()
+                ))
+                .key("d5-gateway-recovery")
+                .font(tokens.font_label)
+                .color(tokens.base.text)
+                .wrap(),
+            ),
+    );
+    for (index, error) in model.recovery.errors.iter().enumerate() {
+        content = content.child(
+            text(format!("recovery error：{error}"))
+                .key(format!("d5-gateway-recovery-error-{index}"))
+                .font(tokens.font_caption)
+                .color(tokens.danger)
+                .wrap(),
+        );
+    }
+    for (index, entry) in model.timeline.iter().take(32).enumerate() {
+        content = content.child(
+            text(format!(
+                "timeline {} · {} · {}",
+                entry.at_ms, entry.kind, entry.detail
+            ))
+            .key(format!("d5-gateway-timeline-{index}"))
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap(),
+        );
+    }
+    for (index, peer) in model.peers.iter().take(64).enumerate() {
+        content = content.child(
+            text(format!(
+                "peer {} · identity={} · online={} · handshake_at_ms={} · rx={} · tx={} · error={}",
+                peer.display_name.as_deref().unwrap_or("unnamed"),
+                peer.identity,
+                peer.online,
+                peer.last_handshake_at_ms
+                    .map(|at| at.to_string())
+                    .unwrap_or_else(|| "never".into()),
+                peer.rx_bytes,
+                peer.tx_bytes,
+                peer.last_error.as_deref().unwrap_or("none")
+            ))
+            .key(format!("d5-gateway-peer-{index}"))
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap(),
+        );
+    }
+    let refresh = button_base(
+        "d5-gateway-refresh",
+        "刷新 Gateway 状态",
+        tokens,
+        false,
+        false,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input(tx.input_time());
+        s.request_d5_gateway_status();
+    });
+    let mut controls = row()
+        .key("d5-gateway-controls")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .items_center()
+        .flex_wrap()
+        .child(refresh);
+    for (key, label, action) in [
+        (
+            "d5-gateway-start-wireguard",
+            "启动 WireGuard（确认）",
+            D5DangerousAction::GatewayStart {
+                transport: TransportId::WireGuard,
+            },
+        ),
+        (
+            "d5-gateway-stop-wireguard",
+            "停止 WireGuard（确认）",
+            D5DangerousAction::GatewayStop {
+                transport: TransportId::WireGuard,
+            },
+        ),
+        (
+            "d5-gateway-start-singbox",
+            "启动 SingBox Beta（确认）",
+            D5DangerousAction::GatewayStart {
+                transport: TransportId::SingBox,
+            },
+        ),
+        (
+            "d5-gateway-stop-singbox",
+            "停止 SingBox Beta（确认）",
+            D5DangerousAction::GatewayStop {
+                transport: TransportId::SingBox,
+            },
+        ),
+    ] {
+        controls = controls.child(button_base(key, label, tokens, false, true).on_press(
+            move |s: &mut AppState, tx: &mut Tx| {
+                s.note_input(tx.input_time());
+                s.open_d5_confirm(action.clone());
+            },
+        ));
+    }
+    content = content.child(controls);
+    if let Some(outcome) = state.d5_gateway.last_control_outcome() {
+        content = content.child(
+            text(format!(
+                "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：{outcome}"
+            ))
+            .key("d5-gateway-last-outcome")
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap(),
+        );
+    }
+    content
+}
+
+fn setup_page(state: &AppState, tokens: &Tokens) -> El {
+    let mut content = col()
+        .key("setup-page")
+        .w_full()
+        .gap(tokens.gap_sm)
+        .child(page_heading(state.route.title(), tokens))
+        .child(snapshot_banner(
+            state,
+            tokens,
+            "setup",
+            |snapshot| {
+                format!(
+                    "profile={} · schema generation={} min_reader={} max_writer={}",
+                    snapshot.profile.label,
+                    snapshot.profile.schema_generation,
+                    snapshot.profile.schema_min_reader,
+                    snapshot.profile.schema_max_writer
+                )
+            },
+            "设置加载中",
+        ));
+    if let Some(error) = state.d5_setup.last_error() {
+        let error = RedactedText::new(error);
+        content = content.child(
+            text(format!("Setup/Peer 错误（已脱敏）：{}", error.as_str()))
+                .key("d5-setup-error")
+                .font(tokens.font_label)
+                .color(tokens.danger)
+                .wrap(),
+        );
+    }
+    let setup = state.d5_setup.model();
+    let mut setup_card = col()
+        .key("setup-card")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(1.0, tokens.base.card_border)
+        .child(
+            text(format!(
+                "platform={} · proxy={} · transparent={} · web={} · ca={} · lan={}",
+                setup.platform,
+                setup.proxy_port,
+                setup.transparent_port,
+                if setup.web_port == 0 {
+                    "未监听".to_string()
+                } else {
+                    setup.web_port.to_string()
+                },
+                if setup.ca_port == 0 {
+                    "未监听".to_string()
+                } else {
+                    setup.ca_port.to_string()
+                },
+                setup.lan_ip
+            ))
+            .key("setup-ports")
+            .font(tokens.font_label)
+            .color(tokens.base.text)
+            .wrap(),
+        );
+    if let SnapshotState::Ready(snapshot) = &state.snapshot {
+        setup_card = setup_card
+            .child(
+                text(snapshot.profile.ownership.clone())
+                    .key("profile-ownership")
+                    .font(tokens.font_caption)
+                    .color(tokens.base.text_secondary)
+                    .wrap(),
+            )
+            .child(
+                text(format!(
+                    "capabilities: {}",
+                    snapshot.capabilities.join(", ")
+                ))
+                .key("setup-capabilities")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+            );
+    }
+    content = content.child(setup_card);
+    let ca_visible = state.d5_setup.copy_ca_certificate().is_some();
+    let mut ca_card = col()
+        .key("d5-ca-card")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(1.0, tokens.base.card_border)
+        .child(
+            text(format!(
+                "CA：url={} · page={} · certificate_visible={}",
+                setup.ca_url, setup.ca_page_url, ca_visible
+            ))
+            .key("d5-ca-summary")
+            .font(tokens.font_label)
+            .color(tokens.base.text)
+            .wrap(),
+        );
+    if let Some(pem) = state.d5_setup.copy_ca_certificate() {
+        ca_card = ca_card.child(
+            text(pem.to_string())
+                .key("d5-ca-pem")
+                .font(tokens.font_mono)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+        );
+    }
+    let ca_show = button_base("d5-ca-show", "显示 CA 证书", tokens, false, false).on_press(
+        |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_show_ca_certificate();
+        },
+    );
+    let ca_copy = button_base("d5-ca-copy", "复制 CA 证书", tokens, false, false).on_press(
+        |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_copy_ca_to(tx);
+        },
+    );
+    let ca_clear = button_base("d5-ca-clear", "清理 CA 显示", tokens, false, true).on_press(
+        |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_clear_ca_certificate();
+        },
+    );
+    ca_card = ca_card.child(
+        row()
+            .gap(tokens.gap_xs)
+            .items_center()
+            .flex_wrap()
+            .child(ca_show)
+            .child(ca_copy)
+            .child(ca_clear),
+    );
+    content = content.child(ca_card);
+
+    let peer_input = text_input(&state.d5_peer_name, TextStyle::new(13.0, 400.0))
+        .key("d5-peer-name-input")
+        .label("新 WireGuard peer 名称")
+        .grow(1.0)
+        .min_w(0.0)
+        .min_h(30.0)
+        .px(tokens.gap_xs)
+        .py(3.0)
+        .radius(tokens.radius_sm)
+        .fill(tokens.base.bg)
+        .color(tokens.base.text)
+        .on_edit(|s: &mut AppState| &mut s.d5_peer_name);
+    let peer_add = button_base(
+        "d5-peer-add-button",
+        "添加 peer（确认）",
+        tokens,
+        false,
+        false,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input(tx.input_time());
+        let name = s.d5_peer_name.text.clone();
+        s.d5_peer_add(&name);
+    });
+    let rotate_server = button_base(
+        "d5-peer-rotate-server",
+        "轮换 server key（确认）",
+        tokens,
+        false,
+        true,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input(tx.input_time());
+        s.d5_peer_rotate_server();
+    });
+    let mut peer_card = col()
+        .key("d5-peer-card")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(1.0, tokens.base.card_border)
+        .child(
+            text(
+                "WireGuard peers（public metadata；一次性 config/QR 默认隐藏，显式显示/复制/清理）",
+            )
+            .font(tokens.font_label)
+            .color(tokens.base.text)
+            .wrap(),
+        )
+        .child(
+            row()
+                .gap(tokens.gap_xs)
+                .items_center()
+                .flex_wrap()
+                .child(peer_input)
+                .child(peer_add)
+                .child(rotate_server),
+        );
+    for (index, peer) in state.d5_setup.peers().iter().take(64).enumerate() {
+        let peer_id_revoke = peer.id.clone();
+        let peer_id_reissue = peer.id.clone();
+        let peer_id_rotate = peer.id.clone();
+        let revoke = button_base(
+            &format!("d5-peer-revoke-{index}"),
+            "撤销",
+            tokens,
+            false,
+            true,
+        )
+        .on_press(move |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_peer_revoke(&peer_id_revoke);
+        });
+        let reissue = button_base(
+            &format!("d5-peer-reissue-{index}"),
+            "重新签发",
+            tokens,
+            false,
+            false,
+        )
+        .on_press(move |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_peer_reissue(&peer_id_reissue);
+        });
+        let rotate = button_base(
+            &format!("d5-peer-rotate-{index}"),
+            "轮换 key",
+            tokens,
+            false,
+            true,
+        )
+        .on_press(move |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_peer_rotate_key(&peer_id_rotate);
+        });
+        peer_card = peer_card.child(
+            col()
+                .key(format!("d5-peer-{index}"))
+                .w_full()
+                .gap(tokens.gap_xs)
+                .child(
+                    text(format!(
+                        "{} · {} · {:?} · tunnel={} · endpoint={} · generation={}",
+                        peer.id,
+                        peer.name,
+                        peer.status,
+                        peer.tunnel_ip,
+                        peer.issued_endpoint,
+                        peer.generation
                     ))
                     .font(tokens.font_body)
                     .color(tokens.base.text)
                     .wrap(),
                 )
                 .child(
-                    text(gateway.detail.as_str().to_string())
-                        .font(tokens.font_caption)
-                        .color(tokens.base.text_secondary)
-                        .wrap(),
+                    row()
+                        .gap(tokens.gap_xs)
+                        .items_center()
+                        .flex_wrap()
+                        .child(revoke)
+                        .child(reissue)
+                        .child(rotate),
                 ),
         );
     }
-    content.child(
-        text(state.route.placeholder_summary())
-            .key("gateway-placeholder")
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap(),
-    )
-}
-
-fn setup_page(state: &AppState, tokens: &Tokens) -> El {
-    let banner = snapshot_banner(
-        state,
-        tokens,
-        "setup",
-        |snapshot| {
-            format!(
-                "profile={} · schema generation={} min_reader={} max_writer={}",
-                snapshot.profile.label,
-                snapshot.profile.schema_generation,
-                snapshot.profile.schema_min_reader,
-                snapshot.profile.schema_max_writer
-            )
-        },
-        "设置加载中",
+    let revealed = state.d5_setup.peer_secret_revealed();
+    peer_card = peer_card.child(
+        text(if revealed {
+            "peer secret：one-time delivery ready；config/QR 仅在显式 show/copy 时显示，清理/离开页面即 zeroize"
+        } else {
+            "peer secret：not revealed"
+        })
+        .key("d5-peer-secret-status")
+        .font(tokens.font_caption)
+        .color(if revealed { tokens.warning } else { tokens.base.text_secondary })
+        .wrap(),
     );
-    let mut content = col()
-        .key("setup-page")
-        .w_full()
-        .gap(tokens.gap_sm)
-        .child(page_heading(state.route.title(), tokens))
-        .child(banner);
-    if let SnapshotState::Ready(snapshot) = &state.snapshot {
-        content = content.child(
-            col()
-                .key("setup-card")
-                .w_full()
-                .gap(tokens.gap_xs)
-                .px(tokens.gap_md)
-                .py(tokens.gap_sm)
-                .radius(tokens.radius_md)
-                .fill(tokens.base.card)
-                .border(1.0, tokens.base.card_border)
-                .child(
-                    text(format!(
-                        "platform={} · proxy={} · transparent={} · web={} · ca={}",
-                        snapshot.setup.platform,
-                        snapshot.setup.proxy_port,
-                        snapshot.setup.transparent_port,
-                        if snapshot.setup.web_port == 0 {
-                            "未监听".to_string()
-                        } else {
-                            snapshot.setup.web_port.to_string()
-                        },
-                        if snapshot.setup.ca_port == 0 {
-                            "未监听".to_string()
-                        } else {
-                            snapshot.setup.ca_port.to_string()
-                        }
-                    ))
-                    .key("setup-ports")
-                    .font(tokens.font_label)
-                    .color(tokens.base.text)
-                    .wrap(),
-                )
-                .child(
-                    text(snapshot.profile.ownership.clone())
-                        .key("profile-ownership")
-                        .font(tokens.font_caption)
-                        .color(tokens.base.text_secondary)
-                        .wrap(),
-                )
-                .child(
-                    text(format!(
-                        "capabilities: {}",
-                        snapshot.capabilities.join(", ")
-                    ))
-                    .key("setup-capabilities")
-                    .font(tokens.font_caption)
-                    .color(tokens.base.text_secondary)
-                    .wrap(),
-                ),
+    let show_config = button_base("d5-peer-show-config", "显示配置", tokens, false, false)
+        .on_press(|s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_show_peer_config();
+        });
+    let copy_config = button_base("d5-peer-copy-config", "复制配置", tokens, false, false)
+        .on_press(|s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_copy_peer_config_to(tx);
+        });
+    let show_qr = button_base("d5-peer-show-qr", "显示 QR", tokens, false, false).on_press(
+        |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_show_peer_qr();
+        },
+    );
+    let copy_qr = button_base("d5-peer-copy-qr", "复制 QR", tokens, false, false).on_press(
+        |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_copy_peer_qr_to(tx);
+        },
+    );
+    let clear_secret = button_base("d5-peer-clear", "清理一次性 secret", tokens, false, true)
+        .on_press(|s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_clear_peer_delivery();
+        });
+    peer_card = peer_card.child(
+        row()
+            .gap(tokens.gap_xs)
+            .items_center()
+            .flex_wrap()
+            .child(show_config)
+            .child(copy_config)
+            .child(show_qr)
+            .child(copy_qr)
+            .child(clear_secret),
+    );
+    if let Some(config) = state.d5_setup.copy_peer_config() {
+        peer_card = peer_card.child(
+            text(config.to_string())
+                .key("d5-peer-config-text")
+                .font(tokens.font_mono)
+                .color(tokens.base.text)
+                .wrap_anywhere(),
         );
     }
+    if let Some(qr) = state.d5_setup.copy_peer_qr() {
+        peer_card = peer_card.child(
+            text(qr.to_string())
+                .key("d5-peer-qr-svg")
+                .font(tokens.font_mono)
+                .color(tokens.base.text)
+                .wrap_anywhere(),
+        );
+    }
+    content = content.child(peer_card);
+
     let summary = state.diagnostics_summary();
     let diagnostics_card = col()
         .key("diagnostics-card")

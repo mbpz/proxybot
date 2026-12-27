@@ -11,6 +11,8 @@
 //! choke point before exposing or persisting them. This module does not claim
 //! that shared wiring/redaction is connected in the current phase.
 
+#![allow(dead_code)]
+
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -1048,6 +1050,10 @@ impl SetupPage {
         &self.model
     }
 
+    pub fn apply_setup(&mut self, setup: &SetupInfo) {
+        self.model = SetupModel::from(setup);
+    }
+
     pub fn peers(&self) -> &[SetupPeerRow] {
         &self.peers
     }
@@ -1059,6 +1065,27 @@ impl SetupPage {
     pub fn attach_ca_certificate(&mut self, certificate: CaCertificate) {
         self.ca_certificate = Some(certificate);
         self.ca_visible = false;
+    }
+
+    /// Refresh CA data while preserving explicit visibility only when the same
+    /// certificate is still current; a changed/removed cert is hidden again.
+    pub fn apply_ca_certificate(&mut self, certificate: Option<CaCertificate>) {
+        match certificate {
+            Some(certificate) => {
+                if self
+                    .ca_certificate
+                    .as_ref()
+                    .is_none_or(|current| current.pem != certificate.pem)
+                {
+                    self.ca_visible = false;
+                }
+                self.ca_certificate = Some(certificate);
+            }
+            None => {
+                self.ca_certificate = None;
+                self.ca_visible = false;
+            }
+        }
     }
 
     pub fn show_ca_certificate(&mut self) -> Option<&str> {

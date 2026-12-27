@@ -1,0 +1,9 @@
+date: 2026-12-27T19:17:33+08:00
+branch: dsh/pb2-d5-native-pages
+base_head: 37f28ea200b587b21d093963a40eeb917d6e34e1
+main: 37f28ea200b587b21d093963a40eeb917d6e34e1
+worktree: /Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-d5-native-pages
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+host: Darwin Mac-mini.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132 arm64
+note: phase2 changes are uncommitted working-tree changes on top of main@37f28ea; no push/Linear/tag/Release change

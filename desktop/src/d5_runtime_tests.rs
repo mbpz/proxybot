@@ -1,0 +1,996 @@
+//! PB2-D5 shared desktop runtime tests (cfg(test) only): typed D5 bridge/UI
+//! through the real Rune runtime with deterministic backends and the real
+//! WireGuard peer state manager for one-time delivery/cleanup.
+
+use crate::app::{AppConfig, AppState, SnapshotState};
+use crate::bridge::{
+    AppSnapshot, BackendErrorKind, BridgeBackend, BridgeBackendError, BridgeConfig, DeviceSummary,
+    SetupSummary,
+};
+use crate::d5_bridge::{D5DeviceCommandOutcome, D5DeviceData, D5DeviceRequest, D5SetupData};
+use crate::d5_models::{D5DeviceCommand, DeviceFilter};
+use crate::navigation::NavRoute;
+use crate::rune_ui::RuneUi;
+use proxybot_core::{
+    CaCertificate, DeviceRecord, DeviceStatus, DeviceTransport, GatewayControlAction,
+    GatewayControlOutcome, GatewayControlRequest, GatewayCountersView, GatewayHealth,
+    GatewayPeerView, GatewayRecoveryView, GatewayTimelineEntry, GatewayTrafficView,
+    GatewayUiStatus, SourceGroups, SourceSummary, empty_gateway_status,
+};
+use proxybot_engine::gateway::peer_admin::{GatewayPeerAdmin, PeerAdminError};
+use proxybot_engine::gateway::wireguard_peer::{PeerStatus, WireGuardServerConfig};
+use proxybot_engine::{PeerAdminCommand, PeerAdminResponse};
+use rune::{Env, Runtime, TextEdit};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(label: &str) -> Self {
+        let path = std::env::temp_dir().join(format!(
+            "proxybot-d5-runtime-{label}-{}-{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn record(
+    id: &str,
+    name: &str,
+    transport: DeviceTransport,
+    identity_source: &str,
+    confidence: &str,
+    status: DeviceStatus,
+) -> DeviceRecord {
+    DeviceRecord {
+        device_id: id.into(),
+        transport,
+        identity_source: identity_source.into(),
+        confidence: confidence.into(),
+        public_key: (transport == DeviceTransport::WireGuard)
+            .then_some("public-key-fixture".into()),
+        tunnel_addr: (transport == DeviceTransport::WireGuard)
+            .then_some("10.7.0.2".parse().unwrap()),
+        source_ip: (transport == DeviceTransport::SingBox)
+            .then_some("192.168.50.23".parse().unwrap()),
+        display_name: name.into(),
+        notes: format!("notes for {name}"),
+        status,
+        network: Some("en0/home".into()),
+        generation: Some(1),
+        instance_id: Some("gw-fixture".into()),
+        first_seen_at_ms: 1_000,
+        last_seen_at_ms: 2_000,
+        last_session_at_ms: Some(2_000),
+        session_count: 3,
+        revoked_at_ms: (status == DeviceStatus::Revoked).then_some(3_000),
+        created_at_ms: 1_000,
+        updated_at_ms: 3_000,
+    }
+}
+
+fn fixture_devices() -> Vec<DeviceRecord> {
+    vec![
+        record(
+            "dev-confirmed",
+            "Phone",
+            DeviceTransport::WireGuard,
+            "wireguard_peer",
+            "confirmed",
+            DeviceStatus::Active,
+        ),
+        record(
+            "dev-inferred",
+            "LAN laptop",
+            DeviceTransport::SingBox,
+            "tun_source_ip",
+            "inferred",
+            DeviceStatus::Active,
+        ),
+        record(
+            "dev-revoked",
+            "Old phone",
+            DeviceTransport::WireGuard,
+            "wireguard_peer",
+            "confirmed",
+            DeviceStatus::Revoked,
+        ),
+    ]
+}
+
+fn fixture_sources() -> SourceGroups {
+    SourceGroups {
+        sources: vec![SourceSummary {
+            client_ip: Some("192.168.50.99".into()),
+            source_type: "gateway".into(),
+            identity_source: "unknown".into(),
+            confidence: "unknown".into(),
+            device_id: None,
+            count: 2,
+            last_ts: 4_000,
+        }],
+        unknown_count: 2,
+    }
+}
+
+fn fixture_setup() -> proxybot_core::SetupInfo {
+    proxybot_core::SetupInfo {
+        platform: "macos".into(),
+        data_dir: "/tmp/proxybot-d5-runtime-fixture".into(),
+        passthrough_path: "/tmp/proxybot-d5-runtime-fixture/rules/passthrough.txt".into(),
+        gateway_supported: true,
+        lan_ip: "192.0.2.10".into(),
+        quic_policy: "direct".into(),
+        proxy_port: 18088,
+        transparent_port: 18089,
+        web_port: 18899,
+        ca_port: 18090,
+        ca_url: "http://192.0.2.10:18090/ca.crt".into(),
+        ca_page_url: "http://192.0.2.10:18090/".into(),
+        gateway_active: false,
+    }
+}
+
+fn running_status() -> GatewayUiStatus {
+    let mut status = empty_gateway_status(true, "wireguard_daemon", "running", None);
+    status.available = true;
+    status.transport = Some("wireguard".into());
+    status.listen_endpoint = Some("192.0.2.10:51820".into());
+    status.traffic = Some(GatewayTrafficView {
+        counters: GatewayCountersView {
+            http_captured: Some(2),
+            https_captured: Some(1),
+            dns_queries: Some(4),
+            udp_blocked: Some(1),
+            quic_blocked: Some(1),
+            ipv6_dropped: None,
+            rejected_packets: Some(0),
+            ..GatewayCountersView::default()
+        },
+        counters_status: "live".into(),
+        updated_at_ms: Some(9_000),
+        ..GatewayTrafficView::default()
+    });
+    status.peers = vec![GatewayPeerView {
+        transport: "wireguard".into(),
+        identity: "transport_confirmed".into(),
+        transport_peer_id: Some("fixture-public-key".into()),
+        tunnel_addr: Some("10.7.0.2".into()),
+        source_ip: None,
+        display_name: Some("Phone".into()),
+        last_handshake_at_ms: Some(9_500),
+        rx_bytes: 123,
+        tx_bytes: 456,
+        last_error: None,
+        online: true,
+    }];
+    status.recovery = GatewayRecoveryView {
+        status: "success".into(),
+        errors: Vec::new(),
+    };
+    status.timeline = vec![GatewayTimelineEntry {
+        at_ms: 9_500,
+        kind: "peer_handshake".into(),
+        detail: "WireGuard handshake: Phone".into(),
+    }];
+    status.state_updated_at_ms = Some(9_900);
+    status
+}
+
+struct D5TestBackend {
+    devices: Vec<DeviceRecord>,
+    sources: SourceGroups,
+    gateway: GatewayUiStatus,
+    setup: proxybot_core::SetupInfo,
+    ca: Option<CaCertificate>,
+    peer_state: PathBuf,
+    deny_gateway_start: bool,
+}
+
+impl D5TestBackend {
+    fn new(root: &std::path::Path) -> Self {
+        Self {
+            devices: fixture_devices(),
+            sources: fixture_sources(),
+            gateway: running_status(),
+            setup: fixture_setup(),
+            ca: Some(CaCertificate {
+                pem: "-----BEGIN CERTIFICATE-----\nfixture-ca\n-----END CERTIFICATE-----\n".into(),
+            }),
+            peer_state: root.join("wireguard").join("peers.json"),
+            deny_gateway_start: true,
+        }
+    }
+
+    fn snapshot(&self) -> AppSnapshot {
+        let mut snapshot = AppSnapshot::empty_loading_placeholder();
+        snapshot.devices = self
+            .devices
+            .iter()
+            .map(|device| DeviceSummary {
+                id: device.device_id.clone(),
+                display_name: device.display_name.clone(),
+                transport: device.transport.as_str().into(),
+                status: device.status.as_str().into(),
+                confidence: device.confidence.clone(),
+            })
+            .collect();
+        snapshot.sources = self
+            .sources
+            .sources
+            .iter()
+            .map(|source| crate::bridge::SourceRow {
+                client_ip: source.client_ip.clone().unwrap_or_else(|| "-".into()),
+                source_type: source.source_type.clone(),
+                identity_source: source.identity_source.clone(),
+                confidence: source.confidence.clone(),
+                device_id: source.device_id.clone().unwrap_or_else(|| "-".into()),
+                count: source.count.max(0) as u64,
+                last_ts_ms: source.last_ts.max(0) as u64,
+            })
+            .collect();
+        snapshot.setup = SetupSummary {
+            platform: self.setup.platform.clone(),
+            proxy_port: self.setup.proxy_port,
+            transparent_port: self.setup.transparent_port,
+            web_port: self.setup.web_port,
+            ca_port: self.setup.ca_port,
+            lan_hint: self.setup.lan_ip.clone(),
+        };
+        snapshot
+    }
+
+    fn peer_admin(&self) -> GatewayPeerAdmin {
+        GatewayPeerAdmin::new(&self.peer_state, WireGuardServerConfig::default())
+    }
+
+    fn map_peer_error(error: PeerAdminError) -> BridgeBackendError {
+        BridgeBackendError::new(BackendErrorKind::Backend, error.to_string())
+    }
+}
+
+impl BridgeBackend for D5TestBackend {
+    fn initial_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Ok(self.snapshot())
+    }
+
+    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Ok(self.snapshot())
+    }
+
+    fn clear_traffic(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Ok(self.snapshot())
+    }
+
+    fn d5_device(&mut self, request: D5DeviceRequest) -> Result<D5DeviceData, BridgeBackendError> {
+        match request {
+            D5DeviceRequest::List => Ok(D5DeviceData::List {
+                devices: self.devices.clone(),
+                sources: self.sources.clone(),
+            }),
+            D5DeviceRequest::Detail { device_id } => Ok(D5DeviceData::Detail(
+                self.devices
+                    .iter()
+                    .find(|device| device.device_id == device_id)
+                    .cloned(),
+            )),
+            D5DeviceRequest::Execute(command) => match command {
+                D5DeviceCommand::Rename {
+                    device_id,
+                    display_name,
+                    notes,
+                } => {
+                    let device = self
+                        .devices
+                        .iter_mut()
+                        .find(|device| device.device_id == device_id)
+                        .ok_or_else(|| {
+                            BridgeBackendError::new(BackendErrorKind::Backend, "device not found")
+                        })?;
+                    device.display_name = display_name;
+                    if let Some(notes) = notes {
+                        device.notes = notes;
+                    }
+                    device.updated_at_ms += 1;
+                    Ok(D5DeviceData::Command(D5DeviceCommandOutcome::Renamed(
+                        device.clone(),
+                    )))
+                }
+                D5DeviceCommand::Revoke { device_id } => {
+                    let device = self
+                        .devices
+                        .iter_mut()
+                        .find(|device| device.device_id == device_id)
+                        .ok_or_else(|| {
+                            BridgeBackendError::new(BackendErrorKind::Backend, "device not found")
+                        })?;
+                    device.status = DeviceStatus::Revoked;
+                    device.revoked_at_ms = Some(5_000);
+                    Ok(D5DeviceData::Command(D5DeviceCommandOutcome::Revoked(
+                        device.clone(),
+                    )))
+                }
+                D5DeviceCommand::Delete { device_id } => {
+                    let before = self.devices.len();
+                    self.devices.retain(|device| device.device_id != device_id);
+                    Ok(D5DeviceData::Command(D5DeviceCommandOutcome::Deleted {
+                        device_id,
+                        deleted: self.devices.len() != before,
+                    }))
+                }
+            },
+        }
+    }
+
+    fn d5_gateway_status(&mut self) -> Result<Option<GatewayUiStatus>, BridgeBackendError> {
+        Ok(Some(self.gateway.clone()))
+    }
+
+    fn d5_gateway_control(
+        &mut self,
+        request: GatewayControlRequest,
+    ) -> Result<GatewayControlOutcome, BridgeBackendError> {
+        if self.deny_gateway_start && request.action == GatewayControlAction::Start {
+            return Err(BridgeBackendError::new(
+                BackendErrorKind::Runtime,
+                "permission denied: headless fixture provider",
+            ));
+        }
+        Ok(match request.action {
+            GatewayControlAction::Start => GatewayControlOutcome::Started {
+                transport: request.transport,
+                instance_id: Some("d5-fixture".into()),
+                supervisor_pid: Some(111),
+                delegated_to_launchd: false,
+                warnings: Vec::new(),
+            },
+            GatewayControlAction::Stop => GatewayControlOutcome::Stopped {
+                transport: request.transport,
+                already_stopped: false,
+                stale_recovery: false,
+                warnings: Vec::new(),
+            },
+        })
+    }
+
+    fn d5_setup(&mut self) -> Result<Option<D5SetupData>, BridgeBackendError> {
+        let peers = match self
+            .peer_admin()
+            .execute(PeerAdminCommand::List, None, false)
+            .map_err(D5TestBackend::map_peer_error)?
+        {
+            PeerAdminResponse::Peers(peers) => peers,
+            _ => Vec::new(),
+        };
+        Ok(Some(D5SetupData {
+            setup: self.setup.clone(),
+            ca_certificate: self.ca.clone(),
+            peers,
+        }))
+    }
+
+    fn d5_peer_admin(
+        &mut self,
+        command: PeerAdminCommand,
+        confirmed: bool,
+    ) -> Result<PeerAdminResponse, BridgeBackendError> {
+        self.peer_admin()
+            .execute(command, Some("192.0.2.10"), confirmed)
+            .map_err(D5TestBackend::map_peer_error)
+    }
+}
+
+fn config_for(route: NavRoute, data_dir: PathBuf) -> AppConfig {
+    AppConfig {
+        bridge: BridgeConfig::default()
+            .with_heartbeat_ms(0)
+            .with_refresh_delay_ms(5)
+            .with_reconnect_delay_ms(5)
+            .with_traffic_rows(8),
+        data_dir,
+        proxy_port: 0,
+        transparent_port: 0,
+        web_port: 0,
+        ca_port: 0,
+        bind_lan: false,
+        auto_exit_ms: None,
+        status_file: None,
+        initial_route: route,
+        traffic_page_limit: 8,
+    }
+}
+
+fn runtime_for(
+    backend: D5TestBackend,
+    route: NavRoute,
+    viewport: (f32, f32),
+    root: &std::path::Path,
+) -> Runtime<AppState> {
+    let state = AppState::with_backend(config_for(route, root.to_path_buf()), backend);
+    RuneUi::build_app_with_state(state).headless_runtime(viewport, Env::new(false, 1.0))
+}
+
+fn wait_until(
+    rt: &mut Runtime<AppState>,
+    timeout: Duration,
+    mut condition: impl FnMut(&AppState) -> bool,
+) {
+    let deadline = Instant::now() + timeout;
+    loop {
+        rt.frame(1.0 / 60.0);
+        if condition(&rt.state) {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "D5 runtime condition timed out: route={:?} connection={:?} gateway_health={} gateway_error={:?} setup_error={:?} peers_len={} peer_secret={} snapshot_ready={} last={}",
+            rt.state.route,
+            rt.state.connection,
+            rt.state.d5_gateway.model().health_label,
+            rt.state.d5_gateway.last_error(),
+            rt.state.d5_setup.last_error(),
+            rt.state.d5_setup.peers().len(),
+            rt.state.d5_setup.peer_secret_revealed(),
+            matches!(rt.state.snapshot, SnapshotState::Ready(_)),
+            rt.state.last_event
+        );
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn tree(rt: &Runtime<AppState>) -> String {
+    format!("{:?}", rt.elements())
+}
+
+fn device_fixture_view(viewport: (f32, f32)) {
+    let root = TempDir::new("devices");
+    let backend = D5TestBackend::new(&root.0);
+    let mut rt = runtime_for(backend, NavRoute::Devices, viewport, &root.0);
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.d5_devices.rows().len() == 4 && matches!(state.snapshot, SnapshotState::Ready(_))
+    });
+    assert!(rt.find("devices-list").is_some());
+    assert!(rt.find("d5-devices-summary").is_some());
+    let rendered = tree(&rt);
+    assert!(rendered.contains("confirmed (WireGuard public key)"));
+    assert!(rendered.contains("inferred (TUN source IP)"));
+    assert!(rendered.contains("revoked history"));
+    assert!(rendered.contains("Unregistered source"));
+    assert!(rendered.contains("unknown sources=2"));
+
+    rt.click("d5-devices-filter-confirmed");
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.d5_devices.filtered_rows().len(), 2);
+    rt.click("d5-devices-filter-revoked");
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.d5_devices.filtered_rows().len(), 1);
+    rt.click("d5-devices-filter-unknown");
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.d5_devices.filtered_rows().len(), 1);
+    rt.click("d5-devices-filter-all");
+    rt.frame(1.0 / 60.0);
+
+    rt.click("d5-device-row-0");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.d5_devices.detail().is_some()
+    });
+    rt.state.d5_device_rename = TextEdit::new("Renamed phone");
+    rt.state.d5_device_notes = TextEdit::new("notes edited in Rune");
+    rt.click("d5-device-rename-button");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state
+            .d5_devices
+            .rows()
+            .iter()
+            .any(|row| row.id == "dev-confirmed" && row.display_name == "Renamed phone")
+    });
+    assert!(rt.state.d5_devices.detail().unwrap().notes == "notes edited in Rune");
+
+    rt.click("d5-device-revoke-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_some());
+    rt.click("confirm-cancel");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.dialog.is_none());
+    rt.click("d5-device-revoke-button");
+    rt.frame(1.0 / 60.0);
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state
+            .d5_devices
+            .rows()
+            .iter()
+            .any(|row| row.id == "dev-confirmed" && row.revoked)
+    });
+    assert!(
+        rt.state
+            .d5_devices
+            .rows()
+            .iter()
+            .any(|row| row.id == "dev-confirmed")
+    );
+
+    rt.click("d5-device-delete-button");
+    rt.frame(1.0 / 60.0);
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        !state
+            .d5_devices
+            .rows()
+            .iter()
+            .any(|row| row.id == "dev-confirmed")
+    });
+    assert!(rt.state.d5_devices.detail().is_none());
+    assert_eq!(rt.state.d5_devices.filter(), DeviceFilter::All);
+}
+
+#[test]
+fn d5_devices_headless_regular_and_narrow_cover_all_evidence_and_actions() {
+    device_fixture_view((920.0, 720.0));
+    device_fixture_view((640.0, 900.0));
+}
+
+fn gateway_status_fixture(mut status: GatewayUiStatus, label: &str) -> GatewayUiStatus {
+    match label {
+        "stopped" => {
+            let mut stopped = empty_gateway_status(true, "none", "stopped", None);
+            stopped.traffic = Some(GatewayTrafficView {
+                counters_status: "unknown".into(),
+                ..GatewayTrafficView::default()
+            });
+            stopped.recovery = GatewayRecoveryView {
+                status: "not_needed".into(),
+                errors: Vec::new(),
+            };
+            stopped
+        }
+        "stale" => {
+            status.health = "stale".into();
+            if let Some(traffic) = status.traffic.as_mut() {
+                traffic.counters_status = "stale".into();
+                traffic.updated_at_ms = Some(1_000);
+            }
+            status
+        }
+        "error" => {
+            status.health = "recovery_failed".into();
+            status.error = Some("gateway recovery failed: fixture".into());
+            status.recovery = GatewayRecoveryView {
+                status: "failed".into(),
+                errors: vec!["network restore failed".into()],
+            };
+            status.timeline.push(GatewayTimelineEntry {
+                at_ms: 9_800,
+                kind: "error".into(),
+                detail: "network restore failed".into(),
+            });
+            status
+        }
+        _ => status,
+    }
+}
+
+#[test]
+fn d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls() {
+    for (viewport, width_label) in [((920.0, 720.0), "regular"), ((640.0, 900.0), "narrow")] {
+        for state_label in ["running", "stopped", "stale", "error"] {
+            let root = TempDir::new("gateway");
+            let mut backend = D5TestBackend::new(&root.0);
+            backend.gateway = gateway_status_fixture(running_status(), state_label);
+            let mut rt = runtime_for(backend, NavRoute::Gateway, viewport, &root.0);
+            let expected_health = if state_label == "error" {
+                "recovery_failed"
+            } else {
+                state_label
+            };
+            wait_until(&mut rt, Duration::from_secs(3), |state| {
+                state.d5_gateway.model().health_label == expected_health
+                    && state.connection == crate::bridge::ConnectionState::Connected
+            });
+            let rendered = tree(&rt);
+            assert!(
+                rendered.contains("gateway-page"),
+                "{} {state_label}",
+                width_label
+            );
+            assert!(rendered.contains("d5-gateway-summary"));
+            assert!(rendered.contains("d5-gateway-counters"));
+            assert!(rendered.contains("d5-gateway-recovery"));
+            if state_label == "running" {
+                assert!(rendered.contains("WireGuard (Release Candidate, opt-in)"));
+                assert!(rendered.contains("WireGuard handshake: Phone"));
+                assert!(rendered.contains("d5-gateway-peer-0"));
+            }
+            if state_label == "stale" {
+                assert!(rendered.contains("status=stale"));
+                assert!(rendered.contains("unknown"));
+            }
+            if state_label == "error" {
+                assert!(rendered.contains("recovery_failed"));
+                assert!(rendered.contains("network restore failed"));
+                assert!(rendered.contains("d5-gateway-timeline"));
+            }
+            if state_label == "stopped" {
+                assert!(rendered.contains("counters: unavailable"));
+            }
+        }
+    }
+
+    // Confirmed start returns a typed provider/permission error, not success;
+    // the status truth source remains stopped. Confirmed stop returns a typed
+    // outcome but still does not fabricate a new status.
+    let root = TempDir::new("gateway-control");
+    let mut backend = D5TestBackend::new(&root.0);
+    backend.gateway = gateway_status_fixture(running_status(), "stopped");
+    let mut rt = runtime_for(backend, NavRoute::Gateway, (920.0, 720.0), &root.0);
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.d5_gateway.model().health_label == "stopped"
+            && state.connection == crate::bridge::ConnectionState::Connected
+    });
+    rt.click("d5-gateway-start-wireguard");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_some());
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.d5_gateway.last_error().is_some()
+    });
+    assert_eq!(rt.state.d5_gateway.model().health, GatewayHealth::Stopped);
+    assert!(tree(&rt).contains("permission denied: headless fixture provider"));
+
+    rt.click("d5-gateway-stop-wireguard");
+    rt.frame(1.0 / 60.0);
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.d5_gateway.last_control_outcome().is_some()
+    });
+    assert_eq!(rt.state.d5_gateway.model().health, GatewayHealth::Stopped);
+    assert!(
+        rt.state
+            .d5_gateway
+            .last_control_outcome()
+            .unwrap()
+            .contains("stopped")
+    );
+}
+
+fn setup_fixture_view(viewport: (f32, f32)) {
+    let root = TempDir::new("setup");
+    let backend = D5TestBackend::new(&root.0);
+    let mut rt = runtime_for(backend, NavRoute::Setup, viewport, &root.0);
+    // Wait for the setup event itself (CA attached) rather than only the
+    // initial snapshot; the explicit show/copy/clear path is exercised below.
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.d5_setup.model().ca_url == "http://192.0.2.10:18090/ca.crt"
+    });
+    rt.click("d5-ca-show");
+    rt.frame(1.0 / 60.0);
+    assert!(tree(&rt).contains("BEGIN CERTIFICATE"));
+    rt.click("d5-ca-copy");
+    rt.frame(1.0 / 60.0);
+    assert!(
+        rt.state
+            .last_event
+            .as_str()
+            .contains("CA certificate copied")
+    );
+    rt.click("d5-ca-clear");
+    rt.frame(1.0 / 60.0);
+    assert!(!tree(&rt).contains("BEGIN CERTIFICATE"));
+
+    rt.state.d5_peer_name = TextEdit::new("Phone");
+    rt.click("d5-peer-add-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_some());
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.d5_setup.peer_secret_revealed()
+    });
+    // The one-time delivery is hidden until explicit show; it is not in the
+    // status document, diagnostics copy or default tree.
+    let hidden_tree = tree(&rt);
+    let status = rt.state.status_document(crate::RUNE_REV).to_json();
+    let diagnostics = rt.state.diagnostics_copy_text();
+    assert!(!hidden_tree.contains("PrivateKey ="));
+    assert!(!status.contains("PrivateKey ="));
+    assert!(!diagnostics.contains("PrivateKey ="));
+
+    rt.click("d5-peer-show-config");
+    rt.frame(1.0 / 60.0);
+    let config = rt.state.d5_setup.copy_peer_config().unwrap().to_string();
+    let private_line = config
+        .lines()
+        .find(|line| line.starts_with("PrivateKey"))
+        .unwrap()
+        .to_string();
+    assert!(rt.find("d5-peer-config-text").is_some());
+    assert!(tree(&rt).contains(&private_line));
+    assert!(
+        !rt.state
+            .status_document(crate::RUNE_REV)
+            .to_json()
+            .contains(&private_line)
+    );
+    rt.click("d5-peer-copy-config");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.last_event.as_str().contains("peer config copied"));
+    rt.click("d5-peer-show-qr");
+    rt.frame(1.0 / 60.0);
+    let qr = rt.state.d5_setup.copy_peer_qr().unwrap().to_string();
+    assert!(rt.find("d5-peer-qr-svg").is_some());
+    assert!(tree(&rt).contains("<svg"));
+    rt.click("d5-peer-copy-qr");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.last_event.as_str().contains("peer QR copied"));
+    rt.click("d5-peer-clear");
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.d5_setup.peer_secret_revealed());
+    let cleared_tree = tree(&rt);
+    assert!(!cleared_tree.contains(&private_line));
+    assert!(rt.find("d5-peer-config-text").is_none());
+    assert!(rt.find("d5-peer-qr-svg").is_none());
+    assert!(
+        !rt.state
+            .status_document(crate::RUNE_REV)
+            .to_json()
+            .contains(&private_line)
+    );
+    assert!(!rt.state.diagnostics_copy_text().contains(&private_line));
+    let _ = qr;
+
+    // Re-add and verify navigation clears/zeroizes the delivery.
+    rt.state.d5_peer_name = TextEdit::new("Tablet");
+    rt.click("d5-peer-add-button");
+    rt.frame(1.0 / 60.0);
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.d5_setup.peer_secret_revealed()
+    });
+    rt.click("d5-peer-show-config");
+    rt.frame(1.0 / 60.0);
+    let config2 = rt.state.d5_setup.copy_peer_config().unwrap().to_string();
+    let private_line2 = config2
+        .lines()
+        .find(|line| line.starts_with("PrivateKey"))
+        .unwrap()
+        .to_string();
+    rt.click("nav-traffic");
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.d5_setup.peer_secret_revealed());
+    assert!(!tree(&rt).contains(&private_line2));
+    assert!(
+        !rt.state
+            .status_document(crate::RUNE_REV)
+            .to_json()
+            .contains(&private_line2)
+    );
+}
+
+#[test]
+fn d5_setup_headless_regular_and_narrow_explicit_secret_roundtrip_and_cleanup() {
+    setup_fixture_view((920.0, 720.0));
+    setup_fixture_view((640.0, 900.0));
+}
+
+fn real_config_for(route: NavRoute, data_dir: PathBuf) -> AppConfig {
+    AppConfig {
+        bridge: BridgeConfig::default()
+            .with_heartbeat_ms(0)
+            .with_refresh_delay_ms(5)
+            .with_reconnect_delay_ms(5)
+            .with_traffic_rows(8),
+        data_dir,
+        proxy_port: 0,
+        transparent_port: 0,
+        web_port: 0,
+        ca_port: 0,
+        bind_lan: false,
+        auto_exit_ms: None,
+        status_file: None,
+        initial_route: route,
+        traffic_page_limit: 8,
+    }
+}
+
+#[test]
+fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
+    use proxybot_core::{Confidence, DeviceResolution, IdentitySource};
+    use proxybot_engine::{Engine, ObservedPeer, PeerObservation};
+
+    let root = TempDir::new("real-engine");
+    let db = root.0.join("history.sqlite");
+    let engine = Engine::open(&db).expect("open real seed engine");
+    let observation = PeerObservation {
+        transport: DeviceTransport::WireGuard,
+        identity_source: IdentitySource::WireGuardPeer,
+        confidence: Confidence::Confirmed,
+        peer: ObservedPeer::WireGuardPeer {
+            transport_peer_id: "confirmed-peer-public-key".into(),
+            tunnel_addr: "10.7.0.2".parse().unwrap(),
+            display_name: Some("Phone".into()),
+        },
+        network: "en0/home".into(),
+        generation: 1,
+        instance_id: "gw-real-fixture".into(),
+    };
+    let seeded = match engine
+        .device_registry()
+        .observe_observation(&observation, 1_000)
+        .expect("observe verified device")
+    {
+        DeviceResolution::Active(record) => record,
+        other => panic!("expected active seeded device, got {other:?}"),
+    };
+    let device_id = seeded.device_id;
+    let _ = engine.shutdown();
+    let _ = engine.join();
+    drop(engine);
+
+    let state = AppState::new(real_config_for(NavRoute::Devices, root.0.clone()));
+    let mut rt =
+        RuneUi::build_app_with_state(state).headless_runtime((920.0, 720.0), Env::new(false, 1.0));
+
+    // Real Engine query through EngineBridge: seeded device appears with its
+    // real evidence and can be selected for detail.
+    wait_until(&mut rt, Duration::from_secs(8), |state| {
+        state.connection == crate::bridge::ConnectionState::Connected
+            && state
+                .d5_devices
+                .rows()
+                .iter()
+                .any(|row| row.id == device_id)
+    });
+    assert!(tree(&rt).contains("d5-device-row-0"));
+    rt.click("d5-device-row-0");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        state
+            .d5_devices
+            .detail()
+            .is_some_and(|detail| detail.device_id == device_id)
+    });
+    assert_eq!(
+        rt.state.d5_devices.detail().unwrap().identity_source,
+        "wireguard_peer"
+    );
+    assert_eq!(
+        rt.state.d5_devices.detail().unwrap().confidence,
+        "confirmed"
+    );
+    rt.state.d5_device_rename = TextEdit::new("Phone renamed");
+    rt.state.d5_device_notes = TextEdit::new("real backend notes");
+    rt.click("d5-device-rename-button");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        state
+            .d5_devices
+            .detail()
+            .is_some_and(|detail| detail.display_name == "Phone renamed")
+    });
+    assert!(
+        rt.state
+            .d5_devices
+            .detail()
+            .unwrap()
+            .notes
+            .contains("real backend notes")
+    );
+
+    // Revoke through the shared danger confirmation and real Engine command.
+    rt.click("d5-device-revoke-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_some());
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        state
+            .d5_devices
+            .detail()
+            .is_some_and(|detail| detail.status == DeviceStatus::Revoked)
+    });
+    assert!(
+        rt.state
+            .d5_devices
+            .detail()
+            .unwrap()
+            .revoked_at_ms
+            .is_some()
+    );
+    assert_eq!(rt.state.d5_devices.rows()[0].display_name, "Phone renamed");
+
+    // Explicit delete removes the registry row from the real store.
+    rt.click("d5-device-delete-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_some());
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        state
+            .d5_devices
+            .rows()
+            .iter()
+            .all(|row| row.id != device_id)
+    });
+
+    // Real Setup query returns engine setup metadata and the generated CA.
+    rt.click("nav-setup");
+    let data_dir_text = root.0.display().to_string();
+    wait_until(&mut rt, Duration::from_secs(8), |state| {
+        state.d5_setup.model().data_dir == data_dir_text && state.d5_setup.last_error().is_none()
+    });
+    assert!(rt.state.d5_setup.model().data_dir == data_dir_text);
+    rt.click("d5-ca-show");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("d5-ca-pem").is_some());
+    assert!(tree(&rt).contains("BEGIN CERTIFICATE"));
+    rt.click("d5-ca-clear");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("d5-ca-pem").is_none());
+
+    // Real GatewayPeerAdmin Add produces one-time PeerDelivery through the
+    // dedicated bridge channel; the secret stays hidden until explicit show.
+    rt.state.d5_peer_name = TextEdit::new("Real Phone");
+    rt.click("d5-peer-add-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_some());
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(8), |state| {
+        state.d5_setup.peers().len() == 1 && state.d5_setup.peer_secret_revealed()
+    });
+    assert_eq!(rt.state.d5_setup.peers()[0].name, "Real Phone");
+    assert_eq!(rt.state.d5_setup.peers()[0].status, PeerStatus::Active);
+    let hidden_tree = tree(&rt);
+    let status = rt.state.status_document(crate::RUNE_REV).to_json();
+    let diagnostics = rt.state.diagnostics_copy_text();
+    assert!(!hidden_tree.contains("PrivateKey"));
+    assert!(!status.contains("PrivateKey"));
+    assert!(!diagnostics.contains("PrivateKey"));
+    rt.click("d5-peer-show-config");
+    rt.frame(1.0 / 60.0);
+    let config = rt.state.d5_setup.copy_peer_config().unwrap().to_string();
+    assert!(config.contains("PrivateKey"));
+    assert!(rt.find("d5-peer-config-text").is_some());
+    // Leaving the route drops and zeroizes the one-time delivery.
+    rt.click("nav-traffic");
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.d5_setup.peer_secret_revealed());
+    assert!(rt.state.d5_setup.copy_peer_config().is_none());
+    assert!(!tree(&rt).contains("PrivateKey"));
+
+    // Real Gateway status query; start without a configured host program must
+    // surface the typed provider error and never fabricate running state.
+    rt.click("nav-gateway");
+    wait_until(&mut rt, Duration::from_secs(8), |state| {
+        state.connection == crate::bridge::ConnectionState::Connected
+            && state.d5_gateway.model().health_label != "unknown"
+            && state.d5_gateway.last_error().is_none()
+    });
+    let host_configured = std::env::var_os("PROXYBOT_GATEWAY_HOST_PROGRAM")
+        .map(PathBuf::from)
+        .is_some_and(|path| path.is_file());
+    if !host_configured && cfg!(target_os = "macos") {
+        rt.click("d5-gateway-start-wireguard");
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find("confirm-modal").is_some());
+        rt.click("confirm-confirm");
+        wait_until(&mut rt, Duration::from_secs(8), |state| {
+            state.d5_gateway.last_error().is_some()
+        });
+        let error = rt.state.d5_gateway.last_error().unwrap().to_string();
+        assert!(
+            error.contains("gateway host program is not configured"),
+            "unexpected gateway control error: {error}"
+        );
+        assert_ne!(rt.state.d5_gateway.model().health, GatewayHealth::Running);
+        assert!(rt.state.d5_gateway.last_control_outcome().is_none());
+    }
+}
