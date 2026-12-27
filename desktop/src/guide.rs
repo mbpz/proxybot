@@ -5,6 +5,7 @@
 //! claims a listener exists when the backend reported none.
 
 use crate::app::{AppState, SnapshotState};
+use crate::lan::{canonical_ca_urls, usable_lan_ip};
 
 /// Everything the guide renders dynamically. Pure data so it can be unit-tested
 /// without a running window or backend.
@@ -13,6 +14,7 @@ pub struct GuideModel {
     pub snapshot_ready: bool,
     pub platform: String,
     pub lan_ip: String,
+    pub lan_available: bool,
     pub proxy_port: u16,
     pub proxy_endpoint: String,
     pub ca_port: u16,
@@ -38,71 +40,55 @@ impl GuideModel {
             _ => None,
         };
         let d5_setup = state.d5_setup.model();
-        let setup_loaded = d5_setup.proxy_port != 0 && !d5_setup.lan_ip.trim().is_empty();
+        // SetupPage's initial placeholder has proxy_port == 0; once a real
+        // Setup response arrives, it is authoritative even when LAN is empty
+        // (for example a host with only TUN/VPN interfaces).
+        let setup_loaded = d5_setup.proxy_port != 0;
 
-        let (
-            platform,
-            lan_ip,
-            proxy_port,
-            ca_port,
-            ca_url,
-            ca_page_url,
-            web_port,
-            gateway_supported,
-        ) = if setup_loaded {
-            (
-                d5_setup.platform.clone(),
-                d5_setup.lan_ip.clone(),
-                d5_setup.proxy_port,
-                d5_setup.ca_port,
-                d5_setup.ca_url.clone(),
-                d5_setup.ca_page_url.clone(),
-                d5_setup.web_port,
-                d5_setup.gateway_supported,
-            )
-        } else if let Some(snapshot) = snapshot_view {
-            let lan_ip = snapshot.setup.lan_hint.trim().to_string();
-            let ca_port = snapshot.setup.ca_port;
-            let ca_url = if ca_port > 0 && !lan_ip.is_empty() {
-                format!("http://{lan_ip}:{ca_port}/ca.crt")
+        let (platform, raw_lan_ip, proxy_port, ca_port, web_port, gateway_supported) =
+            if setup_loaded {
+                (
+                    d5_setup.platform.clone(),
+                    d5_setup.lan_ip.clone(),
+                    d5_setup.proxy_port,
+                    d5_setup.ca_port,
+                    d5_setup.web_port,
+                    d5_setup.gateway_supported,
+                )
+            } else if let Some(snapshot) = snapshot_view {
+                let setup = &snapshot.setup;
+                (
+                    setup.platform.clone(),
+                    setup.lan_hint.clone(),
+                    setup.proxy_port,
+                    setup.ca_port,
+                    setup.web_port,
+                    cfg!(target_os = "macos"),
+                )
             } else {
-                String::new()
+                (
+                    std::env::consts::OS.to_string(),
+                    String::new(),
+                    state.config.proxy_port,
+                    state.config.ca_port,
+                    state.config.web_port,
+                    cfg!(target_os = "macos"),
+                )
             };
-            let ca_page_url = if ca_port > 0 && !lan_ip.is_empty() {
-                format!("http://{lan_ip}:{ca_port}/")
-            } else {
-                String::new()
-            };
-            (
-                snapshot.setup.platform.clone(),
-                lan_ip,
-                snapshot.setup.proxy_port,
-                ca_port,
-                ca_url,
-                ca_page_url,
-                snapshot.setup.web_port,
-                cfg!(target_os = "macos"),
-            )
-        } else {
-            (
-                std::env::consts::OS.to_string(),
-                String::new(),
-                state.config.proxy_port,
-                state.config.ca_port,
-                String::new(),
-                String::new(),
-                state.config.web_port,
-                cfg!(target_os = "macos"),
-            )
-        };
 
-        let proxy_endpoint = if lan_ip.is_empty() {
-            format!("本机端口 {proxy_port}（局域网 IP 读取中）")
-        } else {
+        let lan_ip = usable_lan_ip(&raw_lan_ip).unwrap_or_default();
+        let lan_available = !lan_ip.is_empty();
+        let snapshot_ready = snapshot_view.is_some() || setup_loaded;
+        let (ca_url, ca_page_url) = canonical_ca_urls(&lan_ip, ca_port);
+        let proxy_endpoint = if lan_available {
             format!("{lan_ip}:{proxy_port}")
+        } else if snapshot_ready {
+            format!("未检测到可用局域网地址（端口 {proxy_port}）")
+        } else {
+            format!("本机端口 {proxy_port}（局域网 IP 读取中）")
         };
         let ca_page_available = !ca_page_url.trim().is_empty();
-        let web_url = if web_port > 0 && !lan_ip.is_empty() {
+        let web_url = if web_port > 0 && lan_available {
             format!("http://{lan_ip}:{web_port}")
         } else {
             String::new()
@@ -146,9 +132,10 @@ impl GuideModel {
             .unwrap_or_else(|| "未加载".into());
 
         Self {
-            snapshot_ready: snapshot_view.is_some() || setup_loaded,
+            snapshot_ready,
             platform,
             lan_ip,
+            lan_available,
             proxy_port,
             proxy_endpoint,
             ca_port,
@@ -168,10 +155,17 @@ impl GuideModel {
         }
     }
 
-    /// One-line live HTTP proxy target for the first-open prompt.
+    /// One-line live HTTP proxy target for the guide.
     pub fn proxy_line(&self) -> String {
-        if self.lan_ip.is_empty() {
-            format!("HTTP 代理：正在读取局域网 IP（端口 {}）", self.proxy_port)
+        if !self.lan_available {
+            if !self.snapshot_ready {
+                format!("HTTP 代理：正在读取局域网 IP（端口 {}）", self.proxy_port)
+            } else {
+                format!(
+                    "HTTP 代理：未检测到可用局域网地址（端口 {}）；请连接 Wi-Fi/以太网（TUN/VPN/回环地址不会作为手机地址），或设置 PROXYBOT_LAN_IP=<本机局域网 IP> 后重启应用。",
+                    self.proxy_port
+                )
+            }
         } else {
             format!(
                 "HTTP 代理：{}（局域网 IP {} · 端口 {}）",
@@ -180,14 +174,38 @@ impl GuideModel {
         }
     }
 
-    /// Live CA page state. If the backend reported no CA page listener, say so
-    /// and point at the Setup certificate display/copy fallback instead of
-    /// fabricating a URL.
+    /// Compact live proxy target used by the first-open prompt.
+    pub fn proxy_prompt_line(&self) -> String {
+        if self.lan_available {
+            format!("HTTP 代理 {}", self.proxy_endpoint)
+        } else if self.snapshot_ready {
+            format!(
+                "HTTP 代理 未检测到可用局域网 IP（端口 {}）",
+                self.proxy_port
+            )
+        } else {
+            format!("HTTP 代理 读取中（端口 {}）", self.proxy_port)
+        }
+    }
+
+    /// Live CA page state. If Setup reports a CA page URL it is derived from
+    /// the same validated LAN IP + ca_port. If the backend reported no CA page
+    /// listener or no LAN candidate, say so honestly instead of fabricating a
+    /// URL or showing a TUN address as the phone address.
     pub fn ca_page_line(&self) -> String {
         if self.ca_page_available {
             format!("CA 页面：{}", self.ca_page_url)
         } else if !self.snapshot_ready {
             format!("CA 页面：正在读取后台设置（ca_port={}）", self.ca_port)
+        } else if !self.lan_available {
+            if self.ca_port > 0 {
+                format!(
+                    "CA 页面：未检测到可用局域网地址（ca_port={}），无法生成手机可访问的 CA 页面 URL；请连接 Wi-Fi/以太网或设置 PROXYBOT_LAN_IP 后重启；仍可在 Setup 的 CA 卡片点“显示 CA 证书”/“复制 CA 证书”，再用隔空投送或系统文件传到手机；只传 ca.crt，绝不要传 ca.key",
+                    self.ca_port
+                )
+            } else {
+                "CA 页面：未监听/未提供（ca_port=0）；当前也未检测到可用局域网地址；请在 Setup 的 CA 卡片点“显示 CA 证书”/“复制 CA 证书”，再用隔空投送或系统文件传到手机；只传 ca.crt，绝不要传 ca.key".into()
+            }
         } else {
             format!(
                 "CA 页面：未监听/未提供（ca_port={}）；请在 Setup 的 CA 卡片点“显示 CA 证书”/“复制 CA 证书”，再用隔空投送或系统文件传到手机；只传 ca.crt，绝不要传 ca.key",
@@ -206,6 +224,15 @@ impl GuideModel {
                 "③ 安装并信任 CA：在设备浏览器打开 {} 下载 CA 证书，安装后在系统设置中完全信任（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android：安装用户 CA）。可在 Setup 的 CA 卡片核对证书；绝不分享 ca.key/私钥。",
                 self.ca_page_url
             )
+        } else if !self.lan_available && self.snapshot_ready {
+            if self.ca_port > 0 {
+                format!(
+                    "③ 安装并信任 CA：当前未检测到可用局域网地址，无法生成可访问的 CA 页面 URL（ca_port={}）；请先连接 Wi-Fi/以太网或设置 PROXYBOT_LAN_IP 后重启。也可在 Setup · 设置与诊断 → CA 卡片点“显示 CA 证书”或“复制 CA 证书”，用隔空投送或系统文件传到手机；只传 CA 证书（ca.crt），绝不要传 ca.key/私钥。在手机上安装并完全信任该 CA（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android：安装用户 CA）。",
+                    self.ca_port
+                )
+            } else {
+                "③ 安装并信任 CA：当前 CA 页面未监听（ca_port=0），且未检测到可用局域网地址；请在 Setup · 设置与诊断 → CA 卡片点“显示 CA 证书”或“复制 CA 证书”，用隔空投送或系统文件传到手机；只传 CA 证书（ca.crt），绝不要传 ca.key/私钥。在手机上安装并完全信任该 CA（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android：安装用户 CA）。".into()
+            }
         } else {
             format!(
                 "③ 安装并信任 CA：当前 CA 页面未监听（ca_port={}）；请到 Setup · 设置与诊断 → CA 卡片点“显示 CA 证书”或“复制 CA 证书”，然后用隔空投送或系统文件传到手机；只传 CA 证书（ca.crt），绝不要传 ca.key/私钥。在手机上安装并完全信任该 CA（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android：安装用户 CA）。可在 Setup 核对证书。",
@@ -215,11 +242,18 @@ impl GuideModel {
     }
 
     pub fn proxy_step(&self) -> String {
-        if self.lan_ip.is_empty() {
-            format!(
-                "② 手机 HTTP 代理：等待后台快照读取局域网 IP/端口（当前端口 {}）；加载后此处会显示真实地址。",
-                self.proxy_port
-            )
+        if !self.lan_available {
+            if !self.snapshot_ready {
+                format!(
+                    "② 手机 HTTP 代理：等待后台快照读取局域网 IP/端口（当前端口 {}）；加载后此处会显示真实地址。",
+                    self.proxy_port
+                )
+            } else {
+                format!(
+                    "② 手机 HTTP 代理：未检测到可用局域网地址（不会使用 TUN/VPN 或回环地址）；请确认 Wi-Fi/以太网已连接并拥有私网 IPv4，或设置 PROXYBOT_LAN_IP=<本机局域网 IP> 后重启（端口 {}）。",
+                    self.proxy_port
+                )
+            }
         } else {
             format!(
                 "② 手机 HTTP 代理：在设备 Wi-Fi 设置 → 配置代理 → 手动，服务器填 {}，端口填 {}（完整地址：{}）。",
@@ -333,12 +367,12 @@ mod tests {
     #[test]
     fn zero_ca_port_is_reported_as_not_listening_not_a_fake_url() {
         let mut state = state();
-        state.snapshot = SnapshotState::Ready(Box::new(snapshot("198.18.0.1", 8088, 0)));
+        state.snapshot = SnapshotState::Ready(Box::new(snapshot("192.168.3.207", 8088, 0)));
         let guide = GuideModel::from_state(&state);
-        assert_eq!(guide.proxy_endpoint, "198.18.0.1:8088");
+        assert_eq!(guide.proxy_endpoint, "192.168.3.207:8088");
         assert!(!guide.ca_page_available);
         assert!(guide.ca_page_url.is_empty());
-        assert!(!guide.ca_page_line().contains("http://198.18.0.1:0"));
+        assert!(!guide.ca_page_line().contains("http://192.168.3.207:0"));
         assert!(guide.ca_page_line().contains("未监听"));
         let step = guide.ca_install_step();
         assert!(step.contains("显示 CA 证书"));
@@ -365,7 +399,62 @@ mod tests {
             data_dir: "/tmp/unused".into(),
             passthrough_path: "/tmp/unused/passthrough.txt".into(),
             gateway_supported: true,
-            lan_ip: "198.18.0.1".into(),
+            lan_ip: "192.168.3.207".into(),
+            quic_policy: "block".into(),
+            proxy_port: 18088,
+            transparent_port: 18089,
+            web_port: 18899,
+            ca_port: 18090,
+            ca_url: "http://192.168.3.207:18090/ca.crt".into(),
+            ca_page_url: "http://192.168.3.207:18090/".into(),
+            gateway_active: true,
+        });
+        let guide = GuideModel::from_state(&state);
+        assert_eq!(guide.proxy_endpoint, "192.168.3.207:18088");
+        assert_eq!(guide.ca_page_url, "http://192.168.3.207:18090/");
+        assert_eq!(guide.ca_url, "http://192.168.3.207:18090/ca.crt");
+        assert_eq!(guide.web_url, "http://192.168.3.207:18899");
+        assert!(
+            guide
+                .ca_install_step()
+                .contains("http://192.168.3.207:18090/")
+        );
+        assert!(guide.gateway_line().contains("wireguard"));
+        assert!(guide.gateway_line().contains("peers=0"));
+    }
+
+    #[test]
+    fn tun_benchmark_address_is_rejected_with_honest_no_lan_fallback() {
+        let mut state = state();
+        state.snapshot = SnapshotState::Ready(Box::new(snapshot("198.18.0.1", 8088, 18090)));
+        let guide = GuideModel::from_state(&state);
+        assert!(guide.snapshot_ready);
+        assert!(!guide.lan_available);
+        assert!(guide.lan_ip.is_empty());
+        assert_eq!(guide.proxy_endpoint, "未检测到可用局域网地址（端口 8088）");
+        assert!(!guide.ca_page_available);
+        assert!(guide.ca_page_url.is_empty());
+        assert!(guide.proxy_line().contains("未检测到可用局域网地址"));
+        assert!(!guide.proxy_line().contains("198.18.0.1"));
+        assert!(guide.proxy_prompt_line().contains("未检测到可用局域网 IP"));
+        assert!(guide.ca_page_line().contains("未检测到可用局域网地址"));
+        assert!(!guide.ca_page_line().contains("198.18.0.1"));
+        assert!(guide.ca_page_line().contains("隔空投送"));
+        assert!(guide.proxy_step().contains("PROXYBOT_LAN_IP"));
+        assert!(!guide.ca_install_step().contains("198.18.0.1"));
+        assert!(guide.ca_install_step().contains("隔空投送"));
+    }
+
+    #[test]
+    fn ca_urls_are_derived_from_validated_lan_even_if_raw_setup_url_lags() {
+        let mut state = state();
+        state.snapshot = SnapshotState::Ready(Box::new(snapshot("192.0.2.1", 8088, 0)));
+        state.d5_setup.apply_setup(&SetupInfo {
+            platform: "macos".into(),
+            data_dir: "/tmp/unused".into(),
+            passthrough_path: "/tmp/unused/passthrough.txt".into(),
+            gateway_supported: true,
+            lan_ip: "192.168.3.207".into(),
             quic_policy: "block".into(),
             proxy_port: 18088,
             transparent_port: 18089,
@@ -373,15 +462,18 @@ mod tests {
             ca_port: 18090,
             ca_url: "http://198.18.0.1:18090/ca.crt".into(),
             ca_page_url: "http://198.18.0.1:18090/".into(),
-            gateway_active: true,
+            gateway_active: false,
         });
         let guide = GuideModel::from_state(&state);
-        assert_eq!(guide.proxy_endpoint, "198.18.0.1:18088");
-        assert_eq!(guide.ca_page_url, "http://198.18.0.1:18090/");
-        assert_eq!(guide.ca_url, "http://198.18.0.1:18090/ca.crt");
-        assert_eq!(guide.web_url, "http://198.18.0.1:18899");
-        assert!(guide.ca_install_step().contains("http://198.18.0.1:18090/"));
-        assert!(guide.gateway_line().contains("wireguard"));
-        assert!(guide.gateway_line().contains("peers=0"));
+        assert!(guide.lan_available);
+        assert_eq!(guide.proxy_endpoint, "192.168.3.207:18088");
+        assert_eq!(guide.ca_url, "http://192.168.3.207:18090/ca.crt");
+        assert_eq!(guide.ca_page_url, "http://192.168.3.207:18090/");
+        assert!(!guide.ca_page_line().contains("198.18.0.1"));
+        assert!(
+            guide
+                .ca_install_step()
+                .contains("http://192.168.3.207:18090/")
+        );
     }
 }

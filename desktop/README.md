@@ -32,10 +32,12 @@ Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
   Setup 及顶栏/侧栏操作保持可用；窄窗口下指南面板自适应宽度并换行/滚动。
 - **指南内容（中文简洁步骤）：**
   1. **默认推荐 HTTP 代理 + CA：** 手机与 Mac 同一 Wi-Fi → 设备 Wi-Fi 设置手动
-     HTTP 代理填应用内动态显示的真实 IP/端口 → 打开动态 CA 页面；若当前未监听
-     CA 页面（默认 `ca_port=0`），在 Setup 的 CA 卡片“显示 CA 证书/复制 CA 证书”
-     后用隔空投送或系统文件传到手机（只传 `ca.crt`，绝不要传 `ca.key`），安装并
-     完全信任 → 在 Traffic 查看请求/详情 → 停止时恢复设备代理/退出应用。
+     HTTP 代理填应用内动态显示的真实 IP/端口（Setup、Traffic 开始使用和指南使用
+     同一可达 LAN 地址；TUN/VPN/198.18 地址不会作为手机地址）→ 打开动态 CA 页面；
+     若当前未监听 CA 页面（默认 `ca_port=0`），在 Setup 的 CA 卡片“显示 CA 证书/
+     复制 CA 证书”后用隔空投送或系统文件传到手机（只传 `ca.crt`，绝不要传
+     `ca.key`），安装并完全信任 → 在 Traffic 查看请求/详情 → 停止时恢复设备代理/
+     退出应用。
   2. **Gateway · WireGuard（Beta / Release Candidate，opt-in）：** Setup →
      WireGuard peers 添加设备并显示/复制 QR 或配置（一次性 secret 用完清理）→
      Gateway 启动 WireGuard（二次确认）→ 设备开启 VPN 使用 → 停止 WireGuard 并恢复
@@ -53,6 +55,40 @@ Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
   指南显示该动态 URL 和浏览器安装步骤。
 - 实现与界面/模型测试、真实 arm64 截图/树证据报告见
   [`docs/status/2026-12-27-min54-desktop-guide.md`](../docs/status/2026-12-27-min54-desktop-guide.md)。
+
+## LAN 地址选择、手动覆盖与诊断（MIN-60 / MIN-61）
+
+Engine 的 LAN 选择不再使用“UDP connect 默认路由”猜地址：它枚举真实接口，
+排除 loopback、link-local、TUN/VPN/虚拟接口以及 `198.18.0.0/15` benchmark
+地址，优先选择的物理 Wi-Fi/以太网私网 IPv4（多个候选按默认路由物理接口、
+Wi-Fi/有线/其他物理、接口名与 IP 确定性排序）。在同时存在 Clash TUN
+`198.18.0.1` 与 Wi-Fi `192.168.3.207` 的真实 Mac 上，选择结果为 Wi-Fi
+`192.168.3.207`，详见
+[`docs/status/2026-12-27-min57-lan-ui.md`](../docs/status/2026-12-27-min57-lan-ui.md)。
+
+- **同源展示：** Setup 页面、Traffic 首次打开“开始使用”卡片和应用内使用指南
+  都使用同一份经过验证的 LAN 地址；`ca_port > 0` 时 Setup 与指南的 CA URL/page
+  由同一 LAN IP + `ca_port` 生成展示（`http://<lan>:<ca_port>/ca.crt` 与
+  `http://<lan>:<ca_port>/`）。若引擎报告 `ca_port=0`，仍如实显示“未监听”并
+  引导到 Setup 的“显示 CA 证书/复制 CA 证书”与隔空投送/系统文件传送
+  （只传 `ca.crt`，绝不传 `ca.key`）。Desktop 当前不内置 CA HTTP 页面监听器；
+  若显示的 CA 页面地址无法打开，请使用 Setup 的证书显示/复制路径，不要把
+  URL 当作已监听证明。
+- **无候选诚实回退：** 如果主机只有 TUN/VPN/回环/链路本地地址或没有可用私网
+  IPv4，Setup 会显示“未检测到可用局域网地址”并给出 `setup-lan-hint`；Traffic
+  与指南显示同样的无 LAN 提示，不会把 `198.18.0.1`、`127.0.0.1` 或
+  `169.254.x.x` 当手机地址；CA URL 为空而不是生成打不开的 `http://:port/`。
+- **手动覆盖：** 需要显式指定时，在启动 Desktop 前设置环境变量
+  `PROXYBOT_LAN_IP=<本机局域网 IP>`（例如 `PROXYBOT_LAN_IP=192.168.3.207`）。
+  合法的非回环/非链路本地/非 `198.18.0.0/15` IPv4 覆盖优先于自动选择；空值、
+  非法值、回环/链路本地/`198.18.0.1` 会被忽略并回退自动选择。覆盖不会扩大
+  监听面或改 TLS；它只改变展示给设备/指南的 LAN 地址。
+- **诊断：** Setup 的 `platform/proxy/transparent/web/ca/lan` 摘要、无 LAN 时的
+  `setup-lan-hint` / `d5-ca-lan-hint`、CA 卡片摘要与应用内指南动态状态可用于
+  判断当前真实地址/端口/CA URL；不要把真实抓包内容/`ca.key` 放入诊断。
+- **边界：** 本项不修改 `desktop/src/engine_backend.rs`、TLS 或监听范围；真实
+  Xiaomi 10 的最终真机验证在监督层/后续会话执行，本项只提供真实 arm64 二进制的
+  UI 截图/树证据（loopback 绑定、真实 Engine SetupInfo 的 Wi-Fi 地址）。
 
 ## Open-source community Preview (MIN-38 D6-L)
 

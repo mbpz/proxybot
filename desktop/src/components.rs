@@ -10,6 +10,7 @@ use crate::bridge::ConnectionState;
 use crate::d5_models::{D5DangerousAction, DeviceFilter, GatewayTrafficModel};
 use crate::dialogs::{confirm_dialog_view, toasts_view};
 use crate::guide::GuideModel;
+use crate::lan::{NO_LAN_HINT, canonical_ca_urls, usable_lan_ip};
 use crate::navigation::NavRoute;
 use crate::redaction::RedactedText;
 use crate::theme::{ThemeMode, Tokens};
@@ -1717,6 +1718,12 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
         );
     }
     let setup = state.d5_setup.model();
+    let setup_lan = usable_lan_ip(&setup.lan_ip);
+    let setup_lan_display = setup_lan
+        .clone()
+        .unwrap_or_else(|| "未检测到可用局域网地址".into());
+    let (setup_ca_url, setup_ca_page_url) =
+        canonical_ca_urls(setup_lan.as_deref().unwrap_or(""), setup.ca_port);
     let mut setup_card = col()
         .key("setup-card")
         .w_full()
@@ -1742,13 +1749,22 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                 } else {
                     setup.ca_port.to_string()
                 },
-                setup.lan_ip
+                setup_lan_display
             ))
             .key("setup-ports")
             .font(tokens.font_label)
             .color(tokens.base.text)
             .wrap(),
         );
+    if setup_lan.is_none() {
+        setup_card = setup_card.child(
+            text(NO_LAN_HINT)
+                .key("setup-lan-hint")
+                .font(tokens.font_caption)
+                .color(tokens.danger)
+                .wrap(),
+        );
+    }
     if let SnapshotState::Ready(snapshot) = &state.snapshot {
         setup_card = setup_card
             .child(
@@ -1783,13 +1799,22 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
         .child(
             text(format!(
                 "CA：url={} · page={} · certificate_visible={}",
-                setup.ca_url, setup.ca_page_url, ca_visible
+                setup_ca_url, setup_ca_page_url, ca_visible
             ))
             .key("d5-ca-summary")
             .font(tokens.font_label)
             .color(tokens.base.text)
             .wrap(),
         );
+    if setup_lan.is_none() {
+        ca_card = ca_card.child(
+            text("CA 页面 URL 需要可用局域网地址；请先修复 LAN 地址/设置 PROXYBOT_LAN_IP，或使用下方“显示 CA 证书/复制 CA 证书”。")
+                .key("d5-ca-lan-hint")
+                .font(tokens.font_caption)
+                .color(tokens.danger)
+                .wrap(),
+        );
+    }
     if let Some(pem) = state.d5_setup.copy_ca_certificate() {
         ca_card = ca_card.child(
             text(pem.to_string())
@@ -2065,11 +2090,7 @@ fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
             s.dismiss_guide_prompt();
         },
     );
-    let proxy_compact = if guide.lan_ip.is_empty() {
-        format!("HTTP 代理 读取中（端口 {}）", guide.proxy_port)
-    } else {
-        format!("HTTP 代理 {}", guide.proxy_endpoint)
-    };
+    let proxy_compact = guide.proxy_prompt_line();
     let gateway_compact = format!(
         "Gateway {} · {}",
         guide.gateway_transport, guide.gateway_state

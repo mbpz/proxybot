@@ -1,0 +1,19 @@
+Observed real arm64 UI values (current mixed TUN+Wi-Fi Mac; TUN utun5=198.18.0.1 excluded)
+{
+  "lan-first-open-tree.json": {
+    "guide-prompt-proxy": "HTTP 代理 192.168.3.207:55002",
+    "guide-prompt-ca": "CA 页面：http://192.168.3.207:55004/"
+  },
+  "lan-guide-ca-tree.json": {
+    "guide-dynamic-http": "HTTP 代理：192.168.3.207:55002（局域网 IP 192.168.3.207 · 端口 55002）",
+    "guide-dynamic-ca": "CA 页面：http://192.168.3.207:55004/"
+  },
+  "lan-setup-ca-tree.json": {
+    "setup-ports": "platform=macos · proxy=55002 · transparent=55003 · web=未监听 · ca=55004 · lan=192.168.3.207",
+    "d5-ca-summary": "CA：url=http://192.168.3.207:55004/ca.crt · page=http://192.168.3.207:55004/ · certificate_visible=false"
+  },
+  "lan-setup-no-ca-tree.json": {
+    "setup-ports": "platform=macos · proxy=55002 · transparent=55003 · web=未监听 · ca=未监听 · lan=192.168.3.207",
+    "d5-ca-summary": "CA：url= · page= · certificate_visible=false"
+  }
+}
