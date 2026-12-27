@@ -295,18 +295,13 @@ impl HandoffPeer {
     }
 }
 
-/// Identity confidence carried by a verified handoff; mirrors
-/// `gateway_transport::PeerIdentity`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PeerIdentity {
-    Unknown,
-    InferredSourceIp,
-    TransportConfirmed,
-}
+/// Identity confidence carried by a verified handoff; shared core type.
+#[allow(unused_imports)]
+pub use proxybot_core::PeerIdentity;
 
 /// Typed peer context produced by a verified handoff. `gateway_transport`
 /// converts this into its transport-neutral `PeerContext`.
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PeerContext {
     pub transport: HandoffTransport,
@@ -377,6 +372,7 @@ impl VerifiedHandoff {
         &self.claims.network
     }
 
+    #[allow(dead_code)]
     pub fn display_name(&self) -> Option<&str> {
         self.claims.peer.display_name()
     }
@@ -398,6 +394,7 @@ impl VerifiedHandoff {
     /// Convert to the canonical typed PeerContext. The mapping preserves
     /// Unknown vs InferredSourceIp vs TransportConfirmed and never invents an
     /// application user or account identity.
+    #[allow(dead_code)]
     pub fn peer_context(&self) -> PeerContext {
         match self.peer() {
             HandoffPeer::Unknown => PeerContext {

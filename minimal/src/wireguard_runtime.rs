@@ -233,7 +233,26 @@ impl WireGuardRuntimeStatus {
     }
 
     pub fn traffic_observability(&self) -> crate::gateway_transport::TrafficObservability {
-        crate::gateway_transport::TrafficObservability::wireguard(self)
+        let counters = crate::gateway_transport::TrafficCounters {
+            http_captured: Some(self.http_captured),
+            https_captured: Some(self.https_captured),
+            dns_queries: Some(self.dns_queries),
+            dns_relayed: Some(self.dns_relayed),
+            dns_direct: Some(0),
+            dns_failures: Some(self.dns_failures),
+            udp_direct: Some(0),
+            udp_blocked: Some(self.udp_blocked),
+            quic_direct: Some(0),
+            quic_blocked: Some(self.quic_blocked),
+            ipv6_dropped: Some(self.ipv6_dropped),
+            other_dropped: Some(self.other_dropped),
+            rejected_packets: Some(self.rejected_packets),
+        };
+        crate::gateway_transport::TrafficObservability::wireguard(
+            counters,
+            self.health,
+            self.traffic_updated_at_ms,
+        )
     }
 
     fn push_event(&mut self, event: crate::gateway_transport::TransportEvent) {
@@ -3990,10 +4009,8 @@ mod tests {
 
         let capture_db = dir.path.join("history.sqlite");
         let store = Arc::new(crate::store::Store::open(&capture_db).unwrap());
-        let (events, _) = tokio::sync::broadcast::channel::<String>(64);
         let capture_state = Arc::new(crate::capture::CaptureState {
             store: store.clone(),
-            events,
             rules: Arc::new(tokio::sync::RwLock::new(crate::rules::Rules::default())),
             passthrough: Arc::new(tokio::sync::RwLock::new(Vec::new())),
             handoff: verifier.clone(),
@@ -4168,10 +4185,8 @@ mod tests {
 
         let capture_db = dir.path.join("history-tls.sqlite");
         let store = Arc::new(crate::store::Store::open(&capture_db).unwrap());
-        let (events, _) = tokio::sync::broadcast::channel::<String>(64);
         let capture_state = Arc::new(crate::capture::CaptureState {
             store: store.clone(),
-            events,
             rules: Arc::new(tokio::sync::RwLock::new(crate::rules::Rules::default())),
             passthrough: Arc::new(tokio::sync::RwLock::new(Vec::new())),
             handoff: verifier.clone(),
@@ -4465,10 +4480,8 @@ mod tests {
         let store = Arc::new(
             crate::store::Store::open(&dir.path.join("history-tls-soak.sqlite")).unwrap(),
         );
-        let (events, _) = tokio::sync::broadcast::channel::<String>(64);
         let capture_state = Arc::new(crate::capture::CaptureState {
             store: store.clone(),
-            events,
             rules: Arc::new(tokio::sync::RwLock::new(crate::rules::Rules::default())),
             passthrough: Arc::new(tokio::sync::RwLock::new(Vec::new())),
             handoff: verifier.clone(),

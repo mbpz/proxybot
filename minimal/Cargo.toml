@@ -25,6 +25,8 @@ flate2 = "1"
 brotli = "8"
 hudsucker = "0.25"
 http-body-util = "0.1"
+proxybot-core = { path = "../crates/proxybot-core" }
+proxybot-engine = { path = "../crates/proxybot-engine" }
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -50,5 +52,3 @@ panic = "abort"
 
 [dev-dependencies]
 hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "logging", "tls12", "webpki-tokio"] }
-# Test-only parity harness (PB2-D1a-R MIN-46). The release dependency graph does not include it.
-proxybot-core = { path = "../crates/proxybot-core" }

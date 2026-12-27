@@ -23,14 +23,13 @@ cargo clippy --locked --manifest-path crates/Cargo.toml --all-targets -- -D warn
 sh crates/proxybot-core/scripts/check-boundary.sh
 ```
 
-`minimal/` uses this crate only from a **test-only dev-dependency** for the MIN-46
-differential harness (`minimal/src/core_parity_tests.rs`, plus `#[cfg(test)]` modules in
-`gateway_ui.rs`/`web.rs`). Its normal/release dependency tree still excludes
-`proxybot-core`; no production Lite code imports it yet. PB2-D1b (MIN-45) adds
-`proxybot-engine` and migrates the Lite adapters without changing CLI/Web behavior,
-SQLite compatibility, or the release line. The golden `tests/fixtures/lite-api-*.json`
-files are responses captured from a real local `proxybot start` smoke at main `ee6f963`
-(`minimal/` identical to `51204db`).
+As of PB2-D1b (MIN-45 / `crates/proxybot-engine`), `minimal/` wires `proxybot-core` and
+`proxybot-engine` on its normal/release edge through thin adapters while keeping CLI/Web
+behavior, SQLite compatibility and the release line unchanged. The MIN-46 differential
+harness (`minimal/src/core_parity_tests.rs`, plus `#[cfg(test)]` modules in
+`gateway_ui.rs`/`web.rs`) now runs against those shared types/engine-backed handlers.
+The golden `tests/fixtures/lite-api-*.json` files are responses captured from a real
+local `proxybot start` smoke at main `ee6f963` (`minimal/` identical to `51204db`).
 
 The MIN-46 parity tests feed the same input to the real Lite SQLite/predicate/handler
 code and to this crate and compare the results (JSON field order, filter SQL/live

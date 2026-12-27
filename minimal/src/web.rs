@@ -3,8 +3,7 @@
 use crate::device_registry::DeviceRecord;
 use crate::rules::Rules;
 use crate::store::{
-    HarMetadata, ListFilter, PageCursor, RequestPage, RequestSummary, Store, TlsHost,
-    WsFrameRecord, WsHost,
+    HarMetadata, ListFilter, PageCursor, SourceGroups, Store, TlsHost, WsFrameRecord, WsHost,
 };
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
@@ -14,13 +13,20 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use bytes::Bytes;
-use serde::{Deserialize, Serialize};
+pub use proxybot_core::SetupInfo;
+use proxybot_core::{
+    Command, CommandResult, CoreError, CoreErrorKind, DeleteDeviceResponse, EventEnvelope,
+    Query as EngineQuery, QueryResponse, RenameDeviceRequest, CA_CERT_CONTENT_DISPOSITION,
+    CA_CERT_CONTENT_TYPE, CLEAR_CAPTURES_STATUS, DEFAULT_REQUEST_PAGE_LIMIT,
+    DEFAULT_WS_FRAME_LIMIT, RULES_UPDATED_BODY,
+};
+use serde::Deserialize;
 use std::convert::Infallible;
 use std::io::{self, Write};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::RwLock;
 use tokio_stream::wrappers::{BroadcastStream, ReceiverStream};
 use tokio_stream::StreamExt;
 
@@ -33,28 +39,32 @@ const GATEWAY_UI_JS: &str = include_str!("../web/gateway-ui.js");
 #[derive(Clone)]
 pub struct WebState {
     pub store: Arc<Store>,
-    pub events: broadcast::Sender<String>,
     pub rules: Arc<RwLock<Rules>>,
     pub rules_path: PathBuf,
     pub ca_pem: Arc<String>,
     pub setup: Arc<SetupInfo>,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct SetupInfo {
-    pub platform: &'static str,
-    pub data_dir: String,
-    pub passthrough_path: String,
-    pub gateway_supported: bool,
-    pub lan_ip: String,
-    pub quic_policy: String,
-    pub proxy_port: u16,
-    pub transparent_port: u16,
-    pub web_port: u16,
-    pub ca_port: u16,
-    pub ca_url: String,
-    pub ca_page_url: String,
-    pub gateway_active: bool,
+fn web_core_error(error: CoreError) -> (StatusCode, String) {
+    if error.kind() == CoreErrorKind::Internal {
+        tracing::error!(%error, "web API error");
+    }
+    let status = match error.kind() {
+        CoreErrorKind::InvalidInput => StatusCode::BAD_REQUEST,
+        CoreErrorKind::NotFound => StatusCode::NOT_FOUND,
+        CoreErrorKind::Conflict => StatusCode::CONFLICT,
+        CoreErrorKind::Unsupported => StatusCode::NOT_IMPLEMENTED,
+        CoreErrorKind::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+        CoreErrorKind::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+    };
+    (status, error.to_string())
+}
+
+fn unexpected_response() -> (StatusCode, String) {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "unexpected engine response".into(),
+    )
 }
 
 pub async fn serve(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
@@ -154,28 +164,36 @@ async fn ca_page(State(state): State<WebState>) -> Html<String> {
 async fn ca_cert(State(state): State<WebState>) -> Response {
     (
         [
-            (
-                header::CONTENT_TYPE,
-                "application/x-x509-ca-cert; charset=utf-8",
-            ),
-            (
-                header::CONTENT_DISPOSITION,
-                "attachment; filename=\"proxybot-ca.crt\"",
-            ),
+            (header::CONTENT_TYPE, CA_CERT_CONTENT_TYPE),
+            (header::CONTENT_DISPOSITION, CA_CERT_CONTENT_DISPOSITION),
         ],
         state.ca_pem.as_bytes().to_vec(),
     )
         .into_response()
 }
 
-async fn setup(State(state): State<WebState>) -> Json<SetupInfo> {
-    Json((*state.setup).clone())
+async fn setup(State(state): State<WebState>) -> Result<Json<SetupInfo>, (StatusCode, String)> {
+    match state
+        .store
+        .query(EngineQuery::Setup)
+        .map_err(web_core_error)?
+    {
+        QueryResponse::Setup(info) => Ok(Json(info)),
+        _ => Err(unexpected_response()),
+    }
 }
 
-async fn gateway_status(State(state): State<WebState>) -> Json<crate::gateway_ui::GatewayUiStatus> {
-    Json(crate::gateway_ui::current_status(std::path::Path::new(
-        &state.setup.data_dir,
-    )))
+async fn gateway_status(
+    State(state): State<WebState>,
+) -> Result<Json<proxybot_core::GatewayUiStatus>, (StatusCode, String)> {
+    match state
+        .store
+        .query(EngineQuery::GatewayStatus)
+        .map_err(web_core_error)?
+    {
+        QueryResponse::GatewayStatus(status) => Ok(Json(status)),
+        _ => Err(unexpected_response()),
+    }
 }
 
 #[derive(Deserialize)]
@@ -189,72 +207,76 @@ struct ListQuery {
 async fn list(
     State(state): State<WebState>,
     Query(query): Query<ListQuery>,
-) -> Result<Json<RequestPage>, (StatusCode, String)> {
+) -> Result<Json<proxybot_core::RequestPage>, (StatusCode, String)> {
     let cursor = match query
         .cursor
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
     {
-        Some(raw) => Some(
-            PageCursor::parse(raw)
-                .ok_or_else(|| (StatusCode::BAD_REQUEST, "invalid cursor".to_string()))?,
-        ),
+        Some(raw) => {
+            Some(PageCursor::parse(raw).ok_or_else(|| web_core_error(CoreError::InvalidCursor))?)
+        }
         None => None,
     };
-    let limit = query.limit.unwrap_or(200);
-    state
+    let limit = query.limit.unwrap_or(DEFAULT_REQUEST_PAGE_LIMIT);
+    match state
         .store
-        .list_page(&query.filter, limit, cursor)
-        .map(Json)
-        .map_err(internal_error)
+        .query(EngineQuery::ListRequests {
+            filter: query.filter,
+            limit,
+            cursor,
+        })
+        .map_err(web_core_error)?
+    {
+        QueryResponse::Requests(page) => Ok(Json(page)),
+        _ => Err(unexpected_response()),
+    }
 }
 
 async fn sources(
     State(state): State<WebState>,
-) -> Result<Json<crate::store::SourceGroups>, (StatusCode, String)> {
-    state.store.sources().map(Json).map_err(internal_error)
-}
-
-fn registry_error(error: anyhow::Error) -> (StatusCode, String) {
-    let message = format!("{error:#}");
-    let status = if message.contains("not found") {
-        StatusCode::NOT_FOUND
-    } else if message.contains("already in use") {
-        StatusCode::CONFLICT
-    } else {
-        StatusCode::BAD_REQUEST
-    };
-    (status, message)
+) -> Result<Json<SourceGroups>, (StatusCode, String)> {
+    match state
+        .store
+        .query(EngineQuery::Sources)
+        .map_err(web_core_error)?
+    {
+        QueryResponse::Sources(groups) => Ok(Json(groups)),
+        _ => Err(unexpected_response()),
+    }
 }
 
 async fn registry_devices(
     State(state): State<WebState>,
 ) -> Result<Json<Vec<DeviceRecord>>, (StatusCode, String)> {
-    state
+    match state
         .store
-        .device_registry()
-        .list_devices()
-        .map(Json)
-        .map_err(registry_error)
+        .query(EngineQuery::ListDevices)
+        .map_err(web_core_error)?
+    {
+        QueryResponse::Devices(devices) => Ok(Json(devices)),
+        _ => Err(unexpected_response()),
+    }
 }
 
 async fn registry_device(
     State(state): State<WebState>,
     Path(id): Path<String>,
 ) -> Result<Json<DeviceRecord>, (StatusCode, String)> {
-    match state.store.device_registry().get_device(&id) {
-        Ok(Some(device)) => Ok(Json(device)),
-        Ok(None) => Err((StatusCode::NOT_FOUND, format!("device not found: {id}"))),
-        Err(error) => Err(registry_error(error)),
+    match state
+        .store
+        .query(EngineQuery::Device {
+            device_id: id.clone(),
+        })
+        .map_err(web_core_error)?
+    {
+        QueryResponse::Device(Some(device)) => Ok(Json(device)),
+        QueryResponse::Device(None) => {
+            Err((StatusCode::NOT_FOUND, format!("device not found: {id}")))
+        }
+        _ => Err(unexpected_response()),
     }
-}
-
-#[derive(Deserialize)]
-struct RenameDeviceRequest {
-    display_name: String,
-    #[serde(default)]
-    notes: Option<String>,
 }
 
 async fn registry_rename(
@@ -262,70 +284,70 @@ async fn registry_rename(
     Path(id): Path<String>,
     Json(body): Json<RenameDeviceRequest>,
 ) -> Result<Json<DeviceRecord>, (StatusCode, String)> {
-    state
+    match state
         .store
-        .device_registry()
-        .rename_device(&id, &body.display_name, body.notes.as_deref())
-        .map(Json)
-        .map_err(registry_error)
+        .execute(Command::RenameDevice {
+            device_id: id,
+            display_name: body.display_name,
+            notes: body.notes,
+        })
+        .map_err(web_core_error)?
+    {
+        CommandResult::Device(device) => Ok(Json(*device)),
+        _ => Err(unexpected_response()),
+    }
 }
 
 async fn registry_revoke(
     State(state): State<WebState>,
     Path(id): Path<String>,
 ) -> Result<Json<DeviceRecord>, (StatusCode, String)> {
-    state
+    match state
         .store
-        .device_registry()
-        .revoke_device(&id)
-        .map(Json)
-        .map_err(registry_error)
+        .execute(Command::RevokeDevice { device_id: id })
+        .map_err(web_core_error)?
+    {
+        CommandResult::Device(device) => Ok(Json(*device)),
+        _ => Err(unexpected_response()),
+    }
 }
 
 async fn registry_delete(
     State(state): State<WebState>,
     Path(id): Path<String>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let deleted = state
+) -> Result<Json<DeleteDeviceResponse>, (StatusCode, String)> {
+    match state
         .store
-        .device_registry()
-        .delete_device(&id)
-        .map_err(registry_error)?;
-    if !deleted {
-        return Err((StatusCode::NOT_FOUND, format!("device not found: {id}")));
+        .execute(Command::DeleteDevice { device_id: id })
+        .map_err(web_core_error)?
+    {
+        CommandResult::DeviceDeleted(response) => Ok(Json(response)),
+        _ => Err(unexpected_response()),
     }
-    Ok(Json(serde_json::json!({"deleted": true, "device_id": id})))
 }
 
 async fn detail(
     State(state): State<WebState>,
     Path(id): Path<i64>,
 ) -> Result<Response, (StatusCode, String)> {
-    match state.store.detail(id).map_err(internal_error)? {
-        Some(detail) => Ok(Json(detail).into_response()),
-        None => Err((StatusCode::NOT_FOUND, "request not found".into())),
+    match state
+        .store
+        .query(EngineQuery::RequestDetail { id })
+        .map_err(web_core_error)?
+    {
+        QueryResponse::Request(Some(detail)) => Ok(Json(detail).into_response()),
+        QueryResponse::Request(None) => Err((StatusCode::NOT_FOUND, "request not found".into())),
+        _ => Err(unexpected_response()),
     }
 }
 
-#[derive(Deserialize)]
-struct StreamEnvelope {
-    #[serde(rename = "type")]
-    kind: String,
-    #[serde(default)]
-    request: Option<RequestSummary>,
-}
-
-/// Apply the same filter contract as `/api/requests` to a live SSE envelope.
-/// WebSocket notifications are not request rows and always pass through.
+/// Apply the same core filter contract as `/api/requests` to a live SSE
+/// envelope. WebSocket notifications are not request rows and always pass.
+#[allow(dead_code)]
 fn filter_stream_event(filter: &ListFilter, raw: &str) -> Option<String> {
-    match serde_json::from_str::<StreamEnvelope>(raw) {
-        Ok(envelope) if envelope.kind == "request" => envelope
-            .request
-            .as_ref()
-            .filter(|request| filter.matches(request))
-            .map(|_| raw.to_string()),
-        Ok(_) => Some(raw.to_string()),
-        Err(_) => None,
+    match serde_json::from_str::<EventEnvelope>(raw) {
+        Ok(envelope) if envelope.passes_filter(filter) => Some(raw.to_string()),
+        _ => None,
     }
 }
 
@@ -333,11 +355,14 @@ async fn stream(
     State(state): State<WebState>,
     Query(filter): Query<ListFilter>,
 ) -> Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>> {
-    let receiver = state.events.subscribe();
+    let receiver = state.store.subscribe();
     let stream = BroadcastStream::new(receiver).filter_map(move |item| {
-        item.ok()
-            .and_then(|message| filter_stream_event(&filter, &message))
-            .map(|message| Ok(Event::default().event("request").data(message)))
+        let envelope = item.ok()?;
+        if !envelope.passes_filter(&filter) {
+            return None;
+        }
+        let data = serde_json::to_string(&envelope).ok()?;
+        Some(Ok(Event::default().event("request").data(data)))
     });
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
@@ -355,11 +380,10 @@ async fn put_rules(
     State(state): State<WebState>,
     body: String,
 ) -> Result<Response, (StatusCode, String)> {
-    let parsed = Rules::parse(&body)
-        .map_err(|error| (StatusCode::BAD_REQUEST, format!("invalid rules: {error}")))?;
-    std::fs::write(&state.rules_path, &body).map_err(|error| internal_error(error.into()))?;
+    let parsed = Rules::parse(&body).map_err(web_core_error)?;
+    Rules::save(&state.rules_path, &body).map_err(web_core_error)?;
     *state.rules.write().await = parsed;
-    Ok((StatusCode::OK, "rules updated").into_response())
+    Ok((StatusCode::OK, RULES_UPDATED_BODY).into_response())
 }
 
 #[derive(Deserialize)]
@@ -371,7 +395,9 @@ struct HarQuery {
 
 fn validate_har_query(query: &HarQuery) -> Result<Option<usize>, (StatusCode, String)> {
     if query.limit == Some(0) {
-        return Err((StatusCode::BAD_REQUEST, "limit must be positive".into()));
+        return Err(web_core_error(CoreError::InvalidLimit {
+            message: "limit must be positive".into(),
+        }));
     }
     Ok(query.limit)
 }
@@ -414,7 +440,7 @@ impl HarChannelWriter {
         result
     }
 
-    fn send_error(mut self, error: anyhow::Error) {
+    fn send_error(mut self, error: CoreError) {
         if self.flush_buffer().is_ok() {
             if let Some(tx) = self.tx.take() {
                 let _ = tx.blocking_send(Err(io::Error::other(error.to_string())));
@@ -477,12 +503,20 @@ async fn har_summary(
         .store
         .har_summary(&query.filter, limit)
         .map(Json)
-        .map_err(internal_error)
+        .map_err(web_core_error)
 }
 
 async fn clear(State(state): State<WebState>) -> Result<StatusCode, (StatusCode, String)> {
-    state.store.clear().map_err(internal_error)?;
-    Ok(StatusCode::NO_CONTENT)
+    match state
+        .store
+        .execute(Command::ClearCaptures)
+        .map_err(web_core_error)?
+    {
+        CommandResult::CapturesCleared => {
+            Ok(StatusCode::from_u16(CLEAR_CAPTURES_STATUS).unwrap_or(StatusCode::NO_CONTENT))
+        }
+        _ => Err(unexpected_response()),
+    }
 }
 
 #[derive(Deserialize)]
@@ -494,13 +528,27 @@ struct WsQuery {
 async fn tls_hosts(
     State(state): State<WebState>,
 ) -> Result<Json<Vec<TlsHost>>, (StatusCode, String)> {
-    state.store.tls_hosts().map(Json).map_err(internal_error)
+    match state
+        .store
+        .query(EngineQuery::TlsHosts)
+        .map_err(web_core_error)?
+    {
+        QueryResponse::TlsHosts(hosts) => Ok(Json(hosts)),
+        _ => Err(unexpected_response()),
+    }
 }
 
 async fn ws_hosts(
     State(state): State<WebState>,
 ) -> Result<Json<Vec<WsHost>>, (StatusCode, String)> {
-    state.store.ws_hosts().map(Json).map_err(internal_error)
+    match state
+        .store
+        .query(EngineQuery::WsHosts)
+        .map_err(web_core_error)?
+    {
+        QueryResponse::WsHosts(hosts) => Ok(Json(hosts)),
+        _ => Err(unexpected_response()),
+    }
 }
 
 async fn ws_frames(
@@ -511,12 +559,15 @@ async fn ws_frames(
     if host.is_empty() {
         return Ok(Json(Vec::new()));
     }
-    let limit = query.limit.unwrap_or(500).clamp(1, 2000);
-    state
+    let limit = query.limit.unwrap_or(DEFAULT_WS_FRAME_LIMIT);
+    match state
         .store
-        .ws_frames(&host, limit)
-        .map(Json)
-        .map_err(internal_error)
+        .query(EngineQuery::WsFrames { host, limit })
+        .map_err(web_core_error)?
+    {
+        QueryResponse::WsFrames(frames) => Ok(Json(frames)),
+        _ => Err(unexpected_response()),
+    }
 }
 
 #[derive(Deserialize)]
@@ -546,14 +597,10 @@ async fn qr(
         .into_response())
 }
 
-fn internal_error(error: anyhow::Error) -> (StatusCode, String) {
-    tracing::error!(%error, "web API error");
-    (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::RequestSummary;
 
     fn summary(host: &str, app: Option<&str>) -> RequestSummary {
         RequestSummary {
@@ -590,7 +637,7 @@ mod tests {
     #[test]
     fn setup_info_reports_the_runtime_passthrough_path() {
         let info = SetupInfo {
-            platform: "windows",
+            platform: "windows".into(),
             data_dir: r"D:\custom-data\ProxyBot".into(),
             passthrough_path: r"D:\custom-data\ProxyBot\rules\passthrough.txt".into(),
             gateway_supported: false,
@@ -726,11 +773,9 @@ mod tests {
     }
 
     fn test_web_state(dir: &std::path::Path) -> WebState {
-        let store = Arc::new(Store::open(&dir.join("history.sqlite")).unwrap());
-        let (events, _) = broadcast::channel::<String>(32);
         let rules_path = dir.join("rules").join("apps.yaml");
-        let setup = Arc::new(SetupInfo {
-            platform: "macos",
+        let setup_value = SetupInfo {
+            platform: "macos".into(),
             data_dir: dir.display().to_string(),
             passthrough_path: dir
                 .join("rules")
@@ -747,10 +792,18 @@ mod tests {
             ca_url: "http://192.0.2.1:8090/ca.crt".into(),
             ca_page_url: "http://192.0.2.1:8090/".into(),
             gateway_active: false,
-        });
+        };
+        let setup = Arc::new(setup_value.clone());
+        let status_dir = dir.to_path_buf();
+        let config = proxybot_engine::EngineConfig::new(env!("CARGO_PKG_VERSION"))
+            .with_setup(setup_value)
+            .with_gateway_status(Arc::new(move || {
+                crate::gateway_ui::current_status(&status_dir)
+            }))
+            .with_event_capacity(32);
+        let store = Arc::new(Store::open_with_config(&dir.join("history.sqlite"), config).unwrap());
         WebState {
             store,
-            events,
             rules: Arc::new(RwLock::new(Rules::default())),
             rules_path,
             ca_pem: Arc::new(String::new()),
@@ -762,7 +815,7 @@ mod tests {
     async fn gateway_status_handler_returns_ui_contract() {
         let dir = temp_web_dir("gateway-status");
         let state = test_web_state(&dir);
-        let Json(status) = gateway_status(State(state.clone())).await;
+        let Json(status) = gateway_status(State(state.clone())).await.unwrap();
         assert_eq!(status.supported, cfg!(target_os = "macos"));
         assert_eq!(
             status.peer_online_window_ms,
@@ -813,12 +866,7 @@ mod tests {
                 now,
             )
             .unwrap();
-        let wg = match state
-            .store
-            .device_registry()
-            .observe_verified(&wg_verified, now)
-            .unwrap()
-        {
+        let wg = match state.store.observe_verified(&wg_verified, now).unwrap() {
             DeviceResolution::Active(record) => record,
             other => panic!("expected active WireGuard record, got {other:?}"),
         };
@@ -828,12 +876,7 @@ mod tests {
                 now,
             )
             .unwrap();
-        let tun = match state
-            .store
-            .device_registry()
-            .observe_verified(&tun_verified, now)
-            .unwrap()
-        {
+        let tun = match state.store.observe_verified(&tun_verified, now).unwrap() {
             DeviceResolution::Active(record) => record,
             other => panic!("expected active TUN record, got {other:?}"),
         };
@@ -886,8 +929,8 @@ mod tests {
         let Json(deleted) = registry_delete(State(state.clone()), Path(wg.device_id.clone()))
             .await
             .unwrap();
-        assert_eq!(deleted["deleted"], true);
-        assert_eq!(deleted["device_id"], wg.device_id);
+        assert!(deleted.deleted);
+        assert_eq!(deleted.device_id, wg.device_id);
         let missing = registry_delete(State(state.clone()), Path(wg.device_id.clone()))
             .await
             .unwrap_err();
@@ -911,7 +954,7 @@ mod core_parity_tests {
     use proxybot_core as core;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::Arc;
-    use tokio::sync::{broadcast, RwLock};
+    use tokio::sync::RwLock;
 
     static COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -924,10 +967,8 @@ mod core_parity_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("create temp web state dir");
         std::fs::create_dir_all(dir.join("rules")).expect("create temp rules dir");
-        let store = Arc::new(Store::open(&dir.join("history.sqlite")).expect("open store"));
-        let (events, _) = broadcast::channel::<String>(32);
-        let setup = Arc::new(SetupInfo {
-            platform: "macos",
+        let setup_value = SetupInfo {
+            platform: "macos".into(),
             data_dir: dir.display().to_string(),
             passthrough_path: dir
                 .join("rules")
@@ -944,11 +985,21 @@ mod core_parity_tests {
             ca_url: "http://192.0.2.1:8090/ca.crt".into(),
             ca_page_url: "http://192.0.2.1:8090/".into(),
             gateway_active: false,
-        });
+        };
+        let setup = Arc::new(setup_value.clone());
+        let status_dir = dir.clone();
+        let config = proxybot_engine::EngineConfig::new(env!("CARGO_PKG_VERSION"))
+            .with_setup(setup_value)
+            .with_gateway_status(Arc::new(move || {
+                crate::gateway_ui::current_status(&status_dir)
+            }))
+            .with_event_capacity(32);
+        let store = Arc::new(
+            Store::open_with_config(&dir.join("history.sqlite"), config).expect("open store"),
+        );
         (
             WebState {
                 store,
-                events,
                 rules: Arc::new(RwLock::new(Rules::default())),
                 rules_path: dir.join("rules").join("apps.yaml"),
                 ca_pem: Arc::new(String::new()),
@@ -1066,23 +1117,21 @@ mod core_parity_tests {
             .to_string()
         );
 
-        // registry_error's status classing is the same severity as CoreErrorKind.
-        let (status, message) =
-            registry_error(anyhow::anyhow!("display name already in use: Phone"));
+        // CoreError status classing matches CoreErrorKind (stable adapter map).
+        let conflict_error = core::CoreError::DisplayNameConflict {
+            display_name: "Phone".into(),
+        };
+        let (status, message) = web_core_error(conflict_error.clone());
         assert_eq!(status, StatusCode::CONFLICT);
-        assert_eq!(
-            message,
-            core::CoreError::DisplayNameConflict {
-                display_name: "Phone".into()
-            }
-            .to_string()
-        );
-        assert_eq!(core::CoreErrorKind::Conflict, core::CoreErrorKind::Conflict);
-        let (status, _) = registry_error(anyhow::anyhow!("device not found: dev_x"));
+        assert_eq!(message, conflict_error.to_string());
+        assert_eq!(conflict_error.kind(), core::CoreErrorKind::Conflict);
+        let (status, _) = web_core_error(core::CoreError::DeviceNotFound {
+            device_id: "dev_x".into(),
+        });
         assert_eq!(status, StatusCode::NOT_FOUND);
-        let (status, _) = registry_error(anyhow::anyhow!(
-            "display name must be 1..=64 non-control characters"
-        ));
+        let (status, _) = web_core_error(core::CoreError::InvalidDisplayName {
+            message: "display name must be 1..=64 non-control characters".into(),
+        });
         assert_eq!(status, StatusCode::BAD_REQUEST);
 
         // PUT /api/rules invalid YAML: 400 "invalid rules: <detail>".

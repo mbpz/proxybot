@@ -9,219 +9,51 @@ use crate::launchd;
 use crate::singbox_config;
 use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
 use std::io::{Read, Write};
-use std::net::IpAddr;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+
+#[allow(unused_imports)]
+pub use proxybot_core::{
+    Capability, GatewayHealth, GatewayLifecycleSnapshot, GatewayRecoverySnapshot, GatewaySnapshot,
+    GatewayStatus, PeerContext, PeerIdentity, PreflightReport, TrafficCounters,
+    TrafficCountersStatus, TrafficHandling, TrafficInspection, TrafficObservability,
+    TrafficPathPolicy, TrafficPolicy, TransportCapabilities, TransportId, TransportTrafficPolicy,
+};
 
 /// Current default until the MIN-26 GA decision. Do not flip to WireGuard in R1.
 #[allow(dead_code)]
 pub const LEGACY_DEFAULT_TRANSPORT: TransportId = TransportId::SingBox;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum TransportId {
-    SingBox,
-    WireGuard,
-}
-
-/// A capability is a property of the transport contract, not a statement that
-/// a not-yet-implemented backend is available. See [`TransportCapabilities`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Capability {
-    RequiresRoot,
-    UsesTun,
-    UsesPf,
-    UsesLaunchd,
-    RequiresExternalBinary,
-    SupportsBlockQuic,
-    /// Native WireGuard (GW-R2) runs without root/TUN/pf.
-    SupportsUnprivileged,
-    /// Target contract for WireGuard public-key/tunnel-address identity.
-    SupportsTransportConfirmedIdentity,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct TransportCapabilities {
-    items: BTreeSet<Capability>,
-}
-
-impl TransportCapabilities {
-    pub fn new(items: impl IntoIterator<Item = Capability>) -> Self {
-        Self {
-            items: items.into_iter().collect(),
+/// Convert the authenticated handoff's peer context into the shared core
+/// transport-neutral `PeerContext` in one direction at the Lite boundary.
+#[allow(dead_code)]
+pub(crate) fn peer_context_from_handoff(
+    context: crate::gateway_handoff::PeerContext,
+) -> PeerContext {
+    let transport = match context.transport {
+        crate::gateway_handoff::HandoffTransport::SingBox => TransportId::SingBox,
+        crate::gateway_handoff::HandoffTransport::WireGuard => TransportId::WireGuard,
+    };
+    let identity = match context.identity {
+        crate::gateway_handoff::PeerIdentity::Unknown => PeerIdentity::Unknown,
+        crate::gateway_handoff::PeerIdentity::InferredSourceIp => PeerIdentity::InferredSourceIp,
+        crate::gateway_handoff::PeerIdentity::TransportConfirmed => {
+            PeerIdentity::TransportConfirmed
         }
-    }
-
-    pub fn contains(&self, capability: Capability) -> bool {
-        self.items.contains(&capability)
-    }
-
-    /// The current compatibility backend: root, TUN/pf, launchd, and external
-    /// sing-box binary; all peer identity metadata is inferred from TUN source
-    /// IP, never transport-confirmed.
-    pub fn singbox() -> Self {
-        Self::new([
-            Capability::RequiresRoot,
-            Capability::UsesTun,
-            Capability::UsesPf,
-            Capability::UsesLaunchd,
-            Capability::RequiresExternalBinary,
-            Capability::SupportsBlockQuic,
-        ])
-    }
-
-    /// Capabilities of the native WireGuard runtime: unprivileged and
-    /// transport-confirmed peer identity. QUIC policy is not claimed here.
-    pub fn wireguard_contract() -> Self {
-        Self::new([
-            Capability::SupportsUnprivileged,
-            Capability::SupportsTransportConfirmedIdentity,
-        ])
-    }
-
-    pub fn for_transport(id: TransportId) -> Self {
-        match id {
-            TransportId::SingBox => Self::singbox(),
-            TransportId::WireGuard => Self::wireguard_contract(),
-        }
-    }
-}
-
-impl FromIterator<Capability> for TransportCapabilities {
-    fn from_iter<T: IntoIterator<Item = Capability>>(iter: T) -> Self {
-        Self::new(iter)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PeerIdentity {
-    /// No source identity is known (for example an unregistered TUN source).
-    Unknown,
-    /// Identity inferred from TUN source IP/CIDR metadata. This is not proof of
-    /// a device or user and remains the current sing-box behaviour.
-    InferredSourceIp,
-    /// Identity confirmed by the WireGuard handshake (peer public key and
-    /// tunnel address). Not produced by SingBoxTransport.
-    TransportConfirmed,
-}
-
-impl PeerIdentity {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Unknown => "unknown",
-            Self::InferredSourceIp => "inferred",
-            Self::TransportConfirmed => "confirmed",
-        }
-    }
-}
-
-/// Transport-neutral peer metadata consumed by UI/storage. `transport_peer_id`
-/// is an opaque transport-confirmed identifier; for native WireGuard it
-/// carries the client public key. TUN source-IP peers leave it unset.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PeerContext {
-    pub transport: TransportId,
-    #[serde(default)]
-    pub transport_peer_id: Option<String>,
-    #[serde(default)]
-    pub tunnel_addr: Option<IpAddr>,
-    #[serde(default)]
-    pub source_ip: Option<IpAddr>,
-    pub identity: PeerIdentity,
-    #[serde(default)]
-    pub display_name: Option<String>,
-    #[serde(default)]
-    pub last_handshake_at_ms: Option<i64>,
-    #[serde(default)]
-    pub rx_bytes: u64,
-    #[serde(default)]
-    pub tx_bytes: u64,
-    #[serde(default)]
-    pub last_error: Option<String>,
-}
-
-impl From<crate::gateway_handoff::PeerContext> for PeerContext {
-    fn from(context: crate::gateway_handoff::PeerContext) -> Self {
-        let transport = match context.transport {
-            crate::gateway_handoff::HandoffTransport::SingBox => TransportId::SingBox,
-            crate::gateway_handoff::HandoffTransport::WireGuard => TransportId::WireGuard,
-        };
-        let identity = match context.identity {
-            crate::gateway_handoff::PeerIdentity::Unknown => PeerIdentity::Unknown,
-            crate::gateway_handoff::PeerIdentity::InferredSourceIp => {
-                PeerIdentity::InferredSourceIp
-            }
-            crate::gateway_handoff::PeerIdentity::TransportConfirmed => {
-                PeerIdentity::TransportConfirmed
-            }
-        };
-        Self {
-            transport,
-            transport_peer_id: context.transport_peer_id,
-            tunnel_addr: context.tunnel_addr,
-            source_ip: context.source_ip,
-            identity,
-            display_name: context.display_name,
-            last_handshake_at_ms: None,
-            rx_bytes: 0,
-            tx_bytes: 0,
-            last_error: None,
-        }
-    }
-}
-
-impl PeerContext {
-    pub fn unknown(transport: TransportId) -> Self {
-        Self {
-            transport,
-            transport_peer_id: None,
-            tunnel_addr: None,
-            source_ip: None,
-            identity: PeerIdentity::Unknown,
-            display_name: None,
-            last_handshake_at_ms: None,
-            rx_bytes: 0,
-            tx_bytes: 0,
-            last_error: None,
-        }
-    }
-
-    pub fn inferred_source_ip(transport: TransportId, source_ip: IpAddr) -> Self {
-        Self {
-            source_ip: Some(source_ip),
-            identity: PeerIdentity::InferredSourceIp,
-            ..Self::unknown(transport)
-        }
-    }
-
-    /// Constructor for a transport-confirmed WireGuard peer context.
-    pub fn wireguard_transport_confirmed(
-        public_key: impl Into<String>,
-        tunnel_addr: IpAddr,
-    ) -> Self {
-        Self {
-            transport: TransportId::WireGuard,
-            transport_peer_id: Some(public_key.into()),
-            tunnel_addr: Some(tunnel_addr),
-            source_ip: None,
-            identity: PeerIdentity::TransportConfirmed,
-            display_name: None,
-            last_handshake_at_ms: None,
-            rx_bytes: 0,
-            tx_bytes: 0,
-            last_error: None,
-        }
-    }
-
-    pub fn with_display_name(mut self, display_name: impl Into<String>) -> Self {
-        self.display_name = Some(display_name.into());
-        self
+    };
+    PeerContext {
+        transport,
+        transport_peer_id: context.transport_peer_id,
+        tunnel_addr: context.tunnel_addr,
+        source_ip: context.source_ip,
+        identity,
+        display_name: context.display_name,
+        last_handshake_at_ms: None,
+        rx_bytes: 0,
+        tx_bytes: 0,
+        last_error: None,
     }
 }
 
@@ -241,519 +73,6 @@ pub trait HandoffStream: Read + Write + Send {
 
 pub trait PeerHandoff: Send + Sync {
     fn connect(&self, request: &HandoffRequest) -> std::io::Result<Box<dyn HandoffStream>>;
-}
-
-/// Transport-neutral traffic policy. R1 supports the existing block-QUIC
-/// switch; later policy fields belong here, not in backend-specific structs.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TrafficPolicy {
-    #[serde(default)]
-    pub block_quic: bool,
-}
-
-impl TrafficPolicy {
-    pub const fn new(block_quic: bool) -> Self {
-        Self { block_quic }
-    }
-}
-
-/// Effective traffic handling policy exposed by a transport. These values are
-/// descriptive claims about the running backend, not a promise of protocol
-/// decryption or inspection.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TrafficHandling {
-    /// Traffic reaches the local HTTP/HTTPS capture/MITM path.
-    Captured,
-    /// Forwarded directly (not captured, not inspected).
-    Direct,
-    /// DNS is relayed by the native transport to a configured upstream.
-    Relay,
-    /// Dropped by an explicit fail-closed policy or block rule.
-    Blocked,
-    /// This transport does not implement the path; no direct/relayed claim.
-    Unsupported,
-    /// No truthful answer is available (for example legacy state).
-    Unknown,
-}
-
-impl TrafficHandling {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Captured => "captured",
-            Self::Direct => "direct",
-            Self::Relay => "relay",
-            Self::Blocked => "blocked",
-            Self::Unsupported => "unsupported",
-            Self::Unknown => "unknown",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TrafficInspection {
-    Inspected,
-    Uninspected,
-    Unknown,
-}
-
-impl TrafficInspection {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Inspected => "inspected",
-            Self::Uninspected => "uninspected",
-            Self::Unknown => "unknown",
-        }
-    }
-}
-
-/// Handling plus inspection for one traffic class. QUIC and DNS are always
-/// `Uninspected`; this release does not decrypt or inspect them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TrafficPathPolicy {
-    pub handling: TrafficHandling,
-    pub inspection: TrafficInspection,
-}
-
-impl Default for TrafficPathPolicy {
-    fn default() -> Self {
-        Self::unknown()
-    }
-}
-
-impl TrafficPathPolicy {
-    pub const fn captured() -> Self {
-        Self {
-            handling: TrafficHandling::Captured,
-            inspection: TrafficInspection::Inspected,
-        }
-    }
-
-    pub const fn direct() -> Self {
-        Self {
-            handling: TrafficHandling::Direct,
-            inspection: TrafficInspection::Uninspected,
-        }
-    }
-
-    pub const fn relay() -> Self {
-        Self {
-            handling: TrafficHandling::Relay,
-            inspection: TrafficInspection::Uninspected,
-        }
-    }
-
-    pub const fn blocked() -> Self {
-        Self {
-            handling: TrafficHandling::Blocked,
-            inspection: TrafficInspection::Uninspected,
-        }
-    }
-
-    pub const fn unsupported() -> Self {
-        Self {
-            handling: TrafficHandling::Unsupported,
-            inspection: TrafficInspection::Uninspected,
-        }
-    }
-
-    pub const fn unknown() -> Self {
-        Self {
-            handling: TrafficHandling::Unknown,
-            inspection: TrafficInspection::Unknown,
-        }
-    }
-
-    pub fn summary(&self) -> String {
-        format!("{}/{}", self.handling.as_str(), self.inspection.as_str())
-    }
-}
-
-/// Explicit effective policy for the non-HTTP and HTTP traffic classes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TransportTrafficPolicy {
-    #[serde(default)]
-    pub http: TrafficPathPolicy,
-    #[serde(default)]
-    pub https: TrafficPathPolicy,
-    #[serde(default)]
-    pub dns: TrafficPathPolicy,
-    #[serde(default)]
-    pub udp: TrafficPathPolicy,
-    #[serde(default)]
-    pub quic: TrafficPathPolicy,
-    #[serde(default)]
-    pub ipv6: TrafficPathPolicy,
-}
-
-impl Default for TransportTrafficPolicy {
-    fn default() -> Self {
-        Self::unknown()
-    }
-}
-
-impl TransportTrafficPolicy {
-    pub fn unknown() -> Self {
-        Self {
-            http: TrafficPathPolicy::unknown(),
-            https: TrafficPathPolicy::unknown(),
-            dns: TrafficPathPolicy::unknown(),
-            udp: TrafficPathPolicy::unknown(),
-            quic: TrafficPathPolicy::unknown(),
-            ipv6: TrafficPathPolicy::unknown(),
-        }
-    }
-
-    /// sing-box compatibility backend: TCP/80 and TCP/443 enter capture;
-    /// DNS and other UDP are direct (uninspected); UDP/443 is direct unless
-    /// `block_quic` is set, in which case it is explicitly blocked (never
-    /// reported as direct). IPv6 is not claimed as captured/direct.
-    pub fn singbox(block_quic: bool) -> Self {
-        Self {
-            http: TrafficPathPolicy::captured(),
-            https: TrafficPathPolicy::captured(),
-            dns: TrafficPathPolicy::direct(),
-            udp: TrafficPathPolicy::direct(),
-            quic: if block_quic {
-                TrafficPathPolicy::blocked()
-            } else {
-                TrafficPathPolicy::direct()
-            },
-            ipv6: TrafficPathPolicy::unsupported(),
-        }
-    }
-
-    /// Native WireGuard GW-R5 policy: IPv4 TCP/80 and TCP/443 enter capture;
-    /// UDP/53 to the server tunnel address is relayed to the configured
-    /// upstream DNS server; all other UDP (including QUIC/UDP 443) and IPv6
-    /// are fail-closed blocked and never inspected. No direct UDP NAT path is
-    /// claimed.
-    pub fn wireguard() -> Self {
-        Self {
-            http: TrafficPathPolicy::captured(),
-            https: TrafficPathPolicy::captured(),
-            dns: TrafficPathPolicy::relay(),
-            udp: TrafficPathPolicy::blocked(),
-            quic: TrafficPathPolicy::blocked(),
-            ipv6: TrafficPathPolicy::blocked(),
-        }
-    }
-
-    pub fn summary(&self) -> String {
-        format!(
-            "http={} https={} dns={} udp={} quic={} ipv6={}",
-            self.http.summary(),
-            self.https.summary(),
-            self.dns.summary(),
-            self.udp.summary(),
-            self.quic.summary(),
-            self.ipv6.summary()
-        )
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TrafficCountersStatus {
-    /// Counters come from a live native runtime sample.
-    Live,
-    /// Counters are a previous sample (for example a stopped/stale backend).
-    Stale,
-    /// The transport cannot provide truthful counters; fields stay null.
-    Unknown,
-    /// Counters are unavailable in this state.
-    Unavailable,
-}
-
-impl TrafficCountersStatus {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Live => "live",
-            Self::Stale => "stale",
-            Self::Unknown => "unknown",
-            Self::Unavailable => "unavailable",
-        }
-    }
-}
-
-/// Truthful per-class counters. `None` means unknown/unavailable, never zero.
-/// WireGuard fills every field; SingBox reports all `None`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TrafficCounters {
-    #[serde(default)]
-    pub http_captured: Option<u64>,
-    #[serde(default)]
-    pub https_captured: Option<u64>,
-    #[serde(default)]
-    pub dns_queries: Option<u64>,
-    #[serde(default)]
-    pub dns_relayed: Option<u64>,
-    #[serde(default)]
-    pub dns_direct: Option<u64>,
-    #[serde(default)]
-    pub dns_failures: Option<u64>,
-    #[serde(default)]
-    pub udp_direct: Option<u64>,
-    #[serde(default)]
-    pub udp_blocked: Option<u64>,
-    #[serde(default)]
-    pub quic_direct: Option<u64>,
-    #[serde(default)]
-    pub quic_blocked: Option<u64>,
-    #[serde(default)]
-    pub ipv6_dropped: Option<u64>,
-    #[serde(default)]
-    pub other_dropped: Option<u64>,
-    #[serde(default)]
-    pub rejected_packets: Option<u64>,
-}
-
-fn count_text(value: Option<u64>) -> String {
-    value
-        .map(|value| value.to_string())
-        .unwrap_or_else(|| "unknown".into())
-}
-
-impl TrafficCounters {
-    pub fn summary(&self) -> String {
-        format!(
-            "http_captured={} https_captured={} dns_queries={} dns_relayed={} dns_direct={} dns_failures={} udp_direct={} udp_blocked={} quic_direct={} quic_blocked={} ipv6_dropped={} other_dropped={} rejected_packets={}",
-            count_text(self.http_captured),
-            count_text(self.https_captured),
-            count_text(self.dns_queries),
-            count_text(self.dns_relayed),
-            count_text(self.dns_direct),
-            count_text(self.dns_failures),
-            count_text(self.udp_direct),
-            count_text(self.udp_blocked),
-            count_text(self.quic_direct),
-            count_text(self.quic_blocked),
-            count_text(self.ipv6_dropped),
-            count_text(self.other_dropped),
-            count_text(self.rejected_packets)
-        )
-    }
-}
-
-/// Unified policy + counter + freshness view used by both transports.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TrafficObservability {
-    #[serde(default)]
-    pub policy: TransportTrafficPolicy,
-    #[serde(default)]
-    pub counters: TrafficCounters,
-    #[serde(default = "default_counters_status")]
-    pub counters_status: TrafficCountersStatus,
-    #[serde(default)]
-    pub updated_at_ms: Option<i64>,
-}
-
-fn default_counters_status() -> TrafficCountersStatus {
-    TrafficCountersStatus::Unknown
-}
-
-impl Default for TrafficObservability {
-    fn default() -> Self {
-        Self {
-            policy: TransportTrafficPolicy::default(),
-            counters: TrafficCounters::default(),
-            counters_status: TrafficCountersStatus::Unknown,
-            updated_at_ms: None,
-        }
-    }
-}
-
-impl TrafficObservability {
-    /// SingBoxTransport cannot obtain truthful per-class counters from the
-    /// external sing-box process: report null/unknown rather than fabricated
-    /// zeroes. Its effective policy is still explicit.
-    pub fn singbox(block_quic: bool) -> Self {
-        Self {
-            policy: TransportTrafficPolicy::singbox(block_quic),
-            counters: TrafficCounters::default(),
-            counters_status: TrafficCountersStatus::Unknown,
-            updated_at_ms: None,
-        }
-    }
-
-    /// WireGuard truthful runtime counters + effective fail-closed policy.
-    pub fn wireguard(status: &crate::wireguard_runtime::WireGuardRuntimeStatus) -> Self {
-        let counters_status = match status.health {
-            GatewayHealth::Running => TrafficCountersStatus::Live,
-            GatewayHealth::Stopped | GatewayHealth::Exited | GatewayHealth::Stale => {
-                TrafficCountersStatus::Stale
-            }
-            GatewayHealth::Starting
-            | GatewayHealth::Stopping
-            | GatewayHealth::RecoveryFailed
-            | GatewayHealth::Unsupported
-            | GatewayHealth::Unknown => TrafficCountersStatus::Unavailable,
-        };
-        Self {
-            policy: TransportTrafficPolicy::wireguard(),
-            counters: TrafficCounters {
-                http_captured: Some(status.http_captured),
-                https_captured: Some(status.https_captured),
-                dns_queries: Some(status.dns_queries),
-                dns_relayed: Some(status.dns_relayed),
-                dns_direct: Some(0),
-                dns_failures: Some(status.dns_failures),
-                udp_direct: Some(0),
-                udp_blocked: Some(status.udp_blocked),
-                quic_direct: Some(0),
-                quic_blocked: Some(status.quic_blocked),
-                ipv6_dropped: Some(status.ipv6_dropped),
-                other_dropped: Some(status.other_dropped),
-                rejected_packets: Some(status.rejected_packets),
-            },
-            counters_status,
-            updated_at_ms: (status.traffic_updated_at_ms > 0)
-                .then_some(status.traffic_updated_at_ms),
-        }
-    }
-
-    pub fn policy_summary(&self) -> String {
-        self.policy.summary()
-    }
-
-    pub fn counters_summary(&self) -> String {
-        format!(
-            "status={} updated_at_ms={} {}",
-            self.counters_status.as_str(),
-            self.updated_at_ms
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "unknown".into()),
-            self.counters.summary()
-        )
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GatewayHealth {
-    Stopped,
-    Starting,
-    Running,
-    Stopping,
-    Exited,
-    RecoveryFailed,
-    Stale,
-    /// A transport contract is declared but no implementation is available.
-    Unsupported,
-    Unknown,
-}
-
-impl GatewayHealth {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Stopped => "stopped",
-            Self::Starting => "starting",
-            Self::Running => "running",
-            Self::Stopping => "stopping",
-            Self::Exited => "exited",
-            Self::RecoveryFailed => "recovery_failed",
-            Self::Stale => "stale",
-            Self::Unsupported => "unsupported",
-            Self::Unknown => "unknown",
-        }
-    }
-
-    pub fn from_persisted_state(value: &str) -> Self {
-        match value {
-            "stopped" => Self::Stopped,
-            "starting" => Self::Starting,
-            "running" => Self::Running,
-            "stopping" => Self::Stopping,
-            "exited" => Self::Exited,
-            "recovery_failed" => Self::RecoveryFailed,
-            "stale" => Self::Stale,
-            "unsupported" => Self::Unsupported,
-            _ => Self::Unknown,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GatewayLifecycleSnapshot {
-    pub instance_id: String,
-    pub supervisor_pid: u32,
-    pub child_pid: Option<u32>,
-    pub started_at: i64,
-    pub last_heartbeat_at: i64,
-    pub exit_code: Option<i32>,
-    pub exit_signal: Option<i32>,
-    pub exit_reason: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GatewayRecoverySnapshot {
-    pub status: String,
-    pub errors: Vec<String>,
-}
-
-/// Typed, transport-neutral snapshot for UI/storage. It deliberately has no
-/// sing-box config, TUN name, pf anchor, or WireGuard key types.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GatewaySnapshot {
-    pub transport: TransportId,
-    pub capabilities: TransportCapabilities,
-    pub health: GatewayHealth,
-    pub policy: TrafficPolicy,
-    #[serde(default)]
-    pub traffic: TrafficObservability,
-    pub peers: Vec<PeerContext>,
-    pub lifecycle: Option<GatewayLifecycleSnapshot>,
-    pub recovery: GatewayRecoverySnapshot,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GatewayStatus {
-    pub transport: TransportId,
-    pub health: GatewayHealth,
-    pub snapshot: Option<GatewaySnapshot>,
-}
-
-impl GatewayStatus {
-    pub fn stopped(transport: TransportId) -> Self {
-        Self {
-            transport,
-            health: GatewayHealth::Stopped,
-            snapshot: None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PreflightReport {
-    pub transport: TransportId,
-    pub ready: bool,
-    pub capabilities: TransportCapabilities,
-    pub issues: Vec<String>,
-}
-
-impl PreflightReport {
-    pub fn ready(transport: TransportId, capabilities: TransportCapabilities) -> Self {
-        Self {
-            transport,
-            ready: true,
-            capabilities,
-            issues: Vec::new(),
-        }
-    }
-
-    pub fn not_ready(
-        transport: TransportId,
-        capabilities: TransportCapabilities,
-        issue: impl Into<String>,
-    ) -> Self {
-        Self {
-            transport,
-            ready: false,
-            capabilities,
-            issues: vec![issue.into()],
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1049,7 +368,7 @@ impl WireGuardTransport {
             capabilities: TransportCapabilities::for_transport(TransportId::WireGuard),
             health: status.health,
             policy: status.policy,
-            traffic: TrafficObservability::wireguard(status),
+            traffic: status.traffic_observability(),
             peers: status
                 .peers
                 .iter()
@@ -1537,39 +856,45 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_millis() as i64;
-        let unknown: PeerContext = signer
-            .issue_verified(HandoffPeer::Unknown, now)
-            .unwrap()
-            .peer_context()
-            .into();
+        let unknown: PeerContext = peer_context_from_handoff(
+            signer
+                .issue_verified(HandoffPeer::Unknown, now)
+                .unwrap()
+                .peer_context(),
+        );
         assert_eq!(unknown.transport, TransportId::SingBox);
         assert_eq!(unknown.identity, PeerIdentity::Unknown);
         assert_eq!(unknown.source_ip, None);
 
-        let inferred: PeerContext = signer
-            .issue_verified(
-                HandoffPeer::tun_source_ip("192.168.3.190".parse().unwrap(), Some("Pixel".into())),
-                now,
-            )
-            .unwrap()
-            .peer_context()
-            .into();
+        let inferred: PeerContext = peer_context_from_handoff(
+            signer
+                .issue_verified(
+                    HandoffPeer::tun_source_ip(
+                        "192.168.3.190".parse().unwrap(),
+                        Some("Pixel".into()),
+                    ),
+                    now,
+                )
+                .unwrap()
+                .peer_context(),
+        );
         assert_eq!(inferred.identity, PeerIdentity::InferredSourceIp);
         assert_eq!(inferred.source_ip, Some("192.168.3.190".parse().unwrap()));
         assert_eq!(inferred.display_name.as_deref(), Some("Pixel"));
 
-        let confirmed: PeerContext = signer
-            .issue_verified(
-                HandoffPeer::wireguard_peer(
-                    "wg-public-key",
-                    "10.7.0.2".parse().unwrap(),
-                    Some("WG Phone".into()),
-                ),
-                now,
-            )
-            .unwrap()
-            .peer_context()
-            .into();
+        let confirmed: PeerContext = peer_context_from_handoff(
+            signer
+                .issue_verified(
+                    HandoffPeer::wireguard_peer(
+                        "wg-public-key",
+                        "10.7.0.2".parse().unwrap(),
+                        Some("WG Phone".into()),
+                    ),
+                    now,
+                )
+                .unwrap()
+                .peer_context(),
+        );
         assert_eq!(confirmed.transport, TransportId::WireGuard);
         assert_eq!(confirmed.identity, PeerIdentity::TransportConfirmed);
         assert_eq!(

@@ -79,55 +79,63 @@ pub struct ListFilter {
 }
 
 impl ListFilter {
-    fn q_value(&self) -> Option<&str> {
+    /// Normalized `q` full-text needle, or `None` when blank.
+    pub fn q_value(&self) -> Option<&str> {
         self.q
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty())
     }
 
-    fn app_value(&self) -> Option<&str> {
+    /// Normalized app filter (`None` for blank/`all`).
+    pub fn app_value(&self) -> Option<&str> {
         self.app
             .as_deref()
             .filter(|value| !value.is_empty() && *value != "all")
     }
 
-    fn method_value(&self) -> Option<String> {
+    /// Normalized uppercase method filter (`None` for blank/`all`).
+    pub fn method_value(&self) -> Option<String> {
         self.method
             .as_deref()
             .filter(|value| !value.is_empty() && *value != "all")
             .map(str::to_ascii_uppercase)
     }
 
-    fn status_class(&self) -> Option<i64> {
+    /// Parsed status-class filter (`None` for blank/`all`/non-numeric).
+    pub fn status_class(&self) -> Option<i64> {
         self.status
             .as_deref()
             .filter(|value| !value.is_empty() && *value != "all")
             .and_then(|value| value.parse::<i64>().ok())
     }
 
-    fn client_ip_value(&self) -> Option<&str> {
+    /// Normalized client IP filter, or `None` when blank.
+    pub fn client_ip_value(&self) -> Option<&str> {
         self.client_ip
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty())
     }
 
-    fn source_type_value(&self) -> Option<&str> {
+    /// Normalized source-type filter, or `None` when blank.
+    pub fn source_type_value(&self) -> Option<&str> {
         self.source_type
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty())
     }
 
-    fn host_value(&self) -> Option<&str> {
+    /// Normalized exact host filter, or `None` when blank.
+    pub fn host_value(&self) -> Option<&str> {
         self.host
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty())
     }
 
-    fn unknown_only(&self) -> bool {
+    /// True only for `unknown: true` (Lite ignores `unknown: false`).
+    pub fn unknown_only(&self) -> bool {
         self.unknown == Some(true)
     }
 

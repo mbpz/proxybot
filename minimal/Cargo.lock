@@ -1655,6 +1655,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "proxybot-engine"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-lc-rs",
+ "base64 0.22.1",
+ "proxybot-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "proxybot-min"
 version = "2.1.1"
 dependencies = [
@@ -1673,6 +1689,7 @@ dependencies = [
  "libc",
  "pcap",
  "proxybot-core",
+ "proxybot-engine",
  "qrcode",
  "rusqlite",
  "serde",

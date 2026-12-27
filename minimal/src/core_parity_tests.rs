@@ -72,7 +72,7 @@ where
 #[test]
 fn setup_info_field_set_and_order_match_lite() {
     let setup = crate::web::SetupInfo {
-        platform: "macos",
+        platform: "macos".into(),
         data_dir: "/tmp/pb2-parity".into(),
         passthrough_path: "/tmp/pb2-parity/rules/passthrough.txt".into(),
         gateway_supported: true,
@@ -734,7 +734,7 @@ fn gateway_transport_policies_counters_and_snapshot_match_lite() {
         GatewayHealth::Unknown,
     ] {
         let status = sample_wireguard_status(health);
-        let lite = LiteTraffic::wireguard(&status);
+        let lite = status.traffic_observability();
         let lite_core: core::TrafficObservability =
             json_parity(&lite, "TrafficObservability::wireguard");
         let core_counters: core::TrafficCounters = json_parity(&lite.counters, "TrafficCounters");
@@ -752,7 +752,7 @@ fn gateway_transport_policies_counters_and_snapshot_match_lite() {
         assert_eq!(core_built.policy_summary(), lite.policy_summary());
     }
     // The default health is the one with no explicit state.
-    let default_lite = LiteTraffic::wireguard(&sample_wireguard_status(GatewayHealth::Unknown));
+    let default_lite = sample_wireguard_status(GatewayHealth::Unknown).traffic_observability();
     assert_eq!(
         default_lite.counters_status,
         crate::gateway_transport::TrafficCountersStatus::Unavailable
@@ -801,7 +801,7 @@ fn gateway_transport_policies_counters_and_snapshot_match_lite() {
         capabilities: TransportCapabilities::for_transport(TransportId::WireGuard),
         health: GatewayHealth::Running,
         policy: TrafficPolicy::new(true),
-        traffic: LiteTraffic::wireguard(&sample_wireguard_status(GatewayHealth::Running)),
+        traffic: sample_wireguard_status(GatewayHealth::Running).traffic_observability(),
         peers: vec![
             PeerContext::wireguard_transport_confirmed(
                 "peer-public-key",

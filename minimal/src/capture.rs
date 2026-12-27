@@ -3,7 +3,7 @@
 
 use crate::gateway_handoff::{HandoffPeer, HandoffRuntime, VerifiedHandoff, HANDOFF_HEADER};
 use crate::rules::Rules;
-use crate::store::{Captured, RequestSummary, Store, WsFrameInput, MAX_BODY_BYTES};
+use crate::store::{Captured, Store, WsFrameInput, MAX_BODY_BYTES};
 use http_body_util::{BodyExt, Full};
 use hudsucker::hyper::body::{Body as HttpBody, Bytes, Frame, SizeHint};
 use hudsucker::hyper::header::{
@@ -21,7 +21,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
-use tokio::sync::{broadcast, mpsc, RwLock};
+use tokio::sync::{mpsc, RwLock};
 
 #[derive(Clone)]
 pub(crate) struct ClientIdentity {
@@ -34,7 +34,6 @@ pub(crate) struct ClientIdentity {
 
 pub struct CaptureState {
     pub store: Arc<Store>,
-    pub events: broadcast::Sender<String>,
     pub rules: Arc<RwLock<Rules>>,
     /// Host suffixes that are forwarded without TLS interception (pinned apps).
     pub passthrough: Arc<RwLock<Vec<String>>>,
@@ -159,11 +158,7 @@ fn resolve_verified_identity(
     connection_id: &str,
 ) -> Option<ClientIdentity> {
     let mut identity = identity_from_verified(verified, connection_id)?;
-    match state
-        .store
-        .device_registry()
-        .observe_verified(verified, now_ms())
-    {
+    match state.store.observe_verified(verified, now_ms()) {
         Ok(crate::device_registry::DeviceResolution::Active(device)) => {
             identity.device_id = Some(device.device_id);
         }
@@ -199,7 +194,7 @@ impl HttpHandler for CaptureHandler {
             if let Err(error) =
                 state
                     .store
-                    .insert_tls_attempt(now_ms(), &host, Some(&client_ip), passthrough)
+                    .record_tls_attempt(now_ms(), &host, Some(&client_ip), passthrough)
             {
                 tracing::warn!(%error, "failed to persist TLS attempt");
             }
@@ -472,14 +467,8 @@ impl HttpHandler for CaptureHandler {
                 error: None,
             };
             let stored_resp_headers = captured.resp_headers.clone();
-            match state.store.insert(&captured) {
+            match state.store.record_request(&captured) {
                 Ok(summary) => {
-                    if let Ok(json) = serde_json::to_string(&Envelope {
-                        kind: "request",
-                        request: summary.clone(),
-                    }) {
-                        let _ = state.events.send(json);
-                    }
                     let store = state.store.clone();
                     let mut headers = stored_resp_headers.clone();
                     tokio::spawn(async move {
@@ -536,14 +525,8 @@ impl WebSocketHandler for CaptureHandler {
                     payload,
                     truncated,
                 };
-                if let Err(error) = state.store.insert_ws_frame(&frame) {
+                if let Err(error) = state.store.record_ws_frame(&frame) {
                     tracing::warn!(%error, "failed to persist WebSocket frame");
-                } else {
-                    let event = serde_json::json!({
-                        "type": "ws",
-                        "host": frame.host,
-                    });
-                    let _ = state.events.send(event.to_string());
                 }
             }
             Some(message)
@@ -644,13 +627,6 @@ impl Drop for TeeBody {
     fn drop(&mut self) {
         self.finish();
     }
-}
-
-#[derive(serde::Serialize)]
-struct Envelope<'a> {
-    #[serde(rename = "type")]
-    kind: &'a str,
-    request: RequestSummary,
 }
 
 struct WsMeta {
@@ -947,10 +923,8 @@ mod metadata_tests {
                     .unwrap();
             signer.write_key_file(&handoff_path, None).unwrap();
             let store = Arc::new(Store::open(&path).unwrap());
-            let (events, _) = broadcast::channel::<String>(64);
             let state = Arc::new(CaptureState {
                 store: store.clone(),
-                events,
                 rules: Arc::new(RwLock::new(Rules::default())),
                 passthrough: Arc::new(RwLock::new(Vec::new())),
                 handoff: HandoffRuntime::with_key_file(&handoff_path),
@@ -1535,10 +1509,8 @@ mod metadata_tests {
     fn direct_typed_handoff_constructor_sets_gateway_context_without_headers() {
         let path = temp_store_path("direct-handoff");
         let store = Arc::new(Store::open(&path).unwrap());
-        let (events, _) = broadcast::channel::<String>(8);
         let state = Arc::new(CaptureState {
             store,
-            events,
             rules: Arc::new(RwLock::new(Rules::default())),
             passthrough: Arc::new(RwLock::new(Vec::new())),
             handoff: HandoffRuntime::ephemeral(),

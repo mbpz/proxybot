@@ -123,6 +123,55 @@ pub struct PeerContext {
     pub last_error: Option<String>,
 }
 
+impl PeerContext {
+    pub fn unknown(transport: TransportId) -> Self {
+        Self {
+            transport,
+            transport_peer_id: None,
+            tunnel_addr: None,
+            source_ip: None,
+            identity: PeerIdentity::Unknown,
+            display_name: None,
+            last_handshake_at_ms: None,
+            rx_bytes: 0,
+            tx_bytes: 0,
+            last_error: None,
+        }
+    }
+
+    pub fn inferred_source_ip(transport: TransportId, source_ip: IpAddr) -> Self {
+        Self {
+            source_ip: Some(source_ip),
+            identity: PeerIdentity::InferredSourceIp,
+            ..Self::unknown(transport)
+        }
+    }
+
+    /// Constructor for a transport-confirmed WireGuard peer context.
+    pub fn wireguard_transport_confirmed(
+        public_key: impl Into<String>,
+        tunnel_addr: IpAddr,
+    ) -> Self {
+        Self {
+            transport: TransportId::WireGuard,
+            transport_peer_id: Some(public_key.into()),
+            tunnel_addr: Some(tunnel_addr),
+            source_ip: None,
+            identity: PeerIdentity::TransportConfirmed,
+            display_name: None,
+            last_handshake_at_ms: None,
+            rx_bytes: 0,
+            tx_bytes: 0,
+            last_error: None,
+        }
+    }
+
+    pub fn with_display_name(mut self, display_name: impl Into<String>) -> Self {
+        self.display_name = Some(display_name.into());
+        self
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GatewayHealth {

@@ -42,11 +42,12 @@ mod wireguard_runtime;
 mod wireguard_daemon;
 
 use anyhow::{Context, Result};
+use proxybot_core::SetupInfo;
 use clap::{Args, Parser, Subcommand};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::{broadcast, oneshot, RwLock};
+use tokio::sync::{oneshot, RwLock};
 
 #[derive(Parser)]
 #[command(
@@ -578,27 +579,15 @@ async fn run_start(args: StartArgs) -> Result<()> {
         hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
     );
 
-    let store = Arc::new(store::Store::open(&data_dir.join("history.sqlite"))?);
-    let (events, _) = broadcast::channel::<String>(512);
-    let handoff_runtime = gateway_handoff::HandoffRuntime::with_key_file(
-        gateway_handoff::default_handoff_file_path(),
-    );
-    let capture_state = Arc::new(capture::CaptureState {
-        store: store.clone(),
-        events: events.clone(),
-        rules: rules.clone(),
-        passthrough: passthrough.clone(),
-        handoff: handoff_runtime.clone(),
-    });
-    let http_state = capture_state.clone();
-    let ws_state = capture_state.clone();
-
-    let lan_ip = args.lan_ip.map(|ip| ip.to_string()).unwrap_or_else(platform::lan_ip);
+    let lan_ip = args
+        .lan_ip
+        .map(|ip| ip.to_string())
+        .unwrap_or_else(platform::lan_ip);
     let quic_policy = std::fs::read_to_string(data_dir.join("quic-policy"))
         .map(|value| value.trim().to_string())
         .unwrap_or_else(|_| "direct".to_string());
-    let setup = web::SetupInfo {
-        platform: std::env::consts::OS,
+    let setup = SetupInfo {
+        platform: std::env::consts::OS.into(),
         data_dir: data_dir.display().to_string(),
         passthrough_path: passthrough_path.display().to_string(),
         gateway_supported: cfg!(target_os = "macos"),
@@ -612,9 +601,31 @@ async fn run_start(args: StartArgs) -> Result<()> {
         ca_port: args.ca_port,
         gateway_active: args.gateway,
     };
+    let status_dir = data_dir.clone();
+    let config = proxybot_engine::EngineConfig::new(env!("CARGO_PKG_VERSION"))
+        .with_setup(setup.clone())
+        .with_gateway_status(Arc::new(move || {
+            gateway_ui::current_status(&status_dir)
+        }))
+        .with_event_capacity(512);
+    let store = Arc::new(store::Store::open_with_config(
+        &data_dir.join("history.sqlite"),
+        config,
+    )?);
+    let handoff_runtime = gateway_handoff::HandoffRuntime::with_key_file(
+        gateway_handoff::default_handoff_file_path(),
+    );
+    let capture_state = Arc::new(capture::CaptureState {
+        store: store.clone(),
+        rules: rules.clone(),
+        passthrough: passthrough.clone(),
+        handoff: handoff_runtime.clone(),
+    });
+    let http_state = capture_state.clone();
+    let ws_state = capture_state.clone();
+
     let web_state = web::WebState {
         store: store.clone(),
-        events: events.clone(),
         rules: rules.clone(),
         rules_path: rules_path.clone(),
         ca_pem,
@@ -713,6 +724,8 @@ async fn run_start(args: StartArgs) -> Result<()> {
     }
     web_task.abort();
     ca_task.abort();
+    let _ = store.shutdown();
+    let _ = store.join();
     Ok(())
 }
 

@@ -14,6 +14,8 @@ pub enum CoreErrorKind {
     NotFound,
     Conflict,
     Unsupported,
+    /// The engine is cancelling/cancelled or has been closed.
+    Unavailable,
     Internal,
 }
 
@@ -42,6 +44,10 @@ pub enum CoreError {
     Internal { message: String },
     /// The core knows the contract but this layer never owns the operation.
     Unsupported { feature: String },
+    /// Engine shutdown/cancellation was requested before this operation ran.
+    Cancelled,
+    /// Engine has been closed and no longer accepts operations.
+    Closed,
 }
 
 impl CoreError {
@@ -54,8 +60,9 @@ impl CoreError {
             | Self::InvalidLimit { .. } => CoreErrorKind::InvalidInput,
             Self::RequestNotFound { .. } | Self::DeviceNotFound { .. } => CoreErrorKind::NotFound,
             Self::DisplayNameConflict { .. } => CoreErrorKind::Conflict,
-            Self::Internal { .. } => CoreErrorKind::Internal,
             Self::Unsupported { .. } => CoreErrorKind::Unsupported,
+            Self::Cancelled | Self::Closed => CoreErrorKind::Unavailable,
+            Self::Internal { .. } => CoreErrorKind::Internal,
         }
     }
 }
@@ -75,6 +82,8 @@ impl fmt::Display for CoreError {
             | Self::Internal { message } => f.write_str(message),
             Self::InvalidRules { message } => write!(f, "invalid rules: {message}"),
             Self::Unsupported { feature } => write!(f, "unsupported by core: {feature}"),
+            Self::Cancelled => f.write_str("engine cancelled"),
+            Self::Closed => f.write_str("engine closed"),
         }
     }
 }
@@ -116,6 +125,8 @@ mod tests {
             .kind(),
             CoreErrorKind::Internal
         );
+        assert_eq!(CoreError::Cancelled.kind(), CoreErrorKind::Unavailable);
+        assert_eq!(CoreError::Closed.kind(), CoreErrorKind::Unavailable);
     }
 
     #[test]
@@ -160,5 +171,7 @@ mod tests {
             .to_string(),
             "display name already in use: Phone"
         );
+        assert_eq!(CoreError::Cancelled.to_string(), "engine cancelled");
+        assert_eq!(CoreError::Closed.to_string(), "engine closed");
     }
 }
