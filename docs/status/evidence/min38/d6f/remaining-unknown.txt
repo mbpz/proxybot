@@ -1,0 +1,16 @@
+MIN-38 D6-F remaining UNKNOWN license/notice packages
+
+locked=307 traceable=306 unknown=1 (registry=0, rune=1, workspace=0)
+provenance_manifest=.github/scripts/desktop_license_provenance.json entries=7 verified=7 issues=0 stale=0
+clear_for_release=false (--require-clear fails closed; engineering gate, not legal advice)
+
+- license:rune-a11y@0.0.1 [rune] status=UNKNOWN declared='MIT' repo='https://github.com/anomalyco/rune'
+  reason=rune-a11y remains UNKNOWN: pinned Cargo.toml/THIRD_PARTY_NOTICES identify AccessKit (Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo (Apache-2.0 OR MIT) derived portions, but exact upstream versions, license texts and file-level boundaries are not pinned; no SPDX composition or legal conclusion is invented
+
+D6-F result: the 7 registry packages whose published .crate shipped no LICENSE/COPYING/NOTICE
+were cleared only with the pinned provenance manifest (exact .crate vcs commit, Cargo.lock
+checksum/source, official raw GitHub LICENSE/NOTICE-equivalent text, raw and LF hashes,
+explicit SPDX expression/options and scope). rune-a11y remains UNKNOWN because exact upstream
+versions, upstream license texts and file-level derivation boundaries are not pinned in fe9b5cf;
+its auditable review mapping is in rune-a11y-review.txt/json.
+total=1 registry=0 rune=1 workspace=0

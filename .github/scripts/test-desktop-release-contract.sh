@@ -167,25 +167,16 @@ assert summary["unknown_license_packages"] == len(inv["unknowns"])
 assert summary["unknown_registry_packages"] == sum(1 for x in inv["unknowns"] if x["kind"] == "registry")
 assert summary["unknown_rune_packages"] == sum(1 for x in inv["unknowns"] if x["kind"] == "rune")
 assert summary["notice_required_packages"] == sum(1 for e in inv["packages"] if e["noticeRequired"])
-assert len(inv["unknowns"]) == summary["unknown_license_packages"] == 8
+assert len(inv["unknowns"]) == summary["unknown_license_packages"] == 1
 assert all(x["status"] == "UNKNOWN" for x in inv["unknowns"])
-assert summary["traceable_packages"] == len(packages) - 8 == 299
+assert summary["traceable_packages"] == len(packages) - 1 == 306
 assert summary["clear_for_release"] is False
 assert summary["direct_packages"] == 4
 assert summary["release_graph_packages"] == len(packages)
 assert summary["unique_license_texts"] > 150
 assert summary["license_text_files_collected"] > 500
 unknown_ids = {x["id"] for x in inv["unknowns"]}
-expected_unknown_registry = {
-    "license:alloc-stdlib@0.2.4",
-    "license:alloc-stdlib@0.3.0",
-    "license:asn1-rs-impl@0.2.0",
-    "license:boringtun@0.7.1",
-    "license:r-efi@7.2.0",
-    "license:rsqlite-vfs@0.2.0",
-    "license:valuable@0.1.1",
-}
-assert {x["id"] for x in inv["unknowns"] if x["kind"] == "registry"} == expected_unknown_registry
+assert {x["id"] for x in inv["unknowns"] if x["kind"] == "registry"} == set()
 assert {x["id"] for x in inv["unknowns"] if x["kind"] == "rune"} == {"license:rune-a11y@0.0.1"}
 assert sbom["bomFormat"] == "CycloneDX" and sbom["specVersion"] == "1.5"
 assert len(sbom["components"]) == len(packages) - root_count == summary["sbom_components"]
@@ -201,6 +192,94 @@ assert "desktop/licenses/Inter-LICENSE.txt" in by_name["rune-text-fonts"]["notic
 assert by_name["rune-a11y"]["license"] == "UNKNOWN"
 assert by_name["rune-a11y"]["licenseStatus"] == "unknown"
 assert "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md" in by_name["rune-a11y"]["noticeFiles"]
+assert summary["provenance_manifest_entries"] == 7
+assert summary["provenance_verified_packages"] == 7
+assert summary["provenance_manifest_errors"] == 0
+assert summary["stale_provenance_entries"] == 0
+assert inv["licenseProvenance"]["manifestPath"] == ".github/scripts/desktop_license_provenance.json"
+assert inv["licenseProvenance"]["entries"] == 7
+assert inv["licenseProvenance"]["issues"] == []
+assert inv["licenseProvenance"]["staleEntries"] == []
+assert sorted(inv["licenseProvenance"]["verifiedPackages"]) == [
+    "alloc-stdlib@0.2.4", "alloc-stdlib@0.3.0", "asn1-rs-impl@0.2.0",
+    "boringtun@0.7.1", "r-efi@7.2.0", "rsqlite-vfs@0.2.0", "valuable@0.1.1",
+]
+manifest_path = root / ".github/scripts/desktop_license_provenance.json"
+provenance_dir = root / ".github/scripts/desktop_license_provenance"
+manifest_bytes = manifest_path.read_bytes()
+assert inv["licenseProvenance"]["manifestSha256"] == hashlib.sha256(manifest_bytes).hexdigest()
+assert inv["scope"]["license_provenance_manifest_sha256"] == hashlib.sha256(manifest_bytes).hexdigest()
+manifest_doc = json.loads(manifest_bytes)
+expected_provenance = {
+    ("alloc-stdlib", "0.2.4"): ("BSD-3-Clause", ["BSD-3-Clause"], "ae42d22078b98549e987d2f03d12df7b984fde47"),
+    ("alloc-stdlib", "0.3.0"): ("BSD-3-Clause", ["BSD-3-Clause"], "0a81fd6928ea3b33c8cd484aa4575d50ffb98012"),
+    ("asn1-rs-impl", "0.2.0"): ("MIT OR Apache-2.0", ["MIT", "Apache-2.0"], "a20e5f7319c896737ad0f2557037817b91ad854f"),
+    ("boringtun", "0.7.1"): ("BSD-3-Clause", ["BSD-3-Clause"], "051c9d47dc9c5cb36e461b7d36dcd673820dc98b"),
+    ("r-efi", "7.2.0"): ("MIT OR Apache-2.0 OR LGPL-2.1-or-later", ["MIT", "Apache-2.0", "LGPL-2.1-or-later"], "c0371abfefa6e779867c378f62f750747e320ca9"),
+    ("rsqlite-vfs", "0.2.0"): ("MIT", ["MIT"], "3d8318430bacd7d6a1aafdf5b5e54fb0fee8d451"),
+    ("valuable", "0.1.1"): ("MIT", ["MIT"], "9efc29b6e58cef28f6566a47aa7e142a55fead77"),
+}
+def normalize_for_provenance(data):
+    text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    return ("\n".join(line.rstrip() for line in text.split("\n")).rstrip() + "\n").encode("utf-8")
+manifest_keys = set()
+for package in manifest_doc["packages"]:
+    key = (package["name"], package["version"])
+    manifest_keys.add(key)
+    expected_expr, expected_options, expected_commit = expected_provenance[key]
+    assert package["spdxExpression"] == expected_expr
+    assert package["spdxOptions"] == expected_options
+    assert package["upstream"]["commit"] == expected_commit
+    assert package["crate"]["vcsCommit"] == expected_commit
+    assert package["repository"].startswith("https://github.com/")
+    entry = next(e for e in inv["packages"] if (e["name"], e["version"]) == key)
+    prov = entry["licenseProvenance"]
+    assert prov["status"] == "verified"
+    assert prov["upstreamCommit"] == expected_commit
+    assert prov["crateChecksum"] == entry["checksum"]
+    assert prov["spdxExpression"] == expected_expr
+    assert prov["spdxOptions"] == expected_options
+    assert prov["manifestPath"] == ".github/scripts/desktop_license_provenance.json"
+    assert entry["license"] == expected_expr and entry["licenseStatus"] == "traceable"
+    assert prov["files"], key
+    for text_record in package["licenseTexts"]:
+        raw = (root / ".github/scripts/desktop_license_provenance" / text_record["storedText"]).read_bytes()
+        normalized = normalize_for_provenance(raw)
+        assert hashlib.sha256(raw).hexdigest() == text_record["rawSha256"]
+        assert hashlib.sha256(normalized).hexdigest() == text_record["lfSha256"]
+        assert len(raw) == text_record["rawBytes"] and len(normalized) == text_record["lfBytes"]
+        assert text_record["url"].startswith("https://raw.githubusercontent.com/")
+        assert f"/{expected_commit}/" in text_record["url"]
+        assert text_record["storedText"] == f"texts/{package['name']}@{package['version']}/{text_record['path']}"
+        assert text_record["spdx"] in expected_options or text_record["spdx"] == expected_expr
+assert manifest_keys == set(expected_provenance)
+assert all(
+    entry["licenseProvenance"]["files"]
+    for entry in inv["packages"]
+    if entry["name"] in {"alloc-stdlib", "asn1-rs-impl", "boringtun", "r-efi", "rsqlite-vfs", "valuable"}
+)
+rune_a11y_review = inv["runeA11yReview"]
+assert rune_a11y_review["status"] == "UNKNOWN"
+assert rune_a11y_review["legalConclusion"] is False
+assert rune_a11y_review["candidateCombinedSpdxExpression"] is None
+assert rune_a11y_review["pinnedRev"] == pin["rune_rev"]
+assert rune_a11y_review["workspaceDeclaredLicense"] == "MIT"
+assert rune_a11y_review["packageLicenseField"] == {"workspace": True}
+assert {f["path"] for f in rune_a11y_review["reviewFiles"]} >= {
+    "crates/rune-a11y/Cargo.toml",
+    "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+    "crates/rune-a11y/src/geometry.rs",
+}
+assert any(p["project"] == "AccessKit" and p["declaredOption"] == "Apache-2.0 OR MIT"
+           for p in rune_a11y_review["identifiedDerivedPortions"])
+assert any(p["project"] == "Chromium" and p["declaredOption"].startswith("BSD-style")
+           for p in rune_a11y_review["identifiedDerivedPortions"])
+assert any(p["project"] == "kurbo" and p["declaredOption"] == "Apache-2.0 OR MIT"
+           for p in rune_a11y_review["identifiedDerivedPortions"])
+assert rune_a11y_review["missingEvidence"]
+assert "crates/rune-a11y/THIRD_PARTY_NOTICES.md" in {
+    f["path"] for f in rune_a11y_review["reviewFiles"]
+}
 assert by_name["tokio"]["license"] == "MIT" and by_name["tokio"]["licenseStatus"] == "traceable"
 assert by_name["tokio"]["licenseFiles"]
 assert by_name["proxybot-desktop-spike"]["licenseStatus"] == "traceable"
@@ -235,12 +314,29 @@ for uid in sorted(unknown_ids):
     assert uid in notices
 assert "MIT AND BSD-3-Clause" in notices and "MIT AND OFL-1.1" in notices
 assert "rune-a11y" in notices and "AccessKit" in notices
+assert "Registry license provenance" in notices
+assert ".github/scripts/desktop_license_provenance.json" in notices
+assert "Verified packages:" in notices
+assert "rune-a11y review mapping (UNKNOWN, no legal conclusion)" in notices
+assert "kurbo" in notices and "Chromium (BSD-style)" in notices
 assert "MIT License" in licenses
 by_sbom = {c["name"]: c for c in sbom["components"]}
 assert by_sbom["rune-svg"]["licenses"] == [{"expression": "MIT AND BSD-3-Clause"}]
 assert by_sbom["rune-text-fonts"]["licenses"] == [{"expression": "MIT AND OFL-1.1"}]
 assert by_sbom["rune-a11y"]["licenses"][0]["name"].startswith("UNKNOWN")
 assert by_sbom["tokio"]["licenses"] == [{"license": {"id": "MIT"}}]
+assert by_sbom["asn1-rs-impl"]["licenses"] == [{"expression": "MIT OR Apache-2.0"}]
+assert by_sbom["r-efi"]["licenses"] == [{"expression": "MIT OR Apache-2.0 OR LGPL-2.1-or-later"}]
+assert by_sbom["alloc-stdlib"]["licenses"] == [{"license": {"id": "BSD-3-Clause"}}]
+assert by_sbom["valuable"]["licenses"] == [{"license": {"id": "MIT"}}]
+asn1_props = {p["name"]: p["value"] for p in by_sbom["asn1-rs-impl"]["properties"]}
+assert asn1_props["proxybot:license_provenance_manifest"] == ".github/scripts/desktop_license_provenance.json"
+assert asn1_props["proxybot:license_provenance_commit"] == "a20e5f7319c896737ad0f2557037817b91ad854f"
+assert asn1_props["proxybot:spdx_options"] == "MIT,Apache-2.0"
+assert len(asn1_props["proxybot:license_provenance_raw_sha256"].split(",")) == 2
+assert asn1_props["proxybot:license_provenance_lf_sha256"] == asn1_props["proxybot:license_provenance_raw_sha256"]
+r_efi_props = {p["name"]: p["value"] for p in by_sbom["r-efi"]["properties"]}
+assert r_efi_props["proxybot:spdx_options"] == "MIT,Apache-2.0,LGPL-2.1-or-later"
 assert any(
     "RUNE-A11Y-THIRD_PARTY_NOTICES.md" in p["value"]
     for p in by_sbom["rune-a11y"]["properties"] if p["name"] == "proxybot:notice_files"
@@ -252,8 +348,8 @@ if python3 "$INVENTORY" --output-dir "$TMP/inventory-strict" --require-clear \
   > "$TMP/inventory-strict.out" 2>&1; then
   fail "inventory --require-clear accepted UNKNOWN license packages"
 fi
-grep -q 'UNKNOWN license packages block stable' "$TMP/inventory-strict.out" || fail "UNKNOWN license stable block diagnostic missing"
-pass "inventory --require-clear blocks stable while UNKNOWN license/notice packages exist"
+grep -q '1 UNKNOWN license packages block stable' "$TMP/inventory-strict.out" || fail "UNKNOWN license stable block diagnostic missing"
+pass "inventory --require-clear blocks stable while UNKNOWN rune-a11y license/notice remains"
 python3 - "$ROOT" "$TMP/inventory" <<'PY'
 import importlib.util, json, shutil, sys, tarfile, tempfile
 from pathlib import Path
@@ -326,11 +422,213 @@ shutil.rmtree(tmp_copy)
 hash_file = Path(tempfile.mkdtemp()) / "notice.txt"
 hash_file.write_text("real\n")
 expect_raises(lambda: mod.verify_hash(hash_file, "0" * 64, "test"), "SHA-256 mismatch")
+
+# --- pinned license provenance: positive lookup plus fail-closed negatives ---
+manifest_path = root / ".github/scripts/desktop_license_provenance.json"
+provenance_dir = root / ".github/scripts/desktop_license_provenance"
+base_state = mod.load_provenance_state(manifest_path, provenance_dir)
+assert not base_state["errors"] and len(base_state["byKey"]) == 7
+inputs = mod.read_inputs()
+lock_by_key = {(p["name"], p["version"]): p for p in inputs["packages"]}
+meta_by_key = inputs["metadata_packages"]
+alloc_key = ("alloc-stdlib", "0.2.4")
+
+def copy_provenance():
+    temp = Path(tempfile.mkdtemp())
+    manifest = temp / "desktop_license_provenance.json"
+    texts = temp / "desktop_license_provenance"
+    shutil.copy2(manifest_path, manifest)
+    shutil.copytree(provenance_dir, texts)
+    return temp, manifest, texts
+
+def mutated_provenance(mutator, tamper=None):
+    temp, manifest, texts = copy_provenance()
+    doc = json.loads(manifest.read_text())
+    entry = next(
+        item for item in doc["packages"]
+        if item["name"] == "alloc-stdlib" and item["version"] == "0.2.4"
+    )
+    mutator(doc, entry)
+    manifest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    if tamper:
+        tamper(texts)
+    return temp, manifest, texts, mod.load_provenance_state(manifest, texts)
+
+def find_entry(doc, name, version):
+    return next(
+        item for item in doc["packages"]
+        if item["name"] == name and item["version"] == version
+    )
+
+missing_state = mod.load_provenance_state(
+    Path(tempfile.mkdtemp()) / "missing.json", Path(tempfile.mkdtemp())
+)
+assert any("manifest missing" in error for error in missing_state["errors"])
+assert not missing_state["byKey"]
+texts, record, errors = mod.verify_provenance_entry(
+    None, lock_by_key[alloc_key], meta_by_key[alloc_key]
+)
+assert texts == [] and record is None
+assert any("missing pinned license provenance entry" in error for error in errors)
+
+def tamper_stored(path):
+    target = path / "texts/asn1-rs-impl@0.2.0/LICENSE-MIT"
+    target.write_bytes(target.read_bytes() + b"tampered\n")
+
+temp, manifest, texts_dir, state = mutated_provenance(lambda doc, entry: None, tamper_stored)
+assert any("asn1-rs-impl@0.2.0" in error and "SHA-256 mismatch" in error for error in state["errors"])
+assert ("asn1-rs-impl", "0.2.0") not in state["byKey"]
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, manifest, texts_dir, state = mutated_provenance(
+    lambda doc, entry: entry["licenseTexts"][0].__setitem__("rawSha256", "0" * 64)
+)
+assert any("alloc-stdlib@0.2.4" in error and "raw SHA-256 mismatch" in error for error in state["errors"])
+assert alloc_key not in state["byKey"]
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, manifest, texts_dir, state = mutated_provenance(
+    lambda doc, entry: entry["licenseTexts"][0].__setitem__("url", "https://evil.example/LICENSE")
+)
+assert any("URL does not match the pinned official raw URL" in error for error in state["errors"])
+assert alloc_key not in state["byKey"]
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, manifest, texts_dir, state = mutated_provenance(
+    lambda doc, entry: entry.__setitem__("spdxOptions", ["MIT"])
+)
+assert any("spdxOptions must explicitly equal" in error for error in state["errors"])
+assert alloc_key not in state["byKey"]
+shutil.rmtree(temp, ignore_errors=True)
+
+def spoof_repository(doc, entry):
+    entry["repository"] = "https://github.com/evil/alloc-stdlib"
+    entry["licenseTexts"][0]["url"] = (
+        "https://raw.githubusercontent.com/evil/alloc-stdlib/"
+        "ae42d22078b98549e987d2f03d12df7b984fde47/LICENSE"
+    )
+
+temp, manifest, texts_dir, state = mutated_provenance(spoof_repository)
+assert alloc_key in state["byKey"]
+texts, record, errors = mod.verify_provenance_entry(
+    state["byKey"][alloc_key], lock_by_key[alloc_key], meta_by_key[alloc_key]
+)
+assert any("repository differs from Cargo metadata official repository" in error for error in errors)
+assert not texts
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, manifest, texts_dir, state = mutated_provenance(
+    lambda doc, entry: entry.__setitem__("version", "0.2.3")
+)
+stale = mod.provenance_stale_entries(state, inputs["packages"])
+assert "alloc-stdlib@0.2.3" in stale
+assert alloc_key not in state["byKey"]
+texts, record, errors = mod.verify_provenance_entry(
+    state["byKey"].get(alloc_key), lock_by_key[alloc_key], meta_by_key[alloc_key]
+)
+assert any("missing pinned license provenance entry" in error for error in errors)
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, manifest, texts_dir, state = mutated_provenance(
+    lambda doc, entry: entry["crate"].__setitem__("checksum", "0" * 64)
+)
+assert alloc_key in state["byKey"]
+texts, record, errors = mod.verify_provenance_entry(
+    state["byKey"][alloc_key], lock_by_key[alloc_key], meta_by_key[alloc_key]
+)
+assert any("checksum differs from Cargo.lock checksum" in error for error in errors)
+shutil.rmtree(temp, ignore_errors=True)
+
+crate = mod.crate_cache_path("alloc-stdlib", "0.2.4")
+assert crate is not None and crate.is_file()
+tampered_crate = Path(tempfile.mkdtemp()) / "alloc-stdlib-0.2.4.crate"
+shutil.copy2(crate, tampered_crate)
+tampered_crate.write_bytes(tampered_crate.read_bytes() + b"tampered")
+texts, record, errors = mod.verify_provenance_entry(
+    base_state["byKey"][alloc_key], lock_by_key[alloc_key], meta_by_key[alloc_key],
+    crate_path=tampered_crate,
+)
+assert any("archive SHA-256 differs from Cargo.lock checksum" in error for error in errors)
+assert not texts
+
+temp, manifest, texts_dir, state = mutated_provenance(
+    lambda doc, entry: None,
+    lambda path: (path / "texts/alloc-stdlib@0.2.4/LICENSE").unlink(),
+)
+assert any("stored provenance text missing" in error for error in state["errors"])
+assert alloc_key not in state["byKey"]
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, manifest, texts_dir, state = mutated_provenance(
+    lambda doc, entry: entry.__setitem__("declaredLicenseRaw", "MIT")
+)
+assert any("spdxExpression must equal the normalized declared license" in error for error in state["errors"])
+assert alloc_key not in state["byKey"]
+shutil.rmtree(temp, ignore_errors=True)
+
+def wrong_commit(doc, entry):
+    bad_commit = "1" * 40
+    entry["crate"]["vcsCommit"] = bad_commit
+    entry["upstream"]["commit"] = bad_commit
+    entry["licenseTexts"][0]["url"] = (
+        f"https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/{bad_commit}/LICENSE"
+    )
+
+temp, manifest, texts_dir, state = mutated_provenance(wrong_commit)
+assert alloc_key in state["byKey"]
+texts, record, errors = mod.verify_provenance_entry(
+    state["byKey"][alloc_key], lock_by_key[alloc_key], meta_by_key[alloc_key]
+)
+assert any("sha1 differs from manifest vcsCommit" in error for error in errors)
+assert not texts
+shutil.rmtree(temp, ignore_errors=True)
+
+# End-to-end: a tampered/wrong provenance entry must leave its package UNKNOWN
+# and make --require-clear fail, not silently clear it.
+def run_mutated_manifest(mutator):
+    temp, manifest, texts_dir = copy_provenance()
+    doc = json.loads(manifest.read_text())
+    mutator(doc)
+    manifest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    original_manifest, original_dir = mod.PROVENANCE_MANIFEST, mod.PROVENANCE_DIR
+    try:
+        mod.PROVENANCE_MANIFEST = manifest
+        mod.PROVENANCE_DIR = texts_dir
+        mutated_inputs = mod.read_inputs()
+        mutated_inv, _, _ = mod.build_outputs(mutated_inputs)
+        return mutated_inv, mod.require_clear_failures(mutated_inv)
+    finally:
+        mod.PROVENANCE_MANIFEST = original_manifest
+        mod.PROVENANCE_DIR = original_dir
+        shutil.rmtree(temp, ignore_errors=True)
+
+def wrong_r_efi_checksum(doc):
+    find_entry(doc, "r-efi", "7.2.0")["crate"]["checksum"] = "0" * 64
+
+mutated_inv, failures = run_mutated_manifest(wrong_r_efi_checksum)
+r_efi_entry = next(e for e in mutated_inv["packages"] if e["name"] == "r-efi" and e["version"] == "7.2.0")
+assert r_efi_entry["licenseStatus"] == "unknown"
+assert any("license provenance rejected" in e["reason"] for e in mutated_inv["unknowns"] if e["id"] == "license:r-efi@7.2.0")
+assert mutated_inv["summary"]["provenance_manifest_errors"] >= 1
+assert any("license provenance issues block stable" in failure for failure in failures)
+
+def stale_alloc_version(doc):
+    find_entry(doc, "alloc-stdlib", "0.2.4")["version"] = "0.2.3"
+
+mutated_inv, failures = run_mutated_manifest(stale_alloc_version)
+assert mutated_inv["summary"]["stale_provenance_entries"] == 1
+assert "alloc-stdlib@0.2.3" in mutated_inv["licenseProvenance"]["staleEntries"]
+assert any(e["id"] == "license:alloc-stdlib@0.2.4" for e in mutated_inv["unknowns"])
+assert any("stale provenance entry" in issue for issue in mutated_inv["licenseProvenance"]["issues"])
+assert any("license provenance issues block stable" in failure for failure in failures)
+
 print("negative license/notice/hash tests passed")
+print("negative provenance tests passed")
 PY
 pass "negative license tests: wrong SPDX/missing text/unknown package rejected"
 pass "negative Rune notice tests: missing BSD/OFL/A11y/root notice rejected (rune-a11y stays UNKNOWN)"
-pass "negative notice/hash tests: tampered notices/license text/recorded hash rejected; --require-clear blocks 8 UNKNOWN"
+pass "negative notice/hash tests: tampered notices/license text/recorded hash rejected"
+pass "negative provenance tests: missing/stale/wrong-version/hash-tampered/spoofed-source rejected; --require-clear blocks remaining UNKNOWN/errors"
 
 
 # 4. Preview bundle/archive/manifest + fail-closed negative cases.
