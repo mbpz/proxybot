@@ -280,6 +280,74 @@ assert rune_a11y_review["missingEvidence"]
 assert "crates/rune-a11y/THIRD_PARTY_NOTICES.md" in {
     f["path"] for f in rune_a11y_review["reviewFiles"]
 }
+assert inv["summary"]["rune_a11y_provenance_errors"] == 0
+assert rune_a11y_review["provenanceErrors"] == []
+rune_prov_path = root / ".github/scripts/desktop_rune_a11y_provenance.json"
+rune_prov_bytes = rune_prov_path.read_bytes()
+rune_prov = json.loads(rune_prov_bytes)
+assert rune_a11y_review["provenanceManifest"]["manifestSha256"] == hashlib.sha256(rune_prov_bytes).hexdigest()
+assert inv["runeA11yProvenance"]["manifestSha256"] == hashlib.sha256(rune_prov_bytes).hexdigest()
+assert rune_prov["status"] == "UNKNOWN" and rune_prov["legalConclusion"] is False
+assert rune_prov["pinnedRuneRev"] == pin["rune_rev"]
+ak_commits = [c["commit"] for c in rune_prov["accesskit"]["commits"]]
+assert ak_commits == [
+    "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+    "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8",
+]
+ak_crates = {
+    c["commit"]: {crate["name"]: (crate["version"], crate["pathInVcs"]) for crate in c["crates"]}
+    for c in rune_prov["accesskit"]["commits"]
+}
+assert ak_crates[ak_commits[0]] == {
+    "accesskit": ("0.25.2", "accesskit"),
+    "accesskit_macos": ("0.27.2", "adapters/macos"),
+    "accesskit_atspi_common": ("0.21.1", "adapters/atspi-common"),
+    "accesskit_unix": ("0.24.1", "adapters/unix"),
+    "accesskit_windows": ("0.35.2", "adapters/windows"),
+}
+assert ak_crates[ak_commits[1]] == {
+    "accesskit_consumer": ("0.39.3", "accesskit_consumer"),
+    "accesskit_android": ("0.10.0", "adapters/android"),
+}
+ak_texts = {t["path"]: t for t in rune_prov["accesskit"]["licenseTexts"]}
+assert set(ak_texts) == {"LICENSE-MIT", "LICENSE-APACHE", "LICENSE.chromium"}
+assert ak_texts["LICENSE-MIT"]["rawSha256"] == "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+assert ak_texts["LICENSE-APACHE"]["rawSha256"] == "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+assert ak_texts["LICENSE.chromium"]["rawSha256"] == "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308"
+assert ak_texts["LICENSE.chromium"]["spdx"] is None
+assert "BSD-style" in ak_texts["LICENSE.chromium"]["licenseName"]
+for path, item in ak_texts.items():
+    stored = root / ".github/scripts/desktop_license_provenance" / item["storedText"]
+    raw = stored.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == item["rawSha256"]
+    assert item["url"] == f"https://raw.githubusercontent.com/AccessKit/accesskit/{ak_commits[0]}/{path}"
+    assert item["commits"] == ak_commits
+    assert item["storedText"] == f"texts/rune-a11y/accesskit/{path}"
+assert rune_prov["kurbo"]["version"] == "0.8.3"
+assert rune_prov["kurbo"]["vcsCommit"] == "1ca29449bb4e654baa45ee7f9b901d642c1efc1d"
+assert rune_prov["kurbo"]["crateChecksum"] == "7a53776d271cfb873b17c618af0298445c88afc52837f3e948fa3fafd131f449"
+assert rune_prov["kurbo"]["spdxExpression"] == "MIT OR Apache-2.0"
+assert rune_prov["kurbo"]["spdxOptions"] == ["MIT", "Apache-2.0"]
+assert any(b["runePath"] == "crates/rune-a11y/src/geometry.rs"
+           for b in rune_prov["kurbo"]["fileBoundary"])
+assert "48111521439b76c1a8687418a4b20f9b705eac6d" in " ".join(rune_prov["kurbo"]["evidence"])
+kurbo_texts = {t["path"]: t for t in rune_prov["kurbo"]["licenseTexts"]}
+assert set(kurbo_texts) == {"LICENSE-MIT", "LICENSE-APACHE"}
+assert kurbo_texts["LICENSE-MIT"]["rawSha256"] == "23c23145f6eac25c28cdcc03d38506a5712a9a8cffb5bd5301457f6173ea696e"
+assert kurbo_texts["LICENSE-APACHE"]["rawSha256"] == "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+for path, item in kurbo_texts.items():
+    stored = root / ".github/scripts/desktop_license_provenance" / item["storedText"]
+    assert hashlib.sha256(stored.read_bytes()).hexdigest() == item["rawSha256"]
+    assert item["url"] == f"https://raw.githubusercontent.com/linebender/kurbo/1ca29449bb4e654baa45ee7f9b901d642c1efc1d/{path}"
+    assert item["storedText"] == f"texts/rune-a11y/kurbo/{path}"
+assert rune_prov["chromium"]["upstreamCommitPinned"] is False
+assert rune_prov["chromium"]["upstreamCommit"] is None
+assert rune_prov["chromium"]["status"] == "UNVERIFIED"
+assert rune_prov["chromium"]["attribution"]["spdx"] is None
+assert "BSD-style" in rune_prov["chromium"]["attribution"]["licenseName"]
+assert rune_a11y_review["chromium"]["upstreamCommitPinned"] is False
+assert rune_a11y_review["accesskit"]["commits"][0]["commit"] == ak_commits[0]
+assert rune_a11y_review["kurbo"]["version"] == "0.8.3"
 assert by_name["tokio"]["license"] == "MIT" and by_name["tokio"]["licenseStatus"] == "traceable"
 assert by_name["tokio"]["licenseFiles"]
 assert by_name["proxybot-desktop-spike"]["licenseStatus"] == "traceable"
@@ -318,7 +386,14 @@ assert "Registry license provenance" in notices
 assert ".github/scripts/desktop_license_provenance.json" in notices
 assert "Verified packages:" in notices
 assert "rune-a11y review mapping (UNKNOWN, no legal conclusion)" in notices
-assert "kurbo" in notices and "Chromium (BSD-style)" in notices
+assert "kurbo" in notices and "Chromium" in notices
+assert "AccessKit-bundled LICENSE.chromium" in notices
+assert "Pinned rune-a11y upstream evidence" in notices
+assert ".github/scripts/desktop_rune_a11y_provenance.json" in notices
+assert "f3026222559c7f5f46d8f25cb7404de68eb149f0" in notices
+assert "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8" in notices
+assert "1ca29449bb4e654baa45ee7f9b901d642c1efc1d" in notices
+assert "kurbo 0.8.3 license texts" in notices
 assert "MIT License" in licenses
 by_sbom = {c["name"]: c for c in sbom["components"]}
 assert by_sbom["rune-svg"]["licenses"] == [{"expression": "MIT AND BSD-3-Clause"}]
@@ -622,13 +697,150 @@ assert any(e["id"] == "license:alloc-stdlib@0.2.4" for e in mutated_inv["unknown
 assert any("stale provenance entry" in issue for issue in mutated_inv["licenseProvenance"]["issues"])
 assert any("license provenance issues block stable" in failure for failure in failures)
 
+# --- rune-a11y D6-I provenance: verified AccessKit/kurbo evidence, Chromium gap ---
+rune_manifest_path = root / ".github/scripts/desktop_rune_a11y_provenance.json"
+rune_provenance_dir = root / ".github/scripts/desktop_license_provenance"
+rune_valid_rev = json.loads(rune_manifest_path.read_text())["pinnedRuneRev"]
+rune_notice_sha = mod.RUNE_A11Y_NOTICE_SHA256
+rune_base = mod.load_rune_a11y_provenance(
+    rune_valid_rev, rune_notice_sha, rune_manifest_path, rune_provenance_dir
+)
+assert rune_base["errors"] == []
+assert rune_base["state"]["status"] == "UNKNOWN"
+assert rune_base["state"]["accesskit"]["commits"][0]["commit"] == "f3026222559c7f5f46d8f25cb7404de68eb149f0"
+assert rune_base["state"]["accesskit"]["commits"][1]["commit"] == "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8"
+assert rune_base["state"]["kurbo"]["version"] == "0.8.3"
+assert rune_base["state"]["chromium"]["upstreamCommitPinned"] is False
+
+def copy_rune_provenance():
+    temp = Path(tempfile.mkdtemp())
+    texts = temp / "desktop_license_provenance"
+    shutil.copytree(rune_provenance_dir, texts)
+    manifest = temp / "desktop_rune_a11y_provenance.json"
+    shutil.copy2(rune_manifest_path, manifest)
+    return temp, manifest, texts
+
+def mutated_rune_provenance(mutator, notice_sha=None, tamper=None):
+    temp, manifest, texts = copy_rune_provenance()
+    doc = json.loads(manifest.read_text())
+    mutator(doc)
+    manifest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    if tamper:
+        tamper(texts)
+    result = mod.load_rune_a11y_provenance(
+        rune_valid_rev, notice_sha or rune_notice_sha, manifest, texts
+    )
+    return temp, result
+
+temp, result = mutated_rune_provenance(
+    lambda doc: doc["accesskit"]["commits"][0]["crates"][0].__setitem__("version", "0.25.3")
+)
+assert any("crate versions/vcs paths differ" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, result = mutated_rune_provenance(
+    lambda doc: doc["kurbo"].__setitem__("version", "0.8.4")
+)
+assert any("kurbo version must be" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, result = mutated_rune_provenance(
+    lambda doc: doc["accesskit"].__setitem__("repository", "https://github.com/evil/accesskit")
+)
+assert any("accesskit repository must be the official" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, result = mutated_rune_provenance(
+    lambda doc: doc["accesskit"]["licenseTexts"][0].__setitem__(
+        "url", "https://evil.example/LICENSE-MIT"
+    )
+)
+assert any("URL does not match the pinned official raw URL" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, result = mutated_rune_provenance(
+    lambda doc: doc["kurbo"].__setitem__("vcsCommit", "0" * 40)
+)
+assert any("kurbo vcsCommit differs" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, result = mutated_rune_provenance(
+    lambda doc: None,
+    tamper=lambda path: (path / "texts/rune-a11y/kurbo/LICENSE-MIT").unlink(),
+)
+assert any("stored text missing" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+def tamper_rune_accesskit_license(path):
+    target = path / "texts/rune-a11y/accesskit/LICENSE-MIT"
+    target.write_bytes(target.read_bytes() + b"tampered\n")
+
+temp, result = mutated_rune_provenance(lambda doc: None, tamper=tamper_rune_accesskit_license)
+assert any("raw SHA-256 differs from pinned upstream hash" in error for error in result["errors"])
+assert any("raw hash/bytes differ from stored text" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, result = mutated_rune_provenance(lambda doc: None, notice_sha="0" * 64)
+assert any("pinned rune-a11y notice hash mismatch" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+temp, result = mutated_rune_provenance(
+    lambda doc: doc.__setitem__("runeNoticeSha256", "0" * 64)
+)
+assert any("pinned rune-a11y notice hash mismatch" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+def try_to_clear_rune_a11y(doc):
+    doc["status"] = "traceable"
+
+temp, result = mutated_rune_provenance(try_to_clear_rune_a11y)
+assert any("rune-a11y status must remain UNKNOWN" in error for error in result["errors"])
+shutil.rmtree(temp, ignore_errors=True)
+
+def try_to_pin_chromium(doc):
+    doc["chromium"]["upstreamCommitPinned"] = True
+    doc["chromium"]["upstreamCommit"] = "0" * 40
+    doc["chromium"]["status"] = "VERIFIED"
+    doc["chromium"]["attribution"]["spdx"] = "BSD-3-Clause"
+
+temp, result = mutated_rune_provenance(try_to_pin_chromium)
+errors = result["errors"]
+assert any("Chromium upstream revision must remain explicitly unverified" in error for error in errors)
+assert any("Chromium provenance status must remain UNVERIFIED" in error for error in errors)
+assert any("SPDX option must be None" in error for error in errors)
+shutil.rmtree(temp, ignore_errors=True)
+
+# End-to-end: a wrong rune-a11y version must be reported, remain UNKNOWN, and
+# block --require-clear (never a silent clear or invented legal conclusion).
+temp, manifest, texts = copy_rune_provenance()
+doc = json.loads(manifest.read_text())
+doc["accesskit"]["commits"][0]["crates"][0]["version"] = "0.25.3"
+manifest.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+original_rune_manifest, original_provenance_dir = mod.RUNE_A11Y_PROVENANCE, mod.PROVENANCE_DIR
+try:
+    mod.RUNE_A11Y_PROVENANCE = manifest
+    mod.PROVENANCE_DIR = texts
+    mutated_inputs = mod.read_inputs()
+    mutated_inv, _, _ = mod.build_outputs(mutated_inputs)
+    assert mutated_inv["summary"]["rune_a11y_provenance_errors"] >= 1
+    assert mutated_inv["runeA11yReview"]["status"] == "UNKNOWN"
+    assert any(e["id"] == "license:rune-a11y@0.0.1" for e in mutated_inv["unknowns"])
+    failures = mod.require_clear_failures(mutated_inv)
+    assert any("rune-a11y provenance issues block stable" in failure for failure in failures)
+finally:
+    mod.RUNE_A11Y_PROVENANCE = original_rune_manifest
+    mod.PROVENANCE_DIR = original_provenance_dir
+    shutil.rmtree(temp, ignore_errors=True)
+
 print("negative license/notice/hash tests passed")
 print("negative provenance tests passed")
+print("negative rune-a11y provenance tests passed")
 PY
 pass "negative license tests: wrong SPDX/missing text/unknown package rejected"
 pass "negative Rune notice tests: missing BSD/OFL/A11y/root notice rejected (rune-a11y stays UNKNOWN)"
 pass "negative notice/hash tests: tampered notices/license text/recorded hash rejected"
 pass "negative provenance tests: missing/stale/wrong-version/hash-tampered/spoofed-source rejected; --require-clear blocks remaining UNKNOWN/errors"
+pass "negative rune-a11y provenance tests: wrong version/missing text/hash/source/notice rejected; Chromium gap and UNKNOWN stay fail-closed"
 
 
 # 4. Preview bundle/archive/manifest + fail-closed negative cases.

@@ -26,10 +26,11 @@ D6-E license/notice closure (read-only reuse of the MIN-23 approach):
   UNKNOWN with an explicit reason (never silently cleared);
 - preserves Rune obligations: rune-svg MIT AND BSD-3-Clause, rune-text-fonts MIT
   AND OFL-1.1 with Inter/IBM Plex, root Rune notices; rune-a11y remains UNKNOWN:
-  its pinned Cargo.toml/THIRD_PARTY_NOTICES identify AccessKit (Apache-2.0 OR
-  MIT), Chromium (BSD-style) and kurbo (Apache-2.0 OR MIT) derived portions, but
-  exact upstream versions/license texts and file-level boundaries are not
-  pinned, so no SPDX composition/legal conclusion is invented;
+  AccessKit commits f3026222/6d0a5fe and their license texts plus kurbo 0.8.3
+  license texts are pinned and hash-verified in
+  .github/scripts/desktop_rune_a11y_provenance.json, but Chromium's exact
+  upstream revision and the complete Chromium-derived file-level boundary are
+  not verifiable, so no combined SPDX composition/legal conclusion is invented;
 - registry crates with no license/notice text, or with malformed SPDX, remain
   UNKNOWN with explicit reasons (never silently cleared).
 
@@ -80,6 +81,54 @@ PROVENANCE_REL = ".github/scripts/desktop_license_provenance.json"
 PROVENANCE_MANIFEST = REPO / PROVENANCE_REL
 PROVENANCE_DIR = PROVENANCE_MANIFEST.parent / "desktop_license_provenance"
 PROVENANCE_SCHEMA_VERSION = 1
+RUNE_A11Y_PROVENANCE_REL = ".github/scripts/desktop_rune_a11y_provenance.json"
+RUNE_A11Y_PROVENANCE = REPO / RUNE_A11Y_PROVENANCE_REL
+RUNE_A11Y_NOTICE_PATH = "crates/rune-a11y/THIRD_PARTY_NOTICES.md"
+RUNE_A11Y_NOTICE_SHA256 = "9d913071222ef70d1c88f162256ff5b0e487eca5cfa70672f06ade2931828966"
+RUNE_A11Y_ACCESSKIT_COMMITS = (
+    "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+    "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8",
+)
+RUNE_A11Y_ACCESSKIT_CRATES = {
+    "f3026222559c7f5f46d8f25cb7404de68eb149f0": {
+        "accesskit": ("0.25.2", "accesskit"),
+        "accesskit_macos": ("0.27.2", "adapters/macos"),
+        "accesskit_atspi_common": ("0.21.1", "adapters/atspi-common"),
+        "accesskit_unix": ("0.24.1", "adapters/unix"),
+        "accesskit_windows": ("0.35.2", "adapters/windows"),
+    },
+    "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8": {
+        "accesskit_consumer": ("0.39.3", "accesskit_consumer"),
+        "accesskit_android": ("0.10.0", "adapters/android"),
+    },
+}
+RUNE_A11Y_ACCESSKIT_LICENSE_HASHES = {
+    "LICENSE-MIT": (
+        "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        "MIT",
+    ),
+    "LICENSE-APACHE": (
+        "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+        "Apache-2.0",
+    ),
+    "LICENSE.chromium": (
+        "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+        None,
+    ),
+}
+RUNE_A11Y_KURBO_VERSION = "0.8.3"
+RUNE_A11Y_KURBO_COMMIT = "1ca29449bb4e654baa45ee7f9b901d642c1efc1d"
+RUNE_A11Y_KURBO_CHECKSUM = "7a53776d271cfb873b17c618af0298445c88afc52837f3e948fa3fafd131f449"
+RUNE_A11Y_KURBO_LICENSE_HASHES = {
+    "LICENSE-MIT": (
+        "23c23145f6eac25c28cdcc03d38506a5712a9a8cffb5bd5301457f6173ea696e",
+        "MIT",
+    ),
+    "LICENSE-APACHE": (
+        "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "Apache-2.0",
+    ),
+}
 
 # Files reviewed for the pinned rune-a11y notice/derivation mapping. The review
 # is evidence for an UNKNOWN decision, not a legal clearance.
@@ -197,9 +246,9 @@ RUNE_LICENSE_EXCEPTIONS = {
         "licenseSource": (
             "pinned rune-a11y Cargo.toml (license.workspace = true; workspace "
             "MIT) + crates/rune-a11y/THIRD_PARTY_NOTICES.md: AccessKit "
-            "(Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo "
-            "(Apache-2.0 OR MIT) derived portions; exact upstream "
-            "versions/license texts and file-level boundaries are not pinned"
+            "commits f3026222/6d0a5fe license texts and kurbo 0.8.3 "
+            "license texts verified in .github/scripts/desktop_rune_a11y_provenance.json; "
+            "Chromium upstream revision and complete file-level boundary remain unverified"
         ),
         "noticeFiles": [
             "desktop/licenses/RUNE-LICENSE.txt",
@@ -210,11 +259,11 @@ RUNE_LICENSE_EXCEPTIONS = {
             "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
         ],
         "reason": (
-            "rune-a11y remains UNKNOWN: pinned Cargo.toml/THIRD_PARTY_NOTICES "
-            "identify AccessKit (Apache-2.0 OR MIT), Chromium (BSD-style) and "
-            "kurbo (Apache-2.0 OR MIT) derived portions, but exact upstream "
-            "versions, license texts and file-level boundaries are not pinned; "
-            "no SPDX composition or legal conclusion is invented"
+            "rune-a11y remains UNKNOWN: AccessKit commits f3026222/6d0a5fe "
+            "and kurbo 0.8.3 license texts are pinned/hash-verified, but "
+            "Chromium upstream revision and complete Chromium-derived "
+            "file-level boundary are not verifiable; no combined SPDX "
+            "expression or legal conclusion is invented"
         ),
     },
 }
@@ -829,6 +878,268 @@ def verify_provenance_entry(
     return texts, record, []
 
 
+def load_rune_a11y_provenance(
+    rev: str,
+    expected_notice_sha256: str,
+    manifest_path: Path | None = None,
+    provenance_dir: Path | None = None,
+) -> dict:
+    """Verify pinned rune-a11y component evidence while keeping it UNKNOWN.
+
+    AccessKit and kurbo 0.8.3 versions/license texts are verifiable from Rune
+    history and upstream release metadata. Chromium's exact upstream revision
+    and the complete Chromium-derived final file boundary are not verifiable;
+    any attempt to mark rune-a11y cleared or pin a Chromium revision is rejected.
+    """
+    manifest_path = RUNE_A11Y_PROVENANCE if manifest_path is None else Path(manifest_path)
+    provenance_dir = PROVENANCE_DIR if provenance_dir is None else Path(provenance_dir)
+    result: dict = {
+        "manifestPath": RUNE_A11Y_PROVENANCE_REL,
+        "manifestSha256": None,
+        "errors": [],
+        "state": None,
+    }
+    if not manifest_path.is_file():
+        result["errors"].append("pinned rune-a11y provenance manifest missing")
+        return result
+    data = manifest_path.read_bytes()
+    result["manifestSha256"] = sha256_bytes(data)
+    try:
+        manifest = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        result["errors"].append(f"pinned rune-a11y provenance manifest is not valid JSON: {error}")
+        return result
+    result["state"] = manifest
+    if not isinstance(manifest, dict):
+        result["errors"].append("pinned rune-a11y provenance manifest root must be an object")
+        return result
+    if manifest.get("schemaVersion") != 1:
+        result["errors"].append("pinned rune-a11y provenance manifest schemaVersion must be 1")
+    if manifest.get("legalAdvice") is not False or manifest.get("legalConclusion") is not False:
+        result["errors"].append("pinned rune-a11y provenance must not assert legal advice/conclusion")
+    if manifest.get("pinnedRuneRev") != rev:
+        result["errors"].append(
+            f"pinned rune-a11y provenance Rune rev differs from pinned checkout {rev}"
+        )
+    if manifest.get("runeNoticePath") != RUNE_A11Y_NOTICE_PATH:
+        result["errors"].append("pinned rune-a11y notice path differs from the reviewed path")
+    notice_sha = manifest.get("runeNoticeSha256")
+    if notice_sha != RUNE_A11Y_NOTICE_SHA256 or expected_notice_sha256 != RUNE_A11Y_NOTICE_SHA256:
+        result["errors"].append("pinned rune-a11y notice hash mismatch")
+    if manifest.get("status") != "UNKNOWN":
+        result["errors"].append(
+            "rune-a11y status must remain UNKNOWN until Chromium upstream revision and "
+            "complete file boundary are verifiable"
+        )
+    if not isinstance(manifest.get("missingEvidence"), list) or not manifest["missingEvidence"]:
+        result["errors"].append("pinned rune-a11y provenance must list missing evidence")
+
+    def verify_text(
+        item: object,
+        label: str,
+        stored_prefix: str,
+        expected_path: str,
+        expected_url: str,
+        expected_raw: str,
+        expected_spdx: str | None,
+        expected_commits: list[str] | None = None,
+        expected_version: str | None = None,
+        expected_checksum: str | None = None,
+        require_license_name: bool = False,
+    ) -> None:
+        if not isinstance(item, dict):
+            result["errors"].append(f"{label}: license text record must be an object")
+            return
+        if item.get("path") != expected_path:
+            result["errors"].append(f"{label}: license text path differs from {expected_path}")
+        stored_rel = f"{stored_prefix}/{expected_path}"
+        if item.get("storedText") != stored_rel:
+            result["errors"].append(f"{label}: storedText must equal {stored_rel}")
+        if item.get("url") != expected_url:
+            result["errors"].append(f"{label}: URL does not match the pinned official raw URL")
+        if item.get("spdx") != expected_spdx:
+            result["errors"].append(f"{label}: SPDX option must be {expected_spdx!r}")
+        if expected_commits is not None and item.get("commits") != expected_commits:
+            result["errors"].append(f"{label}: commits must equal both pinned AccessKit commits")
+        if expected_version is not None and item.get("version") != expected_version:
+            result["errors"].append(f"{label}: version must be {expected_version}")
+        if expected_checksum is not None and item.get("crateChecksum") != expected_checksum:
+            result["errors"].append(f"{label}: crateChecksum differs")
+        if require_license_name and "BSD-style" not in str(item.get("licenseName", "")):
+            result["errors"].append(f"{label}: Chromium license must be recorded as BSD-style, not SPDX")
+        if not isinstance(item.get("appliesTo"), str) or not item["appliesTo"].strip():
+            result["errors"].append(f"{label}: appliesTo must be non-empty")
+        text_path = provenance_dir / stored_rel
+        if not text_path.is_file():
+            result["errors"].append(f"{label}: stored text missing at {stored_rel}")
+            return
+        raw = text_path.read_bytes()
+        lf_text = normalize_license_text(raw)
+        lf = lf_text.encode("utf-8")
+        if sha256_bytes(raw) != expected_raw:
+            result["errors"].append(f"{label}: raw SHA-256 differs from pinned upstream hash")
+        if item.get("rawSha256") != sha256_bytes(raw) or item.get("rawBytes") != len(raw):
+            result["errors"].append(f"{label}: raw hash/bytes differ from stored text")
+        if item.get("lfSha256") != sha256_text(lf_text) or item.get("lfBytes") != len(lf):
+            result["errors"].append(f"{label}: LF hash/bytes differ from stored text")
+
+    accesskit = manifest.get("accesskit")
+    if not isinstance(accesskit, dict):
+        result["errors"].append("accesskit provenance object missing")
+    else:
+        if _normalize_repository(accesskit.get("repository")) != "https://github.com/AccessKit/accesskit":
+            result["errors"].append("accesskit repository must be the official AccessKit repo")
+        if accesskit.get("declaredLicense") != "MIT OR Apache-2.0":
+            result["errors"].append("accesskit declaredLicense must remain MIT OR Apache-2.0")
+        commits = accesskit.get("commits")
+        if not isinstance(commits, list):
+            result["errors"].append("accesskit commits must be a list")
+            commits = []
+        seen_commits = set()
+        for commit in commits:
+            if not isinstance(commit, dict) or not _is_commit_hex(commit.get("commit")):
+                result["errors"].append("accesskit commit must carry a full 40-character SHA")
+                continue
+            sha = commit["commit"]
+            seen_commits.add(sha)
+            expected = RUNE_A11Y_ACCESSKIT_CRATES.get(sha)
+            if expected is None:
+                result["errors"].append(f"accesskit commit {sha} is not an audited upstream commit")
+                continue
+            crates = commit.get("crates")
+            if not isinstance(crates, list):
+                result["errors"].append(f"accesskit commit {sha} crates must be a list")
+                continue
+            observed = {}
+            for crate in crates:
+                if isinstance(crate, dict) and isinstance(crate.get("name"), str):
+                    observed[crate["name"]] = (crate.get("version"), crate.get("pathInVcs"))
+            if observed != expected:
+                result["errors"].append(
+                    f"accesskit commit {sha} crate versions/vcs paths differ from the audited set"
+                )
+        if seen_commits != set(RUNE_A11Y_ACCESSKIT_COMMITS):
+            result["errors"].append("accesskit provenance must pin both audited upstream commits")
+        texts = accesskit.get("licenseTexts")
+        if not isinstance(texts, list):
+            result["errors"].append("accesskit licenseTexts must be a list")
+            texts = []
+        by_path = {item.get("path"): item for item in texts if isinstance(item, dict)}
+        if set(by_path) != set(RUNE_A11Y_ACCESSKIT_LICENSE_HASHES):
+            result["errors"].append("accesskit licenseTexts must list exactly the audited license files")
+        for path, (expected_hash, expected_spdx) in RUNE_A11Y_ACCESSKIT_LICENSE_HASHES.items():
+            item = by_path.get(path)
+            if item is None:
+                result["errors"].append(f"accesskit missing license text {path}")
+                continue
+            verify_text(
+                item,
+                f"accesskit {path}",
+                "texts/rune-a11y/accesskit",
+                path,
+                f"https://raw.githubusercontent.com/AccessKit/accesskit/{RUNE_A11Y_ACCESSKIT_COMMITS[0]}/{path}",
+                expected_hash,
+                expected_spdx,
+                expected_commits=list(RUNE_A11Y_ACCESSKIT_COMMITS),
+                require_license_name=path == "LICENSE.chromium",
+            )
+
+    kurbo = manifest.get("kurbo")
+    if not isinstance(kurbo, dict):
+        result["errors"].append("kurbo provenance object missing")
+    else:
+        if _normalize_repository(kurbo.get("repository")) != "https://github.com/linebender/kurbo":
+            result["errors"].append("kurbo repository must be the official linebender/kurbo repo")
+        if kurbo.get("version") != RUNE_A11Y_KURBO_VERSION:
+            result["errors"].append("kurbo version must be the audited 0.8.3")
+        if kurbo.get("vcsCommit") != RUNE_A11Y_KURBO_COMMIT:
+            result["errors"].append("kurbo vcsCommit differs from the audited crate commit")
+        if kurbo.get("crateChecksum") != RUNE_A11Y_KURBO_CHECKSUM:
+            result["errors"].append("kurbo crateChecksum differs from the audited published crate")
+        if kurbo.get("declaredLicenseRaw") != "MIT/Apache-2.0":
+            result["errors"].append("kurbo declaredLicenseRaw must remain MIT/Apache-2.0")
+        if kurbo.get("spdxExpression") != "MIT OR Apache-2.0" or kurbo.get("spdxOptions") != ["MIT", "Apache-2.0"]:
+            result["errors"].append("kurbo SPDX expression/options differ from audited MIT OR Apache-2.0")
+        boundary = kurbo.get("fileBoundary")
+        if not isinstance(boundary, list) or not any(
+            isinstance(item, dict) and item.get("runePath") == "crates/rune-a11y/src/geometry.rs"
+            for item in boundary
+        ):
+            result["errors"].append("kurbo fileBoundary must record rune-a11y src/geometry.rs")
+        texts = kurbo.get("licenseTexts")
+        if not isinstance(texts, list):
+            result["errors"].append("kurbo licenseTexts must be a list")
+            texts = []
+        by_path = {item.get("path"): item for item in texts if isinstance(item, dict)}
+        if set(by_path) != set(RUNE_A11Y_KURBO_LICENSE_HASHES):
+            result["errors"].append("kurbo licenseTexts must list exactly LICENSE-MIT/LICENSE-APACHE")
+        for path, (expected_hash, expected_spdx) in RUNE_A11Y_KURBO_LICENSE_HASHES.items():
+            item = by_path.get(path)
+            if item is None:
+                result["errors"].append(f"kurbo missing license text {path}")
+                continue
+            verify_text(
+                item,
+                f"kurbo {path}",
+                "texts/rune-a11y/kurbo",
+                path,
+                f"https://raw.githubusercontent.com/linebender/kurbo/{RUNE_A11Y_KURBO_COMMIT}/{path}",
+                expected_hash,
+                expected_spdx,
+                expected_version=RUNE_A11Y_KURBO_VERSION,
+                expected_checksum=RUNE_A11Y_KURBO_CHECKSUM,
+            )
+
+    chromium = manifest.get("chromium")
+    if not isinstance(chromium, dict):
+        result["errors"].append("chromium provenance object missing")
+    else:
+        if _normalize_repository(chromium.get("repository")) != "https://chromium.googlesource.com/chromium/src":
+            result["errors"].append("chromium repository must remain the official Chromium repo")
+        if chromium.get("upstreamCommitPinned") is not False or chromium.get("upstreamCommit") is not None:
+            result["errors"].append(
+                "Chromium upstream revision must remain explicitly unverified/null"
+            )
+        if chromium.get("status") != "UNVERIFIED":
+            result["errors"].append("Chromium provenance status must remain UNVERIFIED")
+        attribution = chromium.get("attribution")
+        if not isinstance(attribution, dict):
+            result["errors"].append("Chromium attribution object missing")
+        else:
+            if (
+                _normalize_repository(attribution.get("sourceRepository"))
+                != "https://github.com/AccessKit/accesskit"
+                or attribution.get("sourceCommit") != RUNE_A11Y_ACCESSKIT_COMMITS[0]
+                or attribution.get("alsoAtCommit") != RUNE_A11Y_ACCESSKIT_COMMITS[1]
+                or attribution.get("sourcePath") != "LICENSE.chromium"
+            ):
+                result["errors"].append("Chromium attribution must reference AccessKit's bundled LICENSE.chromium")
+            verify_text(
+                {
+                    **attribution,
+                    "path": attribution.get("sourcePath"),
+                    "storedText": attribution.get("storedText"),
+                    "commits": list(RUNE_A11Y_ACCESSKIT_COMMITS),
+                    "appliesTo": "Chromium-derived portions through AccessKit; exact Chromium revision unverified",
+                },
+                "chromium attribution",
+                "texts/rune-a11y/accesskit",
+                "LICENSE.chromium",
+                f"https://raw.githubusercontent.com/AccessKit/accesskit/{RUNE_A11Y_ACCESSKIT_COMMITS[0]}/LICENSE.chromium",
+                RUNE_A11Y_ACCESSKIT_LICENSE_HASHES["LICENSE.chromium"][0],
+                None,
+                expected_commits=list(RUNE_A11Y_ACCESSKIT_COMMITS),
+                require_license_name=True,
+            )
+        if not isinstance(chromium.get("chromiumHeaderFilesAtAccessKit"), list) or not chromium["chromiumHeaderFilesAtAccessKit"]:
+            result["errors"].append("Chromium provenance must list AccessKit files with Chromium headers")
+        if not isinstance(chromium.get("evidence"), list) or not chromium["evidence"]:
+            result["errors"].append("Chromium provenance must record its auditable evidence")
+        if not isinstance(chromium.get("missingEvidence"), list) or not chromium["missingEvidence"]:
+            result["errors"].append("Chromium provenance must list its missing evidence")
+    return result
+
+
 def collect_rune_a11y_review(src: Path, rev: str) -> dict:
     """Build an auditable UNKNOWN review for pinned rune-a11y (never legal advice)."""
     files: list[dict] = []
@@ -841,6 +1152,19 @@ def collect_rune_a11y_review(src: Path, rev: str) -> dict:
     a11y_manifest = tomllib.loads(raw_files["crates/rune-a11y/Cargo.toml"].decode("utf-8"))
     workspace_license = (workspace.get("workspace", {}).get("package", {}) or {}).get("license")
     package_license = (a11y_manifest.get("package", {}) or {}).get("license")
+    actual_notice_sha = sha256_bytes(raw_files[RUNE_A11Y_NOTICE_PATH])
+    provenance = load_rune_a11y_provenance(rev, actual_notice_sha)
+    provenance_state = provenance.get("state")
+    if not isinstance(provenance_state, dict):
+        provenance_state = {}
+    provenance_errors = list(provenance.get("errors") or [])
+    missing_evidence = provenance_state.get("missingEvidence")
+    if not isinstance(missing_evidence, list) or not missing_evidence:
+        missing_evidence = [
+            "exact Chromium upstream commit/version used via AccessKit is not recorded",
+            "complete Chromium-derived file/line-level boundary in Rune final sources is not established",
+            "the Rune notice calls Chromium 'BSD-style' without an SPDX identifier; Chromium provenance remains unverified",
+        ]
     return {
         "status": "UNKNOWN",
         "legalConclusion": False,
@@ -852,6 +1176,15 @@ def collect_rune_a11y_review(src: Path, rev: str) -> dict:
         "packageLicenseField": package_license,
         "thirdPartyNotice": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
         "reviewFiles": files,
+        "provenanceManifest": {
+            "manifestPath": provenance.get("manifestPath"),
+            "manifestSha256": provenance.get("manifestSha256"),
+            "errors": provenance_errors,
+        },
+        "provenanceErrors": provenance_errors,
+        "accesskit": provenance_state.get("accesskit"),
+        "kurbo": provenance_state.get("kurbo"),
+        "chromium": provenance_state.get("chromium"),
         "identifiedDerivedPortions": [
             {
                 "project": "AccessKit",
@@ -859,6 +1192,8 @@ def collect_rune_a11y_review(src: Path, rev: str) -> dict:
                 "declaredOption": "Apache-2.0 OR MIT",
                 "scopePerNotice": "macOS, Windows, Linux and Android bridges; accessibility tree/text semantics",
                 "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+                "upstreamCommits": list(RUNE_A11Y_ACCESSKIT_COMMITS),
+                "status": "VERSION_AND_LICENSE_TEXT_VERIFIED",
             },
             {
                 "project": "Chromium",
@@ -866,6 +1201,8 @@ def collect_rune_a11y_review(src: Path, rev: str) -> dict:
                 "declaredOption": "BSD-style (SPDX identifier not stated in the pinned rune-a11y notice)",
                 "scopePerNotice": "accessibility role/attribute abstractions derived via AccessKit",
                 "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+                "upstreamCommit": None,
+                "status": "UNVERIFIED",
             },
             {
                 "project": "kurbo",
@@ -873,21 +1210,18 @@ def collect_rune_a11y_review(src: Path, rev: str) -> dict:
                 "declaredOption": "Apache-2.0 OR MIT",
                 "scopePerNotice": "2D geometry primitives Point, Vec2, Size, Rect and Affine in src/geometry.rs",
                 "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+                "version": RUNE_A11Y_KURBO_VERSION,
+                "upstreamCommit": RUNE_A11Y_KURBO_COMMIT,
+                "status": "VERSION_AND_LICENSE_TEXT_VERIFIED",
             },
         ],
         "candidateCombinedSpdxExpression": None,
-        "missingEvidence": [
-            "exact upstream AccessKit, Chromium and kurbo versions or commits are not pinned in the pinned Rune checkout",
-            "upstream AccessKit, Chromium and kurbo license texts are not present in the pinned Rune checkout or desktop/licenses",
-            "derivation boundaries are described at feature/directory level; reviewed source files do not carry per-file copyright/license headers",
-            "the pinned rune-a11y notice calls Chromium 'BSD-style' without an SPDX identifier or full license text",
-        ],
+        "missingEvidence": missing_evidence,
         "reason": (
-            "pinned Cargo.toml/THIRD_PARTY_NOTICES identify AccessKit "
-            "(Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo (Apache-2.0 OR MIT) "
-            "derived portions, but exact upstream versions/license texts and "
-            "file-level boundaries are not pinned; SPDX composition remains UNKNOWN, "
-            "no legal conclusion"
+            "rune-a11y remains UNKNOWN: AccessKit commits and kurbo 0.8.3 "
+            "license texts are pinned and hash-verified, but Chromium upstream "
+            "revision and complete Chromium-derived file-level boundary are not "
+            "verifiable; no combined SPDX expression or legal conclusion"
         ),
     }
 
@@ -1447,6 +1781,10 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
     provenance_rejections: list[str] = []
     provenance_verified_packages: list[str] = []
     rune_a11y_review = inputs.get("rune_a11y_review")
+    if not isinstance(rune_a11y_review, dict):
+        rune_a11y_review = {}
+    rune_a11y_manifest = rune_a11y_review.get("provenanceManifest") or {}
+    rune_a11y_provenance_errors = len(rune_a11y_review.get("provenanceErrors") or [])
 
     packages_sorted = sorted(
         inputs["packages"], key=lambda p: (p.get("name", ""), p.get("version", ""))
@@ -1744,6 +2082,9 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         f"- Pinned registry license provenance: `{provenance.get('manifestPath')}` "
         f"sha256=`{provenance.get('manifestSha256')}`; "
         f"verified={len(provenance_verified_packages)}; issueCount={provenance_issue_count}",
+        f"- Pinned rune-a11y upstream evidence: `{RUNE_A11Y_PROVENANCE_REL}` "
+        f"sha256=`{rune_a11y_manifest.get('manifestSha256')}`; "
+        f"errors={rune_a11y_provenance_errors}",
         f"- Legal advice: false; remaining UNKNOWN blocks `--require-clear`.",
         "",
         "## Pinned Rune obligations (preserved)",
@@ -1753,11 +2094,11 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         "- `rune-svg`: `MIT AND BSD-3-Clause` with `RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt`.",
         "- `rune-text-fonts`: `MIT AND OFL-1.1` with `Inter-LICENSE.txt` and",
         "  `IBMPlexMono-LICENSE.txt`.",
-        "- `rune-a11y`: **UNKNOWN** — pinned Cargo.toml/THIRD_PARTY_NOTICES identify",
-        "  AccessKit (Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo",
-        "  (Apache-2.0 OR MIT) derived portions; exact upstream versions/license",
-        "  texts and file-level boundaries are not pinned, so no SPDX composition",
-        "  or legal conclusion is invented. See `runeA11yReview` in",
+        "- `rune-a11y`: **UNKNOWN** — AccessKit commits f3026222/6d0a5fe and",
+        "  their license texts, plus kurbo 0.8.3 license texts, are pinned and",
+        "  hash-verified; Chromium upstream revision and the complete",
+        "  Chromium-derived file-level boundary are not verifiable, so no SPDX",
+        "  composition or legal conclusion is invented. See `runeA11yReview` in",
         "  `THIRD_PARTY_INVENTORY.json`.",
         "",
         "## Registry license provenance (engineering evidence, not legal advice)",
@@ -1782,14 +2123,21 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         "",
         "- Workspace `Cargo.toml` declares MIT; `crates/rune-a11y/Cargo.toml` sets",
         "  `license.workspace = true` (Rune-authored code).",
-        "- Pinned `crates/rune-a11y/THIRD_PARTY_NOTICES.md` identifies derived",
-        "  portions: AccessKit (Apache-2.0 OR MIT; macOS/Windows/Linux/Android",
-        "  bridges and accessibility tree/text semantics), Chromium (BSD-style;",
-        "  role/attribute abstractions derived via AccessKit), and kurbo",
-        "  (Apache-2.0 OR MIT; Point/Vec2/Size/Rect/Affine in src/geometry.rs).",
-        "- Missing evidence: exact upstream versions/commits, upstream license",
-        "  texts, and full file-level derivation boundaries/headers are not in",
-        "  the pinned checkout; the Chromium notice gives no SPDX id/full text.",
+        "- Pinned AccessKit evidence: commits f3026222559c7f5f46d8f25cb7404de68eb149f0",
+        "  (accesskit 0.25.2; accesskit_macos 0.27.2; accesskit_atspi_common 0.21.1;",
+        "  accesskit_unix 0.24.1; accesskit_windows 0.35.2) and",
+        "  6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8 (accesskit_consumer 0.39.3;",
+        "  accesskit_android 0.10.0); LICENSE-MIT/LICENSE-APACHE/LICENSE.chromium",
+        "  raw+LF hashes verified in `desktop_rune_a11y_provenance.json`.",
+        "- Pinned kurbo evidence: version 0.8.3; vcs commit",
+        "  1ca29449bb4e654baa45ee7f9b901d642c1efc1d; LICENSE-MIT/LICENSE-APACHE",
+        "  hashes verified; AccessKit commit 4811152 records bundling the kurbo",
+        "  0.8.3 subset into geometry.rs. Rune src/geometry.rs is adapted/trimmed,",
+        "  not byte-identical.",
+        "- Chromium: AccessKit-bundled LICENSE.chromium (BSD-style) hash verified,",
+        "  but the exact Chromium upstream commit/version and the complete",
+        "  Chromium-derived final file-level boundary are not verifiable; the",
+        "  pinned Rune notice calls it BSD-style without an SPDX identifier.",
         "- Effective combined SPDX expression: UNKNOWN; no legal conclusion.",
         "",
         "## Remaining UNKNOWN / unresolved license packages",
@@ -1902,9 +2250,11 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         "provenance_verified_packages": len(provenance_verified_packages),
         "provenance_manifest_errors": provenance_issue_count,
         "stale_provenance_entries": len(provenance_stale),
+        "rune_a11y_provenance_errors": rune_a11y_provenance_errors,
         "clear_for_release": len(unknowns) == 0
         and all(e["licenseStatus"] == "traceable" for e in entries)
-        and provenance_issue_count == 0,
+        and provenance_issue_count == 0
+        and rune_a11y_provenance_errors == 0,
         "unknown_packages": sorted(u["id"] for u in unknowns),
     }
 
@@ -1945,6 +2295,16 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
             "staleEntries": provenance_stale,
             "issues": provenance_issue_lines,
             "legalAdvice": False,
+        },
+        "runeA11yProvenance": {
+            "manifestPath": RUNE_A11Y_PROVENANCE_REL,
+            "manifestSha256": rune_a11y_manifest.get("manifestSha256"),
+            "status": "UNKNOWN",
+            "errors": rune_a11y_review.get("provenanceErrors") or [],
+            "accesskitCommits": list(RUNE_A11Y_ACCESSKIT_COMMITS),
+            "kurboVersion": RUNE_A11Y_KURBO_VERSION,
+            "kurboCommit": RUNE_A11Y_KURBO_COMMIT,
+            "chromiumUpstreamCommitPinned": False,
         },
         "runeA11yReview": rune_a11y_review,
         "licensePolicy": {
@@ -1997,10 +2357,11 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
             },
             "runeA11yReview": (
                 "pinned fe9b5cf Cargo.toml/THIRD_PARTY_NOTICES reviewed; "
-                "AccessKit (Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo "
-                "(Apache-2.0 OR MIT) derived portions identified, but upstream "
-                "versions/license texts and file-level boundaries are not pinned; "
-                "effective SPDX remains UNKNOWN, no legal conclusion"
+                "AccessKit commits f3026222/6d0a5fe and their license texts plus "
+                "kurbo 0.8.3 license texts are pinned/verified; Chromium exact "
+                "upstream revision and complete Chromium-derived file-level "
+                "boundary remain unverified; effective SPDX stays UNKNOWN, no "
+                "legal conclusion"
             ),
         },
         "licenses": inputs["licenses"],
@@ -2198,6 +2559,10 @@ def require_clear_failures(inventory: dict) -> list[str]:
     if summary.get("provenance_manifest_errors", 0):
         failures.append(
             f"{summary.get('provenance_manifest_errors')} license provenance issues block stable and release"
+        )
+    if summary.get("rune_a11y_provenance_errors", 0):
+        failures.append(
+            f"{summary.get('rune_a11y_provenance_errors')} rune-a11y provenance issues block stable and release"
         )
     for entry in inventory.get("packages") or []:
         if entry.get("licenseStatus") != "traceable":

@@ -1,0 +1,6 @@
+MIN-38 D6-I verification summary
+generator --verify-output: PASS (307 locked; 306 traceable; 1 UNKNOWN rune-a11y; registry provenance 7/7; rune-a11y provenance errors 0; clear_for_release false)
+--require-clear: expected fail-closed exit 1 (1 UNKNOWN rune-a11y; no provenance errors)
+contract test: PASS=26 (includes rune-a11y wrong version/missing text/hash/source/notice, Chromium unverified, status cannot be cleared)
+evidence MANIFEST: shasum -a 256 -c (verified)
+not legal advice; no combined SPDX/legal conclusion; MIN-38 remains In Progress; no main/push/Linear/tag/Release change

@@ -1,0 +1,589 @@
+# ProxyBot Desktop third-party notices and license bundle (generated)
+
+Generated deterministically by `.github/scripts/desktop_release_inventory.py`
+from desktop/Cargo.lock, cargo metadata, local fetched registry `.crate`
+texts and the pinned Rune checkout. Do not edit generated files by hand;
+rerun the generator. This is an engineering inventory/notice bundle, not
+legal advice and not legal clearance.
+
+- Locked packages: 307 (Rune git=50, registry=254, workspace=3)
+- License status: traceable=306, UNKNOWN=1
+- Collected license/notice text files: 581 occurrences, 202 unique normalized texts
+- Lockfile SHA-256: `d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead`
+- Pinned Rune: `https://github.com/anomalyco/rune` @ `fe9b5cfd5409a32d66958d3ecad4645197ae2c75`
+- Pinned registry license provenance: `.github/scripts/desktop_license_provenance.json` sha256=`45e732b2f2d1801933ede9ff5de1021bcb2d8bbaa5a3ca62c048aaaeabb69337`; verified=7; issueCount=0
+- Pinned rune-a11y upstream evidence: `.github/scripts/desktop_rune_a11y_provenance.json` sha256=`30359e14d095ce61a8894a8f0d363d38b31f15574d2dabf660f0fe12cd566900`; errors=0
+- Legal advice: false; remaining UNKNOWN blocks `--require-clear`.
+
+## Pinned Rune obligations (preserved)
+
+- Root Rune workspace MIT license (`RUNE-LICENSE.txt`) and root
+  `THIRD_PARTY_NOTICES.md` are verified against the pinned checkout.
+- `rune-svg`: `MIT AND BSD-3-Clause` with `RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt`.
+- `rune-text-fonts`: `MIT AND OFL-1.1` with `Inter-LICENSE.txt` and
+  `IBMPlexMono-LICENSE.txt`.
+- `rune-a11y`: **UNKNOWN** — AccessKit commits f3026222/6d0a5fe and
+  their license texts, plus kurbo 0.8.3 license texts, are pinned and
+  hash-verified; Chromium upstream revision and the complete
+  Chromium-derived file-level boundary are not verifiable, so no SPDX
+  composition or legal conclusion is invented. See `runeA11yReview` in
+  `THIRD_PARTY_INVENTORY.json`.
+
+## Registry license provenance (engineering evidence, not legal advice)
+
+- Manifest: `.github/scripts/desktop_license_provenance.json` (schema 1), sha256=`45e732b2f2d1801933ede9ff5de1021bcb2d8bbaa5a3ca62c048aaaeabb69337`, entries=7.
+- Verified against Cargo.lock source/checksum, published `.crate` archive
+  checksum and `.cargo_vcs_info.json`, Cargo metadata repository/license,
+  exact official raw GitHub URLs and stored raw/LF-normalized hashes.
+- Verified packages: `alloc-stdlib@0.2.4`, `alloc-stdlib@0.3.0`, `asn1-rs-impl@0.2.0`, `boringtun@0.7.1`, `r-efi@7.2.0`, `rsqlite-vfs@0.2.0`, `valuable@0.1.1`.
+- OR expressions/options are preserved explicitly; no license option is
+  elected and no legal conclusion is drawn by this inventory.
+- Provenance issues (missing/wrong/stale/rejected/tampered) leave packages
+  UNKNOWN and/or block `--require-clear`: none
+
+## rune-a11y review mapping (UNKNOWN, no legal conclusion)
+
+- Workspace `Cargo.toml` declares MIT; `crates/rune-a11y/Cargo.toml` sets
+  `license.workspace = true` (Rune-authored code).
+- Pinned AccessKit evidence: commits f3026222559c7f5f46d8f25cb7404de68eb149f0
+  (accesskit 0.25.2; accesskit_macos 0.27.2; accesskit_atspi_common 0.21.1;
+  accesskit_unix 0.24.1; accesskit_windows 0.35.2) and
+  6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8 (accesskit_consumer 0.39.3;
+  accesskit_android 0.10.0); LICENSE-MIT/LICENSE-APACHE/LICENSE.chromium
+  raw+LF hashes verified in `desktop_rune_a11y_provenance.json`.
+- Pinned kurbo evidence: version 0.8.3; vcs commit
+  1ca29449bb4e654baa45ee7f9b901d642c1efc1d; LICENSE-MIT/LICENSE-APACHE
+  hashes verified; AccessKit commit 4811152 records bundling the kurbo
+  0.8.3 subset into geometry.rs. Rune src/geometry.rs is adapted/trimmed,
+  not byte-identical.
+- Chromium: AccessKit-bundled LICENSE.chromium (BSD-style) hash verified,
+  but the exact Chromium upstream commit/version and the complete
+  Chromium-derived final file-level boundary are not verifiable; the
+  pinned Rune notice calls it BSD-style without an SPDX identifier.
+- Effective combined SPDX expression: UNKNOWN; no legal conclusion.
+
+## Remaining UNKNOWN / unresolved license packages
+
+- `license:rune-a11y@0.0.1` (rune): rune-a11y remains UNKNOWN: AccessKit commits f3026222/6d0a5fe and kurbo 0.8.3 license texts are pinned/hash-verified, but Chromium upstream revision and complete Chromium-derived file-level boundary are not verifiable; no combined SPDX expression or legal conclusion is invented [declared='MIT' repo='https://github.com/anomalyco/rune']
+
+## Per-package notice index
+
+Full license/notice texts are in `THIRD_PARTY_LICENSES.md` and the
+`licenses/texts/<sha256>.txt` files; pinned Rune copies are under
+`licenses/` with their original names.
+
+- `adler2@2.0.1` [registry] license=0BSD OR MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=3
+- `aead@0.5.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `aho-corasick@1.1.5` [registry] license=Unlicense OR MIT status=traceable direct=false releaseGraph=true texts=3
+- `alloc-no-stdlib@2.0.4` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1
+- `alloc-no-stdlib@3.0.0` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1
+- `alloc-stdlib@0.2.4` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1 provenanceCommit=ae42d22078b98549e987d2f03d12df7b984fde47
+- `alloc-stdlib@0.3.0` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1 provenanceCommit=0a81fd6928ea3b33c8cd484aa4575d50ffb98012
+- `anyhow@1.0.105` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `asn1-rs@0.7.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `asn1-rs-derive@0.6.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `asn1-rs-impl@0.2.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2 provenanceCommit=a20e5f7319c896737ad0f2557037817b91ad854f
+- `async-compression@0.4.55` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `async-lock@3.5.0` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `atomic-waker@1.1.2` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=3
+- `autocfg@1.5.2` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `aws-lc-rs@1.20.0` [registry] license=ISC AND (Apache-2.0 OR ISC) status=traceable direct=false releaseGraph=true texts=1
+- `aws-lc-sys@0.48.0` [registry] license=ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) status=traceable direct=false releaseGraph=true texts=3
+- `base64@0.22.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `base64@0.23.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `bit-vec@0.9.1` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `bitflags@1.3.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `bitflags@2.13.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `blake2@0.10.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `block-buffer@0.10.4` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `block-buffer@0.12.3` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `boringtun@0.7.1` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1 provenanceCommit=051c9d47dc9c5cb36e461b7d36dcd673820dc98b
+- `brotli@8.0.4` [registry] license=BSD-3-Clause AND MIT status=traceable direct=false releaseGraph=true texts=2
+- `brotli@9.1.6` [registry] license=BSD-3-Clause AND MIT status=traceable direct=false releaseGraph=true texts=2
+- `brotli-decompressor@5.0.3` [registry] license=BSD-3-Clause OR MIT status=traceable direct=false releaseGraph=true texts=1
+- `brotli-decompressor@6.4.2` [registry] license=BSD-3-Clause OR MIT status=traceable direct=false releaseGraph=true texts=1
+- `bstr@1.14.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=3
+- `bumpalo@3.20.4` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `bytemuck@1.25.2` [registry] license=Zlib OR Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=3
+- `byteorder@1.5.1` [registry] license=Unlicense OR MIT status=traceable direct=false releaseGraph=true texts=3
+- `bytes@1.12.2` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `cc@1.16.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `cfg-if@1.0.5` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `cfg_aliases@0.2.2` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `chacha20@0.10.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `chacha20@0.9.1` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `chacha20poly1305@0.10.1` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `cipher@0.4.4` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `cmake@0.1.58` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `compression-codecs@0.4.50` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `compression-core@0.4.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `const-oid@0.10.3` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `cpufeatures@0.2.17` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `cpufeatures@0.3.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `crc32fast@1.5.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `crossbeam-channel@0.5.17` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=3
+- `crossbeam-epoch@0.9.21` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `crossbeam-utils@0.8.23` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `crypto-common@0.1.7` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `crypto-common@0.2.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `curve25519-dalek@4.1.3` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1
+- `curve25519-dalek-derive@0.1.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `data-encoding@2.11.1` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `defmt@1.2.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `defmt-macros@1.2.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `defmt-parser@1.1.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `der-parser@10.0.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `deranged@0.5.9` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `digest@0.10.7` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `digest@0.11.3` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `displaydoc@0.2.7` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `dunce@1.0.5` [registry] license=CC0-1.0 OR MIT-0 OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=1
+- `equivalent@1.0.3` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `errno@0.3.15` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `event-listener@5.4.2` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `event-listener-strategy@0.5.4` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `fallible-iterator@0.3.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `fallible-streaming-iterator@0.1.9` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `fiat-crypto@0.2.9` [registry] license=MIT OR Apache-2.0 OR BSD-1-Clause status=traceable direct=false releaseGraph=true texts=3
+- `find-msvc-tools@0.1.18` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `flate2@1.1.11` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `foldhash@0.2.0` [registry] license=Zlib status=traceable direct=false releaseGraph=true texts=1
+- `futures@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `futures-channel@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `futures-core@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `futures-executor@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `futures-io@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `futures-macro@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `futures-sink@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `futures-task@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `futures-util@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `generator@0.8.17` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `generic-array@0.14.7` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `getrandom@0.2.17` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `getrandom@0.4.4` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `hash32@0.3.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `hashbrown@0.17.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `hashlink@0.12.3` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `heapless@0.9.4` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `hex@0.4.3` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `hmac@0.12.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `http@1.6.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `http-body@1.1.0` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `http-body-util@0.1.5` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `httparse@1.10.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `httpdate@1.0.4` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `hudsucker@0.25.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `hybrid-array@0.4.16` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `hyper@1.13.1` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `hyper-rustls@0.27.11` [registry] license=Apache-2.0 OR ISC OR MIT status=traceable direct=false releaseGraph=true texts=3
+- `hyper-tungstenite@0.30.0` [registry] license=BSD-2-Clause status=traceable direct=false releaseGraph=true texts=1
+- `hyper-util@0.1.22` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `indexmap@2.15.0` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `inout@0.1.4` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `ip_network@0.4.1` [registry] license=BSD-2-Clause status=traceable direct=false releaseGraph=true texts=1
+- `ip_network_table@0.2.0` [registry] license=BSD-2-Clause status=traceable direct=false releaseGraph=true texts=1
+- `ip_network_table-deps-treebitmap@0.5.0` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `itoa@1.0.19` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `jobserver@0.1.36` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `js-sys@0.3.108` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `lazy_static@1.5.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `libc@0.2.192` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `libsqlite3-sys@0.41.0` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `lock_api@0.4.14` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `log@0.4.35` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `loom@0.7.3` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `managed@0.8.0` [registry] license=0BSD status=traceable direct=false releaseGraph=true texts=1
+- `matchers@0.2.0` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `memchr@2.8.4` [registry] license=Unlicense OR MIT status=traceable direct=false releaseGraph=true texts=3
+- `minimal-lexical@0.2.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=3
+- `miniz_oxide@0.9.1` [registry] license=MIT OR Zlib OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=4
+- `mio@1.2.6` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `moka@0.12.16` [registry] license=(MIT OR Apache-2.0) AND Apache-2.0 status=traceable direct=false releaseGraph=true texts=3
+- `nix@0.31.4` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `nom@7.1.3` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `nu-ansi-term@0.50.3` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `num-bigint@0.4.8` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `num-conv@0.2.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `num-integer@0.1.47` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `num-traits@0.2.19` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `oid-registry@0.8.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `once_cell@1.21.4` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `opaque-debug@0.3.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `parking@2.2.1` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=3
+- `parking_lot@0.12.5` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `parking_lot_core@0.9.12` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `pem@4.0.1` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `pin-project-lite@0.2.19` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `pkg-config@0.3.34` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `poly1305@0.8.0` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `portable-atomic@1.15.0` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `powerfmt@0.2.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `proc-macro2@1.0.112` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `procwatch@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `proxybot-core@0.1.0` [workspace] license=MIT status=traceable direct=true releaseGraph=true texts=1
+- `proxybot-desktop-spike@0.0.1` [workspace] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `proxybot-engine@0.1.0` [workspace] license=MIT status=traceable direct=true releaseGraph=true texts=1
+- `qrcode@0.14.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `quote@1.0.47` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `r-efi@7.2.0` [registry] license=MIT OR Apache-2.0 OR LGPL-2.1-or-later status=traceable direct=false releaseGraph=true texts=1 provenanceCommit=c0371abfefa6e779867c378f62f750747e320ca9
+- `rand@0.10.5` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `rand_core@0.10.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `rand_core@0.6.4` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `raw-window-handle@0.6.2` [registry] license=MIT OR Apache-2.0 OR Zlib status=traceable direct=false releaseGraph=true texts=3
+- `rcgen@0.14.12` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=1
+- `redox_syscall@0.5.18` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `regex-automata@0.4.19` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `regex-syntax@0.8.12` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=3
+- `ring@0.17.14` [registry] license=Apache-2.0 AND ISC status=traceable direct=false releaseGraph=true texts=6
+- `rsqlite-vfs@0.2.0` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1 provenanceCommit=3d8318430bacd7d6a1aafdf5b5e54fb0fee8d451
+- `rune@0.0.1` [rune-git] license=MIT status=traceable direct=true releaseGraph=true texts=4
+- `rune-a11y@0.0.1` [rune-git] license=UNKNOWN status=unknown direct=false releaseGraph=true texts=3
+- `rune-alloc@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-codecs@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-core@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-cpu-boot@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-dbus@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-deflate@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-devtools@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-edit@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-el@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-font@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-gpu@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-host@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-image@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-json@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-justify@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-layout@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-media-av@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-media-surface@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-motion@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-objc@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-paint@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-present@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-preview@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-render-core@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-render-fx@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-runtime@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-runtime-a11y@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-runtime-paint@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-shape@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-shell@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-staging@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-svg@0.0.1` [rune-git] license=MIT AND BSD-3-Clause status=traceable direct=false releaseGraph=true texts=3
+- `rune-text@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-text-fonts@0.0.1` [rune-git] license=MIT AND OFL-1.1 status=traceable direct=false releaseGraph=true texts=4
+- `rune-text-raster@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-text-types@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-time@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-transfer@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-unicode@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-unix@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-vector@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-vk-ffi@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-wayland@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-win-com@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-win32@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=3
+- `rune-window@0.0.1` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rune-xkb@0.1.0` [rune-git] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `rusqlite@0.44.0` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `rustc_version@0.4.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `rusticata-macros@4.1.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `rustls@0.23.49` [registry] license=Apache-2.0 OR ISC OR MIT status=traceable direct=false releaseGraph=true texts=3
+- `rustls-pki-types@1.16.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `rustls-webpki@0.103.17` [registry] license=ISC status=traceable direct=false releaseGraph=true texts=1
+- `rustversion@1.0.23` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `ryu@1.0.23` [registry] license=Apache-2.0 OR BSL-1.0 status=traceable direct=false releaseGraph=true texts=2
+- `scoped-tls@1.0.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `scopeguard@1.2.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `semver@1.0.28` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `serde@1.0.230` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `serde_core@1.0.230` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `serde_derive@1.0.230` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `serde_json@1.0.157` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `serde_yaml@0.9.34+deprecated` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `sha1@0.11.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `sharded-slab@0.1.7` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `shlex@2.0.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `signal-hook-registry@1.4.9` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `simd-adler32@0.3.10` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `slab@0.4.12` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `smallvec@1.16.7` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `smoltcp@0.14.0` [registry] license=0BSD status=traceable direct=false releaseGraph=true texts=1
+- `socket2@0.6.7` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `sqlite-wasm-rs@0.7.1` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `stable_deref_trait@1.2.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `subtle@2.6.1` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1
+- `syn@2.0.119` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `syn@3.0.10` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `sync_wrapper@1.0.3` [registry] license=Apache-2.0 status=traceable direct=false releaseGraph=true texts=1
+- `synstructure@0.13.2` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `tagptr@0.2.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `thiserror@2.0.24` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `thiserror-impl@2.0.24` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `thread_local@1.1.10` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `time@0.3.55` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `time-core@0.1.9` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `time-macros@0.2.32` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `tokio@1.55.0` [registry] license=MIT status=traceable direct=true releaseGraph=true texts=1
+- `tokio-graceful@0.2.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `tokio-macros@2.7.2` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `tokio-rustls@0.26.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `tokio-tungstenite@0.30.0` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `tokio-util@0.7.20` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `tower-service@0.3.3` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `tracing@0.1.45` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `tracing-attributes@0.1.32` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `tracing-core@0.1.37` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=2
+- `tracing-log@0.2.0` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `tracing-subscriber@0.3.24` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `try-lock@0.2.5` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `tungstenite@0.30.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `typenum@1.20.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=3
+- `unicode-ident@1.0.27` [registry] license=(MIT OR Apache-2.0) AND Unicode-3.0 status=traceable direct=false releaseGraph=true texts=3
+- `universal-hash@0.5.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `unsafe-libyaml@0.2.11` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `untrusted@0.9.0` [registry] license=ISC status=traceable direct=false releaseGraph=true texts=1
+- `uuid@1.30.0` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `valuable@0.1.1` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1 provenanceCommit=9efc29b6e58cef28f6566a47aa7e142a55fead77
+- `vcpkg@0.2.15` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `version_check@0.9.5` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `want@0.3.2` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `wasi@0.11.1+wasi-snapshot-preview1` [registry] license=Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=3
+- `wasm-bindgen@0.2.131` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `wasm-bindgen-macro@0.2.131` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `wasm-bindgen-macro-support@0.2.131` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `wasm-bindgen-shared@0.2.131` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `web-sys@0.3.108` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `webpki-roots@0.26.11` [registry] license=CDLA-Permissive-2.0 status=traceable direct=false releaseGraph=true texts=1
+- `webpki-roots@1.0.12` [registry] license=CDLA-Permissive-2.0 status=traceable direct=false releaseGraph=true texts=1
+- `windows-link@0.101.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows-link@0.2.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows-sys@0.52.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows-sys@0.61.2` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows-targets@0.52.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows_aarch64_gnullvm@0.52.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows_aarch64_msvc@0.52.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows_i686_gnu@0.52.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows_i686_gnullvm@0.52.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows_i686_msvc@0.52.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows_x86_64_gnu@0.52.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows_x86_64_gnullvm@0.52.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `windows_x86_64_msvc@0.52.6` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `x25519-dalek@2.0.1` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1
+- `x509-parser@0.18.1` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `yasna@0.6.0` [registry] license=MIT OR Apache-2.0 status=traceable direct=false releaseGraph=true texts=2
+- `zeroize@1.9.2` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `zeroize_derive@1.5.0` [registry] license=Apache-2.0 OR MIT status=traceable direct=false releaseGraph=true texts=2
+- `zlib-rs@0.6.10` [registry] license=Zlib status=traceable direct=false releaseGraph=true texts=1
+- `zmij@1.0.23` [registry] license=MIT status=traceable direct=false releaseGraph=true texts=1
+- `zstd@0.14.6` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1
+- `zstd-safe@8.5.0` [registry] license=BSD-3-Clause status=traceable direct=false releaseGraph=true texts=1
+- `zstd-sys@2.2.1+zstd.1.6.0` [registry] license=BSD-3-Clause AND BSD-2-Clause status=traceable direct=false releaseGraph=true texts=5
+
+## Normalized license/notice texts
+
+Each unique LF-normalized text is stored once under its SHA-256;
+`THIRD_PARTY_LICENSES.md` carries the full readable bundle text.
+
+- `licenses/texts/0034712d5e97a4f5b900a160a5c19d582b740d8e0638b4e44fd07e7b492dcd13.txt` sha256=`0034712d5e97a4f5b900a160a5c19d582b740d8e0638b4e44fd07e7b492dcd13` bytes=1119 usedBy=1
+- `licenses/texts/005fc765ddc5115da796cca915baa9557abae13ff35e0a47c47affc56f6c414d.txt` sha256=`005fc765ddc5115da796cca915baa9557abae13ff35e0a47c47affc56f6c414d` bytes=14870 usedBy=1
+- `licenses/texts/01c266bced4a434da0051174d6bee16a4c82cf634e2679b6155d40d75012390f.txt` sha256=`01c266bced4a434da0051174d6bee16a4c82cf634e2679b6155d40d75012390f` bytes=126 usedBy=3
+- `licenses/texts/021f4a01e58372b826203064fac216e15d51e07f7739b8ca33d4b746ec8abb3b.txt` sha256=`021f4a01e58372b826203064fac216e15d51e07f7739b8ca33d4b746ec8abb3b` bytes=11351 usedBy=1
+- `licenses/texts/025436edff4cfcdde17a5811fdea78892d8482efd1abdec5a17872d07a4f2112.txt` sha256=`025436edff4cfcdde17a5811fdea78892d8482efd1abdec5a17872d07a4f2112` bytes=1062 usedBy=1
+- `licenses/texts/035e70219855119df4273b3c5b97543ae82e0dd60c520416e759107c602f651b.txt` sha256=`035e70219855119df4273b3c5b97543ae82e0dd60c520416e759107c602f651b` bytes=1058 usedBy=1
+- `licenses/texts/070dbc7dda03a29296f2d58bdb9b7331af90f2abc9f31df22875d1eabaf29852.txt` sha256=`070dbc7dda03a29296f2d58bdb9b7331af90f2abc9f31df22875d1eabaf29852` bytes=1062 usedBy=1
+- `licenses/texts/07919255c7e04793d8ea760d6c2ce32d19f9ff02bdbdde3ce90b1e1880929a9b.txt` sha256=`07919255c7e04793d8ea760d6c2ce32d19f9ff02bdbdde3ce90b1e1880929a9b` bytes=1082 usedBy=1
+- `licenses/texts/0816e154b159ba255c563f7c8c7df5bbb8cc5fc96f5ab8cf9f4743b4f41fe7eb.txt` sha256=`0816e154b159ba255c563f7c8c7df5bbb8cc5fc96f5ab8cf9f4743b4f41fe7eb` bytes=1078 usedBy=1
+- `licenses/texts/0a54e647fe54104658b5e563c04c6f9edf251710e47bce692e0bd990a4ddaa39.txt` sha256=`0a54e647fe54104658b5e563c04c6f9edf251710e47bce692e0bd990a4ddaa39` bytes=984 usedBy=1
+- `licenses/texts/0b28172679e0009b655da42797c03fd163a3379d5cfa67ba1f1655e974a2a1a9.txt` sha256=`0b28172679e0009b655da42797c03fd163a3379d5cfa67ba1f1655e974a2a1a9` bytes=1072 usedBy=1
+- `licenses/texts/0b83dc40cba89b9922bb84b0a9c7d2768ce37c1d7e138b7424fd4549915778c9.txt` sha256=`0b83dc40cba89b9922bb84b0a9c7d2768ce37c1d7e138b7424fd4549915778c9` bytes=1102 usedBy=1
+- `licenses/texts/0c1240e29b4a2c528bcc3ccc38a98b1dba5e3e6b465da910208935f082e2ced6.txt` sha256=`0c1240e29b4a2c528bcc3ccc38a98b1dba5e3e6b465da910208935f082e2ced6` bytes=1153 usedBy=1
+- `licenses/texts/0d17b75c1867fd568bcbb735f329d0d4253846c4b756a65e4d440c1e4bd59187.txt` sha256=`0d17b75c1867fd568bcbb735f329d0d4253846c4b756a65e4d440c1e4bd59187` bytes=1054 usedBy=3
+- `licenses/texts/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt` sha256=`0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594` bytes=10174 usedBy=9
+- `licenses/texts/0dd882e53de11566d50f8e8e2d5a651bcf3fabee4987d70f306233cf39094ba7.txt` sha256=`0dd882e53de11566d50f8e8e2d5a651bcf3fabee4987d70f306233cf39094ba7` bytes=1076 usedBy=1
+- `licenses/texts/0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f.txt` sha256=`0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f` bytes=1081 usedBy=3
+- `licenses/texts/123a331b5dbf04c30097fa43b8f858bc85df671fe776de498d01f3d6b7c1f69e.txt` sha256=`123a331b5dbf04c30097fa43b8f858bc85df671fe776de498d01f3d6b7c1f69e` bytes=1066 usedBy=1
+- `licenses/texts/155420c6403d4e0fca34105e3c03fdd6939b64c393c7ec6f95f5b72c5474eab0.txt` sha256=`155420c6403d4e0fca34105e3c03fdd6939b64c393c7ec6f95f5b72c5474eab0` bytes=11349 usedBy=1
+- `licenses/texts/1626f2c950cee975b5809748e288468141d09aa420314c7c9b35e6e62b772b2d.txt` sha256=`1626f2c950cee975b5809748e288468141d09aa420314c7c9b35e6e62b772b2d` bytes=1062 usedBy=1
+- `licenses/texts/175d33d2e88fc3944f1f54125e886e7232a85380b73dce505e9088fe4e91c576.txt` sha256=`175d33d2e88fc3944f1f54125e886e7232a85380b73dce505e9088fe4e91c576` bytes=1071 usedBy=1
+- `licenses/texts/18e88714f2a6558406df480630c67f9132d9afd192ed7e61c9f37e836a0fc4f8.txt` sha256=`18e88714f2a6558406df480630c67f9132d9afd192ed7e61c9f37e836a0fc4f8` bytes=1089 usedBy=1
+- `licenses/texts/1d4c38d56650edc2c673cadbec74bec14db1fe8f2f10f4e3477dcbb49563be40.txt` sha256=`1d4c38d56650edc2c673cadbec74bec14db1fe8f2f10f4e3477dcbb49563be40` bytes=857 usedBy=1
+- `licenses/texts/1e2b7ade3fb228130408b9990cae6a7618eb314c75aa0b164bfe485d9d9756ee.txt` sha256=`1e2b7ade3fb228130408b9990cae6a7618eb314c75aa0b164bfe485d9d9756ee` bytes=1472 usedBy=1
+- `licenses/texts/209fbbe0ad52d9235e37badf9cadfe4dbdc87203179c0899e738b39ade42177b.txt` sha256=`209fbbe0ad52d9235e37badf9cadfe4dbdc87203179c0899e738b39ade42177b` bytes=1117 usedBy=2
+- `licenses/texts/219920e865eee70b7dcfc948a86b099e7f4fe2de01bcca2ca9a20c0a033f2b59.txt` sha256=`219920e865eee70b7dcfc948a86b099e7f4fe2de01bcca2ca9a20c0a033f2b59` bytes=1052 usedBy=1
+- `licenses/texts/231c837c45eb53f108fb48929e488965bc4fcc14e9ea21d35f50e6b99d98685b.txt` sha256=`231c837c45eb53f108fb48929e488965bc4fcc14e9ea21d35f50e6b99d98685b` bytes=1062 usedBy=1
+- `licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt` sha256=`23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3` bytes=1023 usedBy=32
+- `licenses/texts/248378d0a3383c173fb925f17141b88e71580b3ba17ddc6ac3d2a344683232ab.txt` sha256=`248378d0a3383c173fb925f17141b88e71580b3ba17ddc6ac3d2a344683232ab` bytes=1083 usedBy=2
+- `licenses/texts/2537228d9a1b44a5dc595241349cae7090b326c8de165aaf89bfddef4a00d0fc.txt` sha256=`2537228d9a1b44a5dc595241349cae7090b326c8de165aaf89bfddef4a00d0fc` bytes=1057 usedBy=3
+- `licenses/texts/253cd04c6714889df2d32f3f64d669179a1c95c76ac43c40882c52eb06bc3552.txt` sha256=`253cd04c6714889df2d32f3f64d669179a1c95c76ac43c40882c52eb06bc3552` bytes=1070 usedBy=2
+- `licenses/texts/262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a.txt` sha256=`262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a` bytes=4380 usedBy=2
+- `licenses/texts/275c491d6d1160553c32fd6127061d7f9606c3ea25abfad6ca3f6ed088785427.txt` sha256=`275c491d6d1160553c32fd6127061d7f9606c3ea25abfad6ca3f6ed088785427` bytes=10874 usedBy=9
+- `licenses/texts/27995d58ad5c1145c1a8cd86244ce844886958a35eb2b78c6b772748669999ac.txt` sha256=`27995d58ad5c1145c1a8cd86244ce844886958a35eb2b78c6b772748669999ac` bytes=1054 usedBy=1
+- `licenses/texts/2a7df90e60fd5512b8bca35d3ce90e068f21c52d962855053fd1d9e2e7ca0f16.txt` sha256=`2a7df90e60fd5512b8bca35d3ce90e068f21c52d962855053fd1d9e2e7ca0f16` bytes=1055 usedBy=1
+- `licenses/texts/2d01890414494742ba4a509fcec8efa40f6d8be22cbd72be7cff08d6fda4ec89.txt` sha256=`2d01890414494742ba4a509fcec8efa40f6d8be22cbd72be7cff08d6fda4ec89` bytes=1062 usedBy=1
+- `licenses/texts/304b898acad7f02e03d6d8832d682a3b43ee729ab5d3a069af5a36979083b6b4.txt` sha256=`304b898acad7f02e03d6d8832d682a3b43ee729ab5d3a069af5a36979083b6b4` bytes=1110 usedBy=1
+- `licenses/texts/31b94860253d8ec7b4529f51901044d3b459d6292d996504a36b1bae3a36a812.txt` sha256=`31b94860253d8ec7b4529f51901044d3b459d6292d996504a36b1bae3a36a812` bytes=1076 usedBy=1
+- `licenses/texts/3521672491a3479422d5fe1aca6645dd2984090f85da6e5205abfb18fb7a6897.txt` sha256=`3521672491a3479422d5fe1aca6645dd2984090f85da6e5205abfb18fb7a6897` bytes=1065 usedBy=1
+- `licenses/texts/35242e7a83f69875e6edeff02291e688c97caafe2f8902e4e19b49d3e78b4cab.txt` sha256=`35242e7a83f69875e6edeff02291e688c97caafe2f8902e4e19b49d3e78b4cab` bytes=9724 usedBy=1
+- `licenses/texts/36bb253818ac13761081556ff5c457d626da9df1eb4f56194d9ad3926c418a68.txt` sha256=`36bb253818ac13761081556ff5c457d626da9df1eb4f56194d9ad3926c418a68` bytes=18 usedBy=1
+- `licenses/texts/378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397.txt` sha256=`378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397` bytes=1057 usedBy=14
+- `licenses/texts/3c0dfa33fd2e6976038555b52095699452653b1fcabe113074f14e0848a6b11e.txt` sha256=`3c0dfa33fd2e6976038555b52095699452653b1fcabe113074f14e0848a6b11e` bytes=1077 usedBy=1
+- `licenses/texts/3c125f249fc6fb19f2415d027a0d9a170860583960ea53d08ea1d2b3f269d153.txt` sha256=`3c125f249fc6fb19f2415d027a0d9a170860583960ea53d08ea1d2b3f269d153` bytes=1057 usedBy=1
+- `licenses/texts/3c33ed359e50c860ed41ebd24af760ab5b7d2dc4e3f6aadb1e03fddb6dd04706.txt` sha256=`3c33ed359e50c860ed41ebd24af760ab5b7d2dc4e3f6aadb1e03fddb6dd04706` bytes=1051 usedBy=1
+- `licenses/texts/3c97f5b6ad4e73ad22dc0d1e0c7120579a350df57095120017ddfe5a8669604e.txt` sha256=`3c97f5b6ad4e73ad22dc0d1e0c7120579a350df57095120017ddfe5a8669604e` bytes=10836 usedBy=1
+- `licenses/texts/3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94.txt` sha256=`3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94` bytes=1084 usedBy=2
+- `licenses/texts/4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b.txt` sha256=`4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b` bytes=1213 usedBy=1
+- `licenses/texts/4249c8e6c5ebb85f97c77e6457c6fafc1066406eb8f1ef61e796fbdc5ff18482.txt` sha256=`4249c8e6c5ebb85f97c77e6457c6fafc1066406eb8f1ef61e796fbdc5ff18482` bytes=1062 usedBy=1
+- `licenses/texts/42a35170233e83e18856792e748de4c1ce4a63b2afce9a370c89ef3fe23f9f2d.txt` sha256=`42a35170233e83e18856792e748de4c1ce4a63b2afce9a370c89ef3fe23f9f2d` bytes=1078 usedBy=1
+- `licenses/texts/42fa16951ce7f24b5a467a40e5b449a1d41e662f97ca779864f053f39e097737.txt` sha256=`42fa16951ce7f24b5a467a40e5b449a1d41e662f97ca779864f053f39e097737` bytes=1130 usedBy=1
+- `licenses/texts/436bc5a105d8e57dcd8778730f3754f7bf39c14d2f530e4cde4bd2d17a83ec3d.txt` sha256=`436bc5a105d8e57dcd8778730f3754f7bf39c14d2f530e4cde4bd2d17a83ec3d` bytes=1157 usedBy=1
+- `licenses/texts/43e358d7b6eb109d0f51f7b3a090fd82607965767c25fadee39e922475de2061.txt` sha256=`43e358d7b6eb109d0f51f7b3a090fd82607965767c25fadee39e922475de2061` bytes=1161 usedBy=1
+- `licenses/texts/4455bf75a91154108304cb283e0fea9948c14f13e20d60887cf2552449dea3b1.txt` sha256=`4455bf75a91154108304cb283e0fea9948c14f13e20d60887cf2552449dea3b1` bytes=1092 usedBy=1
+- `licenses/texts/45f522cacecb1023856e46df79ca625dfc550c94910078bd8aec6e02880b3d42.txt` sha256=`45f522cacecb1023856e46df79ca625dfc550c94910078bd8aec6e02880b3d42` bytes=1055 usedBy=1
+- `licenses/texts/45fd05c4865e7c350b98ad7ac50e1b15462d49af4a91e9b0c9dd933dc9a69742.txt` sha256=`45fd05c4865e7c350b98ad7ac50e1b15462d49af4a91e9b0c9dd933dc9a69742` bytes=10835 usedBy=1
+- `licenses/texts/4d10fe5f3aa176b05b229a248866bad70b834c173f1252a814ff4748d8a13837.txt` sha256=`4d10fe5f3aa176b05b229a248866bad70b834c173f1252a814ff4748d8a13837` bytes=10255 usedBy=1
+- `licenses/texts/4dbda04344456f09a7a588140455413a9ac59b6b26a1ef7cdf9c800c012d87f0.txt` sha256=`4dbda04344456f09a7a588140455413a9ac59b6b26a1ef7cdf9c800c012d87f0` bytes=1065 usedBy=1
+- `licenses/texts/503558bfefe66ca15e4e3f7955b3cb0ec87fd52f29bf24b336af7bd00e946d5c.txt` sha256=`503558bfefe66ca15e4e3f7955b3cb0ec87fd52f29bf24b336af7bd00e946d5c` bytes=1068 usedBy=1
+- `licenses/texts/50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a.txt` sha256=`50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a` bytes=11324 usedBy=1
+- `licenses/texts/523a42c25d245dde9c015f882cec7f4555aad883382a6cf19b4b7d9b2cd5419b.txt` sha256=`523a42c25d245dde9c015f882cec7f4555aad883382a6cf19b4b7d9b2cd5419b` bytes=1130 usedBy=1
+- `licenses/texts/553fffcd9b1cb158bc3e9edc35da85ca5c3b3d7d2e61c883ebcfa8a65814b583.txt` sha256=`553fffcd9b1cb158bc3e9edc35da85ca5c3b3d7d2e61c883ebcfa8a65814b583` bytes=566 usedBy=1
+- `licenses/texts/5734ed989dfca1f625b40281ee9f4530f91b2411ec01cb748223e7eb87e201ab.txt` sha256=`5734ed989dfca1f625b40281ee9f4530f91b2411ec01cb748223e7eb87e201ab` bytes=1099 usedBy=3
+- `licenses/texts/58545fed1565e42d687aecec6897d35c6d37ccb71479a137c0deb2203e125c79.txt` sha256=`58545fed1565e42d687aecec6897d35c6d37ccb71479a137c0deb2203e125c79` bytes=1085 usedBy=1
+- `licenses/texts/5b698ca13897be3afdb7174256fa1574f8c6892b8bea1a66dd6469d3fe27885a.txt` sha256=`5b698ca13897be3afdb7174256fa1574f8c6892b8bea1a66dd6469d3fe27885a` bytes=916 usedBy=1
+- `licenses/texts/5c7bd92d1f096f12203dc1b601e3cb17484fa1b023e30b6b8edcc80e416237ec.txt` sha256=`5c7bd92d1f096f12203dc1b601e3cb17484fa1b023e30b6b8edcc80e416237ec` bytes=1070 usedBy=1
+- `licenses/texts/61d383b05b87d78f94d2937e2580cce47226d17823c0430fbcad09596537efcf.txt` sha256=`61d383b05b87d78f94d2937e2580cce47226d17823c0430fbcad09596537efcf` bytes=1097 usedBy=1
+- `licenses/texts/6226d0632e2e1a80c23597e964da9812ae193c535fe058154afb034e94167aa5.txt` sha256=`6226d0632e2e1a80c23597e964da9812ae193c535fe058154afb034e94167aa5` bytes=1849 usedBy=1
+- `licenses/texts/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt` sha256=`62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a` bytes=9723 usedBy=19
+- `licenses/texts/6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb.txt` sha256=`6485b8ed310d3f0340bf1ad1f47645069ce4069dcc6bb46c7d5c6faf41de1fdb` bytes=1071 usedBy=8
+- `licenses/texts/65f94e99ddaf4f5d1782a6dae23f35d4293a9a01444a13135a6887017d353cee.txt` sha256=`65f94e99ddaf4f5d1782a6dae23f35d4293a9a01444a13135a6887017d353cee` bytes=1059 usedBy=1
+- `licenses/texts/6652c868f35dfe5e8ef636810a4e576b9d663f3a17fb0f5613ad73583e1b88fd.txt` sha256=`6652c868f35dfe5e8ef636810a4e576b9d663f3a17fb0f5613ad73583e1b88fd` bytes=1094 usedBy=9
+- `licenses/texts/66e3ee1fa7f909ad3c612d556f2a0cdabcd809ad6e66f3b0605015ac64841b70.txt` sha256=`66e3ee1fa7f909ad3c612d556f2a0cdabcd809ad6e66f3b0605015ac64841b70` bytes=1097 usedBy=1
+- `licenses/texts/6737ef630c5e038c2c1d1f45e25f00e51e9493dab7fbfb6b4a3a178e76c8187b.txt` sha256=`6737ef630c5e038c2c1d1f45e25f00e51e9493dab7fbfb6b4a3a178e76c8187b` bytes=3361 usedBy=1
+- `licenses/texts/673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c.txt` sha256=`673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c` bytes=1083 usedBy=3
+- `licenses/texts/68653aaa727a2bfa31b7a751e31701ce33c49d695c12dd291a07d1c54da4c14b.txt` sha256=`68653aaa727a2bfa31b7a751e31701ce33c49d695c12dd291a07d1c54da4c14b` bytes=262 usedBy=1
+- `licenses/texts/69d456bfbaa658332aa83a20f9a3916782a937bbd19c121b5f72931e145b3e3e.txt` sha256=`69d456bfbaa658332aa83a20f9a3916782a937bbd19c121b5f72931e145b3e3e` bytes=7104 usedBy=50
+- `licenses/texts/6b50510a0400c72172355cc5d2ba0f2c5c2eb33149b8f96539dc345fdc484920.txt` sha256=`6b50510a0400c72172355cc5d2ba0f2c5c2eb33149b8f96539dc345fdc484920` bytes=1070 usedBy=1
+- `licenses/texts/6b7374c39a57e57fc2c38eb529c4c88340152b10f51dd5ae2d819dfa67f61715.txt` sha256=`6b7374c39a57e57fc2c38eb529c4c88340152b10f51dd5ae2d819dfa67f61715` bytes=1086 usedBy=1
+- `licenses/texts/6d99fffea918d1f7dfe567029c7bd21d6fcaf310ad28c44e6511a0e1f68c79ea.txt` sha256=`6d99fffea918d1f7dfe567029c7bd21d6fcaf310ad28c44e6511a0e1f68c79ea` bytes=1070 usedBy=1
+- `licenses/texts/6dbef24708bad8c727bd80cca58ba8aa1637cdcb2cc6e9a31ea49235717e9391.txt` sha256=`6dbef24708bad8c727bd80cca58ba8aa1637cdcb2cc6e9a31ea49235717e9391` bytes=1496 usedBy=1
+- `licenses/texts/6df43f6f4b5d4587f3d8d71e45532c688fd168afa5fe89d571cb32fa09c4ef51.txt` sha256=`6df43f6f4b5d4587f3d8d71e45532c688fd168afa5fe89d571cb32fa09c4ef51` bytes=10282 usedBy=2
+- `licenses/texts/6ee2ed6c77710de911761acd5fc1ad1da00f476beb1a7ef27e78c2d1858deafc.txt` sha256=`6ee2ed6c77710de911761acd5fc1ad1da00f476beb1a7ef27e78c2d1858deafc` bytes=1022 usedBy=1
+- `licenses/texts/6fe6d6a54d0190972a733d1292ac9a8679fc76e6899cbe871b85ce38c2f887f4.txt` sha256=`6fe6d6a54d0190972a733d1292ac9a8679fc76e6899cbe871b85ce38c2f887f4` bytes=1554 usedBy=1
+- `licenses/texts/7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8.txt` sha256=`7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8` bytes=1549 usedBy=1
+- `licenses/texts/709e3175b4212f7b13aa93971c9f62ff8c69ec45ad8c6532a7e0c41d7a7d6f8c.txt` sha256=`709e3175b4212f7b13aa93971c9f62ff8c69ec45ad8c6532a7e0c41d7a7d6f8c` bytes=1082 usedBy=2
+- `licenses/texts/70c9d40f1f9545c3f133b8a67206e89da850f6468eed072281bb3701514114a9.txt` sha256=`70c9d40f1f9545c3f133b8a67206e89da850f6468eed072281bb3701514114a9` bytes=1082 usedBy=1
+- `licenses/texts/728536b4160e051f86d7c9c388f704866b3d512cd7df97ac3516c65279523c4e.txt` sha256=`728536b4160e051f86d7c9c388f704866b3d512cd7df97ac3516c65279523c4e` bytes=20337 usedBy=1
+- `licenses/texts/7365cc8878a1d7ce155a58c4ca09c3d7a6be413efa5334a80ea842912b669349.txt` sha256=`7365cc8878a1d7ce155a58c4ca09c3d7a6be413efa5334a80ea842912b669349` bytes=1049 usedBy=1
+- `licenses/texts/73b9dc2e79c7308998dd30296e073aefaefb944a68fb89aa412c23c0edcabcaa.txt` sha256=`73b9dc2e79c7308998dd30296e073aefaefb944a68fb89aa412c23c0edcabcaa` bytes=1082 usedBy=2
+- `licenses/texts/74db5baf44a41b1000312c673544b3374e4198af5605c7f9080a402cec42cfa3.txt` sha256=`74db5baf44a41b1000312c673544b3374e4198af5605c7f9080a402cec42cfa3` bytes=2847 usedBy=1
+- `licenses/texts/799e9ca9d179295ef372f25d3769cdda7d25bb2668add6a6a1e22d1e4c678b8d.txt` sha256=`799e9ca9d179295ef372f25d3769cdda7d25bb2668add6a6a1e22d1e4c678b8d` bytes=1212 usedBy=1
+- `licenses/texts/7abd9b6960dcf7d4d0a48606a5b71bfe37d472db68d70637f3a58a56785f1621.txt` sha256=`7abd9b6960dcf7d4d0a48606a5b71bfe37d472db68d70637f3a58a56785f1621` bytes=769 usedBy=1
+- `licenses/texts/7cfafc877eccc46c0e346ccbaa5c51bb6b894d2b818e617d970211e232785ad4.txt` sha256=`7cfafc877eccc46c0e346ccbaa5c51bb6b894d2b818e617d970211e232785ad4` bytes=775 usedBy=2
+- `licenses/texts/7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c.txt` sha256=`7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c` bytes=1211 usedBy=3
+- `licenses/texts/7ecb6108c3b8570339bb27e0f3affbe19300263a0e7a7e8c5f59a028a6eb70b3.txt` sha256=`7ecb6108c3b8570339bb27e0f3affbe19300263a0e7a7e8c5f59a028a6eb70b3` bytes=11355 usedBy=1
+- `licenses/texts/7fe7e5e13e445074314ba0aa12ec2e71132931632876ba27b98a1020cf24eb57.txt` sha256=`7fe7e5e13e445074314ba0aa12ec2e71132931632876ba27b98a1020cf24eb57` bytes=1078 usedBy=1
+- `licenses/texts/7fea0ee51a4ca5d5cea7464135fd55e8b09caf3a61da3d451ac8a22af95c033f.txt` sha256=`7fea0ee51a4ca5d5cea7464135fd55e8b09caf3a61da3d451ac8a22af95c033f` bytes=1092 usedBy=1
+- `licenses/texts/8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90.txt` sha256=`8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90` bytes=10850 usedBy=6
+- `licenses/texts/8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643.txt` sha256=`8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643` bytes=18092 usedBy=1
+- `licenses/texts/831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25.txt` sha256=`831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25` bytes=1196 usedBy=1
+- `licenses/texts/84b34dd7608f7fb9b17bd588a6bf392bf7de504e2716f024a77d89f1b145a151.txt` sha256=`84b34dd7608f7fb9b17bd588a6bf392bf7de504e2716f024a77d89f1b145a151` bytes=851 usedBy=1
+- `licenses/texts/8559a0ed8c4056dee391d2274ea28c219572fb51f0434baea0285e783c1051de.txt` sha256=`8559a0ed8c4056dee391d2274ea28c219572fb51f0434baea0285e783c1051de` bytes=643 usedBy=1
+- `licenses/texts/85ec03a4c7b2bc47e73529b314983b1a402a70f836121facf1ee87614248974d.txt` sha256=`85ec03a4c7b2bc47e73529b314983b1a402a70f836121facf1ee87614248974d` bytes=1333 usedBy=1
+- `licenses/texts/861399f8c21c042b110517e76dc6b63a2b334276c8cf17412fc3c8908ca8dc17.txt` sha256=`861399f8c21c042b110517e76dc6b63a2b334276c8cf17412fc3c8908ca8dc17` bytes=665 usedBy=1
+- `licenses/texts/8764a597675778ddfd4e25f81b08a05dbcf089ac05662df7613fe67f150e3aa2.txt` sha256=`8764a597675778ddfd4e25f81b08a05dbcf089ac05662df7613fe67f150e3aa2` bytes=1054 usedBy=1
+- `licenses/texts/88d1e3160df48926ad3310a8ec5699b502889565908f1be7e77cd21282c7a709.txt` sha256=`88d1e3160df48926ad3310a8ec5699b502889565908f1be7e77cd21282c7a709` bytes=1091 usedBy=3
+- `licenses/texts/88dd8bac60708839888df45dd46fb390f96c1317b72a632f16e064282218a723.txt` sha256=`88dd8bac60708839888df45dd46fb390f96c1317b72a632f16e064282218a723` bytes=1055 usedBy=1
+- `licenses/texts/898b1ae9821e98daf8964c8d6c7f61641f5f5aa78ad500020771c0939ee0dea1.txt` sha256=`898b1ae9821e98daf8964c8d6c7f61641f5f5aa78ad500020771c0939ee0dea1` bytes=1062 usedBy=5
+- `licenses/texts/8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb.txt` sha256=`8ada45cd9f843acf64e4722ae262c622a2b3b3007c7310ef36ac1061a30f6adb` bytes=10860 usedBy=1
+- `licenses/texts/8b62775bacdfa5ae8390519b7cdf7ab7d6c53f008981f1b9abd6135ef745b67e.txt` sha256=`8b62775bacdfa5ae8390519b7cdf7ab7d6c53f008981f1b9abd6135ef745b67e` bytes=1095 usedBy=1
+- `licenses/texts/8b6e9feec03e7c9a5facb26855cecd31662bf989b636bcfe79521bdf8ac863f0.txt` sha256=`8b6e9feec03e7c9a5facb26855cecd31662bf989b636bcfe79521bdf8ac863f0` bytes=1076 usedBy=1
+- `licenses/texts/8bb1b50b0e5c9399ae33bd35fab2769010fa6c14e8860c729a52295d84896b7a.txt` sha256=`8bb1b50b0e5c9399ae33bd35fab2769010fa6c14e8860c729a52295d84896b7a` bytes=10835 usedBy=1
+- `licenses/texts/8c7516d4b27b1e495be5e38b612298b63de48d05f49cdac94f70f3cd70f8864b.txt` sha256=`8c7516d4b27b1e495be5e38b612298b63de48d05f49cdac94f70f3cd70f8864b` bytes=1082 usedBy=1
+- `licenses/texts/8ce0830173fdac609dfb4ea603fdc002c2f4af0dc9b1a005653f5da9cf534b18.txt` sha256=`8ce0830173fdac609dfb4ea603fdc002c2f4af0dc9b1a005653f5da9cf534b18` bytes=1055 usedBy=2
+- `licenses/texts/8dcec5569a9be5b0e086c80faed6f1aefa670af0ec29cecc2f714303096887e0.txt` sha256=`8dcec5569a9be5b0e086c80faed6f1aefa670af0ec29cecc2f714303096887e0` bytes=1086 usedBy=1
+- `licenses/texts/9117d922e667125508dde62b02c1f57ed22f5ad21eb536aa2e2d99e1c796e639.txt` sha256=`9117d922e667125508dde62b02c1f57ed22f5ad21eb536aa2e2d99e1c796e639` bytes=1080 usedBy=1
+- `licenses/texts/934887691e05d69d7c86ad3f2c360980fa30c15b035e351f3c9865e99da4debc.txt` sha256=`934887691e05d69d7c86ad3f2c360980fa30c15b035e351f3c9865e99da4debc` bytes=1051 usedBy=1
+- `licenses/texts/949ab7b3e7140fee216f06fe3a2bd67d68dd511f8ea73c1e01c98cb348e9c8ae.txt` sha256=`949ab7b3e7140fee216f06fe3a2bd67d68dd511f8ea73c1e01c98cb348e9c8ae` bytes=1112 usedBy=1
+- `licenses/texts/96d741569b18c61043e5ad2b8505b5e4891a27994b732b1da9f86f46be67f59a.txt` sha256=`96d741569b18c61043e5ad2b8505b5e4891a27994b732b1da9f86f46be67f59a` bytes=1062 usedBy=1
+- `licenses/texts/98181e7249d0c01737645ec982499ce99a0f07eb8f7d625b8840d799d10dbc01.txt` sha256=`98181e7249d0c01737645ec982499ce99a0f07eb8f7d625b8840d799d10dbc01` bytes=1082 usedBy=1
+- `licenses/texts/982cd76c8a6b5c597aa999be672c4f16b953eb6d074fe29c0a931d7aae2c8fc2.txt` sha256=`982cd76c8a6b5c597aa999be672c4f16b953eb6d074fe29c0a931d7aae2c8fc2` bytes=1401 usedBy=1
+- `licenses/texts/99d66ed20bf3cb4568c0b97975c30be43eb625cc163d80eba0c745f444f193d3.txt` sha256=`99d66ed20bf3cb4568c0b97975c30be43eb625cc163d80eba0c745f444f193d3` bytes=1299 usedBy=1
+- `licenses/texts/9a6d7a3c1b8edcc706c4b6c37f8dae9a77f02c7f9051df603f975db136b55419.txt` sha256=`9a6d7a3c1b8edcc706c4b6c37f8dae9a77f02c7f9051df603f975db136b55419` bytes=451 usedBy=1
+- `licenses/texts/9c5a80639a57c1c945570e7ebbca0706305849ce3c098021325cca9db2f7acc4.txt` sha256=`9c5a80639a57c1c945570e7ebbca0706305849ce3c098021325cca9db2f7acc4` bytes=1064 usedBy=1
+- `licenses/texts/9c768944eb4a0422ca2efc25ea9fb2fb9e7fbd3fdb04e86b87366339cb7466db.txt` sha256=`9c768944eb4a0422ca2efc25ea9fb2fb9e7fbd3fdb04e86b87366339cb7466db` bytes=1121 usedBy=1
+- `licenses/texts/9df9ba60a11af705f2e451b53762686e615d86f76b169cf075c3237730dbd7e2.txt` sha256=`9df9ba60a11af705f2e451b53762686e615d86f76b169cf075c3237730dbd7e2` bytes=1110 usedBy=1
+- `licenses/texts/9e0a97848ea543aef745c98e84fde696a9a3e0735538f6daefdd3cb1942effc1.txt` sha256=`9e0a97848ea543aef745c98e84fde696a9a3e0735538f6daefdd3cb1942effc1` bytes=1062 usedBy=1
+- `licenses/texts/9e0dfd2dd4173a530e238cb6adb37aa78c34c6bc7444e0e10c1ab5d8881f63ba.txt` sha256=`9e0dfd2dd4173a530e238cb6adb37aa78c34c6bc7444e0e10c1ab5d8881f63ba` bytes=1057 usedBy=2
+- `licenses/texts/9eacbcb81be660840c714a560a9d65ba07913db98dd4baf969f78dd499fdd60f.txt` sha256=`9eacbcb81be660840c714a560a9d65ba07913db98dd4baf969f78dd499fdd60f` bytes=638 usedBy=2
+- `licenses/texts/a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499.txt` sha256=`a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499` bytes=7048 usedBy=1
+- `licenses/texts/a2b15e1e900414317d0e00d887dd2747d4abd00382c6addeb5daf746bed4b52b.txt` sha256=`a2b15e1e900414317d0e00d887dd2747d4abd00382c6addeb5daf746bed4b52b` bytes=555 usedBy=1
+- `licenses/texts/a47129d738752a6ae52247fea645b42cb320d19e9327f1eb2d1a7f99d9455ad3.txt` sha256=`a47129d738752a6ae52247fea645b42cb320d19e9327f1eb2d1a7f99d9455ad3` bytes=1057 usedBy=1
+- `licenses/texts/a5c61b93b6ee1d104af9920cf020ff3c7efe818e31fe562c72261847a728f513.txt` sha256=`a5c61b93b6ee1d104af9920cf020ff3c7efe818e31fe562c72261847a728f513` bytes=1060 usedBy=7
+- `licenses/texts/a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2.txt` sha256=`a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2` bytes=10847 usedBy=75
+- `licenses/texts/a6c48161a09acc75a0e25503bab66a731eb5fba5392ed4bb4743e4ba5085327a.txt` sha256=`a6c48161a09acc75a0e25503bab66a731eb5fba5392ed4bb4743e4ba5085327a` bytes=12242 usedBy=1
+- `licenses/texts/a825bd853ab71619a4923d7b4311221427848070ff44d990da39b0b274c1683f.txt` sha256=`a825bd853ab71619a4923d7b4311221427848070ff44d990da39b0b274c1683f` bytes=1083 usedBy=1
+- `licenses/texts/a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5.txt` sha256=`a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5` bytes=10849 usedBy=22
+- `licenses/texts/aaff376532ea30a0cd5330b9502ad4a4c8bf769c539c87ffe78819d188a18ebf.txt` sha256=`aaff376532ea30a0cd5330b9502ad4a4c8bf769c539c87ffe78819d188a18ebf` bytes=10849 usedBy=2
+- `licenses/texts/ab499c75a0f0da8e0fe83bf9ba3a27e5c39705310f07107c6c66b69958d2401c.txt` sha256=`ab499c75a0f0da8e0fe83bf9ba3a27e5c39705310f07107c6c66b69958d2401c` bytes=1093 usedBy=1
+- `licenses/texts/ae078f5c300de75464ac3feafe98111bd27ce41d226d95d30adc280479517ac2.txt` sha256=`ae078f5c300de75464ac3feafe98111bd27ce41d226d95d30adc280479517ac2` bytes=855 usedBy=1
+- `licenses/texts/ae895c8576e682f310fb70d93d9f99b1dd82872094c54a8f6cdfe2ca5c2d6ecb.txt` sha256=`ae895c8576e682f310fb70d93d9f99b1dd82872094c54a8f6cdfe2ca5c2d6ecb` bytes=836 usedBy=1
+- `licenses/texts/ae9baa7beea910273c2f384c2a6b721fb7bd02bda3436074a1072e4ee689f985.txt` sha256=`ae9baa7beea910273c2f384c2a6b721fb7bd02bda3436074a1072e4ee689f985` bytes=1082 usedBy=1
+- `licenses/texts/af59cea35d7f5e2777a713b8d155d65efa2c339eb43f3c14e868c6ac8506edad.txt` sha256=`af59cea35d7f5e2777a713b8d155d65efa2c339eb43f3c14e868c6ac8506edad` bytes=1103 usedBy=1
+- `licenses/texts/af8ecbbe2ce1ff99b4ea789e7c6fcd0e54cc6a9b461213c458161d46b3c285a2.txt` sha256=`af8ecbbe2ce1ff99b4ea789e7c6fcd0e54cc6a9b461213c458161d46b3c285a2` bytes=1763 usedBy=1
+- `licenses/texts/b0581b246deceb2d1412f6539be2a7d052de47eec317ccdd8b244ee8c05765fe.txt` sha256=`b0581b246deceb2d1412f6539be2a7d052de47eec317ccdd8b244ee8c05765fe` bytes=1056 usedBy=1
+- `licenses/texts/b16db96b93b1d7cf7bea533f572091ec6bca3234fbe0a83038be772ff391a44c.txt` sha256=`b16db96b93b1d7cf7bea533f572091ec6bca3234fbe0a83038be772ff391a44c` bytes=33447 usedBy=1
+- `licenses/texts/b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021.txt` sha256=`b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021` bytes=1064 usedBy=50
+- `licenses/texts/b3d734001a94efff3579978d953391aa7115f877657d25eb54037a43875d078a.txt` sha256=`b3d734001a94efff3579978d953391aa7115f877657d25eb54037a43875d078a` bytes=499 usedBy=1
+- `licenses/texts/b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1.txt` sha256=`b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1` bytes=11357 usedBy=4
+- `licenses/texts/b50b376e7d24a0598488b730c3034ffcd0b58dd36c0913a24b9903a3cfd04bf7.txt` sha256=`b50b376e7d24a0598488b730c3034ffcd0b58dd36c0913a24b9903a3cfd04bf7` bytes=11085 usedBy=1
+- `licenses/texts/b68ad1a3367b825447089e1f8d6829b97f47a89eb78d2f4ebaef4672f5606186.txt` sha256=`b68ad1a3367b825447089e1f8d6829b97f47a89eb78d2f4ebaef4672f5606186` bytes=1121 usedBy=1
+- `licenses/texts/b6f6f01b03ee7e93c0ae96d62ed39527e98a120fb951afc9de456a741ef3f204.txt` sha256=`b6f6f01b03ee7e93c0ae96d62ed39527e98a120fb951afc9de456a741ef3f204` bytes=1082 usedBy=1
+- `licenses/texts/b7c76ff4466a3aeb6a7d903e81b651335e97d64ecb857e2ee9812a36c6fd1acf.txt` sha256=`b7c76ff4466a3aeb6a7d903e81b651335e97d64ecb857e2ee9812a36c6fd1acf` bytes=1085 usedBy=1
+- `licenses/texts/b7e650f3fce5c53249d1cdc608b54df156a97edd636cf9d23498d0cfe7aec63e.txt` sha256=`b7e650f3fce5c53249d1cdc608b54df156a97edd636cf9d23498d0cfe7aec63e` bytes=1085 usedBy=1
+- `licenses/texts/b8c6939380a400f53e11923d50fcc4dd2fa1ba8339fd9d04cda38a0251b6c9b0.txt` sha256=`b8c6939380a400f53e11923d50fcc4dd2fa1ba8339fd9d04cda38a0251b6c9b0` bytes=1082 usedBy=2
+- `licenses/texts/beb9bd1a0546d58969c46a191d36c40a1f3f539eb8f323eccf59e96eb32f3f74.txt` sha256=`beb9bd1a0546d58969c46a191d36c40a1f3f539eb8f323eccf59e96eb32f3f74` bytes=1278 usedBy=1
+- `licenses/texts/bf57759cb84a7d4cd8bb4e006ac10d55b764df44a197eee7e87a873cee3bc1e9.txt` sha256=`bf57759cb84a7d4cd8bb4e006ac10d55b764df44a197eee7e87a873cee3bc1e9` bytes=1278 usedBy=1
+- `licenses/texts/bf7017a73a95ea63bf3716b13ec2bcd79c92942356e3408c6fb66332bad6d977.txt` sha256=`bf7017a73a95ea63bf3716b13ec2bcd79c92942356e3408c6fb66332bad6d977` bytes=1614 usedBy=1
+- `licenses/texts/c081588d8e59e8511f02ba6148e74d087682b408dd283c2560fa5facf62cc2c3.txt` sha256=`c081588d8e59e8511f02ba6148e74d087682b408dd283c2560fa5facf62cc2c3` bytes=1059 usedBy=1
+- `licenses/texts/c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae.txt` sha256=`c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae` bytes=1483 usedBy=8
+- `licenses/texts/c10c1f27337546471e5f7e4e97fdd398b35b9d4e126115dcd22de8d8e65abf6f.txt` sha256=`c10c1f27337546471e5f7e4e97fdd398b35b9d4e126115dcd22de8d8e65abf6f` bytes=1067 usedBy=2
+- `licenses/texts/c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b.txt` sha256=`c16f8dcf1a368b83be78d826ea23de4079fe1b4469a0ab9ee20563f37ff3d44b` bytes=11351 usedBy=13
+- `licenses/texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt` sha256=`c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383` bytes=1141 usedBy=14
+- `licenses/texts/c986bcdb83103d4ddf58aeb7b5302359782e54dc4eea14a0cc27c62dcbd50729.txt` sha256=`c986bcdb83103d4ddf58aeb7b5302359782e54dc4eea14a0cc27c62dcbd50729` bytes=1058 usedBy=1
+- `licenses/texts/c9a75f18b9ab2927829a208fc6aa2cf4e63b8420887ba29cdb265d6619ae82d5.txt` sha256=`c9a75f18b9ab2927829a208fc6aa2cf4e63b8420887ba29cdb265d6619ae82d5` bytes=1071 usedBy=5
+- `licenses/texts/c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566.txt` sha256=`c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566` bytes=1338 usedBy=1
+- `licenses/texts/cc0332a88c2ea21d5f3c1298f966120f4c95196871c3f6bb4fcf615508b93fa1.txt` sha256=`cc0332a88c2ea21d5f3c1298f966120f4c95196871c3f6bb4fcf615508b93fa1` bytes=1581 usedBy=1
+- `licenses/texts/cc117d90b498b32b11a886f279b359da16a73c3b01efbb2f5cc004b20262334e.txt` sha256=`cc117d90b498b32b11a886f279b359da16a73c3b01efbb2f5cc004b20262334e` bytes=10832 usedBy=1
+- `licenses/texts/cd29cb316eb7a949599133073c5f5fc8d75d19ed21bdae8b0d4d1c32c5ccf117.txt` sha256=`cd29cb316eb7a949599133073c5f5fc8d75d19ed21bdae8b0d4d1c32c5ccf117` bytes=653 usedBy=1
+- `licenses/texts/ce4868c8e4ebe47a7d4b3c93dbf6b802033e5ae2fa7638098173f80836daac60.txt` sha256=`ce4868c8e4ebe47a7d4b3c93dbf6b802033e5ae2fa7638098173f80836daac60` bytes=1501 usedBy=3
+- `licenses/texts/cfb1806058da831762bbfd08d2f44da0f4cba49339e0782d8985ed84d42de75e.txt` sha256=`cfb1806058da831762bbfd08d2f44da0f4cba49339e0782d8985ed84d42de75e` bytes=3876 usedBy=1
+- `licenses/texts/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt` sha256=`cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` bytes=11358 usedBy=3
+- `licenses/texts/cfdb7491dfa8800a1d561957d6a072ad63a6305ffa48386d04eae8eac8d65e8a.txt` sha256=`cfdb7491dfa8800a1d561957d6a072ad63a6305ffa48386d04eae8eac8d65e8a` bytes=1135 usedBy=1
+- `licenses/texts/d2e7ec5355c96eeade56b09187ceb48a6a30299da3ce7531a66d3d11405ab963.txt` sha256=`d2e7ec5355c96eeade56b09187ceb48a6a30299da3ce7531a66d3d11405ab963` bytes=1070 usedBy=1
+- `licenses/texts/d5c22aa3118d240e877ad41c5d9fa232f9c77d757d4aac0c2f943afc0a95e0ef.txt` sha256=`d5c22aa3118d240e877ad41c5d9fa232f9c77d757d4aac0c2f943afc0a95e0ef` bytes=1082 usedBy=1
+- `licenses/texts/d741e57d5f865e294df801f96b7b5161a88b211df65887e4358d271c9fc5fb4f.txt` sha256=`d741e57d5f865e294df801f96b7b5161a88b211df65887e4358d271c9fc5fb4f` bytes=4362 usedBy=2
+- `licenses/texts/dbe1fff0fb1314b6af94f161511406275cf01c5a32441fbf24528a57a051d599.txt` sha256=`dbe1fff0fb1314b6af94f161511406275cf01c5a32441fbf24528a57a051d599` bytes=2003 usedBy=1
+- `licenses/texts/dc91f8200e4b2a1f9261035d4c18c33c246911a6c0f7b543d75347e61b249cff.txt` sha256=`dc91f8200e4b2a1f9261035d4c18c33c246911a6c0f7b543d75347e61b249cff` bytes=1059 usedBy=1
+- `licenses/texts/debe6fed7ac143217c7f533759c54b14f18cd01d5fe195c51d83c2ae2d136cb4.txt` sha256=`debe6fed7ac143217c7f533759c54b14f18cd01d5fe195c51d83c2ae2d136cb4` bytes=11670 usedBy=1
+- `licenses/texts/e1c1975c3474cce31722836f101a40ffaf1cc784e4d2f38ce3e77b9712934e78.txt` sha256=`e1c1975c3474cce31722836f101a40ffaf1cc784e4d2f38ce3e77b9712934e78` bytes=1061 usedBy=2
+- `licenses/texts/e20fa2b8e0a2565f24a792b94b4bf4b6c2b9d36f781d8a9516e218a036e6677a.txt` sha256=`e20fa2b8e0a2565f24a792b94b4bf4b6c2b9d36f781d8a9516e218a036e6677a` bytes=1056 usedBy=1
+- `licenses/texts/e271993808fec50ab29350b39539cdec611a9103f827e0aa26d61da70e2d33f8.txt` sha256=`e271993808fec50ab29350b39539cdec611a9103f827e0aa26d61da70e2d33f8` bytes=2371 usedBy=2
+- `licenses/texts/e2e245f2b566d0bfafb0f6a04c16b82d710c4e6e7d799e39bb4ef6e541b85b98.txt` sha256=`e2e245f2b566d0bfafb0f6a04c16b82d710c4e6e7d799e39bb4ef6e541b85b98` bytes=1050 usedBy=1
+- `licenses/texts/e3ba223bb1423f0aad8c3dfce0fe3148db48926d41e6fbc3afbbf5ff9e1c89cb.txt` sha256=`e3ba223bb1423f0aad8c3dfce0fe3148db48926d41e6fbc3afbbf5ff9e1c89cb` bytes=10398 usedBy=1
+- `licenses/texts/e475608ecd30dc66db8a4c8777ded0bcc7e4d51d317ce77046dc8a722249bbfe.txt` sha256=`e475608ecd30dc66db8a4c8777ded0bcc7e4d51d317ce77046dc8a722249bbfe` bytes=1065 usedBy=1
+- `licenses/texts/eafbfa606bc005ed7fd2f623d65af17ffe4ef7c017221ac14405bf4140771ea9.txt` sha256=`eafbfa606bc005ed7fd2f623d65af17ffe4ef7c017221ac14405bf4140771ea9` bytes=1057 usedBy=1
+- `licenses/texts/eb69613e00e596e13d2f58e820aee10e9d51754b91d7111bc997f1fc90791f66.txt` sha256=`eb69613e00e596e13d2f58e820aee10e9d51754b91d7111bc997f1fc90791f66` bytes=1088 usedBy=1
+- `licenses/texts/ecc269ef87fd38a1d98e30bfac9ba964a9dbd9315c3770fed98d4d7cb5882055.txt` sha256=`ecc269ef87fd38a1d98e30bfac9ba964a9dbd9315c3770fed98d4d7cb5882055` bytes=1049 usedBy=1
+- `licenses/texts/ed60d479b8fd1f64e9cbc3de449a16a53ac1b3d1b6aeb9bf9d190a8e93061b44.txt` sha256=`ed60d479b8fd1f64e9cbc3de449a16a53ac1b3d1b6aeb9bf9d190a8e93061b44` bytes=1065 usedBy=1
+- `licenses/texts/edd65bdd88957a205c47d53fa499eed8865a70320f0f03f6391668cb304ea376.txt` sha256=`edd65bdd88957a205c47d53fa499eed8865a70320f0f03f6391668cb304ea376` bytes=11349 usedBy=1
+- `licenses/texts/efcfee7981ff72431fffb06925cad00a23dce079ed4354f61030ad5abdb78829.txt` sha256=`efcfee7981ff72431fffb06925cad00a23dce079ed4354f61030ad5abdb78829` bytes=1076 usedBy=1
+- `licenses/texts/f025ccfb7dfb6bdfedc75ca0f67acc69e6fb4998143d834f7c2f38a29989680f.txt` sha256=`f025ccfb7dfb6bdfedc75ca0f67acc69e6fb4998143d834f7c2f38a29989680f` bytes=731 usedBy=1
+- `licenses/texts/f1fa5f9e9d8f7827ae2235e742dd00bdf6106d4c5753df928e521d7541b7f9b6.txt` sha256=`f1fa5f9e9d8f7827ae2235e742dd00bdf6106d4c5753df928e521d7541b7f9b6` bytes=1134 usedBy=1
+- `licenses/texts/f51ac2c59a222f7476ce507ca879960e2b64ea64bb2786eefdbeb7b0b538d1b7.txt` sha256=`f51ac2c59a222f7476ce507ca879960e2b64ea64bb2786eefdbeb7b0b538d1b7` bytes=1071 usedBy=1
+- `licenses/texts/f59f5a78193597e04fd932ee9af86254d14d08be5c9d0e003ab888feccce2161.txt` sha256=`f59f5a78193597e04fd932ee9af86254d14d08be5c9d0e003ab888feccce2161` bytes=1082 usedBy=1
+- `licenses/texts/f6d3f84b39d597c19748c6b50a04abe1634edb3c0b15392daa217ec44119f652.txt` sha256=`f6d3f84b39d597c19748c6b50a04abe1634edb3c0b15392daa217ec44119f652` bytes=449 usedBy=1
+- `licenses/texts/f7bdb3426d045cd50efd4953026e3eb5a83d0199f458a075602611b9344da5b9.txt` sha256=`f7bdb3426d045cd50efd4953026e3eb5a83d0199f458a075602611b9344da5b9` bytes=1125 usedBy=1
+- `licenses/texts/f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1.txt` sha256=`f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1` bytes=1995 usedBy=1
+- `licenses/texts/fb77f0a9c53e473abe5103c8632ef9f0f2874d4fb3f17cb2d8c661aab9cee9d7.txt` sha256=`fb77f0a9c53e473abe5103c8632ef9f0f2874d4fb3f17cb2d8c661aab9cee9d7` bytes=1097 usedBy=1
+- `licenses/texts/fdd55e2b2da854b0fbdc1e607df7c2ba1e1ebf91ecb77c515511ebeef972bc8f.txt` sha256=`fdd55e2b2da854b0fbdc1e607df7c2ba1e1ebf91ecb77c515511ebeef972bc8f` bytes=1093 usedBy=1
+- `licenses/texts/ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2.txt` sha256=`ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2` bytes=1060 usedBy=1

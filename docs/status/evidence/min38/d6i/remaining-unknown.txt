@@ -1,0 +1,12 @@
+MIN-38 D6-I remaining UNKNOWN license/notice packages
+
+locked=307 traceable=306 unknown=1 (registry=0, rune=1, workspace=0)
+registry provenance: entries=7 verified=7 issues=0 stale=0
+rune-a11y upstream evidence manifest errors=0
+clear_for_release=false (--require-clear fails closed; engineering gate, not legal advice)
+
+- license:rune-a11y@0.0.1 [rune] status=UNKNOWN declared='MIT' repo='https://github.com/anomalyco/rune'
+  reason=rune-a11y remains UNKNOWN: AccessKit commits f3026222/6d0a5fe and kurbo 0.8.3 license texts are pinned/hash-verified, but Chromium upstream revision and complete Chromium-derived file-level boundary are not verifiable; no combined SPDX expression or legal conclusion is invented
+
+D6-I result: AccessKit commits f3026222/6d0a5fe (crate versions and official LICENSE-MIT/LICENSE-APACHE/LICENSE.chromium texts) and kurbo 0.8.3 (LICENSE-MIT/LICENSE-APACHE, crate vcs commit 1ca29449...) are pinned and hash-verified. Chromium exact upstream commit/version and the complete Chromium-derived final file-level boundary remain unverified; rune-a11y stays UNKNOWN and --require-clear stays fail-closed. No combined SPDX expression or legal conclusion is asserted.
+total=1 registry=0 rune=1 workspace=0

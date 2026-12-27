@@ -1,0 +1,3 @@
+command: python3 .github/scripts/desktop_release_inventory.py --output-dir <tmp> --require-clear
+DESKTOP_RELEASE_INPUTS_BLOCKED: 1 UNKNOWN license packages block stable and release; inventory summary clear_for_release is not true; package rune-a11y@0.0.1 is not traceable; package rune-a11y@0.0.1 has no valid license
+exit_code=1
