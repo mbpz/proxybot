@@ -54,7 +54,22 @@ REQUIRED_SECRETS = [
     "DESKTOP_APPLE_NOTARY_KEY_P8_BASE64",
 ]
 SENSITIVE_ENV = REQUIRED_SECRETS
-REQUIRED_TOOLS = ["codesign", "security", "xcrun", "spctl", "ditto", "python3"]
+SYSTEM_TOOL_PATHS = {
+    "codesign": "/usr/bin/codesign",
+    "security": "/usr/bin/security",
+    "xcrun": "/usr/bin/xcrun",
+    "spctl": "/usr/sbin/spctl",
+    "ditto": "/usr/bin/ditto",
+    "python3": "/usr/bin/python3",
+}
+TEST_ONLY_FAKE_MARKER = "TEST_ONLY_FAKE_TOOLS"
+PRIVATE_KEY_MARKERS = [
+    "-----BEGIN PRIVATE KEY-----",
+    "-----BEGIN RSA PRIVATE KEY-----",
+    "-----BEGIN EC PRIVATE KEY-----",
+    "-----BEGIN ENCRYPTED PRIVATE KEY-----",
+    "PRIVATE KEY-----",
+]
 REQUIRED_ARCHIVE_FILES = [
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
@@ -148,21 +163,64 @@ def validate_icns(data: bytes) -> None:
     require(off == len(data) and chunks > 0, "icon malformed chunk table")
 
 
-def require_credentials_and_tools() -> None:
+def require_credentials() -> None:
     missing = [name for name in REQUIRED_SECRETS if not os.environ.get(name)]
     if missing:
         raise StableError("missing required Apple signing/notarization credential names: " + ", ".join(missing))
-    missing_tools = [tool for tool in REQUIRED_TOOLS if shutil.which(tool) is None]
-    if missing_tools:
-        raise StableError("missing required macOS signing/notarization tools: " + ", ".join(missing_tools))
+
+
+def resolve_trusted_tools(fake_tool_dir: str | None = None) -> dict[str, str]:
+    """Resolve only fixed macOS system tool paths; fake tools require explicit test-only marker/flag."""
+    if fake_tool_dir:
+        directory = Path(fake_tool_dir).resolve()
+        require(directory.is_dir(), f"test-only fake tool directory missing: {directory}")
+        require((directory / TEST_ONLY_FAKE_MARKER).is_file(),
+                "test-only fake tool directory missing TEST_ONLY_FAKE_TOOLS marker; refusing inherited PATH activation")
+        tools = {name: str(directory / name) for name in SYSTEM_TOOL_PATHS}
+    else:
+        tools = dict(SYSTEM_TOOL_PATHS)
+    missing = [name for name, path in tools.items()
+               if not Path(path).is_file() or not os.access(path, os.X_OK)]
+    if missing:
+        raise StableError("missing required macOS signing/notarization tools (fixed trusted paths): " + ", ".join(missing))
+    return tools
 
 
 def sensitive_values() -> list[str]:
-    values = []
+    values: list[str] = []
     for name in SENSITIVE_ENV:
         value = os.environ.get(name, "")
         if value:
             values.append(value)
+    # Include decoded credential bytes/text and common derived forms so a tool that prints
+    # decoded P8/P12 content (not only the base64 env value) is caught.
+    for name in ("DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64", "DESKTOP_APPLE_NOTARY_KEY_P8_BASE64"):
+        raw = os.environ.get(name, "")
+        if not raw:
+            continue
+        try:
+            decoded = base64.b64decode(raw, validate=True)
+        except Exception:
+            continue
+        if not decoded:
+            continue
+        for err in ("ignore", "replace"):
+            text = decoded.decode("utf-8", errors=err)
+            if len(text) >= 4:
+                values.append(text)
+                stripped = text.strip()
+                if len(stripped) >= 4 and stripped not in values:
+                    values.append(stripped)
+                for line in text.splitlines():
+                    line = line.strip()
+                    if len(line) >= 8 and line not in values:
+                        values.append(line)
+        # Also catch base64 of decoded text form.
+        text = decoded.decode("utf-8", errors="ignore")
+        if len(text) >= 4:
+            derived_b64 = base64.b64encode(text.encode("utf-8")).decode("ascii")
+            if derived_b64 not in values:
+                values.append(derived_b64)
     return values
 
 
@@ -170,6 +228,15 @@ def check_secret_leak(text: str, label: str, values: list[str]) -> None:
     for value in values:
         if len(value) >= 4 and value in text:
             raise StableError(f"secret material leaked in {label}; refusing to continue")
+    upper = text.upper()
+    for marker in PRIVATE_KEY_MARKERS:
+        if marker in upper:
+            raise StableError(f"private-key/PEM material detected in {label}; refusing to continue")
+
+
+def sanitized_tool_env() -> dict[str, str]:
+    """Child tools receive no DESKTOP_* credential env; credentials passed explicitly."""
+    return {key: value for key, value in os.environ.items() if not key.startswith("DESKTOP_")}
 
 
 def normalize_output(text: str, replacements: list[tuple[str, str]]) -> str:
@@ -193,7 +260,7 @@ def tool_run(cmd: list[str], *, label: str, secrets: list[str], replacements: li
             text=True,
             encoding="utf-8",
             errors="replace",
-            env=os.environ.copy(),
+            env=sanitized_tool_env(),
             timeout=timeout,
             check=False,
         )
@@ -305,7 +372,40 @@ def make_deterministic_tar(archive: Path, root: Path, names: list[str]) -> None:
                     tar.addfile(info, io.BytesIO(data))
 
 
-def validate_inventory_dir(inventory_dir: Path, version: str) -> tuple[dict, dict]:
+def require_cleared_inventory(inventory: dict, *, allow_test_fixture: bool = False) -> None:
+    """Reuse inventory's fail-closed clearance rules; no unresolved inventory may be signed."""
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    try:
+        from desktop_release_inventory import require_clear_failures
+    except ImportError as error:
+        raise StableError(f"cannot import inventory clearance gate: {error}") from error
+    failures = list(require_clear_failures(inventory))
+    summary = inventory.get("summary") or {}
+    for key in ("unknown_registry_packages", "unknown_rune_packages", "unknown_workspace_packages"):
+        if summary.get(key, 0):
+            failures.append(f"inventory summary {key}={summary.get(key)}")
+    if summary.get("unknown_packages"):
+        failures.append("inventory summary unknown_packages is not empty")
+    if summary.get("provenance_manifest_errors", 0):
+        failures.append("inventory provenance_manifest_errors is non-zero")
+    if summary.get("stale_provenance_entries", 0):
+        failures.append("inventory stale_provenance_entries is non-zero")
+    provenance = inventory.get("licenseProvenance") or {}
+    if provenance.get("issues"):
+        failures.append("inventory licenseProvenance issues present")
+    if provenance.get("staleEntries"):
+        failures.append("inventory licenseProvenance staleEntries present")
+    if inventory.get("unknowns"):
+        failures.append("inventory unknowns list is not empty")
+    if inventory.get("testOnlyClearedFixture") and not allow_test_fixture:
+        failures.append("test-only cleared inventory fixture cannot be used for production signing")
+    if failures:
+        raise StableError("stable signing requires a cleared license inventory: " + "; ".join(failures[:10]))
+
+
+def validate_inventory_dir(inventory_dir: Path, version: str, *, allow_test_fixture: bool = False) -> tuple[dict, dict]:
     require(inventory_dir.is_dir(), f"inventory directory missing: {inventory_dir}")
     required = [
         "THIRD_PARTY_INVENTORY.json", "THIRD_PARTY_SBOM.cdx.json",
@@ -345,13 +445,14 @@ def validate_inventory_dir(inventory_dir: Path, version: str) -> tuple[dict, dic
         copy = inventory_dir / "licenses" / name
         require(copy.is_file() and sha256_file(copy) == item.get("sha256"),
                 f"pinned license copy mismatch: {name}")
+    require_cleared_inventory(inventory, allow_test_fixture=allow_test_fixture)
     return inventory, sbom
 
 
 def stage_candidate(binary: Path, inventory_dir: Path, dist_root: Path, tag: str, version: str,
-                    commit: str, replacements: list[tuple[str, str]]) -> dict:
+                    commit: str, replacements: list[tuple[str, str]], *, allow_test_fixture: bool = False) -> dict:
     validate_macho_arm64(binary)
-    inventory, sbom = validate_inventory_dir(inventory_dir, version)
+    inventory, sbom = validate_inventory_dir(inventory_dir, version, allow_test_fixture=allow_test_fixture)
     require(ICON_SOURCE.is_file(), "desktop/assets/ProxyBot.icns missing")
     icon_bytes = ICON_SOURCE.read_bytes()
     validate_icns(icon_bytes)
@@ -431,7 +532,9 @@ def sign_command(args: argparse.Namespace) -> int:
         raise StableError(f"output directory must be empty/new: {output_dir}")
     require(binary.is_file(), f"binary missing: {binary}")
     require(args.notary_timeout_seconds > 0, "notary timeout must be positive")
-    require_credentials_and_tools()
+    require_credentials()
+    tools = resolve_trusted_tools(args.test_only_fake_tool_dir)
+    allow_test_fixture = bool(args.test_only_fake_tool_dir)
     secrets = sensitive_values()
     work = Path(tempfile.mkdtemp(prefix="proxybot-stable-work-"))
     signing_tmp = work / "signing"
@@ -456,7 +559,10 @@ def sign_command(args: argparse.Namespace) -> int:
             (str(REPO), "<worktree>"),
             (os.path.expanduser("~"), "<home>"),
         ]
-        inventory_info = stage_candidate(binary, inventory_dir, dist_root, args.tag, args.version, args.commit, replacements)
+        inventory_info = stage_candidate(
+            binary, inventory_dir, dist_root, args.tag, args.version, args.commit, replacements,
+            allow_test_fixture=allow_test_fixture,
+        )
         # Temp keychain + credentials, always cleaned in finally.
         signing_tmp.mkdir(mode=0o700)
         keychain = signing_tmp / "proxybot-stable.keychain-db"
@@ -477,22 +583,22 @@ def sign_command(args: argparse.Namespace) -> int:
         kc_password = os.environ["DESKTOP_MACOS_KEYCHAIN_PASSWORD"]
         p12_password = os.environ["DESKTOP_MACOS_DEVELOPER_ID_P12_PASSWORD"]
         try:
-            create_kc = tool_run(["security", "create-keychain", "-p", kc_password, str(keychain)],
+            create_kc = tool_run([tools["security"], "create-keychain", "-p", kc_password, str(keychain)],
                                  label="security create-keychain", secrets=secrets, replacements=replacements)
             require_tool_ok(create_kc)
             for cmd, label in [
-                (["security", "set-keychain-settings", "-lut", "21600", str(keychain)], "security set-keychain-settings"),
-                (["security", "unlock-keychain", "-p", kc_password, str(keychain)], "security unlock-keychain"),
-                (["security", "import", str(p12_path), "-k", str(keychain), "-P", p12_password,
-                  "-T", "/usr/bin/codesign", "-T", "/usr/bin/security"], "security import"),
-                (["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s",
+                ([tools["security"], "set-keychain-settings", "-lut", "21600", str(keychain)], "security set-keychain-settings"),
+                ([tools["security"], "unlock-keychain", "-p", kc_password, str(keychain)], "security unlock-keychain"),
+                ([tools["security"], "import", str(p12_path), "-k", str(keychain), "-P", p12_password,
+                  "-T", tools["codesign"], "-T", tools["security"]], "security import"),
+                ([tools["security"], "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s",
                   "-k", kc_password, str(keychain)], "security set-key-partition-list"),
             ]:
                 res = tool_run(cmd, label=label, secrets=secrets, replacements=replacements)
                 require_tool_ok(res)
             identity = os.environ.get("DESKTOP_MACOS_SIGNING_IDENTITY", "").strip()
             if not identity:
-                found = tool_run(["security", "find-identity", "-v", "-p", "codesigning", str(keychain)],
+                found = tool_run([tools["security"], "find-identity", "-v", "-p", "codesigning", str(keychain)],
                                  label="security find-identity", secrets=secrets, replacements=replacements)
                 require_tool_ok(found)
                 ids = re.findall(r'"((?:Developer ID Application: )[^"]+)"', found["stdout"] + found["stderr"])
@@ -502,24 +608,24 @@ def sign_command(args: argparse.Namespace) -> int:
                     "signing identity must be a Developer ID Application identity")
             app = dist_root / BUNDLE_NAME
             sign_res = tool_run([
-                "codesign", "--force", "--options", "runtime", "--timestamp",
+                tools["codesign"], "--force", "--options", "runtime", "--timestamp",
                 "--keychain", str(keychain), "--sign", identity, str(app),
             ], label="codesign sign", secrets=secrets, replacements=replacements)
             require_tool_ok(sign_res)
-            verify_res = tool_run(["codesign", "--verify", "--strict", "--verbose=2", str(app)],
+            verify_res = tool_run([tools["codesign"], "--verify", "--strict", "--verbose=2", str(app)],
                                   label="codesign verify", secrets=secrets, replacements=replacements)
             require_tool_ok(verify_res)
-            inspect_res = tool_run(["codesign", "-d", "--verbose=4", str(app)],
+            inspect_res = tool_run([tools["codesign"], "-d", "--verbose=4", str(app)],
                                    label="codesign inspect", secrets=secrets, replacements=replacements)
             require_tool_ok(inspect_res)
             codesign_parsed = parse_codesign_inspect(inspect_res["text"])
 
-            ditto_res = tool_run(["ditto", "-c", "-k", "--keepParent", str(app), str(notary_zip)],
+            ditto_res = tool_run([tools["ditto"], "-c", "-k", "--keepParent", str(app), str(notary_zip)],
                                  label="ditto notarize zip", secrets=secrets, replacements=replacements)
             require_tool_ok(ditto_res)
             require(notary_zip.is_file() and notary_zip.stat().st_size > 0, "ditto did not create notarization zip")
             notary_res = tool_run([
-                "xcrun", "notarytool", "submit", str(notary_zip),
+                tools["xcrun"], "notarytool", "submit", str(notary_zip),
                 "--key", str(notary_key_path),
                 "--key-id", os.environ["DESKTOP_APPLE_NOTARY_KEY_ID"],
                 "--issuer", os.environ["DESKTOP_APPLE_NOTARY_ISSUER_ID"],
@@ -529,24 +635,24 @@ def sign_command(args: argparse.Namespace) -> int:
             require_tool_ok(notary_res)
             notary_parsed = parse_notary_json(notary_res["stdout"])
 
-            staple_res = tool_run(["xcrun", "stapler", "staple", str(app)],
+            staple_res = tool_run([tools["xcrun"], "stapler", "staple", str(app)],
                                   label="stapler staple", secrets=secrets, replacements=replacements)
             require_tool_ok(staple_res)
-            validate_res = tool_run(["xcrun", "stapler", "validate", str(app)],
+            validate_res = tool_run([tools["xcrun"], "stapler", "validate", str(app)],
                                     label="stapler validate", secrets=secrets, replacements=replacements)
             require_tool_ok(validate_res)
             parse_stapler_validate(validate_res["text"])
-            post_staple_verify = tool_run(["codesign", "--verify", "--strict", "--verbose=2", str(app)],
+            post_staple_verify = tool_run([tools["codesign"], "--verify", "--strict", "--verbose=2", str(app)],
                                           label="codesign verify after stapler", secrets=secrets, replacements=replacements)
             require_tool_ok(post_staple_verify)
-            spctl_res = tool_run(["spctl", "--assess", "--type", "execute", "--verbose=4", str(app)],
+            spctl_res = tool_run([tools["spctl"], "--assess", "--type", "execute", "--verbose=4", str(app)],
                                  label="spctl Gatekeeper", secrets=secrets, replacements=replacements)
             require_tool_ok(spctl_res)
             spctl_assessment = parse_spctl(spctl_res["text"])
         finally:
             try:
                 if keychain.exists():
-                    tool_run(["security", "delete-keychain", str(keychain)], label="security delete-keychain",
+                    tool_run([tools["security"], "delete-keychain", str(keychain)], label="security delete-keychain",
                              secrets=secrets, replacements=replacements)
             except Exception:
                 pass
@@ -681,7 +787,11 @@ def sign_command(args: argparse.Namespace) -> int:
         for path in sorted(final_stage.rglob("*")):
             if path.is_file():
                 data = path.read_bytes()
-                text = data.decode("utf-8", errors="ignore")
+                try:
+                    text = data.decode("utf-8")
+                except UnicodeDecodeError:
+                    # Binary payloads (Mach-O/ICNS/PNG) are not text outputs; skip only non-UTF8 binary.
+                    continue
                 check_secret_leak(text, f"final output {path.name}", secrets)
         if output_dir.exists():
             if any(output_dir.iterdir()):
@@ -745,6 +855,8 @@ def validate_manifest_file_set(artifact_dir: Path, manifest: dict) -> dict:
 
 def verify_command(args: argparse.Namespace) -> int:
     parse_stable_identity(args.tag, args.version, args.commit)
+    trusted_tools = resolve_trusted_tools(args.test_only_fake_tool_dir)
+    allow_test_fixture = bool(args.test_only_fake_tool_dir)
     artifact_dir = Path(args.artifact_dir)
     require(artifact_dir.is_dir(), f"stable artifact dir missing: {artifact_dir}")
     manifest_path = artifact_dir / MANIFEST_NAME
@@ -907,6 +1019,7 @@ def verify_command(args: argparse.Namespace) -> int:
                 and inventory.get("scope", {}).get("lockfile_sha256") == sha256_file(LOCK),
                 "stable inventory version/lock hash mismatch")
         require((resources / "THIRD_PARTY_SBOM.cdx.json").is_file(), "stable SBOM missing")
+        require_cleared_inventory(inventory, allow_test_fixture=allow_test_fixture)
         scripts_dir = str(Path(__file__).resolve().parent)
         if scripts_dir not in sys.path:
             sys.path.insert(0, scripts_dir)
@@ -919,13 +1032,11 @@ def verify_command(args: argparse.Namespace) -> int:
         except LicenseError as error:
             raise StableError(f"stable license/notice bundle integrity failed: {error}") from error
         # Re-check non-secret macOS verification tools on the extracted stapled app.
-        for tool in ("codesign", "xcrun", "spctl"):
-            require(shutil.which(tool) is not None, f"required verification tool missing: {tool}")
         replacements = [(str(tmp), "<verify-tmp>")]
-        verify_res = tool_run(["codesign", "--verify", "--strict", "--verbose=2", str(app)],
+        verify_res = tool_run([trusted_tools["codesign"], "--verify", "--strict", "--verbose=2", str(app)],
                               label="codesign verify recheck", secrets=[], replacements=replacements)
         require_tool_ok(verify_res)
-        inspect_res = tool_run(["codesign", "-d", "--verbose=4", str(app)],
+        inspect_res = tool_run([trusted_tools["codesign"], "-d", "--verbose=4", str(app)],
                                label="codesign inspect recheck", secrets=[], replacements=replacements)
         require_tool_ok(inspect_res)
         recheck_cs = parse_codesign_inspect(inspect_res["text"])
@@ -933,11 +1044,11 @@ def verify_command(args: argparse.Namespace) -> int:
                 and recheck_cs["teamIdentifier"] == parsed_cs["teamIdentifier"]
                 and recheck_cs["identifier"] == parsed_cs["identifier"],
                 "codesign recheck authority/team/identifier differs from receipt")
-        staple_recheck = tool_run(["xcrun", "stapler", "validate", str(app)],
+        staple_recheck = tool_run([trusted_tools["xcrun"], "stapler", "validate", str(app)],
                                   label="stapler validate recheck", secrets=[], replacements=replacements)
         require_tool_ok(staple_recheck)
         parse_stapler_validate(staple_recheck["text"])
-        spctl_recheck = tool_run(["spctl", "--assess", "--type", "execute", "--verbose=4", str(app)],
+        spctl_recheck = tool_run([trusted_tools["spctl"], "--assess", "--type", "execute", "--verbose=4", str(app)],
                                  label="spctl recheck", secrets=[], replacements=replacements)
         require_tool_ok(spctl_recheck)
         parse_spctl(spctl_recheck["text"])
@@ -962,12 +1073,16 @@ def main() -> int:
     sign.add_argument("--commit", required=True)
     sign.add_argument("--output-dir", required=True)
     sign.add_argument("--notary-timeout-seconds", type=int, default=1800)
+    sign.add_argument("--test-only-fake-tool-dir",
+                      help="TEST ONLY: explicit fake tool directory (requires TEST_ONLY_FAKE_TOOLS marker); production uses fixed system paths")
     verify = sub.add_parser("verify", help="verify final stable archive/manifest/receipt and tool signatures")
     verify.add_argument("--artifact-dir", required=True)
     verify.add_argument("--tag", required=True)
     verify.add_argument("--version", required=True)
     verify.add_argument("--commit", required=True)
     verify.add_argument("--expected-sha256")
+    verify.add_argument("--test-only-fake-tool-dir",
+                        help="TEST ONLY: explicit fake tool directory (requires TEST_ONLY_FAKE_TOOLS marker); production uses fixed system paths")
     args = parser.parse_args()
     try:
         if args.command == "sign":

@@ -5,10 +5,15 @@
   `.agents/worktrees/claude-pb2-d6k-stable-signing`
 - **Base:** `main@99b83073752a95b4325dd6bc7f69769a1f29f513` (D6-J accepted).
 - **Status:** **D6-K credential-gated orchestration implemented and fake-tool
-  verified; pending supervisor review. NOT A RELEASE / NOT DONE.** Real Apple
+  verified; review follow-up fixes applied in a new commit; pending supervisor
+  review. NOT A RELEASE / NOT DONE.** Real Apple
   credentials, Developer ID signing, notarytool, stapling, Gatekeeper and clean
   external Mac validation remain **BLOCKED / UNKNOWN** and were not executed.
   No main/push/Linear/tag/Release change occurred.
+- **Review follow-up:** commit `d6256c3` was not merged; three review findings
+  were fixed in a new independent commit (see §7). The parent
+  `docs/status/evidence/min38/MANIFEST.sha256` was intentionally not modified
+  in this follow-up (supervisor handles d6i/d6k adjacency at merge).
 - **Isolation / ownership:** changed
   `.github/scripts/desktop_stable_sign.py` (new),
   `.github/scripts/desktop_stable_sign_test.py` (new),
@@ -109,7 +114,8 @@ step with step-level secrets):
 
 `desktop_stable_sign_test.py` (fake `security`/`codesign`/`xcrun`/`ditto`/
 `spctl` only; no Apple contact, no real secrets, no real signing/notarization,
-no publication) passed **40 cases**:
+no publication) passed **46 cases** (original 40 plus review follow-up cases in
+§7):
 
 - success path: fake sign -> final stable archive/manifest/receipt ->
   `verify` PASS with recheck;
@@ -132,7 +138,12 @@ no publication) passed **40 cases**:
 - a real unsigned Preview artifact produced by the existing packager is
   rejected by stable `verify`;
 - every fake failure/success check verified no leftover signing temp/staging/
-  keychain (`delete-keychain` called; scratch clean).
+  keychain (`delete-keychain` called; scratch clean);
+- review-follow-up cases: direct unresolved-inventory sign rejection, direct
+  `validate_inventory_dir` rejection, test-only fixture marker blocked in
+  production mode, child env contains no `DESKTOP_*` credentials, fixed system
+  tool paths ignore inherited PATH and markerless fake tool dir is rejected,
+  decoded P8/decoded P12/PEM private-key marker leak outputs rejected.
 
 ## 5. K5 — Workflow dry-run and blockers
 
@@ -148,8 +159,8 @@ no publication) passed **40 cases**:
   notarytool submission, stapling, Gatekeeper and clean external Mac
   validation were not executed; no real secrets were read. Current main has
   `rune-a11y@0.0.1` as UNKNOWN, so the workflow's `--require-clear` license gate
-  keeps a real credential run fail-closed until D6-I or other license clearance
-  resolves it. Windows/物理设备/Gateway privileged validation and release/GA
+  **and the signer's own `require_cleared_inventory` check** keep a real
+  credential run fail-closed until D6-I or other license clearance resolves it. Windows/物理设备/Gateway privileged validation and release/GA
   publication remain blocked. Fake tools validate orchestration only and are
   not a real signing/notarization/Gatekeeper receipt.
 
@@ -160,7 +171,7 @@ no publication) passed **40 cases**:
   step-level-secret/dry-run/no-publish assertions (`contract-test.txt`).
 - Preflight with credentials unset: `DESKTOP_SIGNING_STATUS: BLOCKED`,
   missing six secret names, `rc=1` (`preflight-no-credentials.txt`).
-- Fake-tool suite: `D6K_STABLE_SIGN_FAKE_TOOLS_OK cases=40 fake_tools_only=true
+- Fake-tool suite: `D6K_STABLE_SIGN_FAKE_TOOLS_OK cases=46 fake_tools_only=true
   real_signing=false` (`fake-tool-tests.log`, `fake-tool-results.json`).
 - Evidence: `docs/status/evidence/min38/d6k/` with `MANIFEST.sha256`;
   `docs/status/evidence/min38/MANIFEST.sha256` updated and verified.
@@ -173,3 +184,48 @@ no publication) passed **40 cases**:
   # python3 .github/scripts/desktop_stable_sign.py sign ... / verify ...
   ```
 - Final commit SHA is reported in the handoff; worktree is clean after commit.
+
+
+## 7. Supervisor review follow-up (new commit; d6256c3 not amended)
+
+Three merge blockers were fixed without changing the earlier commit:
+
+1. **License fail-closed inside the signer/verifier:** `desktop_stable_sign.py`
+   now has `require_cleared_inventory()` which reuses
+   `desktop_release_inventory.require_clear_failures()` and additionally rejects
+   non-zero unknown package counts/lists, provenance errors/issues/stale entries,
+   non-empty `unknowns`, and test-only cleared fixture markers when not in
+   explicit test-only mode. It is called by `validate_inventory_dir()` (used by
+   `sign`) and by `verify_command()` on the extracted final inventory. Direct
+   signing with the current unresolved inventory fails closed before any
+   tool/output; a direct `validate_inventory_dir()` unit check also fails.
+   Positive fake-tool tests now use an explicitly marked
+   `testOnlyClearedFixture` temp copy (not license evidence; production mode
+   rejects that marker); the unresolved current inventory is only a negative
+   fixture.
+2. **Secret isolation / trusted tools:** `tool_run()` now spawns subprocesses
+   with `sanitized_tool_env()` that removes every `DESKTOP_*` variable (raw
+   credentials are passed only via explicit temp file paths/arguments where the
+   real tools require them). Tool resolution no longer uses `shutil.which` or
+   inherited PATH: production uses fixed trusted paths (`/usr/bin/codesign`,
+   `/usr/bin/security`, `/usr/bin/xcrun`, `/usr/sbin/spctl`, `/usr/bin/ditto`,
+   `/usr/bin/python3`). Fake tools require the explicit test-only CLI option
+   `--test-only-fake-tool-dir` **and** a `TEST_ONLY_FAKE_TOOLS` marker file;
+   inherited PATH cannot activate them. The fake-tool suite dumps every child
+   environment and asserts no `DESKTOP_*` keys and no secret values are present;
+   it also verifies fixed-path resolution ignores a fakebin PATH and rejects a
+   markerless fake directory.
+3. **Leak scanning expanded:** `sensitive_values()` now includes raw env secret
+   values, decoded P12/P8 bytes/text/line forms and base64-derived text forms;
+   `check_secret_leak()` also rejects PEM/private-key markers. Scans cover every
+   tool stdout/stderr and all UTF-8 final outputs before publication of the
+   staging directory. New tests reject decoded P8, decoded P12 and PEM
+   private-key marker output from fake tools; all prior leak cases remain.
+
+Verification after fixes: contract `PASS=25`, fake-tool suite `cases=46` PASS,
+no-credential preflight `BLOCKED` rc=1, syntax PASS; evidence rebuilt under
+`docs/status/evidence/min38/d6k/` including `review-fixes.txt` and
+`summary.txt`; its own `MANIFEST.sha256` was regenerated/verified. The parent
+`docs/status/evidence/min38/MANIFEST.sha256` was left untouched per the review
+instruction. Real Apple credentials/signing/notarization/Gatekeeper/clean
+external Mac remain BLOCKED/UNKNOWN; no publication occurred.

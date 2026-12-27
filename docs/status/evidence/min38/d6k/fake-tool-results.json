@@ -1,14 +1,29 @@
 {
   "allPassed": true,
-  "cases": 40,
-  "elapsedSeconds": 14.19,
+  "cases": 46,
+  "elapsedSeconds": 15.87,
   "fakeToolsOnly": true,
   "published": false,
   "realAppleCredentialsUsed": false,
   "realSigningNotarizationPerformed": false,
   "results": [
     {
-      "detail": "archive=proxybot-desktop-0.0.1-stable-macos-arm64.tar.gz receipt_sha256=86988ae5bfc2d4d2766017148c08fb1e8217f55d01b6fe04ce1ebe30a7d3b469",
+      "detail": "DESKTOP_STABLE_BLOCKED: stable signing requires a cleared license inventory: 1 UNKNOWN license packages block stable and release; inventory summary clear_for_release is not true; package rune-a11y@0.0.1 is not traceable; package rune-a11y@0.0.1 has no valid license; inventory summary unknown_rune_packages=1; inventory summary unknown_packages is not empty; inventory unknowns list is not empty",
+      "name": "unresolved-inventory-rejected",
+      "passed": true
+    },
+    {
+      "detail": "unresolved rejected; test-only fixture blocked without test flag",
+      "name": "inventory-clear-gate-direct",
+      "passed": true
+    },
+    {
+      "detail": "no DESKTOP_* child env; fixed system paths ignore PATH; fake dir requires explicit marker",
+      "name": "child-env-and-trusted-tools",
+      "passed": true
+    },
+    {
+      "detail": "archive=proxybot-desktop-0.0.1-stable-macos-arm64.tar.gz receipt_sha256=399c723c008eb319daa72653f55e3a8b5e4937e10d996c8e93323abc3747adec test_only_cleared_fixture=true",
       "name": "fake-sign-and-verify-success",
       "passed": true
     },
@@ -18,7 +33,7 @@
       "passed": true
     },
     {
-      "detail": "DESKTOP_STABLE_BLOCKED: missing required macOS signing/notarization tools: spctl",
+      "detail": "DESKTOP_STABLE_BLOCKED: missing required macOS signing/notarization tools (fixed trusted paths): spctl",
       "name": "missing-tool",
       "passed": true
     },
@@ -128,6 +143,21 @@
       "passed": true
     },
     {
+      "detail": "DESKTOP_STABLE_BLOCKED: secret material leaked in notarytool submit --wait; refusing to continue",
+      "name": "secret-leak-decoded-p8",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: secret material leaked in security find-identity; refusing to continue",
+      "name": "secret-leak-decoded-p12",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: private-key/PEM material detected in codesign sign; refusing to continue",
+      "name": "secret-leak-pem-marker",
+      "passed": true
+    },
+    {
       "detail": "preview tag/version/commit/arch",
       "name": "invalid-sign-inputs-rejected",
       "passed": true
@@ -148,7 +178,7 @@
       "passed": true
     },
     {
-      "detail": "DESKTOP_STABLE_BLOCKED: stable archive checksum mismatch: actual 46e3a092b7cf0e10972770687406edc506713b62c0df17b14059df08cebacf77 != expected 0000000000000000000000000000000000000000000000000000000000000000",
+      "detail": "DESKTOP_STABLE_BLOCKED: stable archive checksum mismatch: actual 2301627b59590bdc63535d63ab970b01a55d7ade3696067453ee5a2530fbeb58 != expected 0000000000000000000000000000000000000000000000000000000000000000",
       "name": "verify-expected-sha-mismatch",
       "passed": true
     },
