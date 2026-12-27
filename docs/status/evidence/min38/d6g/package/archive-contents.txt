@@ -1,7 +1,8 @@
       1083  LICENSE
-       772  ProxyBot.app/Contents/Info.plist
-  58414816  ProxyBot.app/Contents/MacOS/ProxyBot
+       889  ProxyBot.app/Contents/Info.plist
+  58414800  ProxyBot.app/Contents/MacOS/ProxyBot
       1083  ProxyBot.app/Contents/Resources/LICENSE
+    133914  ProxyBot.app/Contents/Resources/ProxyBot.icns
        343  ProxyBot.app/Contents/Resources/RELEASE-STATUS.txt
     619497  ProxyBot.app/Contents/Resources/THIRD_PARTY_INVENTORY.json
     644885  ProxyBot.app/Contents/Resources/THIRD_PARTY_LICENSES.md

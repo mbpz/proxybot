@@ -1333,7 +1333,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "setup-ports",
-      "text": "platform=macos · proxy=65204 · transparent=65205 · web=未监听 · ca=未监听 · lan=198.18.0.1",
+      "text": "platform=macos · proxy=51160 · transparent=51161 · web=未监听 · ca=未监听 · lan=198.18.0.1",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.0,
@@ -1344,14 +1344,14 @@
         "family": "System Font"
       },
       "textSize": [
-        542.67,
+        533.31,
         15.0
       ],
       "baseline": 171.75,
       "inkBounds": [
         218.0,
         159.75,
-        542.67,
+        533.31,
         15.0
       ]
     },
@@ -2066,7 +2066,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "b204d7acd821fecb · Phone Release · Active · tunnel=10.7.0.2 · endpoint=198.18.0.1:51820 · generation=1",
+      "text": "3a1e53ee36f1593f · Phone Release · Active · tunnel=10.7.0.2 · endpoint=198.18.0.1:51820 · generation=1",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 13.0,
@@ -2077,14 +2077,14 @@
         "family": "System Font"
       },
       "textSize": [
-        639.59,
+        636.31,
         16.25
       ],
       "baseline": 371.5,
       "inkBounds": [
         218.0,
         358.5,
-        639.58,
+        636.31,
         16.25
       ]
     },
@@ -2828,7 +2828,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "diagnostics-summary",
-      "text": "phase=running route=setup dark=false connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=13 coalesced=0 dropped_full=0 received=13\ncommands_submitted=11 commands_accepted=11 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=4 first_poll_ms=12 frames=314 input_to_frame_p95_ms=21.007 update_p95_ms=4.012 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\ntraffic_rows=0 total=0 live_received=0 inserted=0 filtered=0 duplicates=0 overflow=0 pending=0 cache_entries=0 cache_bytes=0 paused=false gap=false filter_active=false\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
+      "text": "phase=running route=setup dark=false connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=13 coalesced=0 dropped_full=0 received=13\ncommands_submitted=11 commands_accepted=11 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=4 first_poll_ms=11 frames=314 input_to_frame_p95_ms=15.216 update_p95_ms=3.847 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\ntraffic_rows=0 total=0 live_received=0 inserted=0 filtered=0 duplicates=0 overflow=0 pending=0 cache_entries=0 cache_bytes=0 paused=false gap=false filter_active=false\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
       "color": "#606369ff",
       "textStyle": {
         "size": 11.5,
@@ -3490,7 +3490,7 @@
                               15.0
                             ],
                             "key": "setup-ports",
-                            "name": "platform=macos · proxy=65204 · transparent=65205 · web=未监听 · ca=未监听 · lan=198.18.0.1",
+                            "name": "platform=macos · proxy=51160 · transparent=51161 · web=未监听 · ca=未监听 · lan=198.18.0.1",
                             "role": "label"
                           },
                           {
@@ -3675,7 +3675,7 @@
                                   674.0,
                                   16.3
                                 ],
-                                "name": "b204d7acd821fecb · Phone Release · Active · tunnel=10.7.0.2 · endpoint=198.18.0.1:51820 · generation=1",
+                                "name": "3a1e53ee36f1593f · Phone Release · Active · tunnel=10.7.0.2 · endpoint=198.18.0.1:51820 · generation=1",
                                 "role": "label"
                               },
                               {
@@ -3843,7 +3843,7 @@
                               201.3
                             ],
                             "key": "diagnostics-summary",
-                            "name": "phase=running route=setup dark=false connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=13 coalesced=0 dropped_full=0 received=13\ncommands_submitted=11 commands_accepted=11 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=4 first_poll_ms=12 frames=314 input_to_frame_p95_ms=21.007 update_p95_ms=4.012 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\ntraffic_rows=0 total=0 live_received=0 inserted=0 filtered=0 duplicates=0 overflow=0 pending=0 cache_entries=0 cache_bytes=0 paused=false gap=false filter_active=false\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
+                            "name": "phase=running route=setup dark=false connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=13 coalesced=0 dropped_full=0 received=13\ncommands_submitted=11 commands_accepted=11 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=4 first_poll_ms=11 frames=314 input_to_frame_p95_ms=15.216 update_p95_ms=3.847 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\ntraffic_rows=0 total=0 live_received=0 inserted=0 filtered=0 duplicates=0 overflow=0 pending=0 cache_entries=0 cache_bytes=0 paused=false gap=false filter_active=false\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
                             "role": "label"
                           }
                         ],

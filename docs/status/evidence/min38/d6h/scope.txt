@@ -1,0 +1,9 @@
+issue=MIN-38 / PB2-D6-H App icon and bundle integrity
+base_main=e12a0b25d2df51ba3994848cc09f8d5a7137d5c8
+branch=claude/pb2-d6h-app-icon
+worktree=.agents/worktrees/claude-pb2-d6h-app-icon
+owned_changes=desktop/assets/** desktop/scripts/d6h-app-icon.py desktop/scripts/d6g-arm64-preview-gate.py(icon assertions) .github/scripts/desktop_release_package.py .github/scripts/test-desktop-release-contract.sh(minimal icon sync) docs/status/2026-12-27-min38-d6h-app-icon.md docs/status/evidence/min38/d6h docs/status/evidence/min38/d6g(regenerated icon evidence) docs/status/evidence/min38/MANIFEST.sha256
+not_modified=desktop_release_inventory.py or D6-F provenance/license evidence; desktop/src/**; desktop/tests/**; minimal/; D4/D5 evidence; main/push/Linear/tag/Release
+read_only_used=current inventory/packager/workflow/headless D3/D4/D5 gates; iconutil/sips/file for ICNS validation
+evidence_policy=no iconset directory committed; no absolute paths; no binary/archive/signing receipt; synthetic local tag only; no publication
+status=phase implementation/evidence complete pending supervisor review

@@ -1,0 +1,9 @@
+MIN-38 D6-H BLOCKED / NOT CLAIMED
+- Developer ID signing, hardened runtime, notarization, stapling, Gatekeeper: BLOCKED / not claimed (ad-hoc linker signature may exist)
+- Clean external Mac install/launch/upgrade/uninstall and LaunchServices/Finder: BLOCKED
+- Windows real-window/runtime Preview artifact/signing: BLOCKED (compile-boundary only)
+- Physical iPhone/Android/desktop WireGuard Gateway onboarding/handshake: BLOCKED (MIN-24)
+- Real privileged root/TUN/pf/launchd/WireGuard Gateway start/stop: NOT RUN
+- License closure: 8 UNKNOWN preserved; local package/verify allowed without --require-clear, Preview/stable publication remains fail-closed
+- Release tag/Release/GA/publication: NOT DONE; synthetic local tag only
+- D6-H icon gap: CLOSED (ProxyBot.icns present, validated, hashed in manifest/files/bundle); no icon gap remains

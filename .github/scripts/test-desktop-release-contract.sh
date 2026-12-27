@@ -332,6 +332,7 @@ pass "negative license tests: wrong SPDX/missing text/unknown package rejected"
 pass "negative Rune notice tests: missing BSD/OFL/A11y/root notice rejected (rune-a11y stays UNKNOWN)"
 pass "negative notice/hash tests: tampered notices/license text/recorded hash rejected; --require-clear blocks 8 UNKNOWN"
 
+
 # 4. Preview bundle/archive/manifest + fail-closed negative cases.
 VERSION="$(python3 - "$ROOT/desktop/Cargo.toml" <<'PY'
 import sys, tomllib
@@ -357,6 +358,57 @@ macho(sys.argv[2], 0x01000007)  # x86_64, must be rejected
 Path(sys.argv[3]).write_text("#!/bin/sh\necho fake desktop binary\n")
 os.chmod(sys.argv[3], 0o755)
 PY
+# D6-H package icon source negatives: missing/wrong magic/truncated/empty refuse packaging.
+python3 - "$ROOT" "$TMP/inventory" "$TMP" <<'PY'
+import contextlib, importlib.util, io, pathlib, sys, tempfile, types
+root, inv_dir, tmp = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+sys.path.insert(0, str(root / ".github/scripts"))
+spec = importlib.util.spec_from_file_location("desktop_release_package", root / ".github/scripts/desktop_release_package.py")
+pkg = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pkg)
+valid = (root / "desktop/assets/ProxyBot.icns").read_bytes()
+work = pathlib.Path(tempfile.mkdtemp(prefix="d6h-icon-negative-"))
+
+def expect_package_icon_failure(label, icon_path, needle):
+    old = pkg.ICON_SOURCE
+    pkg.ICON_SOURCE = icon_path
+    try:
+        args = types.SimpleNamespace(
+            binary=str(tmp / "fake-desktop-binary"),
+            tag="desktop-v0.0.1-preview.1",
+            version="0.0.1",
+            commit="0123456789abcdef0123456789abcdef01234567",
+            channel="preview",
+            output_dir=str(work / label),
+            inventory_dir=str(inv_dir),
+            signing_evidence=None,
+        )
+        stderr = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(stderr):
+                pkg.package(args)
+        except SystemExit as exc:
+            assert exc.code != 0
+            output = stderr.getvalue()
+            assert needle in output, f"{label} diagnostic missing {needle!r}: {output!r}"
+        else:
+            raise AssertionError(f"package accepted {label} icon source")
+    finally:
+        pkg.ICON_SOURCE = old
+
+expect_package_icon_failure("missing", work / "missing.icns", "app icon missing")
+for label, data, needle in [
+    ("empty", b"", "empty ICNS app icon"),
+    ("wrong-magic", b"NOTANICNS" + b"\0" * 32, "wrong ICNS app icon magic"),
+    ("truncated", valid[:64], "truncated/trailing ICNS app icon"),
+]:
+    path = work / f"{label}.icns"
+    path.write_bytes(data)
+    expect_package_icon_failure(label, path, needle)
+print("package icon source negative tests passed")
+PY
+pass "negative package icon source tests: missing/wrong-magic/truncated/empty icon refused"
+
 PACKAGE_OUT="$TMP/package-out"
 for bad_arch in x64 script; do
   if python3 "$PACKAGE" package \
@@ -381,7 +433,7 @@ python3 "$PACKAGE" verify --artifact-dir "$PACKAGE_OUT" --channel preview \
   --expected-tag "$TAG" --expected-commit "$COMMIT" > "$TMP/verify.out" 2>&1 || { cat "$TMP/verify.out" >&2; fail "preview verify failed"; }
 grep -qx 'DESKTOP_PREVIEW_VERIFY: PASS' "$TMP/verify.out" || fail "preview verify marker missing"
 python3 - "$PACKAGE_OUT" "$TAG" "$VERSION" "$COMMIT" "$TMP/inventory/THIRD_PARTY_INVENTORY.json" <<'PY'
-import hashlib, json, tarfile, sys
+import hashlib, json, plistlib, tarfile, sys
 from pathlib import Path
 out = Path(sys.argv[1]); tag, version, commit = sys.argv[2:5]
 inv = json.loads(Path(sys.argv[5]).read_text())
@@ -404,6 +456,19 @@ assert manifest["licenses"]["noticeRequiredPackages"] == inv["summary"]["notice_
 assert manifest["licenses"]["thirdPartyLicenses"] == "THIRD_PARTY_LICENSES.md"
 assert manifest["licenses"]["thirdPartyNoticesSha256"] == hashlib.sha256((out / "THIRD_PARTY_NOTICES.md").read_bytes()).hexdigest()
 assert manifest["licenses"]["thirdPartyLicensesSha256"] == hashlib.sha256((out / "THIRD_PARTY_LICENSES.md").read_bytes()).hexdigest()
+bundle_info = plistlib.loads((out / "ProxyBot.app/Contents/Info.plist").read_bytes())
+assert bundle_info["CFBundleIconFile"] == "ProxyBot.icns"
+assert bundle_info["CFBundleIconName"] == "ProxyBot"
+bundle_icon = out / "ProxyBot.app/Contents/Resources/ProxyBot.icns"
+assert bundle_icon.is_file() and bundle_icon.read_bytes()[:4] == b"icns"
+assert manifest["icon"]["file"] == "ProxyBot.app/Contents/Resources/ProxyBot.icns"
+assert manifest["icon"]["sha256"] == hashlib.sha256(bundle_icon.read_bytes()).hexdigest()
+assert manifest["icon"]["bytes"] == bundle_icon.stat().st_size
+assert manifest["icon"]["CFBundleIconFile"] == "ProxyBot.icns"
+assert manifest["icon"]["CFBundleIconName"] == "ProxyBot"
+assert any(r["path"] == "ProxyBot.app/Contents/Resources/ProxyBot.icns"
+           and r["sha256"] == manifest["icon"]["sha256"]
+           and r["bytes"] == manifest["icon"]["bytes"] for r in manifest["files"])
 with tarfile.open(out / manifest["archive"]["name"], "r:gz") as archive:
     members = {m.name: m for m in archive.getmembers()}
     names = set(members)
@@ -416,6 +481,7 @@ for required in [
     "THIRD_PARTY_INVENTORY.json", "THIRD_PARTY_SBOM.cdx.json",
     "RELEASE-STATUS.txt", "LICENSE", "licenses/RUNE-LICENSE.txt", "licenses/Inter-LICENSE.txt",
     "licenses/IBMPlexMono-LICENSE.txt",
+    "ProxyBot.app/Contents/Resources/ProxyBot.icns",
     "ProxyBot.app/Contents/Resources/THIRD_PARTY_LICENSES.md",
 ]:
     assert required in names, required
@@ -637,6 +703,42 @@ def mutate_archive(mode: str) -> Path:
     if mode == "missing":
         entries.pop("THIRD_PARTY_INVENTORY.json", None)
         entries.pop("THIRD_PARTY_SBOM.cdx.json", None)
+    elif mode in ("missing-icon", "wrong-icon-magic", "truncated-icon", "empty-icon",
+                  "icon-field-wrong", "icon-name-wrong", "icon-untracked", "icon-metadata-missing"):
+        icon_path = "ProxyBot.app/Contents/Resources/ProxyBot.icns"
+        if mode == "missing-icon":
+            entries.pop(icon_path, None)
+        elif mode == "wrong-icon-magic":
+            entries[icon_path] = b"NOTANICNS" + entries[icon_path][9:]
+        elif mode == "truncated-icon":
+            entries[icon_path] = entries[icon_path][:64]
+        elif mode == "empty-icon":
+            entries[icon_path] = b""
+        elif mode in ("icon-field-wrong", "icon-name-wrong"):
+            info = plistlib.loads(entries["ProxyBot.app/Contents/Info.plist"])
+            if mode == "icon-field-wrong":
+                info["CFBundleIconFile"] = "Wrong.icns"
+            else:
+                info["CFBundleIconName"] = "WrongIcon"
+            entries["ProxyBot.app/Contents/Info.plist"] = plistlib.dumps(info, fmt=plistlib.FMT_XML, sort_keys=True)
+        icon_bytes = entries.get(icon_path)
+        if icon_bytes is not None and mode in ("wrong-icon-magic", "truncated-icon", "empty-icon"):
+            manifest["icon"]["sha256"] = hashlib.sha256(icon_bytes).hexdigest()
+            manifest["icon"]["bytes"] = len(icon_bytes)
+            manifest["files"] = [
+                ({**r, "sha256": hashlib.sha256(icon_bytes).hexdigest(), "bytes": len(icon_bytes)}
+                 if r["path"] == icon_path else r)
+                for r in manifest["files"]
+            ]
+        if mode == "icon-field-wrong" or mode == "icon-name-wrong":
+            for record in manifest["files"]:
+                if record["path"] == "ProxyBot.app/Contents/Info.plist":
+                    record["sha256"] = hashlib.sha256(entries[record["path"]]).hexdigest()
+                    record["bytes"] = len(entries[record["path"]])
+        if mode == "icon-untracked":
+            manifest["files"] = [r for r in manifest["files"] if r["path"] != icon_path]
+        if mode == "icon-metadata-missing":
+            manifest.pop("icon", None)
     elif mode == "missing-bundle":
         entries.pop("THIRD_PARTY_LICENSES.md", None)
         entries.pop("THIRD_PARTY_NOTICES.md", None)
@@ -668,12 +770,15 @@ def mutate_archive(mode: str) -> Path:
     else:
         raise AssertionError(mode)
     write_tar(archive_path, entries, extra_members, duplicate)
-    if mode in ("missing", "missing-bundle", "bundle-id", "bundle-version", "wrong-arch", "malformed-binary"):
+    if mode in ("missing", "missing-icon", "missing-bundle", "bundle-id", "bundle-version", "wrong-arch", "malformed-binary"):
         for record in manifest["files"]:
             if record["path"] in entries:
                 record["sha256"] = hashlib.sha256(entries[record["path"]]).hexdigest()
                 record["bytes"] = len(entries[record["path"]])
         manifest["files"] = [r for r in manifest["files"] if r["path"] in entries]
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    elif mode in ("wrong-icon-magic", "truncated-icon", "empty-icon", "icon-field-wrong",
+                  "icon-name-wrong", "icon-untracked", "icon-metadata-missing"):
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     rehash_archive(out)
     return out
@@ -694,6 +799,14 @@ for mode, needles in [
     ("tamper", ["checksum mismatch"]),
     ("missing", ["missing required license/SBOM/bundle files"]),
     ("missing-bundle", ["missing required license/SBOM/bundle files"]),
+    ("missing-icon", ["missing required license/SBOM/bundle files"]),
+    ("wrong-icon-magic", ["wrong ICNS app icon magic"]),
+    ("truncated-icon", ["truncated/trailing ICNS app icon"]),
+    ("empty-icon", ["manifest app icon metadata has invalid bytes", "empty ICNS app icon"]),
+    ("icon-field-wrong", ["CFBundleIconFile"]),
+    ("icon-name-wrong", ["CFBundleIconName"]),
+    ("icon-untracked", ["files not listed in manifest"]),
+    ("icon-metadata-missing", ["manifest missing app icon metadata"]),
     ("lite", ["forbidden Lite/profile assets"]),
     ("extra-unlisted", ["files not listed in manifest"]),
     ("symlink", ["non-regular entry"]),
@@ -709,7 +822,7 @@ for mode, needles in [
 ]:
     expect_failure(mode, needles)
 PY
-pass "negative archive tests: tamper checksum, missing license/SBOM/notice bundle, Lite asset, extra unlisted file, wrong bundle id/version, links, duplicate, traversal, previewNumber/archive-name mismatch"
+pass "negative archive tests: tamper checksum, missing license/SBOM/notice bundle/icon, wrong/truncated/empty ICNS, wrong Info.plist icon fields, untracked icon, missing icon metadata, Lite asset, extra unlisted file, wrong bundle id/version, links, duplicate, traversal, previewNumber/archive-name mismatch"
 pass "negative binary tests: x86_64 Mach-O and malformed/script payload rejected by verify"
 
 # 5. Signing preflight: preview unsigned status; stable missing secrets BLOCKED;

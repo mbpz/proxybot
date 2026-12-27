@@ -5,7 +5,7 @@ MIN-38 D6-G BLOCKED / NOT CLAIMED
 - Windows real-window/runtime Preview artifact and signing: BLOCKED (compile-boundary only)
 - Physical iPhone/Android/desktop WireGuard Gateway onboarding/handshake: BLOCKED (MIN-24)
 - Real privileged Gateway start/stop with root/TUN/pf/launchd/WireGuard daemon: NOT RUN
-- App icon resources: GAP (packager emits no CFBundleIconFile/CFBundleIconName/.icns)
+- App icon resources: present and validated (ProxyBot.icns via CFBundleIconFile/CFBundleIconName; hash matches desktop/assets source)
 - Release tag/Release/GA/publication: NOT DONE; local synthetic tag/manifest only
 - License closure: local verify/package allowed explicit UNKNOWN list; --require-clear/Publish still blocked
-- Real binary checksum: b84373157feeb7a3c604a40e0352adabf29434355e18d3c03f9e36f9883c8d5c (58414816 bytes)
+- Real binary checksum: 468c3ad8e8f1ebe99303824b34e51b982248e187d669ad0cf9809142193c6623 (58414800 bytes)

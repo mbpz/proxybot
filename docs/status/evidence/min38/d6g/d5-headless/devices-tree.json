@@ -1820,7 +1820,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "d5-device-detail-summary",
-      "text": "详情 dev-d5-gate · Phone Renamed · confirmed (WireGuard public key) · status=revoked · identity=wireguard_peer · confidence=confirmed · public_key_present=true · revoked_at=Some(1798370771010)",
+      "text": "详情 dev-d5-gate · Phone Renamed · confirmed (WireGuard public key) · status=revoked · identity=wireguard_peer · confidence=confirmed · public_key_present=true · revoked_at=Some(1798371334327)",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 13.0,
@@ -2968,7 +2968,7 @@
                               48.8
                             ],
                             "key": "d5-device-detail-summary",
-                            "name": "详情 dev-d5-gate · Phone Renamed · confirmed (WireGuard public key) · status=revoked · identity=wireguard_peer · confidence=confirmed · public_key_present=true · revoked_at=Some(1798370771010)",
+                            "name": "详情 dev-d5-gate · Phone Renamed · confirmed (WireGuard public key) · status=revoked · identity=wireguard_peer · confidence=confirmed · public_key_present=true · revoked_at=Some(1798371334327)",
                             "role": "label"
                           },
                           {

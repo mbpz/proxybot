@@ -1,0 +1,69 @@
+{
+  "archiveBytes": 24365460,
+  "archiveContainsIconRecord": true,
+  "archiveContentsIconLine": [
+    "    133914  ProxyBot.app/Contents/Resources/ProxyBot.icns"
+  ],
+  "archiveManifestFileCount": 425,
+  "archiveName": "proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz",
+  "archiveSha256": "9ad5bd50868f15983eaf57640daf181c0dc970915fa360c6117a6cd4ce9abb51",
+  "bundleIconGapAbsent": true,
+  "bundleIconMatchesSource": true,
+  "bundleTextFileCount": 208,
+  "bundleValidationIcon": {
+    "CFBundleIconFile": "ProxyBot.icns",
+    "CFBundleIconName": "ProxyBot",
+    "bundleMatchesCommittedSource": true,
+    "gap": null,
+    "icnsFiles": [
+      "ProxyBot.app/Contents/Resources/ProxyBot.icns"
+    ],
+    "iconKeysPresent": [
+      "CFBundleIconFile",
+      "CFBundleIconName"
+    ],
+    "manifestIcon": {
+      "CFBundleIconFile": "ProxyBot.icns",
+      "CFBundleIconName": "ProxyBot",
+      "bytes": 133914,
+      "chunkCount": 11,
+      "file": "ProxyBot.app/Contents/Resources/ProxyBot.icns",
+      "format": "icns",
+      "name": "ProxyBot",
+      "resourceName": "ProxyBot.icns",
+      "sha256": "5ef92a678ba2a2ced2c6764d29efceb07d73dbc8f900fcd07cf4125d7bad16f2",
+      "source": "desktop/assets/ProxyBot.icns"
+    },
+    "present": true,
+    "resourceBytes": 133914,
+    "resourcePath": "ProxyBot.app/Contents/Resources/ProxyBot.icns",
+    "resourceSha256": "5ef92a678ba2a2ced2c6764d29efceb07d73dbc8f900fcd07cf4125d7bad16f2",
+    "sourceAsset": "desktop/assets/ProxyBot.icns",
+    "sourceSha256": "5ef92a678ba2a2ced2c6764d29efceb07d73dbc8f900fcd07cf4125d7bad16f2"
+  },
+  "d6gAllFilesHashVerified": true,
+  "iconGapClosed": true,
+  "iconSha256ConsistentAcrossSourceManifestBundleArchive": true,
+  "infoPlistCFBundleIconFile": "ProxyBot.icns",
+  "infoPlistCFBundleIconName": "ProxyBot",
+  "manifestFileRecordCountForIcon": 1,
+  "manifestFileRecordMatchesIcon": true,
+  "manifestIcon": {
+    "CFBundleIconFile": "ProxyBot.icns",
+    "CFBundleIconName": "ProxyBot",
+    "bytes": 133914,
+    "chunkCount": 11,
+    "file": "ProxyBot.app/Contents/Resources/ProxyBot.icns",
+    "format": "icns",
+    "name": "ProxyBot",
+    "resourceName": "ProxyBot.icns",
+    "sha256": "5ef92a678ba2a2ced2c6764d29efceb07d73dbc8f900fcd07cf4125d7bad16f2",
+    "source": "desktop/assets/ProxyBot.icns"
+  },
+  "manifestIconMatchesSource": true,
+  "sourceAsset": "desktop/assets/ProxyBot.icns",
+  "sourceBytes": 133914,
+  "sourceSha256": "5ef92a678ba2a2ced2c6764d29efceb07d73dbc8f900fcd07cf4125d7bad16f2",
+  "sourceSvg": "desktop/assets/ProxyBot.svg",
+  "sourceSvgSha256": "c4e4163ff27bd2a9f9b624e1a9b1897d09a51eee1ab6c47968948665890e2fa0"
+}

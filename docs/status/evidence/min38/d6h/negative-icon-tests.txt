@@ -1,0 +1,11 @@
+PASS: negative package icon source tests: missing/wrong-magic/truncated/empty icon refused
+negative missing-icon rejected: DESKTOP_RELEASE_BLOCKED: archive missing required license/SBOM/bundle files: ProxyBot.app/Contents/Resources/ProxyBot.icns
+negative wrong-icon-magic rejected: DESKTOP_RELEASE_BLOCKED: packaged ProxyBot.icns: wrong ICNS app icon magic b'NOTA'; expected b'icns'
+negative truncated-icon rejected: DESKTOP_RELEASE_BLOCKED: packaged ProxyBot.icns: truncated/trailing ICNS app icon (declared 133914 != actual 64)
+negative empty-icon rejected: DESKTOP_RELEASE_BLOCKED: manifest app icon metadata has invalid bytes
+negative icon-field-wrong rejected: DESKTOP_RELEASE_BLOCKED: Info.plist CFBundleIconFile 'Wrong.icns' differs from expected 'ProxyBot.icns'
+negative icon-name-wrong rejected: DESKTOP_RELEASE_BLOCKED: Info.plist CFBundleIconName 'WrongIcon' differs from expected 'ProxyBot'
+negative icon-untracked rejected: DESKTOP_RELEASE_BLOCKED: archive contains files not listed in manifest: ProxyBot.app/Contents/Resources/ProxyBot.icns
+negative icon-metadata-missing rejected: DESKTOP_RELEASE_BLOCKED: manifest missing app icon metadata
+PASS: negative archive tests: tamper checksum, missing license/SBOM/notice bundle/icon, wrong/truncated/empty ICNS, wrong Info.plist icon fields, untracked icon, missing icon metadata, Lite asset, extra unlisted file, wrong bundle id/version, links, duplicate, traversal, previewNumber/archive-name mismatch
+DESKTOP-RELEASE-CONTRACT RESULT: PASS=24

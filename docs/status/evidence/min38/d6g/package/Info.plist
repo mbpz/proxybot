@@ -6,6 +6,10 @@
 	<string>ProxyBot Preview</string>
 	<key>CFBundleExecutable</key>
 	<string>ProxyBot</string>
+	<key>CFBundleIconFile</key>
+	<string>ProxyBot.icns</string>
+	<key>CFBundleIconName</key>
+	<string>ProxyBot</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.proxybot.desktop</string>
 	<key>CFBundleInfoDictionaryVersion</key>

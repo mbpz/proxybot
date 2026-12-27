@@ -4,7 +4,8 @@
 This is a deterministic Preview release skeleton:
 - packages an already-built arm64 Mach-O desktop binary into a ProxyBot.app bundle;
 - includes LICENSE, desktop THIRD_PARTY_NOTICES.md, the pinned Rune/Inter/Plex
-  license files, the deterministic desktop inventory and CycloneDX SBOM;
+  license files, the deterministic desktop inventory and CycloneDX SBOM, and
+  the project-owned ProxyBot.icns app icon with CFBundleIconFile/CFBundleIconName;
 - refuses to write into Lite (`minimal/`) or existing desktop artifact directories;
 - writes an unsigned Preview manifest with explicit preview/unsigned/not-notarized
   flags only; stable packaging/verification and stable-gate are unconditionally
@@ -41,6 +42,19 @@ LOCK_FILE = DESKTOP / "Cargo.lock"
 EXPECTED_BUNDLE_ID = "com.proxybot.desktop"
 APP_NAME = "ProxyBot"
 EXECUTABLE = "ProxyBot"
+ICON_SOURCE = DESKTOP / "assets" / "ProxyBot.icns"
+ICON_RESOURCE_NAME = "ProxyBot.icns"
+ICON_NAME = "ProxyBot"
+ICON_BUNDLE_PATH = f"{APP_NAME}.app/Contents/Resources/{ICON_RESOURCE_NAME}"
+ICNS_REPRESENTATIVE_TYPES = {
+    "16": {"icp4", "ic04"},
+    "32": {"icp5", "ic05"},
+    "64": {"icp6", "ic12"},
+    "128": {"ic07"},
+    "256": {"ic08", "ic13"},
+    "512": {"ic09", "ic14"},
+    "1024": {"ic10"},
+}
 TAG_RE = re.compile(r"^desktop-v([0-9]+\.[0-9]+\.[0-9]+)(?:-preview\.([1-9][0-9]*))?$")
 REQUIRED_TOP_LEVEL = [
     "LICENSE",
@@ -64,6 +78,7 @@ REQUIRED_APP = [
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_LICENSES.md",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_INVENTORY.json",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_SBOM.cdx.json",
+    ICON_BUNDLE_PATH,
 ]
 
 
@@ -294,6 +309,59 @@ def make_deterministic_tar(archive: Path, root: Path, names: list[str]) -> None:
                     tar.addfile(info, __import__("io").BytesIO(data))
 
 
+def validate_icns_bytes(data: bytes, label: str = "ProxyBot.icns") -> dict:
+    """Validate a real non-empty/parseable ICNS with required representative sizes."""
+    if not data:
+        fail(f"{label}: empty ICNS app icon")
+    if len(data) < 8:
+        fail(f"{label}: truncated ICNS app icon header")
+    if data[:4] != b"icns":
+        fail(f"{label}: wrong ICNS app icon magic {data[:4]!r}; expected b'icns'")
+    declared = struct.unpack(">I", data[4:8])[0]
+    if declared != len(data):
+        fail(f"{label}: truncated/trailing ICNS app icon (declared {declared} != actual {len(data)})")
+    if declared < 8:
+        fail(f"{label}: invalid ICNS app icon declared length {declared}")
+    chunks = []
+    off = 8
+    while off < len(data):
+        if off + 8 > len(data):
+            fail(f"{label}: truncated ICNS app icon chunk header at offset {off}")
+        chunk_type = data[off:off + 4]
+        chunk_len = struct.unpack(">I", data[off + 4:off + 8])[0]
+        if chunk_len < 8 or off + chunk_len > len(data):
+            fail(f"{label}: truncated ICNS app icon chunk {chunk_type!r} at offset {off}")
+        payload = data[off + 8:off + chunk_len]
+        if not payload:
+            fail(f"{label}: empty ICNS app icon chunk {chunk_type!r}")
+        chunks.append({"type": chunk_type.decode("ascii", errors="replace"), "bytes": chunk_len})
+        off += chunk_len
+    if off != len(data) or not chunks:
+        fail(f"{label}: malformed ICNS app icon chunk table")
+    types = {chunk["type"] for chunk in chunks}
+    for size, allowed in sorted(ICNS_REPRESENTATIVE_TYPES.items()):
+        if not (types & allowed):
+            fail(
+                f"{label}: incomplete ICNS app icon: missing representative size {size} "
+                f"(accepted chunks {sorted(allowed)})"
+            )
+    return {
+        "sha256": sha256_bytes(data),
+        "bytes": len(data),
+        "chunkCount": len(chunks),
+        "chunkTypes": sorted(types),
+    }
+
+
+def load_icon_source(path: Path | None = None) -> tuple[Path, bytes, dict]:
+    source = path if path is not None else ICON_SOURCE
+    if not source.is_file():
+        fail(f"app icon missing: {source}")
+    data = source.read_bytes()
+    info = validate_icns_bytes(data, source.name)
+    return source, data, info
+
+
 def package(args: argparse.Namespace) -> int:
     version, channel, preview_number = parse_tag(args.tag)
     validate_identity(args.tag, args.version, args.channel)
@@ -322,6 +390,7 @@ def package(args: argparse.Namespace) -> int:
     if output.exists() and any(output.iterdir()):
         fail(f"output directory must be empty/new: {output}")
     inventory, sbom, inv_bytes, sbom_bytes = load_inventory(Path(args.inventory_dir), args.version)
+    icon_source, icon_bytes, icon_info = load_icon_source()
     evidence = signing_evidence(args.signing_evidence, args.version, args.channel)
     output.mkdir(parents=True, exist_ok=True)
 
@@ -330,6 +399,7 @@ def package(args: argparse.Namespace) -> int:
     (app / "Contents/MacOS").mkdir(parents=True, exist_ok=True)
     resources.mkdir(parents=True, exist_ok=True)
     copy_file(binary, app / "Contents/MacOS" / EXECUTABLE, mode=0o755)
+    copy_file(icon_source, resources / ICON_RESOURCE_NAME, mode=0o644)
     copy_file(REPO / "LICENSE", output / "LICENSE")
     copy_file(REPO / "LICENSE", resources / "LICENSE")
     inventory_dir = Path(args.inventory_dir)
@@ -353,6 +423,8 @@ def package(args: argparse.Namespace) -> int:
         "CFBundleIdentifier": EXPECTED_BUNDLE_ID,
         "CFBundleExecutable": EXECUTABLE,
         "CFBundlePackageType": "APPL",
+        "CFBundleIconFile": ICON_RESOURCE_NAME,
+        "CFBundleIconName": ICON_NAME,
         "CFBundleShortVersionString": args.version,
         "CFBundleVersion": args.version,
         "CFBundleInfoDictionaryVersion": "6.0",
@@ -403,6 +475,18 @@ def package(args: argparse.Namespace) -> int:
             "executable": EXECUTABLE,
             "version": args.version,
             "displayName": display_name,
+        },
+        "icon": {
+            "file": ICON_BUNDLE_PATH,
+            "resourceName": ICON_RESOURCE_NAME,
+            "name": ICON_NAME,
+            "source": "desktop/assets/ProxyBot.icns",
+            "format": "icns",
+            "sha256": sha256_bytes(icon_bytes),
+            "bytes": len(icon_bytes),
+            "chunkCount": icon_info["chunkCount"],
+            "CFBundleIconFile": ICON_RESOURCE_NAME,
+            "CFBundleIconName": ICON_NAME,
         },
         "signing": {
             "status": "unsigned-preview-not-notarized",
@@ -520,6 +604,23 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
         or bundle.get("version") != version
     ):
         fail("manifest bundle identity/version differs from Desktop contract")
+    icon_meta = manifest.get("icon")
+    if not isinstance(icon_meta, dict):
+        fail("manifest missing app icon metadata")
+    if (
+        icon_meta.get("file") != ICON_BUNDLE_PATH
+        or icon_meta.get("resourceName") != ICON_RESOURCE_NAME
+        or icon_meta.get("name") != ICON_NAME
+        or icon_meta.get("source") != "desktop/assets/ProxyBot.icns"
+        or icon_meta.get("format") != "icns"
+        or icon_meta.get("CFBundleIconFile") != ICON_RESOURCE_NAME
+        or icon_meta.get("CFBundleIconName") != ICON_NAME
+    ):
+        fail("manifest app icon metadata differs from Desktop contract")
+    if not isinstance(icon_meta.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", icon_meta["sha256"]):
+        fail("manifest app icon metadata has invalid sha256")
+    if not isinstance(icon_meta.get("bytes"), int) or icon_meta["bytes"] <= 0:
+        fail("manifest app icon metadata has invalid bytes")
     signing = manifest.get("signing") or {}
     required_false = ("notarized", "stapled", "gatekeeper")
     if release.get("preview") is not True:
@@ -646,6 +747,33 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
             fail("bundle version does not match release version")
         if info.get("CFBundleExecutable") != EXECUTABLE:
             fail("bundle executable name mismatch")
+        # App icon: Info.plist fields + bundled ICNS + manifest tracking/hash.
+        if info.get("CFBundleIconFile") != ICON_RESOURCE_NAME:
+            fail(
+                f"Info.plist CFBundleIconFile {info.get('CFBundleIconFile')!r} "
+                f"differs from expected {ICON_RESOURCE_NAME!r}"
+            )
+        if info.get("CFBundleIconName") != ICON_NAME:
+            fail(
+                f"Info.plist CFBundleIconName {info.get('CFBundleIconName')!r} "
+                f"differs from expected {ICON_NAME!r}"
+            )
+        icon_path = root / ICON_BUNDLE_PATH
+        if not icon_path.is_file():
+            fail(f"bundle app icon missing: {ICON_BUNDLE_PATH}")
+        record_by_path = {record["path"]: record for record in records}
+        icon_record = record_by_path.get(ICON_BUNDLE_PATH)
+        if icon_record is None:
+            fail("bundle app icon is not tracked in manifest files")
+        icon_bytes = icon_path.read_bytes()
+        icon_actual = validate_icns_bytes(icon_bytes, "packaged ProxyBot.icns")
+        if (
+            icon_meta.get("sha256") != icon_actual["sha256"]
+            or icon_meta.get("bytes") != icon_actual["bytes"]
+            or icon_record.get("sha256") != icon_actual["sha256"]
+            or icon_record.get("bytes") != icon_actual["bytes"]
+        ):
+            fail("app icon manifest/file hash or bytes mismatch")
         # License/SBOM content checks.
         licenses_meta = manifest.get("licenses") or {}
         for item in licenses_meta.get("licenseFiles", []):

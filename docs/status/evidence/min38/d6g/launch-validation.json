@@ -104,8 +104,8 @@
     "lockReleasedAfterExit": true,
     "phase": "stopped",
     "portsReleasedAfterExit": {
-      "65080": true,
-      "65081": true
+      "51076": true,
+      "51077": true
     },
     "quitCleanupCount": 1,
     "sameProfileAndPorts": true,
@@ -124,12 +124,12 @@
     "lockReleased": true,
     "phase": "stopped",
     "ports": {
-      "proxy": 65080,
-      "transparent": 65081
+      "proxy": 51076,
+      "transparent": 51077
     },
     "portsReleased": {
-      "65080": true,
-      "65081": true
+      "51076": true,
+      "51077": true
     },
     "profileDiscoveryPublished": false,
     "profileFiles": [
@@ -142,7 +142,7 @@
     "profileTemp": true,
     "quitCleanupCount": 1,
     "route": "traffic",
-    "setupMs": 20,
+    "setupMs": 16,
     "tasksStarted": 1,
     "tasksStopped": true,
     "trafficPageReady": true,

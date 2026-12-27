@@ -1,0 +1,13 @@
+issue=MIN-38 / PB2-D6-H real arm64 Preview re-package/verify with app icon
+source_commit_recorded=e12a0b25d2df51ba3994848cc09f8d5a7137d5c8
+host_arm64=true (macOS 27.3.1 arm64; rustc/cargo 1.100.1 Homebrew)
+build_command=CARGO_TARGET_DIR=<temp-target> cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
+build_result=PASS (fresh temporary CARGO_TARGET_DIR; log in d6g/build/cargo-build.log)
+binary_sha256=468c3ad8e8f1ebe99303824b34e51b982248e187d669ad0cf9809142193c6623
+binary_bytes=58414800
+binary_file=<tmp>/...: Mach-O 64-bit executable arm64
+binary_lipo=Non-fat file: <tmp>/... is architecture: arm64
+macho={"cpusubtype": 0, "cputype": "0x0100000c (arm64)", "filetype": "MH_EXECUTE (2)", "flags": 10485893, "magic": "0xfeedfacf", "ncmds": 36, "sizeofcmds": 3944}
+archive=proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz bytes=24365460 sha256=9ad5bd50868f15983eaf57640daf181c0dc970915fa360c6117a6cd4ce9abb51 files=425
+inventory_local_only_allowed_unknown_count=8
+inventory_require_clear_used=false; release_published=false; signing_notarization_gatekeeper_claimed=false

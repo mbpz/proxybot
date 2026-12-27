@@ -1,8 +1,8 @@
 issue=MIN-38 / PB2-D6-G real arm64 Preview local verification
 base_main=2872914a854c8ff8912dbfb5f30b5d39d3f53d57
-branch=claude/pb2-d6g-arm64-preview
+branch=claude/pb2-d6h-app-icon
 worktree=.agents/worktrees/claude-pb2-d6g-arm64-preview
-source_commit_recorded=2872914a854c8ff8912dbfb5f30b5d39d3f53d57
+source_commit_recorded=e12a0b25d2df51ba3994848cc09f8d5a7137d5c8
 compiled_source=main@2872914 desktop/src + Cargo.toml/Cargo.lock (D6-G adds only validation script/docs/evidence)
 read_only_used=.github/scripts/desktop_release_inventory.py .github/scripts/desktop_release_package.py .github/workflows/desktop-preview-release.yml desktop/scripts/{headless,d4-traffic,d5-headless}-gate.sh
 not_modified=main/push/Linear/tag/Release; desktop_release_inventory.py; desktop/src/**; desktop/tests/**; D5/D4 source/evidence; minimal/; formal desktop/target or desktop/artifacts

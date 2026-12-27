@@ -1,0 +1,218 @@
+{
+  "icon": {
+    "bytes": 133914,
+    "chunkTypes": [
+      "ic04",
+      "ic05",
+      "ic07",
+      "ic08",
+      "ic09",
+      "ic10",
+      "ic11",
+      "ic12",
+      "ic13",
+      "ic14",
+      "info"
+    ],
+    "chunks": [
+      {
+        "bytes": 2266,
+        "payloadBytes": 2258,
+        "payloadMagic": "png",
+        "type": "ic12"
+      },
+      {
+        "bytes": 4867,
+        "payloadBytes": 4859,
+        "payloadMagic": "png",
+        "type": "ic07"
+      },
+      {
+        "bytes": 10805,
+        "payloadBytes": 10797,
+        "payloadMagic": "png",
+        "type": "ic13"
+      },
+      {
+        "bytes": 10805,
+        "payloadBytes": 10797,
+        "payloadMagic": "png",
+        "type": "ic08"
+      },
+      {
+        "bytes": 616,
+        "payloadBytes": 608,
+        "payloadMagic": "raw/other",
+        "type": "ic04"
+      },
+      {
+        "bytes": 25165,
+        "payloadBytes": 25157,
+        "payloadMagic": "png",
+        "type": "ic14"
+      },
+      {
+        "bytes": 25165,
+        "payloadBytes": 25157,
+        "payloadMagic": "png",
+        "type": "ic09"
+      },
+      {
+        "bytes": 1298,
+        "payloadBytes": 1290,
+        "payloadMagic": "raw/other",
+        "type": "ic05"
+      },
+      {
+        "bytes": 51501,
+        "payloadBytes": 51493,
+        "payloadMagic": "png",
+        "type": "ic10"
+      },
+      {
+        "bytes": 1100,
+        "payloadBytes": 1092,
+        "payloadMagic": "png",
+        "type": "ic11"
+      },
+      {
+        "bytes": 318,
+        "payloadBytes": 310,
+        "payloadMagic": "raw/other",
+        "type": "info"
+      }
+    ],
+    "declaredLength": 133914,
+    "fileOutput": "Mac OS X icon, 133914 bytes, \"ic12\" type",
+    "fileTool": "file -b desktop/assets/ProxyBot.icns: Mac OS X icon, 133914 bytes, \"ic12\" type",
+    "iconsetCommitted": false,
+    "iconutilExtracted": {
+      "128x128": {
+        "bytes": 4859,
+        "file": "icon_128x128.png",
+        "pixels": [
+          128,
+          128
+        ],
+        "sha256": "5e3781cca6a03d9c7a9af0b5d0443555279fa4d355d1c5b23fb3b5d8075ad652"
+      },
+      "128x128@2x": {
+        "bytes": 10797,
+        "file": "icon_128x128@2x.png",
+        "pixels": [
+          256,
+          256
+        ],
+        "sha256": "ac69e0688f4d07ceed8617965ffe3bdabdbe76306ced36c63d477724d8d7df22"
+      },
+      "16x16": {
+        "bytes": 651,
+        "file": "icon_16x16.png",
+        "pixels": [
+          16,
+          16
+        ],
+        "sha256": "e74712368eb7c864f52a6046bacd1b65d023fa22a16c3620852260a03c86ec35"
+      },
+      "16x16@2x": {
+        "bytes": 1092,
+        "file": "icon_16x16@2x.png",
+        "pixels": [
+          32,
+          32
+        ],
+        "sha256": "bd29b7f8f9dfd2025d3cfe6faf0ec38c43beca48ab038dd4d4a019fe39599563"
+      },
+      "256x256": {
+        "bytes": 10797,
+        "file": "icon_256x256.png",
+        "pixels": [
+          256,
+          256
+        ],
+        "sha256": "ac69e0688f4d07ceed8617965ffe3bdabdbe76306ced36c63d477724d8d7df22"
+      },
+      "256x256@2x": {
+        "bytes": 25157,
+        "file": "icon_256x256@2x.png",
+        "pixels": [
+          512,
+          512
+        ],
+        "sha256": "55ab1382e18e8eff09122c1988d21671fb3fc3bf633eac46d630b1b5f3b1c9e4"
+      },
+      "32x32": {
+        "bytes": 1123,
+        "file": "icon_32x32.png",
+        "pixels": [
+          32,
+          32
+        ],
+        "sha256": "1416412a7fc1270fe787e0f03608e622cb2a7e694e73fa3e6b25800dcc5aa73b"
+      },
+      "32x32@2x": {
+        "bytes": 2258,
+        "file": "icon_32x32@2x.png",
+        "pixels": [
+          64,
+          64
+        ],
+        "sha256": "f6b3e3e1d871e00dc625d1c044c85bd1b74cbd32deb1e6ea67dc0f077cb1fb63"
+      },
+      "512x512": {
+        "bytes": 25157,
+        "file": "icon_512x512.png",
+        "pixels": [
+          512,
+          512
+        ],
+        "sha256": "55ab1382e18e8eff09122c1988d21671fb3fc3bf633eac46d630b1b5f3b1c9e4"
+      },
+      "512x512@2x": {
+        "bytes": 51493,
+        "file": "icon_512x512@2x.png",
+        "pixels": [
+          1024,
+          1024
+        ],
+        "sha256": "e9a8bf4f093f1c9671f668ea5289ca861816a95ad7a71f160948cd157bf5e3d2"
+      }
+    },
+    "magic": "icns",
+    "nonEmptyParseable": true,
+    "path": "desktop/assets/ProxyBot.icns",
+    "requiredSizesVerified": [
+      "16x16",
+      "16x16@2x",
+      "32x32",
+      "32x32@2x",
+      "128x128",
+      "128x128@2x",
+      "256x256",
+      "256x256@2x",
+      "512x512",
+      "512x512@2x"
+    ],
+    "retinaTypes": [
+      "ic10",
+      "ic11",
+      "ic12",
+      "ic13",
+      "ic14"
+    ],
+    "sha256": "5ef92a678ba2a2ced2c6764d29efceb07d73dbc8f900fcd07cf4125d7bad16f2"
+  },
+  "source": {
+    "bytes": 1485,
+    "designSpec": "docs/history/superpowers/specs/2026-05-14-proxybot-update-icon-design.md",
+    "designSpecPresent": true,
+    "license": "MIT (repository LICENSE, Copyright (c) 2024-2026 ProxyBot Contributors)",
+    "path": "desktop/assets/ProxyBot.svg",
+    "projectOwned": true,
+    "sha256": "c4e4163ff27bd2a9f9b624e1a9b1897d09a51eee1ab6c47968948665890e2fa0",
+    "sourceCommit": "819ec87518261b79835a2f607935d5268203f72e",
+    "sourceCommitBlobMatches": true,
+    "sourceRepoPath": "icons/icon.svg"
+  },
+  "status": "D6H_APP_ICON_OK"
+}

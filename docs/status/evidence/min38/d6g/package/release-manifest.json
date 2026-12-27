@@ -1,8 +1,8 @@
 {
   "archive": {
-    "bytes": 24279546,
+    "bytes": 24365460,
     "name": "proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz",
-    "sha256": "39830d9bd28ebe9a168c9da6a09d1f16077f4ffe669c9ffe13492a1162ea855c"
+    "sha256": "9ad5bd50868f15983eaf57640daf181c0dc970915fa360c6117a6cd4ce9abb51"
   },
   "bundle": {
     "app": "ProxyBot.app",
@@ -18,14 +18,14 @@
       "sha256": "673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c"
     },
     {
-      "bytes": 772,
+      "bytes": 889,
       "path": "ProxyBot.app/Contents/Info.plist",
-      "sha256": "52fa977e84a09135ac3e096113c5691a28589e6cf93f1bf53910fa3a4264ea7c"
+      "sha256": "4bc954396de16138e7a940c11fe249700cd2b3061c57a75ef2c532da20b2a27e"
     },
     {
-      "bytes": 58414816,
+      "bytes": 58414800,
       "path": "ProxyBot.app/Contents/MacOS/ProxyBot",
-      "sha256": "b84373157feeb7a3c604a40e0352adabf29434355e18d3c03f9e36f9883c8d5c"
+      "sha256": "468c3ad8e8f1ebe99303824b34e51b982248e187d669ad0cf9809142193c6623"
     },
     {
       "bytes": 1083,
@@ -33,9 +33,14 @@
       "sha256": "673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c"
     },
     {
+      "bytes": 133914,
+      "path": "ProxyBot.app/Contents/Resources/ProxyBot.icns",
+      "sha256": "5ef92a678ba2a2ced2c6764d29efceb07d73dbc8f900fcd07cf4125d7bad16f2"
+    },
+    {
       "bytes": 343,
       "path": "ProxyBot.app/Contents/Resources/RELEASE-STATUS.txt",
-      "sha256": "8de3aabfd4b885172e26f15a61b0639602b2b52a6bd141063a0cfa32c1ce2b7f"
+      "sha256": "4cedb5a7ac2ada9f1d63f610f01010166a7035600cbe3af8ed76f5e1b2963bc7"
     },
     {
       "bytes": 619497,
@@ -1085,7 +1090,7 @@
     {
       "bytes": 343,
       "path": "RELEASE-STATUS.txt",
-      "sha256": "8de3aabfd4b885172e26f15a61b0639602b2b52a6bd141063a0cfa32c1ce2b7f"
+      "sha256": "4cedb5a7ac2ada9f1d63f610f01010166a7035600cbe3af8ed76f5e1b2963bc7"
     },
     {
       "bytes": 619497,
@@ -2133,6 +2138,18 @@
       "sha256": "ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2"
     }
   ],
+  "icon": {
+    "CFBundleIconFile": "ProxyBot.icns",
+    "CFBundleIconName": "ProxyBot",
+    "bytes": 133914,
+    "chunkCount": 11,
+    "file": "ProxyBot.app/Contents/Resources/ProxyBot.icns",
+    "format": "icns",
+    "name": "ProxyBot",
+    "resourceName": "ProxyBot.icns",
+    "sha256": "5ef92a678ba2a2ced2c6764d29efceb07d73dbc8f900fcd07cf4125d7bad16f2",
+    "source": "desktop/assets/ProxyBot.icns"
+  },
   "licenses": {
     "bundleFileCount": 208,
     "inventory": "THIRD_PARTY_INVENTORY.json",
@@ -2192,7 +2209,7 @@
   },
   "release": {
     "channel": "preview",
-    "commit": "2872914a854c8ff8912dbfb5f30b5d39d3f53d57",
+    "commit": "e12a0b25d2df51ba3994848cc09f8d5a7137d5c8",
     "preview": true,
     "previewNumber": "1",
     "tag": "desktop-v0.0.1-preview.1",
@@ -2208,7 +2225,7 @@
     "unsigned": true
   },
   "source": {
-    "commit": "2872914a854c8ff8912dbfb5f30b5d39d3f53d57",
+    "commit": "e12a0b25d2df51ba3994848cc09f8d5a7137d5c8",
     "desktopDirectory": "desktop",
     "repository": "mbpz/proxybot",
     "tag": "desktop-v0.0.1-preview.1",
