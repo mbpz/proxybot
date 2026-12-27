@@ -1,6 +1,6 @@
 # ADR-0020: Open-source community distribution, unsigned macOS artifacts, and Gateway Beta/RC decision
 
-- **Status:** Accepted (product-owner decision, 2026-12-27; implementation in this branch pending supervisor merge)
+- **Status:** Accepted (product-owner decision, 2026-12-27; implementation independently reviewed and merged into `main` at `d025336`)
 - **Date:** 2026-12-27
 - **Issues:** MIN-23, MIN-24, MIN-26, MIN-15 (Gateway open-source closure)
 - **Related:** ADR-0010 (Gateway Beta boundary), ADR-0012 (minimal release),

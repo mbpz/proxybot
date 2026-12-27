@@ -4,10 +4,11 @@
 - **Branch / worktree:** `claude/gw-opensource-closure` at
   `.agents/worktrees/claude-gw-opensource-closure`
 - **Base:** `main@5e0fca8c87e5a2f3487f0c1e1f3a3d63440ba7ca` (D6-K accepted).
-- **Status:** **Open-source closure audit/docs/CI-script update complete;
-  pending supervisor review.** No `main`/push/Linear/tag/Release change; no new
-  published artifact; no Apple-signed/notarized/Gatekeeper claim; no physical
-  device acceptance claim; no Rust business-code change.
+- **Status:** **independently reviewed and merged into `main` at `d025336`.**
+  The review found no additional code blockers; combined main tests passed.
+  This work created no new published artifact; no Apple-signed/notarized/
+  Gatekeeper claim; no physical device acceptance claim; no Rust business-code
+  change.
 - **Owner decision applied:** open-source community edition, downloadable/
   installable/usable outside the Apple App Store; real Apple Developer ID/
   notarization/stapling/Gatekeeper/Apple credentials are **no longer blockers**;
