@@ -1,0 +1,128 @@
+   Compiling proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-d1b2-runtime-fix/crates/proxybot-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.53s
+     Running unittests src/lib.rs (/tmp/min50-crates-target/debug/build/proxybot-core/1e919a8aea67c1b1/out/proxybot_core-1e919a8aea67c1b1)
+
+running 2 tests
+test error::tests::kind_matches_the_lite_adapter_classes ... ok
+test error::tests::wire_wording_is_preserved ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/contract.rs (/tmp/min50-crates-target/debug/build/proxybot-core/e97cfa408e0e444b/out/contract-e97cfa408e0e444b)
+
+running 18 tests
+test device_identity_keys_match_lite_rules ... ok
+test query_and_command_contract_maps_to_existing_lite_routes_and_limits ... ok
+test display_name_and_notes_validation_matches_lite_limits ... ok
+test gateway_view_projects_policy_counters_peers_and_timeline ... ok
+test gateway_policy_and_counters_are_truthful ... ok
+test cursor_pagination_is_stable_under_live_inserts ... ok
+test rules_classify_uses_longest_domain_suffix_like_lite ... ok
+test small_api_dtos_match_lite_field_names_and_headers ... ok
+test device_records_cover_confirmed_inferred_and_revoked_identities ... ok
+test body_view_omits_absent_optional_fields_and_keeps_hex_preview ... ok
+test ws_and_tls_observability_dto_shapes_and_limits ... ok
+test setup_dto_matches_captured_lite_response ... ok
+test schema_and_version_boundary_matches_the_lite_sqlite_baseline ... ok
+test live_event_envelope_roundtrips_and_filters_like_lite_sse ... ok
+test list_filter_matches_existing_lite_sql_and_live_semantics ... ok
+test request_page_limit_clamps_and_cursor_needs_a_next_row ... ok
+test request_page_and_source_groups_match_captured_lite_responses ... ok
+test empty_gateway_ws_tls_and_registry_shapes_match_captured_lite_responses ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/min50-crates-target/debug/build/proxybot-engine/1bffd10d968f45ab/out/proxybot_engine-1bffd10d968f45ab)
+
+running 32 tests
+test clock::tests::formats_utc_rfc3339_with_milliseconds ... ok
+test api::admission_tests::worker_panic_marks_failed_and_rejects_all_store_paths_internal ... ok
+test api::admission_tests::request_capacity_is_always_at_least_one ... ok
+test rules::tests::invalid_yaml_maps_to_stable_invalid_rules_error ... ok
+test rules::tests::parses_classifies_and_preserves_yaml_document_shape ... ok
+test device_registry::tests::legacy_database_without_device_tables_migrates_and_keeps_old_requests ... ok
+test runtime::capture::authority_tests::capture_body_collect_error_returns_err_instead_of_empty_body ... ok
+test api::admission_tests::bounded_queue_rejects_with_busy_and_records_backpressure_metrics ... ok
+test runtime::capture::authority_tests::domain_host_with_port_is_not_duplicated ... ok
+test runtime::capture::authority_tests::ip_host_with_port_does_not_rewrite_upstream ... ok
+test runtime::capture::authority_tests::malformed_host_never_rewrites_upstream ... ok
+test runtime::transparent::tests::detects_http_methods ... ok
+test runtime::transparent::tests::finds_header_end ... ok
+test api::admission_tests::cancel_rejects_queued_work_without_waiting_for_a_full_queue ... ok
+test runtime::transparent::tests::sni_hostname_validation_accepts_dns_and_punycode_only ... ok
+test runtime::ca::tests::corrupt_stored_pair_fails_validation ... ok
+test runtime::ca::tests::creates_validates_and_reloads_a_persistent_ca ... ok
+test store::tests::detail_reports_request_body_capture_state ... ok
+test store::tests::filters_by_source_and_unknown_identity ... ok
+test store::tests::har_exact_host_reports_row_limit_and_stored_body_truncation_separately ... ok
+test store::tests::cursor_pagination_is_stable_under_live_inserts ... ok
+test api::admission_tests::shutdown_and_join_reject_queued_work_with_closed_and_restart_cleanly ... ok
+test store::tests::migrates_legacy_schema_without_req_body_state ... ok
+test device_registry::tests::revoke_blocks_registry_resolution_delete_unlinks_history_and_unknown_has_no_device ... ok
+test device_registry::tests::tun_is_inferred_and_reused_ip_in_new_generation_is_a_new_device ... ok
+test store::tests::sql_and_live_filter_semantics_agree ... ok
+test device_registry::tests::confirmed_identity_is_keyed_by_public_key_and_survives_restart ... ok
+test store::tests::har_streaming_stops_writing_when_the_sink_fails ... ok
+test runtime::capture::authority_tests::decode_content_marks_the_4_mib_cap_as_truncated ... ok
+test store::tests::har_exports_all_matches_past_the_list_page_limit ... ok
+test api::admission_tests::concurrent_join_all_wait_until_worker_exits ... ok
+test store::tests::har_export_covers_the_full_local_retention_window ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.83s
+
+     Running tests/engine_contract.rs (/tmp/min50-crates-target/debug/build/proxybot-engine/0c3ab3d881b11ab8/out/engine_contract-0c3ab3d881b11ab8)
+
+running 5 tests
+test events_are_typed_filtered_and_never_carry_headers_or_bodies ... ok
+test cursor_and_filter_sql_twin_matches_core_predicate ... ok
+test sqlite_schema_matches_core_baseline_and_legacy_database_is_forward_compatible ... ok
+test lifecycle_cancel_shutdown_and_join_reject_follow_up_work ... ok
+test typed_queries_commands_and_errors_map_to_core_contract ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/min50_review.rs (/tmp/min50-crates-target/debug/build/proxybot-engine/2ec1cd06a09edf6e/out/min50_review-2ec1cd06a09edf6e)
+
+running 5 tests
+test gateway_status_unconfigured_remains_unsupported ... ok
+test gateway_status_waiter_bound_rejects_excess_and_cancel_releases_waiters ... ok
+test panicking_status_provider_returns_internal_and_leaves_engine_usable ... ok
+test public_device_registry_handle_rejects_after_shutdown_and_cancel ... ok
+test blocking_status_provider_does_not_starve_capture_or_cancel_queued_work ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/min51_review.rs (/tmp/min50-crates-target/debug/build/proxybot-engine/ee438864231edf4f/out/min51_review-ee438864231edf4f)
+
+running 8 tests
+test sni_parser_rejects_crlf_and_control_bytes_but_accepts_dns_punycode ... ok
+test ca_material_debug_is_redacted ... ok
+test start_failure_releases_the_prebound_proxy_listener ... ok
+test drop_closes_active_websocket_tunnel_and_releases_ports ... ok
+test shutdown_closes_active_connect_tunnel ... ok
+test shutdown_closes_active_websocket_tunnel ... ok
+test shutdown_closes_idle_transparent_and_partial_http_connections ... ok
+test request_body_collect_error_fails_closed_without_upstream_connection ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/runtime_contract.rs (/tmp/min50-crates-target/debug/build/proxybot-engine/a3b7562b174a8046/out/runtime_contract-a3b7562b174a8046)
+
+running 2 tests
+test runtime_http_and_websocket_capture_with_shutdown_and_port_release ... ok
+test runtime_tls_mitm_capture_and_restart_preserves_history ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+   Doc-tests proxybot_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests proxybot_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

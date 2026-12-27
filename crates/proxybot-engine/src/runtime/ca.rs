@@ -4,13 +4,25 @@ use anyhow::{Context, Result};
 use hudsucker::rcgen::{
     BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair, KeyUsagePurpose,
 };
+use std::fmt;
 use std::fs;
 use std::path::Path;
 
-#[derive(Debug, Clone)]
 pub struct CaMaterial {
+    /// CA certificate PEM (public material; safe to log/serve).
     pub cert_pem: String,
-    pub key_pem: String,
+    /// CA private key PEM. Kept private so callers cannot serialize/log it
+    /// accidentally; only the CA issuer construction inside this module reads it.
+    key_pem: String,
+}
+
+impl fmt::Debug for CaMaterial {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CaMaterial")
+            .field("cert_pem", &self.cert_pem)
+            .field("key_pem", &"<redacted>")
+            .finish()
+    }
 }
 
 /// Load the local CA from `dir`, generating and persisting it on first run.

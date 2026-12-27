@@ -6,6 +6,7 @@
 //! [`HandoffProvider`]; it never imports axum/Web UI or Lite types.
 
 use super::handoff::{HandoffProvider, NoHandoff, HANDOFF_HEADER};
+use super::transparent::is_valid_sni_hostname;
 use crate::device_registry::{ObservedPeer, PeerObservation, VerifiedPeer};
 use crate::rules::Rules;
 use crate::store::{Captured, WsFrameInput};
@@ -268,7 +269,10 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
         client_hello: hudsucker::rustls::server::ClientHello<'_>,
     ) -> impl std::future::Future<Output = bool> + Send {
         let state = self.state.clone();
-        let host = client_hello.server_name().map(str::to_string);
+        let host = client_hello
+            .server_name()
+            .map(str::to_string)
+            .filter(|host| is_valid_sni_hostname(host));
         let client_ip = ctx.client_addr.ip().to_string();
         if let Some(host) = host.as_ref() {
             self.connection.sni = Some(host.clone());
@@ -392,15 +396,18 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
                 if needs_rewrite {
                     let port = req.uri().port_u16().unwrap_or(443);
                     let mut parts = req.uri().clone().into_parts();
-                    parts.scheme = Some("https".parse().expect("scheme"));
-                    parts.authority =
-                        Some(format!("{sni}:{port}").parse().expect("authority from SNI"));
-                    if let Ok(uri) = Uri::from_parts(parts) {
-                        *req.uri_mut() = uri;
-                        if let Ok(value) = hudsucker::hyper::header::HeaderValue::from_str(
-                            &format!("{sni}:{port}"),
-                        ) {
-                            req.headers_mut().insert(HOST, value);
+                    if let Ok(scheme) = "https".parse() {
+                        parts.scheme = Some(scheme);
+                    }
+                    if let Ok(authority) = format!("{sni}:{port}").parse::<Authority>() {
+                        parts.authority = Some(authority);
+                        if let Ok(uri) = Uri::from_parts(parts) {
+                            *req.uri_mut() = uri;
+                            if let Ok(value) = hudsucker::hyper::header::HeaderValue::from_str(
+                                &format!("{sni}:{port}"),
+                            ) {
+                                req.headers_mut().insert(HOST, value);
+                            }
                         }
                     }
                 }
@@ -418,10 +425,12 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
                 if let Some(authority) = upstream_authority(req.uri(), &host_header) {
                     let scheme = req.uri().scheme_str().unwrap_or("http");
                     let mut parts = req.uri().clone().into_parts();
-                    parts.scheme = Some(scheme.parse().expect("scheme"));
-                    parts.authority = Some(authority);
-                    if let Ok(uri) = Uri::from_parts(parts) {
-                        *req.uri_mut() = uri;
+                    if let Ok(scheme) = scheme.parse() {
+                        parts.scheme = Some(scheme);
+                        parts.authority = Some(authority);
+                        if let Ok(uri) = Uri::from_parts(parts) {
+                            *req.uri_mut() = uri;
+                        }
                     }
                 }
             }
@@ -432,13 +441,34 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
                 rules.classify(&host)
             };
             let (head, body) = req.into_parts();
-            let (body, mut captured, truncated, req_body_state) =
-                capture_body(body, &head.headers, head.version).await;
+            let (body, mut captured, mut truncated, mut req_body_state) =
+                match capture_body(body, &head.headers, head.version).await {
+                    Ok(captured_body) => captured_body,
+                    Err(error) => {
+                        // Never forward an empty body with the original
+                        // Content-Length/Transfer-Encoding headers. The client
+                        // gets a clean gateway error and the upstream sees no
+                        // malformed request.
+                        tracing::warn!(
+                            %error,
+                            "failed to buffer request body; rejecting request"
+                        );
+                        let response = Response::builder()
+                            .status(hudsucker::hyper::StatusCode::BAD_GATEWAY)
+                            .body(Body::from("request body capture failed"))
+                            .unwrap_or_else(|_| Response::new(Body::empty()));
+                        return RequestOrResponse::Response(response);
+                    }
+                };
             let mut headers = headers;
             if let Some(bytes) = captured.as_mut() {
                 if let Some(encoding) = content_encoding(&head.headers) {
-                    if let Some(decoded) = decode_content(bytes, &encoding) {
+                    if let Some((decoded, decode_truncated)) = decode_content(bytes, &encoding) {
                         *bytes = decoded;
+                        if decode_truncated {
+                            truncated = true;
+                            req_body_state = "truncated";
+                        }
                         headers.push(("x-proxybot-decoded-from".into(), encoding));
                     }
                 }
@@ -565,21 +595,22 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
                     tokio::spawn(async move {
                         if let Some(capture) = rx.recv().await {
                             let mut bytes = capture.bytes;
+                            let mut truncated = capture.truncated;
                             if let Some(encoding) = response_encoding.as_deref() {
-                                if let Some(decoded) = decode_content(&bytes, encoding) {
+                                if let Some((decoded, decode_truncated)) =
+                                    decode_content(&bytes, encoding)
+                                {
                                     bytes = decoded;
+                                    truncated |= decode_truncated;
                                     headers.push((
                                         "x-proxybot-decoded-from".into(),
                                         encoding.to_string(),
                                     ));
                                 }
                             }
-                            if let Err(error) = store.update_response_body(
-                                summary.id,
-                                &bytes,
-                                capture.truncated,
-                                &headers,
-                            ) {
+                            if let Err(error) =
+                                store.update_response_body(summary.id, &bytes, truncated, &headers)
+                            {
                                 tracing::warn!(%error, "failed to persist response body");
                             }
                         }
@@ -853,7 +884,7 @@ async fn capture_body(
     body: Body,
     headers: &hudsucker::hyper::HeaderMap,
     version: Version,
-) -> (Body, Option<Vec<u8>>, bool, &'static str) {
+) -> Result<(Body, Option<Vec<u8>>, bool, &'static str), String> {
     let length = headers
         .get(CONTENT_LENGTH)
         .and_then(|value| value.to_str().ok())
@@ -874,14 +905,14 @@ async fn capture_body(
         }
     };
     if !body_may_exist {
-        return (body, None, false, "none");
+        return Ok((body, None, false, "none"));
     }
     let should_capture = matches!(length, Some(len) if len > 0 && len <= MAX_BODY_BYTES);
     if !should_capture {
         // The request declares a body (or may carry one over HTTP/2) but this
         // capture path cannot prove it has all of it. Refuse to let the UI
         // copy a command that silently drops the body.
-        return (body, None, true, "unavailable");
+        return Ok((body, None, true, "unavailable"));
     }
 
     match body.collect().await {
@@ -889,17 +920,14 @@ async fn capture_body(
             let bytes: Bytes = collected.to_bytes();
             let truncated = bytes.len() > MAX_BODY_BYTES;
             let body_bytes = bytes.slice(..bytes.len().min(MAX_BODY_BYTES));
-            (
+            Ok((
                 Body::from(Full::new(body_bytes.clone())),
                 Some(body_bytes.to_vec()),
                 truncated,
                 if truncated { "truncated" } else { "complete" },
-            )
+            ))
         }
-        Err(error) => {
-            tracing::warn!(%error, "failed to buffer exchange body; forwarding empty body");
-            (Body::empty(), None, true, "unavailable")
-        }
+        Err(error) => Err(error.to_string()),
     }
 }
 
@@ -919,25 +947,27 @@ fn content_encoding(headers: &hudsucker::hyper::HeaderMap) -> Option<String> {
         .filter(|value| !value.is_empty() && value != "identity")
 }
 
-fn decode_content(bytes: &[u8], encoding: &str) -> Option<Vec<u8>> {
-    const LIMIT: u64 = 4 * 1024 * 1024;
-    let mut output = Vec::new();
-    match encoding {
-        "gzip" | "x-gzip" => {
-            let mut decoder = flate2::read::GzDecoder::new(bytes);
-            decoder.by_ref().take(LIMIT).read_to_end(&mut output).ok()?;
-        }
-        "deflate" => {
-            let mut decoder = flate2::read::ZlibDecoder::new(bytes);
-            decoder.by_ref().take(LIMIT).read_to_end(&mut output).ok()?;
-        }
-        "br" => {
-            let mut decoder = brotli::Decompressor::new(bytes, 4096);
-            decoder.by_ref().take(LIMIT).read_to_end(&mut output).ok()?;
-        }
-        _ => return None,
+const DECODE_LIMIT: usize = 4 * 1024 * 1024;
+
+fn decode_content(bytes: &[u8], encoding: &str) -> Option<(Vec<u8>, bool)> {
+    fn read_limited<R: Read>(mut reader: R) -> Option<(Vec<u8>, bool)> {
+        let mut output = Vec::new();
+        reader
+            .by_ref()
+            .take(DECODE_LIMIT as u64 + 1)
+            .read_to_end(&mut output)
+            .ok()?;
+        let truncated = output.len() > DECODE_LIMIT;
+        output.truncate(DECODE_LIMIT);
+        Some((output, truncated))
     }
-    Some(output)
+
+    match encoding {
+        "gzip" | "x-gzip" => read_limited(flate2::read::GzDecoder::new(bytes)),
+        "deflate" => read_limited(flate2::read::ZlibDecoder::new(bytes)),
+        "br" => read_limited(brotli::Decompressor::new(bytes, 4096)),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -965,5 +995,50 @@ mod authority_tests {
     fn malformed_host_never_rewrites_upstream() {
         let uri: Uri = "http://127.0.0.1:19080/".parse().unwrap();
         assert!(upstream_authority(&uri, "bad host").is_none());
+    }
+
+    #[tokio::test]
+    async fn capture_body_collect_error_returns_err_instead_of_empty_body() {
+        use hudsucker::futures::stream;
+        let body_stream = stream::once(async {
+            Err::<Bytes, std::io::Error>(std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,
+                "injected body read failure",
+            ))
+        });
+        let body = Body::from_stream(body_stream);
+        let mut headers = hudsucker::hyper::HeaderMap::new();
+        headers.insert(
+            CONTENT_LENGTH,
+            hudsucker::hyper::header::HeaderValue::from_static("4"),
+        );
+        let result = capture_body(body, &headers, Version::HTTP_11).await;
+        assert!(
+            result.is_err(),
+            "body collect errors must be returned, not replaced by an empty body"
+        );
+    }
+
+    #[test]
+    fn decode_content_marks_the_4_mib_cap_as_truncated() {
+        use flate2::write::GzEncoder;
+        use flate2::Compression;
+        use std::io::Write as _;
+
+        let original = vec![b'a'; DECODE_LIMIT + 128];
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(&original).unwrap();
+        let compressed = encoder.finish().unwrap();
+        let (decoded, truncated) = decode_content(&compressed, "gzip").unwrap();
+        assert!(truncated);
+        assert_eq!(decoded.len(), DECODE_LIMIT);
+
+        let small = b"hello".repeat(3);
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(&small).unwrap();
+        let compressed = encoder.finish().unwrap();
+        let (decoded, truncated) = decode_content(&compressed, "gzip").unwrap();
+        assert!(!truncated);
+        assert_eq!(decoded, small);
     }
 }

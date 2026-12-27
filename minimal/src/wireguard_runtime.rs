@@ -4193,6 +4193,8 @@ mod tests {
         });
 
         let ca_material = crate::ca::load_or_create(&dir.path.join("tls-e2e-ca")).unwrap();
+        let ca_key_pem =
+            std::fs::read_to_string(dir.path.join("tls-e2e-ca").join("ca.key")).unwrap();
         let ca_body: String = ca_material
             .cert_pem
             .lines()
@@ -4212,7 +4214,7 @@ mod tests {
         );
 
         // Local HTTPS upstream, signed by the same test CA used by Hudsucker.
-        let upstream_key = hudsucker::rcgen::KeyPair::from_pem(&ca_material.key_pem).unwrap();
+        let upstream_key = hudsucker::rcgen::KeyPair::from_pem(&ca_key_pem).unwrap();
         let upstream_issuer =
             hudsucker::rcgen::Issuer::from_ca_cert_pem(&ca_material.cert_pem, upstream_key)
                 .unwrap();
@@ -4487,6 +4489,8 @@ mod tests {
             handoff: verifier.clone(),
         });
         let ca_material = crate::ca::load_or_create(&dir.path.join("tls-soak-ca")).unwrap();
+        let ca_key_pem =
+            std::fs::read_to_string(dir.path.join("tls-soak-ca").join("ca.key")).unwrap();
         let ca_body: String = ca_material
             .cert_pem
             .lines()
@@ -4503,7 +4507,7 @@ mod tests {
             24 * 3600,
             hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
         );
-        let upstream_key = hudsucker::rcgen::KeyPair::from_pem(&ca_material.key_pem).unwrap();
+        let upstream_key = hudsucker::rcgen::KeyPair::from_pem(&ca_key_pem).unwrap();
         let upstream_issuer =
             hudsucker::rcgen::Issuer::from_ca_cert_pem(&ca_material.cert_pem, upstream_key)
                 .unwrap();

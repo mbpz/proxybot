@@ -1,0 +1,16 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.23s
+     Running tests/min51_review.rs (/tmp/min50-crates-target/debug/build/proxybot-engine/ee438864231edf4f/out/min51_review-ee438864231edf4f)
+
+running 8 tests
+test sni_parser_rejects_crlf_and_control_bytes_but_accepts_dns_punycode ... ok
+test ca_material_debug_is_redacted ... ok
+test start_failure_releases_the_prebound_proxy_listener ... ok
+runtime.join after signal returned in 834.75µs
+test shutdown_closes_active_connect_tunnel ... ok
+test shutdown_closes_active_websocket_tunnel ... ok
+test drop_closes_active_websocket_tunnel_and_releases_ports ... ok
+test shutdown_closes_idle_transparent_and_partial_http_connections ... ok
+test request_body_collect_error_fails_closed_without_upstream_connection ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+

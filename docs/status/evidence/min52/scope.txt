@@ -1,0 +1,14 @@
+base=b37cd0e59e5bea9c7502a04793db59dfd5cb96f9
+b37cd0e fix(web): offload gateway status waits and bound pending requests (MIN-48 F1 follow-up)
+e30eb21 fix(engine): harden worker lifecycle and offload status probing (MIN-48 follow-up)
+64e4a76 feat(engine): own capture runtime and bound admission (MIN-48)
+parent_of_base=e30eb211deb0e1d01799795b01b12cd793699844
+changed_files:
+crates/proxybot-engine/src/runtime/ca.rs
+crates/proxybot-engine/src/runtime/capture.rs
+crates/proxybot-engine/src/runtime/server.rs
+crates/proxybot-engine/src/runtime/transparent.rs
+crates/proxybot-engine/tests/runtime_contract.rs
+minimal/src/wireguard_runtime.rs
+new_review_test=crates/proxybot-engine/tests/min51_review.rs
+minimal_fmt_files=7 (same pre-existing list; 75 hunks)
