@@ -68,6 +68,8 @@ def verify_artifact(artifact_dir: Path, policy_path: Path) -> int:
         fail("community policy only permits an explicitly unsigned Preview channel")
     if signing.get("status") != "unsigned-preview-not-notarized" or signing.get("unsigned") is not True:
         fail("Preview manifest must be explicitly unsigned-preview-not-notarized")
+    if signing.get("adHocSigned") is not True or signing.get("developerIdSigned") is not False:
+        fail("Preview manifest must record an ad-hoc bundle signature and developerIdSigned=false")
     for key in ("notarized", "stapled", "gatekeeper"):
         if signing.get(key) is not False:
             fail(f"Preview manifest must set {key}=false")

@@ -247,6 +247,7 @@ def make_env(fakebin: Path, scratch: Path, *, creds: bool = True, extra: dict[st
     env["PATH"] = f"{fakebin}:{os.environ.get('PATH', '')}"
     env["TMPDIR"] = str(scratch)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["D6H_ALLOW_FAKE_ADHOC"] = "1"
     if creds:
         env.update({
             "DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64": base64.b64encode(b"FAKE_SECRET_P12_BYTES").decode(),

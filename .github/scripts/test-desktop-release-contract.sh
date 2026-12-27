@@ -11,6 +11,9 @@ PASS=0
 pass() { PASS=$((PASS + 1)); echo "PASS: $*"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 export PYTHONDONTWRITEBYTECODE=1
+# Package fixtures use a 32-byte synthetic Mach-O header, which Apple codesign
+# correctly refuses. Real arm64 binaries are signed/verified by release runs.
+export D6H_ALLOW_FAKE_ADHOC=1
 
 VALIDATOR="$ROOT/.github/scripts/validate-desktop-release-tag.sh"
 INVENTORY="$ROOT/.github/scripts/desktop_release_inventory.py"
@@ -1187,6 +1190,8 @@ assert manifest["release"] == {
 }
 assert manifest["signing"]["status"] == "unsigned-preview-not-notarized"
 assert manifest["signing"]["unsigned"] is True
+assert manifest["signing"]["adHocSigned"] is True
+assert manifest["signing"]["developerIdSigned"] is False
 assert manifest["signing"]["notarized"] is False and manifest["signing"]["stapled"] is False and manifest["signing"]["gatekeeper"] is False
 assert manifest["platforms"]["windows"]["status"] == "compile-boundary-only-not-a-preview-artifact"
 assert manifest["platforms"]["windows"]["signing"] == "unsigned-not-configured"

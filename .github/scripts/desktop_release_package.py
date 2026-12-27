@@ -16,7 +16,9 @@ This is a deterministic Preview release skeleton:
   entries/duplicates/path traversal, and unsigned/preview artifacts claimed as
   stable.
 
-No network, codesign, notarytool, stapler or Gatekeeper call is made here.
+No network, notarization, stapling or Gatekeeper acceptance is claimed. macOS
+Preview packaging applies a credential-free ad-hoc bundle signature so the
+download is structurally valid; this is not Developer ID signing.
 """
 from __future__ import annotations
 
@@ -24,11 +26,13 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import plistlib
 import re
 import shutil
 import stat
 import struct
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -73,6 +77,7 @@ REQUIRED_TOP_LEVEL = [
 REQUIRED_APP = [
     f"{APP_NAME}.app/Contents/Info.plist",
     f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}",
+    f"{APP_NAME}.app/Contents/_CodeSignature/CodeResources",
     f"{APP_NAME}.app/Contents/Resources/LICENSE",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_NOTICES.md",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_LICENSES.md",
@@ -93,6 +98,47 @@ def sha256_bytes(data: bytes) -> str:
 
 def sha256_file(path: Path) -> str:
     return sha256_bytes(path.read_bytes())
+
+
+def adhoc_sign_preview_bundle(app: Path) -> str:
+    """Apply a credential-free ad-hoc bundle signature; never claim Apple trust."""
+    codesign_path = Path("/usr/bin/codesign")
+    if os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1":
+        sigdir = app / "Contents/_CodeSignature"
+        sigdir.mkdir(parents=True, exist_ok=True)
+        (sigdir / "CodeResources").write_text(
+            "contract-test-only ad-hoc CodeResources fixture; not a release signature\n",
+            encoding="utf-8",
+        )
+        return "contract-test-only-ad-hoc-fixture"
+    if sys.platform == "darwin":
+        if not codesign_path.is_file():
+            fail("macOS Preview requires /usr/bin/codesign for ad-hoc bundle signing")
+        sign = subprocess.run(
+            [str(codesign_path), "--force", "--sign", "-", "--identifier", EXPECTED_BUNDLE_ID,
+             "--timestamp=none", str(app)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        )
+        if sign.returncode != 0:
+            fail(f"ad-hoc codesign failed: {(sign.stderr or sign.stdout).strip()[-500:]}")
+        verify = subprocess.run(
+            [str(codesign_path), "--verify", "--deep", "--strict", "--verbose=2", str(app)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        )
+        if verify.returncode != 0:
+            fail(f"ad-hoc codesign verification failed: {(verify.stderr or verify.stdout).strip()[-500:]}")
+        inspect = subprocess.run(
+            [str(codesign_path), "-d", "--verbose=4", str(app)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        )
+        inspect_text = (inspect.stdout or "") + (inspect.stderr or "")
+        required = (f"Identifier={EXPECTED_BUNDLE_ID}", "Signature=adhoc", "TeamIdentifier=not set")
+        if inspect.returncode != 0 or any(value not in inspect_text for value in required):
+            fail("ad-hoc codesign inspect output does not match the Preview bundle identity")
+        return "adhoc-bundle-signed-not-developer-id-not-notarized"
+    # Production release packaging only runs on macOS. Ubuntu contract tests set
+    # D6H_ALLOW_FAKE_ADHOC explicitly above.
+    fail("ad-hoc bundle signing requires macOS /usr/bin/codesign; fake mode is contract-test only")
 
 
 def parse_tag(tag: str) -> tuple[str, str, str]:
@@ -433,12 +479,14 @@ def package(args: argparse.Namespace) -> int:
     }
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_XML, sort_keys=True))
     status_text = (
-        "ProxyBot Desktop Preview — UNSIGNED PREVIEW, NOT DEVELOPER ID SIGNED, NOT NOTARIZED, NOT STAPLED, NOT GATEKEEPER-VERIFIED\n"
+        "ProxyBot Desktop Preview — UNSIGNED PREVIEW (AD-HOC BUNDLE SIGNED FOR INTEGRITY ONLY), NOT DEVELOPER ID SIGNED, NOT NOTARIZED, NOT STAPLED, NOT GATEKEEPER-VERIFIED\n"
         f"tag={args.tag} version={args.version} commit={args.commit} channel=preview preview={preview_number}\n"
         "This is not a stable/GA release. Apple signing/notarization/Gatekeeper gates are BLOCKED/not claimed.\n"
     )
     write_text(output / "RELEASE-STATUS.txt", status_text)
     write_text(resources / "RELEASE-STATUS.txt", status_text)
+
+    adhoc_signature = adhoc_sign_preview_bundle(app)
 
     names = archive_files(output)
     archive_name = f"proxybot-desktop-{args.version}-{args.channel}-macos-arm64.tar.gz"
@@ -491,6 +539,9 @@ def package(args: argparse.Namespace) -> int:
         "signing": {
             "status": "unsigned-preview-not-notarized",
             "unsigned": True,
+            "developerIdSigned": False,
+            "adHocSigned": True,
+            "adHocSignature": adhoc_signature,
             "notarized": False,
             "stapled": False,
             "gatekeeper": False,
@@ -627,6 +678,8 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
         fail("preview manifest must set preview=true")
     if signing.get("status") != "unsigned-preview-not-notarized" or signing.get("unsigned") is not True:
         fail("preview manifest must be explicitly unsigned-preview-not-notarized")
+    if signing.get("adHocSigned") is not True or signing.get("developerIdSigned") is not False:
+        fail("preview manifest must record the ad-hoc bundle signature and developerIdSigned=false")
     if any(signing.get(key) is not False for key in required_false):
         fail("preview manifest must set notarized/stapled/gatekeeper=false")
     if signing.get("evidence") is not None:
@@ -814,6 +867,17 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
         status_text = (root / "RELEASE-STATUS.txt").read_text(encoding="utf-8")
         if "UNSIGNED PREVIEW" not in status_text:
             fail("preview archive RELEASE-STATUS.txt must explicitly say UNSIGNED PREVIEW")
+        if sys.platform == "darwin" and os.environ.get("D6H_ALLOW_FAKE_ADHOC") != "1":
+            codesign = Path("/usr/bin/codesign")
+            if not codesign.is_file():
+                fail("macOS Preview verification requires /usr/bin/codesign")
+            checked = subprocess.run(
+                [str(codesign), "--verify", "--deep", "--strict", "--verbose=2",
+                 str(root / f"{APP_NAME}.app")],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+            )
+            if checked.returncode != 0:
+                fail(f"extracted Preview ad-hoc signature verification failed: {(checked.stderr or checked.stdout).strip()[-500:]}")
         return manifest
     finally:
         shutil.rmtree(root, ignore_errors=True)

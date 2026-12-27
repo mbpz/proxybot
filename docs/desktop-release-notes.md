@@ -25,6 +25,14 @@ license/notice/SBOM bundle, `RELEASE-STATUS.txt` and the deterministic release
 manifest. Windows x64 remains compile-only boundary evidence; no Windows
 Preview artifact is published.
 
+The `.app` bundle is **ad-hoc signed for local integrity only** (identifier
+`com.proxybot.desktop`, including `_CodeSignature/CodeResources`). This makes
+the downloaded bundle structurally valid and launches after the user explicitly
+clears quarantine from that app. It is **not** Developer ID signed, not
+notarized and not Gatekeeper accepted. `desktop-v0.0.1-preview.2` had only the
+linker signature on its executable and its app bundle failed strict
+`codesign --verify`; use `preview.3` or newer instead.
+
 ## Download, verify and install
 
 1. Download the `desktop-vX.Y.Z-preview.N` prerelease assets:
@@ -46,11 +54,18 @@ Preview artifact is published.
    ```
 
 4. Run `ProxyBot.app` from the extracted folder or move it to `/Applications`.
-   **Gatekeeper may block first launch** because this is unsigned/not
-   notarized. If you decide to proceed after reviewing the source, checksum and
-   notices, use Finder's explicit Open confirmation or System Settings >
-   Privacy & Security's "Open Anyway". That is your decision on an unsigned
-   build, not an Apple-trust or Gatekeeper-acceptance claim.
+   Because a browser download is quarantined and this community build is not
+   notarized, Finder may block the first launch. After verifying the checksum,
+   explicitly clear quarantine from **this app only** and open it:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/ProxyBot.app
+   open /Applications/ProxyBot.app
+   ```
+
+   This does not disable Gatekeeper system-wide. It records your decision to
+   run the checksum-verified open-source build; it is not an Apple-trust or
+   Gatekeeper-acceptance claim.
 5. To remove it, move `ProxyBot.app` to the Trash and remove the Desktop
    profile/data directory you configured. The app's Setup page shows the active
    data directory.
