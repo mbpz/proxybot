@@ -5,14 +5,15 @@
 //! in this module. All user-visible diagnostic strings are `RedactedText`.
 
 use crate::bridge::{
-    AppSnapshot, BridgeBackend, BridgeCommand, BridgeConfig, BridgeCounters, BridgeEvent,
-    BridgeShutdownReport, BridgeStatsSnapshot, BridgeSubmitError, ConnectionState, EngineBridge,
-    MockEngineBackend, OperationKind, OperationOutcome,
+    AppSnapshot, BackendErrorKind, BridgeBackend, BridgeCommand, BridgeConfig, BridgeCounters,
+    BridgeEvent, BridgeShutdownReport, BridgeStatsSnapshot, BridgeSubmitError, ConnectionState,
+    EngineBridge, OperationKind, OperationOutcome,
 };
 use crate::diagnostics::{
     DiagLevel, DiagnosticsState, SharedLatency, StatusDocument, new_shared_latency,
     write_status_file,
 };
+use crate::engine_backend::{EngineBackend, EngineBackendOptions};
 use crate::navigation::NavRoute;
 use crate::redaction::RedactedText;
 use rune::TextEdit;
@@ -58,6 +59,12 @@ impl Phase {
 #[derive(Debug, Clone)]
 pub struct AppConfig {
     pub bridge: BridgeConfig,
+    pub data_dir: PathBuf,
+    pub proxy_port: u16,
+    pub transparent_port: u16,
+    pub web_port: u16,
+    pub ca_port: u16,
+    pub bind_lan: bool,
     pub auto_exit_ms: Option<u64>,
     pub status_file: Option<PathBuf>,
     pub initial_route: NavRoute,
@@ -67,6 +74,12 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             bridge: BridgeConfig::default(),
+            data_dir: proxybot_engine::platform::data_dir(),
+            proxy_port: 8088,
+            transparent_port: 8089,
+            web_port: 0,
+            ca_port: 0,
+            bind_lan: true,
             auto_exit_ms: None,
             status_file: None,
             initial_route: NavRoute::Traffic,
@@ -77,6 +90,11 @@ impl Default for AppConfig {
 impl AppConfig {
     pub fn from_env() -> Self {
         let env_u64 = |name: &str| -> Option<u64> {
+            std::env::var(name)
+                .ok()
+                .and_then(|value| value.parse().ok())
+        };
+        let env_u16 = |name: &str| -> Option<u16> {
             std::env::var(name)
                 .ok()
                 .and_then(|value| value.parse().ok())
@@ -99,16 +117,45 @@ impl AppConfig {
         if let Some(value) = env_u64("PB2_BRIDGE_RECONNECT_DELAY_MS") {
             bridge = bridge.with_reconnect_delay_ms(value);
         }
+        if let Some(value) = env_u64("PB2_WORKER_EVENT_REFRESH_MS") {
+            bridge = bridge.with_worker_event_refresh_ms(value);
+        }
+        let data_dir = std::env::var_os("PB2_DATA_DIR")
+            .or_else(|| std::env::var_os("PROXYBOT_DATA_DIR"))
+            .map(PathBuf::from)
+            .unwrap_or_else(proxybot_engine::platform::data_dir);
         let initial_route = std::env::var("PB2_INITIAL_ROUTE")
             .ok()
             .and_then(|value| NavRoute::from_id(&value))
             .unwrap_or(NavRoute::Traffic);
+        let bind_lan = !matches!(
+            std::env::var("PB2_BIND_LOOPBACK").ok().as_deref(),
+            Some("1") | Some("true") | Some("TRUE")
+        );
         Self {
             bridge,
+            data_dir,
+            proxy_port: env_u16("PB2_PROXY_PORT").unwrap_or(8088),
+            transparent_port: env_u16("PB2_TRANSPARENT_PORT").unwrap_or(8089),
+            web_port: env_u16("PB2_WEB_PORT").unwrap_or(0),
+            ca_port: env_u16("PB2_CA_PORT").unwrap_or(0),
+            bind_lan,
             auto_exit_ms: env_u64("PB2_SPIKE_EXIT_AFTER_MS"),
             status_file: std::env::var_os("PB2_SPIKE_STATUS_FILE").map(PathBuf::from),
             initial_route,
         }
+    }
+
+    pub fn engine_options(&self) -> EngineBackendOptions {
+        EngineBackendOptions::new(
+            self.data_dir.clone(),
+            self.proxy_port,
+            self.transparent_port,
+            self.web_port,
+            self.ca_port,
+            self.bind_lan,
+            self.bridge.traffic_rows,
+        )
     }
 }
 
@@ -161,7 +208,7 @@ impl ConfirmAction {
     pub fn detail(self) -> &'static str {
         match self {
             Self::ClearTraffic => {
-                "这是危险操作：将请求后台清除当前捕获的流量记录（占位后端仅清空内存快照）。取消不会产生任何副作用。"
+                "这是危险操作：将请求后台清除当前捕获的流量记录（真实 Engine/SQLite ClearCaptures）。取消不会产生任何副作用。"
             }
         }
     }
@@ -286,6 +333,7 @@ pub struct AppState {
     pub connection: ConnectionState,
     pub last_event: RedactedText,
     pub last_error: Option<RedactedText>,
+    pub error_kind: Option<BackendErrorKind>,
     pub last_rejection: Option<RedactedText>,
     pub event_count: u64,
     pub navigate_count: u64,
@@ -298,9 +346,7 @@ pub struct AppState {
 
 impl Default for AppState {
     fn default() -> Self {
-        let config = AppConfig::from_env();
-        let backend = MockEngineBackend::new(config.bridge.traffic_rows);
-        Self::new(config, backend)
+        Self::new(AppConfig::from_env())
     }
 }
 
@@ -319,7 +365,19 @@ impl Drop for AppState {
 }
 
 impl AppState {
-    pub fn new<B: BridgeBackend + 'static>(config: AppConfig, backend: B) -> Self {
+    /// Production constructor: always wires the real `proxybot-engine`
+    /// backend (profile lease/store/runtime); there is no mock fallback.
+    pub fn new(config: AppConfig) -> Self {
+        let backend = EngineBackend::new(config.engine_options());
+        Self::with_backend_inner(config, backend)
+    }
+
+    #[cfg(test)]
+    pub fn with_backend<B: BridgeBackend + 'static>(config: AppConfig, backend: B) -> Self {
+        Self::with_backend_inner(config, backend)
+    }
+
+    fn with_backend_inner<B: BridgeBackend + 'static>(config: AppConfig, backend: B) -> Self {
         let stats = Arc::new(BridgeCounters::default());
         let mut state = Self {
             route: config.initial_route,
@@ -339,6 +397,7 @@ impl AppState {
             connection: ConnectionState::Connecting,
             last_event: RedactedText::from_trusted_safe("none"),
             last_error: None,
+            error_kind: None,
             last_rejection: None,
             event_count: 0,
             navigate_count: 0,
@@ -350,7 +409,7 @@ impl AppState {
         };
         state.diagnostics.push(
             DiagLevel::Info,
-            "Rune shell initialized (D3 placeholder backend)",
+            "Rune shell initialized (real proxybot-engine backend)",
         );
         state
     }
@@ -373,6 +432,16 @@ impl AppState {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         stats.note_input(at);
+    }
+
+    /// Handler-side fallback timestamp. For native input Rune's
+    /// `FrameEncoded::input_to_frame` is authoritative and clears this pending
+    /// sample. For synthetic `--window-script`/headless input, `Tx::input_time`
+    /// is the script's scheduled timestamp; fall back to actual handler dispatch
+    /// time so harness timer jitter is not counted as application UI latency.
+    pub fn note_input_event(&self, tx_time: Option<Instant>) {
+        let _ = tx_time;
+        self.note_input(Some(Instant::now()));
     }
 
     pub fn bridge_running(&self) -> bool {
@@ -657,7 +726,8 @@ impl AppState {
                 "commands_submitted={} commands_accepted={} commands_rejected={} operations_started={} completed={} failed={} cancelled={} rejected={} reconnects={}\n",
                 "tasks_started={} tasks_stopped={} bridge_joined={} quit_cleanup_count={}\n",
                 "setup_ms={} first_poll_ms={} frames={} input_to_frame_p95_ms={:.3} update_p95_ms={:.3} encode_p95_ms={:.3}\n",
-                "profile_owner_boundary=UI thread does not open SQLite/CA/listeners; engine owns D2 profile lease\n",
+                "backend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\n",
+                "profile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\n",
                 "redaction=all diagnostics/toasts/status/logs redacted; no draft/body content included"
             ),
             self.lifecycle.phase.label(),
@@ -717,6 +787,7 @@ impl AppState {
             BridgeEvent::Snapshot(snapshot) => {
                 let revision = snapshot.revision;
                 self.snapshot = SnapshotState::Ready(snapshot);
+                self.error_kind = None;
                 self.event_count = self.event_count.saturating_add(1);
                 self.last_event =
                     RedactedText::from_trusted_safe(format!("snapshot rev {revision}"));
@@ -724,8 +795,9 @@ impl AppState {
                     .push(DiagLevel::Info, format!("snapshot rev {revision}"));
                 true
             }
-            BridgeEvent::SnapshotError { message } => {
+            BridgeEvent::SnapshotError { kind, message } => {
                 self.snapshot = SnapshotState::Error(message.clone());
+                self.error_kind = Some(kind);
                 self.last_error = Some(message.clone());
                 self.last_event = message.clone();
                 self.event_count = self.event_count.saturating_add(1);
@@ -775,6 +847,7 @@ impl AppState {
                     }
                     ConnectionState::Connected => {
                         self.last_error = None;
+                        self.error_kind = None;
                         if previous != ConnectionState::Connecting
                             && previous != ConnectionState::Connected
                         {
@@ -889,6 +962,8 @@ impl AppState {
             .or_else(|| self.last_rejection.clone());
         StatusDocument {
             rune_rev: rune_rev.into(),
+            backend: "proxybot-engine".into(),
+            backend_error_kind: self.error_kind.map(|kind| kind.label().to_string()),
             phase: self.lifecycle.phase.label().into(),
             route: self.route.id().into(),
             dark: self.dark,

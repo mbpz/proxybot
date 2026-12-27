@@ -772,7 +772,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "main-content",
-      "baseline": 80.31
+      "baseline": 74.0
     },
     {
       "path": "app-root/app-body/main-content/bridge-toolbar",
@@ -781,7 +781,7 @@
         206.0,
         63.0,
         698.0,
-        27.0
+        28.75
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -796,16 +796,16 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "bridge-toolbar",
-      "baseline": 80.31
+      "baseline": 74.0
     },
     {
       "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary",
       "role": "group",
       "rect": [
         206.0,
-        69.31,
+        63.0,
         488.56,
-        14.38
+        28.75
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -820,16 +820,16 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "bridge-summary",
-      "baseline": 80.31
+      "baseline": 74.0
     },
     {
       "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary/operation-status",
       "role": "text",
       "rect": [
         206.0,
-        69.31,
+        63.0,
         488.56,
-        14.38
+        28.75
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -844,7 +844,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "operation-status",
-      "text": "已连接 · 空闲 · 流量列表占位：元数据虚拟列表，不包含请求/响应 Body 或认证头。",
+      "text": "已连接 · 空闲 · 流量列表（真实 Engine 快照）：元数据虚拟列表，不包含请求/响应 Body 或认证头。",
       "color": "#00792fff",
       "textStyle": {
         "size": 11.5,
@@ -855,15 +855,15 @@
         "family": ".PingFang UI SC"
       },
       "textSize": [
-        415.03,
-        14.38
+        480.53,
+        28.75
       ],
-      "baseline": 80.31,
+      "baseline": 74.0,
       "inkBounds": [
         206.0,
-        69.31,
-        415.02,
-        14.38
+        63.0,
+        480.53,
+        28.75
       ]
     },
     {
@@ -871,7 +871,7 @@
       "role": "group",
       "rect": [
         702.56,
-        63.0,
+        63.88,
         201.44,
         27.0
       ],
@@ -887,14 +887,14 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "baseline": 81.0
+      "baseline": 81.88
     },
     {
       "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button",
       "role": "button",
       "rect": [
         702.56,
-        63.0,
+        63.88,
         47.36,
         27.0
       ],
@@ -913,14 +913,14 @@
       "key": "refresh-button",
       "label": "刷新",
       "borderColor": "#0000001a",
-      "baseline": 81.0
+      "baseline": 81.88
     },
     {
       "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button/#0",
       "role": "text",
       "rect": [
         714.56,
-        69.0,
+        69.88,
         23.36,
         15.0
       ],
@@ -950,10 +950,10 @@
         23.36,
         15.0
       ],
-      "baseline": 81.0,
+      "baseline": 81.88,
       "inkBounds": [
         714.56,
-        69.0,
+        69.88,
         23.35,
         15.0
       ],
@@ -964,7 +964,7 @@
       "role": "button",
       "rect": [
         753.92,
-        63.0,
+        63.88,
         47.36,
         27.0
       ],
@@ -983,14 +983,14 @@
       "key": "cancel-button",
       "label": "取消",
       "borderColor": "#0000001a",
-      "baseline": 81.0
+      "baseline": 81.88
     },
     {
       "path": "app-root/app-body/main-content/bridge-toolbar/#1/cancel-button/#0",
       "role": "text",
       "rect": [
         765.92,
-        69.0,
+        69.88,
         23.36,
         15.0
       ],
@@ -1020,10 +1020,10 @@
         23.36,
         15.0
       ],
-      "baseline": 81.0,
+      "baseline": 81.88,
       "inkBounds": [
         765.92,
-        69.0,
+        69.88,
         23.35,
         15.0
       ],
@@ -1034,7 +1034,7 @@
       "role": "button",
       "rect": [
         805.28,
-        63.0,
+        63.88,
         47.36,
         27.0
       ],
@@ -1053,14 +1053,14 @@
       "key": "disconnect-button",
       "label": "断开",
       "borderColor": "#0000001a",
-      "baseline": 81.0
+      "baseline": 81.88
     },
     {
       "path": "app-root/app-body/main-content/bridge-toolbar/#1/disconnect-button/#0",
       "role": "text",
       "rect": [
         817.28,
-        69.0,
+        69.88,
         23.36,
         15.0
       ],
@@ -1090,10 +1090,10 @@
         23.36,
         15.0
       ],
-      "baseline": 81.0,
+      "baseline": 81.88,
       "inkBounds": [
         817.28,
-        69.0,
+        69.88,
         23.35,
         15.0
       ],
@@ -1104,7 +1104,7 @@
       "role": "button",
       "rect": [
         856.64,
-        63.0,
+        63.88,
         47.36,
         27.0
       ],
@@ -1123,14 +1123,14 @@
       "key": "reconnect-button",
       "label": "重连",
       "borderColor": "#0000001a",
-      "baseline": 81.0
+      "baseline": 81.88
     },
     {
       "path": "app-root/app-body/main-content/bridge-toolbar/#1/reconnect-button/#0",
       "role": "text",
       "rect": [
         868.64,
-        69.0,
+        69.88,
         23.36,
         15.0
       ],
@@ -1160,10 +1160,10 @@
         23.36,
         15.0
       ],
-      "baseline": 81.0,
+      "baseline": 81.88,
       "inkBounds": [
         868.64,
-        69.0,
+        69.88,
         23.35,
         15.0
       ],
@@ -1174,9 +1174,9 @@
       "role": "group",
       "rect": [
         206.0,
-        102.0,
+        103.75,
         698.0,
-        606.0
+        604.25
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -1191,14 +1191,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "page-traffic",
-      "baseline": 121.13
+      "baseline": 122.88
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/#0",
       "role": "group",
       "rect": [
         206.0,
-        102.0,
+        103.75,
         698.0,
         27.0
       ],
@@ -1214,14 +1214,14 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "baseline": 121.13
+      "baseline": 122.88
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/#0/page-title",
       "role": "text",
       "rect": [
         206.0,
-        106.13,
+        107.88,
         90.39,
         18.75
       ],
@@ -1252,10 +1252,10 @@
         90.39,
         18.75
       ],
-      "baseline": 121.13,
+      "baseline": 122.88,
       "inkBounds": [
         206.0,
-        106.13,
+        107.88,
         90.38,
         18.75
       ],
@@ -1266,7 +1266,7 @@
       "role": "button",
       "rect": [
         763.27,
-        102.0,
+        103.75,
         140.73,
         27.0
       ],
@@ -1285,14 +1285,14 @@
       "key": "danger-clear-button",
       "label": "清除流量（危险操作）",
       "borderColor": "#0000001a",
-      "baseline": 120.0
+      "baseline": 121.75
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/#0/danger-clear-button/#0",
       "role": "text",
       "rect": [
         775.27,
-        108.0,
+        109.75,
         116.73,
         15.0
       ],
@@ -1322,10 +1322,10 @@
         116.73,
         15.0
       ],
-      "baseline": 120.0,
+      "baseline": 121.75,
       "inkBounds": [
         775.27,
-        108.0,
+        109.75,
         116.73,
         15.0
       ],
@@ -1336,7 +1336,7 @@
       "role": "text",
       "rect": [
         206.0,
-        137.0,
+        138.75,
         698.0,
         15.0
       ],
@@ -1353,7 +1353,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "traffic-ready",
-      "text": "快照 r1 · 10000 条元数据占位行（无 Body/Headers/Token）",
+      "text": "快照 r1 · 10000 条真实 Engine 元数据行（无 Body/Headers/Token）",
       "color": "#606369ff",
       "textStyle": {
         "size": 12.0,
@@ -1364,14 +1364,14 @@
         "family": ".PingFang UI SC"
       },
       "textSize": [
-        327.09,
+        372.83,
         15.0
       ],
-      "baseline": 149.0,
+      "baseline": 150.75,
       "inkBounds": [
         206.0,
-        137.0,
-        327.09,
+        138.75,
+        372.82,
         15.0
       ]
     },
@@ -1380,7 +1380,7 @@
       "role": "group",
       "rect": [
         206.0,
-        160.0,
+        161.75,
         698.0,
         148.38
       ],
@@ -1398,14 +1398,14 @@
       "fill": "#ffffffff",
       "key": "input-card",
       "borderColor": "#0000001a",
-      "baseline": 180.0
+      "baseline": 181.75
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/input-card/#0",
       "role": "text",
       "rect": [
         218.0,
-        168.0,
+        169.75,
         674.0,
         15.0
       ],
@@ -1435,10 +1435,10 @@
         267.03,
         15.0
       ],
-      "baseline": 180.0,
+      "baseline": 181.75,
       "inkBounds": [
         218.0,
-        168.0,
+        169.75,
         267.03,
         15.0
       ]
@@ -1448,7 +1448,7 @@
       "role": "textbox",
       "rect": [
         218.0,
-        187.0,
+        188.75,
         674.0,
         64.0
       ],
@@ -1480,10 +1480,10 @@
         122.58,
         35.0
       ],
-      "baseline": 207.0,
+      "baseline": 208.75,
       "inkBounds": [
         226.0,
-        193.0,
+        194.75,
         122.57,
         35.0
       ]
@@ -1493,7 +1493,7 @@
       "role": "text",
       "rect": [
         218.0,
-        255.0,
+        256.75,
         674.0,
         14.38
       ],
@@ -1524,10 +1524,10 @@
         222.66,
         14.38
       ],
-      "baseline": 266.0,
+      "baseline": 267.75,
       "inkBounds": [
         218.0,
-        255.0,
+        256.75,
         222.64,
         14.38
       ]
@@ -1537,7 +1537,7 @@
       "role": "group",
       "rect": [
         218.0,
-        273.38,
+        275.13,
         674.0,
         27.0
       ],
@@ -1553,14 +1553,14 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "baseline": 291.38
+      "baseline": 293.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/input-card/#3/copy-button",
       "role": "button",
       "rect": [
         218.0,
-        273.38,
+        275.13,
         70.7,
         27.0
       ],
@@ -1579,14 +1579,14 @@
       "key": "copy-button",
       "label": "复制草稿",
       "borderColor": "#0000001a",
-      "baseline": 291.38
+      "baseline": 293.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/input-card/#3/copy-button/#0",
       "role": "text",
       "rect": [
         230.0,
-        279.38,
+        281.13,
         46.7,
         15.0
       ],
@@ -1616,10 +1616,10 @@
         46.7,
         15.0
       ],
-      "baseline": 291.38,
+      "baseline": 293.13,
       "inkBounds": [
         230.0,
-        279.38,
+        281.13,
         46.69,
         15.0
       ],
@@ -1630,7 +1630,7 @@
       "role": "button",
       "rect": [
         296.7,
-        273.38,
+        275.13,
         82.38,
         27.0
       ],
@@ -1649,14 +1649,14 @@
       "key": "paste-button",
       "label": "粘贴到草稿",
       "borderColor": "#0000001a",
-      "baseline": 291.38
+      "baseline": 293.13
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/input-card/#3/paste-button/#0",
       "role": "text",
       "rect": [
         308.7,
-        279.38,
+        281.13,
         58.38,
         15.0
       ],
@@ -1686,10 +1686,10 @@
         58.38,
         15.0
       ],
-      "baseline": 291.38,
+      "baseline": 293.13,
       "inkBounds": [
         308.7,
-        279.38,
+        281.13,
         58.37,
         15.0
       ],
@@ -1700,9 +1700,9 @@
       "role": "group",
       "rect": [
         206.0,
-        316.38,
+        318.13,
         698.0,
-        391.63
+        389.88
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -1718,7 +1718,7 @@
       "fill": "#ffffffff",
       "key": "rows-scroll",
       "borderColor": "#0000001a",
-      "baseline": 335.56,
+      "baseline": 337.31,
       "clips": true
     },
     {
@@ -1726,7 +1726,7 @@
       "role": "group",
       "rect": [
         206.0,
-        316.38,
+        318.13,
         698.0,
         690.0
       ],
@@ -1743,14 +1743,14 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "rows",
-      "baseline": 335.56
+      "baseline": 337.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-0",
       "role": "group",
       "rect": [
         214.0,
-        316.38,
+        318.13,
         682.0,
         30.0
       ],
@@ -1767,15 +1767,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-0",
-      "baseline": 335.56
+      "baseline": 337.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-0/#0",
       "role": "text",
       "rect": [
         220.0,
-        323.56,
-        411.0,
+        325.31,
+        409.09,
         15.63
       ],
       "opacity": 1.0,
@@ -1790,7 +1790,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00001 · GET api.placeholder.invalid · /api/item/0 · 404 · 3ms · gateway",
+      "text": "10000 · GET cdn.fixture.invalid · /item/9999 · 404 · 11ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -1801,14 +1801,14 @@
         "family": "System Font"
       },
       "textSize": [
-        411.0,
+        409.09,
         15.63
       ],
-      "baseline": 335.56,
+      "baseline": 337.31,
       "inkBounds": [
         220.0,
-        323.56,
-        410.99,
+        325.31,
+        409.09,
         15.63
       ],
       "truncate": true
@@ -1818,7 +1818,7 @@
       "role": "group",
       "rect": [
         214.0,
-        346.38,
+        348.13,
         682.0,
         30.0
       ],
@@ -1835,15 +1835,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-1",
-      "baseline": 365.56
+      "baseline": 367.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-1/#0",
       "role": "text",
       "rect": [
         220.0,
-        353.56,
-        441.94,
+        355.31,
+        417.36,
         15.63
       ],
       "opacity": 1.0,
@@ -1858,7 +1858,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00002 · POST cdn.placeholder.invalid · /api/item/1 · 200 · 4ms · local_proxy",
+      "text": "09999 · POST api.fixture.invalid · /item/9998 · 200 · 10ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -1869,14 +1869,14 @@
         "family": "System Font"
       },
       "textSize": [
-        441.94,
+        417.36,
         15.63
       ],
-      "baseline": 365.56,
+      "baseline": 367.31,
       "inkBounds": [
         220.0,
-        353.56,
-        441.93,
+        355.31,
+        417.35,
         15.63
       ],
       "truncate": true
@@ -1886,7 +1886,7 @@
       "role": "group",
       "rect": [
         214.0,
-        376.38,
+        378.13,
         682.0,
         30.0
       ],
@@ -1903,15 +1903,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-2",
-      "baseline": 395.56
+      "baseline": 397.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-2/#0",
       "role": "text",
       "rect": [
         220.0,
-        383.56,
-        430.53,
+        385.31,
+        414.91,
         15.63
       ],
       "opacity": 1.0,
@@ -1926,7 +1926,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00003 · GET api.placeholder.invalid · /api/item/2 · 200 · 5ms · local_proxy",
+      "text": "09998 · POST cdn.fixture.invalid · /item/9997 · 200 · 9ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -1937,14 +1937,14 @@
         "family": "System Font"
       },
       "textSize": [
-        430.53,
+        414.91,
         15.63
       ],
-      "baseline": 395.56,
+      "baseline": 397.31,
       "inkBounds": [
         220.0,
-        383.56,
-        430.52,
+        385.31,
+        414.9,
         15.63
       ],
       "truncate": true
@@ -1954,7 +1954,7 @@
       "role": "group",
       "rect": [
         214.0,
-        406.38,
+        408.13,
         682.0,
         30.0
       ],
@@ -1971,15 +1971,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-3",
-      "baseline": 425.56
+      "baseline": 427.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-3/#0",
       "role": "text",
       "rect": [
         220.0,
-        413.56,
-        435.61,
+        415.31,
+        401.78,
         15.63
       ],
       "opacity": 1.0,
@@ -1994,7 +1994,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00004 · GET cdn.placeholder.invalid · /api/item/3 · 200 · 6ms · local_proxy",
+      "text": "09997 · GET api.fixture.invalid · /item/9996 · 200 · 8ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2005,14 +2005,14 @@
         "family": "System Font"
       },
       "textSize": [
-        435.61,
+        401.78,
         15.63
       ],
-      "baseline": 425.56,
+      "baseline": 427.31,
       "inkBounds": [
         220.0,
-        413.56,
-        435.61,
+        415.31,
+        401.78,
         15.63
       ],
       "truncate": true
@@ -2022,7 +2022,7 @@
       "role": "group",
       "rect": [
         214.0,
-        436.38,
+        438.13,
         682.0,
         30.0
       ],
@@ -2039,15 +2039,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-4",
-      "baseline": 455.56
+      "baseline": 457.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-4/#0",
       "role": "text",
       "rect": [
         220.0,
-        443.56,
-        420.23,
+        445.31,
+        414.91,
         15.63
       ],
       "opacity": 1.0,
@@ -2062,7 +2062,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00005 · POST api.placeholder.invalid · /api/item/4 · 200 · 7ms · gateway",
+      "text": "09996 · POST cdn.fixture.invalid · /item/9995 · 200 · 7ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2073,14 +2073,14 @@
         "family": "System Font"
       },
       "textSize": [
-        420.23,
+        414.91,
         15.63
       ],
-      "baseline": 455.56,
+      "baseline": 457.31,
       "inkBounds": [
         220.0,
-        443.56,
-        420.23,
+        445.31,
+        414.89,
         15.63
       ],
       "truncate": true
@@ -2090,7 +2090,7 @@
       "role": "group",
       "rect": [
         214.0,
-        466.38,
+        468.13,
         682.0,
         30.0
       ],
@@ -2107,15 +2107,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-5",
-      "baseline": 485.56
+      "baseline": 487.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-5/#0",
       "role": "text",
       "rect": [
         220.0,
-        473.56,
-        435.44,
+        475.31,
+        411.47,
         15.63
       ],
       "opacity": 1.0,
@@ -2130,7 +2130,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00006 · GET cdn.placeholder.invalid · /api/item/5 · 200 · 8ms · local_proxy",
+      "text": "09995 · POST api.fixture.invalid · /item/9994 · 200 · 6ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2141,14 +2141,14 @@
         "family": "System Font"
       },
       "textSize": [
-        435.44,
+        411.47,
         15.63
       ],
-      "baseline": 485.56,
+      "baseline": 487.31,
       "inkBounds": [
         220.0,
-        473.56,
-        435.44,
+        475.31,
+        411.47,
         15.63
       ],
       "truncate": true
@@ -2158,7 +2158,7 @@
       "role": "group",
       "rect": [
         214.0,
-        496.38,
+        498.13,
         682.0,
         30.0
       ],
@@ -2175,15 +2175,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-6",
-      "baseline": 515.56
+      "baseline": 517.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-6/#0",
       "role": "text",
       "rect": [
         220.0,
-        503.56,
-        430.22,
+        505.31,
+        406.94,
         15.63
       ],
       "opacity": 1.0,
@@ -2198,7 +2198,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00007 · GET api.placeholder.invalid · /api/item/6 · 200 · 9ms · local_proxy",
+      "text": "09994 · GET cdn.fixture.invalid · /item/9993 · 200 · 5ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2209,14 +2209,14 @@
         "family": "System Font"
       },
       "textSize": [
-        430.22,
+        406.94,
         15.63
       ],
-      "baseline": 515.56,
+      "baseline": 517.31,
       "inkBounds": [
         220.0,
-        503.56,
-        430.21,
+        505.31,
+        406.93,
         15.63
       ],
       "truncate": true
@@ -2226,7 +2226,7 @@
       "role": "group",
       "rect": [
         214.0,
-        526.38,
+        528.13,
         682.0,
         30.0
       ],
@@ -2243,15 +2243,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-7",
-      "baseline": 545.56
+      "baseline": 547.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-7/#0",
       "role": "text",
       "rect": [
         220.0,
-        533.56,
-        449.31,
+        535.31,
+        411.17,
         15.63
       ],
       "opacity": 1.0,
@@ -2266,7 +2266,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00008 · POST cdn.placeholder.invalid · /api/item/7 · 200 · 10ms · local_proxy",
+      "text": "09993 · POST api.fixture.invalid · /item/9992 · 200 · 4ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2277,14 +2277,14 @@
         "family": "System Font"
       },
       "textSize": [
-        449.31,
+        411.17,
         15.63
       ],
-      "baseline": 545.56,
+      "baseline": 547.31,
       "inkBounds": [
         220.0,
-        533.56,
-        449.31,
+        535.31,
+        411.16,
         15.63
       ],
       "truncate": true
@@ -2294,7 +2294,7 @@
       "role": "group",
       "rect": [
         214.0,
-        556.38,
+        558.13,
         682.0,
         30.0
       ],
@@ -2311,15 +2311,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-8",
-      "baseline": 575.56
+      "baseline": 577.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-8/#0",
       "role": "text",
       "rect": [
         220.0,
-        563.56,
-        416.36,
+        565.31,
+        413.28,
         15.63
       ],
       "opacity": 1.0,
@@ -2334,7 +2334,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00009 · GET api.placeholder.invalid · /api/item/8 · 200 · 11ms · gateway",
+      "text": "09992 · POST cdn.fixture.invalid · /item/9991 · 200 · 3ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2345,14 +2345,14 @@
         "family": "System Font"
       },
       "textSize": [
-        416.36,
+        413.28,
         15.63
       ],
-      "baseline": 575.56,
+      "baseline": 577.31,
       "inkBounds": [
         220.0,
-        563.56,
-        416.35,
+        565.31,
+        413.27,
         15.63
       ],
       "truncate": true
@@ -2362,7 +2362,7 @@
       "role": "group",
       "rect": [
         214.0,
-        586.38,
+        588.13,
         682.0,
         30.0
       ],
@@ -2379,15 +2379,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-9",
-      "baseline": 605.56
+      "baseline": 607.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-9/#0",
       "role": "text",
       "rect": [
         220.0,
-        593.56,
-        438.88,
+        595.31,
+        408.56,
         15.63
       ],
       "opacity": 1.0,
@@ -2402,7 +2402,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00010 · GET cdn.placeholder.invalid · /api/item/9 · 200 · 12ms · local_proxy",
+      "text": "09991 · GET api.fixture.invalid · /item/9990 · 200 · 99ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2413,14 +2413,14 @@
         "family": "System Font"
       },
       "textSize": [
-        438.88,
+        408.56,
         15.63
       ],
-      "baseline": 605.56,
+      "baseline": 607.31,
       "inkBounds": [
         220.0,
-        593.56,
-        438.87,
+        595.31,
+        408.56,
         15.63
       ],
       "truncate": true
@@ -2430,7 +2430,7 @@
       "role": "group",
       "rect": [
         214.0,
-        616.38,
+        618.13,
         682.0,
         30.0
       ],
@@ -2447,15 +2447,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-10",
-      "baseline": 635.56
+      "baseline": 637.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-10/#0",
       "role": "text",
       "rect": [
         220.0,
-        623.56,
-        447.22,
+        625.31,
+        423.89,
         15.63
       ],
       "opacity": 1.0,
@@ -2470,7 +2470,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00011 · POST api.placeholder.invalid · /api/item/10 · 200 · 13ms · local_proxy",
+      "text": "09990 · POST cdn.fixture.invalid · /item/9989 · 200 · 98ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2481,14 +2481,14 @@
         "family": "System Font"
       },
       "textSize": [
-        447.22,
+        423.89,
         15.63
       ],
-      "baseline": 635.56,
+      "baseline": 637.31,
       "inkBounds": [
         220.0,
-        623.56,
-        447.22,
+        625.31,
+        423.89,
         15.63
       ],
       "truncate": true
@@ -2498,7 +2498,7 @@
       "role": "group",
       "rect": [
         214.0,
-        646.38,
+        648.13,
         682.0,
         30.0
       ],
@@ -2515,15 +2515,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-11",
-      "baseline": 665.56
+      "baseline": 667.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-11/#0",
       "role": "text",
       "rect": [
         220.0,
-        653.56,
-        443.36,
+        655.31,
+        419.23,
         15.63
       ],
       "opacity": 1.0,
@@ -2538,7 +2538,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00012 · GET cdn.placeholder.invalid · /api/item/11 · 404 · 14ms · local_proxy",
+      "text": "09989 · POST api.fixture.invalid · /item/9988 · 404 · 97ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2549,14 +2549,14 @@
         "family": "System Font"
       },
       "textSize": [
-        443.36,
+        419.23,
         15.63
       ],
-      "baseline": 665.56,
+      "baseline": 667.31,
       "inkBounds": [
         220.0,
-        653.56,
-        443.35,
+        655.31,
+        419.23,
         15.63
       ],
       "truncate": true
@@ -2566,7 +2566,7 @@
       "role": "group",
       "rect": [
         214.0,
-        676.38,
+        678.13,
         682.0,
         30.0
       ],
@@ -2583,15 +2583,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-12",
-      "baseline": 695.56
+      "baseline": 697.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-12/#0",
       "role": "text",
       "rect": [
         220.0,
-        683.56,
-        421.45,
+        685.31,
+        414.39,
         15.63
       ],
       "opacity": 1.0,
@@ -2606,7 +2606,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00013 · GET api.placeholder.invalid · /api/item/12 · 200 · 15ms · gateway",
+      "text": "09988 · GET cdn.fixture.invalid · /item/9987 · 200 · 96ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2617,14 +2617,14 @@
         "family": "System Font"
       },
       "textSize": [
-        421.45,
+        414.39,
         15.63
       ],
-      "baseline": 695.56,
+      "baseline": 697.31,
       "inkBounds": [
         220.0,
-        683.56,
-        421.44,
+        685.31,
+        414.39,
         15.63
       ],
       "truncate": true
@@ -2634,7 +2634,7 @@
       "role": "group",
       "rect": [
         214.0,
-        706.38,
+        708.13,
         682.0,
         30.0
       ],
@@ -2651,15 +2651,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-13",
-      "baseline": 725.56
+      "baseline": 727.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-13/#0",
       "role": "text",
       "rect": [
         220.0,
-        713.56,
-        453.91,
+        715.31,
+        418.56,
         15.63
       ],
       "opacity": 1.0,
@@ -2674,7 +2674,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00014 · POST cdn.placeholder.invalid · /api/item/13 · 200 · 16ms · local_proxy",
+      "text": "09987 · POST api.fixture.invalid · /item/9986 · 200 · 95ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2685,14 +2685,14 @@
         "family": "System Font"
       },
       "textSize": [
-        453.91,
+        418.56,
         15.63
       ],
-      "baseline": 725.56,
+      "baseline": 727.31,
       "inkBounds": [
         220.0,
-        713.56,
-        453.9,
+        715.31,
+        418.55,
         15.63
       ],
       "truncate": true
@@ -2702,7 +2702,7 @@
       "role": "group",
       "rect": [
         214.0,
-        736.38,
+        738.13,
         682.0,
         30.0
       ],
@@ -2719,15 +2719,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-14",
-      "baseline": 755.56
+      "baseline": 757.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-14/#0",
       "role": "text",
       "rect": [
         220.0,
-        743.56,
-        439.83,
+        745.31,
+        423.83,
         15.63
       ],
       "opacity": 1.0,
@@ -2742,7 +2742,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00015 · GET api.placeholder.invalid · /api/item/14 · 200 · 17ms · local_proxy",
+      "text": "09986 · POST cdn.fixture.invalid · /item/9985 · 200 · 94ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2753,14 +2753,14 @@
         "family": "System Font"
       },
       "textSize": [
-        439.83,
+        423.83,
         15.63
       ],
-      "baseline": 755.56,
+      "baseline": 757.31,
       "inkBounds": [
         220.0,
-        743.56,
-        439.83,
+        745.31,
+        423.83,
         15.63
       ],
       "truncate": true
@@ -2770,7 +2770,7 @@
       "role": "group",
       "rect": [
         214.0,
-        766.38,
+        768.13,
         682.0,
         30.0
       ],
@@ -2787,15 +2787,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-15",
-      "baseline": 785.56
+      "baseline": 787.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-15/#0",
       "role": "text",
       "rect": [
         220.0,
-        773.56,
-        444.97,
+        775.31,
+        410.59,
         15.63
       ],
       "opacity": 1.0,
@@ -2810,7 +2810,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00016 · GET cdn.placeholder.invalid · /api/item/15 · 200 · 18ms · local_proxy",
+      "text": "09985 · GET api.fixture.invalid · /item/9984 · 200 · 93ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2821,14 +2821,14 @@
         "family": "System Font"
       },
       "textSize": [
-        444.97,
+        410.59,
         15.63
       ],
-      "baseline": 785.56,
+      "baseline": 787.31,
       "inkBounds": [
         220.0,
-        773.56,
-        444.96,
+        775.31,
+        410.58,
         15.63
       ],
       "truncate": true
@@ -2838,7 +2838,7 @@
       "role": "group",
       "rect": [
         214.0,
-        796.38,
+        798.13,
         682.0,
         30.0
       ],
@@ -2855,15 +2855,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-16",
-      "baseline": 815.56
+      "baseline": 817.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-16/#0",
       "role": "text",
       "rect": [
         220.0,
-        803.56,
-        430.14,
+        805.31,
+        423.53,
         15.63
       ],
       "opacity": 1.0,
@@ -2878,7 +2878,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00017 · POST api.placeholder.invalid · /api/item/16 · 200 · 19ms · gateway",
+      "text": "09984 · POST cdn.fixture.invalid · /item/9983 · 200 · 92ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2889,14 +2889,14 @@
         "family": "System Font"
       },
       "textSize": [
-        430.14,
+        423.53,
         15.63
       ],
-      "baseline": 815.56,
+      "baseline": 817.31,
       "inkBounds": [
         220.0,
-        803.56,
-        430.14,
+        805.31,
+        423.52,
         15.63
       ],
       "truncate": true
@@ -2906,7 +2906,7 @@
       "role": "group",
       "rect": [
         214.0,
-        826.38,
+        828.13,
         682.0,
         30.0
       ],
@@ -2923,15 +2923,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-17",
-      "baseline": 845.56
+      "baseline": 847.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-17/#0",
       "role": "text",
       "rect": [
         220.0,
-        833.56,
-        446.02,
+        835.31,
+        416.94,
         15.63
       ],
       "opacity": 1.0,
@@ -2946,7 +2946,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00018 · GET cdn.placeholder.invalid · /api/item/17 · 200 · 20ms · local_proxy",
+      "text": "09983 · POST api.fixture.invalid · /item/9982 · 200 · 91ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -2957,14 +2957,14 @@
         "family": "System Font"
       },
       "textSize": [
-        446.02,
+        416.94,
         15.63
       ],
-      "baseline": 845.56,
+      "baseline": 847.31,
       "inkBounds": [
         220.0,
-        833.56,
-        446.01,
+        835.31,
+        416.93,
         15.63
       ],
       "truncate": true
@@ -2974,7 +2974,7 @@
       "role": "group",
       "rect": [
         214.0,
-        856.38,
+        858.13,
         682.0,
         30.0
       ],
@@ -2991,15 +2991,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-18",
-      "baseline": 875.56
+      "baseline": 877.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-18/#0",
       "role": "text",
       "rect": [
         220.0,
-        863.56,
-        440.44,
+        865.31,
+        412.55,
         15.63
       ],
       "opacity": 1.0,
@@ -3014,7 +3014,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00019 · GET api.placeholder.invalid · /api/item/18 · 200 · 21ms · local_proxy",
+      "text": "09982 · GET cdn.fixture.invalid · /item/9981 · 200 · 90ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -3025,14 +3025,14 @@
         "family": "System Font"
       },
       "textSize": [
-        440.44,
+        412.55,
         15.63
       ],
-      "baseline": 875.56,
+      "baseline": 877.31,
       "inkBounds": [
         220.0,
-        863.56,
-        440.42,
+        865.31,
+        412.54,
         15.63
       ],
       "truncate": true
@@ -3042,7 +3042,7 @@
       "role": "group",
       "rect": [
         214.0,
-        886.38,
+        888.13,
         682.0,
         30.0
       ],
@@ -3059,15 +3059,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-19",
-      "baseline": 905.56
+      "baseline": 907.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-19/#0",
       "role": "text",
       "rect": [
         220.0,
-        893.56,
-        456.94,
+        895.31,
+        417.41,
         15.63
       ],
       "opacity": 1.0,
@@ -3082,7 +3082,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00020 · POST cdn.placeholder.invalid · /api/item/19 · 200 · 22ms · local_proxy",
+      "text": "09981 · POST api.fixture.invalid · /item/9980 · 200 · 89ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -3093,14 +3093,14 @@
         "family": "System Font"
       },
       "textSize": [
-        456.94,
+        417.41,
         15.63
       ],
-      "baseline": 905.56,
+      "baseline": 907.31,
       "inkBounds": [
         220.0,
-        893.56,
-        456.93,
+        895.31,
+        417.4,
         15.63
       ],
       "truncate": true
@@ -3110,7 +3110,7 @@
       "role": "group",
       "rect": [
         214.0,
-        916.38,
+        918.13,
         682.0,
         30.0
       ],
@@ -3127,15 +3127,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-20",
-      "baseline": 935.56
+      "baseline": 937.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-20/#0",
       "role": "text",
       "rect": [
         220.0,
-        923.56,
-        425.09,
+        925.31,
+        422.72,
         15.63
       ],
       "opacity": 1.0,
@@ -3150,7 +3150,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00021 · GET api.placeholder.invalid · /api/item/20 · 200 · 23ms · gateway",
+      "text": "09980 · POST cdn.fixture.invalid · /item/9979 · 200 · 88ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -3161,14 +3161,14 @@
         "family": "System Font"
       },
       "textSize": [
-        425.09,
+        422.72,
         15.63
       ],
-      "baseline": 935.56,
+      "baseline": 937.31,
       "inkBounds": [
         220.0,
-        923.56,
-        425.08,
+        925.31,
+        422.71,
         15.63
       ],
       "truncate": true
@@ -3178,7 +3178,7 @@
       "role": "group",
       "rect": [
         214.0,
-        946.38,
+        948.13,
         682.0,
         30.0
       ],
@@ -3195,15 +3195,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-21",
-      "baseline": 965.56
+      "baseline": 967.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-21/#0",
       "role": "text",
       "rect": [
         220.0,
-        953.56,
-        447.73,
+        955.31,
+        407.53,
         15.63
       ],
       "opacity": 1.0,
@@ -3218,7 +3218,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00022 · GET cdn.placeholder.invalid · /api/item/21 · 200 · 24ms · local_proxy",
+      "text": "09979 · GET api.fixture.invalid · /item/9978 · 200 · 87ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -3229,14 +3229,14 @@
         "family": "System Font"
       },
       "textSize": [
-        447.73,
+        407.53,
         15.63
       ],
-      "baseline": 965.56,
+      "baseline": 967.31,
       "inkBounds": [
         220.0,
-        953.56,
-        447.73,
+        955.31,
+        407.53,
         15.63
       ],
       "truncate": true
@@ -3246,7 +3246,7 @@
       "role": "group",
       "rect": [
         214.0,
-        976.38,
+        978.13,
         682.0,
         30.0
       ],
@@ -3263,15 +3263,15 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "row-22",
-      "baseline": 995.56
+      "baseline": 997.31
     },
     {
       "path": "app-root/app-body/main-content/page-traffic/rows-scroll/rows/row-22/#0",
       "role": "text",
       "rect": [
         220.0,
-        983.56,
-        454.73,
+        985.31,
+        421.7,
         15.63
       ],
       "opacity": 1.0,
@@ -3286,7 +3286,7 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "00023 · POST api.placeholder.invalid · /api/item/22 · 404 · 25ms · local_proxy",
+      "text": "09978 · POST cdn.fixture.invalid · /item/9977 · 404 · 86ms · local_proxy",
       "color": "#1a1c1fff",
       "textStyle": {
         "size": 12.5,
@@ -3297,14 +3297,14 @@
         "family": "System Font"
       },
       "textSize": [
-        454.73,
+        421.7,
         15.63
       ],
-      "baseline": 995.56,
+      "baseline": 997.31,
       "inkBounds": [
         220.0,
-        983.56,
-        454.72,
+        985.31,
+        421.69,
         15.63
       ],
       "truncate": true
@@ -3510,26 +3510,26 @@
                       206.0,
                       63.0,
                       698.0,
-                      27.0
+                      28.8
                     ],
                     "children": [
                       {
                         "bounds": [
                           206.0,
-                          69.3,
+                          63.0,
                           488.6,
-                          14.4
+                          28.8
                         ],
                         "children": [
                           {
                             "bounds": [
                               206.0,
-                              69.3,
+                              63.0,
                               488.6,
-                              14.4
+                              28.8
                             ],
                             "key": "operation-status",
-                            "name": "已连接 · 空闲 · 流量列表占位：元数据虚拟列表，不包含请求/响应 Body 或认证头。",
+                            "name": "已连接 · 空闲 · 流量列表（真实 Engine 快照）：元数据虚拟列表，不包含请求/响应 Body 或认证头。",
                             "role": "label"
                           }
                         ],
@@ -3543,7 +3543,7 @@
                         ],
                         "bounds": [
                           702.6,
-                          63.0,
+                          63.9,
                           47.4,
                           27.0
                         ],
@@ -3558,7 +3558,7 @@
                         ],
                         "bounds": [
                           753.9,
-                          63.0,
+                          63.9,
                           47.4,
                           27.0
                         ],
@@ -3573,7 +3573,7 @@
                         ],
                         "bounds": [
                           805.3,
-                          63.0,
+                          63.9,
                           47.4,
                           27.0
                         ],
@@ -3588,7 +3588,7 @@
                         ],
                         "bounds": [
                           856.7,
-                          63.0,
+                          63.9,
                           47.4,
                           27.0
                         ],
@@ -3603,15 +3603,15 @@
                   {
                     "bounds": [
                       206.0,
-                      102.0,
+                      103.8,
                       698.0,
-                      606.0
+                      604.3
                     ],
                     "children": [
                       {
                         "bounds": [
                           206.0,
-                          106.1,
+                          107.9,
                           90.4,
                           18.8
                         ],
@@ -3626,7 +3626,7 @@
                         ],
                         "bounds": [
                           763.3,
-                          102.0,
+                          103.8,
                           140.8,
                           27.0
                         ],
@@ -3637,18 +3637,18 @@
                       {
                         "bounds": [
                           206.0,
-                          137.0,
+                          138.8,
                           698.0,
                           15.0
                         ],
                         "key": "traffic-ready",
-                        "name": "快照 r1 · 10000 条元数据占位行（无 Body/Headers/Token）",
+                        "name": "快照 r1 · 10000 条真实 Engine 元数据行（无 Body/Headers/Token）",
                         "role": "label"
                       },
                       {
                         "bounds": [
                           206.0,
-                          160.0,
+                          161.8,
                           698.0,
                           148.4
                         ],
@@ -3656,7 +3656,7 @@
                           {
                             "bounds": [
                               218.0,
-                              168.0,
+                              169.8,
                               674.0,
                               15.0
                             ],
@@ -3673,7 +3673,7 @@
                             ],
                             "bounds": [
                               218.0,
-                              187.0,
+                              188.8,
                               674.0,
                               64.0
                             ],
@@ -3691,7 +3691,7 @@
                           {
                             "bounds": [
                               218.0,
-                              255.0,
+                              256.8,
                               674.0,
                               14.4
                             ],
@@ -3706,7 +3706,7 @@
                             ],
                             "bounds": [
                               218.0,
-                              273.4,
+                              275.1,
                               70.7,
                               27.0
                             ],
@@ -3721,7 +3721,7 @@
                             ],
                             "bounds": [
                               296.7,
-                              273.4,
+                              275.1,
                               82.4,
                               27.0
                             ],
@@ -3741,9 +3741,9 @@
                         ],
                         "bounds": [
                           206.0,
-                          316.4,
+                          318.1,
                           698.0,
-                          391.6
+                          389.9
                         ],
                         "children": [
                           {
@@ -3752,7 +3752,7 @@
                             ],
                             "bounds": [
                               206.0,
-                              316.4,
+                              318.1,
                               698.0,
                               690.0
                             ],
@@ -3763,7 +3763,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  316.4,
+                                  318.1,
                                   682.0,
                                   30.0
                                 ],
@@ -3774,11 +3774,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      323.6,
-                                      411.0,
+                                      325.3,
+                                      409.1,
                                       15.6
                                     ],
-                                    "name": "00001 · GET api.placeholder.invalid · /api/item/0 · 404 · 3ms · gateway",
+                                    "name": "10000 · GET cdn.fixture.invalid · /item/9999 · 404 · 11ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -3791,7 +3791,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  346.4,
+                                  348.1,
                                   682.0,
                                   30.0
                                 ],
@@ -3802,11 +3802,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      353.6,
-                                      441.9,
+                                      355.3,
+                                      417.4,
                                       15.6
                                     ],
-                                    "name": "00002 · POST cdn.placeholder.invalid · /api/item/1 · 200 · 4ms · local_proxy",
+                                    "name": "09999 · POST api.fixture.invalid · /item/9998 · 200 · 10ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -3819,7 +3819,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  376.4,
+                                  378.1,
                                   682.0,
                                   30.0
                                 ],
@@ -3830,11 +3830,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      383.6,
-                                      430.5,
+                                      385.3,
+                                      414.9,
                                       15.6
                                     ],
-                                    "name": "00003 · GET api.placeholder.invalid · /api/item/2 · 200 · 5ms · local_proxy",
+                                    "name": "09998 · POST cdn.fixture.invalid · /item/9997 · 200 · 9ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -3847,7 +3847,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  406.4,
+                                  408.1,
                                   682.0,
                                   30.0
                                 ],
@@ -3858,11 +3858,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      413.6,
-                                      435.6,
+                                      415.3,
+                                      401.8,
                                       15.6
                                     ],
-                                    "name": "00004 · GET cdn.placeholder.invalid · /api/item/3 · 200 · 6ms · local_proxy",
+                                    "name": "09997 · GET api.fixture.invalid · /item/9996 · 200 · 8ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -3875,7 +3875,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  436.4,
+                                  438.1,
                                   682.0,
                                   30.0
                                 ],
@@ -3886,11 +3886,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      443.6,
-                                      420.3,
+                                      445.3,
+                                      414.9,
                                       15.6
                                     ],
-                                    "name": "00005 · POST api.placeholder.invalid · /api/item/4 · 200 · 7ms · gateway",
+                                    "name": "09996 · POST cdn.fixture.invalid · /item/9995 · 200 · 7ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -3903,7 +3903,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  466.4,
+                                  468.1,
                                   682.0,
                                   30.0
                                 ],
@@ -3914,11 +3914,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      473.6,
-                                      435.4,
+                                      475.3,
+                                      411.5,
                                       15.6
                                     ],
-                                    "name": "00006 · GET cdn.placeholder.invalid · /api/item/5 · 200 · 8ms · local_proxy",
+                                    "name": "09995 · POST api.fixture.invalid · /item/9994 · 200 · 6ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -3931,7 +3931,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  496.4,
+                                  498.1,
                                   682.0,
                                   30.0
                                 ],
@@ -3942,11 +3942,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      503.6,
-                                      430.2,
+                                      505.3,
+                                      406.9,
                                       15.6
                                     ],
-                                    "name": "00007 · GET api.placeholder.invalid · /api/item/6 · 200 · 9ms · local_proxy",
+                                    "name": "09994 · GET cdn.fixture.invalid · /item/9993 · 200 · 5ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -3959,7 +3959,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  526.4,
+                                  528.1,
                                   682.0,
                                   30.0
                                 ],
@@ -3970,11 +3970,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      533.6,
-                                      449.3,
+                                      535.3,
+                                      411.2,
                                       15.6
                                     ],
-                                    "name": "00008 · POST cdn.placeholder.invalid · /api/item/7 · 200 · 10ms · local_proxy",
+                                    "name": "09993 · POST api.fixture.invalid · /item/9992 · 200 · 4ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -3987,7 +3987,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  556.4,
+                                  558.1,
                                   682.0,
                                   30.0
                                 ],
@@ -3998,11 +3998,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      563.6,
-                                      416.4,
+                                      565.3,
+                                      413.3,
                                       15.6
                                     ],
-                                    "name": "00009 · GET api.placeholder.invalid · /api/item/8 · 200 · 11ms · gateway",
+                                    "name": "09992 · POST cdn.fixture.invalid · /item/9991 · 200 · 3ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4015,7 +4015,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  586.4,
+                                  588.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4026,11 +4026,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      593.6,
-                                      438.9,
+                                      595.3,
+                                      408.6,
                                       15.6
                                     ],
-                                    "name": "00010 · GET cdn.placeholder.invalid · /api/item/9 · 200 · 12ms · local_proxy",
+                                    "name": "09991 · GET api.fixture.invalid · /item/9990 · 200 · 99ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4043,7 +4043,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  616.4,
+                                  618.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4054,11 +4054,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      623.6,
-                                      447.2,
+                                      625.3,
+                                      423.9,
                                       15.6
                                     ],
-                                    "name": "00011 · POST api.placeholder.invalid · /api/item/10 · 200 · 13ms · local_proxy",
+                                    "name": "09990 · POST cdn.fixture.invalid · /item/9989 · 200 · 98ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4071,7 +4071,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  646.4,
+                                  648.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4082,11 +4082,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      653.6,
-                                      443.4,
+                                      655.3,
+                                      419.3,
                                       15.6
                                     ],
-                                    "name": "00012 · GET cdn.placeholder.invalid · /api/item/11 · 404 · 14ms · local_proxy",
+                                    "name": "09989 · POST api.fixture.invalid · /item/9988 · 404 · 97ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4099,7 +4099,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  676.4,
+                                  678.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4110,11 +4110,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      683.6,
-                                      421.5,
+                                      685.3,
+                                      414.4,
                                       15.6
                                     ],
-                                    "name": "00013 · GET api.placeholder.invalid · /api/item/12 · 200 · 15ms · gateway",
+                                    "name": "09988 · GET cdn.fixture.invalid · /item/9987 · 200 · 96ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4127,7 +4127,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  706.4,
+                                  708.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4138,11 +4138,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      713.6,
-                                      453.9,
+                                      715.3,
+                                      418.6,
                                       15.6
                                     ],
-                                    "name": "00014 · POST cdn.placeholder.invalid · /api/item/13 · 200 · 16ms · local_proxy",
+                                    "name": "09987 · POST api.fixture.invalid · /item/9986 · 200 · 95ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4155,7 +4155,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  736.4,
+                                  738.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4166,11 +4166,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      743.6,
-                                      439.8,
+                                      745.3,
+                                      423.8,
                                       15.6
                                     ],
-                                    "name": "00015 · GET api.placeholder.invalid · /api/item/14 · 200 · 17ms · local_proxy",
+                                    "name": "09986 · POST cdn.fixture.invalid · /item/9985 · 200 · 94ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4183,7 +4183,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  766.4,
+                                  768.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4194,11 +4194,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      773.6,
-                                      445.0,
+                                      775.3,
+                                      410.6,
                                       15.6
                                     ],
-                                    "name": "00016 · GET cdn.placeholder.invalid · /api/item/15 · 200 · 18ms · local_proxy",
+                                    "name": "09985 · GET api.fixture.invalid · /item/9984 · 200 · 93ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4211,7 +4211,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  796.4,
+                                  798.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4222,11 +4222,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      803.6,
-                                      430.2,
+                                      805.3,
+                                      423.5,
                                       15.6
                                     ],
-                                    "name": "00017 · POST api.placeholder.invalid · /api/item/16 · 200 · 19ms · gateway",
+                                    "name": "09984 · POST cdn.fixture.invalid · /item/9983 · 200 · 92ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4239,7 +4239,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  826.4,
+                                  828.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4250,11 +4250,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      833.6,
-                                      446.0,
+                                      835.3,
+                                      416.9,
                                       15.6
                                     ],
-                                    "name": "00018 · GET cdn.placeholder.invalid · /api/item/17 · 200 · 20ms · local_proxy",
+                                    "name": "09983 · POST api.fixture.invalid · /item/9982 · 200 · 91ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4267,7 +4267,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  856.4,
+                                  858.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4278,11 +4278,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      863.6,
-                                      440.4,
+                                      865.3,
+                                      412.6,
                                       15.6
                                     ],
-                                    "name": "00019 · GET api.placeholder.invalid · /api/item/18 · 200 · 21ms · local_proxy",
+                                    "name": "09982 · GET cdn.fixture.invalid · /item/9981 · 200 · 90ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4295,7 +4295,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  886.4,
+                                  888.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4306,11 +4306,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      893.6,
-                                      456.9,
+                                      895.3,
+                                      417.4,
                                       15.6
                                     ],
-                                    "name": "00020 · POST cdn.placeholder.invalid · /api/item/19 · 200 · 22ms · local_proxy",
+                                    "name": "09981 · POST api.fixture.invalid · /item/9980 · 200 · 89ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4323,7 +4323,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  916.4,
+                                  918.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4334,11 +4334,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      923.6,
-                                      425.1,
+                                      925.3,
+                                      422.7,
                                       15.6
                                     ],
-                                    "name": "00021 · GET api.placeholder.invalid · /api/item/20 · 200 · 23ms · gateway",
+                                    "name": "09980 · POST cdn.fixture.invalid · /item/9979 · 200 · 88ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4351,7 +4351,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  946.4,
+                                  948.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4362,11 +4362,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      953.6,
-                                      447.8,
+                                      955.3,
+                                      407.5,
                                       15.6
                                     ],
-                                    "name": "00022 · GET cdn.placeholder.invalid · /api/item/21 · 200 · 24ms · local_proxy",
+                                    "name": "09979 · GET api.fixture.invalid · /item/9978 · 200 · 87ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4379,7 +4379,7 @@
                                 ],
                                 "bounds": [
                                   214.0,
-                                  976.4,
+                                  978.1,
                                   682.0,
                                   30.0
                                 ],
@@ -4390,11 +4390,11 @@
                                     ],
                                     "bounds": [
                                       220.0,
-                                      983.6,
-                                      454.8,
+                                      985.3,
+                                      421.7,
                                       15.6
                                     ],
-                                    "name": "00023 · POST api.placeholder.invalid · /api/item/22 · 404 · 25ms · local_proxy",
+                                    "name": "09978 · POST cdn.fixture.invalid · /item/9977 · 404 · 86ms · local_proxy",
                                     "role": "label"
                                   }
                                 ],
@@ -4412,7 +4412,7 @@
                         "scroll": [
                           0.0,
                           0.0,
-                          299608.4
+                          299610.1
                         ],
                         "states": [
                           "clips"
@@ -4449,5 +4449,10 @@
     ],
     "name": "ProxyBot Rune Shell",
     "role": "window"
+  },
+  "settle": {
+    "ready": true,
+    "timedOut": false,
+    "waitMs": 0.0
   }
 }

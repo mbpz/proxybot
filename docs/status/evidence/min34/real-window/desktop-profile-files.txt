@@ -1,1 +1,5 @@
-NO_PROFILE_FILES_OPENED
+proxybot- 7189 doug  txt      REG               1,15     32768           198887734 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/history.sqlite-shm
+proxybot- 7189 doug    3u     REG               1,15     90112           198887725 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/history.sqlite
+proxybot- 7189 doug    6u     REG               1,15         0           198887724 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/profile.lock
+proxybot- 7189 doug    7u     REG               1,15         0           198887733 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/history.sqlite-wal
+proxybot- 7189 doug    8u     REG               1,15     32768           198887734 /private/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/min34-boundary-jxeal_iv/profile/history.sqlite-shm

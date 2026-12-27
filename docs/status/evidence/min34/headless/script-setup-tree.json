@@ -813,7 +813,7 @@
         206.0,
         63.0,
         698.0,
-        27.0
+        27.08
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -829,6 +829,12 @@
       "fill": "#00000000",
       "key": "bridge-toolbar",
       "baseline": 80.31,
+      "target": [
+        206.0,
+        63.0,
+        698.0,
+        27.0
+      ],
       "moving": true
     },
     {
@@ -836,9 +842,9 @@
       "role": "group",
       "rect": [
         206.0,
-        69.31,
+        69.05,
         488.56,
-        14.38
+        14.98
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -853,7 +859,13 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "bridge-summary",
-      "baseline": 80.31,
+      "baseline": 80.05,
+      "target": [
+        206.0,
+        69.31,
+        488.56,
+        14.38
+      ],
       "moving": true
     },
     {
@@ -861,9 +873,9 @@
       "role": "text",
       "rect": [
         206.0,
-        69.31,
+        69.05,
         488.56,
-        14.38
+        14.98
       ],
       "opacity": 1.0,
       "layerOpacity": 1.0,
@@ -878,7 +890,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "operation-status",
-      "text": "已连接 · 空闲 · 设置占位：profile 边界、CA/代理信息摘要与脱敏诊断复制。",
+      "text": "已连接 · 空闲 · 设置与诊断：profile 租约边界、CA/代理信息摘要与脱敏诊断复制。",
       "color": "#5bbd74ff",
       "textStyle": {
         "size": 11.5,
@@ -889,14 +901,20 @@
         "family": ".PingFang UI SC"
       },
       "textSize": [
-        378.52,
+        412.05,
         14.38
       ],
-      "baseline": 80.31,
+      "baseline": 80.05,
       "inkBounds": [
         206.0,
+        69.05,
+        412.03,
+        14.38
+      ],
+      "target": [
+        206.0,
         69.31,
-        378.51,
+        488.56,
         14.38
       ],
       "moving": true
@@ -906,7 +924,7 @@
       "role": "group",
       "rect": [
         702.56,
-        63.0,
+        63.03,
         201.44,
         27.0
       ],
@@ -922,7 +940,13 @@
       "inert": false,
       "loopPhase": null,
       "fill": "#00000000",
-      "baseline": 81.0,
+      "baseline": 81.03,
+      "target": [
+        702.56,
+        63.0,
+        201.44,
+        27.0
+      ],
       "moving": true
     },
     {
@@ -930,7 +954,7 @@
       "role": "button",
       "rect": [
         702.56,
-        63.0,
+        63.03,
         47.36,
         27.0
       ],
@@ -949,7 +973,13 @@
       "key": "refresh-button",
       "label": "刷新",
       "borderColor": "#ffffff0d",
-      "baseline": 81.0,
+      "baseline": 81.03,
+      "target": [
+        702.56,
+        63.0,
+        47.36,
+        27.0
+      ],
       "moving": true
     },
     {
@@ -957,7 +987,7 @@
       "role": "text",
       "rect": [
         714.56,
-        69.0,
+        69.03,
         23.36,
         15.0
       ],
@@ -987,14 +1017,20 @@
         23.36,
         15.0
       ],
-      "baseline": 81.0,
+      "baseline": 81.03,
       "inkBounds": [
         714.56,
-        69.0,
+        69.03,
         23.35,
         15.0
       ],
       "truncate": true,
+      "target": [
+        714.56,
+        69.0,
+        23.36,
+        15.0
+      ],
       "moving": true
     },
     {
@@ -1002,7 +1038,7 @@
       "role": "button",
       "rect": [
         753.92,
-        63.0,
+        63.03,
         47.36,
         27.0
       ],
@@ -1021,7 +1057,13 @@
       "key": "cancel-button",
       "label": "取消",
       "borderColor": "#ffffff0d",
-      "baseline": 81.0,
+      "baseline": 81.03,
+      "target": [
+        753.92,
+        63.0,
+        47.36,
+        27.0
+      ],
       "moving": true
     },
     {
@@ -1029,7 +1071,7 @@
       "role": "text",
       "rect": [
         765.92,
-        69.0,
+        69.03,
         23.36,
         15.0
       ],
@@ -1059,14 +1101,20 @@
         23.36,
         15.0
       ],
-      "baseline": 81.0,
+      "baseline": 81.03,
       "inkBounds": [
         765.92,
-        69.0,
+        69.03,
         23.35,
         15.0
       ],
       "truncate": true,
+      "target": [
+        765.92,
+        69.0,
+        23.36,
+        15.0
+      ],
       "moving": true
     },
     {
@@ -1074,7 +1122,7 @@
       "role": "button",
       "rect": [
         805.28,
-        63.0,
+        63.03,
         47.36,
         27.0
       ],
@@ -1093,7 +1141,13 @@
       "key": "disconnect-button",
       "label": "断开",
       "borderColor": "#ffffff0d",
-      "baseline": 81.0,
+      "baseline": 81.03,
+      "target": [
+        805.28,
+        63.0,
+        47.36,
+        27.0
+      ],
       "moving": true
     },
     {
@@ -1101,7 +1155,7 @@
       "role": "text",
       "rect": [
         817.28,
-        69.0,
+        69.03,
         23.36,
         15.0
       ],
@@ -1131,14 +1185,20 @@
         23.36,
         15.0
       ],
-      "baseline": 81.0,
+      "baseline": 81.03,
       "inkBounds": [
         817.28,
-        69.0,
+        69.03,
         23.35,
         15.0
       ],
       "truncate": true,
+      "target": [
+        817.28,
+        69.0,
+        23.36,
+        15.0
+      ],
       "moving": true
     },
     {
@@ -1146,7 +1206,7 @@
       "role": "button",
       "rect": [
         856.64,
-        63.0,
+        63.03,
         47.36,
         27.0
       ],
@@ -1165,7 +1225,13 @@
       "key": "reconnect-button",
       "label": "重连",
       "borderColor": "#ffffff0d",
-      "baseline": 81.0,
+      "baseline": 81.03,
+      "target": [
+        856.64,
+        63.0,
+        47.36,
+        27.0
+      ],
       "moving": true
     },
     {
@@ -1173,7 +1239,7 @@
       "role": "text",
       "rect": [
         868.64,
-        69.0,
+        69.03,
         23.36,
         15.0
       ],
@@ -1203,14 +1269,20 @@
         23.36,
         15.0
       ],
-      "baseline": 81.0,
+      "baseline": 81.03,
       "inkBounds": [
         868.64,
-        69.0,
+        69.03,
         23.35,
         15.0
       ],
       "truncate": true,
+      "target": [
+        868.64,
+        69.0,
+        23.36,
+        15.0
+      ],
       "moving": true
     },
     {
@@ -1220,7 +1292,7 @@
         206.0,
         102.0,
         698.0,
-        318.63
+        333.0
       ],
       "opacity": 0.9559999704360962,
       "layerOpacity": 1.0,
@@ -1306,7 +1378,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "setup-ready",
-      "text": "profile=default · schema generation=1 min_reader=1 max_writer=1",
+      "text": "profile=profile · schema generation=1 min_reader=1 max_writer=1",
       "color": "#a2a5aaff",
       "textStyle": {
         "size": 12.0,
@@ -1317,14 +1389,14 @@
         "family": "System Font"
       },
       "textSize": [
-        382.88,
+        379.45,
         15.0
       ],
       "baseline": 140.75,
       "inkBounds": [
         206.0,
         128.75,
-        382.87,
+        379.45,
         15.0
       ],
       "moving": true
@@ -1377,7 +1449,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "setup-ports",
-      "text": "platform=macos · proxy=8088 · transparent=8089 · web=8899 · ca=8090",
+      "text": "platform=macos · proxy=55951 · transparent=55952 · web=未监听 · ca=未监听",
       "color": "#eff0f2ff",
       "textStyle": {
         "size": 12.0,
@@ -1388,14 +1460,14 @@
         "family": "System Font"
       },
       "textSize": [
-        428.92,
+        447.91,
         15.0
       ],
       "baseline": 171.75,
       "inkBounds": [
         218.0,
         159.75,
-        428.91,
+        447.89,
         15.0
       ],
       "moving": true
@@ -1422,7 +1494,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "profile-ownership",
-      "text": "D2 profile lease boundary (UI thread never opens the profile)",
+      "text": "D2 ProfileLease held by bridge backend; UI thread never opens SQLite/CA/listeners; released after task/runtime/engine join",
       "color": "#a2a5aaff",
       "textStyle": {
         "size": 11.5,
@@ -1433,14 +1505,14 @@
         "family": "System Font"
       },
       "textSize": [
-        329.44,
+        664.89,
         14.38
       ],
       "baseline": 189.75,
       "inkBounds": [
         218.0,
         178.75,
-        329.42,
+        664.88,
         14.38
       ],
       "moving": true
@@ -1467,7 +1539,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "setup-capabilities",
-      "text": "capabilities: proxy, transparent, tls_mitm, web_ui, device_ca_page",
+      "text": "capabilities: proxy, transparent, tls_mitm",
       "color": "#a2a5aaff",
       "textStyle": {
         "size": 11.5,
@@ -1478,14 +1550,14 @@
         "family": "System Font"
       },
       "textSize": [
-        359.55,
+        219.94,
         14.38
       ],
       "baseline": 208.13,
       "inkBounds": [
         218.0,
         197.13,
-        359.54,
+        219.93,
         14.38
       ],
       "moving": true
@@ -1497,7 +1569,7 @@
         206.0,
         227.5,
         698.0,
-        193.13
+        207.5
       ],
       "opacity": 0.9559999704360962,
       "layerOpacity": 1.0,
@@ -1567,7 +1639,7 @@
         218.0,
         254.5,
         674.0,
-        158.13
+        172.5
       ],
       "opacity": 0.9559999704360962,
       "layerOpacity": 1.0,
@@ -1582,7 +1654,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "diagnostics-summary",
-      "text": "phase=running route=setup dark=true connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=2 coalesced=0 dropped_full=0 received=2\ncommands_submitted=0 commands_accepted=0 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=5 first_poll_ms=10 frames=134 input_to_frame_p95_ms=0.000 update_p95_ms=1.115 encode_p95_ms=0.000\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; engine owns D2 profile lease\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
+      "text": "phase=running route=setup dark=true connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=2 coalesced=0 dropped_full=0 received=2\ncommands_submitted=0 commands_accepted=0 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=8 first_poll_ms=16 frames=134 input_to_frame_p95_ms=15.528 update_p95_ms=10.061 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
       "color": "#a2a5aaff",
       "textStyle": {
         "size": 11.5,
@@ -1594,14 +1666,14 @@
       },
       "textSize": [
         661.14,
-        158.13
+        172.5
       ],
       "baseline": 265.5,
       "inkBounds": [
         218.0,
         254.5,
         668.24,
-        158.13
+        172.5
       ],
       "moving": true
     },
@@ -1969,7 +2041,7 @@
       "role": "group",
       "rect": [
         206.0,
-        102.0,
+        103.75,
         698.0,
         122.75
       ],
@@ -1994,7 +2066,7 @@
       "role": "text",
       "rect": [
         206.0,
-        102.0,
+        103.75,
         698.0,
         18.75
       ],
@@ -2025,10 +2097,10 @@
         105.92,
         18.75
       ],
-      "baseline": 117.0,
+      "baseline": 118.75,
       "inkBounds": [
         206.0,
-        102.0,
+        103.75,
         105.91,
         18.75
       ],
@@ -2041,7 +2113,7 @@
       "role": "text",
       "rect": [
         206.0,
-        128.75,
+        130.5,
         698.0,
         15.0
       ],
@@ -2058,7 +2130,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "gateway-ready",
-      "text": "Gateway 占位状态：未启动",
+      "text": "Gateway 状态（真实 Engine）：stopped",
       "color": "#a2a5aaff",
       "textStyle": {
         "size": 12.0,
@@ -2069,14 +2141,14 @@
         "family": "System Font"
       },
       "textSize": [
-        146.56,
+        224.86,
         15.0
       ],
-      "baseline": 140.75,
+      "baseline": 142.5,
       "inkBounds": [
         206.0,
-        128.75,
-        146.55,
+        130.5,
+        224.86,
         15.0
       ],
       "moving": true,
@@ -2087,7 +2159,7 @@
       "role": "group",
       "rect": [
         206.0,
-        151.75,
+        153.5,
         698.0,
         50.63
       ],
@@ -2113,7 +2185,7 @@
       "role": "text",
       "rect": [
         218.0,
-        159.75,
+        161.5,
         674.0,
         16.25
       ],
@@ -2129,7 +2201,7 @@
       "inert": true,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "未启动 · transport=placeholder · active_peers=1",
+      "text": "stopped · transport=none · active_peers=0",
       "color": "#eff0f2ff",
       "textStyle": {
         "size": 13.0,
@@ -2137,17 +2209,17 @@
         "lineHeight": 16.25,
         "tracking": 0.0,
         "italic": false,
-        "family": ".PingFang UI SC"
+        "family": "System Font"
       },
       "textSize": [
-        290.03,
+        262.78,
         16.25
       ],
-      "baseline": 172.75,
+      "baseline": 174.5,
       "inkBounds": [
         218.0,
-        159.75,
-        290.02,
+        161.5,
+        262.77,
         16.25
       ],
       "moving": true,
@@ -2158,7 +2230,7 @@
       "role": "text",
       "rect": [
         218.0,
-        180.0,
+        181.75,
         674.0,
         14.38
       ],
@@ -2174,7 +2246,7 @@
       "inert": true,
       "loopPhase": null,
       "fill": "#00000000",
-      "text": "Gateway runtime 占位；完整控制留待 D4/D5",
+      "text": "source=none health=stopped available=false peers=0 errors=0",
       "color": "#a2a5aaff",
       "textStyle": {
         "size": 11.5,
@@ -2185,14 +2257,14 @@
         "family": "System Font"
       },
       "textSize": [
-        233.11,
+        340.98,
         14.38
       ],
-      "baseline": 191.0,
+      "baseline": 192.75,
       "inkBounds": [
         218.0,
-        180.0,
-        233.1,
+        181.75,
+        340.97,
         14.38
       ],
       "moving": true,
@@ -2203,7 +2275,7 @@
       "role": "text",
       "rect": [
         206.0,
-        210.38,
+        212.13,
         698.0,
         14.38
       ],
@@ -2220,7 +2292,7 @@
       "loopPhase": null,
       "fill": "#00000000",
       "key": "gateway-placeholder",
-      "text": "Gateway 占位：状态与危险操作确认走 typed bridge 契约。",
+      "text": "Gateway 状态（真实 Engine 查询）：完整控制留待 D4/D5，危险操作走 typed bridge。",
       "color": "#a2a5aaff",
       "textStyle": {
         "size": 11.5,
@@ -2231,14 +2303,14 @@
         "family": "System Font"
       },
       "textSize": [
-        304.45,
+        449.39,
         14.38
       ],
-      "baseline": 221.38,
+      "baseline": 223.13,
       "inkBounds": [
         206.0,
-        210.38,
-        304.44,
+        212.13,
+        449.38,
         14.38
       ],
       "moving": true,
@@ -2455,26 +2527,26 @@
                       206.0,
                       63.0,
                       698.0,
-                      27.0
+                      27.1
                     ],
                     "children": [
                       {
                         "bounds": [
                           206.0,
-                          69.3,
+                          69.0,
                           488.6,
-                          14.4
+                          15.0
                         ],
                         "children": [
                           {
                             "bounds": [
                               206.0,
-                              69.3,
+                              69.0,
                               488.6,
-                              14.4
+                              15.0
                             ],
                             "key": "operation-status",
-                            "name": "已连接 · 空闲 · 设置占位：profile 边界、CA/代理信息摘要与脱敏诊断复制。",
+                            "name": "已连接 · 空闲 · 设置与诊断：profile 租约边界、CA/代理信息摘要与脱敏诊断复制。",
                             "role": "label"
                           }
                         ],
@@ -2550,7 +2622,7 @@
                       206.0,
                       102.0,
                       698.0,
-                      318.6
+                      333.0
                     ],
                     "children": [
                       {
@@ -2572,7 +2644,7 @@
                           15.0
                         ],
                         "key": "setup-ready",
-                        "name": "profile=default · schema generation=1 min_reader=1 max_writer=1",
+                        "name": "profile=profile · schema generation=1 min_reader=1 max_writer=1",
                         "role": "label"
                       },
                       {
@@ -2591,7 +2663,7 @@
                               15.0
                             ],
                             "key": "setup-ports",
-                            "name": "platform=macos · proxy=8088 · transparent=8089 · web=8899 · ca=8090",
+                            "name": "platform=macos · proxy=55951 · transparent=55952 · web=未监听 · ca=未监听",
                             "role": "label"
                           },
                           {
@@ -2602,7 +2674,7 @@
                               14.4
                             ],
                             "key": "profile-ownership",
-                            "name": "D2 profile lease boundary (UI thread never opens the profile)",
+                            "name": "D2 ProfileLease held by bridge backend; UI thread never opens SQLite/CA/listeners; released after task/runtime/engine join",
                             "role": "label"
                           },
                           {
@@ -2613,7 +2685,7 @@
                               14.4
                             ],
                             "key": "setup-capabilities",
-                            "name": "capabilities: proxy, transparent, tls_mitm, web_ui, device_ca_page",
+                            "name": "capabilities: proxy, transparent, tls_mitm",
                             "role": "label"
                           }
                         ],
@@ -2625,7 +2697,7 @@
                           206.0,
                           227.5,
                           698.0,
-                          193.1
+                          207.5
                         ],
                         "children": [
                           {
@@ -2643,10 +2715,10 @@
                               218.0,
                               254.5,
                               674.0,
-                              158.1
+                              172.5
                             ],
                             "key": "diagnostics-summary",
-                            "name": "phase=running route=setup dark=true connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=2 coalesced=0 dropped_full=0 received=2\ncommands_submitted=0 commands_accepted=0 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=5 first_poll_ms=10 frames=134 input_to_frame_p95_ms=0.000 update_p95_ms=1.115 encode_p95_ms=0.000\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; engine owns D2 profile lease\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
+                            "name": "phase=running route=setup dark=true connection=已连接 operation=空闲 dialog_open=false\nbridge_running=true queue_capacity=8 queue_len=0 peak_queue=2 produced=2 coalesced=0 dropped_full=0 received=2\ncommands_submitted=0 commands_accepted=0 commands_rejected=0 operations_started=0 completed=0 failed=0 cancelled=0 rejected=0 reconnects=0\ntasks_started=1 tasks_stopped=false bridge_joined=false quit_cleanup_count=0\nsetup_ms=8 first_poll_ms=16 frames=134 input_to_frame_p95_ms=15.528 update_p95_ms=10.061 encode_p95_ms=0.003\nbackend=proxybot-engine (real Engine/Store/ProfileLease/CaptureRuntime; worker thread)\nprofile_owner_boundary=UI thread does not open SQLite/CA/listeners; bridge-owned guard releases D2 ProfileLease after join\nredaction=all diagnostics/toasts/status/logs redacted; no draft/body content included",
                             "role": "label"
                           }
                         ],
@@ -2778,5 +2850,10 @@
     ],
     "name": "ProxyBot Rune Shell",
     "role": "window"
+  },
+  "settle": {
+    "ready": true,
+    "timedOut": false,
+    "waitMs": 0.0
   }
 }

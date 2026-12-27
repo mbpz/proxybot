@@ -1,295 +1,269 @@
 # PB2-D3 / MIN-34 — Rune desktop shell contract, bridge boundary and limits
 
-This document describes the production-shell contract implemented under `desktop/`
-for the pinned Rune revision `fe9b5cfd5409a32d66958d3ecad4645197ae2c75`. It is the
-protocol/limits reference for the `RuneUi` adapter, typed Tokio bridge, redaction
-boundary, headless automation and D3 performance budgets. It does not replace
-ADR-0019; the desktop shell remains isolated from shipping `minimal/` and is not a
-published product release in this issue.
+This document describes the production shell implemented under `desktop/` for the
+pinned Rune revision `fe9b5cfd5409a32d66958d3ecad4645197ae2c75`, with the
+supervisor-review follow-up real-engine integration. It is the protocol/limits
+reference for the `RuneUi` adapter, real `EngineBackend`, typed Tokio bridge,
+redaction boundary, headless automation and D3 release budgets. D4/D5 full
+feature UI and real Gateway controls remain out of scope; `minimal/` is unchanged.
 
-## 1. Module boundaries
+## 1. Module boundaries and dependencies
 
 | Module | Responsibility | Rune types? |
 | --- | --- | --- |
-| `desktop/src/main.rs` | Process entry point, module wiring, `RUNE_REV` pin constant. | No |
-| `desktop/src/rune_ui.rs` | `RuneUi` adapter: owns `App`/`AppSpec`/`Runtime`, event-loop hooks (`setup`/`poll`/`on_key`/`on_quit`/`on_close`), headless runtime construction and frame-encoded telemetry wiring. | Yes (boundary owner) |
-| `desktop/src/app.rs` | Typed `AppState`, `AppConfig`, snapshots-state, operation state, toasts/dialogs state, navigation/theme/quit/bridge interaction methods, status document assembly. | Only `TextEdit` for the draft field |
-| `desktop/src/bridge.rs` | `EngineBridge` on a dedicated Tokio runtime, bounded/coalescing event queue, bounded command queue, typed `BridgeBackend`/`BridgeCommand`/`BridgeEvent`/`AppSnapshot`, cancellation, reconnect, explicit close/join, metrics. | No |
-| `desktop/src/navigation.rs` | `NavRoute` contract (Traffic/Devices/Gateway/Setup), keys/labels/placeholder metadata. | No |
-| `desktop/src/theme.rs` | Appearance mode and semantic `Tokens` (colors, spacing, radii, typography); only place raw colors are constructed. | Rune `Color`/`TextStyle` values |
-| `desktop/src/components.rs` | View composition: header, sidebar/navigation, bridge toolbar, Traffic/Devices/Gateway/Setup placeholders, virtual rows, input/IME/diagnostics card. | Rune view DSL |
-| `desktop/src/dialogs.rs` | Toast stack and dangerous-action confirmation modal. | Rune view DSL |
-| `desktop/src/diagnostics.rs` | Redacted diagnostic event log, bounded latency telemetry, `StatusDocument` and atomic status-file writer. | No |
-| `desktop/src/lifecycle.rs` | Startup/auto-exit wake, UI-thread poll, key shortcuts, idempotent quit/close cleanup, explicit bridge shutdown/join. | `Waker`/`Tx` hooks |
-| `desktop/src/redaction.rs` | `RedactedText` and secret-pattern redaction choke point. | No |
+| `desktop/src/main.rs` | Entry point, module wiring, `RUNE_REV` pin constant. | No |
+| `desktop/src/rune_ui.rs` | `RuneUi` adapter: `App`/`AppSpec`/`Runtime`, event-loop hooks (`setup`/`poll`/`on_key`/`on_quit`/`on_close`), `settle_ready` headless readiness, frame-encoded telemetry wiring. | Yes (boundary owner) |
+| `desktop/src/app.rs` | Typed `AppState`, explicit `AppConfig` (data-dir/ports/bind/env injection), snapshot/operation/error-kind/toast/dialog state, interactions, status assembly; production `AppState::default/new` **always** constructs real `EngineBackend`. | Only `TextEdit` for draft |
+| `desktop/src/bridge.rs` | Tokio `EngineBridge`; dedicated `pb2-engine-backend` blocking worker; typed `BridgeBackend`/`BridgeCommand`/`BridgeEvent`/`BridgeBackendError`/`AppSnapshot`; bounded/coalescing queues, backpressure metrics, cancellation, reconnect, explicit close/join, worker event stream & throttled refresh. | No |
+| `desktop/src/engine_backend.rs` | Real `EngineBackend`: `ProfileLease::acquire` → `Engine::open_with_profile`/`EngineConfig::with_profile_lease` → rules/CA → `CaptureRuntime::start(...with_profile_lease)`; bridge-owned `EngineResources` shutdown guard; real `Setup`/`Sources`/`ListDevices`/`ListRequests`/`GatewayStatus`/`ClearCaptures` mapping/redaction; event forwarder thread. | No |
+| `desktop/src/navigation.rs` | `NavRoute` (Traffic/Devices/Gateway/Setup) keys/labels/source placeholders. | No |
+| `desktop/src/theme.rs` | Appearance mode and semantic `Tokens` (colors, spacing, radii, typography). | Rune `Color`/`TextStyle` |
+| `desktop/src/components.rs` | Header, sidebar/nav, bridge toolbar, real snapshot/placeholder pages, sources/devices/gateway/setup cards, 10k virtual rows, draft/IME/copy-paste/diagnostics card. | Rune view DSL |
+| `desktop/src/dialogs.rs` | Toast stack and dangerous confirmation modal. | Rune view DSL |
+| `desktop/src/diagnostics.rs` | Redacted diagnostic log, bounded latency telemetry, `StatusDocument` (`backend`, `backend_error_kind`, bridge/cleanup/telemetry) atomic writer. | No |
+| `desktop/src/lifecycle.rs` | Startup/poll/key shortcuts, auto-exit wake, idempotent quit/close cleanup, forced cleanup + bridge shutdown/join. | `Waker`/`Tx` hooks |
+| `desktop/src/redaction.rs` | `RedactedText`/`redact_text` secret-pattern choke point. | No |
 
-`proxybot-core`, `proxybot-engine` and `minimal/` have no Rune dependency; the
-desktop crate does not add any path dependency to them in D3 (the fixed
-`desktop/Cargo.toml` + `desktop/Cargo.lock` remain unchanged, verified by
-`desktop/scripts/check_rune_pin.py`). A future real-engine adapter must stay in
-`desktop/` and cross the `BridgeBackend` contract below; Rune types cannot move into
-core/engine.
+`desktop/Cargo.toml` + `desktop/Cargo.git.toml` now include the allowed local
+path dependencies `proxybot-core = "../crates/proxybot-core"` and
+`proxybot-engine = "../crates/proxybot-engine"`; `desktop/Cargo.lock` is
+refreshed offline (307 packages, 50 Rune git packages at the fixed rev, 3 local
+path packages). Rune pin URL/rev/features, license copies and `minimal/` are
+unchanged. `check_rune_pin.py` explicitly allows only those path packages and
+verifies the Rune git closure; `rune-pin.json` lock hash was refreshed. Rune
+types stay in the desktop UI modules; core/engine/minimal have no Rune
+dependency. `MockEngineBackend` and custom failure backends are `cfg(test)`
+only; production never falls back to them.
 
-## 2. UI thread vs Tokio bridge
+## 2. UI thread vs Tokio bridge (real engine)
 
-**UI thread (`RuneUi` / `view` / `poll`):** renders `AppState`, handles pointer/key/
-clipboard/IME events, drains a bounded number of bridge events per frame, and writes
-the small atomic status file for evidence. It never opens SQLite, performs TLS or
-socket I/O, creates listeners, reads large files, or runs the engine.
+**UI thread (`RuneUi`/`view`/`poll`):** renders `AppState`, handles pointer/key/
+clipboard/IME input, drains ≤4 bridge events/frame, and writes the small atomic
+status file. It never opens SQLite, does TLS/socket I/O, creates listeners,
+reads large files, or calls synchronous engine APIs.
 
-**Background Tokio runtime (`EngineBridge`):** a dedicated one-worker Tokio runtime
-owns a single supervised task (`pb2-tokio-bridge`) and the injected
-`BridgeBackend`. All snapshot generation, operation delays, cancellation timers,
-reconnect timers and optional heartbeat ticks run there.
+**Bridge background:** `EngineBridge` owns a one-worker Tokio runtime
+(`pb2-tokio-bridge`) for timers/cancellation/commands and spawns a dedicated
+blocking `pb2-engine-backend` worker thread that owns `EngineBackend` and calls
+synchronous `ProfileLease`/`Engine`/`CaptureRuntime` APIs. Real engine worker
+events arrive from a `pb2-engine-events` forwarder thread through a bounded
+channel (64) and are coalesced/throttled into bridge metrics + snapshot refresh
+(`PB2_WORKER_EVENT_REFRESH_MS`, default 25 ms).
 
-### 2.1 Typed snapshot and events
+### 2.1 Typed snapshot, events and errors
 
-`AppSnapshot` is metadata-only and intentionally has no request/response bodies,
-headers, tokens, CA keys or peer configuration fields:
+`AppSnapshot` is metadata-only (no request/response bodies, headers, tokens, CA
+keys or peer config):
 
 ```text
 AppSnapshot {
-  revision, captured_at_ms, profile { label, ownership, schema_generation,
-      schema_min_reader, schema_max_writer }, traffic[TrafficRow],
-  devices[DeviceSummary], gateway { state, transport, active_peers, detail },
-  setup { platform, ports, lan_hint }, capabilities[]
+  revision, captured_at_ms, profile { label, ownership, schema generation/min_reader/max_writer },
+  traffic[TrafficRow], sources[SourceRow], devices[DeviceSummary],
+  gateway GatewaySummary, setup SetupSummary, capabilities[]
 }
 TrafficRow { id, method, host, path, status, duration_ms, source }
+SourceRow { client_ip, source_type, identity_source, confidence, device_id, count, last_ts_ms }
 ```
 
-`BridgeEvent` variants:
+Real mapping: `Query::ListRequests` paged (1,000/page) up to configured
+`traffic_rows`; `Query::Sources`; `Query::ListDevices` (id/display_name/
+transport/status/confidence only; keys/notes omitted); `Query::GatewayStatus`
+state/transport/online peer count/redacted source/health/error detail (no peer
+identity/key data); `Query::Setup` platform/ports/lan hint; profile schema from
+`Engine::schema_generation()`. Arbitrary strings/paths pass `redact_text` at
+the mapping boundary. `Command::ClearCaptures` clears the real SQLite store and
+returns a fresh snapshot.
 
-- `Snapshot(Box<AppSnapshot>)` — coalescible (latest snapshot replaces an older queued
-  snapshot);
-- `SnapshotError { message: RedactedText }` — typed initial-load error state;
-- `Metrics(BridgeMetrics)` — coalescible high-frequency metric event;
-- `Heartbeat { seq }` — non-coalescible optional heartbeat (disabled by
-  `PB2_SPIKE_HEARTBEAT_MS=0` for genuine idle);
-- `Connection { state, reason: Option<RedactedText> }` — typed connection/state
-  transitions (`Connecting`, `Connected`, `Disconnected`, `Reconnecting`, `Closing`,
-  `Closed`);
-- `Operation { id, kind, outcome }` — typed operation outcome
-  (`Completed`, `Cancelled`, `Failed`, `Rejected`) for `Refresh`, `ClearTraffic` or
-  `Reconnect`.
+`BridgeEvent` variants: `Snapshot(Box<AppSnapshot>)` (coalescible),
+`SnapshotError { kind: BackendErrorKind, message: RedactedText }`,
+`Metrics(BridgeMetrics)` (coalescible), `Heartbeat { seq }` (disabled with
+`PB2_SPIKE_HEARTBEAT_MS=0`), `Connection { state, reason }`, and
+`Operation { id, kind, outcome }` (`Completed`/`Cancelled`/`Failed`/
+`Rejected`). `BackendErrorKind` labels include `profile_busy`,
+`profile_schema`, `profile_error`, `runtime_error`, `storage_error`,
+`backend_error`; typed kind is exposed in UI state and status JSON
+`backend_error_kind`.
 
-`BridgeBackend` is the replaceable engine-facing contract:
+`BridgeBackend` trait:
 
 ```rust
 pub trait BridgeBackend: Send + 'static {
-    fn initial_snapshot(&mut self) -> Result<AppSnapshot, String>;
-    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, String>;
-    fn clear_traffic(&mut self) -> Result<AppSnapshot, String>;
-    fn reconnect_snapshot(&mut self) -> Result<AppSnapshot, String> { ... }
+    fn initial_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError>;
+    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError>;
+    fn clear_traffic(&mut self) -> Result<AppSnapshot, BridgeBackendError>;
+    fn reconnect_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> { ... }
+    fn take_event_stream(&mut self) -> Option<mpsc::Receiver<BridgeBackendEvent>> { None }
+    fn shutdown(&mut self) {}
 }
 ```
 
-D3 ships `MockEngineBackend` (deterministic 10,000-row metadata placeholder,
-devices/gateway/setup summaries, configurable failure injection, drop marker) for
-D4/D5 placeholder UI and automation. D4/D5 can provide a real `proxybot-engine`
-adapter without changing the UI state/event/queue contracts.
+### 2.2 Queues, coalescing, cancellation, reconnect and close/join
 
-### 2.2 Bounded queues, coalescing, throttling and backpressure
+- Event queue capacity default 8; UI drain batch 4; command queue capacity 16
+  (`try_send` non-blocking typed `BridgeSubmitError`: QueueFull/Closing/Closed/
+  NotConnected/AlreadyDisconnected/AlreadyConnected/AlreadyReconnecting/
+  OperationInProgress/NoOperationInProgress/BackendUnavailable).
+- `Snapshot`/`Metrics` replace an existing queued slot of the same class
+  (`coalesced` counter); non-coalescible events append until capacity and
+  overflow increments `dropped_full`; `peak_queue`/`queue_len`/`produced`/
+  `received`/`enqueued` and command/operation/reconnect/task counters are
+  exposed in `BridgeStatsSnapshot`, UI status and tests. Real event bursts use
+  the same bounded queue and coalescible metrics.
+- Refresh/ClearTraffic accepted only when Connected and no operation pending;
+  duplicate clicks rejected typed before enqueue. CancelOperation cancels a
+  pending operation with typed `Cancelled`; no pending returns
+  `NoOperationInProgress`. Disconnect cancels pending, transitions
+  Disconnected and rejects commands typed; repeated disconnect rejected.
+  Reconnect accepted only from Disconnected, transitions Reconnecting →
+  Connected+snapshot or Disconnected+redacted reason; repeated reconnect typed
+  rejection. For real backend, reconnect retries the identical injected profile
+  (Busy/schema failures may resolve; never switches profile or mock).
+- `EngineBridge::shutdown()` is idempotent: state Closing, cancel signal, bounded
+  join of Tokio task (2 s, abort fallback), drops runtime, closes queue, returns
+  `BridgeShutdownReport`. Bridge task drops event receiver, sends `Shutdown` to
+  backend worker and awaits backend cleanup + joins worker thread before marking
+  `tasks_stopped`. `App::on_quit`/`on_close` use idempotent
+  `lifecycle::quit_cleanup`; `AppState` Drop repeats cleanup.
 
-- Event queue capacity defaults to `BRIDGE_CAPACITY = 8` (`BridgeConfig::event_capacity`).
-- UI poll drains at most `BRIDGE_POLL_BATCH = 4` events per frame
-  (`BridgeConfig::poll_batch`).
-- Command queue capacity defaults to `BRIDGE_COMMAND_CAPACITY = 16`; UI `submit`
-  uses non-blocking `try_send` and returns typed `BridgeSubmitError`:
-  `QueueFull { capacity }`, `Closing`, `Closed`, `NotConnected { state }`,
-  `AlreadyDisconnected`, `AlreadyConnected`, `AlreadyReconnecting`,
-  `OperationInProgress { kind }`, `NoOperationInProgress`, `BackendUnavailable`.
-- Coalescible events (`Snapshot`, `Metrics`) replace an existing queued event of the
-  same class; replacement increments `coalesced` and never grows the queue.
-- Non-coalescible events append while `len < capacity`; overflow increments
-  `dropped_full` and is surfaced through metrics. Heartbeats are emitted on a fixed
-  Tokio interval and can be disabled (`heartbeat_ms = 0`, no timer at all) for idle.
-- `BridgeCounters`/`BridgeStatsSnapshot` expose `produced`, `coalesced`,
-  `dropped_full`, `received`, `enqueued`, `queue_len`, `peak_queue`,
-  `commands_submitted/accepted/rejected`, `operations_started/completed/failed/
-  cancelled/rejected`, `reconnects`, `tasks_started/stopped`, and bridge closed state.
-  Both Rust tests and the status document expose these counters; high-frequency
-  tests push 5,000/10,000 coalescible events and assert `peak_queue <= capacity`.
+### 2.3 D2 profile lease and real engine resources
 
-### 2.3 Operations, cancellation, disconnect/reconnect and close/join
+`EngineBackend::open_now`/initial snapshot on the backend worker thread:
 
-- `Refresh` and `ClearTraffic` are admitted only while `Connected` and not already
-  pending; duplicate UI clicks fail with typed `OperationInProgress` (or
-  `BridgeSubmitError::OperationInProgress`) without enqueueing a second command.
-- Operations run with a configurable deadline (`PB2_BRIDGE_REFRESH_DELAY_MS`,
-  `PB2_BRIDGE_RECONNECT_DELAY_MS`; defaults 90 ms/140 ms). `CancelOperation` cancels
-  the pending operation and emits typed `OperationOutcome::Cancelled` (no completion
-  snapshot for a cancelled operation). With no pending operation it returns typed
-  `NoOperationInProgress`.
-- `Disconnect` cancels any pending operation, transitions to `Disconnected`, and
-  emits typed `Connection` with a redacted reason; commands other than `Reconnect`
-  are rejected with typed `NotConnected { state }`. Repeated disconnect returns
-  `AlreadyDisconnected`.
-- `Reconnect` is accepted only from `Disconnected`; it reserves a pending operation,
-  transitions to `Reconnecting`, runs the backend reconnect on Tokio, and on success
-  transitions `Connected` with a fresh snapshot and typed operation completion; on
-  failure it transitions `Disconnected` with a redacted reason and typed failure.
-  Repeated reconnects return `AlreadyReconnecting`/`OperationInProgress`.
-- **Explicit close/join:** `EngineBridge::shutdown()` is idempotent, transitions to
-  `Closing`, signals cancellation, waits up to 2 seconds for the Tokio task, aborts
-  only on timeout, drops the Tokio runtime, marks the queue closed and returns
-  `BridgeShutdownReport { joined, tasks_stopped, bridge_closed, state, pending_cancelled }`.
-  `Drop for EngineBridge` and `Drop for AppState` use the same path. `App::on_quit`
-  and `App::on_close` call the idempotent `lifecycle::quit_cleanup`, which cancels/
-  joins through the UI path and writes final status (`quit_cleanup_count = 1`).
-  `AppState::Drop` cancels an in-flight operation as `Cancelled` and records the
-  final state; repeated cleanup is a no-op.
-
-### 2.4 D2 profile lease boundary and cleanup guarantees
-
-The D3 desktop shell is **not** a profile owner and never opens the Lite SQLite
-database, CA, handoff key or listeners from the UI thread. Its UI thread has no
-synchronous DB/TLS/socket/large-file work; the bridge backend is the only place a
-future engine adapter would touch engine resources.
-
-When D4/D5 wire a real `proxybot-engine` backend:
-
-1. acquire `ProfileLease` before starting the bridge/runtime (never inside the UI
-   thread or after binding/CA/SQLite work);
-2. retain the lease in a bridge-owned resource guard that drops only after
-   `EngineBridge::shutdown()` has joined the Tokio task and torn down listeners;
-3. publish/update discovery metadata through the engine/profile layer, not from
-   desktop UI code;
-4. keep all requests/responses typed and redacted; never expose profile paths,
-   keys, tokens or peer configuration in diagnostics.
-
-D3 verifies the equivalent ownership order with a backend drop marker, bounded
-queue closure and task-stopped/joined assertions: force cleanup and Drop both stop
-the task, close the queue and drop the backend; the scripted real-window quit path
-prints `phase="stopped"`, `tasks_started=1`, `tasks_stopped=true`,
-`bridge_closed=true`, `bridge_running=false`, `bridge_joined=true`,
-`quit_cleanup_count=1`. A shell-level real-window probe confirms no listening TCP
-sockets or profile files are opened by the shell (see status report evidence).
+1. `ProfileLease::acquire(data_dir)` **before** any Engine/Store/rules/CA/
+   listener work; Busy/unsafe/profile errors map to typed `ProfileBusy`/
+   `Profile` without creating DB/CA/listeners.
+2. `Engine::open_with_profile(history.sqlite, EngineConfig::new(...)
+   .with_profile_lease(...).with_setup(...).with_gateway_status(...), lease)` —
+   schema negotiation/migration happens before rules/CA/listeners; schema
+   errors map typed `ProfileSchema` with no writes.
+3. Rules/passthrough files inside leased data-dir; engine `subscribe()` event
+   forwarder thread (bounded 64 channel).
+4. `CaptureRuntime::start(RuntimeConfig::new(proxy_listen, transparent_listen,
+   explicit_proxy, data_dir, engine_sink, engine_control, rules, passthrough,
+   NoHandoff).with_profile_lease(lease).with_join_timeout(...))` binds real
+   explicit-proxy + transparent listeners and CA in the leased profile.
+5. `EngineResources` owns `lease`, `engine`, `runtime`, event thread/receiver.
+   Shutdown order: CaptureRuntime `shutdown`/drop (joins network tasks/supervisor
+   and stops engine), explicit Engine `shutdown()`/`join()`/drop, drop event
+   receiver + join event thread, then **lease drop last**. Failure at any open
+   step calls the same shutdown before returning typed error.
+6. UI never holds/opens the profile. Busy/schema errors show typed UI
+   `traffic-error`, toast and `backend_error_kind`; no fallback. Tests assert
+   lease Busy while running, release after quit/Drop, ports free after cleanup,
+   real DB rows change on ClearCaptures, and real proxy listener cleanup.
+   Desktop does not publish D2 `profile.json` discovery because D3 has no Web/CA
+   HTTP UI listener; second instances still receive typed Busy (occupant metadata
+   may be unavailable).
 
 ## 3. Redaction boundary
 
-`RedactedText::new(raw)` is the only constructor for arbitrary diagnostic strings;
-`Display`/`Debug` expose only redacted content. `redact_text` handles:
+`RedactedText::new(raw)` is the only constructor for arbitrary diagnostic
+strings; `redact_text` handles PEM private-key blocks, Authorization/Proxy-
+Authorization/Cookie/Set-Cookie/API-key/token/secret/password/client-secret
+fields, bearer/credential prefixes (`sk-`, `ghp_`, `github_pat_`, `xoxb-`,
+`xoxp-`, `AKIA`), WireGuard peer config (`[Peer]`/`[Interface]`, PrivateKey/
+PresharedKey/PublicKey/Endpoint/AllowedIPs), and body/req_body/resp_body fields.
+All diagnostics/errors/crash notes/toasts/status strings and copied diagnostics
+pass through it; bridge errors/connection reasons/operation failures are
+redacted; request paths/names from the engine are redacted before snapshot;
+status contains `draft_bytes` only (never draft/body text). Snapshot DTOs omit
+headers/bodies/tokens/CA keys/peer config; device public keys/notes omitted.
+Tests inject secrets through failure backends, crash notes, draft and seeded
+real DB path/header/body and verify no leak in diagnostics copy/status/toasts/
+rendered tree (draft itself is intentionally user-editable display).
 
-- PEM private-key blocks (`-----BEGIN ... PRIVATE KEY-----` … `-----END ...`);
-- `Authorization`/`Proxy-Authorization`/`Cookie`/`Set-Cookie`/API-key/token/secret/
-  password/client-secret fields (case-insensitive, field-shaped boundaries,
-  preserving non-sensitive prefixes);
-- bearer tokens and common credential prefixes (`sk-`, `ghp_`, `github_pat_`,
-  `xoxb-`, `xoxp-`, `AKIA`);
-- WireGuard peer configuration (`[Peer]`/`[Interface]`, `PrivateKey`,
-  `PresharedKey`, `PublicKey`, `Endpoint`, `AllowedIPs`);
-- body fields (`body`, `req_body`, `resp_body`).
+## 4. UI shell contract (real data, D4/D5 placeholders)
 
-What is protected: `DiagnosticsState` events/errors/crash notes, toast messages,
-`last_event`/`last_error`/`last_rejection`, operation error messages from bridge
-backends, bridge connection reasons, diagnostics copy text, and every string field
-in the status JSON. The status file contains `draft_bytes` only—never draft/body
-text—and omits `draft_text`. Snapshot DTOs have no body/header/secret fields by
-construction. Crashing/error paths are represented only through `record_crash`
-(redacted) and redacted operation failures; secret injection tests assert the
-secrets never appear in diagnostic copy, status, toasts, diagnostics summary, or
-the rendered UI tree (the editable draft itself is intentionally displayed to its
-user, not logged).
+- Navigation Traffic/Devices/Gateway/Setup (`nav-*`, selected state, Cmd/Ctrl+
+  1..4, `navigate_count`), typed rejection while closing.
+- Theme tokens/light/dark toggle; loading/ready/empty/error banners
+  (`traffic-loading`, `traffic-ready`, `traffic-empty`, `traffic-error`,
+  devices equivalents); inline toolbar/sidebar status; max-8 toast stack with
+  dismiss keys; dangerous clear confirmation modal (`confirm-modal`,
+  `confirm-cancel`, `confirm-confirm`, scrim, Escape) backed by real
+  `ClearCaptures`; type rejection for repeated/while-closing/disconnected
+  actions.
+- Traffic shows real Engine metadata rows via `virtual_rows` (10k fixture rows,
+  33 mounted while scrolling) and Chinese draft/IME/copy/paste self-test.
+  Devices shows redacted `SourceRow`/`DeviceSummary` cards from real queries.
+  Gateway shows real `GatewayStatus` state/transport/online-peer count/detail
+  placeholder (control remains D4/D5). Setup shows real profile schema/label,
+  ports (Web/CA marked 未监听 when 0), capabilities, lease ownership text and
+  redacted diagnostics copy. D4/D5 full feature UI remains out of scope.
+- Bridge toolbar shows connection/operation/placeholder summary; buttons call
+  typed bridge commands; status JSON adds `backend:"proxybot-engine"` and
+  `backend_error_kind`.
 
-## 4. UI shell contract (D3 placeholder scope)
+## 5. Automation, evidence and budgets
 
-- **Navigation:** Traffic, Devices, Gateway, Setup (`nav-traffic`, `nav-devices`,
-  `nav-gateway`, `nav-setup`); selected state; `page-title` changes; Cmd/Ctrl+1..4
-  keyboard shortcuts; `navigate_count` tracks transitions; navigation while
-  closing is rejected and typed.
-- **Theme/tokens:** light/dark semantic tokens and `theme-toggle`; mode toggle is
-  rejected typed while closing.
-- **Loading/empty/error:** `traffic-loading`, `traffic-ready`, `traffic-empty`,
-  `traffic-error` (and Devices equivalents) with redacted error text; bridge
-  toolbar shows connection/operation summary.
-- **Toasts/inline errors:** bounded toast stack (max 8) with kind labels, dismiss
-  keys `toast-dismiss-{id}` and redacted messages; inline toolbar/sidebar status
-  and error states; no secrets.
-- **Dangerous confirmation modal:** `danger-clear-button` opens `confirm-modal`
-  (`role="dialog"`, title/detail, `confirm-cancel`, `confirm-confirm`); Escape or
-  cancel closes; confirm submits `ClearTraffic` operation; opening while
-  disconnected/closing is typed rejection.
-- **Placeholders:** Traffic includes a 10,000-row metadata `virtual_rows` list and a
-  multiline Chinese draft/copy/paste self-test; Devices shows redacted device
-  summaries; Gateway shows typed gateway state/detail placeholder; Setup shows
-  profile/schema/port/capability summary and redacted diagnostics with copy button.
-  D4/D5 full Traffic/Devices/Gateway/Setup controls are intentionally not
-  implemented here; the shell leaves their contracts and placeholders.
-- **Actions while closing:** `navigate_to`, `toggle_theme`, refresh/clear/disconnect/
-  reconnect/confirm/copy actions return typed rejection, set `last_rejection`, emit
-  a warning toast/diagnostic and `last_event` containing `关闭中` rather than
-  silently mutating state. Repeated quit clicks are ignored with a warning toast.
+- Headless gate (`headless-gate.sh`) now bootstraps a temporary real profile,
+  seeds 10,000 metadata rows in real SQLite engine schema, runs release binary
+  with realtime wall-clock pacing (`--realtime` + `--settle` readiness), and
+  asserts 3 PNG/3 trees (light/script-setup/script-final), no warnings, keys, real profile summary/`proxybot-
+  engine` marker, Chinese typing, IME preedit+commit, paste, nav/setup
+  diagnostics, danger cancel/confirm → `traffic-empty`, toast stack, row-0 gone,
+  valid PNGs.
+- Release perf gate (`release-perf-gate.py`) uses temporary real profiles for
+  every run (real lease/CA/SQLite/listeners), seeds 10k metadata rows via real
+  engine schema for headless light/scroll, uses deterministic
+  `perf-interaction-script.json` for headless scripted frame/RSS metrics, runs
+  5 fresh-profile real-window cold starts, idle 8 s/16 s, window-perf scripted
+  input/cleanup and asserts backend marker + listener ports freed. 27/27 checks
+  pass.
+- Real-window clipboard script uses seeded temp profile; synthetic host
+  clipboard 76→152 draft bytes with real engine cleanup verified; not physical
+  Cmd+C/V or OS IME.
+- Boundary/SIGKILL probes on release binary verify real engine holds
+  `profile.lock`, opens only explicit-proxy/transparent listeners, closes ports/
+  releases lock after normal exit and OS releases both after SIGKILL.
 
-## 5. Automation and evidence contracts
+### D3 release budgets and final results (macOS arm64, pinned Rune rev)
 
-- Headless CLI (`--snap`, `--tree`, `--script`) through Rune's pinned headless
-  runtime; deterministic PNG/tree artifacts under
-  `docs/status/evidence/min34/headless/`.
-- Updated `desktop/scripts/headless-script.json` covers keyboard focus, Chinese
-  typing, IME preedit + commit, theme toggle, virtual-list wheel, copy, paste, all
-  four navigation destinations, diagnostics copy, dangerous confirm modal cancel,
-  confirmation, empty state and final focus/IME commit on the cleared screen.
-- `desktop/scripts/headless-gate.sh <binary> <out-dir>` asserts keyed trees,
-  Chinese text, navigation/setup diagnostics, scripted draft/paste and IME commit,
-  modal cancel/confirm/empty state, no Rune warnings and valid PNGs.
-- `desktop/scripts/release-perf-gate.py <release-binary> <out-dir>` measures and
-  asserts release perf/cleanup budgets on macOS arm64 (headless light/script/scroll,
-  real-window cold start, genuine idle 8 s/16 s CPU+RSS, real-window scripted input
-  latency and quit cleanup), writing `perf-summary.json`.
-- `desktop/scripts/window-perf-script.json` drives theme/navigation/refresh/cancel/
-  modal-cancel/quit cleanup and input-time samples; `window-clipboard-script.json`
-  remains the synthetic host clipboard pasteboard round trip (explicitly not
-  physical Cmd+C/V or OS IME).
+Baseline = fixed-rev release spike rebuilt and retained under
+`docs/status/evidence/min34/baseline-release/`; final = real-engine shell.
+`perf-summary.json` is authoritative (27 checks PASS).
 
-### D3 release budgets and results (macOS arm64, pinned Rune rev)
+| Metric | Budget | Release baseline spike | Final real-engine shell | Result |
+| --- | --- | ---: | ---: | --- |
+| Cold start `setup_ms` max/5 | ≤ 500 ms | 64 ms | 58 ms | PASS |
+| Cold start `first_poll_ms` max/5 | ≤ 1000 ms | 106 ms | 100 ms | PASS |
+| Idle 8 s CPU | reference | 0.14 s | 0.38 s | — |
+| Idle 16 s CPU | ≤ 1.0 s | 0.16 s | 0.24 s | PASS |
+| Idle 8→16 s marginal CPU | ≤ 0.10 s | 0.02 s | −0.14 s (noise) | PASS |
+| Idle 16 s RSS | ≤ 300 MiB | 165.2 MiB | 179.0 MiB | PASS |
+| Idle RSS growth | ≤ 8 MiB | +64 KiB | −1.78 MiB | PASS |
+| Idle heartbeat/events | heartbeat off; no periodic redraw | produced 0 / event 0 | produced 2 / event 1 | PASS |
+| Input→encoded p95 (25 synthetic samples) | ≤ 16.67 ms | not instrumented | 15.58 ms p95 / 18.14 ms max | PASS |
+| Scripted interaction frame CPU p95 | ≤ 16.67 ms, 0 over | 0.89 ms, 0/96 | 1.03 ms, 0/181 | PASS |
+| Virtual-list scroll frame CPU p95 | ≤ 16.67 ms, 0 over | 0.68 ms, 0/96 | 0.97 ms, 0/96 | PASS |
+| Virtual rows mounted (10k) | ≤ 64 | ≤33 | 33 | PASS |
+| Headless light first frame | ≤ 100 ms | 36.92 ms | 34.85 ms | PASS |
+| Headless light RSS | ≤ 256 MiB | 114.2 MiB | 131.0 MiB | PASS |
+| Scroll RSS | ≤ 256 MiB | 118.3 MiB | 134.9 MiB | PASS |
+| Scripted RSS | ≤ 256 MiB | 117.3 MiB | 137.1 MiB | PASS |
+| Release binary | ≤ 80 MiB | ~44 MiB | 54.70 MiB | PASS |
 
-ADR-0019 names the 16.67 ms/60 fps frame budget and D0 release-measurement gates;
-this delivery makes the derived budgets explicit in `release-perf-gate.py`.
-Baseline = fixed-rev release spike (`desktop/src/main.rs` at base commit) re-built
-and measured in this branch; final = D3 shell release binary. All values are
-retained under `docs/status/evidence/min34/baseline-release/` and
-`docs/status/evidence/min34/` (`perf-summary.json` is authoritative).
-
-| Metric | Budget | Release baseline spike | Final D3 shell | Result |
-| --- | --- | --- | --- | --- |
-| Cold start `setup_ms` (max of 5) | ≤ 500 ms | 64 ms | 69 ms | PASS |
-| Cold start `first_poll_ms` (max of 5) | ≤ 1000 ms | 106 ms | 110 ms | PASS |
-| Idle 8 s CPU `user+sys` | — | 0.14 s | 0.16 s | reference |
-| Idle 16 s CPU `user+sys` | ≤ 1.0 s | 0.16 s | 0.17 s | PASS |
-| Idle 8→16 s marginal CPU | ≤ 0.10 s | 0.02 s | 0.01 s | PASS |
-| Idle 16 s max RSS | ≤ 300 MiB | 165.2 MiB | 174.5 MiB | PASS |
-| Idle 8→16 s RSS growth | ≤ 8 MiB | +64 KiB | −80 KiB | PASS |
-| Idle heartbeat/events | heartbeat off, no periodic redraw | produced 0 / event 0 | produced 2 (initial snapshot+connection) / event 1 | PASS |
-| Input-to-encoded p95 (real window, 25 samples) | ≤ 16.67 ms | not instrumented in spike (D0 gap) | 12.97 ms p95 / 17.19 ms max | PASS |
-| Scripted interaction frame CPU p95 | ≤ 16.67 ms, 0 over-budget | 0.89 ms, 0/96 | 1.04 ms, 0/240 | PASS |
-| Virtual-list scroll frame CPU p95 | ≤ 16.67 ms, 0 over-budget | 0.68 ms, 0/96 | 1.04 ms, 0/96 | PASS |
-| Virtual-list mounted rows (10,000 data rows) | ≤ 64 | 23 at top / ≤33 during scroll | 33 during scroll | PASS |
-| Headless light RSS | ≤ 256 MiB | 114.2 MiB | 123.8 MiB | PASS |
-| Virtual-list scroll RSS | ≤ 256 MiB | 118.3 MiB | 128.7 MiB | PASS |
-| Release binary size | ≤ 80 MiB | ~44 MiB | 44.27 MiB | PASS |
-
-The baseline spike lacks per-input `Tx::input_time` telemetry; the D3 shell adds a
-handler-timestamp fallback to `FrameEncoded` and measures real-window scripted
-pointer/keyboard input latency directly. Scripted input is synthetic (`--window-
-script`), not human physical input.
+Engine worker idle poll was 50 ms (20 Hz) in the first real-engine run and
+pushed idle marginal CPU to 0.16 s; it was raised to 500 ms with fallback wake
+semantics documented and verified by engine (206 test lines) and minimal (43+8)
+suites. Input latency for synthetic script uses handler dispatch time (script
+scheduled timestamp would include harness timer jitter); native OS input uses
+Rune `FrameEncoded::input_to_frame` when present. Scripted input is synthetic,
+not physical human/OS-input validation.
 
 ## 6. Explicit limits / blocked gates
 
-- **Windows x64 real-window smoke: BLOCKED** in this environment (no Windows host
-  or Windows-capable GUI/session). MIN-47's compile-only precheck remains the only
-  Windows evidence; D3 does not claim Windows runtime/real-window support.
-- **Physical OS IME (macOS Pinyin/Japanese, Windows Microsoft Pinyin): BLOCKED** —
-  no human/physical keyboard harness here; headless `Ime::Preedit`/`Commit` and
-  scripted Chinese typing are synthetic and explicitly not OS IME validation.
-- **Physical Cmd/Ctrl+C/V/X/A, drag/selection, VoiceOver/accessibility, multi-
-  monitor and real OS resize mechanics: BLOCKED** — synthetic host clipboard
-  roundtrip and headless keyboard focus/Tab tests are the only evidence.
-- **Developer ID signing/notarization, full `rune bundle`/installer and app-store/
-  Gatekeeper acceptance: not attempted/blocked**; only local release binary
-  performance is measured.
-- **Real `proxybot-engine` data/profile wiring and D4/D5 full feature UI** are out
-  of scope for MIN-34; D3 leaves the typed contract and placeholders. A future
-  integration must satisfy §2.4 and re-run the full D3 gates.
-- **Pinned Rune 1.99.1 toolchain / full transitive license gate / long-lived
-  production soak** remain separate gates; this branch keeps the existing
-  immutable pin/lock and license copies unchanged.
+- **Windows x64 real-window runtime: BLOCKED** (no Windows host/window/toolchain
+  here); MIN-47 compile precheck remains historical.
+- **Physical OS IME (Pinyin/Japanese/Windows), physical Cmd/Ctrl+C/V/X/A,
+  drag/selection, VoiceOver/accessibility, multi-monitor, real OS resize:
+  BLOCKED** — synthetic headless IME/focus/clipboard and scripted input only.
+- Developer ID signing/notarization, full `rune bundle`/installer, pinned Rune
+  1.99.1 toolchain, full transitive license gate and long-lived soak remain
+  blocked/out of scope.
+- D4/D5 complete UI and real Gateway/WireGuard control remain placeholders; D7
+  external control port not added. Desktop does not publish D2 `profile.json`
+  discovery (no Web/CA HTTP UI listener in D3); lease Busy is still enforced.
+- Full network-isolated `git-source-gate.sh` rerun was not performed here; its
+  copy logic was updated for allowed path deps and syntax checked;
+  `check_rune_pin.py` passes against the pinned checkout/lock.

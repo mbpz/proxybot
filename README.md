@@ -176,12 +176,16 @@ on phones must be removed manually. System Keychain removal may require
 - **Signing:** macOS archives are checksum-verified but not Developer ID signed
   or notarized. Gatekeeper behavior depends on how the archive is downloaded.
 - **Native desktop shell (Rune, PB2-D0 / PB2-D3 / MIN-32/43/47/34):** the pinned-Rune
-  D3 production shell and its entry-gate release budgets are implemented on a separate
-  review branch from `main@3562649`; it is not part of the shipping app, adds no Rune
-  dependency to `minimal/`/core/engine, and is pending supervisor review. Local macOS
-  arm64 release budgets pass; Windows real-window runtime, physical OS IME/Cmd/
-  VoiceOver, distribution signing/notarization and full packaging remain BLOCKED or
-  unverified. See [desktop/README.md](desktop/README.md),
+  D3 production shell with real `proxybot-engine`/`proxybot-core` backend, D2 profile
+  lease lifecycle, real SQLite/CA/listeners, typed Tokio bridge and entry-gate release
+  budgets is implemented on a separate review branch from `main@3562649`; it is not part
+  of the shipping app, adds no Rune dependency to `minimal/`/core/engine, and is pending
+  supervisor review. `desktop/Cargo.toml`/lock now include allowed local
+  `proxybot-core`/`proxybot-engine` path deps with the fixed Rune pin/lock closure and
+  refreshed pin hash. Local macOS arm64 release budgets pass; Windows real-window
+  runtime, physical OS IME/Cmd/VoiceOver, distribution signing/notarization, full
+  packaging and D4/D5 full UI/Gateway controls remain BLOCKED, unverified or out of
+  scope. See [desktop/README.md](desktop/README.md),
   [desktop shell contract](docs/desktop-shell-contract.md) and
   [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md).
 

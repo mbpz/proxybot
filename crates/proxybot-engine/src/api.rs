@@ -1083,7 +1083,7 @@ impl Engine {
 
     /// Wake the worker without ever blocking on a full request queue. The
     /// lifecycle atomic is the authoritative stop signal and the worker checks
-    /// it after each operation and on its 50 ms idle timeout, so a dropped
+    /// it after each operation and on its 500 ms idle timeout, so a dropped
     /// control wake-up cannot delay cancel/close.
     fn send_control(&self) {
         if let Ok(tx) = self.tx.lock() {
@@ -1201,7 +1201,10 @@ fn worker_main(
         if lifecycle.state() != ACTIVE {
             break;
         }
-        let request = match rx.recv_timeout(Duration::from_millis(50)) {
+        // 500 ms idle poll keeps the worker responsive to a dropped control
+        // wake-up while avoiding 20 Hz background wakeups in long-lived UI
+        // hosts (the desktop shell idle CPU gate exposed the 50 ms cost).
+        let request = match rx.recv_timeout(Duration::from_millis(500)) {
             Ok(request) => request,
             Err(mpsc::RecvTimeoutError::Timeout) => continue,
             Err(mpsc::RecvTimeoutError::Disconnected) => break,

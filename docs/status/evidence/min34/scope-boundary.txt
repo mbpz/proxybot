@@ -1,63 +1,81 @@
-== NORMALIZED GIT STATUS ==
+== NORMALIZED GIT STATUS vs HEAD (follow-up worktree changes) ==
+ M README.md
+ M README.zh-CN.md
+ M crates/proxybot-engine/src/api.rs
+ M desktop/Cargo.git.toml
+ M desktop/Cargo.lock
+ M desktop/Cargo.toml
  M desktop/README.md
+ M desktop/rune-pin.json
+ M desktop/scripts/check_rune_pin.py
+ M desktop/scripts/git-source-gate.sh
  M desktop/scripts/headless-gate.sh
- M desktop/scripts/headless-script.json
+ M desktop/scripts/release-perf-gate.py
+ M desktop/scripts/window-clipboard-script.json
+ M desktop/src/app.rs
+ M desktop/src/bridge.rs
+ M desktop/src/components.rs
+ M desktop/src/diagnostics.rs
+ M desktop/src/main.rs
+ M desktop/src/navigation.rs
+ M desktop/src/rune_ui.rs
+ M desktop/src/tests.rs
+ M docs/adr/0019-rune-native-ui-feasibility.md
+ M docs/adr/README.md
  M docs/desktop-shell-contract.md
  M docs/status/2026-12-27-min34-rune-shell.md
+ M docs/status/evidence/min34/MANIFEST.sha256
+ M docs/status/evidence/min34/blocked-environment.txt
+ M docs/status/evidence/min34/desktop-clippy.txt
+ M docs/status/evidence/min34/desktop-test.txt
  M docs/status/evidence/min34/headless-gate.log
  M docs/status/evidence/min34/headless-light-time.log
  M docs/status/evidence/min34/headless-light.log
+ M docs/status/evidence/min34/headless/light-tree.json
+ M docs/status/evidence/min34/headless/light.png
  M docs/status/evidence/min34/headless/script-final-tree.json
  M docs/status/evidence/min34/headless/script-final.png
  M docs/status/evidence/min34/headless/script-setup-tree.json
  M docs/status/evidence/min34/headless/script-setup.png
  M docs/status/evidence/min34/perf-summary.json
+ M docs/status/evidence/min34/pin-check.txt
  M docs/status/evidence/min34/real-window/cold-1.json
  M docs/status/evidence/min34/real-window/cold-2.json
  M docs/status/evidence/min34/real-window/cold-3.json
  M docs/status/evidence/min34/real-window/cold-4.json
  M docs/status/evidence/min34/real-window/cold-5.json
+ M docs/status/evidence/min34/real-window/desktop-boundary-status.json
+ M docs/status/evidence/min34/real-window/desktop-boundary-summary.txt
+ M docs/status/evidence/min34/real-window/desktop-listeners.txt
+ M docs/status/evidence/min34/real-window/desktop-profile-files.txt
+ M docs/status/evidence/min34/real-window/desktop-sigkill-summary.txt
  M docs/status/evidence/min34/real-window/idle-16000-status.json
  M docs/status/evidence/min34/real-window/idle-16000-time.log
  M docs/status/evidence/min34/real-window/idle-8000-status.json
  M docs/status/evidence/min34/real-window/idle-8000-time.log
+ M docs/status/evidence/min34/real-window/status-window-clipboard.json
  M docs/status/evidence/min34/real-window/status-window-perf.json
+ M docs/status/evidence/min34/real-window/window-clipboard.log
+ M docs/status/evidence/min34/real-window/window-perf.log
+ M docs/status/evidence/min34/release-binary.sha256
+ M docs/status/evidence/min34/release-build.txt
  M docs/status/evidence/min34/release-perf-gate.txt
  M docs/status/evidence/min34/scope-boundary.txt
  M docs/status/evidence/min34/scripted-interaction-time.log
  M docs/status/evidence/min34/scripted-interaction.log
  M docs/status/evidence/min34/scroll-bench-time.log
  M docs/status/evidence/min34/scroll-bench.log
-== PROTECTED PATH BOUNDARY vs main@3562649 (must be empty) ==
-== scope check ==
-SCOPE_BOUNDARY_OK: no crates/core/engine/minimal/CI/desktop manifest-lock-pin-license/historical-artifact changes
-== CHANGED FILE LIST (working tree vs HEAD) ==
-desktop/README.md
-desktop/scripts/headless-gate.sh
-desktop/scripts/headless-script.json
-docs/desktop-shell-contract.md
-docs/status/2026-12-27-min34-rune-shell.md
-docs/status/evidence/min34/headless-gate.log
-docs/status/evidence/min34/headless-light-time.log
-docs/status/evidence/min34/headless-light.log
-docs/status/evidence/min34/headless/script-final-tree.json
-docs/status/evidence/min34/headless/script-final.png
-docs/status/evidence/min34/headless/script-setup-tree.json
-docs/status/evidence/min34/headless/script-setup.png
-docs/status/evidence/min34/perf-summary.json
-docs/status/evidence/min34/real-window/cold-1.json
-docs/status/evidence/min34/real-window/cold-2.json
-docs/status/evidence/min34/real-window/cold-3.json
-docs/status/evidence/min34/real-window/cold-4.json
-docs/status/evidence/min34/real-window/cold-5.json
-docs/status/evidence/min34/real-window/idle-16000-status.json
-docs/status/evidence/min34/real-window/idle-16000-time.log
-docs/status/evidence/min34/real-window/idle-8000-status.json
-docs/status/evidence/min34/real-window/idle-8000-time.log
-docs/status/evidence/min34/real-window/status-window-perf.json
-docs/status/evidence/min34/release-perf-gate.txt
-docs/status/evidence/min34/scope-boundary.txt
-docs/status/evidence/min34/scripted-interaction-time.log
-docs/status/evidence/min34/scripted-interaction.log
-docs/status/evidence/min34/scroll-bench-time.log
-docs/status/evidence/min34/scroll-bench.log
+ M docs/status/evidence/min34/scroll/scroll-tree.json
+ M docs/status/evidence/min34/scroll/scroll.png
+?? desktop/scripts/perf-interaction-script.json
+?? desktop/src/engine_backend.rs
+?? docs/status/evidence/min34/engine-tests.txt
+?? docs/status/evidence/min34/headless/perf-light-tree.json
+?? docs/status/evidence/min34/headless/perf-light.png
+?? docs/status/evidence/min34/headless/perf-script-tree.json
+?? docs/status/evidence/min34/headless/perf-script.png
+?? docs/status/evidence/min34/minimal-tests.txt
+== PROTECTED PATH BOUNDARY vs main@3562649 ==
+crates/proxybot-engine/src/api.rs
+allowed protected-path changes: crates/proxybot-engine/src/api.rs only (50->500ms idle poll); desktop/Cargo.{toml,lock}, Cargo.git.toml, rune-pin.json, check_rune_pin.py, git-source-gate.sh are intentional review-required dependency/pin gate updates
+SCOPE_BOUNDARY_OK: minimal/, proxybot-core, .github, licenses, notices, historical artifacts unchanged; only engine api.rs idle poll + intentional desktop manifest/lock/pin/gate and desktop/docs/evidence changes

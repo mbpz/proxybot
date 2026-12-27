@@ -18,7 +18,7 @@ use crate::redaction::{RedactedText, redact_text};
 use rune::Waker;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc as std_mpsc};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
@@ -28,6 +28,7 @@ pub const BRIDGE_COMMAND_CAPACITY: usize = 16;
 pub const DEFAULT_HEARTBEAT_MS: u64 = 250;
 pub const DEFAULT_REFRESH_DELAY_MS: u64 = 90;
 pub const DEFAULT_RECONNECT_DELAY_MS: u64 = 140;
+pub const DEFAULT_WORKER_EVENT_REFRESH_MS: u64 = 25;
 pub const DEFAULT_TRAFFIC_ROWS: usize = 10_000;
 pub const BRIDGE_SHUTDOWN_TIMEOUT_MS: u64 = 2_000;
 
@@ -39,6 +40,7 @@ pub struct BridgeConfig {
     pub heartbeat_ms: u64,
     pub refresh_delay_ms: u64,
     pub reconnect_delay_ms: u64,
+    pub worker_event_refresh_ms: u64,
     pub traffic_rows: usize,
 }
 
@@ -51,6 +53,7 @@ impl Default for BridgeConfig {
             heartbeat_ms: DEFAULT_HEARTBEAT_MS,
             refresh_delay_ms: DEFAULT_REFRESH_DELAY_MS,
             reconnect_delay_ms: DEFAULT_RECONNECT_DELAY_MS,
+            worker_event_refresh_ms: DEFAULT_WORKER_EVENT_REFRESH_MS,
             traffic_rows: DEFAULT_TRAFFIC_ROWS,
         }
     }
@@ -84,6 +87,11 @@ impl BridgeConfig {
 
     pub fn with_traffic_rows(mut self, rows: usize) -> Self {
         self.traffic_rows = rows;
+        self
+    }
+
+    pub fn with_worker_event_refresh_ms(mut self, ms: u64) -> Self {
+        self.worker_event_refresh_ms = ms;
         self
     }
 }
@@ -180,6 +188,17 @@ pub struct GatewaySummary {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceRow {
+    pub client_ip: String,
+    pub source_type: String,
+    pub identity_source: String,
+    pub confidence: String,
+    pub device_id: String,
+    pub count: u64,
+    pub last_ts_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceSummary {
     pub id: String,
     pub display_name: String,
@@ -226,6 +245,7 @@ pub struct AppSnapshot {
     pub captured_at_ms: u64,
     pub profile: ProfileSummary,
     pub traffic: Vec<TrafficRow>,
+    pub sources: Vec<SourceRow>,
     pub devices: Vec<DeviceSummary>,
     pub gateway: GatewaySummary,
     pub setup: SetupSummary,
@@ -246,6 +266,7 @@ impl AppSnapshot {
                 schema_max_writer: 1,
             },
             traffic: Vec::new(),
+            sources: Vec::new(),
             devices: Vec::new(),
             gateway: GatewaySummary {
                 state: "加载中".into(),
@@ -276,6 +297,7 @@ impl AppSnapshot {
 pub enum BridgeEvent {
     Snapshot(Box<AppSnapshot>),
     SnapshotError {
+        kind: BackendErrorKind,
         message: RedactedText,
     },
     Heartbeat {
@@ -342,6 +364,59 @@ impl BridgeSubmitError {
             Self::BackendUnavailable => "桥接后台不可用".into(),
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BackendErrorKind {
+    ProfileBusy,
+    ProfileSchema,
+    Profile,
+    Runtime,
+    Storage,
+    Backend,
+}
+
+impl BackendErrorKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::ProfileBusy => "profile_busy",
+            Self::ProfileSchema => "profile_schema",
+            Self::Profile => "profile_error",
+            Self::Runtime => "runtime_error",
+            Self::Storage => "storage_error",
+            Self::Backend => "backend_error",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BridgeBackendError {
+    pub kind: BackendErrorKind,
+    pub message: String,
+}
+
+impl BridgeBackendError {
+    pub fn new(kind: BackendErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for BridgeBackendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.kind.label(), self.message)
+    }
+}
+
+/// Real engine worker events forwarded to the bridge task. They carry metadata
+/// only; the bridge coalesces them into metrics and throttled snapshot refreshes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BridgeBackendEvent {
+    Traffic { id: i64, ts_ms: i64 },
+    Ws,
+    Lagged { skipped: u64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -555,38 +630,177 @@ pub struct BridgeShutdownReport {
     pub pending_cancelled: bool,
 }
 
-/// Injectable engine backend contract. D3 ships a deterministic placeholder backend; D4/D5 can
-/// replace it with a real `proxybot-engine` adapter without changing UI state/events or moving
-/// Rune types across the engine boundary.
+/// Injectable engine backend contract. Production code uses the real
+/// `crate::engine_backend::EngineBackend` (Engine/Store/ProfileLease/CaptureRuntime) through a
+/// dedicated `pb2-engine-backend` worker thread owned by the bridge task. The mock backend is
+/// compiled only under `cfg(test)` and is never a production fallback.
 pub trait BridgeBackend: Send + 'static {
-    fn initial_snapshot(&mut self) -> Result<AppSnapshot, String>;
-    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, String>;
-    fn clear_traffic(&mut self) -> Result<AppSnapshot, String>;
-    fn reconnect_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn initial_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError>;
+    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError>;
+    fn clear_traffic(&mut self) -> Result<AppSnapshot, BridgeBackendError>;
+    fn reconnect_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         self.refresh_snapshot()
     }
+    /// Optional real engine worker event stream (request/ws notifications). The
+    /// bridge coalesces these into metrics and throttled snapshot refreshes.
+    fn take_event_stream(&mut self) -> Option<mpsc::Receiver<BridgeBackendEvent>> {
+        None
+    }
+    /// Explicitly stop/join backend resources (engine/runtime/lease guard) on
+    /// the backend worker thread before the worker reports stopped.
+    fn shutdown(&mut self) {}
 }
 
 impl<T: BridgeBackend + ?Sized> BridgeBackend for Box<T> {
-    fn initial_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn initial_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         (**self).initial_snapshot()
     }
 
-    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         (**self).refresh_snapshot()
     }
 
-    fn clear_traffic(&mut self) -> Result<AppSnapshot, String> {
+    fn clear_traffic(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         (**self).clear_traffic()
     }
 
-    fn reconnect_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn reconnect_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         (**self).reconnect_snapshot()
+    }
+
+    fn take_event_stream(&mut self) -> Option<mpsc::Receiver<BridgeBackendEvent>> {
+        (**self).take_event_stream()
+    }
+
+    fn shutdown(&mut self) {
+        (**self).shutdown();
     }
 }
 
-/// Deterministic placeholder backend used by the D3 shell and headless/perf gates.
-/// Traffic rows carry metadata only; failures can be injected in tests to prove redaction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BackendRequestKind {
+    Initial,
+    Refresh,
+    Clear,
+    Reconnect,
+    Shutdown,
+}
+
+struct BackendRequest {
+    kind: BackendRequestKind,
+    reply: oneshot::Sender<BackendReply>,
+}
+
+struct BackendReply {
+    result: Result<Option<AppSnapshot>, BridgeBackendError>,
+    events: Option<mpsc::Receiver<BridgeBackendEvent>>,
+}
+
+/// Dedicated blocking worker owning the synchronous engine/runtime APIs so no
+/// DB/TLS/socket work runs on the Rune UI thread or the Tokio async worker.
+fn spawn_backend_worker<B: BridgeBackend>(
+    backend: B,
+) -> Result<
+    (
+        std_mpsc::Sender<BackendRequest>,
+        std::thread::JoinHandle<()>,
+    ),
+    String,
+> {
+    let (tx, rx) = std_mpsc::channel::<BackendRequest>();
+    let handle = std::thread::Builder::new()
+        .name("pb2-engine-backend".into())
+        .spawn(move || {
+            let mut backend = Some(backend);
+            while let Ok(request) = rx.recv() {
+                match request.kind {
+                    BackendRequestKind::Initial => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.initial_snapshot();
+                        let events = if result.is_ok() {
+                            b.take_event_stream()
+                        } else {
+                            None
+                        };
+                        let _ = request.reply.send(BackendReply {
+                            result: result.map(Some),
+                            events,
+                        });
+                    }
+                    BackendRequestKind::Refresh => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let _ = request.reply.send(BackendReply {
+                            result: b.refresh_snapshot().map(Some),
+                            events: None,
+                        });
+                    }
+                    BackendRequestKind::Clear => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let _ = request.reply.send(BackendReply {
+                            result: b.clear_traffic().map(Some),
+                            events: None,
+                        });
+                    }
+                    BackendRequestKind::Reconnect => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let _ = request.reply.send(BackendReply {
+                            result: b.reconnect_snapshot().map(Some),
+                            events: None,
+                        });
+                    }
+                    BackendRequestKind::Shutdown => {
+                        if let Some(mut b) = backend.take() {
+                            b.shutdown();
+                            drop(b);
+                        }
+                        let _ = request.reply.send(BackendReply {
+                            result: Ok(None),
+                            events: None,
+                        });
+                        return;
+                    }
+                }
+            }
+            if let Some(mut b) = backend.take() {
+                b.shutdown();
+                drop(b);
+            }
+        })
+        .map_err(|error| format!("backend worker spawn failed: {error}"))?;
+    Ok((tx, handle))
+}
+
+async fn call_backend(
+    tx: &std_mpsc::Sender<BackendRequest>,
+    kind: BackendRequestKind,
+) -> Result<BackendReply, BridgeBackendError> {
+    let (reply_tx, reply_rx) = oneshot::channel();
+    tx.send(BackendRequest {
+        kind,
+        reply: reply_tx,
+    })
+    .map_err(|_| {
+        BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            "engine backend worker unavailable",
+        )
+    })?;
+    reply_rx.await.map_err(|_| {
+        BridgeBackendError::new(BackendErrorKind::Backend, "engine backend worker stopped")
+    })
+}
+
+fn backend_error_message(error: &BridgeBackendError) -> RedactedText {
+    RedactedText::new(format!(
+        "{}: {}",
+        error.kind.label(),
+        redact_text(&error.message)
+    ))
+}
+
+/// Deterministic cfg(test)-only backend for unit/redaction/queue tests. It is
+/// never referenced by production `AppState::default/new` or release gates.
+#[cfg(test)]
 pub struct MockEngineBackend {
     rows: Vec<TrafficRow>,
     cleared: bool,
@@ -598,6 +812,7 @@ pub struct MockEngineBackend {
     drop_marker: Option<Arc<AtomicBool>>,
 }
 
+#[cfg(test)]
 impl MockEngineBackend {
     pub fn new(rows: usize) -> Self {
         let traffic = (0..rows)
@@ -635,7 +850,6 @@ impl MockEngineBackend {
         }
     }
 
-    #[cfg(test)]
     pub fn with_drop_marker(mut self, marker: Arc<AtomicBool>) -> Self {
         self.drop_marker = Some(marker);
         self
@@ -664,6 +878,15 @@ impl MockEngineBackend {
                 schema_max_writer: 1,
             },
             traffic,
+            sources: vec![SourceRow {
+                client_ip: "127.0.0.1".into(),
+                source_type: "local_proxy".into(),
+                identity_source: "unknown".into(),
+                confidence: "unknown".into(),
+                device_id: "-".into(),
+                count: self.rows.len() as u64,
+                last_ts_ms: 0,
+            }],
             devices: vec![
                 DeviceSummary {
                     id: "dev-placeholder-1".into(),
@@ -705,6 +928,7 @@ impl MockEngineBackend {
     }
 }
 
+#[cfg(test)]
 impl Drop for MockEngineBackend {
     fn drop(&mut self) {
         if let Some(marker) = &self.drop_marker {
@@ -713,32 +937,33 @@ impl Drop for MockEngineBackend {
     }
 }
 
+#[cfg(test)]
 impl BridgeBackend for MockEngineBackend {
-    fn initial_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn initial_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         if let Some(error) = &self.initial_error {
-            return Err(error.clone());
+            return Err(BridgeBackendError::new(BackendErrorKind::Backend, error));
         }
         Ok(self.build_snapshot())
     }
 
-    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         if let Some(error) = &self.refresh_error {
-            return Err(error.clone());
+            return Err(BridgeBackendError::new(BackendErrorKind::Backend, error));
         }
         Ok(self.build_snapshot())
     }
 
-    fn clear_traffic(&mut self) -> Result<AppSnapshot, String> {
+    fn clear_traffic(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         if let Some(error) = &self.clear_error {
-            return Err(error.clone());
+            return Err(BridgeBackendError::new(BackendErrorKind::Backend, error));
         }
         self.cleared = true;
         Ok(self.build_snapshot())
     }
 
-    fn reconnect_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn reconnect_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         if let Some(error) = &self.reconnect_error {
-            return Err(error.clone());
+            return Err(BridgeBackendError::new(BackendErrorKind::Backend, error));
         }
         Ok(self.build_snapshot())
     }
@@ -789,6 +1014,7 @@ impl EngineBridge {
             .thread_name("pb2-tokio-bridge")
             .build()
             .map_err(|error| format!("tokio runtime build failed: {error}"))?;
+        let (backend_tx, backend_thread) = spawn_backend_worker(backend)?;
         let task_queue = queue.clone();
         let task_counters = counters.clone();
         let task_state = state.clone();
@@ -796,7 +1022,8 @@ impl EngineBridge {
         let task_config = config.clone();
         let join = runtime.spawn(async move {
             bridge_task(
-                backend,
+                backend_tx,
+                backend_thread,
                 task_config,
                 task_queue,
                 task_counters,
@@ -962,8 +1189,9 @@ impl EngineBridge {
         }
     }
 
-    /// Explicitly close the bridge: signal cancellation, wait (bounded) for task/backend
-    /// teardown, abort on timeout and drop the Tokio runtime. Idempotent.
+    /// Explicitly close the bridge: signal cancellation, wait (bounded) for
+    /// task/backend/engine/runtime/lease teardown, abort on timeout and drop
+    /// the Tokio runtime. Idempotent.
     pub fn shutdown(&mut self) -> BridgeShutdownReport {
         if let Some(report) = &self.last_report {
             return report.clone();
@@ -1023,8 +1251,9 @@ impl Drop for EngineBridge {
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn bridge_task<B: BridgeBackend>(
-    mut backend: B,
+async fn bridge_task(
+    backend_tx: std_mpsc::Sender<BackendRequest>,
+    backend_thread: std::thread::JoinHandle<()>,
     config: BridgeConfig,
     queue: Arc<BridgeQueue>,
     counters: Arc<BridgeCounters>,
@@ -1040,8 +1269,13 @@ async fn bridge_task<B: BridgeBackend>(
             waker();
         }
     };
-    match backend.initial_snapshot() {
-        Ok(snapshot) => {
+    let mut event_rx: Option<mpsc::Receiver<BridgeBackendEvent>> = None;
+    match call_backend(&backend_tx, BackendRequestKind::Initial).await {
+        Ok(BackendReply {
+            result: Ok(Some(snapshot)),
+            events,
+        }) => {
+            event_rx = events;
             state.store(ConnectionState::Connected as u8, Ordering::SeqCst);
             queue.push(BridgeEvent::Snapshot(Box::new(snapshot)));
             queue.push(BridgeEvent::Connection {
@@ -1049,11 +1283,42 @@ async fn bridge_task<B: BridgeBackend>(
                 reason: None,
             });
         }
+        Ok(BackendReply {
+            result: Err(error),
+            events: _,
+        }) => {
+            state.store(ConnectionState::Disconnected as u8, Ordering::SeqCst);
+            let message = backend_error_message(&error);
+            queue.push(BridgeEvent::SnapshotError {
+                kind: error.kind,
+                message: message.clone(),
+            });
+            queue.push(BridgeEvent::Connection {
+                state: ConnectionState::Disconnected,
+                reason: Some(message),
+            });
+        }
+        Ok(_) => {
+            state.store(ConnectionState::Disconnected as u8, Ordering::SeqCst);
+            let error = BridgeBackendError::new(
+                BackendErrorKind::Backend,
+                "initial snapshot returned no data",
+            );
+            let message = backend_error_message(&error);
+            queue.push(BridgeEvent::SnapshotError {
+                kind: error.kind,
+                message: message.clone(),
+            });
+            queue.push(BridgeEvent::Connection {
+                state: ConnectionState::Disconnected,
+                reason: Some(message),
+            });
+        }
         Err(error) => {
             state.store(ConnectionState::Disconnected as u8, Ordering::SeqCst);
-            let message =
-                RedactedText::new(format!("initial snapshot failed: {}", redact_text(&error)));
+            let message = backend_error_message(&error);
             queue.push(BridgeEvent::SnapshotError {
+                kind: error.kind,
                 message: message.clone(),
             });
             queue.push(BridgeEvent::Connection {
@@ -1074,13 +1339,25 @@ async fn bridge_task<B: BridgeBackend>(
     };
     let mut heartbeat_seq = 0u64;
     let mut metric_seq = 0u64;
+    let mut worker_traffic_events = 0u64;
     let mut pending: Option<PendingOperation> = None;
     let mut next_deadline: Option<tokio::time::Instant> = None;
+    let mut worker_refresh_deadline: Option<tokio::time::Instant> = None;
 
     loop {
         let deadline_at = next_deadline;
         let deadline_future = async move {
             match deadline_at {
+                Some(deadline) => {
+                    tokio::time::sleep_until(deadline).await;
+                    true
+                }
+                None => std::future::pending::<bool>().await,
+            }
+        };
+        let worker_refresh_at = worker_refresh_deadline;
+        let worker_refresh_future = async move {
+            match worker_refresh_at {
                 Some(deadline) => {
                     tokio::time::sleep_until(deadline).await;
                     true
@@ -1097,18 +1374,15 @@ async fn bridge_task<B: BridgeBackend>(
                 None => std::future::pending::<bool>().await,
             }
         };
+        let worker_event_future = async {
+            match event_rx.as_mut() {
+                Some(rx) => rx.recv().await,
+                None => std::future::pending::<Option<BridgeBackendEvent>>().await,
+            }
+        };
         tokio::select! {
             biased;
             _ = &mut cancel_rx => {
-                if let Some(operation) = pending.take() {
-                    counters.operations_cancelled.fetch_add(1, Ordering::SeqCst);
-                    pending_op.store(0, Ordering::SeqCst);
-                    queue.push(BridgeEvent::Operation {
-                        id: operation.id,
-                        kind: operation.kind,
-                        outcome: OperationOutcome::Cancelled,
-                    });
-                }
                 break;
             }
             maybe_command = command_rx.recv() => {
@@ -1194,7 +1468,7 @@ async fn bridge_task<B: BridgeBackend>(
                             metric_seq = metric_seq.wrapping_add(1);
                             queue.push(BridgeEvent::Metrics(BridgeMetrics {
                                 seq: metric_seq,
-                                traffic_events: metric_seq,
+                                traffic_events: worker_traffic_events.max(metric_seq),
                             }));
                         }
                         wake();
@@ -1205,11 +1479,21 @@ async fn bridge_task<B: BridgeBackend>(
                 next_deadline = None;
                 if let Some(operation) = pending.take() {
                     pending_op.store(0, Ordering::SeqCst);
-                    let result = match operation.kind {
-                        OperationKind::Refresh => backend.refresh_snapshot(),
-                        OperationKind::ClearTraffic => backend.clear_traffic(),
-                        OperationKind::Reconnect => backend.reconnect_snapshot(),
+                    let request_kind = match operation.kind {
+                        OperationKind::Refresh => BackendRequestKind::Refresh,
+                        OperationKind::ClearTraffic => BackendRequestKind::Clear,
+                        OperationKind::Reconnect => BackendRequestKind::Reconnect,
                     };
+                    let result: Result<AppSnapshot, BridgeBackendError> =
+                        match call_backend(&backend_tx, request_kind).await {
+                            Ok(BackendReply { result: Ok(Some(snapshot)), .. }) => Ok(snapshot),
+                            Ok(BackendReply { result: Ok(None), .. }) => Err(BridgeBackendError::new(
+                                BackendErrorKind::Backend,
+                                "backend returned no snapshot",
+                            )),
+                            Ok(BackendReply { result: Err(error), .. }) => Err(error),
+                            Err(error) => Err(error),
+                        };
                     match result {
                         Ok(snapshot) => {
                             counters.operations_completed.fetch_add(1, Ordering::SeqCst);
@@ -1234,9 +1518,9 @@ async fn bridge_task<B: BridgeBackend>(
                                 },
                             });
                         }
-                        Err(raw) => {
+                        Err(error) => {
                             counters.operations_failed.fetch_add(1, Ordering::SeqCst);
-                            let redacted = RedactedText::new(raw);
+                            let redacted = backend_error_message(&error);
                             if operation.kind == OperationKind::Reconnect {
                                 state.store(ConnectionState::Disconnected as u8, Ordering::SeqCst);
                                 queue.push(BridgeEvent::Connection {
@@ -1256,11 +1540,73 @@ async fn bridge_task<B: BridgeBackend>(
                     wake();
                 }
             }
+            _ = worker_refresh_future => {
+                worker_refresh_deadline = None;
+                if pending.is_some() {
+                    worker_refresh_deadline = Some(
+                        tokio::time::Instant::now()
+                            + Duration::from_millis(config.worker_event_refresh_ms.max(1)),
+                    );
+                } else if state.load(Ordering::SeqCst) == ConnectionState::Connected as u8 {
+                    match call_backend(&backend_tx, BackendRequestKind::Refresh).await {
+                        Ok(BackendReply { result: Ok(Some(snapshot)), .. }) => {
+                            queue.push(BridgeEvent::Snapshot(Box::new(snapshot)));
+                        }
+                        Ok(BackendReply { result: Err(error), .. }) => {
+                            let message = backend_error_message(&error);
+                            queue.push(BridgeEvent::SnapshotError {
+                                kind: error.kind,
+                                message,
+                            });
+                        }
+                        Ok(BackendReply { result: Ok(None), .. }) => {}
+                        Err(error) => {
+                            let message = backend_error_message(&error);
+                            queue.push(BridgeEvent::SnapshotError {
+                                kind: error.kind,
+                                message,
+                            });
+                        }
+                    }
+                    wake();
+                }
+            }
             _ = tick_future => {
                 if state.load(Ordering::SeqCst) == ConnectionState::Connected as u8 {
                     heartbeat_seq = heartbeat_seq.wrapping_add(1);
                     queue.push(BridgeEvent::Heartbeat { seq: heartbeat_seq });
                     wake();
+                }
+            }
+            maybe_event = worker_event_future => {
+                match maybe_event {
+                    Some(event) => {
+                        match event {
+                            BridgeBackendEvent::Traffic { .. } | BridgeBackendEvent::Ws => {
+                                metric_seq = metric_seq.wrapping_add(1);
+                                worker_traffic_events = worker_traffic_events.wrapping_add(1);
+                            }
+                            BridgeBackendEvent::Lagged { skipped } => {
+                                let skipped = skipped.max(1);
+                                metric_seq = metric_seq.wrapping_add(skipped);
+                                worker_traffic_events = worker_traffic_events.wrapping_add(skipped);
+                            }
+                        }
+                        queue.push(BridgeEvent::Metrics(BridgeMetrics {
+                            seq: metric_seq,
+                            traffic_events: worker_traffic_events,
+                        }));
+                        if worker_refresh_deadline.is_none() {
+                            worker_refresh_deadline = Some(
+                                tokio::time::Instant::now()
+                                    + Duration::from_millis(config.worker_event_refresh_ms),
+                            );
+                        }
+                        wake();
+                    }
+                    None => {
+                        event_rx = None;
+                    }
                 }
             }
         }
@@ -1274,10 +1620,18 @@ async fn bridge_task<B: BridgeBackend>(
             outcome: OperationOutcome::Cancelled,
         });
     }
+    // Drop the event receiver first so a forwarder blocked on send can exit,
+    // then explicitly stop/join the backend worker (engine/runtime/lease guard)
+    // before reporting tasks_stopped.
+    drop(event_rx.take());
+    let _ = call_backend(&backend_tx, BackendRequestKind::Shutdown).await;
+    let _ = tokio::task::spawn_blocking(move || {
+        let _ = backend_thread.join();
+    })
+    .await;
     state.store(ConnectionState::Closed as u8, Ordering::SeqCst);
     queue.close();
     counters.tasks_stopped.store(true, Ordering::SeqCst);
-    drop(backend);
     wake();
 }
 

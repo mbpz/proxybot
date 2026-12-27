@@ -1,7 +1,7 @@
 //! `RuneUi` adapter boundary: owns `App`/`AppSpec`/`Runtime`, event-loop hooks, headless
 //! tooling and the frame-encoded telemetry wiring. No core/engine type depends on Rune.
 
-use crate::app::{AppState, LatencyStatsSnapshot};
+use crate::app::{AppState, LatencyStatsSnapshot, SnapshotState};
 use crate::components;
 use crate::lifecycle;
 use rune::{App, AppSpec};
@@ -31,6 +31,12 @@ impl RuneUi {
         let latency = state.latency.clone();
         App::new(Self::app_spec())
             .with_state(state)
+            .settle_ready(std::time::Duration::from_secs(8), |state: &AppState| {
+                matches!(
+                    state.snapshot,
+                    SnapshotState::Ready(_) | SnapshotState::Error(_)
+                )
+            })
             .cpu_first(rune::CpuFirst::Auto)
             .on_quit(lifecycle::quit_cleanup)
             .on_close(lifecycle::quit_cleanup)

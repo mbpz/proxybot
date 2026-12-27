@@ -1,10 +1,13 @@
-rune: 37 frames at 60 fps, gpu init 8.5 ms, first frame 37.87 ms, frame cpu mean 0.067 ms p50 0.001 p95 0.652 max 37.874, 1656 instances
-rune: frame cpu p99 37.874 ms, over budget 0 of 36 frames after the first (16.67 ms a frame at 60 fps)
-rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 36 (the window draws none; forced cpu p50 0.001 p95 0.022 ms), layout nodes 98, glyphs 1636
-rune: 136 frames at 60 fps, gpu init 4.9 ms, first frame 33.46 ms, frame cpu mean 0.260 ms p50 0.078 p95 1.256 max 33.460, 1318 instances
-rune: frame cpu p99 3.651 ms, over budget 0 of 135 frames after the first (16.67 ms a frame at 60 fps)
-rune: animating frames 89 (cpu p50 0.078 p95 1.344 ms), at-rest frames 46 (the window draws none; forced cpu p50 0.003 p95 0.732 ms), layout nodes 54, glyphs 1291
-rune: 241 frames at 60 fps, gpu init 5.0 ms, first frame 33.66 ms, frame cpu mean 0.196 ms p50 0.072 p95 1.041 max 33.665, 433 instances
-rune: frame cpu p99 2.869 ms, over budget 0 of 240 frames after the first (16.67 ms a frame at 60 fps)
-rune: animating frames 164 (cpu p50 0.076 p95 1.150 ms), at-rest frames 76 (the window draws none; forced cpu p50 0.002 p95 0.563 ms), layout nodes 64, glyphs 407
+rune: 49 frames at 60 fps, gpu init 5.1 ms, first frame 34.89 ms, frame cpu mean 0.182 ms p50 0.057 p95 1.260 max 34.890, 354 instances
+rune: frame cpu p99 34.890 ms, over budget 0 of 48 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 48 (the window draws none; forced cpu p50 0.057 p95 0.141 ms), layout nodes 51, glyphs 335
+rune: 37 frames at 60 fps, gpu init 5.2 ms, first frame 34.49 ms, frame cpu mean 0.352 ms p50 0.066 p95 4.011 max 34.494, 1588 instances
+rune: frame cpu p99 34.494 ms, over budget 0 of 36 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 36 (the window draws none; forced cpu p50 0.066 p95 0.528 ms), layout nodes 98, glyphs 1568
+rune: 136 frames at 60 fps, gpu init 7.7 ms, first frame 38.06 ms, frame cpu mean 3.361 ms p50 0.705 p95 10.066 max 106.500, 1516 instances
+rune: frame cpu p99 56.095 ms, over budget 4 of 135 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 89 (cpu p50 0.737 p95 15.582 ms), at-rest frames 46 (the window draws none; forced cpu p50 0.166 p95 3.967 ms), layout nodes 54, glyphs 1489
+rune: 241 frames at 60 fps, gpu init 7.2 ms, first frame 39.55 ms, frame cpu mean 1.325 ms p50 0.669 p95 5.621 max 39.546, 443 instances
+rune: frame cpu p99 13.502 ms, over budget 0 of 240 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 164 (cpu p50 0.749 p95 7.677 ms), at-rest frames 76 (the window draws none; forced cpu p50 0.103 p95 3.598 ms), layout nodes 64, glyphs 417
 headless gate ok: /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d3-rune-shell/docs/status/evidence/min34/headless/light.png, /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d3-rune-shell/docs/status/evidence/min34/headless/script-setup.png, /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d3-rune-shell/docs/status/evidence/min34/headless/script-final.png + trees

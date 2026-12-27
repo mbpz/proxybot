@@ -50,10 +50,16 @@ impl NavRoute {
 
     pub fn placeholder_summary(self) -> &'static str {
         match self {
-            Self::Traffic => "流量列表占位：元数据虚拟列表，不包含请求/响应 Body 或认证头。",
-            Self::Devices => "设备列表占位：仅展示脱敏设备摘要，不展示私钥或 Peer 配置。",
-            Self::Gateway => "Gateway 占位：状态与危险操作确认走 typed bridge 契约。",
-            Self::Setup => "设置占位：profile 边界、CA/代理信息摘要与脱敏诊断复制。",
+            Self::Traffic => {
+                "流量列表（真实 Engine 快照）：元数据虚拟列表，不包含请求/响应 Body 或认证头。"
+            }
+            Self::Devices => {
+                "设备/Sources（真实 Engine 快照）：仅展示脱敏摘要，不展示私钥或 Peer 配置。"
+            }
+            Self::Gateway => {
+                "Gateway 状态（真实 Engine 查询）：完整控制留待 D4/D5，危险操作走 typed bridge。"
+            }
+            Self::Setup => "设置与诊断：profile 租约边界、CA/代理信息摘要与脱敏诊断复制。",
         }
     }
 

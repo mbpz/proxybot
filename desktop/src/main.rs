@@ -8,6 +8,7 @@ mod bridge;
 mod components;
 mod diagnostics;
 mod dialogs;
+mod engine_backend;
 mod lifecycle;
 mod navigation;
 mod redaction;

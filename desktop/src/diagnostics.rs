@@ -252,6 +252,8 @@ fn summarize(series: &VecDeque<f64>) -> SeriesSummary {
 #[derive(Debug, Clone)]
 pub struct StatusDocument {
     pub rune_rev: String,
+    pub backend: String,
+    pub backend_error_kind: Option<String>,
     pub phase: String,
     pub route: String,
     pub dark: bool,
@@ -327,9 +329,13 @@ impl StatusDocument {
             .auto_exit_ms
             .map(|value| value.to_string())
             .unwrap_or_else(|| "null".into());
+        let backend_error_kind = match &self.backend_error_kind {
+            Some(kind) => format!("\"{}\"", escape_json(kind)),
+            None => "null".into(),
+        };
         format!(
             concat!(
-                "{{\"rune_rev\":\"{}\",\"phase\":\"{}\",\"route\":\"{}\",\"dark\":{},",
+                "{{\"rune_rev\":\"{}\",\"backend\":\"{}\",\"backend_error_kind\":{},\"phase\":\"{}\",\"route\":\"{}\",\"dark\":{},",
                 "\"connection\":\"{}\",\"operation\":\"{}\",\"dialog_open\":{},",
                 "\"draft_bytes\":{},\"event_count\":{},\"last_event\":\"{}\",\"last_error\":{},",
                 "\"bridge_closed\":{},\"bridge_running\":{},\"bridge_joined\":{},",
@@ -350,6 +356,8 @@ impl StatusDocument {
                 "\"crash_redacted\":{},\"crash_text\":{},\"redacted_log_events\":{}}}\n"
             ),
             escape_json(&self.rune_rev),
+            escape_json(&self.backend),
+            backend_error_kind,
             escape_json(&self.phase),
             escape_json(&self.route),
             self.dark,

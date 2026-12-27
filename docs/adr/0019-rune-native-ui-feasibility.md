@@ -1,7 +1,8 @@
 # 0019. Native desktop UI feasibility: Rune spike (PB2-D0 / MIN-32 + MIN-43 + MIN-47 gate)
 
-- **Status:** Proposed — **Conditional-Go for D1; D3 modular shell and macOS arm64 entry
-  gate implemented on a review branch (MIN-34); not accepted for shipping.** Neither
+- **Status:** Proposed — **Conditional-Go for D1; D3 modular shell with real
+  engine/ProfileLease/Store/listeners backend and macOS arm64 entry gate implemented on a
+  review branch (MIN-34 + real-engine follow-up); not accepted for shipping.** Neither
   unconditional Go nor No-Go.
 - **Date:** 2026-12-26 (MIN-32 initial; MIN-43 review remediation folded into this single
   ADR-0019); MIN-47 gate update 2026-12-27; MIN-34 D3 entry-gate/shell update 2026-12-27
@@ -98,11 +99,21 @@ spike builds/tests **without** `RUNE_BUILD_REV` or
   release-budget measurements pass locally on macOS arm64 for cold start, idle
   CPU/RSS, real-window scripted input-to-encoded latency, virtual-list scroll
   CPU/RSS and binary size (`desktop/scripts/release-perf-gate.py`,
-  `docs/status/evidence/min34/`); `desktop/src/main.rs` split into `RuneUi` adapter,
-  app/state, Tokio bridge, navigation, theme/tokens, components, dialogs/toasts,
-  diagnostics/lifecycle and redaction modules with typed bridge/cleanup/redaction
-  contracts (`docs/desktop-shell-contract.md`). D4/D5 full feature UI and real
-  engine wiring remain out of scope for MIN-34.
+  `docs/status/evidence/min34/`, 27/27 checks PASS); `desktop/src/main.rs` split into
+  `RuneUi` adapter, app/state, Tokio bridge, real `EngineBackend`, navigation,
+  theme/tokens, components, dialogs/toasts, diagnostics/lifecycle and redaction
+  modules with typed bridge/cleanup/redaction contracts
+  (`docs/desktop-shell-contract.md`). Supervisor review follow-up adds allowed local
+  `proxybot-core`/`proxybot-engine` path deps and refreshed lock/pin hash, real
+  `ProfileLease`→`Engine::open_with_profile`→`CaptureRuntime` (`with_profile_lease`)
+  lifecycle with bridge-owned guard release after runtime/engine/event/worker join,
+  real Setup/Sources/ListRequests/ListDevices/GatewayStatus/ClearCaptures mapping +
+  worker event stream, typed `profile_busy`/`profile_schema` errors with no
+  Mock fallback (25 desktop tests + engine/minimal regressions pass). Engine worker
+  idle poll fallback raised 50→500 ms after real-engine idle CPU gate. D4/D5 full
+  feature UI, real Gateway controls and D2 discovery publication remain out of scope
+  for MIN-34; Windows real-window, physical IME/Cmd/VoiceOver, signing/notarization
+  and full packaging remain blocked/unverified.
 - **D3 remaining gates:** Windows x64 **real-window** smoke (compile precheck PASS
   in MIN-47; runtime still BLOCKED/unverified); real OS IME, physical
   clipboard/drag/selection, accessibility/VoiceOver, resize/multi-window (BLOCKED in
@@ -185,17 +196,21 @@ measurements below are **debug** builds; no release measurement is claimed.
   (`docs/status/evidence/min47/windows-check-desktop.log`,
   `windows-check-core.log`). The historical D0 E0463 log remains at
   `desktop/artifacts/platform/windows-x64-check.log`.
-- **D3 macOS arm64 release entry gate (MIN-34, pending review): PASS locally** —
-  pinned release shell budgets: cold start `setup_ms` max 71 ms / `first_poll_ms`
-  max 115 ms; idle 16 s CPU 0.17 s, 8→16 s marginal 0.00 s, RSS 174.3 MiB
-  (growth +160 KiB); real-window scripted input-to-encoded p95 12.44 ms / max
-  16.73 ms; virtual-list scroll p95 1.03 ms with 0/96 over-budget frames, 33
-  mounted rows, RSS 128.6 MiB; release binary 44.27 MiB. Baseline pinned release
-  spike retained under `docs/status/evidence/min34/baseline-release/`; final gate
-  `MIN34_RELEASE_PERF_GATE_PASS` under `docs/status/evidence/min34/`
-  (`perf-summary.json`). Windows real-window, physical OS IME/Cmd/VoiceOver and
-  signing/notarization remain BLOCKED/unverified; D3 shell is on a separate review
-  branch and is not integrated into `minimal/`.
+- **D3 macOS arm64 release entry gate (MIN-34 real-engine follow-up, pending review):
+  PASS locally** — pinned release shell with real `proxybot-engine` backend:
+  cold start `setup_ms` max 58 ms / `first_poll_ms` max 100 ms; idle 16 s CPU
+  0.24 s, RSS 179.0 MiB (growth −1.78 MiB); real-window synthetic
+  input-to-encoded p95 15.58 ms / max 18.14 ms; virtual-list scroll p95 0.97 ms
+  with 0/96 over-budget frames, 33 mounted rows, RSS 134.9 MiB; headless light
+  first frame 34.85 ms / RSS 131.0 MiB; release binary 54.70 MiB (57,354,576 B);
+  27/27 perf checks PASS (`MIN34_RELEASE_PERF_GATE_PASS`), 25 desktop tests
+  passed, engine + minimal regression suites passed, pin check passed (307 lock
+  packages, 50 Rune git packages, allowed proxybot-core/engine path packages).
+  Baseline pinned release spike retained under
+  `docs/status/evidence/min34/baseline-release/`; final evidence under
+  `docs/status/evidence/min34/` (`perf-summary.json`). Windows real-window,
+  physical OS IME/Cmd/VoiceOver and signing/notarization remain BLOCKED/unverified;
+  D3 shell is on a separate review branch, not integrated into `minimal/`.
 - **Gates:** desktop tests 7/7, clippy `-D warnings` (`--no-deps`), fmt, headless gate,
   pin; minimal tests 150 passed / 6 ignored and clippy pass
   (`desktop/artifacts/logs/final-gates.log`); MIN-47 clean git-source build + Windows

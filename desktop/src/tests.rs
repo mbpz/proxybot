@@ -1,33 +1,105 @@
-//! Headless regression, typed bridge and redaction tests for the D3 shell.
+//! Headless regression, typed bridge, real-engine integration and redaction tests
+//! for the D3 shell. Production `AppState::new` uses the real `EngineBackend`;
+//! `cfg(test)` mock/custom backends exist only for deterministic injection tests.
 
 use crate::app::{AppConfig, AppState, OperationState, Phase, SnapshotState};
 use crate::bridge::{
-    AppSnapshot, BridgeBackend, BridgeCommand, BridgeConfig, BridgeSubmitError, ConnectionState,
-    EngineBridge, MockEngineBackend, OperationKind,
+    AppSnapshot, BackendErrorKind, BridgeBackend, BridgeBackendError, BridgeCommand, BridgeConfig,
+    BridgeSubmitError, ConnectionState, EngineBridge, MockEngineBackend, OperationKind,
 };
 use crate::lifecycle;
 use crate::navigation::NavRoute;
 use crate::rune_ui::RuneUi;
+use proxybot_engine::store::Captured;
+use proxybot_engine::{Engine, ProfileError, ProfileLease};
 use rune::{ClipboardContent, Env, Ime, Key, KeyEvent, QuitReason, Runtime, TextEdit};
+use rusqlite::{Connection, params};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-fn headless_config() -> AppConfig {
+static PROFILE_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct TempProfile {
+    dir: PathBuf,
+}
+
+impl TempProfile {
+    fn new(label: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!(
+            "proxybot-desktop-{label}-{}-{}",
+            std::process::id(),
+            PROFILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp profile dir");
+        Self { dir }
+    }
+
+    fn config(&self, traffic_rows: usize) -> AppConfig {
+        let proxy_port = reserve_port();
+        let transparent_port = reserve_port();
+        AppConfig {
+            bridge: BridgeConfig::default()
+                .with_heartbeat_ms(0)
+                .with_refresh_delay_ms(250)
+                .with_reconnect_delay_ms(250)
+                .with_worker_event_refresh_ms(10)
+                .with_traffic_rows(traffic_rows),
+            data_dir: self.dir.clone(),
+            proxy_port,
+            transparent_port,
+            web_port: 0,
+            ca_port: 0,
+            bind_lan: false,
+            auto_exit_ms: None,
+            status_file: None,
+            initial_route: NavRoute::Traffic,
+        }
+    }
+
+    fn db_path(&self) -> PathBuf {
+        self.dir.join("history.sqlite")
+    }
+}
+
+impl Drop for TempProfile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn reserve_port() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("reserve port");
+    listener.local_addr().expect("local addr").port()
+}
+
+fn mock_config() -> AppConfig {
     AppConfig {
         bridge: BridgeConfig::default()
             .with_heartbeat_ms(0)
             .with_refresh_delay_ms(250)
-            .with_reconnect_delay_ms(20)
+            .with_reconnect_delay_ms(250)
             .with_traffic_rows(64),
+        data_dir: std::env::temp_dir().join(format!(
+            "proxybot-desktop-unused-mock-{}",
+            std::process::id()
+        )),
+        proxy_port: 0,
+        transparent_port: 0,
+        web_port: 0,
+        ca_port: 0,
+        bind_lan: false,
         auto_exit_ms: None,
         status_file: None,
         initial_route: NavRoute::Traffic,
     }
 }
 
-fn headless() -> Runtime<AppState> {
-    RuneUi::headless_with_state(AppState::new(headless_config(), MockEngineBackend::new(64)))
+fn real_headless(profile: &TempProfile, rows: usize) -> Runtime<AppState> {
+    RuneUi::headless_with_state(AppState::new(profile.config(rows)))
 }
 
 fn wait_for_snapshot(rt: &mut Runtime<AppState>, timeout: Duration) {
@@ -39,8 +111,28 @@ fn wait_for_snapshot(rt: &mut Runtime<AppState>, timeout: Duration) {
         }
         assert!(
             Instant::now() < deadline,
-            "snapshot not ready; connection={:?}",
-            rt.state.connection
+            "snapshot not ready; connection={:?} error={:?}",
+            rt.state.connection,
+            rt.state.last_error
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn wait_for_error(rt: &mut Runtime<AppState>, timeout: Duration) -> (BackendErrorKind, String) {
+    let deadline = Instant::now() + timeout;
+    loop {
+        rt.frame(1.0 / 60.0);
+        if let SnapshotState::Error(message) = &rt.state.snapshot
+            && let Some(kind) = rt.state.error_kind
+        {
+            return (kind, message.as_str().to_string());
+        }
+        assert!(
+            Instant::now() < deadline,
+            "error snapshot not reached; connection={:?} last={}",
+            rt.state.connection,
+            rt.state.last_event
         );
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -59,27 +151,114 @@ fn wait_until(
         }
         assert!(
             Instant::now() < deadline,
-            "condition not reached; operation={} connection={} last={}",
+            "condition not reached; operation={} connection={} last={} error={:?}",
             rt.state.operation.label(),
             rt.state.connection.label(),
-            rt.state.last_event
+            rt.state.last_event,
+            rt.state.last_error
         );
         std::thread::sleep(Duration::from_millis(5));
     }
 }
 
-fn temp_status_path(label: &str) -> std::path::PathBuf {
-    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+fn temp_status_path(label: &str) -> PathBuf {
     std::env::temp_dir().join(format!(
         "proxybot-desktop-{label}-{}-{}.json",
         std::process::id(),
-        COUNTER.fetch_add(1, Ordering::Relaxed)
+        PROFILE_COUNTER.fetch_add(1, Ordering::Relaxed)
     ))
+}
+
+fn seed_request(db: &Path, host: &str, path: &str) -> i64 {
+    let engine = Engine::open(db).expect("open seed engine");
+    let summary = engine
+        .record_request(&Captured {
+            ts_ms: 1_000,
+            client_ip: Some("127.0.0.1".into()),
+            source_type: "local_proxy".into(),
+            peer_ip: None,
+            device_id: None,
+            connection_id: None,
+            identity_source: "unknown".into(),
+            confidence: "unknown".into(),
+            scheme: "http".into(),
+            method: "GET".into(),
+            host: host.into(),
+            path: path.into(),
+            status: Some(200),
+            duration_ms: Some(12),
+            app: None,
+            app_source: None,
+            req_headers: vec![("authorization".into(), "Bearer SEED-TOKEN-SECRET".into())],
+            req_body: Some(b"SEED-BODY-SECRET".to_vec()),
+            req_truncated: false,
+            req_body_state: "complete".into(),
+            resp_headers: vec![],
+            resp_body: None,
+            resp_truncated: false,
+            content_type: None,
+            error: None,
+        })
+        .expect("record seed request");
+    let _ = engine.shutdown();
+    let _ = engine.join();
+    drop(engine);
+    summary.id
+}
+
+fn seed_many_requests(db: &Path, rows: usize) {
+    // Open the real engine once to create/migrate the exact schema.
+    let engine = Engine::open(db).expect("open seed engine for schema");
+    let _ = engine.shutdown();
+    let _ = engine.join();
+    drop(engine);
+    let mut conn = Connection::open(db).expect("open fixture sqlite");
+    let tx = conn.transaction().expect("fixture tx");
+    {
+        let mut stmt = tx
+            .prepare(
+                "INSERT INTO requests (ts, source_type, identity_source, confidence, scheme, method, host, path, status, duration_ms, req_headers, req_body, req_truncated, resp_headers, resp_body, resp_truncated) VALUES (?1, 'local_proxy', 'unknown', 'unknown', 'http', ?2, ?3, ?4, ?5, ?6, '[]', NULL, 0, '[]', NULL, 0)",
+            )
+            .expect("prepare fixture insert");
+        for i in 0..rows {
+            stmt.execute(params![
+                1_000 + i as i64,
+                if i % 3 == 0 { "GET" } else { "POST" },
+                if i % 2 == 0 {
+                    "api.fixture.invalid"
+                } else {
+                    "cdn.fixture.invalid"
+                },
+                format!("/item/{i}"),
+                if i % 11 == 0 { 404 } else { 200 },
+                (i % 97) as i64 + 3,
+            ])
+            .expect("insert fixture request");
+        }
+    }
+    tx.commit().expect("commit fixture rows");
+}
+
+fn assert_profile_released_and_listeners_closed(profile: &TempProfile, proxy_port: u16) {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        if TcpStream::connect(("127.0.0.1", proxy_port)).is_err() {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "capture proxy listener still accepting after cleanup"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let lease = ProfileLease::acquire(&profile.dir).expect("profile lease released after cleanup");
+    assert!(lease.is_active());
 }
 
 #[test]
 fn headless_shell_renders_navigation_theme_and_chinese_draft() {
-    let mut rt = headless();
+    let profile = TempProfile::new("shell");
+    let mut rt = real_headless(&profile, 64);
     rt.frame(0.0);
     for key in [
         "app-root",
@@ -113,7 +292,8 @@ fn headless_shell_renders_navigation_theme_and_chinese_draft() {
 
 #[test]
 fn headless_navigation_resize_theme_modal_keyboard_and_empty_state() {
-    let mut rt = headless();
+    let profile = TempProfile::new("nav");
+    let mut rt = real_headless(&profile, 64);
     wait_for_snapshot(&mut rt, Duration::from_secs(3));
     rt.set_viewport((1180.0, 820.0), 1.0);
     rt.frame(1.0 / 60.0);
@@ -172,7 +352,8 @@ fn headless_navigation_resize_theme_modal_keyboard_and_empty_state() {
 
 #[test]
 fn headless_ime_commit_focus_copy_and_paste_work() {
-    let mut rt = headless();
+    let profile = TempProfile::new("ime");
+    let mut rt = real_headless(&profile, 64);
     rt.frame(0.0);
     rt.click("draft-input");
     rt.frame(1.0 / 60.0);
@@ -205,18 +386,14 @@ fn headless_ime_commit_focus_copy_and_paste_work() {
 
 #[test]
 fn headless_virtual_rows_scroll_and_bounded_window() {
-    let mut rt = RuneUi::headless_with_state(AppState::new(
-        AppConfig {
-            bridge: BridgeConfig::default()
-                .with_heartbeat_ms(0)
-                .with_traffic_rows(10_000),
-            auto_exit_ms: None,
-            status_file: None,
-            initial_route: NavRoute::Traffic,
-        },
-        MockEngineBackend::new(10_000),
-    ));
-    rt.frame(0.0);
+    let profile = TempProfile::new("scroll");
+    seed_many_requests(&profile.db_path(), 10_000);
+    let mut rt = real_headless(&profile, 10_000);
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert!(
+        matches!(&rt.state.snapshot, SnapshotState::Ready(snapshot) if snapshot.traffic.len() == 10_000)
+    );
     assert!(rt.find("row-0").is_some());
     let (_, max_y) = rt.scroll_max_f64("rows-scroll").expect("scroll max");
     assert!(max_y > 100_000.0, "virtual extent {max_y}");
@@ -241,16 +418,16 @@ struct SlowBackend {
 }
 
 impl BridgeBackend for SlowBackend {
-    fn initial_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn initial_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         std::thread::sleep(Duration::from_millis(120));
         MockEngineBackend::new(self.rows).initial_snapshot()
     }
 
-    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         MockEngineBackend::new(self.rows).initial_snapshot()
     }
 
-    fn clear_traffic(&mut self) -> Result<AppSnapshot, String> {
+    fn clear_traffic(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         Ok(AppSnapshot::empty_loading_placeholder())
     }
 }
@@ -258,23 +435,34 @@ impl BridgeBackend for SlowBackend {
 struct InitialErrorBackend;
 
 impl BridgeBackend for InitialErrorBackend {
-    fn initial_snapshot(&mut self) -> Result<AppSnapshot, String> {
-        Err("startup token=INITIAL-TOKEN-SECRET body=INITIAL-BODY-SECRET".into())
+    fn initial_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            "startup token=INITIAL-TOKEN-SECRET body=INITIAL-BODY-SECRET",
+        ))
     }
 
-    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, String> {
-        Err("token=REFRESH-TOKEN-SECRET".into())
+    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            "token=REFRESH-TOKEN-SECRET",
+        ))
     }
 
-    fn clear_traffic(&mut self) -> Result<AppSnapshot, String> {
-        Err("token=CLEAR-TOKEN-SECRET".into())
+    fn clear_traffic(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            "token=CLEAR-TOKEN-SECRET",
+        ))
     }
 }
 
 #[test]
 fn loading_and_error_states_are_typed_visible_and_redacted() {
-    let mut slow =
-        RuneUi::headless_with_state(AppState::new(headless_config(), SlowBackend { rows: 8 }));
+    let mut slow = RuneUi::headless_with_state(AppState::with_backend(
+        mock_config(),
+        SlowBackend { rows: 8 },
+    ));
     slow.frame(0.0);
     assert!(matches!(slow.state.snapshot, SnapshotState::Loading));
     assert!(slow.find("traffic-loading").is_some());
@@ -284,7 +472,7 @@ fn loading_and_error_states_are_typed_visible_and_redacted() {
     assert!(slow.find("traffic-ready").is_some());
 
     let mut error =
-        RuneUi::headless_with_state(AppState::new(headless_config(), InitialErrorBackend));
+        RuneUi::headless_with_state(AppState::with_backend(mock_config(), InitialErrorBackend));
     wait_until(&mut error, Duration::from_secs(3), |state| {
         matches!(state.snapshot, SnapshotState::Error(_))
             && state.connection == ConnectionState::Disconnected
@@ -301,7 +489,8 @@ fn loading_and_error_states_are_typed_visible_and_redacted() {
 
 #[test]
 fn bridge_typed_operations_disconnect_reconnect_cancel_and_repeated_click_are_explicit() {
-    let mut rt = headless();
+    let profile = TempProfile::new("ops");
+    let mut rt = real_headless(&profile, 64);
     wait_for_snapshot(&mut rt, Duration::from_secs(3));
 
     // Refresh then duplicate click is rejected without enqueueing a second op.
@@ -391,7 +580,8 @@ fn bridge_typed_operations_disconnect_reconnect_cancel_and_repeated_click_are_ex
 
 #[test]
 fn high_frequency_events_are_bounded_coalesced_and_track_peak_through_ui() {
-    let mut rt = headless();
+    let profile = TempProfile::new("stress");
+    let mut rt = real_headless(&profile, 64);
     wait_for_snapshot(&mut rt, Duration::from_secs(3));
     rt.frame(1.0 / 60.0);
     let bridge = rt.state.bridge.as_ref().expect("bridge");
@@ -423,30 +613,34 @@ struct SecretFailureBackend {
 }
 
 impl BridgeBackend for SecretFailureBackend {
-    fn initial_snapshot(&mut self) -> Result<AppSnapshot, String> {
+    fn initial_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
         Ok(AppSnapshot::empty_loading_placeholder())
     }
 
-    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, String> {
-        Err(concat!(
-            "Authorization: Bearer TOPSECRET-TOKEN\n",
-            "body=BODY-SECRET\n",
-            "-----BEGIN PRIVATE KEY-----\n",
-            "KEY-SECRET\n",
-            "-----END PRIVATE KEY-----"
-        )
-        .into())
+    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            concat!(
+                "Authorization: Bearer TOPSECRET-TOKEN\n",
+                "body=BODY-SECRET\n",
+                "-----BEGIN PRIVATE KEY-----\n",
+                "KEY-SECRET\n",
+                "-----END PRIVATE KEY-----"
+            ),
+        ))
     }
 
-    fn clear_traffic(&mut self) -> Result<AppSnapshot, String> {
-        Err(concat!(
-            "[Peer]\n",
-            "PrivateKey = PEER-SECRET\n",
-            "PresharedKey = PSK-SECRET\n",
-            "Endpoint = peer.invalid:51820\n",
-            "token=CLEAR-SECRET"
-        )
-        .into())
+    fn clear_traffic(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            concat!(
+                "[Peer]\n",
+                "PrivateKey = PEER-SECRET\n",
+                "PresharedKey = PSK-SECRET\n",
+                "Endpoint = peer.invalid:51820\n",
+                "token=CLEAR-SECRET"
+            ),
+        ))
     }
 }
 
@@ -473,9 +667,9 @@ fn secrets_are_redacted_from_toasts_logs_snapshot_diagnostics_and_status() {
     ];
     let drop_marker = Arc::new(AtomicBool::new(false));
     let status_path = temp_status_path("redaction");
-    let mut config = headless_config();
+    let mut config = mock_config();
     config.status_file = Some(status_path.clone());
-    let mut state = AppState::new(
+    let mut state = AppState::with_backend(
         config,
         SecretFailureBackend {
             drop_marker: drop_marker.clone(),
@@ -561,7 +755,8 @@ fn secrets_are_redacted_from_toasts_logs_snapshot_diagnostics_and_status() {
 
 #[test]
 fn quit_hook_cancels_inflight_operation_joins_bridge_and_is_idempotent() {
-    let mut rt = headless();
+    let profile = TempProfile::new("quit");
+    let mut rt = real_headless(&profile, 64);
     wait_for_snapshot(&mut rt, Duration::from_secs(3));
     rt.click("refresh-button");
     rt.frame(1.0 / 60.0);
@@ -610,7 +805,7 @@ fn quit_hook_cancels_inflight_operation_joins_bridge_and_is_idempotent() {
 fn force_cleanup_and_drop_release_backend_and_queue_closes() {
     let marker = Arc::new(AtomicBool::new(false));
     let backend = MockEngineBackend::new(8).with_drop_marker(marker.clone());
-    let mut rt = RuneUi::headless_with_state(AppState::new(headless_config(), backend));
+    let mut rt = RuneUi::headless_with_state(AppState::with_backend(mock_config(), backend));
     wait_for_snapshot(&mut rt, Duration::from_secs(3));
     rt.frame(1.0 / 60.0);
     let queue = rt.state.bridge.as_ref().unwrap().queue().clone();
@@ -676,7 +871,8 @@ fn snapshot_contract_and_typed_bridge_queue_are_bounded() {
 
 #[test]
 fn typing_and_multiline_chinese_draft_remains_local_only() {
-    let mut rt = headless();
+    let profile = TempProfile::new("draft");
+    let mut rt = real_headless(&profile, 64);
     rt.frame(0.0);
     rt.click("draft-input");
     rt.frame(1.0 / 60.0);
@@ -687,6 +883,403 @@ fn typing_and_multiline_chinese_draft_remains_local_only() {
     let status = rt.state.status_document(crate::RUNE_REV).to_json();
     assert!(!status.contains("DRAFT-SECRET"));
     assert!(status.contains(&format!("\"draft_bytes\":{}", rt.state.draft_text().len())));
+}
+
+fn send_proxy_get(proxy_port: u16, upstream_port: u16, path: &str) -> String {
+    use std::io::{Read, Write};
+    let mut stream = TcpStream::connect(("127.0.0.1", proxy_port)).expect("connect proxy listener");
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .expect("read timeout");
+    let request = format!(
+        "GET http://127.0.0.1:{upstream_port}{path} HTTP/1.1\r\nHost: 127.0.0.1:{upstream_port}\r\nConnection: close\r\n\r\n"
+    );
+    stream
+        .write_all(request.as_bytes())
+        .expect("write proxy request");
+    let mut response = String::new();
+    stream
+        .read_to_string(&mut response)
+        .expect("read proxy response");
+    response
+}
+
+fn start_upstream(requests: usize) -> (u16, std::thread::JoinHandle<()>) {
+    use std::io::{Read, Write};
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind upstream");
+    let port = listener.local_addr().expect("upstream addr").port();
+    let handle = std::thread::spawn(move || {
+        for stream in listener.incoming().take(requests) {
+            let mut stream = stream.expect("accept upstream");
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .expect("upstream timeout");
+            let mut buf = [0u8; 2048];
+            let mut seen = Vec::new();
+            loop {
+                let n = stream.read(&mut buf).unwrap_or(0);
+                if n == 0 {
+                    break;
+                }
+                seen.extend_from_slice(&buf[..n]);
+                if seen.windows(4).any(|window| window == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+            );
+            let _ = stream.flush();
+        }
+    });
+    (port, handle)
+}
+
+#[test]
+fn real_engine_profile_start_query_clear_and_lease_release() {
+    let profile = TempProfile::new("real-query");
+    let seeded_id = seed_request(
+        &profile.db_path(),
+        "seed.example",
+        "/seed?token=SEED-PATH-TOKEN",
+    );
+    assert!(seeded_id > 0);
+    let status_path = temp_status_path("real-query-status");
+    let mut config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    config.status_file = Some(status_path.clone());
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    let snapshot = match &rt.state.snapshot {
+        SnapshotState::Ready(snapshot) => snapshot.clone(),
+        other => panic!("expected ready snapshot, got {other:?}"),
+    };
+    assert_eq!(snapshot.traffic.len(), 1, "real SQLite row in snapshot");
+    assert_eq!(snapshot.traffic[0].id, seeded_id as u64);
+    assert_eq!(snapshot.traffic[0].host, "seed.example");
+    assert!(
+        snapshot.traffic[0].path.contains("[REDACTED]")
+            && !snapshot.traffic[0].path.contains("SEED-PATH-TOKEN"),
+        "snapshot path must redact query token: {}",
+        snapshot.traffic[0].path
+    );
+    assert!(!snapshot.sources.is_empty(), "real Sources query populated");
+    assert_eq!(snapshot.profile.schema_generation, 1);
+    assert!(snapshot.profile.ownership.contains("ProfileLease"));
+    assert!(snapshot.capabilities.iter().any(|c| c == "proxy"));
+    let snapshot_debug = format!("{snapshot:?}");
+    for secret in ["SEED-TOKEN-SECRET", "SEED-BODY-SECRET", "SEED-PATH-TOKEN"] {
+        assert!(
+            !snapshot_debug.contains(secret),
+            "real engine snapshot leaked secret: {secret}"
+        );
+    }
+    rt.state.write_status_now(crate::RUNE_REV);
+    let status_json = std::fs::read_to_string(&status_path).expect("status file");
+    assert!(status_json.contains("\"backend\":\"proxybot-engine\""));
+    assert!(status_json.contains("\"backend_error_kind\":null"));
+    assert!(!status_json.contains("SEED-TOKEN-SECRET"));
+    assert!(!status_json.contains("SEED-BODY-SECRET"));
+
+    // Real profile lease is held while running; real listeners and CA are open.
+    match ProfileLease::acquire(&profile.dir) {
+        Err(ProfileError::Busy { .. }) => {}
+        other => panic!("expected Busy while desktop owns profile, got {other:?}"),
+    }
+    TcpStream::connect(("127.0.0.1", proxy_port))
+        .expect("real explicit proxy listener accepts connections");
+    assert!(profile.dir.join("ca.pem").is_file());
+    assert!(profile.dir.join("ca.key").is_file());
+    assert!(profile.db_path().is_file());
+    let conn = Connection::open(profile.db_path()).expect("open db read");
+    let count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM requests", [], |row| row.get(0))
+        .expect("count requests");
+    assert_eq!(count, 1);
+    drop(conn);
+
+    // ClearCaptures goes through the real engine worker and SQLite.
+    rt.click("danger-clear-button");
+    rt.frame(1.0 / 60.0);
+    rt.click("confirm-confirm");
+    wait_until(&mut rt, Duration::from_secs(10), |state| {
+        matches!(
+            state.operation,
+            OperationState::Completed {
+                kind: OperationKind::ClearTraffic,
+                ..
+            }
+        )
+    });
+    assert!(
+        matches!(&rt.state.snapshot, SnapshotState::Ready(snapshot) if snapshot.traffic.is_empty())
+    );
+    let conn = Connection::open(profile.db_path()).expect("open db after clear");
+    let count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM requests", [], |row| row.get(0))
+        .expect("count requests after clear");
+    assert_eq!(count, 0, "ClearCaptures must delete SQLite rows");
+    drop(conn);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("traffic-empty").is_some());
+
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
+    assert_eq!(rt.state.lifecycle.phase, Phase::Stopped);
+    assert!(rt.state.lifecycle.bridge_joined);
+    assert!(rt.state.bridge_stats().tasks_stopped);
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
+    let _ = std::fs::remove_file(&status_path);
+}
+
+#[test]
+fn real_engine_busy_and_schema_errors_are_typed_without_mock_fallback() {
+    // Busy: another real owner holds the same profile lock.
+    let busy_profile = TempProfile::new("real-busy");
+    let busy_status = temp_status_path("real-busy-status");
+    let held_lease = ProfileLease::acquire(&busy_profile.dir).expect("external owner lease");
+    let mut busy_config = busy_profile.config(64);
+    let busy_proxy_port = busy_config.proxy_port;
+    busy_config.status_file = Some(busy_status.clone());
+    let mut busy = RuneUi::headless_with_state(AppState::new(busy_config));
+    let (kind, message) = wait_for_error(&mut busy, Duration::from_secs(5));
+    assert_eq!(kind, BackendErrorKind::ProfileBusy);
+    assert!(
+        message.contains("profile_busy") && message.contains("already in use"),
+        "busy error not typed/visible: {message}"
+    );
+    assert!(matches!(busy.state.snapshot, SnapshotState::Error(_)));
+    assert_eq!(busy.state.connection, ConnectionState::Disconnected);
+    assert_eq!(busy.state.error_kind, Some(BackendErrorKind::ProfileBusy));
+    assert!(!busy_profile.dir.join("history.sqlite").exists());
+    assert!(!busy_profile.dir.join("ca.pem").exists());
+    let busy_status_json = std::fs::read_to_string(&busy_status).expect("busy status");
+    assert!(busy_status_json.contains("\"backend_error_kind\":\"profile_busy\""));
+    busy.frame(1.0 / 60.0);
+    assert!(busy.find("traffic-error").is_some());
+
+    // Releasing the same profile and reconnecting retries the identical
+    // injected profile (no silent profile switch, no mock fallback).
+    drop(held_lease);
+    busy.click("reconnect-button");
+    wait_for_snapshot(&mut busy, Duration::from_secs(10));
+    assert_eq!(busy.state.connection, ConnectionState::Connected);
+    assert_eq!(busy.state.error_kind, None);
+    TcpStream::connect(("127.0.0.1", busy_proxy_port))
+        .expect("real listener after reconnect on same profile");
+    assert_eq!(
+        busy.request_quit(QuitReason::User),
+        rune::QuitResponse::Quit
+    );
+    assert_profile_released_and_listeners_closed(&busy_profile, busy_proxy_port);
+    let _ = std::fs::remove_file(&busy_status);
+
+    // Incompatible newer schema: typed before any write/CA/listener work.
+    let schema_profile = TempProfile::new("real-schema");
+    {
+        let conn = Connection::open(schema_profile.db_path()).expect("create schema db");
+        conn.execute_batch(
+            "CREATE TABLE proxybot_schema_meta (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                generation INTEGER NOT NULL,
+                min_reader INTEGER NOT NULL,
+                max_writer INTEGER NOT NULL
+             );
+             INSERT INTO proxybot_schema_meta (id, generation, min_reader, max_writer)
+             VALUES (1, 99, 99, 99);",
+        )
+        .expect("write incompatible schema metadata");
+    }
+    let schema_status = temp_status_path("real-schema-status");
+    let mut schema_config = schema_profile.config(64);
+    let schema_proxy_port = schema_config.proxy_port;
+    schema_config.status_file = Some(schema_status.clone());
+    let mut schema_rt = RuneUi::headless_with_state(AppState::new(schema_config));
+    let (kind, message) = wait_for_error(&mut schema_rt, Duration::from_secs(5));
+    assert_eq!(kind, BackendErrorKind::ProfileSchema);
+    assert!(
+        message.contains("profile_schema")
+            && (message.contains("newer than supported")
+                || message.contains("requires schema reader generation"))
+            && message.contains("refusing before any write"),
+        "schema error not typed/visible: {message}"
+    );
+    assert!(!schema_profile.dir.join("ca.pem").exists());
+    assert!(!schema_profile.dir.join("ca.key").exists());
+    let conn = Connection::open(schema_profile.db_path()).expect("inspect schema db");
+    let requests_table: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='requests'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("inspect requests table");
+    assert_eq!(requests_table, 0, "schema rejection must not migrate/write");
+    let generation: i64 = conn
+        .query_row(
+            "SELECT generation FROM proxybot_schema_meta WHERE id = 1",
+            [],
+            |row| row.get(0),
+        )
+        .expect("inspect metadata generation");
+    assert_eq!(generation, 99);
+    drop(conn);
+    let schema_status_json = std::fs::read_to_string(&schema_status).expect("schema status");
+    assert!(schema_status_json.contains("\"backend_error_kind\":\"profile_schema\""));
+    // Lease and ports are released after the rejected open.
+    let reacquired =
+        ProfileLease::acquire(&schema_profile.dir).expect("lease released after schema error");
+    drop(reacquired);
+    TcpListener::bind(("127.0.0.1", schema_proxy_port))
+        .expect("listener port stays free after schema error");
+    let _ = std::fs::remove_file(&schema_status);
+    drop(schema_rt);
+    drop(busy);
+}
+
+#[test]
+fn real_engine_worker_events_capture_refresh_and_queue_backpressure() {
+    let profile = TempProfile::new("real-events");
+    let mut config = profile.config(256);
+    let proxy_port = config.proxy_port;
+    let status_path = temp_status_path("real-events-status");
+    config.status_file = Some(status_path.clone());
+    let (upstream_port, upstream) = start_upstream(61);
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    let initial_produced = rt.state.bridge_stats().produced;
+    let initial_events = rt.state.event_count;
+
+    // Single real proxy request -> worker event -> forwarded metric -> throttled
+    // snapshot refresh reaches the UI snapshot.
+    let started = Instant::now();
+    let response = send_proxy_get(proxy_port, upstream_port, "/event/0");
+    assert!(response.contains("200 OK"), "proxy response: {response}");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        matches!(&state.snapshot, SnapshotState::Ready(snapshot)
+            if snapshot.traffic.iter().any(|row| row.path == "/event/0"))
+    });
+    let first_latency = started.elapsed();
+    assert!(
+        first_latency < Duration::from_secs(2),
+        "real worker event latency too high: {first_latency:?}"
+    );
+
+    // Burst of real proxy requests exercises the worker event stream and the
+    // bounded/coalescing UI queue under high frequency.
+    let mut clients = Vec::new();
+    for worker in 0..4u16 {
+        let p = proxy_port;
+        clients.push(std::thread::spawn(move || {
+            for i in 1..=15u16 {
+                let index = worker * 15 + i;
+                let response = send_proxy_get(p, upstream_port, &format!("/event/{index}"));
+                assert!(response.contains("200 OK"), "burst response: {response}");
+            }
+        }));
+    }
+    for client in clients {
+        client.join().expect("proxy client worker");
+    }
+    upstream.join().expect("upstream server");
+    wait_until(&mut rt, Duration::from_secs(10), |state| {
+        matches!(&state.snapshot, SnapshotState::Ready(snapshot)
+            if snapshot.traffic.len() >= 60
+                && snapshot.traffic.iter().any(|row| row.path == "/event/59"))
+    });
+    rt.frame(1.0 / 60.0);
+    let stats = rt.state.bridge_stats();
+    assert!(
+        stats.produced > initial_produced,
+        "real worker events must produce bridge metrics: {} -> {}",
+        initial_produced,
+        stats.produced
+    );
+    assert!(
+        stats.coalesced > 0,
+        "high-frequency metrics should coalesce: {stats:?}"
+    );
+    assert!(
+        stats.peak_queue <= 8,
+        "bridge queue exceeded bounded capacity: {}",
+        stats.peak_queue
+    );
+    assert!(stats.queue_len <= 8);
+    assert!(stats.dropped_full <= 8);
+    assert!(rt.state.event_count > initial_events);
+    let snapshot = match &rt.state.snapshot {
+        SnapshotState::Ready(snapshot) => snapshot,
+        other => panic!("expected ready snapshot, got {other:?}"),
+    };
+    assert!(
+        snapshot
+            .sources
+            .iter()
+            .any(|source| source.source_type == "local_proxy")
+    );
+    assert!(rt.state.bridge_running());
+
+    // Real ClearCaptures empties both SQLite and the UI snapshot.
+    rt.state.request_clear_traffic();
+    wait_until(&mut rt, Duration::from_secs(10), |state| {
+        matches!(
+            state.operation,
+            OperationState::Completed {
+                kind: OperationKind::ClearTraffic,
+                ..
+            }
+        )
+    });
+    assert!(
+        matches!(&rt.state.snapshot, SnapshotState::Ready(snapshot) if snapshot.traffic.is_empty())
+    );
+    let conn = Connection::open(profile.db_path()).expect("open db");
+    let count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM requests", [], |row| row.get(0))
+        .expect("count requests");
+    assert_eq!(count, 0);
+    drop(conn);
+    rt.state.write_status_now(crate::RUNE_REV);
+    let status = std::fs::read_to_string(&status_path).expect("status after events");
+    assert!(status.contains("\"backend\":\"proxybot-engine\""));
+    let _ = std::fs::remove_file(&status_path);
+    drop(rt);
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
+}
+
+#[test]
+fn real_engine_drop_and_cancelled_operation_cleanup_releases_resources() {
+    let profile = TempProfile::new("real-drop");
+    let config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.bridge_running());
+
+    // Cancel an in-flight refresh, then Drop the headless runtime (no quit hook).
+    rt.click("refresh-button");
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.operation.is_pending());
+    rt.click("cancel-button");
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        matches!(
+            state.operation,
+            OperationState::Cancelled {
+                kind: OperationKind::Refresh
+            }
+        )
+    });
+    let stats = rt.state.stats.clone();
+    let queue = rt.state.bridge.as_ref().expect("bridge").queue().clone();
+    drop(rt);
+    assert!(
+        stats.snapshot(queue.len()).tasks_stopped,
+        "bridge/backend worker stopped on Drop"
+    );
+    assert_eq!(stats.snapshot(queue.len()).tasks_started, 1);
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
 }
 
 #[allow(dead_code)]

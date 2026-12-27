@@ -1,78 +1,33 @@
-   Compiling libc v0.2.192
-   Compiling rune-alloc v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-json v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-objc v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-deflate v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-unicode v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling bytemuck v1.25.2
-   Compiling raw-window-handle v0.6.2
-   Compiling rune-justify v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-layout v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling proc-macro2 v1.0.112
-   Compiling quote v1.0.47
-   Compiling unicode-ident v1.0.27
-   Compiling rune-preview v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-motion v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-codecs v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-font v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling pin-project-lite v0.2.19
-   Compiling procwatch v0.1.0 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling syn v3.0.10
-   Compiling rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling tokio-macros v2.7.2
-   Compiling rune-shape v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-text-types v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-paint v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-svg v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-gpu v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-present v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-window v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling tokio v1.55.0
-   Compiling rune-text-fonts v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-a11y v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-edit v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-vector v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-image v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-staging v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-text-raster v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-transfer v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-render-core v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-el v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-text v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-runtime v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-cpu-boot v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-host v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-runtime-paint v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-runtime-a11y v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-shell v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune-devtools v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
-   Compiling rune v0.0.1 (https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd)
    Compiling proxybot-desktop-spike v0.0.1 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d3-rune-shell/desktop)
-    Finished `test` profile [unoptimized] target(s) in 29.82s
-     Running unittests src/main.rs (/private/tmp/min34-target/debug/build/proxybot-desktop-spike/ef2ef4870ae94199/out/proxybot_desktop_spike-ef2ef4870ae94199)
+    Finished `test` profile [unoptimized] target(s) in 5.22s
+     Running unittests src/main.rs (/private/tmp/min34-target/debug/build/proxybot-desktop-spike/edaab2680a08e4fc/out/proxybot_desktop_spike-edaab2680a08e4fc)
 
-running 21 tests
+running 25 tests
 test bridge::tests::queue_closed_rejects_later_events ... ok
-test diagnostics::tests::latency_summary_computes_percentiles_and_bounds_samples ... ok
 test bridge::tests::snapshot_coalesces_and_replaces_older_snapshot ... ok
 test navigation::tests::route_keys_are_unique_and_round_trip ... ok
-test redaction::tests::redacts_credential_prefixes_and_preserves_benign_text ... ok
+test diagnostics::tests::latency_summary_computes_percentiles_and_bounds_samples ... ok
 test redaction::tests::redacts_tokens_keys_peer_config_headers_and_body_secrets ... ok
+test redaction::tests::redacts_credential_prefixes_and_preserves_benign_text ... ok
 test diagnostics::tests::diagnostics_and_status_redact_secret_text ... ok
 test bridge::tests::bounded_queue_coalesces_high_frequency_and_counts_peak_backpressure ... ok
 test tests::force_cleanup_and_drop_release_backend_and_queue_closes ... ok
-test tests::snapshot_contract_and_typed_bridge_queue_are_bounded ... ok
 test tests::quit_hook_cancels_inflight_operation_joins_bridge_and_is_idempotent ... ok
-test theme::tests::light_and_dark_tokens_are_distinct_and_stable ... ok
 test tests::high_frequency_events_are_bounded_coalesced_and_track_peak_through_ui ... ok
 test tests::headless_shell_renders_navigation_theme_and_chinese_draft ... ok
 test tests::headless_ime_commit_focus_copy_and_paste_work ... ok
-test tests::loading_and_error_states_are_typed_visible_and_redacted ... ok
+test tests::snapshot_contract_and_typed_bridge_queue_are_bounded ... ok
+test tests::real_engine_drop_and_cancelled_operation_cleanup_releases_resources ... ok
+test theme::tests::light_and_dark_tokens_are_distinct_and_stable ... ok
 test tests::typing_and_multiline_chinese_draft_remains_local_only ... ok
+test tests::loading_and_error_states_are_typed_visible_and_redacted ... ok
 test tests::bridge_typed_operations_disconnect_reconnect_cancel_and_repeated_click_are_explicit ... ok
+test tests::real_engine_profile_start_query_clear_and_lease_release ... ok
 test tests::headless_navigation_resize_theme_modal_keyboard_and_empty_state ... ok
+test tests::real_engine_busy_and_schema_errors_are_typed_without_mock_fallback ... ok
+test tests::real_engine_worker_events_capture_refresh_and_queue_backpressure ... ok
 test tests::secrets_are_redacted_from_toasts_logs_snapshot_diagnostics_and_status ... ok
 test tests::headless_virtual_rows_scroll_and_bounded_window ... ok
 
-test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.15s
 

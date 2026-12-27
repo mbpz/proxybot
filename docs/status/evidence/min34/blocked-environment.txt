@@ -1,13 +1,11 @@
-Darwin Mac-mini.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132 arm64
-host_os=Darwin
-host_arch=arm64
-rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
-cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
-rustup=absent
-edition_toolchain_1_99_1=not installed (Homebrew rust 1.100.1)
-windows_target_toolchain=absent
+host: Darwin Mac-mini.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132 arm64
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+rustup: absent
+windows_target_toolchain: absent
 BLOCKED: Windows x64 real-window runtime smoke (no Windows host/window/toolchain)
-BLOCKED: physical OS IME (Pinyin/Japanese/Windows), physical Cmd/Ctrl+C/V/X/A, VoiceOver/accessibility, multi-monitor, real OS resize (no human/physical harness)
+BLOCKED: physical OS IME (Pinyin/Japanese/Windows), physical Cmd/Ctrl+C/V/X/A, VoiceOver/accessibility, multi-monitor, real OS resize
 BLOCKED: Developer ID signing/notarization, full rune bundle/installer and Gatekeeper acceptance
 BLOCKED: pinned Rune 1.99.1 toolchain validation, full transitive license gate, long-lived soak
-NOT IMPLEMENTED: D4/D5 full Traffic/Devices/Gateway/Setup UI, real proxybot-engine data/profile wiring, D7 external control port
+NOT IMPLEMENTED: D4/D5 full Traffic/Devices/Gateway/Setup UI controls, D7 external control port
+NOTE: real proxybot-engine/core/ProfileLease/CaptureRuntime/listeners ARE implemented in the desktop shell; D2 profile.json discovery metadata is not published by desktop because D3 exposes no local HTTP UI listener.

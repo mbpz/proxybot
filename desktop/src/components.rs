@@ -67,7 +67,7 @@ fn header_view(state: &AppState, tokens: &Tokens) -> El {
         .role("button")
         .label(theme_label)
         .on_press(|s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
+            s.note_input_event(tx.input_time());
             s.toggle_theme();
         });
     let copy_diag = button_base(
@@ -80,14 +80,14 @@ fn header_view(state: &AppState, tokens: &Tokens) -> El {
     .role("button")
     .label("复制脱敏诊断信息")
     .on_press(|s: &mut AppState, tx: &mut Tx| {
-        s.note_input(tx.input_time());
+        s.note_input_event(tx.input_time());
         s.copy_diagnostics_to(tx);
     });
     let quit = button_base("quit-button", "退出", tokens, false, true)
         .role("button")
         .label("退出 ProxyBot")
         .on_press(|s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
+            s.note_input_event(tx.input_time());
             if s.lifecycle.exit_requested || s.is_closing() {
                 s.add_toast(ToastKind::Warning, "关闭中：重复退出请求已忽略");
                 s.last_event = RedactedText::from_trusted_safe("quit already requested");
@@ -165,7 +165,7 @@ fn sidebar_view(state: &AppState, tokens: &Tokens) -> El {
             .fill(fill)
             .border(1.0, tokens.base.card_border)
             .on_press(move |s: &mut AppState, tx: &mut Tx| {
-                s.note_input(tx.input_time());
+                s.note_input_event(tx.input_time());
                 s.navigate_to(route);
             })
             .child(
@@ -234,25 +234,25 @@ fn bridge_toolbar(state: &AppState, tokens: &Tokens) -> El {
     );
     let refresh = button_base("refresh-button", "刷新", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
+            s.note_input_event(tx.input_time());
             s.request_refresh();
         },
     );
     let cancel = button_base("cancel-button", "取消", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
+            s.note_input_event(tx.input_time());
             s.cancel_operation();
         },
     );
     let disconnect = button_base("disconnect-button", "断开", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
+            s.note_input_event(tx.input_time());
             s.disconnect();
         },
     );
     let reconnect = button_base("reconnect-button", "重连", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
+            s.note_input_event(tx.input_time());
             s.reconnect();
         },
     );
@@ -385,7 +385,7 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
                 true,
             )
             .on_press(|s: &mut AppState, tx: &mut Tx| {
-                s.note_input(tx.input_time());
+                s.note_input_event(tx.input_time());
                 s.open_clear_traffic_confirm();
             }),
         );
@@ -395,7 +395,7 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
         "traffic",
         |snapshot| {
             format!(
-                "快照 r{} · {} 条元数据占位行（无 Body/Headers/Token）",
+                "快照 r{} · {} 条真实 Engine 元数据行（无 Body/Headers/Token）",
                 snapshot.revision,
                 snapshot.traffic.len()
             )
@@ -430,11 +430,11 @@ fn input_card_view(state: &AppState, tokens: &Tokens) -> El {
         .return_inserts_newline(true)
         .on_edit(|s: &mut AppState| &mut s.draft)
         .on_input_change(|s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
+            s.note_input_event(tx.input_time());
         });
     let copy = button_base("copy-button", "复制草稿", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
+            s.note_input_event(tx.input_time());
             tx.copy(s.draft.text.clone());
             s.draft_copy_count = s.draft_copy_count.saturating_add(1);
             s.last_event =
@@ -444,7 +444,7 @@ fn input_card_view(state: &AppState, tokens: &Tokens) -> El {
     );
     let paste = button_base("paste-button", "粘贴到草稿", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
+            s.note_input_event(tx.input_time());
             tx.read_clipboard(|s: &mut AppState, content, _tx: &mut Tx| {
                 s.draft.insert(content.text());
                 s.draft_paste_count = s.draft_paste_count.saturating_add(1);
@@ -569,6 +569,51 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
         .child(page_heading(state.route.title(), tokens))
         .child(banner);
     if let SnapshotState::Ready(snapshot) = &state.snapshot {
+        if !snapshot.sources.is_empty() {
+            content = content.child(
+                text(format!(
+                    "Sources：{} 组来源（真实 Engine Sources 查询，已脱敏）",
+                    snapshot.sources.len()
+                ))
+                .key("sources-summary")
+                .font(tokens.font_label)
+                .color(tokens.base.text),
+            );
+            for (index, source) in snapshot.sources.iter().take(256).enumerate() {
+                content = content.child(
+                    col()
+                        .key(format!("source-{index}"))
+                        .w_full()
+                        .gap(tokens.gap_xs)
+                        .px(tokens.gap_md)
+                        .py(tokens.gap_sm)
+                        .radius(tokens.radius_md)
+                        .fill(tokens.base.card)
+                        .border(1.0, tokens.base.card_border)
+                        .child(
+                            text(format!(
+                                "{} · source_type={} · identity={} · confidence={}",
+                                source.client_ip,
+                                source.source_type,
+                                source.identity_source,
+                                source.confidence
+                            ))
+                            .font(tokens.font_body)
+                            .color(tokens.base.text)
+                            .wrap(),
+                        )
+                        .child(
+                            text(format!(
+                                "device={} · count={} · last_ts={}",
+                                source.device_id, source.count, source.last_ts_ms
+                            ))
+                            .font(tokens.font_caption)
+                            .color(tokens.base.text_secondary)
+                            .wrap(),
+                        ),
+                );
+            }
+        }
         for (index, device) in snapshot.devices.iter().enumerate() {
             content = content.child(
                 col()
@@ -611,7 +656,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
         state,
         tokens,
         "gateway",
-        |snapshot| format!("Gateway 占位状态：{}", snapshot.gateway.state),
+        |snapshot| format!("Gateway 状态（真实 Engine）：{}", snapshot.gateway.state),
         "Gateway 未就绪",
     );
     let mut content = col()
@@ -697,8 +742,16 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                         snapshot.setup.platform,
                         snapshot.setup.proxy_port,
                         snapshot.setup.transparent_port,
-                        snapshot.setup.web_port,
-                        snapshot.setup.ca_port
+                        if snapshot.setup.web_port == 0 {
+                            "未监听".to_string()
+                        } else {
+                            snapshot.setup.web_port.to_string()
+                        },
+                        if snapshot.setup.ca_port == 0 {
+                            "未监听".to_string()
+                        } else {
+                            snapshot.setup.ca_port.to_string()
+                        }
                     ))
                     .key("setup-ports")
                     .font(tokens.font_label)
