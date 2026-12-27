@@ -1,0 +1,13 @@
+issue=MIN-38 / PB2-D6-K credential-gated Desktop stable signing orchestration (review-fix follow-up)
+date=2026-12-27
+base_main=99b83073752a95b4325dd6bc7f69769a1f29f513
+branch=claude/pb2-d6k-stable-signing
+worktree=.agents/worktrees/claude-pb2-d6k-stable-signing
+prior_commit=d6256c3304e8c943dbceb51fce08a1478a38e365 (not merged; review fixes in new commit)
+real_apple_credentials_used=false
+real_developer_id_signing_performed=false
+real_notarytool_submission_performed=false
+real_stapler_or_gatekeeper_performed=false
+release_published=false
+fake_tools_only_tests=true
+parent_manifest_touched=false (supervisor handles d6i/d6k adjacency at merge)

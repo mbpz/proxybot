@@ -1,0 +1,6 @@
+bash -n:
+  ok .github/scripts/desktop-signing-preflight.sh
+  ok .github/scripts/test-desktop-release-contract.sh
+python compile:
+  ok .github/scripts/desktop_stable_sign.py
+  ok .github/scripts/desktop_stable_sign_test.py

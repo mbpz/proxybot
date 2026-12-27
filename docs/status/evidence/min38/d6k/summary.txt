@@ -1,0 +1,7 @@
+contract=PASS:25
+fake_tools=46 cases PASS (D6K_STABLE_SIGN_FAKE_TOOLS_OK cases=46 fake_tools_only=true real_signing=false)
+preflight_no_creds=BLOCKED rc=1
+review_fix_cases=unresolved-inventory-rejected,inventory-clear-gate-direct,child-env-and-trusted-tools,secret-leak-decoded-p8,secret-leak-decoded-p12,secret-leak-pem-marker
+parent_manifest_changed=false
+real_apple_signing_or_notarization=false
+publication=false

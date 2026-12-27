@@ -1,0 +1,7 @@
+MIN-38 D6-K BLOCKED / NOT CLAIMED
+- Real Apple Developer ID credentials, real codesign signing, real notarytool submission, real stapler validation, real spctl Gatekeeper and clean external Mac validation: BLOCKED/UNKNOWN; not executed; no real secrets read.
+- GitHub Release/publication of stable Desktop: NOT DONE; workflow stops at gated dry-run artifact upload only; no action-gh-release/contents write.
+- Current main license inventory has rune-a11y UNKNOWN; sign/validate/verify reuse require_clear_failures and reject unresolved inventory directly; workflow --require-clear keeps real stable dry-run fail-closed until license clearance resolves it.
+- Positive fake-tool success test uses an explicitly marked TEST-ONLY cleared inventory fixture in temp (not license evidence and blocked without test-only mode); current unresolved inventory is only used as a negative fixture.
+- Windows runtime/Preview/signing, physical device WireGuard, real privileged Gateway start/stop: BLOCKED/not claimed.
+- Fake-tool tests only validate orchestration/negative behavior; they are not a real signing/notarization/Gatekeeper receipt.

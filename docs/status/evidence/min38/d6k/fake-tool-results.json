@@ -1,0 +1,242 @@
+{
+  "allPassed": true,
+  "cases": 46,
+  "elapsedSeconds": 15.87,
+  "fakeToolsOnly": true,
+  "published": false,
+  "realAppleCredentialsUsed": false,
+  "realSigningNotarizationPerformed": false,
+  "results": [
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stable signing requires a cleared license inventory: 1 UNKNOWN license packages block stable and release; inventory summary clear_for_release is not true; package rune-a11y@0.0.1 is not traceable; package rune-a11y@0.0.1 has no valid license; inventory summary unknown_rune_packages=1; inventory summary unknown_packages is not empty; inventory unknowns list is not empty",
+      "name": "unresolved-inventory-rejected",
+      "passed": true
+    },
+    {
+      "detail": "unresolved rejected; test-only fixture blocked without test flag",
+      "name": "inventory-clear-gate-direct",
+      "passed": true
+    },
+    {
+      "detail": "no DESKTOP_* child env; fixed system paths ignore PATH; fake dir requires explicit marker",
+      "name": "child-env-and-trusted-tools",
+      "passed": true
+    },
+    {
+      "detail": "archive=proxybot-desktop-0.0.1-stable-macos-arm64.tar.gz receipt_sha256=399c723c008eb319daa72653f55e3a8b5e4937e10d996c8e93323abc3747adec test_only_cleared_fixture=true",
+      "name": "fake-sign-and-verify-success",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: missing required Apple signing/notarization credential names: DESKTOP_APPLE_NOTARY_ISSUER_ID",
+      "name": "missing-credentials-rejected",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: missing required macOS signing/notarization tools (fixed trusted paths): spctl",
+      "name": "missing-tool",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: codesign sign failed with exit code 1",
+      "name": "codesign-sign-fail",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: codesign verify failed with exit code 1",
+      "name": "codesign-verify-fail",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: codesign output lacks Developer ID Application authority",
+      "name": "codesign-wrong-authority",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: codesign output lacks hardened runtime flag",
+      "name": "codesign-missing-runtime",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: codesign output lacks secure Timestamp",
+      "name": "codesign-missing-timestamp",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: codesign output lacks Developer ID TeamIdentifier",
+      "name": "codesign-missing-team",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: notarization status is not Accepted: 'Rejected'",
+      "name": "notary-rejected",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: notarytool submit --wait failed with exit code 1",
+      "name": "notary-nonzero",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: notarytool output is not valid JSON: Expecting value: line 1 column 1 (char 0)",
+      "name": "notary-invalid-json",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: notarytool output lacks submission id",
+      "name": "notary-missing-id",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: notarytool submit --wait timed out after 1s",
+      "name": "notary-timeout",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stapler staple failed with exit code 1",
+      "name": "stapler-staple-fail",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stapler validate failed with exit code 1",
+      "name": "stapler-validate-fail",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stapler validate produced no tool output",
+      "name": "stapler-empty-validate",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: spctl Gatekeeper failed with exit code 3",
+      "name": "spctl-reject",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: spctl Gatekeeper failed with exit code 1",
+      "name": "spctl-nonzero",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: secret material leaked in codesign sign; refusing to continue",
+      "name": "secret-leak-codesign",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: secret material leaked in notarytool submit --wait; refusing to continue",
+      "name": "secret-leak-notary",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: secret material leaked in stapler staple; refusing to continue",
+      "name": "secret-leak-stapler",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: secret material leaked in spctl Gatekeeper; refusing to continue",
+      "name": "secret-leak-spctl",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: secret material leaked in security find-identity; refusing to continue",
+      "name": "secret-leak-security",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: secret material leaked in notarytool submit --wait; refusing to continue",
+      "name": "secret-leak-decoded-p8",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: secret material leaked in security find-identity; refusing to continue",
+      "name": "secret-leak-decoded-p12",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: private-key/PEM material detected in codesign sign; refusing to continue",
+      "name": "secret-leak-pem-marker",
+      "passed": true
+    },
+    {
+      "detail": "preview tag/version/commit/arch",
+      "name": "invalid-sign-inputs-rejected",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: tag version '0.0.2' differs from version '0.0.1'",
+      "name": "verify-tag-mismatch",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: tag version '0.0.1' differs from version '0.0.2'",
+      "name": "verify-version-mismatch",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: manifest commit differs from expected",
+      "name": "verify-commit-mismatch",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stable archive checksum mismatch: actual 2301627b59590bdc63535d63ab970b01a55d7ade3696067453ee5a2530fbeb58 != expected 0000000000000000000000000000000000000000000000000000000000000000",
+      "name": "verify-expected-sha-mismatch",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stable manifest bundle identity/version mismatch",
+      "name": "verify-bundle-mismatch",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stable archive checksum mismatch",
+      "name": "verify-checksum-sidecar-tamper",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stable icon hash/bytes differ from manifest",
+      "name": "verify-icon-manifest-mismatch",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stable manifest file checksum mismatch: LICENSE",
+      "name": "verify-file-record-tamper",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: stable archive checksum mismatch",
+      "name": "verify-archive-tamper",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: receipt schema/kind invalid",
+      "name": "verify-forged-boolean-receipt",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: receipt tag/version/commit differs from expected",
+      "name": "verify-stale-receipt",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: notarization status is not Accepted: 'Rejected'",
+      "name": "verify-forged-notary-receipt",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: codesign output lacks Developer ID Application authority",
+      "name": "verify-forged-codesign-receipt",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: manifest channel is not stable",
+      "name": "verify-unsigned-preview-as-stable",
+      "passed": true
+    },
+    {
+      "detail": "DESKTOP_STABLE_BLOCKED: manifest channel is not stable",
+      "name": "verify-unsigned-preview-artifact-rejected",
+      "passed": true
+    }
+  ],
+  "status": "D6K_STABLE_SIGN_FAKE_TOOLS_OK"
+}

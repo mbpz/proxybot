@@ -1479,6 +1479,17 @@ if "vars." in stable_text or "DESKTOP_STABLE_SIGNING_EVIDENCE" in stable_text:
 if "--evidence" in stable_text:
     raise SystemExit("stable workflow must not pass evidence JSON to stable gate")
 stable = parsed["stable"]
+required_stable_secrets = {
+    "DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64", "DESKTOP_MACOS_DEVELOPER_ID_P12_PASSWORD",
+    "DESKTOP_MACOS_KEYCHAIN_PASSWORD", "DESKTOP_APPLE_NOTARY_KEY_ID",
+    "DESKTOP_APPLE_NOTARY_ISSUER_ID", "DESKTOP_APPLE_NOTARY_KEY_P8_BASE64",
+}
+allowed_stable_secrets = required_stable_secrets | {"DESKTOP_MACOS_SIGNING_IDENTITY"}
+allowed_secret_step_names = (
+    "Verify stable signing credential names",
+    "credential-gated stable signing/notarization/staple/Gatekeeper dry-run",
+)
+secret_steps = []
 for job_name, job in stable["jobs"].items():
     job_env = job.get("env") or {}
     for key, value in job_env.items():
@@ -1487,32 +1498,37 @@ for job_name, job in stable["jobs"].items():
     for step in job.get("steps", []):
         step_env = step.get("env") or {}
         refs = [k for k, v in step_env.items() if "secrets." in str(v)]
+        step_name = step.get("name", "")
+        step_dump = yaml.safe_dump(step, sort_keys=True)
         if refs:
-            name = step.get("name", "")
-            if "Verify stable signing credential names" not in name:
-                raise SystemExit(f"stable secret env on disallowed step {job_name}/{name}")
-            allowed = {
-                "DESKTOP_MACOS_DEVELOPER_ID_P12_BASE64", "DESKTOP_MACOS_DEVELOPER_ID_P12_PASSWORD",
-                "DESKTOP_MACOS_KEYCHAIN_PASSWORD", "DESKTOP_MACOS_SIGNING_IDENTITY",
-                "DESKTOP_APPLE_NOTARY_KEY_ID", "DESKTOP_APPLE_NOTARY_ISSUER_ID",
-                "DESKTOP_APPLE_NOTARY_KEY_P8_BASE64",
-            }
-            if not set(refs) <= allowed:
+            if not any(allowed in step_name for allowed in allowed_secret_step_names):
+                raise SystemExit(f"stable secret env on disallowed step {job_name}/{step_name}")
+            if not set(refs) <= allowed_stable_secrets:
                 raise SystemExit(f"unexpected stable secret mapping: {refs}")
-        if "secrets." in yaml.safe_dump(step, sort_keys=True) and not refs:
-            raise SystemExit(f"secret reference outside approved stable signing step: {job_name}/{step.get('name')}")
+            if not required_stable_secrets <= set(refs):
+                raise SystemExit(f"stable secret step {step_name} missing required secret mappings from its own env")
+            secret_steps.append((job_name, step_name, set(refs)))
+        if "secrets." in step_dump and not refs:
+            raise SystemExit(f"secret reference outside approved stable signing step: {job_name}/{step_name}")
+        step_run = str(step.get("run", ""))
+        if any(marker in step_run for marker in (
+            "cargo build", "desktop_release_inventory.py", "desktop_stable_sign.py verify", "upload-artifact",
+        )) and ("secrets." in step_dump or refs):
+            raise SystemExit(f"stable build/inventory/verify/upload step must not receive secrets: {job_name}/{step_name}")
+if len(secret_steps) != 2:
+    raise SystemExit(f"stable workflow must have exactly two step-level secret steps (preflight + signing), got {secret_steps}")
 if "action-gh-release" in stable_text or "contents: write" in stable_text:
-    raise SystemExit("stable workflow must not publish unsigned artifacts")
+    raise SystemExit("stable workflow must not publish or receive write permission")
 if "desktop-signing-preflight.sh --require-stable" not in stable_text:
     raise SystemExit("stable workflow missing required signing preflight")
-if "stable-gate" not in stable_text:
-    raise SystemExit("stable workflow missing stable-gate fail-closed step")
-stable_gate_steps = [
-    step for job in stable["jobs"].values() for step in job.get("steps", [])
-    if "stable-gate" in str(step.get("run", ""))
-]
-if not stable_gate_steps or any("--evidence" in str(step.get("run", "")) for step in stable_gate_steps):
-    raise SystemExit("stable-gate step must not accept an evidence bypass")
+if "desktop_stable_sign.py sign" not in stable_text or "desktop_stable_sign.py verify" not in stable_text:
+    raise SystemExit("stable workflow missing credential-gated signing/verification script")
+if "--require-clear" not in stable_text:
+    raise SystemExit("stable workflow missing license/notice closure gate")
+if "stable-gate" in stable_text and "--evidence" in stable_text:
+    raise SystemExit("stable workflow must not retain an evidence bypass")
+if "desktop-stable-dry-run-not-published" not in stable_text:
+    raise SystemExit("stable workflow must stop at gated dry-run artifact, not publication")
 if "secrets." in paths["contract"].read_text():
     raise SystemExit("contract test workflow must not reference secrets")
 for path in paths.values():
@@ -1521,6 +1537,6 @@ for path in paths.values():
         raise SystemExit(f"literal credential material in {path}")
 print("workflow YAML/security assertions passed")
 PY
-pass "workflow YAML parse + preview unsigned/no-secrets + stable step-scoped secrets/fail-closed/no-publish semantics"
+pass "workflow YAML parse + preview unsigned/no-secrets + stable credential-gated step-scoped secrets/dry-run/no-publish semantics"
 
 echo "DESKTOP-RELEASE-CONTRACT RESULT: PASS=$PASS"

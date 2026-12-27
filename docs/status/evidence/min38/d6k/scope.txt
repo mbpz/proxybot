@@ -1,0 +1,12 @@
+issue=MIN-38 / PB2-D6-K credential-gated stable signing orchestration
+base_main=99b83073752a95b4325dd6bc7f69769a1f29f513
+branch=claude/pb2-d6k-stable-signing
+worktree=.agents/worktrees/claude-pb2-d6k-stable-signing
+owned_changes=.github/scripts/desktop_stable_sign.py .github/scripts/desktop_stable_sign_test.py .github/workflows/desktop-stable-release.yml .github/scripts/test-desktop-release-contract.sh(minimal stable workflow assertions) docs/status/2026-12-27-min38-d6k-stable-signing.md docs/status/evidence/min38/d6k
+unchanged=parent docs/status/evidence/min38/MANIFEST.sha256 (intentionally untouched per review); desktop_release_inventory.py provenance/license evidence desktop_release_package.py desktop/src/** desktop/tests/** desktop/scripts/** minimal/ D5/D4 source/evidence
+read_only_used=desktop-signing-preflight.sh existing pin/inventory/package tests
+no_vars_evidence_bypass=true
+no_publication=true
+dry_run_only=true
+fake_tools_only=true
+review_fixes=clearance gate in sign/validate/verify; sanitized child env + fixed trusted tool paths + explicit test-only fake marker; decoded P12/P8 + PEM/private-key leak scan
