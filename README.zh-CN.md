@@ -6,15 +6,20 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Latest CLI release](https://img.shields.io/github/v/release/mbpz/proxybot?filter=minimal-v*&label=cli)](https://github.com/mbpz/proxybot/releases)
 
-ProxyBot 是一款面向移动端和测试设备的开源社区版轻量级 MITM 流量调试工具
-（不上架 Apple App Store）。一个 Rust 二进制文件同时提供显式 HTTP 代理、本地
-Web UI、本地生成的 CA，以及可选的 macOS Gateway Beta（Rust 原生 WireGuard-first；
-显式 SingBox Beta 兼容路径使用单独安装的 GPL-3.0 sing-box，绝不捆绑在发布包中）。
-macOS 社区发布包均为 **unsigned / 未 Developer ID 签名 / 未公证**（ADR-0020）。
+ProxyBot 是一款面向移动端和测试设备的开源社区版轻量级 MITM 流量调试工具。
+Rust CLI 提供显式 HTTP 代理、本地 Web UI、本地生成的 CA、SQLite 历史、规则、
+抓包导出，以及可选的 macOS Gateway Beta。Gateway 同时提供 Rust 原生 WireGuard
+Release Candidate（opt-in）和默认/回退的 SingBox Beta 兼容后端；后者使用单独安装
+的 GPL-3.0 sing-box，ProxyBot 不捆绑该程序。
 
-**即将发布的版本：** 源码版本 **2.2.0** 已为即将生成的 `minimal-v2.2.0` tag/CI
-发布准备，包含 Rust WireGuard Gateway RC；在监督创建 tag 并由 CI 发布之前，
-最新**已发布**版本仍为 **2.1.1**（其 tag 早于 Rust WireGuard Gateway 代码）。
+独立的 Rune 原生桌面客户端与 CLI 共享 `proxybot-core` 和 `proxybot-engine`。
+ProxyBot 是不上架 Apple App Store 的开源社区版；macOS 社区产物均为 **unsigned /
+未 Developer ID 签名 / 未公证**（ADR-0020）。
+
+**发布状态：** 已推送 `minimal-v2.2.0` 和 `desktop-v0.0.1-preview.1` 两个 annotated
+tag，对应 release workflow 正在构建未签名社区产物。在 2.2.0 GitHub Release
+出现之前，最新**已发布**的 CLI 仍为 **2.1.1**；Desktop Preview 尚未发布。
+CLI 2.1.1 早于 Gateway 实现。
 
 请仅在你拥有或获准测试的设备、应用和网络上使用 ProxyBot。抓包流量、私钥和
 证书均属于敏感信息。
@@ -30,6 +35,9 @@ macOS 社区发布包均为 **unsigned / 未 Developer ID 签名 / 未公证**�
 - **Gateway Beta** — 仅支持 macOS 的透明 Gateway；Rust 原生 WireGuard RC opt-in 路径
   不需要 root/TUN/pf/sing-box，显式 SingBox Beta 兼容路径保留 TUN + 外置 GPL-3.0
   sing-box 边界，发布包不捆绑 sing-box 二进制或源码。
+- **原生桌面 Preview** — 基于 Rune 的纯 Rust macOS arm64 客户端，通过共享
+  engine 提供 Traffic、Devices、Gateway 和 Setup 页面。社区构建未签名；
+  Windows x64 仅完成编译验证。
 
 ## 安装
 
@@ -41,9 +49,9 @@ proxybot --version
 ```
 
 最新**已发布**的 **2.1.1** 是用于显式 HTTP 代理的未签名社区版，其 tag（`5eba36e`）
-早于 Rust WireGuard Gateway 实现。源码版本 **2.2.0** 已为即将生成的
-`minimal-v2.2.0` tag/CI 发布准备，包含 Rust WireGuard Gateway RC；在发布之前，
-可先从当前源码构建并安装未签名社区包：
+早于 Gateway 实现。已推送 `minimal-v2.2.0` tag，release workflow 正在构建
+包含 Rust WireGuard Gateway RC 的未签名 2.2.0 资产。在该 GitHub Release
+发布前，可先从当前源码构建并安装社区包：
 
 ```bash
 sh minimal/package.sh
@@ -61,6 +69,12 @@ Gatekeeper。详见 [Gateway 社区发布说明](docs/gateway-release-notes.md)�
 **Windows x64** — 从[最新 Release](https://github.com/mbpz/proxybot/releases)下载
 ZIP 和 `.sha256`，校验后解压，并运行 `proxybot.exe start`。完整 PowerShell
 命令见 [Windows 安装说明](minimal/README.md#windows-x64)。
+
+**Desktop Preview（macOS arm64）** — 未签名的
+`desktop-v0.0.1-preview.1` 社区 Preview 正在从已推送 tag 构建。它不是
+Developer ID 签名或公证产物；校验、安装与当前平台限制见
+[Desktop 发布说明](docs/desktop-release-notes.md) 和
+[desktop/README.md](desktop/README.md)。
 
 ## 快速开始
 
@@ -107,9 +121,9 @@ opt-in；旧默认 `gateway start` 仍为 SingBox Beta 兼容；不做 GA/默认
   `-tags with_gvisor` 构建的 sing-box v1.14.4 兼容二进制（ProxyBot 不捆绑）。
   显式 `--transport singbox` 保持为回退/回滚路径。
 
-源码版本 **2.2.0**（为即将生成的 `minimal-v2.2.0` 准备）包含 Rust WireGuard
-Gateway RC；已发布 2.1.1 早于 Gateway 代码。在监督打 tag 并由 CI 发布未签名
-2.2.0 资产前，请从当前源码构建/安装。
+源码版本 **2.2.0** 包含 Rust WireGuard Gateway RC。已推送 `minimal-v2.2.0`
+tag，未签名 release workflow 正在构建；已发布 2.1.1 早于 Gateway。在 2.2.0
+GitHub Release 发布前，请从当前源码构建/安装。
 
 ```bash
 # 终端 1：普通用户启动本地 HTTP 代理/捕获入口
@@ -171,12 +185,13 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
 
 ## 状态与限制
 
-- **最新已发布版本：** ProxyBot CLI **2.1.1**，提供 macOS arm64/x64 和 Windows
-  x64 发布包（[发布说明](docs/status/2026-12-26-release-2.1.1.md)）。
-  **即将准备的版本：** 源码 **2.2.0** 对应 `minimal-v2.2.0`（未签名社区版，
-  包含 Rust WireGuard Gateway RC opt-in；Gateway 保持 Beta，旧默认为 SingBox
-  Beta 兼容；物理矩阵未完成；不声称 Apple 签名/公证/Gatekeeper）；tag/CI 发布
-  由监督执行，尚未发生。详见 [Gateway 社区发布说明](docs/gateway-release-notes.md)
+- **最新已发布 CLI：** **2.1.1**，提供 macOS arm64/x64 和 Windows x64 发布包
+  （[发布说明](docs/status/2026-12-26-release-2.1.1.md)）。**2.2.0：**
+  `minimal-v2.2.0` tag 已推送，release workflow 正在构建包含 Rust WireGuard
+  Gateway RC opt-in 的未签名社区版。在 GitHub Release 出现前，最新已发布版本
+  仍为 2.1.1，且该版本早于 Gateway。Gateway 保持 Beta，旧默认/回退仍为
+  SingBox Beta 兼容；物理 WireGuard 矩阵未完成，不声称 Apple 签名/公证或
+  Gatekeeper 通过。详见 [Gateway 社区发布说明](docs/gateway-release-notes.md)
   和 [2.2.0 changelog](minimal/CHANGELOG.md)。
 - **HTTP 代理**是受支持的核心模式，只能捕获遵循代理配置的应用。使用证书固定的
   应用可能拒绝拦截，可将其加入直通列表。
@@ -185,29 +200,35 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
 - **Gateway Beta**仅支持 macOS，并存在额外的路由与兼容性限制，不属于核心 HTTP
   代理的支持承诺。
 - **签名/分发：** 开源社区版，不上架 Apple App Store（ADR-0020）。已发布
-  2.0.0/2.1.1 及即将发布的 2.2.0 社区 macOS 包均为校验和验证的 **unsigned / 未 Developer ID
-  签名 / 未公证** 产物；release workflow 不要求 Apple 凭据，也不执行 Developer
+  2.0.0/2.1.1 及后续社区 macOS 包均为 **unsigned / 未 Developer ID 签名 /
+  未公证** 产物；release workflow 不要求 Apple 凭据，也不执行 Developer
   ID/公证/staple/Gatekeeper 验证或 ad-hoc 签名步骤（arm64 链接器 ad-hoc 链接
   签名属于工具链行为，不是 Apple 签名）。Gatekeeper 可能按下载路径/策略警告
   或阻止；不声称 Apple 已签名/公证/Gatekeeper 通过。
-- **原生桌面壳（Rune，PB2-D0 / PB2-D3 / MIN-32/43/47/34）：** 固定 Rune 版本的
-  D3 生产壳已接入真实 `proxybot-engine`/`proxybot-core` 后端、D2 profile lease
-  全生命周期、真实 SQLite/CA/监听端口、typed Tokio bridge 与入场性能门禁，并已合入
-  `main`。桌面壳仍独立于发布应用，`minimal/`、core 与 engine 均不依赖 Rune；
-  `desktop/Cargo.toml`/lock 包含允许的本地 `proxybot-core`/`proxybot-engine` path
-  依赖并刷新 pin 锁哈希，Rune 固定 rev/features 未变。本地 macOS arm64 发布性能
-  预算通过；Windows 真窗口、物理 OS IME/Cmd/VoiceOver、分发签名/公证及最终打包
-  仍为 BLOCKED 或未验证。详见
-  [desktop/README.md](desktop/README.md)、[桌面壳契约](docs/desktop-shell-contract.md)、
-  [桌面 Traffic 契约](docs/desktop-traffic-contract.md)
-  和 [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)。PB2-D4 Traffic
-  切片（MIN-37）已验收并合入 `main@528afb3`，包含 typed 查询/详情/导出、过滤、
-  实时冻结缺口规则、有界详情缓存与通过的 10 万历史基准。PB2-D5
-  Devices/Gateway/Setup 切片（MIN-36）已合入 `main@1d9dcb4`，接入真实
-  EngineBackend 命令、一次性 peer 交付/QR 卫生与原生 Rune 页面；真实特权 Gateway
-  start/stop 与物理设备验证仍需外部环境。
+- **原生桌面（Rune）：** 纯 Rust 客户端使用共享的
+  `proxybot-engine`/`proxybot-core`，提供 Traffic、Devices、Gateway 和 Setup
+  页面，以及 typed Tokio bridge 和有界缓存。`minimal/`、core 与 engine 均不依赖
+  Rune。未签名的 macOS arm64 开源社区 Preview 正在从
+  `desktop-v0.0.1-preview.1` 构建；Windows x64 仅完成编译验证。签名/公证稳定版、
+  物理 OS 输入与无障碍验证、特权 Gateway 验证均不在已交付声明范围内。详见
+  [desktop/README.md](desktop/README.md)、[Desktop 发布说明](docs/desktop-release-notes.md)、
+  [桌面壳契约](docs/desktop-shell-contract.md)
+  和 [桌面 Traffic 契约](docs/desktop-traffic-contract.md)。
 
 完整支持边界见[状态说明](docs/status.md)和[发布检查清单](docs/release-checklist.md)。
+
+## Roadmap
+
+Roadmap 用于说明已交付范围和后续可能推进的工作，不构成带日期的发布承诺。
+支持边界和证据仍以[状态说明](docs/status.md)为准。
+
+| 领域 | 当前状态 | 下一步 / 探索中 |
+| --- | --- | --- |
+| Core CLI 与 Web UI | 已具备 Rust MITM 代理、实时 UI、SQLite 历史、WebSocket/TLS 诊断、规则以及 HAR/cURL 导出。`minimal-v2.2.0` 已打 tag，发布 workflow 正在构建。 | 维护与发布反馈修复；没有计划中的不兼容协议变更。 |
+| Gateway（macOS Beta） | Rust 原生 WireGuard Release Candidate 为 opt-in；SingBox Beta 兼容保持默认和显式回退。两者共用全主机后端 lease；2.2.0 包含 `gateway doctor` 及迁移/回滚指引。 | Gateway GA 或默认切换仅是未来候选：仍需物理 iPhone/Android/桌面 WireGuard 证据、长稳/安全结果和特权环境验证。不承诺 GA 日期。 |
+| 原生桌面（Rune） | macOS arm64 未签名社区 Preview 正在发布：共享 engine 上的 Traffic、Devices、Gateway 和 Setup，已有本机 arm64 Preview 安装/卸载证据。Windows x64 仅完成编译验证。 | 根据用户反馈硬化 Preview；签名/公证稳定版、严格模式许可证清理、Windows 运行时/打包，以及物理 OS 输入与无障碍验证。 |
+| 共享引擎与本地服务 | Lite 与 Desktop 共享 `proxybot-core`/`proxybot-engine`；每个 profile 由操作系统锁保证单 engine 写者。Preview 使用进程内嵌 engine。 | 探索带认证的本地 engine 服务，让 Lite 与 Desktop 同时附着。该能力属于后续 v0.2 候选，尚未排期。 |
+| 抓包扩展能力 | 当前支持抓包、规则、直通、导出和诊断工具。 | 规则动作、rewrite、mock、replay 和 addon hooks 仍是 Gateway 之后的 backlog 候选。 |
 
 ## 开发
 
@@ -226,10 +247,11 @@ sh minimal/rc-smoke-test.sh          # 全新安装、HTTP/HTTPS 和卸载冒烟
 - [Rune 桌面壳契约（PB2-D3）](docs/desktop-shell-contract.md)
 - [Rune 桌面 Traffic 契约（PB2-D4）](docs/desktop-traffic-contract.md)
 - [Gateway Beta](docs/gateway-beta.md)
-- [Gateway 社区发布说明](docs/gateway-release-notes.md)、[开源交付收口报告](docs/status/2026-12-27-gateway-opensource-closure.md) 与 [依赖/许可证审计](docs/legal/gateway-dependency-audit.md)（无新 tag/Release；披露 6 个 UNKNOWN 许可文本；非法律意见）
+- [Gateway 社区发布说明](docs/gateway-release-notes.md)、[开源交付收口报告](docs/status/2026-12-27-gateway-opensource-closure.md) 与 [依赖/许可证审计](docs/legal/gateway-dependency-audit.md)（Beta/RC 发布边界；披露许可证文本未知项；非法律意见）
 - [ADR-0020：开源社区分发与 Gateway Beta/RC 决策](docs/adr/0020-open-source-community-and-gateway-beta.md)
 - [状态与已知限制](docs/status.md)
 - [架构决策](docs/adr/README.md)
+- [Rune 原生桌面 Preview 发布说明](docs/desktop-release-notes.md)
 - [第三方组件与分发说明](docs/legal/sing-box.md)
 
 ## 许可证
