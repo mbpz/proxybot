@@ -435,3 +435,58 @@ Baseline: `main@02f9467f5809ca566b396f11c9e58f54aa9bec44`; worktree
 
 See `docs/status/2026-12-27-min24-gw-r9-acceptance-matrix.md` and
 `docs/gateway-release-acceptance-matrix.md`.
+
+## Desktop open-source community Preview (MIN-38 D6-L)
+
+This section supplements the existing Desktop Preview contract for the
+project-owner decision that the current Desktop community edition is open
+source, downloadable/installable/usable, and distributed as an **unsigned
+Preview**. It is **not** submitted to the App Store; Apple Developer ID,
+notarization, stapler, Gatekeeper acceptance or Apple-trust claims are not
+community-edition close prerequisites and are not claimed. The strict/commercial
+`--require-clear` mode and the optional D6-K stable signed dry-run remain
+separate and unchanged.
+
+- [ ] **Tag/version/commit:** annotated `desktop-vX.Y.Z-preview.N` tag points at
+  the validated commit; version matches `desktop/Cargo.toml`/`Cargo.lock`;
+  publish re-checks the tag/commit. No stable/GA tag, no Release move.
+- [ ] **Mode selection:** strict/commercial invocation uses
+  `desktop_release_inventory.py --require-clear` with no community policy and
+  still fails closed while `rune-a11y` is UNKNOWN. Community Preview uses
+  `--require-clear --community-release-policy
+  .github/scripts/desktop_community_release_policy.json` plus
+  `desktop_community_release_policy.py validate-policy` and `verify-artifact`.
+  The policy is the owner-approved, hash-pinned policy; missing/tampered/wrong-
+  version policy fails closed.
+- [ ] **UNKNOWN not rewritten:** `rune-a11y@0.0.1` remains `license=UNKNOWN` /
+  `licenseStatus=unknown`, `clear_for_release=false`, and remains listed in
+  inventory/SBOM UNKNOWN state. No combined SPDX expression or legal conclusion
+  is invented; strict `--require-clear` still fails on it.
+- [ ] **Notice-preserved community bundle:** preview archive includes and the
+  policy verifier confirms the verified AccessKit MIT/Apache/Chromium texts,
+  kurbo 0.8.3 MIT/Apache texts, `RUNE-A11Y-THIRD_PARTY_NOTICES.md`, Rune root
+  license/notices/font/SVG copies, registry notices/license texts,
+  `THIRD_PARTY_INVENTORY.json`, `THIRD_PARTY_SBOM.cdx.json`,
+  `THIRD_PARTY_NOTICES.md`, `THIRD_PARTY_LICENSES.md`, `LICENSE` and
+  `RELEASE-STATUS.txt` (with hashes and SBOM UNKNOWN state verified).
+- [ ] **Workflow safety:** Preview workflow contains no Apple `secrets.`, no
+  signing/notarization tools, runs `--require-clear` + explicit community policy
+  in supply-chain/build, verifies unsigned labels and community notice policy on
+  the packaged archive before publish, publishes only a prerelease with
+  unsigned/not-notarized/not-App-Store/no-Apple-trust wording, never publishes
+  stable/GA and never overwrites Lite assets. D6-K stable signing scripts/workflow
+  remain fail-closed.
+- [ ] **User docs:** `desktop/README.md` and `docs/desktop-release-notes.md`
+  document download, SHA-256 verification, extraction/install, Gatekeeper
+  first-launch limitation, removal, build-from-source alternative, the
+  notice/license policy and the no-App-Store/no-Apple-trust limitations.
+- [ ] **Verification/evidence:** contract tests cover strict gate unchanged,
+  community policy missing/tampered/wrong version, UNKNOWN not rewritten,
+  required texts/hashes, unsigned/signed/stable negative labels and workflow
+  no-secrets/no-stable assertions; regenerated inventory/SBOM/notices/MANIFEST
+  and D6-L report/evidence are recorded. This is an engineering notice bundle,
+  not legal advice or legal clearance.
+- [ ] **Not claimed:** no App Store submission/approval, no Apple signing/
+  notarization/Gatekeeper trust, no stable/GA, no Windows Preview artifact, no
+  physical-device validation; no tag or Release is created by this checklist
+  update itself.

@@ -1,0 +1,21 @@
+MIN-38 D6-L scope (pre-commit worktree)
+ M .github/scripts/desktop_release_inventory.py
+ M .github/scripts/test-desktop-release-contract.sh
+ M .github/workflows/desktop-preview-release.yml
+ M desktop/README.md
+ M docs/desktop-release-contract.md
+ M docs/release-checklist.md
+?? .github/scripts/desktop_community_release_policy.json
+?? .github/scripts/desktop_community_release_policy.py
+?? docs/desktop-release-notes.md
+?? docs/status/2026-12-27-min38-d6l-community-release.md
+?? docs/status/evidence/min38/d6l/
+
+--- tracked diffstat ---
+ .github/scripts/desktop_release_inventory.py     | 364 ++++++++++++++++++++++-
+ .github/scripts/test-desktop-release-contract.sh | 209 +++++++++++++
+ .github/workflows/desktop-preview-release.yml    |  40 ++-
+ desktop/README.md                                | 105 ++++++-
+ docs/desktop-release-contract.md                 |  99 +++++-
+ docs/release-checklist.md                        |  55 ++++
+ 6 files changed, 838 insertions(+), 34 deletions(-)

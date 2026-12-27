@@ -1,0 +1,8 @@
+MIN-38 D6-L verification summary
+strict --require-clear without community policy: expected fail-closed exit 1 (1 UNKNOWN rune-a11y); see strict-require-clear-gate.txt
+community mode: PASS with owner-approved policy; rune-a11y stays UNKNOWN/unknown; clear_for_release=false; 307 locked/306 traceable/1 UNKNOWN; 204 unique texts/213 bundle files
+owner policy validate-policy: PASS; policy SHA-256 d7bb701782bcc1eabf3d6221772cc6b6cb0c861bb7ff4f3d527e5d43f218ce72
+fresh-temp community generation --verify-output: PASS; generated subset byte-identical to d6l; see reproducibility-check.txt
+contract test: PASS=29 (community policy positive/negative, notice/SBOM/UNKNOWN rewrite, unsigned/stable artifact, workflow assertions)
+strict/commercial and D6-K stable workflow/signing scripts stay fail-closed/unchanged; Preview publishes only unsigned community prerelease
+not legal advice/clearance; no App Store/Apple signing/notarization/Apple trust; no tag/Release; no main/push/Linear/tag/Release change

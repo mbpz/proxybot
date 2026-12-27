@@ -1,0 +1,105 @@
+# ProxyBot Desktop — open-source community Preview release notes
+
+- **Date:** 2026-12-27
+- **Status:** **OPEN-SOURCE COMMUNITY PREVIEW — UNSIGNED, NOT DEVELOPER ID
+  SIGNED, NOT NOTARIZED, NOT STAPLED.** This is not a stable/GA release and is
+  not submitted to the App Store. No Apple trust, Gatekeeper acceptance,
+  signing, notarization, clean-external-Mac or Windows runtime claim is made.
+- **Channel / tag:** `desktop-vX.Y.Z-preview.N` (Preview prerelease only; this
+  document creates no tag or Release). Stable `desktop-vX.Y.Z` and the D6-K
+  credential-gated signed dry-run remain separate and fail closed.
+- **Source mapping:** use the GitHub Release's exact tag, version and commit
+  and its `release-manifest.json` / checksum sidecar; never substitute another
+  commit or artifact.
+
+## What this community Preview is
+
+The project owner has chosen an open-source community edition that users can
+download, verify, install and use without Apple Developer ID credentials. The
+Preview contains the arm64 `ProxyBot.app`, the desktop shell binary, the full
+license/notice/SBOM bundle, `RELEASE-STATUS.txt` and the deterministic release
+manifest. Windows x64 remains compile-only boundary evidence; no Windows
+Preview artifact is published.
+
+## Download, verify and install
+
+1. Download the `desktop-vX.Y.Z-preview.N` prerelease assets:
+   `proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz`, its `.sha256`,
+   `release-manifest.json`, `THIRD_PARTY_INVENTORY.json`,
+   `THIRD_PARTY_SBOM.cdx.json`, `THIRD_PARTY_NOTICES.md`,
+   `THIRD_PARTY_LICENSES.md`, `RELEASE-STATUS.txt` and `licenses/`.
+2. Verify the archive with the published sidecar:
+
+   ```bash
+   shasum -a 256 -c proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz.sha256
+   ```
+
+3. Extract and inspect:
+
+   ```bash
+   tar -xzf proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz
+   cat RELEASE-STATUS.txt
+   ```
+
+4. Run `ProxyBot.app` from the extracted folder or move it to `/Applications`.
+   **Gatekeeper may block first launch** because this is unsigned/not
+   notarized. If you decide to proceed after reviewing the source, checksum and
+   notices, use Finder's explicit Open confirmation or System Settings >
+   Privacy & Security's "Open Anyway". That is your decision on an unsigned
+   build, not an Apple-trust or Gatekeeper-acceptance claim.
+5. To remove it, move `ProxyBot.app` to the Trash and remove the Desktop
+   profile/data directory you configured. The app's Setup page shows the active
+   data directory.
+
+## Build from source (alternative)
+
+```bash
+git clone https://github.com/mbpz/proxybot.git
+cd proxybot
+git checkout <release-commit-or-tag>
+cargo build --release --locked \
+  --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
+# desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike
+```
+
+This requires Rust and the macOS command-line tools. A source build is also
+unsigned and not notarized; no Apple credentials are required for the community
+Preview build. See `desktop/README.md` for source/test commands.
+
+## License and notice preservation
+
+The community release does not rewrite `rune-a11y@0.0.1` as traceable and does
+not invent an SPDX expression or legal conclusion. It remains **UNKNOWN** with
+its audit evidence under `docs/status/evidence/min38/d6i/`. The
+owner-approved, hash-fixed policy
+`.github/scripts/desktop_community_release_policy.json` allows this one UNKNOWN
+for the unsigned community Preview only when the bundle includes and verifies:
+
+- AccessKit `LICENSE-MIT`, `LICENSE-APACHE`, `LICENSE.chromium` (pinned
+  `f3026222…` / `6d0a5fe…` provenance);
+- kurbo `0.8.3` `LICENSE-MIT`, `LICENSE-APACHE`;
+- `RUNE-A11Y-THIRD_PARTY_NOTICES.md` plus the Rune root license/third-party
+  notice and pinned font/SVG copies;
+- registry license/notice texts, `THIRD_PARTY_NOTICES.md`,
+  `THIRD_PARTY_LICENSES.md`, `THIRD_PARTY_INVENTORY.json` and
+  `THIRD_PARTY_SBOM.cdx.json`.
+
+The Preview workflow runs `desktop_release_inventory.py --require-clear
+--community-release-policy .github/scripts/desktop_community_release_policy.json`
+and `desktop_community_release_policy.py verify-artifact` on the packaged
+archive. Strict/commercial invocation (`--require-clear` with no community
+policy) still fails closed while `rune-a11y` is UNKNOWN; the D6-K stable signing
+dry-run and stable fail-closed boundary are unchanged. This is an engineering
+notice bundle, not legal advice or legal clearance.
+
+## Known limits / not claimed
+
+- **Unsigned/not notarized:** no Developer ID signature, hardened-runtime
+  notarization, stapler, Gatekeeper acceptance or Apple trust claim.
+- **Not App Store:** no App Store submission or approval is claimed.
+- **Not stable/GA:** no stable tag, stable artifact or GA claim; stable remains
+  fail-closed and only the optional D6-K signed dry-run exists.
+- **Windows x64:** compile-only boundary, no Windows Preview artifact.
+- **Other product/device gates:** physical-device, Gateway/root and other
+  external validation remain separate; this document does not claim they are
+  complete.

@@ -73,13 +73,20 @@ jobs:
       - name: Fetch locked crates and pinned Rune source (read-only inputs)
         shell: bash
         run: cargo fetch --locked --manifest-path desktop/Cargo.toml
-      - name: Generate + enforce license/notice closure gate (fail closed)
+      - name: Validate owner-approved open-source-community release policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_community_release_policy.py validate-policy \
+            --policy .github/scripts/desktop_community_release_policy.json
+      - name: Generate + enforce strict license gate with owner-approved community notice policy
         shell: bash
         run: |
           set -euo pipefail
           python3 .github/scripts/desktop_release_inventory.py \
             --output-dir "$RUNNER_TEMP/desktop-inventory" \
-            --require-clear
+            --require-clear \
+            --community-release-policy .github/scripts/desktop_community_release_policy.json
       - name: Upload desktop inventory/SBOM/notice bundle
         uses: actions/upload-artifact@v7
         with:
@@ -135,13 +142,14 @@ jobs:
           set -euo pipefail
           unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
           cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
-      - name: Generate + enforce license/notice closure gate (fail closed)
+      - name: Generate + enforce strict license gate with owner-approved community notice policy
         shell: bash
         run: |
           set -euo pipefail
           python3 .github/scripts/desktop_release_inventory.py \
             --output-dir "$RUNNER_TEMP/desktop-inventory" \
-            --require-clear
+            --require-clear \
+            --community-release-policy .github/scripts/desktop_community_release_policy.json
       - name: Verify Preview is unsigned (no signing secrets read)
         run: bash .github/scripts/desktop-signing-preflight.sh --preview
       - name: Package unsigned macOS Preview bundle/archive/manifest
@@ -161,6 +169,13 @@ jobs:
             --channel preview \
             --expected-tag "${{ needs.validate.outputs.tag }}" \
             --expected-commit "${{ needs.validate.outputs.commit }}"
+      - name: Verify open-source-community Preview notice/license/SBOM policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_community_release_policy.py verify-artifact \
+            --artifact-dir "$RUNNER_TEMP/desktop-preview-dist" \
+            --policy .github/scripts/desktop_community_release_policy.json
       - name: Upload unsigned Preview artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -266,6 +281,9 @@ jobs:
             --expected-commit "${{ needs.validate.outputs.commit }}"
           test -f release-assets/windows-status.txt
           grep -q 'COMPILE_ONLY_NO_PREVIEW_ARTIFACT' release-assets/windows-status.txt
+          python3 .github/scripts/desktop_community_release_policy.py verify-artifact \
+            --artifact-dir release-assets \
+            --policy .github/scripts/desktop_community_release_policy.json
       - name: Re-verify tag immediately before publishing
         shell: bash
         env:
@@ -289,12 +307,16 @@ jobs:
           generate_release_notes: false
           fail_on_unmatched_files: true
           body: |
-            **UNSIGNED PREVIEW — NOT DEVELOPER ID SIGNED, NOT NOTARIZED, NOT STAPLED.**
+            **OPEN-SOURCE COMMUNITY PREVIEW — UNSIGNED, NOT DEVELOPER ID SIGNED, NOT NOTARIZED, NOT STAPLED.**
 
-            This is a Desktop Preview artifact for `desktop-v${{ needs.validate.outputs.version }}-preview.*`.
-            It is **not** a stable/GA release and makes no Apple Gatekeeper, clean-external-Mac,
-            Windows real-runtime, physical-device or D3-D5 completion claim.
-            D6 / Preview release gates remain open; see `docs/desktop-release-contract.md` and the
+            This is an open-source community Desktop Preview artifact for `desktop-v${{ needs.validate.outputs.version }}-preview.*`.
+            It is **not** submitted to the App Store, is **not** a stable/GA release, and makes no Apple
+            Developer ID signing, notarization, stapler, Gatekeeper, Apple trust, clean-external-Mac,
+            Windows real-runtime, physical-device or D3-D5 completion claim. Gatekeeper may block first launch.
+            Verify the SHA-256 before use and see `desktop/README.md` and `docs/desktop-release-notes.md`
+            for download/verify/install steps and the source-build alternative. The release includes the
+            complete license/notice/SBOM bundle; `rune-a11y` remains UNKNOWN with its notice texts preserved.
+            This is not a stable/GA release; see `docs/desktop-release-contract.md` and the
             MIN-38 report/evidence in the source commit `${{ needs.validate.outputs.commit }}`.
             Windows x64 is recorded as compile-only boundary evidence; no Windows Preview artifact
             or Windows signing is claimed.

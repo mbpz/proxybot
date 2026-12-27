@@ -425,6 +425,71 @@ if python3 "$INVENTORY" --output-dir "$TMP/inventory-strict" --require-clear \
 fi
 grep -q '1 UNKNOWN license packages block stable' "$TMP/inventory-strict.out" || fail "UNKNOWN license stable block diagnostic missing"
 pass "inventory --require-clear blocks stable while UNKNOWN rune-a11y license/notice remains"
+POLICY="$ROOT/.github/scripts/desktop_community_release_policy.json"
+COMMUNITY_SCRIPT="$ROOT/.github/scripts/desktop_community_release_policy.py"
+if python3 "$INVENTORY" --output-dir "$TMP/community-inventory" --require-clear \
+  --community-release-policy "$POLICY" --verify-output \
+  > "$TMP/community-inventory.out" 2>&1; then
+  :
+else
+  cat "$TMP/community-inventory.out" >&2
+  fail "community policy inventory generation failed"
+fi
+grep -q 'COMMUNITY_RELEASE_POLICY: PASS mode=open-source-community' "$TMP/community-inventory.out" || fail "community policy PASS marker missing"
+python3 "$COMMUNITY_SCRIPT" validate-policy --policy "$POLICY" > "$TMP/community-validate.out" 2>&1 || fail "community policy validation failed"
+grep -q 'COMMUNITY_POLICY_VALIDATE: PASS' "$TMP/community-validate.out" || fail "community policy validate marker missing"
+python3 - "$TMP/community-inventory" "$ROOT" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+out, root = Path(sys.argv[1]), Path(sys.argv[2])
+inv = json.loads((out / "THIRD_PARTY_INVENTORY.json").read_text())
+s = inv["summary"]
+assert s["unknown_license_packages"] == 1
+assert s["unknown_packages"] == ["license:rune-a11y@0.0.1"]
+assert s["unknown_registry_packages"] == 0 and s["unknown_rune_packages"] == 1
+assert s["traceable_packages"] == 307 - 1
+assert s["clear_for_release"] is False
+a11y = next(e for e in inv["packages"] if e["name"] == "rune-a11y" and e["version"] == "0.0.1")
+assert a11y["license"] == "UNKNOWN" and a11y["licenseStatus"] == "unknown"
+required = {
+    "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+    "23c23145f6eac25c28cdcc03d38506a5712a9a8cffb5bd5301457f6173ea696e",
+    "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+}
+assert required <= {f["sha256"] for f in a11y["licenseFiles"]}
+for h in required:
+    p = out / f"licenses/texts/{h}.txt"
+    assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == h
+notices = (out / "THIRD_PARTY_NOTICES.md").read_text()
+licenses = (out / "THIRD_PARTY_LICENSES.md").read_text()
+assert "rune-a11y" in notices and "AccessKit" in notices
+for h in required:
+    assert f"### SHA-256 `{h}`" in licenses
+sbom = json.loads((out / "THIRD_PARTY_SBOM.cdx.json").read_text())
+a11y_sbom = next(c for c in sbom["components"] if c["name"] == "rune-a11y")
+assert a11y_sbom["licenses"][0]["name"].startswith("UNKNOWN")
+print("community inventory assertions passed")
+PY
+if python3 "$INVENTORY" --output-dir "$TMP/community-missing-policy" --require-clear \
+  --community-release-policy "$TMP/does-not-exist-policy.json" > "$TMP/community-missing-policy.out" 2>&1; then
+  fail "community mode accepted a missing owner policy"
+fi
+grep -q 'owner-approved open-source community release policy missing' "$TMP/community-missing-policy.out" || fail "community missing-policy diagnostic missing"
+python3 - "$POLICY" "$TMP/policy-wrong-version.json" <<'PY'
+import json, sys
+from pathlib import Path
+data = json.loads(Path(sys.argv[1]).read_text())
+data["policyVersion"] = "2"
+Path(sys.argv[2]).write_text(json.dumps(data, indent=2) + "\n")
+PY
+if python3 "$INVENTORY" --output-dir "$TMP/community-wrong-policy" --require-clear \
+  --community-release-policy "$TMP/policy-wrong-version.json" > "$TMP/community-wrong-policy.out" 2>&1; then
+  fail "community mode accepted a wrong-version owner policy"
+fi
+grep -q 'policyVersion.*owner-approved value\|community release policy SHA-256 mismatch' "$TMP/community-wrong-policy.out" || fail "community wrong-policy diagnostic missing"
+pass "open-source-community policy mode keeps rune-a11y UNKNOWN and bundles required texts; missing/tampered/wrong-version policy rejected; strict --require-clear unchanged"
 python3 - "$ROOT" "$TMP/inventory" <<'PY'
 import importlib.util, json, shutil, sys, tarfile, tempfile
 from pathlib import Path
@@ -874,6 +939,87 @@ for label, mutator, needle in tamper_cases:
     assert mutated_inv["summary"]["rune_a11y_provenance_errors"] >= 1, label
     assert any(e["id"] == "license:rune-a11y@0.0.1" for e in mutated_inv["unknowns"]), label
     assert any("rune-a11y provenance issues block stable" in failure for failure in failures), (label, failures)
+
+# --- open-source-community owner policy negatives and notice-preserved bundle ---
+policy_path = root / ".github/scripts/desktop_community_release_policy.json"
+policy_state = mod.load_community_release_policy(policy_path)
+assert policy_state["errors"] == []
+base_inputs = mod.read_inputs()
+base_inv, base_sbom, base_files = mod.build_outputs(base_inputs)
+assert mod.community_policy_failures(base_inv, base_sbom, base_files, policy_path) == []
+assert mod.require_clear_failures(base_inv), "strict --require-clear must stay failing"
+
+def mutated_policy_result(mutator):
+    temp = Path(tempfile.mkdtemp())
+    target = temp / "desktop_community_release_policy.json"
+    shutil.copy2(policy_path, target)
+    doc = json.loads(target.read_text())
+    mutator(doc)
+    target.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    try:
+        return mod.load_community_release_policy(target)
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+
+policy_tamper_cases = [
+    ("policyVersion", lambda doc: doc.__setitem__("policyVersion", "2")),
+    ("mode", lambda doc: doc.__setitem__("mode", "strict-commercial")),
+    ("allowedUnknowns", lambda doc: doc.__setitem__("allowedUnknowns", [])),
+    ("pinned", lambda doc: doc["pinned"].__setitem__("lockfileSha256", "0" * 64)),
+    ("requiredTexts", lambda doc: doc["requiredTexts"].__setitem__("accesskit-LICENSE-MIT", "0" * 64)),
+    ("releaseConstraints", lambda doc: doc["releaseConstraints"].__setitem__("signed", True)),
+    ("appStore", lambda doc: doc["releaseConstraints"].__setitem__("appStore", True)),
+    ("appleTrustClaim", lambda doc: doc["releaseConstraints"].__setitem__("appleTrustClaim", True)),
+    ("ownerApproval", lambda doc: doc["ownerApproval"].__setitem__("approved", False)),
+]
+for label, mutator in policy_tamper_cases:
+    result = mutated_policy_result(mutator)
+    assert result["errors"], label
+    assert any("community release policy" in error for error in result["errors"]), (label, result["errors"])
+    assert any("SHA-256 mismatch" in error or "owner-approved value" in error for error in result["errors"]), (label, result["errors"])
+missing_policy = mod.load_community_release_policy(Path(tempfile.mkdtemp()) / "missing-policy.json")
+assert missing_policy["errors"] and any("policy missing" in error for error in missing_policy["errors"])
+
+required_text_path = "licenses/texts/23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3.txt"
+missing_text = {
+    key: value for key, value in base_files.items() if key != required_text_path
+}
+failures = mod.community_policy_failures(base_inv, base_sbom, missing_text, policy_path)
+assert any("required license text missing" in failure for failure in failures), failures
+tampered_text = dict(base_files)
+tampered_text[required_text_path] = b"tampered\n"
+failures = mod.community_policy_failures(base_inv, base_sbom, tampered_text, policy_path)
+assert any("required license text hash mismatch" in failure for failure in failures), failures
+missing_raw = {
+    key: value for key, value in base_files.items()
+    if key != "licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md"
+}
+failures = mod.community_policy_failures(base_inv, base_sbom, missing_raw, policy_path)
+assert any("required notice/bundle file missing" in failure for failure in failures), failures
+tampered_raw = dict(base_files)
+tampered_raw["licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md"] = b"tampered\n"
+failures = mod.community_policy_failures(base_inv, base_sbom, tampered_raw, policy_path)
+assert any("required notice/bundle file hash mismatch" in failure for failure in failures), failures
+
+rewritten_inv = json.loads(json.dumps(base_inv))
+rewritten_a11y = next(
+    p for p in rewritten_inv["packages"] if p["name"] == "rune-a11y" and p["version"] == "0.0.1"
+)
+rewritten_a11y["license"] = "MIT"
+rewritten_a11y["licenseStatus"] = "traceable"
+failures = mod.community_policy_failures(rewritten_inv, base_sbom, base_files, policy_path)
+assert any("rune-a11y must stay license UNKNOWN/unknown" in failure for failure in failures), failures
+cleared_inv = json.loads(json.dumps(base_inv))
+cleared_inv["summary"]["unknown_license_packages"] = 0
+cleared_inv["summary"]["unknown_packages"] = []
+failures = mod.community_policy_failures(cleared_inv, base_sbom, base_files, policy_path)
+assert any("expected exactly 1 UNKNOWN" in failure for failure in failures), failures
+rewritten_sbom = json.loads(json.dumps(base_sbom))
+sbom_a11y = next(c for c in rewritten_sbom["components"] if c["name"] == "rune-a11y")
+sbom_a11y["licenses"] = [{"license": {"id": "MIT"}}]
+failures = mod.community_policy_failures(base_inv, rewritten_sbom, base_files, policy_path)
+assert any("SBOM must retain rune-a11y UNKNOWN" in failure for failure in failures), failures
+print("community policy/notice-preserved negatives passed")
 print("negative rune-a11y hardcoded geometry/evidence declaration tests passed")
 
 print("negative license/notice/hash tests passed")
@@ -885,6 +1031,7 @@ pass "negative Rune notice tests: missing BSD/OFL/A11y/root notice rejected (run
 pass "negative notice/hash tests: tampered notices/license text/recorded hash rejected"
 pass "negative provenance tests: missing/stale/wrong-version/hash-tampered/spoofed-source rejected; --require-clear blocks remaining UNKNOWN/errors"
 pass "negative rune-a11y provenance tests: wrong version/missing text/hash/source/notice and hardcoded geometry/tags/evidence/Chromium headers/missingEvidence tamper rejected; UNKNOWN and --require-clear stay fail-closed"
+pass "community policy negatives: policy field/hash tamper and missing/tampered notices/SBOM/UNKNOWN rewrites rejected; strict --require-clear unchanged"
 
 
 # 4. Preview bundle/archive/manifest + fail-closed negative cases.
@@ -986,6 +1133,48 @@ grep -q 'DESKTOP_PACKAGE_OK' "$TMP/package.out" || fail "package success marker 
 python3 "$PACKAGE" verify --artifact-dir "$PACKAGE_OUT" --channel preview \
   --expected-tag "$TAG" --expected-commit "$COMMIT" > "$TMP/verify.out" 2>&1 || { cat "$TMP/verify.out" >&2; fail "preview verify failed"; }
 grep -qx 'DESKTOP_PREVIEW_VERIFY: PASS' "$TMP/verify.out" || fail "preview verify marker missing"
+python3 "$COMMUNITY_SCRIPT" verify-artifact --artifact-dir "$PACKAGE_OUT" --policy "$POLICY" \
+  > "$TMP/community-artifact.out" 2>&1 || { cat "$TMP/community-artifact.out" >&2; fail "community artifact policy verification failed"; }
+grep -q 'COMMUNITY_ARTIFACT_VERIFY: PASS' "$TMP/community-artifact.out" || fail "community artifact verify marker missing"
+cp -R "$PACKAGE_OUT" "$TMP/community-artifact-bad"
+python3 - "$TMP/community-artifact-bad/release-manifest.json" <<'PY'
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+doc = json.loads(p.read_text())
+doc["release"]["channel"] = "stable"
+doc["release"]["preview"] = False
+p.write_text(json.dumps(doc, indent=2) + "\n")
+PY
+if python3 "$COMMUNITY_SCRIPT" verify-artifact --artifact-dir "$TMP/community-artifact-bad" --policy "$POLICY" \
+  > "$TMP/community-artifact-stable.out" 2>&1; then
+  fail "community artifact verifier accepted an unsigned Preview as stable"
+fi
+grep -q 'only permits an explicitly unsigned Preview channel' "$TMP/community-artifact-stable.out" || fail "community stable-claim diagnostic missing"
+python3 - "$TMP/community-artifact-bad/release-manifest.json" <<'PY'
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+doc = json.loads(p.read_text())
+doc["release"]["channel"] = "preview"
+doc["release"]["preview"] = True
+doc["signing"] = {
+    "status": "signed-notarized",
+    "unsigned": False,
+    "signed": True,
+    "notarized": True,
+    "stapled": True,
+    "gatekeeper": True,
+    "appleTrust": True,
+    "evidence": {"selfAttested": True},
+}
+p.write_text(json.dumps(doc, indent=2) + "\n")
+PY
+if python3 "$COMMUNITY_SCRIPT" verify-artifact --artifact-dir "$TMP/community-artifact-bad" --policy "$POLICY" \
+  > "$TMP/community-artifact-signed.out" 2>&1; then
+  fail "community artifact verifier accepted signed/notarized claims"
+fi
+grep -q 'must be explicitly unsigned-preview-not-notarized' "$TMP/community-artifact-signed.out" || fail "community signed-claim diagnostic missing"
 python3 - "$PACKAGE_OUT" "$TAG" "$VERSION" "$COMMIT" "$TMP/inventory/THIRD_PARTY_INVENTORY.json" <<'PY'
 import hashlib, json, plistlib, tarfile, sys
 from pathlib import Path
@@ -1043,6 +1232,7 @@ assert not any("proxybot-min" in name or name.startswith("minimal/") for name in
 print("preview manifest/archive assertions passed")
 PY
 pass "unsigned Preview bundle/archive/checksums/source manifest and license/SBOM inclusion"
+pass "open-source-community artifact policy passes unsigned Preview bundle and rejects stable/signed/notarized claims"
 
 # Rebuilding the same fake binary/tag/version/commit/inventory must produce
 # byte-identical archive, sidecar and manifest (deterministic outputs).
@@ -1449,6 +1639,12 @@ if "cargo fetch --locked --manifest-path desktop/Cargo.toml" not in preview_text
     raise SystemExit("preview workflow must fetch locked registry/Rune inputs before inventory")
 if preview_text.count("--require-clear") < 2:
     raise SystemExit("preview workflow must run --require-clear license gate before build and release")
+if preview_text.count("--community-release-policy") < 2:
+    raise SystemExit("preview workflow must run the explicit owner-approved community release policy")
+if preview_text.count("desktop_community_release_policy.py validate-policy") < 1:
+    raise SystemExit("preview workflow must validate the owner-approved community policy")
+if preview_text.count("desktop_community_release_policy.py verify-artifact") < 2:
+    raise SystemExit("preview workflow must verify the community notice policy on the packaged artifact and before publish")
 if "THIRD_PARTY_LICENSES.md" not in preview_text:
     raise SystemExit("preview workflow must upload generated THIRD_PARTY_LICENSES.md bundle")
 if "licenses/**" not in preview_text:
@@ -1472,6 +1668,17 @@ if with_block.get("prerelease") is not True:
     raise SystemExit("preview release must set prerelease: true")
 if "Preview" not in str(with_block.get("name", "")) or "UNSIGNED" not in str(with_block.get("name", "")):
     raise SystemExit("preview release title must say Preview and UNSIGNED")
+release_body = str(with_block.get("body", ""))
+for required_body_text in [
+    "OPEN-SOURCE COMMUNITY PREVIEW",
+    "App Store",
+    "Gatekeeper",
+    "Apple trust",
+    "not a stable/GA release",
+    "rune-a11y",
+]:
+    if required_body_text not in release_body:
+        raise SystemExit(f"preview release body missing community/unsigned limitation: {required_body_text}")
 if "desktop-v*" not in stable_text:
     raise SystemExit("stable workflow missing desktop-v* tag trigger")
 if "vars." in stable_text or "DESKTOP_STABLE_SIGNING_EVIDENCE" in stable_text:
@@ -1529,6 +1736,8 @@ if "stable-gate" in stable_text and "--evidence" in stable_text:
     raise SystemExit("stable workflow must not retain an evidence bypass")
 if "desktop-stable-dry-run-not-published" not in stable_text:
     raise SystemExit("stable workflow must stop at gated dry-run artifact, not publication")
+if "--community-release-policy" in stable_text:
+    raise SystemExit("stable workflow must retain strict --require-clear without community policy")
 if "secrets." in paths["contract"].read_text():
     raise SystemExit("contract test workflow must not reference secrets")
 for path in paths.values():

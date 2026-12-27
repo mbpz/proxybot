@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "policyId": "proxybot-desktop-open-source-community-preview",
+  "policyVersion": "1",
+  "mode": "open-source-community",
+  "channel": "preview",
+  "status": "approved",
+  "legalAdvice": false,
+  "strictRequireClearUnchanged": true,
+  "unknownPolicy": "notice-preserved: keep rune-a11y UNKNOWN, do not reclassify as traceable or invent SPDX; ship verified AccessKit/kurbo/Chromium texts, RUNE-A11Y notice, registry notices and SBOM",
+  "allowedUnknowns": [
+    {
+      "id": "license:rune-a11y@0.0.1",
+      "name": "rune-a11y",
+      "version": "0.0.1",
+      "kind": "rune",
+      "license": "UNKNOWN",
+      "licenseStatus": "unknown"
+    }
+  ],
+  "pinned": {
+    "lockfileSha256": "d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead",
+    "runeRev": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
+    "desktopVersion": "0.0.1"
+  },
+  "requiredTexts": {
+    "accesskit-LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    "accesskit-LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    "accesskit-LICENSE.chromium": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+    "kurbo-LICENSE-MIT": "23c23145f6eac25c28cdcc03d38506a5712a9a8cffb5bd5301457f6173ea696e",
+    "kurbo-LICENSE-APACHE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  "requiredRawBundleFiles": {
+    "LICENSE": "673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c",
+    "licenses/RUNE-LICENSE.txt": "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021",
+    "licenses/RUNE-THIRD_PARTY_NOTICES.md": "69d456bfbaa658332aa83a20f9a3916782a937bbd19c121b5f72931e145b3e3e",
+    "licenses/Inter-LICENSE.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+    "licenses/IBMPlexMono-LICENSE.txt": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+    "licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md": "9d913071222ef70d1c88f162256ff5b0e487eca5cfa70672f06ade2931828966",
+    "licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt": "5fb1e4a535731721f4ce7d0518479f928a154abb12147a958e372055bd1639d9"
+  },
+  "requiredReleaseFiles": [
+    "LICENSE",
+    "THIRD_PARTY_INVENTORY.json",
+    "THIRD_PARTY_SBOM.cdx.json",
+    "THIRD_PARTY_NOTICES.md",
+    "THIRD_PARTY_LICENSES.md"
+  ],
+  "releaseConstraints": {
+    "unsigned": true,
+    "signed": false,
+    "notarized": false,
+    "stapled": false,
+    "gatekeeper": false,
+    "appleTrustClaim": false,
+    "appStore": false,
+    "stableAllowed": false,
+    "appleCredentialsRequired": false
+  },
+  "ownerApproval": {
+    "approved": true,
+    "authority": "project-owner",
+    "decision": "open-source-community-edition",
+    "scope": "unsigned open-source community Preview distribution; not App Store; no Apple signing/notarization/Gatekeeper/trust claim",
+    "record": "Project-owner decision recorded for MIN-38 D6-L (Linear): community edition is open source and distributed as unsigned Preview; strict commercial mode retains --require-clear and D6-K; no Apple trust/signing claim."
+  }
+}

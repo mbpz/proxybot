@@ -1,0 +1,3 @@
+command: python3 .github/scripts/desktop_community_release_policy.py validate-policy --policy .github/scripts/desktop_community_release_policy.json
+COMMUNITY_POLICY_VALIDATE: PASS mode=open-source-community channel=preview sha256=d7bb701782bcc1eabf3d6221772cc6b6cb0c861bb7ff4f3d527e5d43f218ce72 unsigned=true notarized=false appleTrustClaim=false appStore=false strict_require_clear_default=preserved
+exit_code=0

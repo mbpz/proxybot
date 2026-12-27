@@ -34,12 +34,19 @@ D6-E license/notice closure (read-only reuse of the MIN-23 approach):
 - registry crates with no license/notice text, or with malformed SPDX, remain
   UNKNOWN with explicit reasons (never silently cleared).
 
-`--require-clear` passes only when every package is traceable (valid SPDX or
-explicit workspace MIT, collected/hashes license text, verified notices, and
-zero UNKNOWN entries). It is an engineering gate, not legal advice.
+Strict `--require-clear` passes only when every package is traceable (valid SPDX
+or explicit workspace MIT, collected/hashes license text, verified notices, and
+zero UNKNOWN entries). The open-source-community Preview must additionally pass
+the explicit, owner-approved, hash-pinned `--community-release-policy` (only
+the pinned rune-a11y UNKNOWN is allowed, with AccessKit/kurbo/Chromium texts,
+RUNE-A11Y notice, registry notices and SBOM verified); strict invocation
+without that policy and stable/commercial mode remain fail-closed. This is an
+engineering gate, not legal advice.
 
 Usage:
   python3 .github/scripts/desktop_release_inventory.py --output-dir DIR [--require-clear]
+  python3 .github/scripts/desktop_release_inventory.py --output-dir DIR \
+    --require-clear --community-release-policy PATH [--verify-output]
   python3 .github/scripts/desktop_release_inventory.py --output-dir DIR --verify-output
 """
 from __future__ import annotations
@@ -210,6 +217,70 @@ RUNE_A11Y_TOP_MISSING_REQUIRED = [
 RUNE_A11Y_CHROMIUM_NOTICE = (
     "Chromium (accessibility role/attribute abstractions derived via AccessKit) — "
     "Copyright 2018 The Chromium Authors. Licensed under the BSD-style license."
+)
+COMMUNITY_POLICY_REL = ".github/scripts/desktop_community_release_policy.json"
+COMMUNITY_POLICY_PATH = REPO / COMMUNITY_POLICY_REL
+COMMUNITY_POLICY_SHA256 = "d7bb701782bcc1eabf3d6221772cc6b6cb0c861bb7ff4f3d527e5d43f218ce72"
+COMMUNITY_ALLOWED_UNKNOWNS = [
+    {
+        "id": "license:rune-a11y@0.0.1",
+        "name": "rune-a11y",
+        "version": "0.0.1",
+        "kind": "rune",
+        "license": "UNKNOWN",
+        "licenseStatus": "unknown",
+    }
+]
+COMMUNITY_PINNED = {
+    "lockfileSha256": "d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead",
+    "runeRev": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
+    "desktopVersion": "0.0.1",
+}
+COMMUNITY_REQUIRED_TEXTS = {
+    "accesskit-LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    "accesskit-LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    "accesskit-LICENSE.chromium": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+    "kurbo-LICENSE-MIT": "23c23145f6eac25c28cdcc03d38506a5712a9a8cffb5bd5301457f6173ea696e",
+    "kurbo-LICENSE-APACHE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+}
+COMMUNITY_REQUIRED_RAW_BUNDLE_FILES = {
+    "LICENSE": "673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c",
+    "licenses/RUNE-LICENSE.txt": "b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021",
+    "licenses/RUNE-THIRD_PARTY_NOTICES.md": "69d456bfbaa658332aa83a20f9a3916782a937bbd19c121b5f72931e145b3e3e",
+    "licenses/Inter-LICENSE.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+    "licenses/IBMPlexMono-LICENSE.txt": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+    "licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md": "9d913071222ef70d1c88f162256ff5b0e487eca5cfa70672f06ade2931828966",
+    "licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt": "5fb1e4a535731721f4ce7d0518479f928a154abb12147a958e372055bd1639d9",
+}
+COMMUNITY_REQUIRED_RELEASE_FILES = [
+    "LICENSE",
+    "THIRD_PARTY_INVENTORY.json",
+    "THIRD_PARTY_SBOM.cdx.json",
+    "THIRD_PARTY_NOTICES.md",
+    "THIRD_PARTY_LICENSES.md",
+]
+COMMUNITY_RELEASE_CONSTRAINTS = {
+    "unsigned": True,
+    "signed": False,
+    "notarized": False,
+    "stapled": False,
+    "gatekeeper": False,
+    "appleTrustClaim": False,
+    "appStore": False,
+    "stableAllowed": False,
+    "appleCredentialsRequired": False,
+}
+COMMUNITY_OWNER_APPROVAL = {
+    "approved": True,
+    "authority": "project-owner",
+    "decision": "open-source-community-edition",
+    "scope": "unsigned open-source community Preview distribution; not App Store; no Apple signing/notarization/Gatekeeper/trust claim",
+    "record": "Project-owner decision recorded for MIN-38 D6-L (Linear): community edition is open source and distributed as unsigned Preview; strict commercial mode retains --require-clear and D6-K; no Apple trust/signing claim.",
+}
+COMMUNITY_UNKNOWN_POLICY = (
+    "notice-preserved: keep rune-a11y UNKNOWN, do not reclassify as traceable "
+    "or invent SPDX; ship verified AccessKit/kurbo/Chromium texts, RUNE-A11Y "
+    "notice, registry notices and SBOM"
 )
 
 # Files reviewed for the pinned rune-a11y notice/derivation mapping. The review
@@ -2006,6 +2077,8 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
             kind = "rune-git"
             repo = repo or RUNE_URL
             texts, _ = rune_package_texts(name, rune_texts)
+            if name == "rune-a11y":
+                texts = list(texts) + rune_a11y_provenance_license_files(rune_a11y_review)
             try:
                 license_expr, license_status, reason, notice_files = resolve_rune_policy(
                     name, rune_texts
@@ -2015,10 +2088,19 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
             check_pinned_notice_files(notice_files, name)
             for item in texts:
                 license_files.append(make_license_record(item, package_key))
+            if name == "rune-a11y":
+                notice_files = sorted(
+                    set(notice_files) | {item["bundlePath"] for item in license_files}
+                )
             notice_required = bool(notice_files) or bool(texts)
             license_source = (
                 f"pinned Rune source {RUNE_URL}@{rune_rev} + recorded desktop/licenses/*"
             )
+            if name == "rune-a11y":
+                license_source += (
+                    " + verified AccessKit/kurbo/Chromium texts from "
+                    f"{RUNE_A11Y_PROVENANCE_REL}"
+                )
             if license_status == "unknown":
                 unknowns.append(
                     {
@@ -2730,6 +2812,256 @@ def require_clear_failures(inventory: dict) -> list[str]:
     return failures
 
 
+def rune_a11y_provenance_license_files(
+    review: dict | None, provenance_dir: Path | None = None
+) -> list["LicenseFile"]:
+    """Return verified AccessKit/kurbo/Chromium texts for the community bundle."""
+    if not isinstance(review, dict) or review.get("provenanceErrors"):
+        return []
+    provenance_dir = PROVENANCE_DIR if provenance_dir is None else provenance_dir
+    files: list[LicenseFile] = []
+    for component in ("accesskit", "kurbo"):
+        data = review.get(component)
+        if not isinstance(data, dict):
+            continue
+        for item in data.get("licenseTexts") or []:
+            if not isinstance(item, dict):
+                continue
+            stored = item.get("storedText")
+            expected = item.get("lfSha256")
+            if not isinstance(stored, str) or not isinstance(expected, str):
+                raise LicenseError("rune-a11y provenance text record is incomplete")
+            path = provenance_dir / stored
+            if not path.is_file():
+                raise LicenseError(f"rune-a11y provenance text missing: {stored}")
+            raw = path.read_bytes()
+            text = normalize_license_text(raw)
+            if sha256_text(text) != expected:
+                raise LicenseError(f"rune-a11y provenance text hash mismatch: {stored}")
+            files.append(
+                LicenseFile(
+                    file=f"{component}/{item.get('path')}",
+                    text=text,
+                    sha256=expected,
+                    bytes=len(text.encode("utf-8")),
+                    source=f"rune-a11y-provenance:{stored}",
+                )
+            )
+    return files
+
+
+def load_community_release_policy(policy_path: Path | None = None) -> dict:
+    """Load and pin the owner-approved open-source community release policy."""
+    path = COMMUNITY_POLICY_PATH if policy_path is None else Path(policy_path)
+    result: dict = {
+        "policyPath": COMMUNITY_POLICY_REL,
+        "policySha256": None,
+        "errors": [],
+        "policy": None,
+    }
+    if not path.is_file():
+        result["errors"].append("owner-approved open-source community release policy missing")
+        return result
+    data = path.read_bytes()
+    result["policySha256"] = sha256_bytes(data)
+    if result["policySha256"] != COMMUNITY_POLICY_SHA256:
+        result["errors"].append(
+            "owner-approved open-source community release policy SHA-256 mismatch"
+        )
+    try:
+        policy = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        result["errors"].append(f"community release policy is not valid JSON: {error}")
+        return result
+    if not isinstance(policy, dict):
+        result["errors"].append("community release policy root must be an object")
+        return result
+    result["policy"] = policy
+    expected = {
+        "schemaVersion": 1,
+        "policyId": "proxybot-desktop-open-source-community-preview",
+        "policyVersion": "1",
+        "mode": "open-source-community",
+        "channel": "preview",
+        "status": "approved",
+        "legalAdvice": False,
+        "strictRequireClearUnchanged": True,
+        "unknownPolicy": COMMUNITY_UNKNOWN_POLICY,
+        "allowedUnknowns": COMMUNITY_ALLOWED_UNKNOWNS,
+        "pinned": COMMUNITY_PINNED,
+        "requiredTexts": COMMUNITY_REQUIRED_TEXTS,
+        "requiredRawBundleFiles": COMMUNITY_REQUIRED_RAW_BUNDLE_FILES,
+        "requiredReleaseFiles": COMMUNITY_REQUIRED_RELEASE_FILES,
+        "releaseConstraints": COMMUNITY_RELEASE_CONSTRAINTS,
+        "ownerApproval": COMMUNITY_OWNER_APPROVAL,
+    }
+    for key, value in expected.items():
+        if policy.get(key) != value:
+            result["errors"].append(
+                f"community release policy field {key!r} differs from the owner-approved value"
+            )
+    lock_hash = sha256(LOCK) if LOCK.is_file() else None
+    if lock_hash != COMMUNITY_PINNED["lockfileSha256"]:
+        result["errors"].append(
+            "community release policy lockfile hash does not match current desktop/Cargo.lock"
+        )
+    try:
+        rune_pin = json.loads(PIN.read_text(encoding="utf-8"))
+        package = (load_toml(MANIFEST).get("package") or {})
+    except (OSError, json.JSONDecodeError, tomllib.TOMLDecodeError) as error:
+        result["errors"].append(f"community release policy inputs unreadable: {error}")
+    else:
+        if rune_pin.get("rune_rev") != COMMUNITY_PINNED["runeRev"]:
+            result["errors"].append(
+                "community release policy Rune rev does not match desktop/rune-pin.json"
+            )
+        if package.get("version") != COMMUNITY_PINNED["desktopVersion"]:
+            result["errors"].append(
+                "community release policy desktop version does not match desktop/Cargo.toml"
+            )
+    return result
+
+
+def community_policy_failures(
+    inventory: dict, sbom: dict, files: dict[str, bytes], policy_path: Path | None = None
+) -> list[str]:
+    """Policy-aware gate for the explicitly approved open-source Preview.
+
+    This is not a relaxation of --require-clear: strict invocation without an
+    owner-approved policy still uses require_clear_failures and fails closed.
+    It allows exactly the pinned rune-a11y UNKNOWN only when all required
+    notice texts, registry notices and SBOM are present and hash-verified.
+    """
+    policy_state = load_community_release_policy(policy_path)
+    failures = [f"community policy: {error}" for error in policy_state["errors"]]
+    if failures:
+        return failures
+    policy = policy_state["policy"]
+    summary = inventory.get("summary") or {}
+    if summary.get("unknown_license_packages") != 1:
+        failures.append("community policy: expected exactly 1 UNKNOWN (rune-a11y), got "
+                        f"{summary.get('unknown_license_packages')}")
+    if summary.get("unknown_packages") != ["license:rune-a11y@0.0.1"]:
+        failures.append("community policy: allowed UNKNOWN set must be exactly rune-a11y@0.0.1")
+    if summary.get("unknown_registry_packages") != 0 or summary.get("unknown_workspace_packages") != 0:
+        failures.append("community policy: registry/workspace UNKNOWN packages are not allowed")
+    if summary.get("unknown_rune_packages") != 1:
+        failures.append("community policy: rune-a11y must remain the single Rune UNKNOWN")
+    if summary.get("clear_for_release") is not False:
+        failures.append("community policy: strict clear_for_release must remain false")
+    for key in ("provenance_manifest_errors", "rune_a11y_provenance_errors", "stale_provenance_entries"):
+        if summary.get(key, 0) != 0:
+            failures.append(f"community policy: {summary.get(key)} {key} block community release")
+    if summary.get("license_files_verified") is not True:
+        failures.append("community policy: pinned license files were not verified")
+    packages = inventory.get("packages") or []
+    if summary.get("traceable_packages") != len(packages) - 1:
+        failures.append("community policy: all non-allowed packages must remain traceable")
+    allowed = policy["allowedUnknowns"][0]
+    allowed_pkg = next(
+        (p for p in packages if p.get("name") == allowed["name"] and p.get("version") == allowed["version"]),
+        None,
+    )
+    if allowed_pkg is None:
+        failures.append("community policy: allowed rune-a11y package missing from inventory")
+    else:
+        if allowed_pkg.get("license") != "UNKNOWN" or allowed_pkg.get("licenseStatus") != "unknown":
+            failures.append("community policy: rune-a11y must stay license UNKNOWN/unknown")
+        if allowed_pkg.get("kind") != "rune-git":
+            failures.append("community policy: rune-a11y kind must remain rune-git")
+        if not allowed_pkg.get("licenseFiles") or not allowed_pkg.get("noticeFiles"):
+            failures.append("community policy: rune-a11y notice/license files must be included")
+        license_hashes = {item.get("sha256") for item in allowed_pkg.get("licenseFiles") or []}
+        for label, expected_hash in COMMUNITY_REQUIRED_TEXTS.items():
+            if expected_hash not in license_hashes:
+                failures.append(
+                    f"community policy: rune-a11y missing required notice text {label} ({expected_hash})"
+                )
+        notice_paths = set(allowed_pkg.get("noticeFiles") or [])
+        if "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md" not in notice_paths:
+            failures.append("community policy: rune-a11y pinned notice missing from noticeFiles")
+    if not any(
+        u.get("id") == allowed["id"] and u.get("status") == "UNKNOWN"
+        for u in inventory.get("unknowns") or []
+    ):
+        failures.append("community policy: rune-a11y UNKNOWN entry must be retained")
+    for entry in packages:
+        if entry is allowed_pkg:
+            continue
+        pkg_id = f"{entry.get('name')}@{entry.get('version')}"
+        if entry.get("licenseStatus") != "traceable":
+            failures.append(f"community policy: package {pkg_id} is not traceable")
+        if not isinstance(entry.get("license"), str) or entry["license"] in ("", "UNKNOWN"):
+            failures.append(f"community policy: package {pkg_id} has no valid license")
+        if entry.get("noticeRequired") and not entry.get("noticeFiles"):
+            failures.append(f"community policy: package {pkg_id} missing notice files")
+        for item in entry.get("licenseFiles") or []:
+            if not item.get("sha256") or not item.get("bundlePath"):
+                failures.append(f"community policy: package {pkg_id} has incomplete license record")
+    for path in COMMUNITY_REQUIRED_RELEASE_FILES:
+        if not isinstance(files.get(path), bytes):
+            failures.append(f"community policy: required release file missing: {path}")
+    for label, expected_hash in COMMUNITY_REQUIRED_TEXTS.items():
+        bundle_path = f"licenses/texts/{expected_hash}.txt"
+        data = files.get(bundle_path)
+        if not isinstance(data, bytes):
+            failures.append(f"community policy: required license text missing: {label} ({bundle_path})")
+        elif sha256_bytes(data) != expected_hash:
+            failures.append(f"community policy: required license text hash mismatch: {label}")
+    for path, expected_hash in COMMUNITY_REQUIRED_RAW_BUNDLE_FILES.items():
+        data = files.get(path)
+        if not isinstance(data, bytes):
+            failures.append(f"community policy: required notice/bundle file missing: {path}")
+        elif sha256_bytes(data) != expected_hash:
+            failures.append(f"community policy: required notice/bundle file hash mismatch: {path}")
+    notices = files.get("THIRD_PARTY_NOTICES.md")
+    licenses_md = files.get("THIRD_PARTY_LICENSES.md")
+    notices_text = notices.decode("utf-8", errors="replace") if isinstance(notices, bytes) else ""
+    licenses_text = licenses_md.decode("utf-8", errors="replace") if isinstance(licenses_md, bytes) else ""
+    if "rune-a11y" not in notices_text or "AccessKit" not in notices_text:
+        failures.append("community policy: THIRD_PARTY_NOTICES.md lacks rune-a11y notice attribution")
+    for expected_hash in COMMUNITY_REQUIRED_TEXTS.values():
+        if f"### SHA-256 `{expected_hash}`" not in licenses_text:
+            failures.append(
+                f"community policy: THIRD_PARTY_LICENSES.md lacks required full text {expected_hash}"
+            )
+    for entry in packages:
+        for item in entry.get("licenseFiles") or []:
+            bundle_path = item.get("bundlePath")
+            expected_hash = item.get("sha256")
+            if not isinstance(bundle_path, str) or not isinstance(expected_hash, str):
+                continue
+            data = files.get(bundle_path)
+            if not isinstance(data, bytes):
+                failures.append(
+                    f"community policy: bundled license text missing: {entry.get('name')} {bundle_path}"
+                )
+            elif sha256_bytes(data) != expected_hash:
+                failures.append(
+                    f"community policy: bundled license text hash mismatch: {entry.get('name')} {bundle_path}"
+                )
+    if sbom.get("bomFormat") != "CycloneDX" or sbom.get("specVersion") != "1.5":
+        failures.append("community policy: SBOM must remain CycloneDX 1.5")
+    components = sbom.get("components") or []
+    root_name = (inventory.get("scope") or {}).get("package")
+    expected_names = {p.get("name") for p in packages if p.get("name") != root_name}
+    sbom_names = {c.get("name") for c in components}
+    if sbom_names != expected_names:
+        failures.append("community policy: SBOM component names differ from inventory packages")
+    if len(components) != len(packages) - 1:
+        failures.append("community policy: SBOM component count differs from inventory packages")
+    rune_a11y_component = next((c for c in components if c.get("name") == "rune-a11y"), None)
+    if rune_a11y_component is None or not any(
+        str(item.get("name", "")).startswith("UNKNOWN")
+        for item in rune_a11y_component.get("licenses") or []
+    ):
+        failures.append("community policy: SBOM must retain rune-a11y UNKNOWN license state")
+    sbom_file = files.get("THIRD_PARTY_SBOM.cdx.json")
+    if not isinstance(sbom_file, bytes):
+        failures.append("community policy: THIRD_PARTY_SBOM.cdx.json is not generated")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", required=True, type=Path)
@@ -2737,7 +3069,15 @@ def main() -> int:
     parser.add_argument(
         "--require-clear",
         action="store_true",
-        help="fail closed unless every package license/notice is traceable; Preview/stable gate",
+        help="fail closed unless every package license/notice is traceable (strict/commercial gate)",
+    )
+    parser.add_argument(
+        "--community-release-policy",
+        type=Path,
+        help=(
+            "explicit owner-approved open-source-community notice-preserved policy; "
+            "requires --require-clear; strict invocation without this policy is unchanged"
+        ),
     )
     parser.add_argument(
         "--verify-output",
@@ -2745,11 +3085,18 @@ def main() -> int:
         help="after generation, verify generated bundle hashes/files against inventory",
     )
     args = parser.parse_args()
+    if args.community_release_policy is not None and not args.require_clear:
+        fail("--community-release-policy requires --require-clear")
     try:
         inputs = read_inputs()
         inventory, sbom, files = build_outputs(inputs)
         if args.require_clear:
-            failures = require_clear_failures(inventory)
+            if args.community_release_policy is not None:
+                failures = community_policy_failures(
+                    inventory, sbom, files, args.community_release_policy
+                )
+            else:
+                failures = require_clear_failures(inventory)
             if failures:
                 fail(
                     "; ".join(failures[:12])
@@ -2774,6 +3121,13 @@ def main() -> int:
     except LicenseError as error:
         fail(str(error))
     summary = inventory["summary"]
+    if args.community_release_policy is not None:
+        print(
+            "COMMUNITY_RELEASE_POLICY: PASS mode=open-source-community "
+            "channel=preview unsigned=true notarized=false appleTrustClaim=false "
+            "allowed_unknown=license:rune-a11y@0.0.1 "
+            "strict_require_clear_default=preserved"
+        )
     print(
         "DESKTOP_RELEASE_INPUTS: OK "
         f"packages={len(inputs['packages'])} rune_git={len(inputs['rune_packages'])} "
