@@ -1,0 +1,2 @@
+   Compiling proxybot-desktop-spike v0.0.1 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d3-rune-shell/desktop)
+    Finished `release` profile [optimized] target(s) in 10.42s

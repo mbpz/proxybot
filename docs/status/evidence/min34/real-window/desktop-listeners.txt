@@ -1,0 +1,3 @@
+COMMAND     PID USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+proxybot- 22798 doug   17u  IPv4 0x2ffcec7bf1276b2a      0t0  TCP 127.0.0.1:61559 (LISTEN)
+proxybot- 22798 doug   18u  IPv4 0x99078853b23ef665      0t0  TCP 127.0.0.1:61560 (LISTEN)

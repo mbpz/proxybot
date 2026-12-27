@@ -1,13 +1,59 @@
 {
   "events": [
-    {"t": 0.80, "type": "tap", "key": "theme-toggle"},
-    {"t": 1.20, "focus_key": "draft-input", "ring": false},
-    {"t": 1.40, "type": "type", "text": "中文真实窗口输入 ✓", "every": 0.05},
-    {"t": 2.60, "type": "wheel", "key": "rows-scroll", "dy": -900},
-    {"t": 2.70, "type": "wheel", "key": "rows-scroll", "dy": -900},
-    {"t": 2.80, "type": "wheel", "key": "rows-scroll", "dy": -900},
-    {"t": 2.90, "type": "wheel", "key": "rows-scroll", "dy": -900},
-    {"t": 3.40, "type": "tap", "key": "copy-button"},
-    {"t": 4.20, "type": "tap", "key": "paste-button"}
+    {
+      "t": 0.8,
+      "type": "tap",
+      "key": "theme-toggle"
+    },
+    {
+      "t": 1.2,
+      "focus_key": "draft-input",
+      "ring": false
+    },
+    {
+      "t": 1.4,
+      "type": "type",
+      "text": "中文真实窗口输入 ✓",
+      "every": 0.05
+    },
+    {
+      "t": 2.6,
+      "type": "wheel",
+      "key": "rows-scroll",
+      "dy": -900
+    },
+    {
+      "t": 2.7,
+      "type": "wheel",
+      "key": "rows-scroll",
+      "dy": -900
+    },
+    {
+      "t": 2.8,
+      "type": "wheel",
+      "key": "rows-scroll",
+      "dy": -900
+    },
+    {
+      "t": 2.9,
+      "type": "wheel",
+      "key": "rows-scroll",
+      "dy": -900
+    },
+    {
+      "t": 3.4,
+      "type": "tap",
+      "key": "copy-button"
+    },
+    {
+      "t": 4.05,
+      "focus_key": "draft-input",
+      "ring": false
+    },
+    {
+      "t": 4.2,
+      "type": "tap",
+      "key": "paste-button"
+    }
   ]
 }
