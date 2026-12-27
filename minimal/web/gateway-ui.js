@@ -139,9 +139,53 @@
   }
 
   function transportLabel(transport) {
-    if (transport === "wireguard") return "WireGuard (Release Candidate, opt-in)";
-    if (transport === "singbox") return "SingBox (Beta compatibility)";
+    if (transport === "wireguard") return "WireGuard (advanced developer opt-in — VPN, not Wi-Fi-only)";
+    if (transport === "singbox") return "SingBox (Wi-Fi-only transparent gateway · macOS Beta)";
     return "none";
+  }
+
+  function doctorStatusLabel(status) {
+    switch (status) {
+      case "info": return "INFO";
+      case "ok": return "OK";
+      case "warning": return "WARN";
+      case "blocked": return "BLOCKED";
+      default: return "UNKNOWN";
+    }
+  }
+
+  function doctorStatusClass(status) {
+    switch (status) {
+      case "ok": return "health-running";
+      case "info": return "identity-local";
+      case "warning": return "health-warn";
+      case "blocked": return "health-bad";
+      default: return "health-muted";
+    }
+  }
+
+  function doctorSummary(report) {
+    if (!report) return "Gateway availability unavailable.";
+    const checks = Array.isArray(report.checks) ? report.checks : [];
+    const blocked = checks.filter((check) => check.status === "blocked").length;
+    const warning = checks.filter((check) => check.status === "warning").length;
+    const unknown = checks.filter((check) => check.status === "unknown").length;
+    const overall = doctorStatusLabel(report.overall);
+    const effective = report.effective_transport || "unknown";
+    return `${overall} · ${effective} · ${blocked} blocked · ${warning} warning · ${unknown} unknown · ${checks.length} checks`;
+  }
+
+  function doctorChecks(report) {
+    const checks = report && Array.isArray(report.checks) ? report.checks : [];
+    return checks.map((check) => ({
+      id: check.id || "",
+      title: check.title || check.id || "check",
+      status: check.status || "unknown",
+      statusLabel: doctorStatusLabel(check.status),
+      statusClass: doctorStatusClass(check.status),
+      detail: check.detail || "",
+      hint: check.hint || "",
+    }));
   }
 
   function peerStatusText(peer) {
@@ -193,6 +237,10 @@
     identityLabel,
     identityClass,
     transportLabel,
+    doctorStatusLabel,
+    doctorStatusClass,
+    doctorSummary,
+    doctorChecks,
     peerStatusText,
     timelineLabel,
     policyClass,

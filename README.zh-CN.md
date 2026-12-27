@@ -35,9 +35,11 @@ Gatekeeper 通过；历史 2.1.1 早于 Gateway 且保持不变。
 - **抓包工具** — SQLite 历史记录、按当前窗口或精确主机导出 HAR，以及在 macOS
   上复制为 `sh`/`zsh` 可用的 cURL 命令。
 - **规则** — 通过可编辑的 YAML 按域名后缀归类应用，并提供固定证书应用的直通列表。
-- **Gateway Beta** — 仅支持 macOS 的透明 Gateway；Rust 原生 WireGuard RC opt-in 路径
-  不需要 root/TUN/pf/sing-box，显式 SingBox Beta 兼容路径保留 TUN + 外置 GPL-3.0
-  sing-box 边界，发布包不捆绑 sing-box 二进制或源码。
+- **Gateway Beta** — 仅支持 macOS 的透明 Gateway。普通 **Wi-Fi-only** 网关只使用
+  透明 SingBox/TUN/pf 路径（手机 Wi-Fi 网关设为 Mac 局域网 IP、HTTP 代理关闭）；
+  需要 root/TUN/pf 及单独安装的 GPL-3.0 sing-box（不捆绑）。WireGuard 是显式的
+  高级/开发者 VPN opt-in（**不是 Wi-Fi-only**）：手机必须运行 WireGuard 客户端、导入
+  配置/QR 并开启 VPN 隧道。
 - **原生桌面 Preview** — 基于 Rune 的纯 Rust macOS arm64 客户端，通过共享
   engine 提供 Traffic、Devices、Gateway 和 Setup 页面。社区构建未签名；
   Windows x64 仅完成编译验证。
@@ -91,11 +93,19 @@ Explicit proxy  <LAN IP>:8088
 CA page         http://<LAN IP>:8090/
 ```
 
-1. 将测试设备连接到同一网络，把 HTTP 代理设为 `<LAN IP>:8088`。
-2. 在设备上打开 `http://<LAN IP>:8090/` 并安装 ProxyBot CA。
-3. iOS 还需在 **Settings → General → About → Certificate Trust Settings** 中
-   开启完全信任；Android 则将其安装为用户 CA。
-4. 访问 `https://example.com`，请求会出现在 **Live** 标签页中。
+1. 将手机连接到同一 Wi‑Fi。在 Web UI **Setup** 中显示**公开 CA 二维码**，手机相机
+   扫码打开公开 CA 页面（`http://<LAN IP>:8090/`）→ 点击**下载 CA 证书** → 在手机上
+   **手动安装并信任** `ca.crt`：
+   - iOS：设置 → 通用 → VPN 与设备管理 → 安装描述文件；再进入 设置 → 通用 → 关于本机
+     → 证书信任设置，对 “ProxyBot Local CA” 开启完全信任。
+   - Android：设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书；在 受信任的凭据 → 用户
+     中确认 `ProxyBot Local CA`。
+2. 手机只修改 Wi‑Fi 设置：默认显式代理在 Wi‑Fi → 配置代理 → 手动 填
+   `<LAN IP>:8088`，保持路由器/网关与 DNS 不变。（可选 macOS Beta **Wi‑Fi-only 网关**：
+   手机 Wi‑Fi 网关 = Mac 局域网 IP，HTTP 代理关闭；需要 Mac root/TUN/pf 与单独安装的
+   GPL-3.0 sing-box，ProxyBot 不捆绑且不自提权；详见 [Gateway 指南](docs/gateway-beta.md)。）
+3. 访问 `https://example.com`，请求会出现在 **Live** 标签页中。只传输公开 `ca.crt`；
+   切勿分享 `ca.key`、私钥或 peer 配置。
 
 显式代理不会修改宿主机的路由。ProxyBot 停止后，只影响配置了该代理的应用。
 
@@ -132,46 +142,53 @@ ProxyBot CA 在 Android 上以**用户 CA**安装；不需要 root，当前 Prev
 - **WebSocket** — 按主机查看捕获的 WebSocket 帧。
 - **TLS** — 查看被拦截的 SNI 尝试、直通状态，以及握手失败的排查提示。
 - **Rules** — 编辑应用归类规则，保存后立即重新加载。
-- **Setup** — 查看代理与 CA 配置说明，下载 CA 或扫描二维码。
+- **Setup** — 公开 CA 二维码（扫码 → 公开 CA 页面 → 下载 `ca.crt` → 手动安装/信任）、Wi‑Fi-only HTTP 代理/透明 SingBox 网关说明与只读可用性检查，以及独立的 WireGuard VPN 高级/开发者 opt-in（非 Wi-Fi-only）。
 
 ## Gateway Beta（macOS）
 
-Gateway 仅支持 macOS，适合无法使用 HTTP 代理的设备或应用。**MIN-26 决策
-（ADR-0020，2026-12-27）：Gateway 保持 Beta；WireGuard 保持 Release Candidate
-opt-in；旧默认 `gateway start` 仍为 SingBox Beta 兼容；不做 GA/默认切换，也不
-声称稳定版 Gateway Release。** 物理 iPhone/Android/桌面 WireGuard 矩阵证据
-仍缺失（MIN-24 未覆盖；社区 Preview 建议标 Canceled/非阻塞，不声称真机验收）。
+Gateway 仅支持 macOS。按 [ADR-0021](docs/adr/0021-wifi-only-gateway-and-ca-onboarding.md)，
+普通 **Wi-Fi-only 网关**只指透明 SingBox/TUN/pf 路径：手机 Wi-Fi **路由器/网关**设为
+Mac 可达的局域网 IPv4，**HTTP 代理关闭**（DNS 可保持路由器默认）；Gateway 停止后请将
+Wi‑Fi 恢复为自动。它需要 macOS **root/TUN/pf** 及单独安装、未经修改的 **GPL-3.0
+sing-box**（以 `-tags with_gvisor` 构建；ProxyBot 不捆绑、不分发、不自提权；运营者自行
+负责 GPL 合规）。先运行 `proxybot gateway doctor`；blocked/warning/unknown 都不能视为
+ready。手机无法设置 Wi‑Fi 网关或 Mac 条件不可用时，请使用显式 HTTP 代理。
 
-- **WireGuard（Release Candidate，opt-in）**：显式
-  `--transport wireguard`；不需要 root/TUN/pf/launchd/sing-box。
-- **SingBox Beta 兼容**：旧默认；需要 root/TUN/pf 及用户自行提供、经
-  `-tags with_gvisor` 构建的 sing-box v1.14.4 兼容二进制（ProxyBot 不捆绑）。
-  显式 `--transport singbox` 保持为回退/回滚路径。
+**仅高级/开发者 — WireGuard VPN opt-in（不是 Wi‑Fi-only）：** WireGuard 是 VPN 协议，
+手机必须运行 WireGuard 客户端、导入一次性 peer 配置/QR 并开启 VPN 隧道；只改手机 Wi‑Fi
+网关/HTTP 代理字段无法建立连接。它不属于普通引导流程，只能显式选择
+`--transport wireguard`（无需 root/TUN/pf/sing-box）。
 
-源码版本 **2.2.0** 包含 Rust WireGuard Gateway RC，并已作为未签名社区版发布；
-历史 2.1.1 早于 Gateway。
+默认 `gateway start` 仍为透明 SingBox/TUN/pf 路径（Beta），显式
+`--transport singbox` 为回退/回滚；不做 GA/默认切换（ADR-0020）。两个后端共享全主机
+exclusive lease，不能并行；切换保留 WireGuard peers、设备登记、旧 Gateway 状态和 SQLite
+抓包历史。`proxybot gateway doctor` 输出类型化兼容性报告（root/TUN/pf、外部 sing-box
+可用性/版本提示、lease 冲突、WireGuard 前置条件与迁移提示），unknown 不会报告成功。
+物理 iPhone/Android/桌面 WireGuard 矩阵证据仍缺失（MIN-24 未覆盖；社区 Preview 建议标
+Canceled/非阻塞，不声称真机验收）。
 
 ```bash
-# 终端 1：普通用户启动本地 HTTP 代理/捕获入口
+# 终端 1：作为本地捕获入口的 HTTP 代理
 proxybot start --no-open
 
-# WireGuard Release Candidate opt-in（无需 root/TUN/pf/sing-box）
+# 普通 Wi-Fi-only 透明网关（root + 外部 sing-box）
+proxybot gateway doctor
+sudo proxybot gateway start --transport singbox --singbox /path/to/sing-box
+proxybot gateway status
+sudo proxybot gateway stop          # 恢复 pf/转发与 Wi‑Fi 自动
+
+# 高级/开发者 WireGuard VPN opt-in（不是 Wi‑Fi-only；手机需 WireGuard 客户端/VPN）
 proxybot gateway peer add "Phone" --qr terminal
 proxybot gateway start --transport wireguard
 proxybot gateway status
-proxybot gateway stop                # 释放 daemon/lease/端口；设备 Wi-Fi 恢复自动
-
-# 回退/回滚：显式 SingBox Beta 兼容（root + 外部 sing-box）
-sudo proxybot gateway start --transport singbox --singbox /path/to/sing-box
-sudo proxybot gateway stop
-proxybot gateway doctor
+proxybot gateway stop
 ```
 
-WireGuard 模式下在设备导入一次性 WireGuard 配置/QR；SingBox 模式下将设备
-Wi-Fi **网关**设为 Mac 局域网 IP 并关闭 HTTP 代理。Gateway 停止后请将设备
-恢复为自动获取网络配置。切换后端会保留 WireGuard peers、设备登记和 SQLite
-抓包历史。Gateway 不会解密 UDP、QUIC 或 DNS，无法拦截证书固定应用，也不会
-在 Wi-Fi/IP 变化后自动重配网络。详见 [Gateway 指南](docs/gateway-beta.md)、
+证书流程统一：在 Setup 扫描公开 CA 二维码 → 打开公开 CA 页面
+（`http://<LAN IP>:8090/`）→ 下载 `ca.crt` → 在手机上手动安装并信任（iOS 描述文件 +
+证书信任设置；Android 用户 CA 位于 受信任的凭据 → 用户）。切勿分享 `ca.key`、私钥或
+peer 配置/QR。Gateway 不会解密 UDP、QUIC 或 DNS，无法拦截证书固定应用，也不会在
+Wi-Fi/IP 变化后自动重配网络。详见 [Gateway 指南](docs/gateway-beta.md)、
 [兼容/迁移/回滚矩阵](docs/gateway-compatibility-migration.md) 和
 [社区发布说明](docs/gateway-release-notes.md)。
 

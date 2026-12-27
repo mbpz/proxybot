@@ -35,8 +35,9 @@ use the upcoming unsigned community `minimal-v2.2.0` release when the supervisor
 
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI
-phone --Wi-Fi gateway-----> Mac TUN  --> SingBox Beta compatibility (macOS only)
-phone --WireGuard---------> Rust WG  --> WireGuard Release Candidate opt-in (macOS only)
+phone --Wi-Fi gateway-----> Mac TUN  --> Wi-Fi-only Gateway Beta (macOS; transparent SingBox/TUN/pf)
+Advanced/developer opt-in only (NOT Wi-Fi-only):
+phone --WireGuard VPN-----> Rust WG  --> WireGuard VPN (requires WireGuard client/config/VPN on phone)
 ```
 
 ## Modes
@@ -44,9 +45,16 @@ phone --WireGuard---------> Rust WG  --> WireGuard Release Candidate opt-in (mac
 | Mode | Status | Device setting | Admin |
 | --- | --- | --- | --- |
 | Explicit HTTP proxy | **Supported / default on macOS; Windows release + CI passed, physical-device lane Canceled (hardware unavailable; not passed)** | Wi-Fi HTTP proxy `<computer>:8088` | No |
-| Gateway (Rust WireGuard-first; SingBox Beta compatibility) | **Beta / macOS only** | WireGuard RC opt-in (`--transport wireguard`); or Wi-Fi gateway for SingBox Beta compatibility | WireGuard: no; SingBox: root/TUN/pf |
+| Wi-Fi-only Gateway (transparent SingBox/TUN/pf) | **Beta / macOS only** | Wi-Fi Router/Gateway = Mac LAN IP; HTTP proxy = Off; DNS can stay on router | Yes: macOS root/TUN/pf + separately installed GPL-3.0 sing-box (not bundled) |
+| Advanced/developer WireGuard VPN opt-in | **RC opt-in / macOS only; NOT Wi-Fi-only** | Phone must run a WireGuard client, import peer config/QR, and enable VPN tunnel | No root/TUN/pf/sing-box |
 | Passive sniff | Experimental / macOS only | none (same interface) | Yes (BPF) |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | do not use | — |
+
+Ordinary Wi-Fi-only gateway mode is **only** the transparent SingBox/TUN/pf path
+(ADR-0021). WireGuard is a VPN protocol: it requires a WireGuard client and
+tunnel on the phone, cannot be enabled by setting only phone Wi-Fi gateway or
+HTTP proxy fields, and is kept as an explicit advanced/developer opt-in outside
+ordinary onboarding.
 
 The explicit proxy is the only Core capture mode. It covers apps that honour the
 system proxy; apps with certificate pinning can still reject MITM.
@@ -58,9 +66,21 @@ proxybot start
 # Web UI: http://127.0.0.1:8899
 ```
 
-- Set the device Wi-Fi HTTP proxy to `<computer LAN IP>:8088`.
-- Install/trust the CA from `http://<computer LAN IP>:8090/`; iOS also needs
-  Certificate Trust Settings.
+- Set the phone Wi-Fi HTTP proxy to `<computer LAN IP>:8088` (leave Router/Gateway
+  and DNS unchanged).
+- In the Web UI **Setup** tab, show the public CA QR code. On the phone scan it
+  with the camera → open the public CA page (`http://<computer LAN IP>:8090/`) →
+  tap **Download CA certificate** → manually install and trust it:
+  - iOS: Settings → General → VPN & Device Management → install the profile, then
+    Settings → General → About → Certificate Trust Settings → enable full trust
+    for “ProxyBot Local CA”.
+  - Android: Settings → Security → Encryption & credentials → Install a
+    certificate → CA certificate; confirm “ProxyBot Local CA” under Trusted
+    credentials → User. Android 7+ user CAs only affect clients that honor them;
+    MIUI/OEM browsers, system tools and certificate-pinned apps may warn or fail.
+    Do not disable security warnings or root the phone.
+  - Only transfer the public `ca.crt`; never share `ca.key`, private keys or peer
+    configs/QRs.
 - No pf, NAT, IP forwarding or admin rights.
 - A stopped ProxyBot only affects proxied apps; the device can still browse.
 - The data directory is a single-writer profile: `profile.lock` is held via an
@@ -77,47 +97,50 @@ proxybot start
   retroactively enforce the negotiation. See
   [`docs/profile-lease-protocol.md`](../docs/profile-lease-protocol.md).
 
-## Gateway Beta
+## Wi-Fi-only Gateway Beta (macOS, transparent SingBox/TUN/pf)
 
-Recommended only for testing. Gateway remains **Beta**; the MIN-26 decision
-(ADR-0020) keeps WireGuard as **Release Candidate, opt-in** and keeps the
-legacy default as **SingBox Beta compatibility** — no GA, default switch or
-stable Gateway Release is claimed. Keep the device on automatic networking when
-the gateway is not running; a failed gateway can leave the device without
-internet. Physical iPhone/Android/desktop WireGuard matrix evidence is not
-available (MIN-24 uncovered; recommended Canceled/non-blocking for community
-Preview), so use the current source/local unsigned community build for Gateway
-on macOS.
+See [ADR-0021](../docs/adr/0021-wifi-only-gateway-and-ca-onboarding.md) and
+[Gateway Beta](docs/gateway-beta.md) for the decision record. Gateway remains
+**Beta**; the ordinary Wi-Fi-only gateway is the existing transparent
+SingBox/TUN/pf path and is macOS-only. The Rust WireGuard data plane remains
+available only as an explicit **advanced/developer VPN opt-in** and is **not**
+a Wi-Fi-only gateway path (it requires a WireGuard client, peer config/QR and
+VPN tunnel on the phone). No GA, default switch, stable Gateway Release or
+physical-device acceptance is claimed.
 
-Prerequisites:
+Phone-side steps (Wi-Fi only): set the phone Wi-Fi **Router/Gateway** to the
+Mac's reachable LAN IPv4 and set **HTTP proxy = Off**; DNS can stay on the
+router. Leave Wi-Fi on automatic when Gateway is not running.
 
-- Current source version **2.2.0** unsigned community build (prepared for
-  upcoming `minimal-v2.2.0`; includes Rust WireGuard Gateway RC). Published
-  2.1.1 predates the Gateway code; see Install/Local development and
-  `docs/gateway-release-notes.md`.
-- ProxyBot running as the normal user (default local proxy ports `8088/8089`).
-- WireGuard RC opt-in: no root/TUN/pf/launchd/sing-box required.
-- SingBox Beta compatibility: macOS root/TUN/pf + user-supplied sing-box
-  v1.14.4-compatible built with `-tags with_gvisor` (not bundled; see
-  `docs/legal/sing-box.md`).
+Prerequisites are explicit:
+
+- **macOS root/admin** privileges for TUN/pf and sing-box supervision (operator
+  runs `sudo proxybot gateway start ...` or installs a LaunchDaemon; ProxyBot
+  does not self-elevate).
+- A separately installed, unmodified **GPL-3.0 `sing-box`** built with
+  `-tags with_gvisor` (v1.14.4-compatible baseline). ProxyBot does **not**
+  bundle, link or redistribute sing-box; operator GPL compliance and
+  installation are the operator's responsibility.
+- ProxyBot running as the normal user (default local capture proxy
+  `127.0.0.1:8088`).
+- Run `proxybot gateway doctor` first; it is read-only and never executes a
+  user-supplied path or prints secrets. `BLOCKED`, `WARN` and `UNKNOWN` checks
+  are not "ready". If root/TUN/pf or external sing-box is unavailable, or the
+  phone/OS cannot set a Wi-Fi gateway address, fall back to explicit HTTP proxy
+  with an honest explanation.
 
 ```bash
-# terminal 1 (normal user; same --data-dir/ports for both backends)
+# terminal 1 (normal user; same --data-dir/ports)
 proxybot start --no-open
 
-# terminal 2: WireGuard Release Candidate opt-in (no root/TUN/pf/sing-box)
-proxybot gateway peer add "Phone" --qr terminal
-proxybot gateway start --transport wireguard
-proxybot gateway status
-proxybot gateway stop                # release daemon/lease/ports; restore device Wi-Fi automatic
-
-# Fallback/rollback: explicit SingBox Beta compatibility (root + external sing-box)
+# terminal 2: read-only availability check, then ordinary Wi-Fi-only Gateway
+proxybot gateway doctor
 sudo proxybot gateway start --transport singbox --singbox /path/to/sing-box
-sudo proxybot gateway stop
-proxybot gateway doctor              # typed preflight, lease/state, rollback hints
+proxybot gateway status
+sudo proxybot gateway stop           # restore pf/forwarding/Wi-Fi automatic
 ```
 
-Optional policies:
+Optional policies (SingBox path):
 
 ```bash
 sudo proxybot gateway start --block-quic       # UDP/443 reject for fallback test
@@ -125,10 +148,11 @@ sudo proxybot gateway start --devices minimal/examples/devices.json
 proxybot singbox-config --block-quic           # generate config only
 ```
 
-Device setting: Wi-Fi **gateway** = Mac LAN IP, HTTP proxy off, DNS may stay on
-the router.
+The local Web UI **Setup** and **Gateway** tabs show the same read-only
+availability checks (privileges, external sing-box, lease, local capture proxy,
+TUN/pf warnings/unknown) and never report unknown/blocked checks as ready.
 
-What Gateway Beta does:
+What the transparent Gateway does:
 
 - TUN ingress, TLS SNI sniffing, TCP/443 → Hudsucker MITM.
 - TCP/80 → transparent adapter → Hudsucker; HTTP/80 identity is unknown.
@@ -147,6 +171,33 @@ What it does not do:
 - Stable physical device identity (`device_id` remains NULL; `confidence` is
   `inferred` for static metadata), exact ingress `connection_id`, and multiple
   devices behind one source IP/NAT (adapter deferred in ADR-0013).
+
+## Advanced/developer WireGuard VPN opt-in (not Wi-Fi-only)
+
+WireGuard is a VPN protocol, not an ordinary Wi-Fi-only gateway. The phone must
+run a WireGuard client, import a one-time peer config/QR, and enable a VPN
+tunnel; changing only phone Wi-Fi gateway/HTTP-proxy fields cannot establish
+WireGuard. It is out of ordinary onboarding. When explicitly selected it does
+not require root/TUN/pf/launchd/sing-box.
+
+```bash
+proxybot gateway peer add "Phone" --qr terminal
+proxybot gateway start --transport wireguard
+proxybot gateway status
+proxybot gateway stop
+proxybot gateway doctor --transport wireguard
+```
+
+Device DNS defaults to `10.7.0.1` (relayed to the configured upstream);
+AllowedIPs are IPv4-first `0.0.0.0/0`. Effective policy: IPv4 TCP/80 and
+TCP/443 captured; UDP/53 to the WireGuard server relayed to the configured
+upstream; other UDP including QUIC/UDP/443 and IPv6 fail-closed blocked and
+counted; no direct UDP NAT or QUIC/DNS decryption/inspection is claimed.
+`--block-quic` is unsupported for WireGuard and rejected rather than reported
+as direct. One-time device private keys/config/QR are printed to stdout only
+and never persisted by ProxyBot or shown in the Web UI. The default `gateway
+start` remains SingBox; WireGuard is selected only with `--transport
+wireguard`.
 
 Full guide: [`docs/gateway-beta.md`](../docs/gateway-beta.md).
 Status: [`docs/status.md`](../docs/status.md).
@@ -239,7 +290,7 @@ Releases use `.github/workflows/minimal-release.yml`.
 
 ```bash
 proxybot start                 # HTTP proxy + web UI
-proxybot gateway start         # Gateway Beta (root; sing-box required)
+proxybot gateway start --transport singbox  # Wi-Fi-only Gateway Beta (root + external sing-box required)
 proxybot gateway status
 proxybot gateway stop
 proxybot singbox-config --help
@@ -259,7 +310,7 @@ Web UI:
 - **TLS** — SNI attempts and interception/passthrough state, runtime passthrough
   path, and possible-cause hints for TLS errors (one alert is not proof of
   certificate pinning).
-- **Setup** — HTTP proxy instructions, Gateway Beta status, CA page, QR code.
+- **Setup** — public CA QR (scan → public CA page → download `ca.crt` → manual install/trust), Wi-Fi-only HTTP proxy and transparent SingBox Gateway guidance with read-only availability checks, and a separate advanced/developer WireGuard VPN opt-in (not Wi-Fi-only).
 - **Rules** — editable YAML app classification.
 
 ## Identity fields

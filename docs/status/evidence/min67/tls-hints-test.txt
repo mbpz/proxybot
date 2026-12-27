@@ -1,0 +1,6 @@
+ok - CertificateUnknown lists CA trust and pinning as possibilities without a verdict
+ok - unknown_ca and bad certificate are treated as possible causes
+ok - handshake EOF distinguishes EOF, pinning, CA trust and network interruption
+ok - timeouts surface network and early handshake candidates
+ok - empty and unknown errors return the full candidate list
+tls-hints tests: 5 passed

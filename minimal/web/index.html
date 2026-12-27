@@ -204,7 +204,12 @@
           <button id="gateway-open-setup" class="action" type="button">Gateway setup</button>
         </div>
       </div>
-      <p class="muted">Read-only transport status from local daemon/supervisor state. Counters marked unknown are unavailable, never fabricated. DNS and QUIC are not decrypted or inspected; no physical-device validation is claimed.</p>
+      <p class="muted">Read-only transport status from local daemon/supervisor state. Ordinary Wi-Fi-only Gateway = transparent SingBox/TUN/pf (macOS root + separately installed external GPL-3.0 sing-box; not bundled). WireGuard is an advanced developer opt-in VPN, not Wi-Fi-only. Counters marked unknown are unavailable, never fabricated; DNS and QUIC are not decrypted or inspected; no physical-device validation is claimed.</p>
+      <div id="gateway-tab-doctor" class="gateway-block">
+        <h3>Availability (read-only doctor)</h3>
+        <div id="gateway-tab-doctor-summary" class="gateway-summary" role="status" aria-live="polite">Loading Gateway availability…</div>
+        <div id="gateway-tab-doctor-checks"></div>
+      </div>
       <div id="gateway-summary" class="gateway-summary" role="status" aria-live="polite">Loading Gateway status…</div>
       <div id="gateway-content"></div>
     </div>
@@ -221,45 +226,71 @@
 
   <section id="view-setup" class="hidden">
     <div class="panel">
-      <h2>Connect a device</h2>
+      <h2>Connect a device — Wi-Fi only</h2>
+      <p class="muted">Ordinary phone setup changes only the phone's Wi-Fi settings; it does not require a WireGuard client or VPN app. Scan the public CA QR code to open the LAN CA page, download <code>ca.crt</code>, and install it manually.</p>
       <div class="row">
-        <div style="flex:1 1 420px">
-          <p><strong>Mode 1 — HTTP proxy (supported, no admin)</strong><br />
-            Set the device Wi-Fi HTTP proxy to <code id="proxy-addr">…</code>, then open
-            <code id="ca-page">…</code> on the device and install the CA.</p>
-          <details id="gateway-setup" open>
-            <summary><strong>Mode 2 — Gateway (Rust WireGuard first: Release Candidate opt-in; macOS Beta)</strong></summary>
-            <p class="muted">Release Candidate opt-in Rust WireGuard data plane for macOS, selected with <code>--transport wireguard</code>. This path does not require root, TUN/pf, or sing-box. The legacy default <code>gateway start</code> remains SingBox Beta compatibility until the MIN-26 GA decision. Local automated tests are not a claim of physical phone/browser validation.</p>
-            <ol class="steps">
-              <li><strong>Start ProxyBot capture:</strong> <code>proxybot start</code> as the normal desktop user.</li>
-              <li><strong>Add a peer (one-time QR/config):</strong> <code>proxybot gateway peer add "Phone" --qr terminal</code>.
-                The device private key, config, and QR are printed once to the terminal only; they are not persisted by ProxyBot or shown in this web UI.
-                Manage peers with <code>proxybot gateway peer list</code>, <code>proxybot gateway peer rename &lt;ID&gt; "New name"</code>, and <code>proxybot gateway peer revoke &lt;ID&gt;</code>.
-                Peer state file: <code id="wg-peer-state">…</code>.</li>
-              <li><strong>Start, inspect, and stop WireGuard:</strong>
-                <code>proxybot gateway start --transport wireguard</code>, then <code>proxybot gateway status</code>, and <code>proxybot gateway stop</code>.
-                Daemon state file: <code id="wg-daemon-state">…</code>. The Gateway tab shows transport, health, endpoint, peers, policy, counters, and freshness.</li>
-              <li><strong>Configure the device:</strong> import the generated WireGuard config/QR. Device DNS defaults to <code>10.7.0.1</code> (relayed to the configured upstream); AllowedIPs are IPv4-first <code>0.0.0.0/0</code>.
-                Effective policy: only UDP/53 to the WireGuard server is DNS-relayed; other UDP including QUIC/UDP/443 and IPv6 are blocked and counted. No direct UDP NAT, QUIC decryption, DNS decryption, or DNS inspection is claimed.</li>
-            </ol>
-            <details class="compat">
-              <summary><strong>SingBox Beta compatibility mode</strong></summary>
-              <p class="muted">Beta compatibility backend (legacy default until the MIN-26 GA decision) that requires root, macOS TUN/pf, and a separately installed sing-box (GPL-3.0, not bundled). Local automated lifecycle tests are not physical-device validation.</p>
+        <div style="flex:1 1 480px">
+          <div class="gateway-block" id="ca-onboarding">
+            <h3>1. Public CA — scan, download <code>ca.crt</code>, install manually</h3>
+            <p>Scan the public CA QR code with the phone camera → open the public CA page → tap <strong>Download CA certificate</strong> → install and trust it manually on the phone. The certificate is never installed automatically, and the QR contains only the public CA page URL.</p>
+            <p>Public CA page: <code id="ca-page">…</code><br />Certificate download: <code id="ca-url">…</code></p>
+            <p class="muted"><strong>iOS:</strong> after downloading, Settings → General → VPN &amp; Device Management → install the profile; then Settings → General → About → Certificate Trust Settings → enable full trust for “ProxyBot Local CA”.<br />
+              <strong>Android:</strong> Settings → Security → Encryption &amp; credentials → Install a certificate → CA certificate; confirm “ProxyBot Local CA” under Trusted credentials → User. Android 7+ apps choose whether to trust user CAs (MIUI/OEM browsers, system tools and pinned apps may warn or fail); do not disable security warnings or root the phone. Transfer only public <code>ca.crt</code>; never share <code>ca.key</code>, private keys or WireGuard configs.</p>
+          </div>
+          <div class="gateway-block" id="wifi-only-capture">
+            <h3>2. Set the phone Wi-Fi only</h3>
+            <p><strong>Option A — Explicit HTTP proxy (supported, no admin)</strong><br />
+              On the phone: Wi-Fi → Configure proxy → Manual → Server <code id="proxy-addr">…</code>. Leave Router/Gateway and DNS unchanged.</p>
+            <details id="gateway-setup" open class="compat">
+              <summary><strong>Option B — Wi-Fi-only Gateway (macOS Beta; transparent SingBox/TUN/pf)</strong></summary>
+              <p class="muted">This is the only ordinary Wi-Fi-only gateway path and it does not use WireGuard. On the phone: Wi-Fi → Router/Gateway = <code id="gateway-addr">…</code>, HTTP proxy = Off; DNS can stay on the router. Leave Wi-Fi automatic when the gateway is not running.</p>
+              <p class="muted">Prerequisites: macOS root/admin privileges for TUN/pf/sing-box supervision; a separately installed, unmodified GPL-3.0 <code>sing-box</code> built with <code>-tags with_gvisor</code> (ProxyBot does not bundle, link or redistribute it; operator GPL compliance is the operator's responsibility); ProxyBot does not self-elevate. Treat blocked, warning or unknown doctor checks as not ready.</p>
               <pre style="margin:8px 0;padding:10px;background:#111;border-radius:6px;overflow:auto"><code>proxybot start
-sudo proxybot gateway start [--block-quic] [--devices FILE]
+proxybot gateway doctor
+sudo proxybot gateway start --transport singbox [--block-quic] [--devices FILE]
 proxybot gateway status
 sudo proxybot gateway stop</code></pre>
-              <p>Set the device Wi-Fi <strong>gateway</strong> to <code id="gateway-addr">…</code>. SingBox effective policy is shown in the Gateway tab: DNS/UDP are direct/uninspected by default, QUIC is direct or blocked with <code>--block-quic</code> (never reported direct when blocking), and per-class counters are unknown. SingBox quic policy: <span id="quic-policy">direct</span>.</p>
+              <div id="gateway-doctor-panel">
+                <div id="gateway-doctor-summary" role="status" aria-live="polite">Checking Wi-Fi-only Gateway availability…</div>
+                <div id="gateway-doctor-checks"></div>
+              </div>
+              <p>SingBox effective policy is shown in the Gateway tab: DNS/UDP are direct/uninspected by default, QUIC is direct or blocked with <code>--block-quic</code> (never reported direct when blocking), and per-class counters are unknown. SingBox quic policy: <span id="quic-policy">direct</span>.</p>
+              <p class="muted">If the phone/OS cannot set a Wi-Fi Router/Gateway, or root/external sing-box/TUN/pf checks are blocked/unknown/held, use Option A explicit HTTP proxy. Do not claim Gateway is ready; no physical-device validation is implied.</p>
             </details>
-            <p class="muted">On non-macOS hosts the Gateway panel reports unsupported; explicit HTTP proxy mode remains available.</p>
-          </details>
-          <p class="muted">HTTP proxy mode needs the CA trusted on the device before HTTPS can be decrypted:
-            iOS Settings → General → About → Certificate Trust Settings; Android install as a user CA.
-            Certificate-pinned apps will refuse interception — that is expected.</p>
-          <p>Custom ports: <code>proxybot start --proxy-port … --transparent-port … --web-port …</code></p>
+          </div>
+          <div class="gateway-block" id="verify">
+            <h3>3. Verify</h3>
+            <p>Open <code>http://example.com</code>, then <code>https://example.com</code> on the phone. Both should appear in the Live tab. A TLS/SNI-only row does not prove HTTPS decryption. Certificate-pinned apps will refuse interception; that is an application security boundary, not a ProxyBot failure.</p>
+          </div>
+          <div class="gateway-block" id="cleanup">
+            <h3>4. Clean up and restore</h3>
+            <p>On the phone: restore Wi-Fi HTTP proxy to Off/Automatic. If you used Wi-Fi-only Gateway, restore the Wi-Fi Router/Gateway to Automatic/DHCP and keep HTTP proxy Off. On the Mac: stop Gateway if it was running and stop ProxyBot capture. Remove “ProxyBot Local CA” from the phone trust store (iOS profile/trust settings; Android Trusted credentials → User). Never share <code>ca.key</code>.</p>
+          </div>
+          <div class="gateway-block" id="wireguard-advanced">
+            <details id="wireguard-advanced-details" class="compat">
+              <summary><strong>Advanced / developer opt-in — WireGuard VPN (NOT Wi-Fi-only)</strong></summary>
+              <p class="muted"><strong>Advanced/developer only:</strong> WireGuard is a VPN protocol, not an ordinary Wi-Fi-only gateway. The phone must run a WireGuard client, import a peer config/QR, and enable a VPN tunnel; setting only Wi-Fi Router/Gateway or HTTP proxy fields cannot establish WireGuard. This path does not require root/TUN/pf/sing-box; local automated tests are not physical phone validation.</p>
+              <ol class="steps">
+                <li><strong>Start ProxyBot capture:</strong> <code>proxybot start</code> as the normal desktop user.</li>
+                <li><strong>Add a peer (one-time config/QR for a WireGuard client):</strong> <code>proxybot gateway peer add "Phone" --qr terminal</code>.
+                  The device private key, config and QR are printed once to the terminal only; they are not persisted by ProxyBot or shown in this web UI.
+                  Manage peers with <code>proxybot gateway peer list</code>, <code>proxybot gateway peer rename &lt;ID&gt; "New name"</code>, and <code>proxybot gateway peer revoke &lt;ID&gt;</code>.
+                  Peer state file: <code id="wg-peer-state">…</code>.</li>
+                <li><strong>Start, inspect, and stop advanced WireGuard:</strong>
+                  <code>proxybot gateway start --transport wireguard</code>, then <code>proxybot gateway status</code>, and <code>proxybot gateway stop</code>.
+                  Daemon state file: <code id="wg-daemon-state">…</code>. The Gateway tab shows transport, health, endpoint, peers, policy, counters, and freshness.</li>
+                <li><strong>Configure the phone WireGuard client:</strong> import the generated WireGuard config/QR into a WireGuard client and enable its VPN tunnel. Device DNS defaults to <code>10.7.0.1</code> (relayed to the configured upstream); AllowedIPs are IPv4-first <code>0.0.0.0/0</code>.
+                  Effective policy: only UDP/53 to the WireGuard server is DNS-relayed; other UDP including QUIC/UDP/443 and IPv6 are blocked and counted. No direct UDP NAT, QUIC decryption, DNS decryption, or DNS inspection is claimed.</li>
+              </ol>
+              <div id="wg-doctor-summary" role="status" aria-live="polite">Checking WireGuard advanced prerequisites…</div>
+              <div id="wg-doctor-checks"></div>
+            </details>
+          </div>
+          <p class="muted">Custom ports: <code>proxybot start --proxy-port … --transparent-port … --web-port …</code> · On non-macOS hosts Gateway is unsupported; explicit HTTP proxy remains available.</p>
         </div>
         <div class="qr" id="qr-wrap">
-          <img id="qr" alt="Device setup QR code" src="/api/qr.svg" />
+          <img id="qr" alt="Public CA page QR code — scan to open the page, download and manually install ca.crt" src="/api/qr.svg" />
+          <p class="muted" id="qr-caption">Scan with the phone camera to open the public CA page, download <code>ca.crt</code>, and install it manually. Private keys and WireGuard configs are never in this QR code.</p>
         </div>
       </div>
       <h3 style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:20px">Current values</h3>
@@ -671,8 +702,8 @@ function renderGatewayStatus() {
     return;
   }
   if (!status.available) {
-    summary.innerHTML = `<span class="badge">no active Gateway state</span><span class="muted">Start Rust WireGuard or SingBox Beta compatibility mode from Setup, then refresh.</span>`;
-    content.innerHTML = `<div class="gateway-block"><p class="muted">No WireGuard daemon or sing-box supervisor state was found. No peers, counters, or policy are invented when no runtime state exists.</p></div>`;
+    summary.innerHTML = `<span class="badge">no active Gateway state</span><span class="muted">Start the Wi-Fi-only transparent SingBox gateway from Setup after checking availability; WireGuard is an advanced developer opt-in and is not Wi-Fi-only.</span>`;
+    content.innerHTML = `<div class="gateway-block"><p class="muted">No sing-box supervisor state was found. No peers, counters, or policy are invented when no runtime state exists. WireGuard daemon state (advanced developer opt-in) is reported only when that explicit path is running.</p></div>`;
     return;
   }
   const transport = GWUI ? GWUI.transportLabel(status.transport) : String(status.transport || "none");
@@ -727,6 +758,35 @@ function renderGatewayStatus() {
   const recoveryHtml = (recovery.errors && recovery.errors.length) ? `<div class="notice-line error">recovery ${esc(recovery.status)}: ${esc(recovery.errors.join("; "))}</div>` : `<span class="muted" style="font-size:12px">recovery ${esc(recovery.status)}</span>`;
   sections.push(`<div class="gateway-block"><h3>Health timeline</h3>${errorHtml}${recoveryHtml}${timelineHtml}</div>`);
   content.innerHTML = sections.join("");
+}
+
+function renderGatewayDoctor(report, summaryId, checksId) {
+  const summary = $(summaryId);
+  const checks = $(checksId);
+  if (!summary || !checks) return;
+  summary.innerHTML = `<span class="badge ${esc(GWUI ? GWUI.doctorStatusClass(report && report.overall) : "")}">${esc(GWUI ? GWUI.doctorStatusLabel(report && report.overall) : "UNKNOWN")}</span><span class="muted">${esc(GWUI ? GWUI.doctorSummary(report) : "Gateway availability unavailable.")}</span>`;
+  const rows = GWUI ? GWUI.doctorChecks(report) : [];
+  checks.innerHTML = rows.map((row) => `<div class="gateway-block" data-check-id="${esc(row.id)}">
+    <div class="peer-head"><strong>${esc(row.title)}</strong><span class="badge ${esc(row.statusClass)}">${esc(row.statusLabel)}</span></div>
+    <div class="muted" style="font-size:12px">${esc(row.detail)}</div>
+    ${row.hint ? `<div class="muted" style="font-size:12px">hint: ${esc(row.hint)}</div>` : ""}
+  </div>`).join("");
+}
+
+async function loadGatewayDoctor(transport, summaryId, checksId, unavailableLabel) {
+  const summary = $(summaryId);
+  const checks = $(checksId);
+  if (!summary || !checks) return;
+  summary.textContent = "Checking availability…";
+  try {
+    const response = await fetch("/api/gateway/doctor?transport=" + encodeURIComponent(transport));
+    if (!response.ok) throw new Error(await response.text());
+    const report = await response.json();
+    renderGatewayDoctor(report, summaryId, checksId);
+  } catch (error) {
+    summary.textContent = unavailableLabel + ": " + (error.message || error);
+    checks.textContent = "";
+  }
 }
 
 async function loadGatewayStatus() {
@@ -996,7 +1056,11 @@ async function loadSetup() {
   const setup = state.setup;
   $("proxy-addr").textContent = `${setup.lan_ip}:${setup.proxy_port}`;
   $("ca-page").textContent = setup.ca_page_url;
+  const caUrl = $("ca-url");
+  if (caUrl) caUrl.textContent = setup.ca_url;
   $("gateway-setup").classList.toggle("hidden", !setup.gateway_supported);
+  const wireguardAdvanced = $("wireguard-advanced");
+  if (wireguardAdvanced) wireguardAdvanced.classList.toggle("hidden", !setup.gateway_supported);
   const gatewayAddr = $("gateway-addr");
   if (gatewayAddr) gatewayAddr.textContent = setup.lan_ip;
   const quicPolicy = $("quic-policy");
@@ -1009,13 +1073,20 @@ async function loadSetup() {
   $("passthrough-path").textContent = setup.passthrough_path || setupPath(setup, "rules", "passthrough.txt");
   $("rules-path").textContent = setupPath(setup, "rules", "apps.yaml");
   $("setup-kv").innerHTML = [
-    ["Device CA page", setup.ca_page_url],
-    ["CA certificate", setup.ca_url],
+    ["Public CA page", setup.ca_page_url],
+    ["Public CA certificate", setup.ca_url],
     ["Computer LAN IP", setup.lan_ip],
-    ["Explicit proxy", `${setup.lan_ip}:${setup.proxy_port}`],
+    ["Explicit HTTP proxy", `${setup.lan_ip}:${setup.proxy_port}`],
     ["Transparent port", String(setup.transparent_port)],
     ["Web UI", `http://127.0.0.1:${setup.web_port}`],
   ].map(([name, value]) => `<div>${esc(name)}</div><div>${esc(value)}</div>`).join("");
+  if (setup.gateway_supported) {
+    loadGatewayDoctor("singbox", "gateway-doctor-summary", "gateway-doctor-checks", "Wi-Fi-only Gateway availability unavailable");
+    loadGatewayDoctor("wireguard", "wg-doctor-summary", "wg-doctor-checks", "WireGuard advanced prerequisites unavailable");
+  } else {
+    const gatewayDoctor = $("gateway-doctor-summary");
+    if (gatewayDoctor) gatewayDoctor.textContent = "Gateway is supported on macOS only; explicit HTTP proxy remains available.";
+  }
 }
 
 function renderTlsCauseList(container, result) {
@@ -1163,6 +1234,12 @@ function showTab(name) {
   if (name === "gateway") {
     loadGatewayStatus();
     loadDeviceRegistry();
+    if (state.setup && state.setup.gateway_supported) {
+      loadGatewayDoctor("singbox", "gateway-tab-doctor-summary", "gateway-tab-doctor-checks", "Gateway availability unavailable");
+    } else {
+      const tabDoctor = $("gateway-tab-doctor-summary");
+      if (tabDoctor) tabDoctor.textContent = "Gateway is supported on macOS only; explicit HTTP proxy remains available.";
+    }
   }
   if (name === "setup") loadSetup();
   if (name === "rules") loadRules();
@@ -1259,7 +1336,12 @@ $("tls-error-input").addEventListener("keydown", (event) => {
 });
 $("ws-refresh").addEventListener("click", () => { loadWsHosts(); });
 $("rules-save").addEventListener("click", saveRules);
-$("gateway-refresh").addEventListener("click", () => { loadGatewayStatus(); });
+$("gateway-refresh").addEventListener("click", () => {
+  loadGatewayStatus();
+  if (state.setup && state.setup.gateway_supported) {
+    loadGatewayDoctor("singbox", "gateway-tab-doctor-summary", "gateway-tab-doctor-checks", "Gateway availability unavailable");
+  }
+});
 $("gateway-open-setup").addEventListener("click", () => showTab("setup"));
 $("devices-refresh").addEventListener("click", () => { state.deviceNotice = null; loadDeviceRegistry(); loadSources(); });
 

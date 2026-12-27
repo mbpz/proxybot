@@ -1,0 +1,6 @@
+base=fdb6136a4e4938cd3f3e04852f4057e6bf4774d1
+branch=claude/min67-lite-wifi-ca
+date=2026-12-27T15:42:08Z
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+node=v24.22.0
+platform=Darwin Mac-mini.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132 arm64

@@ -1,0 +1,12 @@
+MIN67_SMOKE_OK
+version: proxybot 2.2.0
+ca_page_bytes: 4994
+ca_certificate_bytes: 664
+qr_svg_bytes: 6096
+doctor_singbox_overall: blocked
+doctor_singbox_checks: 14
+doctor_wireguard_overall: blocked
+doctor_wireguard_checks: 10
+cli_list_bytes: 5379
+cli_doctor_bytes: 3958
+bad_transport_body: unknown gateway transport "bogus"; expected singbox or wireguard
