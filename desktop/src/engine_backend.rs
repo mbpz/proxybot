@@ -15,11 +15,17 @@
 
 use crate::bridge::{
     AppSnapshot, BackendErrorKind, BridgeBackend, BridgeBackendError, BridgeBackendEvent,
-    DeviceSummary, GatewaySummary, ProfileSummary, SetupSummary, SourceRow, TrafficRow,
+    DeviceSummary, GatewaySummary, ProfileSummary, SetupSummary, SourceRow, TrafficDetailRequest,
+    TrafficDetailView, TrafficExportRequest, TrafficExportResult, TrafficQueryData,
+    TrafficQueryRequest, TrafficRow,
+};
+use crate::traffic::{
+    BoundedVecWriter, DETAIL_WS_FRAME_LIMIT, HAR_EXPORT_MAX_BYTES, MAX_TRAFFIC_ENGINE_PAGE,
+    MAX_TRAFFIC_SCAN_ROWS, cursor_from_row, export_summary_from_metadata,
 };
 use crate::redaction::{RedactedText, redact_text};
 use proxybot_core::{
-    Command, CommandResult, ListFilter, PageCursor, Query, QueryResponse, SetupInfo,
+    Command, CommandResult, PageCursor, Query, QueryResponse, SetupInfo,
 };
 use proxybot_engine::profile::ProfileError;
 use proxybot_engine::rules::Rules;
@@ -36,7 +42,6 @@ use tokio::sync::{RwLock, mpsc};
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_JOIN_TIMEOUT_MS: u64 = 500;
 const EVENT_CHANNEL_CAPACITY: usize = 64;
-const REQUEST_PAGE_LIMIT: usize = 1_000;
 
 /// Explicit desktop engine/profile configuration injected by `AppConfig`.
 /// Tests and headless/release gates always pass a temporary profile directory
@@ -49,7 +54,6 @@ pub struct EngineBackendOptions {
     pub explicit_proxy: SocketAddr,
     pub web_port: u16,
     pub ca_port: u16,
-    pub traffic_rows: usize,
     pub runtime_join_timeout_ms: u64,
 }
 
@@ -62,7 +66,7 @@ impl EngineBackendOptions {
         web_port: u16,
         ca_port: u16,
         bind_lan: bool,
-        traffic_rows: usize,
+        _traffic_rows: usize,
     ) -> Self {
         let proxy_ip = if bind_lan {
             IpAddr::V4(Ipv4Addr::UNSPECIFIED)
@@ -76,7 +80,6 @@ impl EngineBackendOptions {
             explicit_proxy: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), proxy_port),
             web_port,
             ca_port,
-            traffic_rows: traffic_rows.max(1),
             runtime_join_timeout_ms: DEFAULT_JOIN_TIMEOUT_MS,
         }
     }
@@ -90,7 +93,6 @@ struct EngineResources {
     event_rx: Option<mpsc::Receiver<BridgeBackendEvent>>,
     setup: SetupInfo,
     profile_label: String,
-    traffic_rows: usize,
 }
 
 impl EngineResources {
@@ -164,50 +166,10 @@ impl EngineResources {
             }
         };
 
-        let mut traffic = Vec::new();
-        let mut cursor: Option<PageCursor> = None;
-        while traffic.len() < self.traffic_rows {
-            let want = (self.traffic_rows - traffic.len()).min(REQUEST_PAGE_LIMIT);
-            let page = match engine
-                .query(Query::ListRequests {
-                    filter: ListFilter::default(),
-                    limit: want,
-                    cursor,
-                })
-                .map_err(map_core_error)?
-            {
-                QueryResponse::Requests(page) => page,
-                _ => {
-                    return Err(BridgeBackendError::new(
-                        BackendErrorKind::Backend,
-                        "engine returned unexpected ListRequests response",
-                    ));
-                }
-            };
-            let mut added = 0usize;
-            for summary in page.items {
-                if traffic.len() >= self.traffic_rows {
-                    break;
-                }
-                traffic.push(TrafficRow {
-                    id: summary.id.max(0) as u64,
-                    method: clean(&summary.method),
-                    host: clean(&summary.host),
-                    path: clean(&summary.path),
-                    status: summary.status.unwrap_or(0),
-                    duration_ms: summary.duration_ms.unwrap_or(0).min(u64::from(u32::MAX)) as u32,
-                    source: clean(&summary.source_type),
-                });
-                added += 1;
-            }
-            if added == 0 || page.next_cursor.is_none() {
-                break;
-            }
-            cursor = match page.next_cursor.as_deref().and_then(PageCursor::parse) {
-                Some(cursor) => Some(cursor),
-                None => break,
-            };
-        }
+        // D4: traffic rows are served by bounded typed TrafficQuery requests
+        // (filtered + cursor-paginated) and live TrafficLive batches, never by
+        // repeatedly loading the entire history in the global snapshot.
+        let traffic: Vec<TrafficRow> = Vec::new();
 
         let mut devices: Vec<DeviceSummary> = devices_raw
             .into_iter()
@@ -314,7 +276,6 @@ impl EngineBackend {
             event_rx: None,
             setup: build_setup(options),
             profile_label: profile_label(data_dir),
-            traffic_rows: options.traffic_rows,
         };
         // If any subsequent step fails, Drop of the partially-filled guard
         // releases the lease after shutting down anything already started.
@@ -374,10 +335,8 @@ impl EngineBackend {
                 loop {
                     match events_rx.blocking_recv() {
                         Ok(proxybot_core::EventEnvelope::Request { request }) => {
-                            let event = BridgeBackendEvent::Traffic {
-                                id: request.id,
-                                ts_ms: request.ts,
-                            };
+                            let row = TrafficRow::from_summary(&request);
+                            let event = BridgeBackendEvent::Traffic { row };
                             if event_tx.blocking_send(event).is_err() {
                                 break;
                             }
@@ -505,6 +464,239 @@ impl BridgeBackend for EngineBackend {
             self.ensure_open()?;
         }
         self.snapshot()
+    }
+
+    fn traffic_query(
+        &mut self,
+        request: TrafficQueryRequest,
+    ) -> Result<TrafficQueryData, BridgeBackendError> {
+        self.ensure_open()?;
+        let engine = self
+            .inner
+            .as_ref()
+            .and_then(|resources| resources.engine.clone())
+            .ok_or_else(|| BridgeBackendError::new(BackendErrorKind::Backend, "engine not open"))?;
+        let limit = request.limit.clamp(1, MAX_TRAFFIC_ENGINE_PAGE);
+        let core_filter = request.filter.core_list_filter();
+        let mut cursor = match request.cursor.as_deref() {
+            Some(raw) => Some(PageCursor::parse(raw).ok_or_else(|| {
+                BridgeBackendError::new(BackendErrorKind::Storage, "invalid cursor")
+            })?),
+            None => None,
+        };
+        if !request.filter.needs_post_filter() {
+            let page = match engine
+                .query(Query::ListRequests {
+                    filter: core_filter,
+                    limit,
+                    cursor,
+                })
+                .map_err(map_core_error)?
+            {
+                QueryResponse::Requests(page) => page,
+                _ => {
+                    return Err(BridgeBackendError::new(
+                        BackendErrorKind::Backend,
+                        "engine returned unexpected ListRequests response",
+                    ));
+                }
+            };
+            let rows: Vec<TrafficRow> = page
+                .items
+                .iter()
+                .take(limit)
+                .map(TrafficRow::from_summary)
+                .collect();
+            return Ok(TrafficQueryData {
+                rows,
+                next_cursor: page.next_cursor,
+                total: page.total.max(0) as u64,
+                total_exact: true,
+                scan_limited: false,
+            });
+        }
+        // Path-only D4 narrowing extension: engine q=path is a superset of
+        // path-matching rows; scan bounded engine pages and post-filter with
+        // the shared core predicate + path/q checks. Cursor never skips rows.
+        let mut rows = Vec::new();
+        let mut total;
+        let next_cursor;
+        let mut scanned = 0usize;
+        let mut scan_limited = false;
+        'outer: loop {
+            let page = match engine
+                .query(Query::ListRequests {
+                    filter: core_filter.clone(),
+                    limit,
+                    cursor,
+                })
+                .map_err(map_core_error)?
+            {
+                QueryResponse::Requests(page) => page,
+                _ => {
+                    return Err(BridgeBackendError::new(
+                        BackendErrorKind::Backend,
+                        "engine returned unexpected ListRequests response",
+                    ));
+                }
+            };
+            total = page.total.max(0) as u64;
+            let page_next = page.next_cursor.clone();
+            let item_count = page.items.len();
+            for (index, summary) in page.items.iter().enumerate() {
+                scanned += 1;
+                let row = TrafficRow::from_summary(summary);
+                if !request.filter.matches_row(&row) {
+                    continue;
+                }
+                let row_cursor = cursor_from_row(&row).map(|value| value.encode());
+                rows.push(row);
+                if rows.len() >= limit {
+                    next_cursor = if index + 1 < item_count {
+                        row_cursor
+                    } else {
+                        page_next.clone()
+                    };
+                    break 'outer;
+                }
+            }
+            if item_count == 0 || page_next.is_none() {
+                next_cursor = None;
+                break;
+            }
+            if scanned >= MAX_TRAFFIC_SCAN_ROWS {
+                scan_limited = true;
+                next_cursor = page_next;
+                break;
+            }
+            cursor = match page_next.as_deref().and_then(PageCursor::parse) {
+                Some(parsed) => Some(parsed),
+                None => {
+                    next_cursor = None;
+                    break;
+                }
+            };
+        }
+        Ok(TrafficQueryData {
+            rows,
+            next_cursor,
+            total,
+            total_exact: false,
+            scan_limited,
+        })
+    }
+
+    fn traffic_detail(
+        &mut self,
+        request: TrafficDetailRequest,
+    ) -> Result<Option<TrafficDetailView>, BridgeBackendError> {
+        self.ensure_open()?;
+        let engine = self
+            .inner
+            .as_ref()
+            .and_then(|resources| resources.engine.clone())
+            .ok_or_else(|| BridgeBackendError::new(BackendErrorKind::Backend, "engine not open"))?;
+        let id = request.id.min(i64::MAX as u64) as i64;
+        let detail = match engine
+            .query(Query::RequestDetail { id })
+            .map_err(map_core_error)?
+        {
+            QueryResponse::Request(Some(detail)) => detail,
+            QueryResponse::Request(None) => return Ok(None),
+            _ => {
+                return Err(BridgeBackendError::new(
+                    BackendErrorKind::Backend,
+                    "engine returned unexpected RequestDetail response",
+                ));
+            }
+        };
+        let tls_hosts = match engine.query(Query::TlsHosts).map_err(map_core_error)? {
+            QueryResponse::TlsHosts(hosts) => hosts,
+            _ => {
+                return Err(BridgeBackendError::new(
+                    BackendErrorKind::Backend,
+                    "engine returned unexpected TlsHosts response",
+                ));
+            }
+        };
+        let ws_hosts = match engine.query(Query::WsHosts).map_err(map_core_error)? {
+            QueryResponse::WsHosts(hosts) => hosts,
+            _ => {
+                return Err(BridgeBackendError::new(
+                    BackendErrorKind::Backend,
+                    "engine returned unexpected WsHosts response",
+                ));
+            }
+        };
+        let ws_frames = if detail.summary.host.is_empty() {
+            Vec::new()
+        } else {
+            match engine
+                .query(Query::WsFrames {
+                    host: detail.summary.host.clone(),
+                    limit: DETAIL_WS_FRAME_LIMIT,
+                })
+                .map_err(map_core_error)?
+            {
+                QueryResponse::WsFrames(frames) => frames,
+                _ => Vec::new(),
+            }
+        };
+        Ok(Some(TrafficDetailView::from_engine(
+            &detail,
+            &tls_hosts,
+            &ws_hosts,
+            &ws_frames,
+        )))
+    }
+
+    fn traffic_export(
+        &mut self,
+        request: TrafficExportRequest,
+    ) -> Result<TrafficExportResult, BridgeBackendError> {
+        if request.filter.needs_post_filter() {
+            return Err(BridgeBackendError::new(
+                BackendErrorKind::Backend,
+                "path post-filter cannot be represented by the Engine/Lite HAR ListFilter; clear the path filter or use q search",
+            ));
+        }
+        if request.limit == Some(0) {
+            return Err(BridgeBackendError::new(
+                BackendErrorKind::Backend,
+                "limit must be positive",
+            ));
+        }
+        self.ensure_open()?;
+        let engine = self
+            .inner
+            .as_ref()
+            .and_then(|resources| resources.engine.clone())
+            .ok_or_else(|| BridgeBackendError::new(BackendErrorKind::Backend, "engine not open"))?;
+        let core_filter = request.filter.core_list_filter();
+        let mut writer = BoundedVecWriter::new(HAR_EXPORT_MAX_BYTES);
+        let metadata = engine
+            .write_har(&core_filter, request.limit, &mut writer)
+            .map_err(|error| {
+                let message = error.to_string();
+                if message.contains("bounded limit") {
+                    BridgeBackendError::new(
+                        BackendErrorKind::Backend,
+                        format!("HAR export exceeds bounded limit of {HAR_EXPORT_MAX_BYTES} bytes"),
+                    )
+                } else {
+                    map_core_error(error)
+                }
+            })?;
+        let content = String::from_utf8(writer.bytes).map_err(|_| {
+            BridgeBackendError::new(BackendErrorKind::Backend, "HAR export was not valid UTF-8")
+        })?;
+        let bytes = content.len();
+        Ok(TrafficExportResult {
+            format: "har".into(),
+            content,
+            bytes,
+            summary: export_summary_from_metadata(&metadata),
+        })
     }
 
     fn take_event_stream(&mut self) -> Option<mpsc::Receiver<BridgeBackendEvent>> {

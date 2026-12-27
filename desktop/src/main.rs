@@ -14,6 +14,7 @@ mod navigation;
 mod redaction;
 mod rune_ui;
 mod theme;
+mod traffic;
 
 #[cfg(test)]
 mod tests;

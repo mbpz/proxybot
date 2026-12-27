@@ -57,6 +57,7 @@ impl TempProfile {
             auto_exit_ms: None,
             status_file: None,
             initial_route: NavRoute::Traffic,
+            traffic_page_limit: 200,
         }
     }
 
@@ -95,6 +96,7 @@ fn mock_config() -> AppConfig {
         auto_exit_ms: None,
         status_file: None,
         initial_route: NavRoute::Traffic,
+        traffic_page_limit: 200,
     }
 }
 
@@ -106,7 +108,7 @@ fn wait_for_snapshot(rt: &mut Runtime<AppState>, timeout: Duration) {
     let deadline = Instant::now() + timeout;
     loop {
         rt.frame(1.0 / 60.0);
-        if matches!(rt.state.snapshot, SnapshotState::Ready(_)) {
+        if matches!(rt.state.snapshot, SnapshotState::Ready(_)) && rt.state.traffic.loaded_once {
             return;
         }
         assert!(
@@ -343,9 +345,8 @@ fn headless_navigation_resize_theme_modal_keyboard_and_empty_state() {
             }
         )
     });
-    assert!(
-        matches!(&rt.state.snapshot, SnapshotState::Ready(snapshot) if snapshot.traffic.is_empty())
-    );
+    assert!(rt.state.traffic.rows.is_empty());
+    assert!(rt.state.traffic.loaded_once);
     rt.frame(1.0 / 60.0);
     assert!(rt.find("traffic-empty").is_some());
 }
@@ -391,12 +392,12 @@ fn headless_virtual_rows_scroll_and_bounded_window() {
     let mut rt = real_headless(&profile, 10_000);
     wait_for_snapshot(&mut rt, Duration::from_secs(10));
     rt.frame(1.0 / 60.0);
-    assert!(
-        matches!(&rt.state.snapshot, SnapshotState::Ready(snapshot) if snapshot.traffic.len() == 10_000)
-    );
+    assert_eq!(rt.state.traffic.rows.len(), 200);
+    assert_eq!(rt.state.traffic.total, 10_000);
+    assert!(rt.state.traffic.next_cursor.is_some());
     assert!(rt.find("row-0").is_some());
     let (_, max_y) = rt.scroll_max_f64("rows-scroll").expect("scroll max");
-    assert!(max_y > 100_000.0, "virtual extent {max_y}");
+    assert!(max_y > 5_000.0, "bounded page virtual extent {max_y}");
     let (x, y) = rt.find("rows-scroll").expect("geometry");
     rt.pointer_move(x, y);
     let before = rt.scroll_offset_f64("rows-scroll").unwrap().1;
@@ -951,28 +952,29 @@ fn real_engine_profile_start_query_clear_and_lease_release() {
     let mut rt = RuneUi::headless_with_state(AppState::new(config));
     wait_for_snapshot(&mut rt, Duration::from_secs(10));
     rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.traffic.rows.len(), 1, "real SQLite row in traffic state");
+    assert_eq!(rt.state.traffic.rows[0].id, seeded_id as u64);
+    assert_eq!(rt.state.traffic.rows[0].host, "seed.example");
+    assert_eq!(rt.state.traffic.rows[0].path, "/seed?token=SEED-PATH-TOKEN");
+    let display = rt.state.traffic.rows[0].display_label();
+    assert!(
+        display.contains("[REDACTED]") && !display.contains("SEED-PATH-TOKEN"),
+        "display path must redact query token: {display}"
+    );
     let snapshot = match &rt.state.snapshot {
         SnapshotState::Ready(snapshot) => snapshot.clone(),
         other => panic!("expected ready snapshot, got {other:?}"),
     };
-    assert_eq!(snapshot.traffic.len(), 1, "real SQLite row in snapshot");
-    assert_eq!(snapshot.traffic[0].id, seeded_id as u64);
-    assert_eq!(snapshot.traffic[0].host, "seed.example");
-    assert!(
-        snapshot.traffic[0].path.contains("[REDACTED]")
-            && !snapshot.traffic[0].path.contains("SEED-PATH-TOKEN"),
-        "snapshot path must redact query token: {}",
-        snapshot.traffic[0].path
-    );
     assert!(!snapshot.sources.is_empty(), "real Sources query populated");
     assert_eq!(snapshot.profile.schema_generation, 1);
     assert!(snapshot.profile.ownership.contains("ProfileLease"));
     assert!(snapshot.capabilities.iter().any(|c| c == "proxy"));
-    let snapshot_debug = format!("{snapshot:?}");
+    rt.frame(1.0 / 60.0);
+    let tree = format!("{:?}", rt.elements());
     for secret in ["SEED-TOKEN-SECRET", "SEED-BODY-SECRET", "SEED-PATH-TOKEN"] {
         assert!(
-            !snapshot_debug.contains(secret),
-            "real engine snapshot leaked secret: {secret}"
+            !tree.contains(secret),
+            "real engine rendered tree leaked secret: {secret}"
         );
     }
     rt.state.write_status_now(crate::RUNE_REV);
@@ -1012,9 +1014,7 @@ fn real_engine_profile_start_query_clear_and_lease_release() {
             }
         )
     });
-    assert!(
-        matches!(&rt.state.snapshot, SnapshotState::Ready(snapshot) if snapshot.traffic.is_empty())
-    );
+    assert!(rt.state.traffic.rows.is_empty());
     let conn = Connection::open(profile.db_path()).expect("open db after clear");
     let count: i64 = conn
         .query_row("SELECT COUNT(*) FROM requests", [], |row| row.get(0))
@@ -1175,8 +1175,7 @@ fn real_engine_busy_reconnect_adopts_worker_event_stream_without_manual_refresh(
     let response = send_proxy_get(proxy_port, upstream_port, first_path);
     assert!(response.contains("200 OK"), "proxy response: {response}");
     wait_until(&mut rt, Duration::from_secs(5), |state| {
-        matches!(&state.snapshot, SnapshotState::Ready(snapshot)
-            if snapshot.traffic.iter().any(|row| row.path == first_path))
+        state.traffic.rows.iter().any(|row| row.path == first_path)
     });
     rt.frame(1.0 / 60.0);
     let after_first_produced = rt.state.bridge_stats().produced;
@@ -1219,8 +1218,7 @@ fn real_engine_busy_reconnect_adopts_worker_event_stream_without_manual_refresh(
     let response = send_proxy_get(proxy_port, upstream_port, second_path);
     assert!(response.contains("200 OK"), "proxy response: {response}");
     wait_until(&mut rt, Duration::from_secs(5), |state| {
-        matches!(&state.snapshot, SnapshotState::Ready(snapshot)
-            if snapshot.traffic.iter().any(|row| row.path == second_path))
+        state.traffic.rows.iter().any(|row| row.path == second_path)
     });
     rt.frame(1.0 / 60.0);
     assert!(rt.state.bridge_stats().produced > before_second_produced);
@@ -1265,8 +1263,7 @@ fn real_engine_worker_events_capture_refresh_and_queue_backpressure() {
     let response = send_proxy_get(proxy_port, upstream_port, "/event/0");
     assert!(response.contains("200 OK"), "proxy response: {response}");
     wait_until(&mut rt, Duration::from_secs(3), |state| {
-        matches!(&state.snapshot, SnapshotState::Ready(snapshot)
-            if snapshot.traffic.iter().any(|row| row.path == "/event/0"))
+        state.traffic.rows.iter().any(|row| row.path == "/event/0")
     });
     let first_latency = started.elapsed();
     assert!(
@@ -1292,9 +1289,8 @@ fn real_engine_worker_events_capture_refresh_and_queue_backpressure() {
     }
     upstream.join().expect("upstream server");
     wait_until(&mut rt, Duration::from_secs(10), |state| {
-        matches!(&state.snapshot, SnapshotState::Ready(snapshot)
-            if snapshot.traffic.len() >= 60
-                && snapshot.traffic.iter().any(|row| row.path == "/event/59"))
+        state.traffic.rows.len() >= 60
+            && state.traffic.rows.iter().any(|row| row.path == "/event/59")
     });
     rt.frame(1.0 / 60.0);
     let stats = rt.state.bridge_stats();
@@ -1316,6 +1312,21 @@ fn real_engine_worker_events_capture_refresh_and_queue_backpressure() {
     assert!(stats.queue_len <= 8);
     assert!(stats.dropped_full <= 8);
     assert!(rt.state.event_count > initial_events);
+    assert!(rt.state.bridge_running());
+    // Manual snapshot refresh updates the global Sources summary after capture.
+    rt.state.request_traffic_refresh();
+    rt.state.request_refresh();
+    wait_until(&mut rt, Duration::from_secs(10), |state| {
+        matches!(
+            state.operation,
+            OperationState::Completed {
+                kind: OperationKind::Refresh,
+                ..
+            }
+        ) && state.traffic.loaded_once
+            && !state.traffic.loading
+    });
+    rt.frame(1.0 / 60.0);
     let snapshot = match &rt.state.snapshot {
         SnapshotState::Ready(snapshot) => snapshot,
         other => panic!("expected ready snapshot, got {other:?}"),
@@ -1324,9 +1335,10 @@ fn real_engine_worker_events_capture_refresh_and_queue_backpressure() {
         snapshot
             .sources
             .iter()
-            .any(|source| source.source_type == "local_proxy")
+            .any(|source| source.source_type == "local_proxy"),
+        "sources snapshot after manual refresh: {:?}",
+        snapshot.sources
     );
-    assert!(rt.state.bridge_running());
 
     // Real ClearCaptures empties both SQLite and the UI snapshot.
     rt.state.request_clear_traffic();
@@ -1339,9 +1351,7 @@ fn real_engine_worker_events_capture_refresh_and_queue_backpressure() {
             }
         )
     });
-    assert!(
-        matches!(&rt.state.snapshot, SnapshotState::Ready(snapshot) if snapshot.traffic.is_empty())
-    );
+    assert!(rt.state.traffic.rows.is_empty());
     let conn = Connection::open(profile.db_path()).expect("open db");
     let count: i64 = conn
         .query_row("SELECT COUNT(*) FROM requests", [], |row| row.get(0))

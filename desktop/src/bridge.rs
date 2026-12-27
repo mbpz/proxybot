@@ -15,6 +15,11 @@
 //! cancelled and joined (the `BridgeBackend` drop marker in tests models that release order).
 
 use crate::redaction::{RedactedText, redact_text};
+pub use crate::traffic::{
+    TrafficDetailRequest, TrafficDetailResponse, TrafficDetailView, TrafficExportRequest,
+    TrafficExportResponse, TrafficExportResult, TrafficFailure, TrafficLiveBatch,
+    TrafficQueryData, TrafficQueryRequest, TrafficQueryResponse, TrafficRow,
+};
 use rune::Waker;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
@@ -208,17 +213,6 @@ pub struct DeviceSummary {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TrafficRow {
-    pub id: u64,
-    pub method: String,
-    pub host: String,
-    pub path: String,
-    pub status: u16,
-    pub duration_ms: u32,
-    pub source: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProfileSummary {
     pub label: String,
     pub ownership: String,
@@ -313,12 +307,17 @@ pub enum BridgeEvent {
         kind: OperationKind,
         outcome: OperationOutcome,
     },
+    TrafficQuery(Box<TrafficQueryResponse>),
+    TrafficDetail(Box<TrafficDetailResponse>),
+    TrafficExport(Box<TrafficExportResponse>),
+    TrafficLive(TrafficLiveBatch),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum EventClass {
     CoalesceMetrics,
     CoalesceSnapshot,
+    CoalesceTrafficLive,
     NonCoalescible,
 }
 
@@ -326,10 +325,14 @@ fn event_class(event: &BridgeEvent) -> EventClass {
     match event {
         BridgeEvent::Metrics(_) => EventClass::CoalesceMetrics,
         BridgeEvent::Snapshot(_) => EventClass::CoalesceSnapshot,
+        BridgeEvent::TrafficLive(_) => EventClass::CoalesceTrafficLive,
         BridgeEvent::SnapshotError { .. }
         | BridgeEvent::Heartbeat { .. }
         | BridgeEvent::Connection { .. }
-        | BridgeEvent::Operation { .. } => EventClass::NonCoalescible,
+        | BridgeEvent::Operation { .. }
+        | BridgeEvent::TrafficQuery(_)
+        | BridgeEvent::TrafficDetail(_)
+        | BridgeEvent::TrafficExport(_) => EventClass::NonCoalescible,
     }
 }
 
@@ -414,7 +417,7 @@ impl std::fmt::Display for BridgeBackendError {
 /// only; the bridge coalesces them into metrics and throttled snapshot refreshes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BridgeBackendEvent {
-    Traffic { id: i64, ts_ms: i64 },
+    Traffic { row: TrafficRow },
     Ws,
     Lagged { skipped: u64 },
 }
@@ -426,6 +429,9 @@ pub enum BridgeCommand {
     CancelOperation,
     Disconnect,
     Reconnect,
+    TrafficQuery(TrafficQueryRequest),
+    TrafficDetail(TrafficDetailRequest),
+    TrafficExport(TrafficExportRequest),
     /// Test/performance hook: enqueue `count` coalescible metric events on the Tokio task.
     #[allow(dead_code)]
     StressEvents {
@@ -545,17 +551,31 @@ impl BridgeQueue {
         }
         if matches!(
             class,
-            EventClass::CoalesceMetrics | EventClass::CoalesceSnapshot
+            EventClass::CoalesceMetrics
+                | EventClass::CoalesceSnapshot
+                | EventClass::CoalesceTrafficLive
         ) {
             let existing = inner.events.iter().position(|queued| {
                 matches!(
                     (event_class(queued), class),
                     (EventClass::CoalesceMetrics, EventClass::CoalesceMetrics)
                         | (EventClass::CoalesceSnapshot, EventClass::CoalesceSnapshot)
+                        | (EventClass::CoalesceTrafficLive, EventClass::CoalesceTrafficLive)
                 )
             });
             if let Some(index) = existing {
-                inner.events[index] = event;
+                match event {
+                    BridgeEvent::TrafficLive(incoming) => {
+                        if let Some(BridgeEvent::TrafficLive(existing)) =
+                            inner.events.get_mut(index)
+                        {
+                            existing.merge_from(incoming);
+                        }
+                    }
+                    other => {
+                        inner.events[index] = other;
+                    }
+                }
                 self.counters.coalesced.fetch_add(1, Ordering::SeqCst);
                 return PushOutcome::Replaced;
             }
@@ -646,6 +666,79 @@ pub trait BridgeBackend: Send + 'static {
     fn take_event_stream(&mut self) -> Option<mpsc::Receiver<BridgeBackendEvent>> {
         None
     }
+    /// Bounded typed traffic list query using Query::ListRequests/ListFilter/
+    /// PageCursor. Real engine supplies the production mapping; test backends
+    /// may fall back to their snapshot rows.
+    fn traffic_query(
+        &mut self,
+        request: TrafficQueryRequest,
+    ) -> Result<TrafficQueryData, BridgeBackendError> {
+        let snapshot = self.refresh_snapshot()?;
+        let mut matching: Vec<TrafficRow> = snapshot
+            .traffic
+            .into_iter()
+            .filter(|row| request.filter.matches_row(row))
+            .collect();
+        matching.sort_by(|a, b| {
+            b.ts_ms
+                .cmp(&a.ts_ms)
+                .then_with(|| b.id.cmp(&a.id))
+        });
+        let limit = request.limit.clamp(1, 1_000);
+        let cursor = match request.cursor.as_deref() {
+            Some(raw) => Some(proxybot_core::PageCursor::parse(raw).ok_or_else(|| {
+                BridgeBackendError::new(BackendErrorKind::Storage, "invalid cursor")
+            })?),
+            None => None,
+        };
+        let total = matching.len() as u64;
+        let filtered: Vec<TrafficRow> = matching
+            .into_iter()
+            .filter(|row| match cursor {
+                Some(cursor) => {
+                    row.ts_ms < cursor.ts || (row.ts_ms == cursor.ts && row.id < cursor.id as u64)
+                }
+                None => true,
+            })
+            .collect();
+        let has_more = filtered.len() > limit;
+        let page: Vec<TrafficRow> = filtered.into_iter().take(limit).collect();
+        let next_cursor = if has_more {
+            page.last().and_then(crate::traffic::cursor_from_row).map(|c| c.encode())
+        } else {
+            None
+        };
+        Ok(TrafficQueryData {
+            rows: page,
+            next_cursor,
+            total,
+            total_exact: true,
+            scan_limited: false,
+        })
+    }
+
+    fn traffic_detail(
+        &mut self,
+        request: TrafficDetailRequest,
+    ) -> Result<Option<TrafficDetailView>, BridgeBackendError> {
+        let _ = request;
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            "traffic detail is not available for this backend",
+        ))
+    }
+
+    fn traffic_export(
+        &mut self,
+        request: TrafficExportRequest,
+    ) -> Result<TrafficExportResult, BridgeBackendError> {
+        let _ = request;
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            "traffic export is not available for this backend",
+        ))
+    }
+
     /// Explicitly stop/join backend resources (engine/runtime/lease guard) on
     /// the backend worker thread before the worker reports stopped.
     fn shutdown(&mut self) {}
@@ -672,17 +765,41 @@ impl<T: BridgeBackend + ?Sized> BridgeBackend for Box<T> {
         (**self).take_event_stream()
     }
 
+    fn traffic_query(
+        &mut self,
+        request: TrafficQueryRequest,
+    ) -> Result<TrafficQueryData, BridgeBackendError> {
+        (**self).traffic_query(request)
+    }
+
+    fn traffic_detail(
+        &mut self,
+        request: TrafficDetailRequest,
+    ) -> Result<Option<TrafficDetailView>, BridgeBackendError> {
+        (**self).traffic_detail(request)
+    }
+
+    fn traffic_export(
+        &mut self,
+        request: TrafficExportRequest,
+    ) -> Result<TrafficExportResult, BridgeBackendError> {
+        (**self).traffic_export(request)
+    }
+
     fn shutdown(&mut self) {
         (**self).shutdown();
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum BackendRequestKind {
     Initial,
     Refresh,
     Clear,
     Reconnect,
+    TrafficQuery(TrafficQueryRequest),
+    TrafficDetail(TrafficDetailRequest),
+    TrafficExport(TrafficExportRequest),
     Shutdown,
 }
 
@@ -691,9 +808,16 @@ struct BackendRequest {
     reply: oneshot::Sender<BackendReply>,
 }
 
+enum TrafficBackendReply {
+    Query(TrafficQueryData),
+    Detail(Option<TrafficDetailView>),
+    Export(TrafficExportResult),
+}
+
 struct BackendReply {
     result: Result<Option<AppSnapshot>, BridgeBackendError>,
     events: Option<mpsc::Receiver<BridgeBackendEvent>>,
+    traffic: Option<Result<TrafficBackendReply, BridgeBackendError>>,
 }
 
 /// Dedicated blocking worker owning the synchronous engine/runtime APIs so no
@@ -713,7 +837,8 @@ fn spawn_backend_worker<B: BridgeBackend>(
         .spawn(move || {
             let mut backend = Some(backend);
             while let Ok(request) = rx.recv() {
-                match request.kind {
+                let BackendRequest { kind, reply } = request;
+                match kind {
                     BackendRequestKind::Initial => {
                         let Some(b) = backend.as_mut() else { break };
                         let result = b.initial_snapshot();
@@ -722,23 +847,26 @@ fn spawn_backend_worker<B: BridgeBackend>(
                         } else {
                             None
                         };
-                        let _ = request.reply.send(BackendReply {
+                        let _ = reply.send(BackendReply {
                             result: result.map(Some),
                             events,
+                            traffic: None,
                         });
                     }
                     BackendRequestKind::Refresh => {
                         let Some(b) = backend.as_mut() else { break };
-                        let _ = request.reply.send(BackendReply {
+                        let _ = reply.send(BackendReply {
                             result: b.refresh_snapshot().map(Some),
                             events: None,
+                            traffic: None,
                         });
                     }
                     BackendRequestKind::Clear => {
                         let Some(b) = backend.as_mut() else { break };
-                        let _ = request.reply.send(BackendReply {
+                        let _ = reply.send(BackendReply {
                             result: b.clear_traffic().map(Some),
                             events: None,
+                            traffic: None,
                         });
                     }
                     BackendRequestKind::Reconnect => {
@@ -749,9 +877,37 @@ fn spawn_backend_worker<B: BridgeBackend>(
                         } else {
                             None
                         };
-                        let _ = request.reply.send(BackendReply {
+                        let _ = reply.send(BackendReply {
                             result: result.map(Some),
                             events,
+                            traffic: None,
+                        });
+                    }
+                    BackendRequestKind::TrafficQuery(traffic_request) => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.traffic_query(traffic_request);
+                        let _ = reply.send(BackendReply {
+                            result: Ok(None),
+                            events: None,
+                            traffic: Some(result.map(TrafficBackendReply::Query)),
+                        });
+                    }
+                    BackendRequestKind::TrafficDetail(traffic_request) => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.traffic_detail(traffic_request);
+                        let _ = reply.send(BackendReply {
+                            result: Ok(None),
+                            events: None,
+                            traffic: Some(result.map(TrafficBackendReply::Detail)),
+                        });
+                    }
+                    BackendRequestKind::TrafficExport(traffic_request) => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.traffic_export(traffic_request);
+                        let _ = reply.send(BackendReply {
+                            result: Ok(None),
+                            events: None,
+                            traffic: Some(result.map(TrafficBackendReply::Export)),
                         });
                     }
                     BackendRequestKind::Shutdown => {
@@ -759,9 +915,10 @@ fn spawn_backend_worker<B: BridgeBackend>(
                             b.shutdown();
                             drop(b);
                         }
-                        let _ = request.reply.send(BackendReply {
+                        let _ = reply.send(BackendReply {
                             result: Ok(None),
                             events: None,
+                            traffic: None,
                         });
                         return;
                     }
@@ -822,26 +979,41 @@ pub struct MockEngineBackend {
 impl MockEngineBackend {
     pub fn new(rows: usize) -> Self {
         let traffic = (0..rows)
-            .map(|index| TrafficRow {
-                id: index as u64 + 1,
-                method: match index % 3 {
-                    0 => "GET".into(),
-                    1 => "POST".into(),
-                    _ => "GET".into(),
-                },
-                host: if index % 2 == 0 {
-                    "api.placeholder.invalid".into()
-                } else {
-                    "cdn.placeholder.invalid".into()
-                },
-                path: format!("/api/item/{index}"),
-                status: if index % 11 == 0 { 404 } else { 200 },
-                duration_ms: (index % 97) as u32 + 3,
-                source: if index % 4 == 0 {
-                    "gateway".into()
-                } else {
-                    "local_proxy".into()
-                },
+            .map(|index| {
+                let summary = proxybot_core::RequestSummary {
+                    id: index as i64 + 1,
+                    ts: 1_000 + index as i64,
+                    client_ip: Some("127.0.0.1".into()),
+                    source_type: if index % 4 == 0 {
+                        "gateway".into()
+                    } else {
+                        "local_proxy".into()
+                    },
+                    peer_ip: None,
+                    device_id: None,
+                    connection_id: None,
+                    identity_source: "unknown".into(),
+                    confidence: "unknown".into(),
+                    scheme: "http".into(),
+                    method: match index % 3 {
+                        0 => "GET".into(),
+                        1 => "POST".into(),
+                        _ => "GET".into(),
+                    },
+                    host: if index % 2 == 0 {
+                        "api.placeholder.invalid".into()
+                    } else {
+                        "cdn.placeholder.invalid".into()
+                    },
+                    path: format!("/api/item/{index}"),
+                    status: Some(if index % 11 == 0 { 404 } else { 200 }),
+                    duration_ms: Some((index % 97) as u64 + 3),
+                    app: None,
+                    app_source: None,
+                    content_type: None,
+                    resp_size: None,
+                };
+                TrafficRow::from_summary(&summary)
             })
             .collect();
         Self {
@@ -1157,7 +1329,10 @@ impl EngineBridge {
                     return Err(BridgeSubmitError::NoOperationInProgress);
                 }
             }
-            BridgeCommand::StressEvents { .. } => {
+            BridgeCommand::TrafficQuery(_)
+            | BridgeCommand::TrafficDetail(_)
+            | BridgeCommand::TrafficExport(_)
+            | BridgeCommand::StressEvents { .. } => {
                 if state != ConnectionState::Connected {
                     return Err(BridgeSubmitError::NotConnected { state });
                 }
@@ -1293,6 +1468,7 @@ async fn bridge_task(
         Ok(BackendReply {
             result: Ok(Some(snapshot)),
             events,
+            ..
         }) => {
             event_rx = events;
             state.store(ConnectionState::Connected as u8, Ordering::SeqCst);
@@ -1304,7 +1480,7 @@ async fn bridge_task(
         }
         Ok(BackendReply {
             result: Err(error),
-            events: _,
+            ..
         }) => {
             state.store(ConnectionState::Disconnected as u8, Ordering::SeqCst);
             let message = backend_error_message(&error);
@@ -1482,6 +1658,105 @@ async fn bridge_task(
                             wake();
                         }
                     }
+                    BridgeCommand::TrafficQuery(traffic_request) => {
+                        let reply = call_backend(
+                            &backend_tx,
+                            BackendRequestKind::TrafficQuery(traffic_request.clone()),
+                        )
+                        .await;
+                        let (data, error) = match reply {
+                            Ok(BackendReply {
+                                traffic: Some(Ok(TrafficBackendReply::Query(data))),
+                                ..
+                            }) => (Some(data), None),
+                            Ok(BackendReply {
+                                traffic: Some(Err(error)),
+                                ..
+                            }) => (None, Some(TrafficFailure::from_backend(error))),
+                            Ok(_) => (
+                                None,
+                                Some(TrafficFailure::from_message(
+                                    BackendErrorKind::Backend,
+                                    "unexpected traffic query reply",
+                                )),
+                            ),
+                            Err(error) => (None, Some(TrafficFailure::from_backend(error))),
+                        };
+                        queue.push(BridgeEvent::TrafficQuery(Box::new(TrafficQueryResponse {
+                            request_id: traffic_request.request_id,
+                            generation: traffic_request.generation,
+                            kind: traffic_request.kind,
+                            filter: traffic_request.filter,
+                            data,
+                            error,
+                        })));
+                        wake();
+                    }
+                    BridgeCommand::TrafficDetail(traffic_request) => {
+                        let reply = call_backend(
+                            &backend_tx,
+                            BackendRequestKind::TrafficDetail(traffic_request.clone()),
+                        )
+                        .await;
+                        let (detail, error) = match reply {
+                            Ok(BackendReply {
+                                traffic: Some(Ok(TrafficBackendReply::Detail(detail))),
+                                ..
+                            }) => (detail, None),
+                            Ok(BackendReply {
+                                traffic: Some(Err(error)),
+                                ..
+                            }) => (None, Some(TrafficFailure::from_backend(error))),
+                            Ok(_) => (
+                                None,
+                                Some(TrafficFailure::from_message(
+                                    BackendErrorKind::Backend,
+                                    "unexpected traffic detail reply",
+                                )),
+                            ),
+                            Err(error) => (None, Some(TrafficFailure::from_backend(error))),
+                        };
+                        queue.push(BridgeEvent::TrafficDetail(Box::new(TrafficDetailResponse {
+                            request_id: traffic_request.request_id,
+                            generation: traffic_request.generation,
+                            id: traffic_request.id,
+                            detail,
+                            error,
+                        })));
+                        wake();
+                    }
+                    BridgeCommand::TrafficExport(traffic_request) => {
+                        let reply = call_backend(
+                            &backend_tx,
+                            BackendRequestKind::TrafficExport(traffic_request.clone()),
+                        )
+                        .await;
+                        let (result, error) = match reply {
+                            Ok(BackendReply {
+                                traffic: Some(Ok(TrafficBackendReply::Export(result))),
+                                ..
+                            }) => (Some(result), None),
+                            Ok(BackendReply {
+                                traffic: Some(Err(error)),
+                                ..
+                            }) => (None, Some(TrafficFailure::from_backend(error))),
+                            Ok(_) => (
+                                None,
+                                Some(TrafficFailure::from_message(
+                                    BackendErrorKind::Backend,
+                                    "unexpected traffic export reply",
+                                )),
+                            ),
+                            Err(error) => (None, Some(TrafficFailure::from_backend(error))),
+                        };
+                        queue.push(BridgeEvent::TrafficExport(Box::new(TrafficExportResponse {
+                            request_id: traffic_request.request_id,
+                            generation: traffic_request.generation,
+                            result,
+                            error,
+                        })));
+                        wake();
+                    }
                     BridgeCommand::StressEvents { count } => {
                         for _ in 0..count {
                             metric_seq = metric_seq.wrapping_add(1);
@@ -1510,10 +1785,11 @@ async fn bridge_task(
                         Ok(BackendReply {
                             result: Ok(Some(snapshot)),
                             events,
+                            ..
                         }) => (Ok(snapshot), events),
                         Ok(BackendReply {
                             result: Ok(None),
-                            events: _,
+                            ..
                         }) => (
                             Err(BridgeBackendError::new(
                                 BackendErrorKind::Backend,
@@ -1523,7 +1799,7 @@ async fn bridge_task(
                         ),
                         Ok(BackendReply {
                             result: Err(error),
-                            events: _,
+                            ..
                         }) => (Err(error), None),
                         Err(error) => (Err(error), None),
                     };
@@ -1616,25 +1892,37 @@ async fn bridge_task(
                 match maybe_event {
                     Some(event) => {
                         match event {
-                            BridgeBackendEvent::Traffic { .. } | BridgeBackendEvent::Ws => {
+                            BridgeBackendEvent::Traffic { row } => {
                                 metric_seq = metric_seq.wrapping_add(1);
                                 worker_traffic_events = worker_traffic_events.wrapping_add(1);
+                                queue.push(BridgeEvent::Metrics(BridgeMetrics {
+                                    seq: metric_seq,
+                                    traffic_events: worker_traffic_events,
+                                }));
+                                queue.push(BridgeEvent::TrafficLive(
+                                    TrafficLiveBatch::single(row),
+                                ));
+                            }
+                            BridgeBackendEvent::Ws => {
+                                metric_seq = metric_seq.wrapping_add(1);
+                                worker_traffic_events = worker_traffic_events.wrapping_add(1);
+                                queue.push(BridgeEvent::Metrics(BridgeMetrics {
+                                    seq: metric_seq,
+                                    traffic_events: worker_traffic_events,
+                                }));
                             }
                             BridgeBackendEvent::Lagged { skipped } => {
                                 let skipped = skipped.max(1);
                                 metric_seq = metric_seq.wrapping_add(skipped);
                                 worker_traffic_events = worker_traffic_events.wrapping_add(skipped);
+                                queue.push(BridgeEvent::Metrics(BridgeMetrics {
+                                    seq: metric_seq,
+                                    traffic_events: worker_traffic_events,
+                                }));
+                                queue.push(BridgeEvent::TrafficLive(
+                                    TrafficLiveBatch::lagged(skipped),
+                                ));
                             }
-                        }
-                        queue.push(BridgeEvent::Metrics(BridgeMetrics {
-                            seq: metric_seq,
-                            traffic_events: worker_traffic_events,
-                        }));
-                        if worker_refresh_deadline.is_none() {
-                            worker_refresh_deadline = Some(
-                                tokio::time::Instant::now()
-                                    + Duration::from_millis(config.worker_event_refresh_ms),
-                            );
                         }
                         wake();
                     }
