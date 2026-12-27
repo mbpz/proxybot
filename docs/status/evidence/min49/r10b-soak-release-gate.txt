@@ -1,0 +1,58 @@
+==> building release proxybot binary
+    Finished `release` profile [optimized] target(s) in 0.24s
+==> running R10b ignored release gates (engine-owned runtime)
+    R10B_SOAK_ROUNDS=16 R10B_TLS_SOAK_ROUNDS=12
+    Finished `release` profile [optimized] target(s) in 0.20s
+     Running unittests src/lib.rs (crates/target/release/build/proxybot-core/82a7cb34eb6b8dc1/out/proxybot_core-82a7cb34eb6b8dc1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/contract.rs (crates/target/release/build/proxybot-core/ed6add81bf281f80/out/contract-ed6add81bf281f80)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 18 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (crates/target/release/build/proxybot-engine/b26f3a61025d169e/out/proxybot_engine-b26f3a61025d169e)
+
+running 4 tests
+test gateway::wireguard_runtime::tests::r10b_detached_daemon_key_lifecycle_process_e2e ... ok
+R10B-SOAK baseline daemon=R10bSample { rss_kb: 5904, cpu_percent: 13.7, fds: 14, threads: 12 } proxy=R10bSample { rss_kb: 8464, cpu_percent: 5.2, fds: 20, threads: 12 }
+R10B-SOAK round=1 daemon=R10bSample { rss_kb: 6256, cpu_percent: 6.0, fds: 14, threads: 12 } proxy=R10bSample { rss_kb: 9888, cpu_percent: 8.2, fds: 20, threads: 12 }
+R10B-SOAK round=16 daemon=R10bSample { rss_kb: 6736, cpu_percent: 1.5, fds: 14, threads: 12 } proxy=R10bSample { rss_kb: 10528, cpu_percent: 0.6, fds: 20, threads: 12 }
+R10B-SOAK final rounds=16 elapsed_ms=32122 daemon=R10bSample { rss_kb: 6736, cpu_percent: 1.1, fds: 14, threads: 12 } proxy=R10bSample { rss_kb: 10528, cpu_percent: 0.0, fds: 20, threads: 12 } daemon_cpu=1.1% proxy_cpu=0.0% state_counters=http_captured=16 tcp_accepted=16 tcp_active=0 tcp_dropped=0 dns_queries=16 dns_relayed=16 dns_failures=0
+test gateway::wireguard_runtime::tests::r10b_detached_daemon_soak_with_resource_sampling ... ok
+R10B-SLOW-SOAK rounds=3 sent_bytes=[393216, 400732, 400732] baseline=R10bSample { rss_kb: 8720, cpu_percent: 0.0, fds: 8, threads: 3 } final=R10bSample { rss_kb: 9920, cpu_percent: 2.3, fds: 8, threads: 3 }
+test gateway::wireguard_runtime::tests::r10b_slow_sink_rounds_soak ... ok
+R10B-TLS-SOAK rounds=12 elapsed_ms=11363 baseline=R10bSample { rss_kb: 13872, cpu_percent: 4.8, fds: 26, threads: 8 } final=R10bSample { rss_kb: 14176, cpu_percent: 2.8, fds: 25, threads: 8 } captured_rows=12 session_count=12 https_captured=12 tcp_active=0 tcp_dropped=0
+test gateway::wireguard_runtime::tests::r10b_tls_mitm_soak_with_resource_sampling ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 143 filtered out; finished in 51.92s
+
+     Running tests/engine_contract.rs (crates/target/release/build/proxybot-engine/760f6702c95e52fb/out/engine_contract-760f6702c95e52fb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/gateway_runtime_contract.rs (crates/target/release/build/proxybot-engine/f48764509c0ef345/out/gateway_runtime_contract-f48764509c0ef345)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/min50_review.rs (crates/target/release/build/proxybot-engine/5e3f5699fdb45f27/out/min50_review-5e3f5699fdb45f27)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/runtime_contract.rs (crates/target/release/build/proxybot-engine/3c1cf79742fcb94d/out/runtime_contract-3c1cf79742fcb94d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+==> R10b release gates passed

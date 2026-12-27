@@ -4,9 +4,12 @@
 # consume these crates through thin adapters. `proxybot-core` stays pure domain
 # contracts; `proxybot-engine` owns the UI-free runtime (SQLite store, device
 # registry, rules, bounded admission/typed command/query/event API, CA lifecycle,
-# Hudsucker capture proxy and transparent adapter). Neither may depend on Rune,
-# axum/Web UI types, or the embedded Lite frontend; the engine's permitted
-# network/TLS/capture libraries stay on the boundary script allow-list.
+# Hudsucker capture proxy, transparent adapter, authenticated Gateway handoff
+# key/signing registry, WireGuard peer/data-plane runtime, Gateway transport
+# backends, supervisor/launchd/pf runtime and status collection). Neither may
+# depend on Rune, axum/Web UI types, clap CLI parsing or the embedded Lite
+# frontend; permitted network/TLS/capture/Gateway libraries stay on the boundary
+# script allow-list, and macOS-only platform Gateway modules are cfg-gated.
 [workspace]
 resolver = "2"
 members = ["proxybot-core", "proxybot-engine"]

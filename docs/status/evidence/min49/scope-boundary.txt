@@ -1,0 +1,63 @@
+== NORMALIZED GIT STATUS ==
+ M crates/Cargo.lock
+ M crates/Cargo.toml
+ M crates/proxybot-engine/Cargo.toml
+ M crates/proxybot-engine/README.md
+ M crates/proxybot-engine/scripts/check-boundary.sh
+ M crates/proxybot-engine/src/clock.rs
+ M crates/proxybot-engine/src/lib.rs
+ M minimal/Cargo.lock
+ M minimal/r10b-daemon-soak.sh
+ M minimal/src/clock.rs
+ M minimal/src/device_registry.rs
+ M minimal/src/gateway.rs
+ M minimal/src/gateway_handoff.rs
+ M minimal/src/gateway_run.rs
+ M minimal/src/gateway_transport.rs
+ M minimal/src/gateway_ui.rs
+ M minimal/src/launchd.rs
+ M minimal/src/main.rs
+ M minimal/src/platform.rs
+ M minimal/src/singbox_config.rs
+ M minimal/src/transparent.rs
+ M minimal/src/wireguard_daemon.rs
+ M minimal/src/wireguard_peer.rs
+ M minimal/src/wireguard_runtime.rs
+?? crates/proxybot-engine/src/gateway/
+?? crates/proxybot-engine/src/platform.rs
+?? crates/proxybot-engine/tests/gateway_runtime_contract.rs
+?? docs/status/2026-12-27-min49-gateway-runtime.md
+?? docs/status/evidence/min49/
+== PROTECTED PATH BOUNDARY (must be empty) ==
+
+SCOPE_BOUNDARY_OK: no desktop/Rune/.github/web assets/install/package/THIRD_PARTY/maintenance/sniff/tun-probe changes
+== MIGRATED/REMainder FILE LIST ==
+crates/Cargo.lock
+crates/Cargo.toml
+crates/proxybot-engine/Cargo.toml
+crates/proxybot-engine/README.md
+crates/proxybot-engine/scripts/check-boundary.sh
+crates/proxybot-engine/src/clock.rs
+crates/proxybot-engine/src/gateway/
+crates/proxybot-engine/src/lib.rs
+crates/proxybot-engine/src/platform.rs
+crates/proxybot-engine/tests/gateway_runtime_contract.rs
+docs/status/2026-12-27-min49-gateway-runtime.md
+docs/status/evidence/min49/
+minimal/Cargo.lock
+minimal/r10b-daemon-soak.sh
+minimal/src/clock.rs
+minimal/src/device_registry.rs
+minimal/src/gateway_handoff.rs
+minimal/src/gateway_run.rs
+minimal/src/gateway_transport.rs
+minimal/src/gateway_ui.rs
+minimal/src/gateway.rs
+minimal/src/launchd.rs
+minimal/src/main.rs
+minimal/src/platform.rs
+minimal/src/singbox_config.rs
+minimal/src/transparent.rs
+minimal/src/wireguard_daemon.rs
+minimal/src/wireguard_peer.rs
+minimal/src/wireguard_runtime.rs

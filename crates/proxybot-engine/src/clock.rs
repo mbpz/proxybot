@@ -1,5 +1,12 @@
 //! Dependency-free UTC RFC 3339 timestamp formatting for HAR exports.
 
+pub(crate) fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
+        .unwrap_or(0)
+}
+
 fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
     // Howard Hinnant's civil-from-days algorithm, shifted to 0000-03-01.
     let z = days_since_epoch + 719_468;

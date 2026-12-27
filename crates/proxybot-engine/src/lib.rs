@@ -11,6 +11,8 @@
 pub mod api;
 mod clock;
 pub mod device_registry;
+pub mod gateway;
+pub mod platform;
 pub mod rules;
 pub mod runtime;
 pub mod store;

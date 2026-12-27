@@ -472,7 +472,7 @@ fn run_gateway(args: GatewayArgs) -> Result<()> {
             Ok(())
         }
         GatewayCommand::InstallService(args) => {
-            gateway_transport::SingBoxTransport::default().install_service(args)
+            launchd::install(args)
         }
         GatewayCommand::UninstallService => {
             gateway_transport::SingBoxTransport::default().uninstall_service()

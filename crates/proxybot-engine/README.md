@@ -1,17 +1,29 @@
 # proxybot-engine
 
-Shared UI-free ProxyBot runtime (PB2-D1b / MIN-45, MIN-48). Owns the Lite-compatible
-SQLite store/schema/migrations, device identity registry, app classification rules,
-capture event bus, bounded-admission typed command/query API with cooperative
-cancel/shutdown/join lifecycle, plus the CA lifecycle, Hudsucker capture proxy
+Shared UI-free ProxyBot runtime (PB2-D1b / MIN-45, MIN-48, MIN-49). Owns the
+Lite-compatible SQLite store/schema/migrations, device identity registry, app
+classification rules, capture event bus, bounded-admission typed command/query API with
+cooperative cancel/shutdown/join lifecycle, the CA lifecycle, Hudsucker capture proxy
 (HTTP/WS/TLS body capture), transparent adapter listener and capture runtime
-start/stop/shutdown/join/port cleanup.
+start/stop/shutdown/join/port cleanup, plus the shared Gateway runtime:
+authenticated handoff key/signing registry, WireGuard peer/key/state manager, native
+WireGuard data plane, sing-box config builder, transport backends, supervisor/recovery,
+launchd/pf integration and read-only status collection.
+
+Gateway platform boundary (MIN-49): `gateway::{handoff, wireguard_peer,
+singbox_config, ui}` compile on all platforms (with `ui::current_status` reporting
+unsupported outside macOS); `gateway::{run, launchd, pf, transport,
+wireguard_runtime, wireguard_daemon}` are compiled only under
+`#[cfg(target_os = "macos")]`. `libc` is a macOS-only dependency. No fabricated Windows
+Gateway support exists; CLI parsing (`clap`), Web UI, install/update/uninstall flows,
+platform shim injection, sniff/tun-probe and embedded assets stay in `minimal/`.
 
 It depends on `proxybot-core` for domain DTOs/contracts and on UI-free runtime-only
 crates (`rusqlite`, Tokio, `aws-lc-rs`, Hudsucker/hyper-rustls/webpki-roots,
-http-body-util/flate2/brotli, YAML/JSON/base64/tracing). It must never depend on Rune,
-axum/Web UI types, or the embedded Lite frontend. The permitted direct dependencies
-are pinned by `scripts/check-boundary.sh`.
+http-body-util/flate2/brotli, boringtun/smoltcp/qrcode/zeroize, YAML/JSON/base64/tracing).
+It must never depend on Rune, axum/Web UI types, clap CLI parsing, or the embedded Lite
+frontend. The permitted direct dependencies (including macOS-only `libc`) are pinned by
+`scripts/check-boundary.sh`.
 
 Bounded admission: `EngineConfig::request_capacity` (default 1024) bounds the worker
 queue. Callers use non-blocking `try_send`, so a full queue rejects immediately with
@@ -39,9 +51,10 @@ signal for real worker exit; `Engine::device_registry()` returns a lifecycle-gat
 Lite adapter implements `HandoffProvider` for its authenticated `HandoffRuntime` and
 injects setup/gateway-status/CA paths into `RuntimeConfig`; axum/static Web UI and
 Gateway/WireGuard runtime stay outside the engine (MIN-49 owns Gateway/WireGuard).
-See `docs/status/2026-12-27-min45-proxybot-engine.md` and
-`docs/status/2026-12-27-min48-engine-runtime-admission.md` for owned assets, residual
-items and verification evidence.
+See `docs/status/2026-12-27-min45-proxybot-engine.md`,
+`docs/status/2026-12-27-min48-engine-runtime-admission.md` and
+`docs/status/2026-12-27-min49-gateway-runtime.md` for owned assets, migrated vs platform
+remainder and verification evidence.
 
 ```sh
 cargo fmt --manifest-path crates/Cargo.toml --check

@@ -14,7 +14,7 @@ use crate::gateway_handoff::HandoffRuntime;
 use anyhow::Result;
 #[cfg(test)]
 pub use proxybot_engine::runtime::transparent::{
-    find_header_end, rewrite_http_head, serve_with_tls_port, TransparentConfig, TransparentStats,
+    find_header_end, rewrite_http_head, TransparentConfig, TransparentStats,
     TransparentStatsSnapshot, MAX_PEEK,
 };
 #[cfg(test)]
