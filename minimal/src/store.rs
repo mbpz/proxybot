@@ -37,6 +37,14 @@ impl Store {
     pub fn open_with_config(path: &Path, config: EngineConfig) -> Result<Self, CoreError> {
         Engine::open_with_config(path, config).map(Self)
     }
+
+    pub fn open_with_profile(
+        path: &Path,
+        config: EngineConfig,
+        profile_lease: std::sync::Arc<proxybot_engine::ProfileLease>,
+    ) -> Result<Self, proxybot_engine::ProfileError> {
+        Engine::open_with_profile(path, config, profile_lease).map(Self)
+    }
 }
 
 impl Deref for Store {

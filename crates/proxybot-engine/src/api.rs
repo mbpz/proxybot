@@ -40,7 +40,8 @@ use proxybot_core::{
 use tokio::sync::broadcast;
 
 use crate::device_registry::{DeviceRegistry, PeerObservation, VerifiedPeer};
-use crate::store::{Captured, HarMetadata, Store, WsFrameInput};
+use crate::profile::{ProfileError, ProfileLease};
+use crate::store::{Captured, HarMetadata, SchemaGeneration, Store, WsFrameInput};
 
 const ACTIVE: u8 = 0;
 const CANCELLED: u8 = 1;
@@ -77,6 +78,11 @@ pub struct EngineConfig {
     /// provider (minimum 1). Excess callers receive `CoreError::Busy` rather
     /// than piling up waiters.
     pub gateway_status_waiters: usize,
+    /// Optional OS-backed single-writer profile lease. Production Lite opens
+    /// acquire this before any SQLite/CA/listener work and pass it here; the
+    /// engine and worker retain it until shutdown/join, so the lock is released
+    /// only after runtime and SQLite writes stop.
+    pub profile_lease: Option<Arc<ProfileLease>>,
 }
 
 impl EngineConfig {
@@ -88,7 +94,13 @@ impl EngineConfig {
             event_capacity: DEFAULT_EVENT_CAPACITY,
             request_capacity: DEFAULT_REQUEST_CAPACITY,
             gateway_status_waiters: DEFAULT_GATEWAY_STATUS_WAITERS,
+            profile_lease: None,
         }
+    }
+
+    pub fn with_profile_lease(mut self, profile_lease: Arc<ProfileLease>) -> Self {
+        self.profile_lease = Some(profile_lease);
+        self
     }
 
     pub fn with_setup(mut self, setup: SetupInfo) -> Self {
@@ -135,6 +147,7 @@ impl fmt::Debug for EngineConfig {
             .field("event_capacity", &self.event_capacity)
             .field("request_capacity", &self.request_capacity)
             .field("gateway_status_waiters", &self.gateway_status_waiters)
+            .field("has_profile_lease", &self.profile_lease.is_some())
             .finish()
     }
 }
@@ -682,6 +695,15 @@ fn map_anyhow(error: anyhow::Error) -> CoreError {
     }
 }
 
+fn map_profile_error(error: ProfileError) -> CoreError {
+    match error {
+        ProfileError::Schema(schema) => CoreError::Unsupported {
+            feature: format!("schema compatibility: {schema}"),
+        },
+        other => internal(other.to_string()),
+    }
+}
+
 /// Shared runtime handle. Cheap to put in `Arc`; not `Clone` because dropping
 /// the last handle stops and joins the supervised worker thread.
 pub struct Engine {
@@ -694,6 +716,9 @@ pub struct Engine {
     /// Same connection as the worker; used only for streaming HAR export
     /// because the `Write` sink is borrowed and cannot cross the worker queue.
     store_handle: Store,
+    /// Retain the profile lease for the engine's full lifetime. A clone also
+    /// lives in the worker config until the worker exits.
+    _profile_lease: Option<Arc<ProfileLease>>,
 }
 
 impl Engine {
@@ -701,8 +726,30 @@ impl Engine {
         Self::open_with_config(path, EngineConfig::default())
     }
 
-    pub fn open_with_config(path: &Path, mut config: EngineConfig) -> Result<Self, CoreError> {
-        let store = Store::open_with_version(path, &config.app_version).map_err(map_anyhow)?;
+    pub fn open_with_config(path: &Path, config: EngineConfig) -> Result<Self, CoreError> {
+        Self::open_inner(path, config).map_err(map_profile_error)
+    }
+
+    /// Profile-aware open returning the typed profile/schema error before any
+    /// migration/write occurs. The lease must already be acquired and cover
+    /// the database directory.
+    pub fn open_with_profile(
+        path: &Path,
+        config: EngineConfig,
+        profile_lease: Arc<ProfileLease>,
+    ) -> Result<Self, ProfileError> {
+        Self::open_inner(path, config.with_profile_lease(profile_lease))
+    }
+
+    fn open_inner(path: &Path, mut config: EngineConfig) -> Result<Self, ProfileError> {
+        if let Some(lease) = config.profile_lease.as_deref() {
+            lease.ensure_covers_file(path)?;
+        }
+        let store = Store::open_with_schema_policy(
+            path,
+            &config.app_version,
+            config.profile_lease.as_deref(),
+        )?;
         let store_handle = store.clone();
         let request_capacity = config.request_capacity.max(1);
         let (tx, rx) = mpsc::sync_channel(request_capacity);
@@ -719,6 +766,7 @@ impl Engine {
         let worker_events = events.clone();
         let worker_metrics = metrics.clone();
         let worker_gateway_status = gateway_status.clone();
+        let profile_lease = config.profile_lease.clone();
         let handle = thread::Builder::new()
             .name("proxybot-engine".into())
             .spawn(move || {
@@ -732,7 +780,7 @@ impl Engine {
                     worker_gateway_status,
                 )
             })
-            .map_err(|error| internal(format!("spawn engine worker: {error}")))?;
+            .map_err(|error| ProfileError::io(None, "spawn engine worker", error))?;
         Ok(Self {
             tx: Mutex::new(tx),
             events,
@@ -741,7 +789,13 @@ impl Engine {
             metrics,
             gateway_status,
             store_handle,
+            _profile_lease: profile_lease,
         })
+    }
+
+    /// Negotiated schema generation recorded in the open database.
+    pub fn schema_generation(&self) -> SchemaGeneration {
+        self.store_handle.schema_generation()
     }
 
     /// Current bounded-admission / queue metrics snapshot.

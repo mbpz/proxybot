@@ -1,0 +1,43 @@
+== NORMALIZED GIT STATUS ==
+ M README.md
+ M README.zh-CN.md
+ M crates/proxybot-engine/Cargo.toml
+ M crates/proxybot-engine/README.md
+ M crates/proxybot-engine/scripts/check-boundary.sh
+ M crates/proxybot-engine/src/api.rs
+ M crates/proxybot-engine/src/lib.rs
+ M crates/proxybot-engine/src/runtime/server.rs
+ M crates/proxybot-engine/src/store.rs
+ M minimal/README.md
+ M minimal/src/core_parity_tests.rs
+ M minimal/src/main.rs
+ M minimal/src/store.rs
+?? crates/proxybot-engine/src/profile.rs
+?? crates/proxybot-engine/tests/min39_profile.rs
+?? docs/profile-lease-protocol.md
+?? docs/status/2026-12-27-min39-profile.md
+?? docs/status/evidence/min39/
+?? minimal/tests/
+== PROTECTED PATH BOUNDARY vs main@027ac50 (must be empty) ==
+== scope check ==
+SCOPE_BOUNDARY_OK: no core/desktop/Rune/.github/web/CLI-package/CA/capture/Gateway/minimal-adapter/history/ADR changes
+== CHANGED FILE LIST (working tree vs HEAD) ==
+crates/proxybot-engine/Cargo.toml
+crates/proxybot-engine/README.md
+crates/proxybot-engine/scripts/check-boundary.sh
+crates/proxybot-engine/src/api.rs
+crates/proxybot-engine/src/lib.rs
+crates/proxybot-engine/src/profile.rs
+crates/proxybot-engine/src/runtime/server.rs
+crates/proxybot-engine/src/store.rs
+crates/proxybot-engine/tests/min39_profile.rs
+docs/profile-lease-protocol.md
+docs/status/2026-12-27-min39-profile.md
+docs/status/evidence/min39/
+minimal/README.md
+minimal/src/core_parity_tests.rs
+minimal/src/main.rs
+minimal/src/store.rs
+minimal/tests/
+README.md
+README.zh-CN.md

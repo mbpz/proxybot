@@ -549,6 +549,13 @@ async fn run_start(args: StartArgs) -> Result<()> {
     if args.gateway || args.block_quic {
         anyhow::bail!("gateway mode requires macOS; Windows supports the explicit HTTP proxy");
     }
+    let data_dir = args.data_dir.clone().unwrap_or_else(default_data_dir);
+
+    // Single-writer ownership is acquired before ANY port probe/bind, rules/CA
+    // file work or SQLite open/migration. A second instance on the same profile
+    // fails here with a typed Busy error and leaves no partial initialization.
+    let profile_lease = Arc::new(proxybot_engine::ProfileLease::acquire(&data_dir)?);
+
     // pf redirects LAN traffic to the Mac's LAN IP (not loopback), so the
     // transparent adapter must listen on all interfaces in gateway mode.
     // PROXYBOT_TRANSPARENT_BIND=all is an explicit override for tests/dev.
@@ -570,15 +577,8 @@ async fn run_start(args: StartArgs) -> Result<()> {
     ensure_port_available(([127, 0, 0, 1], args.web_port).into(), "web UI")?;
     ensure_port_available(([0, 0, 0, 0], args.ca_port).into(), "device CA page")?;
 
-    let data_dir = args.data_dir.clone().unwrap_or_else(default_data_dir);
-    std::fs::create_dir_all(data_dir.join("rules"))?;
-
     let rules_path = rules_path(&data_dir);
-    rules::Rules::ensure_file(&rules_path)?;
-    let rules = Arc::new(RwLock::new(rules::Rules::load_or_default(&rules_path)));
-
     let passthrough_path = platform::passthrough_path(&data_dir);
-    let passthrough = Arc::new(RwLock::new(load_passthrough(&passthrough_path)));
 
     let lan_ip = args
         .lan_ip
@@ -608,11 +608,22 @@ async fn run_start(args: StartArgs) -> Result<()> {
         .with_gateway_status(Arc::new(move || {
             gateway_ui::current_status(&status_dir)
         }))
-        .with_event_capacity(512);
-    let store = Arc::new(store::Store::open_with_config(
+        .with_event_capacity(512)
+        .with_profile_lease(profile_lease.clone());
+    // Schema negotiation/open happens before creating rules/passthrough files,
+    // CA material, listeners or discovery metadata. An incompatible schema is
+    // rejected with no runtime/profile side effects and zero database writes.
+    let store = Arc::new(store::Store::open_with_profile(
         &data_dir.join("history.sqlite"),
         config,
+        profile_lease.clone(),
     )?);
+
+    std::fs::create_dir_all(data_dir.join("rules"))?;
+    rules::Rules::ensure_file(&rules_path)?;
+    let rules = Arc::new(RwLock::new(rules::Rules::load_or_default(&rules_path)));
+    let passthrough = Arc::new(RwLock::new(load_passthrough(&passthrough_path)));
+
     let handoff_runtime = gateway_handoff::HandoffRuntime::with_key_file(
         gateway_handoff::default_handoff_file_path(),
     );
@@ -633,9 +644,38 @@ async fn run_start(args: StartArgs) -> Result<()> {
         rules.clone(),
         passthrough.clone(),
         handoff_runtime,
-    );
+    )
+    .with_profile_lease(profile_lease.clone());
     let mut runtime = proxybot_engine::CaptureRuntime::start(runtime_config).await?;
     let ca_pem = Arc::new(runtime.ca_cert_pem().to_string());
+
+    let web_url = format!("http://127.0.0.1:{}", args.web_port);
+    let mut capabilities = vec![
+        proxybot_engine::ProfileCapability::Proxy,
+        proxybot_engine::ProfileCapability::Transparent,
+        proxybot_engine::ProfileCapability::TlsMitm,
+        proxybot_engine::ProfileCapability::WebUi,
+        proxybot_engine::ProfileCapability::DeviceCaPage,
+    ];
+    if args.gateway {
+        capabilities.push(proxybot_engine::ProfileCapability::GatewayLegacy);
+    }
+    #[cfg(target_os = "macos")]
+    capabilities.push(proxybot_engine::ProfileCapability::GatewayBeta);
+    let metadata = proxybot_engine::ProfileMetadata::for_lease(
+        &profile_lease,
+        env!("CARGO_PKG_VERSION"),
+        store.schema_generation(),
+        capabilities,
+        proxybot_engine::ProfilePorts {
+            proxy: args.proxy_port,
+            transparent: args.transparent_port,
+            web: args.web_port,
+            ca: args.ca_port,
+        },
+        web_url.clone(),
+    );
+    profile_lease.publish(metadata)?;
 
     let web_state = web::WebState {
         store: store.clone(),
@@ -666,7 +706,6 @@ async fn run_start(args: StartArgs) -> Result<()> {
         gateway_installed = true;
     }
 
-    let web_url = format!("http://127.0.0.1:{}", args.web_port);
     println!();
     println!("ProxyBot is running");
     println!("  Web UI          {web_url}");
@@ -706,7 +745,19 @@ async fn run_start(args: StartArgs) -> Result<()> {
     }
     web_task.abort();
     ca_task.abort();
-    runtime.shutdown().await?;
+    let _ = web_task.await;
+    let _ = ca_task.await;
+    let shutdown_result = runtime.shutdown().await;
+    if let Err(error) = profile_lease.clear_discovery() {
+        eprintln!("warning: failed to clear profile discovery metadata: {error}");
+    }
+    // Stop the capture runtime and engine worker before releasing the OS
+    // profile lease; Arc clones in runtime/engine make RAII cover all paths,
+    // and this explicit ordering guarantees graceful shutdown releases last.
+    drop(runtime);
+    drop(store);
+    drop(profile_lease);
+    shutdown_result?;
     Ok(())
 }
 

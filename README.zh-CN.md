@@ -116,9 +116,15 @@ macOS:   ~/Library/Application Support/ProxyBot/
 Windows: %LOCALAPPDATA%\ProxyBot\
 ```
 
-数据目录包含 `ca.key`、`ca.pem`、`history.sqlite` 和 `rules/`。可使用
-`--data-dir <dir>` 或 `PROXYBOT_DATA_DIR` 覆盖。切勿分享 `ca.key`、抓取到的
-负载或访问令牌。
+数据目录是一个单写者 **profile**，包含 `ca.key`、`ca.pem`、`history.sqlite`、
+`rules/`，以及运行时控制文件 `profile.lock` 和 `profile.json`。可使用
+`--data-dir <dir>` 或 `PROXYBOT_DATA_DIR` 覆盖。对同一 profile 再次执行
+`proxybot start` 会明确失败（显示占用者版本/现有 UI URL 和切换 `--data-dir`
+提示），不会共享或抢占 profile；需要在同一主机并行运行多个实例时请为每个实例
+指定不同的 `--data-dir`。所有权以操作系统文件锁为准，正常退出或崩溃后自动释放；
+数据库写入前会先协商 schema 代际与读写兼容性。详见
+[profile 租约、发现与 schema 协议](docs/profile-lease-protocol.md)。
+切勿分享 `ca.key`、抓取到的负载或访问令牌。
 
 CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述文件或 Android
 用户信任。在 macOS 上，`proxybot uninstall --purge --yes` 会从匹配的钥匙串中
@@ -153,6 +159,7 @@ sh minimal/rc-smoke-test.sh          # 全新安装、HTTP/HTTPS 和卸载冒烟
 ## 文档
 
 - [CLI 参考与平台说明](minimal/README.md)
+- [Profile 租约、发现与 schema 协议](docs/profile-lease-protocol.md)
 - [Gateway Beta](docs/gateway-beta.md)
 - [状态与已知限制](docs/status.md)
 - [架构决策](docs/adr/README.md)

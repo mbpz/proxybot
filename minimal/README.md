@@ -49,6 +49,19 @@ proxybot start
   Certificate Trust Settings.
 - No pf, NAT, IP forwarding or admin rights.
 - A stopped ProxyBot only affects proxied apps; the device can still browse.
+- The data directory is a single-writer profile: `profile.lock` is held via an
+  OS advisory lock and `profile.json` is atomically published non-sensitive
+  discovery metadata (version, PID/start identity, profile hash, capabilities,
+  schema generation, loopback UI URL/ports; never keys/tokens). A second
+  `proxybot start` on the same profile fails non-zero before DB/CA/listener
+  side effects, shows the occupied profile/UI URL and suggests a different
+  `--data-dir`. Crash/SIGKILL recovery is automatic because the kernel releases
+  the lock and stale discovery is safely replaced. Schema generation
+  (`proxybot_schema_meta`, `generation`/`min_reader`/`max_writer`) is
+  negotiated before any database write; newer incompatible or malformed schemas
+  are rejected and failed migrations roll back. Published older binaries cannot
+  retroactively enforce the negotiation. See
+  [`docs/profile-lease-protocol.md`](../docs/profile-lease-protocol.md).
 
 ## Gateway Beta
 
@@ -278,5 +291,6 @@ license review plus signing/notarization gates. See
 ## Status and release
 
 - [`docs/status.md`](../docs/status.md) — verified/unsupported behavior.
+- [`docs/profile-lease-protocol.md`](../docs/profile-lease-protocol.md) — profile single-writer lease, discovery and schema negotiation.
 - [`docs/release-checklist.md`](../docs/release-checklist.md) — release gates.
 - [`docs/adr/`](../docs/adr/README.md) — binding decisions.
