@@ -2,9 +2,11 @@
 #
 # `minimal/` and `minimal/Cargo.lock` remain their own standalone workspace and
 # consume these crates through thin adapters. `proxybot-core` stays pure domain
-# contracts; `proxybot-engine` owns the runtime (SQLite store, device registry,
-# rules, typed command/query/event API). Neither may depend on Rune, axum/Web UI
-# types, or the embedded Lite frontend.
+# contracts; `proxybot-engine` owns the UI-free runtime (SQLite store, device
+# registry, rules, bounded admission/typed command/query/event API, CA lifecycle,
+# Hudsucker capture proxy and transparent adapter). Neither may depend on Rune,
+# axum/Web UI types, or the embedded Lite frontend; the engine's permitted
+# network/TLS/capture libraries stay on the boundary script allow-list.
 [workspace]
 resolver = "2"
 members = ["proxybot-core", "proxybot-engine"]

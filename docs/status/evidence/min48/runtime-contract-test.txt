@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+     Running tests/runtime_contract.rs (crates/target/debug/build/proxybot-engine/a3b7562b174a8046/out/runtime_contract-a3b7562b174a8046)
+
+running 2 tests
+test runtime_http_and_websocket_capture_with_shutdown_and_port_release ... ok
+test runtime_tls_mitm_capture_and_restart_preserves_history ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

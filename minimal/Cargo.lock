@@ -1661,6 +1661,11 @@ dependencies = [
  "anyhow",
  "aws-lc-rs",
  "base64 0.22.1",
+ "brotli 8.0.4",
+ "flate2",
+ "http-body-util",
+ "hudsucker",
+ "hyper-rustls",
  "proxybot-core",
  "rusqlite",
  "serde",
@@ -1668,6 +1673,7 @@ dependencies = [
  "serde_yaml",
  "tokio",
  "tracing",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]

@@ -3,11 +3,14 @@
 //! One process owns the explicit proxy, the transparent adapter used by the pf
 //! gateway redirect, and the local web UI.
 
+#[allow(dead_code)]
 mod ca;
+#[allow(dead_code)]
 mod capture;
 mod clock;
 mod device_registry;
 mod gateway_ui;
+#[allow(dead_code)]
 mod gateway_handoff;
 #[cfg(target_os = "macos")]
 mod gateway;
@@ -22,6 +25,7 @@ mod gateway_transport;
 mod platform;
 mod rules;
 mod store;
+#[allow(dead_code)]
 mod transparent;
 #[cfg(target_os = "macos")]
 mod sniff;
@@ -47,7 +51,7 @@ use clap::{Args, Parser, Subcommand};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::{oneshot, RwLock};
+use tokio::sync::RwLock;
 
 #[derive(Parser)]
 #[command(
@@ -570,15 +574,6 @@ async fn run_start(args: StartArgs) -> Result<()> {
     let passthrough_path = platform::passthrough_path(&data_dir);
     let passthrough = Arc::new(RwLock::new(load_passthrough(&passthrough_path)));
 
-    let ca_material = ca::load_or_create(&data_dir)?;
-    let ca_pem = Arc::new(ca_material.cert_pem.clone());
-    let issuer = ca::issuer(&ca_material)?;
-    let authority = hudsucker::certificate_authority::RcgenAuthority::new(
-        issuer,
-        30 * 24 * 3600,
-        hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
-    );
-
     let lan_ip = args
         .lan_ip
         .map(|ip| ip.to_string())
@@ -615,14 +610,26 @@ async fn run_start(args: StartArgs) -> Result<()> {
     let handoff_runtime = gateway_handoff::HandoffRuntime::with_key_file(
         gateway_handoff::default_handoff_file_path(),
     );
-    let capture_state = Arc::new(capture::CaptureState {
-        store: store.clone(),
-        rules: rules.clone(),
-        passthrough: passthrough.clone(),
-        handoff: handoff_runtime.clone(),
-    });
-    let http_state = capture_state.clone();
-    let ws_state = capture_state.clone();
+
+    // Engine runtime owns CA lifecycle, the explicit MITM proxy/capture
+    // handler, the transparent adapter and their shutdown/join/port cleanup.
+    let proxy_addr: SocketAddr = ([0, 0, 0, 0], args.proxy_port).into();
+    let explicit_addr: SocketAddr = ([127, 0, 0, 1], args.proxy_port).into();
+    let capture_sink: Arc<dyn proxybot_engine::CaptureSink> = store.clone();
+    let engine_control: Arc<dyn proxybot_engine::EngineControl> = store.clone();
+    let runtime_config = proxybot_engine::RuntimeConfig::new(
+        proxy_addr,
+        transparent_bind,
+        explicit_addr,
+        &data_dir,
+        capture_sink,
+        engine_control,
+        rules.clone(),
+        passthrough.clone(),
+        handoff_runtime,
+    );
+    let mut runtime = proxybot_engine::CaptureRuntime::start(runtime_config).await?;
+    let ca_pem = Arc::new(runtime.ca_cert_pem().to_string());
 
     let web_state = web::WebState {
         store: store.clone(),
@@ -631,36 +638,6 @@ async fn run_start(args: StartArgs) -> Result<()> {
         ca_pem,
         setup: Arc::new(setup),
     };
-
-    // Explicit proxy (device Wi-Fi HTTP proxy) + transparent adapter (gateway).
-    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
-    let proxy_addr: SocketAddr = ([0, 0, 0, 0], args.proxy_port).into();
-    let proxy = hudsucker::Proxy::builder()
-        .with_addr(proxy_addr)
-        .with_ca(authority)
-        .with_rustls_connector(hudsucker::rustls::crypto::aws_lc_rs::default_provider())
-        .with_http_handler(capture::CaptureHandler::new(http_state))
-        .with_websocket_handler(capture::CaptureHandler::new(ws_state))
-        .with_graceful_shutdown(async move {
-            let _ = shutdown_rx.await;
-        })
-        .build()
-        .context("build MITM proxy")?;
-    tokio::spawn(async move {
-        if let Err(error) = proxy.start().await {
-            tracing::error!(%error, "MITM proxy stopped");
-        }
-    });
-
-    let transparent_addr = transparent_bind;
-    let explicit_addr: SocketAddr = ([127, 0, 0, 1], args.proxy_port).into();
-    tokio::spawn(async move {
-        if let Err(error) =
-            transparent::serve(transparent_addr, explicit_addr, Some(handoff_runtime)).await
-        {
-            tracing::error!(%error, "transparent adapter stopped");
-        }
-    });
 
     let web_addr: SocketAddr = ([127, 0, 0, 1], args.web_port).into();
     let web_task = tokio::spawn(web::serve(web_state.clone(), web_addr));
@@ -715,7 +692,6 @@ async fn run_start(args: StartArgs) -> Result<()> {
 
     tokio::signal::ctrl_c().await?;
     println!("stopping...");
-    let _ = shutdown_tx.send(());
     #[cfg(target_os = "macos")]
     if gateway_installed {
         if let Err(error) = gateway::uninstall(&data_dir, false) {
@@ -724,8 +700,7 @@ async fn run_start(args: StartArgs) -> Result<()> {
     }
     web_task.abort();
     ca_task.abort();
-    let _ = store.shutdown();
-    let _ = store.join();
+    runtime.shutdown().await?;
     Ok(())
 }
 

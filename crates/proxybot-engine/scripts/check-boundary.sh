@@ -1,10 +1,12 @@
 #!/bin/sh
-# PB2-D1b dependency/source boundary gate for proxybot-engine.
+# PB2-D1b dependency/source boundary gate for proxybot-engine (MIN-45/MIN-48).
 #
 # Proves the shared runtime/UI-free engine normal dependency tree has no Rune,
-# axum/Web UI, embedded frontend or desktop shell stack; src/ has no Rune/axum/
-# hudsucker/tauri use or Lite Web asset embedding; and the Lite release line
-# wires the engine while staying free of Rune.
+# axum/Web UI, embedded frontend or desktop shell stack, while allowing the
+# pure network/TLS/capture libraries (Hudsucker, hyper-rustls, webpki-roots)
+# owned by the MIN-48 capture runtime; src/ has no Rune/axum/tauri use or Lite
+# Web asset embedding; and the Lite release line wires the engine while
+# staying free of Rune.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -17,7 +19,7 @@ TREE=$(cd "$REPO" && cargo tree --locked --manifest-path "$ROOT/Cargo.toml" \
 echo "== proxybot-engine normal dependency tree =="
 printf '%s\n' "$TREE"
 
-FORBIDDEN='rune axum hudsucker hyper tauri winit wgpu wgpu-core gtk gtk-sys webkit webkit2gtk iced egui eframe slint'
+FORBIDDEN='rune axum tauri winit wgpu wgpu-core gtk gtk-sys webkit webkit2gtk iced egui eframe slint'
 for dep in $FORBIDDEN; do
   if printf '%s\n' "$TREE" | grep -qx "$dep" || printf '%s\n' "$TREE" | grep -q "^$dep-"; then
     echo "FORBIDDEN dependency in proxybot-engine normal tree: $dep"
@@ -26,11 +28,11 @@ for dep in $FORBIDDEN; do
 done
 
 echo "== source boundary (crates/proxybot-engine/src) =="
-if grep -RInE '(^|[^A-Za-z])(rune::|axum::|hudsucker::|tauri::|include_str!\([^)]*minimal/web)' "$ROOT/src"; then
-  echo "FORBIDDEN Rune/axum/Hudsucker/tauri/embedded Web asset use in engine src/"
+if grep -RInE '(^|[^A-Za-z])(rune::|axum::|tauri::|include_str!\([^)]*(minimal/web|web/index|web/ca|web/curl|web/tls-hints|web/gateway-ui))' "$ROOT/src"; then
+  echo "FORBIDDEN Rune/axum/tauri/embedded Web asset use in engine src/"
   STATUS=1
 else
-  echo "no rune, axum, hudsucker, tauri or embedded Lite Web asset references in engine src/"
+  echo "no rune, axum, tauri or embedded Lite Web asset references in engine src/"
 fi
 
 echo "== direct dependency allow-list (proxybot-engine/Cargo.toml) =="
@@ -44,6 +46,11 @@ allowed = {
     "anyhow",
     "aws-lc-rs",
     "base64",
+    "brotli",
+    "flate2",
+    "http-body-util",
+    "hudsucker",
+    "hyper-rustls",
     "proxybot-core",
     "rusqlite",
     "serde",
@@ -51,6 +58,7 @@ allowed = {
     "serde_yaml",
     "tokio",
     "tracing",
+    "webpki-roots",
 }
 normal = dict(manifest.get("dependencies", {}))
 extra = sorted(set(normal) - allowed)

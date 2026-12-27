@@ -46,3 +46,54 @@ impl Deref for Store {
         &self.0
     }
 }
+
+impl proxybot_engine::CaptureSink for Store {
+    fn record_request(
+        &self,
+        captured: &proxybot_engine::Captured,
+    ) -> Result<proxybot_core::RequestSummary, CoreError> {
+        proxybot_engine::Engine::record_request(&self.0, captured)
+    }
+
+    fn record_ws_frame(&self, frame: &proxybot_engine::WsFrameInput) -> Result<(), CoreError> {
+        proxybot_engine::Engine::record_ws_frame(&self.0, frame)
+    }
+
+    fn record_tls_attempt(
+        &self,
+        ts_ms: i64,
+        host: &str,
+        client_ip: Option<&str>,
+        passthrough: bool,
+    ) -> Result<(), CoreError> {
+        proxybot_engine::Engine::record_tls_attempt(&self.0, ts_ms, host, client_ip, passthrough)
+    }
+
+    fn update_response_body(
+        &self,
+        id: i64,
+        bytes: &[u8],
+        truncated: bool,
+        headers: &[(String, String)],
+    ) -> Result<(), CoreError> {
+        proxybot_engine::Engine::update_response_body(&self.0, id, bytes, truncated, headers)
+    }
+
+    fn observe_observation(
+        &self,
+        observation: &proxybot_engine::PeerObservation,
+        now_ms: i64,
+    ) -> Result<proxybot_core::DeviceResolution, CoreError> {
+        proxybot_engine::Engine::observe_verified(&self.0, observation, now_ms)
+    }
+}
+
+impl proxybot_engine::EngineControl for Store {
+    fn shutdown_engine(&self) -> Result<(), CoreError> {
+        proxybot_engine::Engine::shutdown(&self.0)
+    }
+
+    fn join_engine(&self) -> Result<(), CoreError> {
+        proxybot_engine::Engine::join(&self.0)
+    }
+}

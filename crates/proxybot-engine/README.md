@@ -1,17 +1,34 @@
 # proxybot-engine
 
-Shared UI-free ProxyBot runtime (PB2-D1b / MIN-45). Owns the Lite-compatible SQLite
-store/schema/migrations, device identity registry, app classification rules, capture event
-bus and the typed command/query API with cooperative cancel/shutdown/join lifecycle.
+Shared UI-free ProxyBot runtime (PB2-D1b / MIN-45, MIN-48). Owns the Lite-compatible
+SQLite store/schema/migrations, device identity registry, app classification rules,
+capture event bus, bounded-admission typed command/query API with cooperative
+cancel/shutdown/join lifecycle, plus the CA lifecycle, Hudsucker capture proxy
+(HTTP/WS/TLS body capture), transparent adapter listener and capture runtime
+start/stop/shutdown/join/port cleanup.
 
-It depends on `proxybot-core` for domain DTOs/contracts and on runtime-only crates
-(`rusqlite`, Tokio sync primitives, `aws-lc-rs`, YAML/JSON/base64/tracing). It must never
-depend on Rune, axum/Web UI types, Hudsucker, or the embedded Lite frontend.
+It depends on `proxybot-core` for domain DTOs/contracts and on UI-free runtime-only
+crates (`rusqlite`, Tokio, `aws-lc-rs`, Hudsucker/hyper-rustls/webpki-roots,
+http-body-util/flate2/brotli, YAML/JSON/base64/tracing). It must never depend on Rune,
+axum/Web UI types, or the embedded Lite frontend. The permitted direct dependencies
+are pinned by `scripts/check-boundary.sh`.
+
+Bounded admission: `EngineConfig::request_capacity` (default 1024) bounds the worker
+queue. Callers use non-blocking `try_send`, so a full queue rejects immediately with
+`CoreError::Busy { capacity }` (kind `Unavailable`) instead of accumulating unbounded
+capture work. `Engine::metrics()` exposes queue depth, in-flight work, peak depth,
+admitted/completed/aborted counts and busy/unavailable rejections. Cancel/close state
+is atomic and never blocks on a full queue; queued requests are rejected with
+`CoreError::Cancelled` / `Closed` on worker drain.
 
 `minimal/` consumes this crate through thin adapters (`store.rs`, `device_registry.rs`,
-`rules.rs`, `capture.rs`, `web.rs`, `gateway_*.rs`). See
-`docs/status/2026-12-27-min45-proxybot-engine.md` for the owned slice, remaining MIN-45
-runtime assets and verification evidence.
+`rules.rs`, `capture.rs`, `ca.rs`, `transparent.rs`, `web.rs`, `gateway_*.rs`). The
+Lite adapter implements `HandoffProvider` for its authenticated `HandoffRuntime` and
+injects setup/gateway-status/CA paths into `RuntimeConfig`; axum/static Web UI and
+Gateway/WireGuard runtime stay outside the engine (MIN-49 owns Gateway/WireGuard).
+See `docs/status/2026-12-27-min45-proxybot-engine.md` and
+`docs/status/2026-12-27-min48-engine-runtime-admission.md` for owned assets, residual
+items and verification evidence.
 
 ```sh
 cargo fmt --manifest-path crates/Cargo.toml --check

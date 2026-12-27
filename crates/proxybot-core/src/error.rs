@@ -14,7 +14,8 @@ pub enum CoreErrorKind {
     NotFound,
     Conflict,
     Unsupported,
-    /// The engine is cancelling/cancelled or has been closed.
+    /// The engine is cancelling/cancelled, has been closed, or its bounded
+    /// request queue is currently full (backpressure rejection).
     Unavailable,
     Internal,
 }
@@ -48,6 +49,9 @@ pub enum CoreError {
     Cancelled,
     /// Engine has been closed and no longer accepts operations.
     Closed,
+    /// The bounded engine request queue is full; the operation was rejected
+    /// without blocking so capture callers cannot accumulate unbounded work.
+    Busy { capacity: usize },
 }
 
 impl CoreError {
@@ -61,7 +65,7 @@ impl CoreError {
             Self::RequestNotFound { .. } | Self::DeviceNotFound { .. } => CoreErrorKind::NotFound,
             Self::DisplayNameConflict { .. } => CoreErrorKind::Conflict,
             Self::Unsupported { .. } => CoreErrorKind::Unsupported,
-            Self::Cancelled | Self::Closed => CoreErrorKind::Unavailable,
+            Self::Cancelled | Self::Closed | Self::Busy { .. } => CoreErrorKind::Unavailable,
             Self::Internal { .. } => CoreErrorKind::Internal,
         }
     }
@@ -84,6 +88,9 @@ impl fmt::Display for CoreError {
             Self::Unsupported { feature } => write!(f, "unsupported by core: {feature}"),
             Self::Cancelled => f.write_str("engine cancelled"),
             Self::Closed => f.write_str("engine closed"),
+            Self::Busy { capacity } => {
+                write!(f, "engine busy: request queue full (capacity {capacity})")
+            }
         }
     }
 }
@@ -127,6 +134,10 @@ mod tests {
         );
         assert_eq!(CoreError::Cancelled.kind(), CoreErrorKind::Unavailable);
         assert_eq!(CoreError::Closed.kind(), CoreErrorKind::Unavailable);
+        assert_eq!(
+            CoreError::Busy { capacity: 64 }.kind(),
+            CoreErrorKind::Unavailable
+        );
     }
 
     #[test]
@@ -173,5 +184,9 @@ mod tests {
         );
         assert_eq!(CoreError::Cancelled.to_string(), "engine cancelled");
         assert_eq!(CoreError::Closed.to_string(), "engine closed");
+        assert_eq!(
+            CoreError::Busy { capacity: 64 }.to_string(),
+            "engine busy: request queue full (capacity 64)"
+        );
     }
 }
