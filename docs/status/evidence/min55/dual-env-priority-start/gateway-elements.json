@@ -1,0 +1,79 @@
+[
+  {
+    "key": "d5-gateway-summary",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-summary",
+    "role": "text",
+    "text": "WireGuard (Release Candidate, opt-in) · health=running · source=wireguard_daemon · endpoint=UDP 0.0.0.0:51820 · block_quic=false"
+  },
+  {
+    "key": "d5-gateway-counters",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-counters",
+    "role": "text",
+    "text": "counters: status=live age_ms=24 http=0 https=0 dns_queries=0 dns_failures=0 udp_blocked=0 quic_blocked=0 quic_direct=0 ipv6_dropped=0 rejected=0"
+  },
+  {
+    "key": "d5-gateway-recovery",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/gateway-card/d5-gateway-recovery",
+    "role": "text",
+    "text": "recovery: status=not_needed errors=0 timeline_events=3"
+  },
+  {
+    "key": "d5-gateway-timeline-0",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-timeline-0",
+    "role": "text",
+    "text": "timeline 1798384682529 · state_updated · Gateway state updated"
+  },
+  {
+    "key": "d5-gateway-timeline-1",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-timeline-1",
+    "role": "text",
+    "text": "timeline 1798384682525 · instance_started · Instance wg-1798384682525-85870 started"
+  },
+  {
+    "key": "d5-gateway-timeline-2",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-timeline-2",
+    "role": "text",
+    "text": "timeline 1798384682525 · counters_updated · Traffic counters updated (live)"
+  },
+  {
+    "key": "d5-gateway-peer-0",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-peer-0",
+    "role": "text",
+    "text": "peer MIN-55 A Peer · identity=confirmed · online=false · handshake_at_ms=never · rx=0 · tx=0 · error=none"
+  },
+  {
+    "key": "d5-gateway-controls",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls",
+    "role": "group",
+    "text": null
+  },
+  {
+    "key": "d5-gateway-start-wireguard",
+    "label": "启动 WireGuard（确认）",
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-start-wireguard",
+    "role": "button",
+    "text": null
+  },
+  {
+    "key": "d5-gateway-stop-wireguard",
+    "label": "停止 WireGuard（确认）",
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-controls/d5-gateway-stop-wireguard",
+    "role": "button",
+    "text": null
+  },
+  {
+    "key": "d5-gateway-last-outcome",
+    "label": null,
+    "path": "app-root/app-body/main-content/gateway-page/d5-gateway-last-outcome",
+    "role": "text",
+    "text": "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：started: instance=wg-1798384682525-85870 launchd=false"
+  }
+]

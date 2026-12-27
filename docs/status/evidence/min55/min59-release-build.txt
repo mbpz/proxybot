@@ -1,0 +1,29 @@
+   Compiling aws-lc-sys v0.48.0
+   Compiling zstd-sys v2.2.1+zstd.1.6.0
+   Compiling ring v0.17.14
+   Compiling libsqlite3-sys v0.41.0
+   Compiling proxybot-core v0.1.0 (<worktree>/crates/proxybot-core)
+   Compiling x509-parser v0.18.1
+   Compiling boringtun v0.7.1
+   Compiling zstd-safe v8.5.0
+   Compiling zstd v0.14.6
+   Compiling rcgen v0.14.12
+   Compiling compression-codecs v0.4.50
+   Compiling async-compression v0.4.55
+   Compiling aws-lc-rs v1.20.0
+   Compiling rustls v0.23.49
+   Compiling rustls-webpki v0.103.17
+   Compiling tokio-rustls v0.26.6
+   Compiling tungstenite v0.30.0
+   Compiling hyper-rustls v0.27.11
+   Compiling tokio-tungstenite v0.30.0
+   Compiling hyper-tungstenite v0.30.0
+   Compiling hudsucker v0.25.0
+   Compiling rusqlite v0.44.0
+   Compiling proxybot-engine v0.1.0 (<worktree>/crates/proxybot-engine)
+   Compiling proxybot-desktop-spike v0.0.1 (<worktree>/desktop)
+    Finished `release` profile [optimized] target(s) in 42.21s
+   Compiling proxybot-core v0.1.0 (<worktree>/crates/proxybot-core)
+   Compiling proxybot-engine v0.1.0 (<worktree>/crates/proxybot-engine)
+   Compiling proxybot-min v2.2.0 (<worktree>/minimal)
+    Finished `release` profile [optimized] target(s) in 39.60s

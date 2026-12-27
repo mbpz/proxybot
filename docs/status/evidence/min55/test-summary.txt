@@ -1,0 +1,19 @@
+MIN-55 / MIN-58 / MIN-59 verification summary
+base: aa06882ae030a4e8996b655e4acf01bb87cb9846
+MIN-58 tested code commit: 02871b61ee87c913bd83b25edbbe8c5b4d83970a
+engine tests: 186 lib tests (180 passed, 0 failed, 6 ignored) + integration/contract targets passed (0 failed)
+targeted engine wireguard_daemon tests: 11 passed, 0 failed (includes 3 new MIN-58 tests)
+desktop tests: 50 bin tests + 4 d5_model_harness tests passed, 0 failed (includes new profile state path test)
+engine clippy --all-targets -D warnings: PASS; desktop clippy --all-targets -D warnings: PASS
+engine/desktop fmt --check: PASS; minimal arm64 cargo check: PASS
+MIN-59 real arm64 packaged App gate: PASS (no fake ad-hoc, no host env, LaunchServices)
+archive: 29171361 bytes; sha256=a8f784ed09be5aa59b31368ff20eda1651643ba29fed4e27d98c507cd7e5ab42
+sidecar sha256=de7cee0714c50ca2ac9b1db798d02d6082c3e7ac6a117b658a3c6fa25ab9c1fe
+A only PB2_DATA_DIR: UI health=running/source=wireguard_daemon/endpoint=UDP 0.0.0.0:51820, peer and instance timeline; state/handoff/log in A only; default and B metadata unchanged
+B while A running: B query stopped/source none; B stop already_stopped=true leaves A alive/UDP/state/handoff; B start real lease conflict and no second daemon
+A stop: already_stopped=false; daemon/state/handoff removed; UDP bindable; UI stopped; repeat stop already_stopped=true
+dual env PB2_DATA_DIR=A + PROXYBOT_DATA_DIR=B: daemon state/handoff/peer state use A not B; stop cleans A
+default profile snapshot (metadata only, no contents read) unchanged before/after; real default-profile start/stop deliberately NOT run = UNKNOWN
+MIN-53 real packaged App gate regression: PASS (same MIN-58 binaries; preserved assertions)
+known observation: B lease-conflict toast text overflows 920x720 (tree warnings); full typed error is in status/tree, no second daemon/no mis-stop; not fixed in MIN-59
+no root/TUN/pf/SingBox/physical/signing/notarization/tag/Release/main/push/Linear change

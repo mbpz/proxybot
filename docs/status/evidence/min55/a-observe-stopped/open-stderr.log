@@ -1,0 +1,3 @@
+rune: 49 frames at 60 fps, gpu init 11.1 ms, first frame 38.16 ms, frame cpu mean 0.060 ms p50 0.001 p95 0.963 max 38.162, 615 instances
+rune: frame cpu p99 38.162 ms, over budget 0 of 48 frames after the first (16.67 ms a frame at 60 fps)
+rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 48 (the window draws none; forced cpu p50 0.001 p95 0.406 ms), layout nodes 59, glyphs 592

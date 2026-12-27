@@ -1,0 +1,8 @@
+MIN-55 / MIN-59 pre-commit worktree scope
+ M docs/status/2026-12-27-min55-wg-profile-isolation.md
+?? desktop/scripts/min55-wg-profile-gate.py
+?? docs/status/evidence/min55/
+
+diffstat:
+ .../2026-12-27-min55-wg-profile-isolation.md       | 105 ++++++++++++++++++---
+ 1 file changed, 90 insertions(+), 15 deletions(-)

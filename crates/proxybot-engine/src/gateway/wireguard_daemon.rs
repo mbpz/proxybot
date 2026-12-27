@@ -37,6 +37,16 @@ fn default_state_dir() -> PathBuf {
     crate::platform::data_dir().join("wireguard-daemon")
 }
 
+fn state_dir_for(profile_data_dir: &Path) -> PathBuf {
+    profile_data_dir.join("wireguard-daemon")
+}
+
+fn handoff_file_for(profile_data_dir: &Path) -> PathBuf {
+    // Matches handoff::DEFAULT_HANDOFF_KEY_FILE_NAME; passed explicitly to the
+    // daemon child so a parent PROXYBOT_HANDOFF_KEY_FILE cannot redirect it.
+    profile_data_dir.join("gateway-handoff.json")
+}
+
 fn state_path_in(dir: &Path) -> PathBuf {
     dir.join("state.json")
 }
@@ -575,12 +585,54 @@ pub fn daemon_command(
     command
 }
 
+/// Variant for a host adapter that has already resolved the profile data
+/// directory. The child receives the same explicit directory for its private
+/// daemon state/log directory and handoff key, never relying on ambient env
+/// inherited from the Desktop process.
+fn daemon_command_in_profile(
+    host_program: &Path,
+    options: &WireGuardOptions,
+    block_quic: bool,
+    profile_data_dir: &Path,
+) -> Command {
+    let mut command = daemon_command(host_program, options, block_quic);
+    command.env("PROXYBOT_DATA_DIR", profile_data_dir);
+    command.env(
+        "PROXYBOT_HANDOFF_KEY_FILE",
+        handoff_file_for(profile_data_dir),
+    );
+    command
+}
+
 /// Start the opt-in WireGuard backend as a detached child process using the
 /// injected host/sidecar executable.
 pub fn start_detached(
     host_program: &Path,
     options: WireGuardOptions,
     policy: &TrafficPolicy,
+) -> Result<WireGuardStartOutcome> {
+    start_detached_with_profile(host_program, options, policy, None)
+}
+
+/// Start the detached daemon rooted at a caller-resolved profile data
+/// directory. State, logs and the handoff key are all confined to that profile.
+pub fn start_detached_in_profile(
+    host_program: &Path,
+    options: WireGuardOptions,
+    policy: &TrafficPolicy,
+    profile_data_dir: &Path,
+) -> Result<WireGuardStartOutcome> {
+    if profile_data_dir.as_os_str().is_empty() {
+        bail!("profile data directory is required for WireGuard daemon start");
+    }
+    start_detached_with_profile(host_program, options, policy, Some(profile_data_dir))
+}
+
+fn start_detached_with_profile(
+    host_program: &Path,
+    options: WireGuardOptions,
+    policy: &TrafficPolicy,
+    profile_data_dir: Option<&Path>,
 ) -> Result<WireGuardStartOutcome> {
     if host_program.as_os_str().is_empty() {
         bail!("gateway host program path is required (inject CLI sidecar executable)");
@@ -600,7 +652,9 @@ pub fn start_detached(
     if !report.ready {
         bail!("{}", report.issues.join("; "));
     }
-    let dir = default_state_dir();
+    let dir = profile_data_dir
+        .map(state_dir_for)
+        .unwrap_or_else(default_state_dir);
     ensure_private_state_dir(&dir).context("prepare private WireGuard daemon state directory")?;
     if let Some(existing) = read_daemon_state_at(&dir) {
         if daemon_owned(&existing) {
@@ -614,7 +668,12 @@ pub fn start_detached(
     let log =
         open_private_file(&log_path_in(&dir), true).context("open private WireGuard daemon log")?;
     let log_err = log.try_clone().context("clone WireGuard daemon log")?;
-    let mut command = daemon_command(host_program, &options, policy.block_quic);
+    let mut command = match profile_data_dir {
+        Some(profile) => {
+            daemon_command_in_profile(host_program, &options, policy.block_quic, profile)
+        }
+        None => daemon_command(host_program, &options, policy.block_quic),
+    };
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::from(log))
@@ -694,6 +753,16 @@ pub fn stop_detached() -> Result<WireGuardStopOutcome> {
     stop_detached_in(&default_state_dir())
 }
 
+/// Stop only the daemon recorded in the caller-resolved profile data
+/// directory. Other profiles and the default profile are never inspected or
+/// signalled.
+pub fn stop_detached_in_profile(profile_data_dir: &Path) -> Result<WireGuardStopOutcome> {
+    if profile_data_dir.as_os_str().is_empty() {
+        bail!("profile data directory is required for WireGuard daemon stop");
+    }
+    stop_detached_in(&state_dir_for(profile_data_dir))
+}
+
 /// True when the private sanitized state file names a live owned daemon.
 pub fn is_running() -> bool {
     read_daemon_state_at(&default_state_dir())
@@ -701,10 +770,17 @@ pub fn is_running() -> bool {
         .unwrap_or(false)
 }
 
+/// Profile-scoped variant for callers that resolved a profile data directory.
+pub fn is_running_in_profile(profile_data_dir: &Path) -> bool {
+    read_daemon_state_at(&state_dir_for(profile_data_dir))
+        .map(|record| daemon_owned(&record))
+        .unwrap_or(false)
+}
+
 /// Read the sanitized daemon state for the local web UI and report whether
 /// the recorded process still matches canonical command + start time.
 pub(crate) fn web_state(data_dir: &Path) -> Option<(DaemonState, bool)> {
-    let dir = data_dir.join("wireguard-daemon");
+    let dir = state_dir_for(data_dir);
     let record = read_daemon_state_at(&dir)?;
     let alive = daemon_owned(&record);
     Some((record, alive))
@@ -713,7 +789,13 @@ pub(crate) fn web_state(data_dir: &Path) -> Option<(DaemonState, bool)> {
 /// Read the sanitized WireGuard daemon status without printing CLI text.
 /// Host adapters format/display it; `None` means no state file exists.
 pub fn status_if_present() -> Option<WireGuardDaemonStatus> {
-    let record = read_daemon_state_at(&default_state_dir())?;
+    status_if_present_in_profile(&crate::platform::data_dir())
+}
+
+/// Profile-scoped sanitized status read for host adapters that resolved a
+/// profile data directory.
+pub fn status_if_present_in_profile(profile_data_dir: &Path) -> Option<WireGuardDaemonStatus> {
+    let record = read_daemon_state_at(&state_dir_for(profile_data_dir))?;
     let alive = daemon_owned(&record);
     Some(WireGuardDaemonStatus {
         state: record,
@@ -1004,6 +1086,161 @@ mod tests {
         assert!(read_daemon_state_at(&dir).is_none());
         let _ = child.kill();
         let _ = child.wait();
+    }
+
+    #[test]
+    fn explicit_profile_daemon_command_propagates_paths_and_keeps_legacy_command_unchanged() {
+        let root = TestDir::new();
+        let profile_a = root.path.join("profile-a");
+        let profile_b = root.path.join("profile-b");
+        let options = WireGuardOptions {
+            state_path: profile_a.join("wireguard").join("peers.json"),
+            bind_ip: "127.0.0.1".parse().unwrap(),
+            listen_port: None,
+            handoff_addr: "127.0.0.1:8089".parse().unwrap(),
+            dns_upstream: None,
+            max_peers: 8,
+            max_tcp_connections: 8,
+        };
+        let program = Path::new("/opt/proxybot/bin/proxybot");
+        let command = daemon_command_in_profile(program, &options, false, &profile_a);
+        let envs: std::collections::HashMap<String, Option<String>> = command
+            .get_envs()
+            .map(|(key, value)| {
+                (
+                    key.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        assert_eq!(
+            envs.get("PROXYBOT_DATA_DIR")
+                .and_then(|value| value.as_deref()),
+            profile_a.to_str()
+        );
+        assert_eq!(
+            envs.get("PROXYBOT_HANDOFF_KEY_FILE")
+                .and_then(|value| value.as_deref()),
+            Some(
+                profile_a
+                    .join("gateway-handoff.json")
+                    .to_string_lossy()
+                    .as_ref()
+            )
+        );
+        assert_eq!(
+            state_dir_for(&profile_a),
+            profile_a.join("wireguard-daemon")
+        );
+        assert_eq!(
+            handoff_file_for(&profile_a),
+            profile_a.join("gateway-handoff.json")
+        );
+        assert_ne!(state_dir_for(&profile_a), state_dir_for(&profile_b));
+
+        let legacy = daemon_command(program, &options, false);
+        let legacy_env_names: Vec<String> = legacy
+            .get_envs()
+            .map(|(key, _)| key.to_string_lossy().into_owned())
+            .collect();
+        assert!(!legacy_env_names.contains(&"PROXYBOT_DATA_DIR".to_string()));
+        assert!(!legacy_env_names.contains(&"PROXYBOT_HANDOFF_KEY_FILE".to_string()));
+    }
+
+    #[test]
+    fn profile_stop_and_status_are_confined_and_never_signal_other_profiles() {
+        let root = TestDir::new();
+        let profile_a = root.path.join("profile-a");
+        let profile_b = root.path.join("profile-b");
+        let dir_a = state_dir_for(&profile_a);
+        let dir_b = state_dir_for(&profile_b);
+        ensure_private_state_dir(&dir_a).unwrap();
+        ensure_private_state_dir(&dir_b).unwrap();
+
+        let mut child = Command::new("sleep")
+            .arg("30")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let (command, _started) = capture_process_identity(pid).unwrap();
+        let mut record_a = dummy_state(pid, &command, "Thu Jan 1 00:00:00 1970");
+        record_a.instance_id = "profile-a-instance".into();
+        write_daemon_state_at(&dir_a, &record_a).unwrap();
+        let mut record_b = dummy_state(
+            54321,
+            "proxybot gateway wireguard-daemon",
+            "Thu Jan 1 00:00:00 1970",
+        );
+        record_b.instance_id = "profile-b-instance".into();
+        write_daemon_state_at(&dir_b, &record_b).unwrap();
+
+        assert_eq!(
+            web_state(&profile_a).unwrap().0.instance_id,
+            "profile-a-instance"
+        );
+        assert_eq!(
+            web_state(&profile_b).unwrap().0.instance_id,
+            "profile-b-instance"
+        );
+        assert!(!is_running_in_profile(&profile_a));
+        assert!(!is_running_in_profile(&profile_b));
+        assert!(status_if_present_in_profile(&profile_a).is_some());
+        assert!(status_if_present_in_profile(&profile_b).is_some());
+
+        // A stop for B only inspects/removes B's stale record; A's live
+        // foreign-PID record and the sleep process remain untouched.
+        assert_eq!(
+            stop_detached_in_profile(&profile_b).unwrap(),
+            WireGuardStopOutcome::StaleOrUnowned
+        );
+        assert!(!state_path_in(&dir_b).exists());
+        assert!(state_path_in(&dir_a).is_file());
+        thread::sleep(Duration::from_millis(150));
+        assert!(child.try_wait().unwrap().is_none());
+
+        assert_eq!(
+            stop_detached_in_profile(&profile_a).unwrap(),
+            WireGuardStopOutcome::StaleOrUnowned
+        );
+        assert!(!state_path_in(&dir_a).exists());
+        thread::sleep(Duration::from_millis(150));
+        assert!(child.try_wait().unwrap().is_none());
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+
+    #[test]
+    fn start_in_profile_without_peer_state_fails_before_creating_profile_state_or_handoff() {
+        let _serial = crate::gateway::test_support::serial_gateway_lease();
+        let root = TestDir::new();
+        let profile = root.path.join("profile-a");
+        fs::create_dir_all(&profile).unwrap();
+        let options = WireGuardOptions {
+            state_path: profile.join("wireguard").join("peers.json"),
+            bind_ip: "127.0.0.1".parse().unwrap(),
+            listen_port: Some(0),
+            handoff_addr: "127.0.0.1:8089".parse().unwrap(),
+            dns_upstream: None,
+            max_peers: 8,
+            max_tcp_connections: 8,
+        };
+        let error = start_detached_in_profile(
+            Path::new("/bin/true"),
+            options,
+            &TrafficPolicy::default(),
+            &profile,
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("WireGuard peer state not initialized"),
+            "unexpected error: {error:#}"
+        );
+        assert!(!state_dir_for(&profile).exists());
+        assert!(!handoff_file_for(&profile).exists());
     }
 
     fn explicit_traffic_state() -> DaemonState {
