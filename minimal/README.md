@@ -20,6 +20,17 @@ MIUI limitation), not Gateway phone routing. Hosted clean macOS ARM64 VM run
 HTTPS capture and product uninstall cleanup (**PASS=87/0**; disposable VM, not
 a physical Mac). Gateway Beta is macOS only.
 
+**Open-source community edition (ADR-0020, 2026-12-27):** ProxyBot is
+distributed outside the Apple App Store as an **unsigned community** project.
+Apple Developer ID signing, notarization, stapling and Gatekeeper verification
+are no longer release blockers or claimed; artifacts are labeled unsigned / not
+Developer ID signed / not notarized (the arm64 Rust linker may attach an ad-hoc
+linker signature, which is not Apple signing). Gatekeeper may warn or block
+depending on download path and host policy. The published **2.1.1** tag
+(`5eba36e`) predates the Rust WireGuard Gateway implementation and contains only
+the explicit HTTP proxy/legacy gateway code; build/install the current source or
+use a future owner-published unsigned community release for the Gateway RC.
+
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI
 phone --Wi-Fi gateway-----> Mac TUN  --> SingBox Beta compatibility (macOS only)
@@ -66,23 +77,41 @@ proxybot start
 
 ## Gateway Beta
 
-Recommended only for testing. Keep the device on automatic networking when the
-gateway is not running; a failed gateway can leave the device without internet.
+Recommended only for testing. Gateway remains **Beta**; the MIN-26 decision
+(ADR-0020) keeps WireGuard as **Release Candidate, opt-in** and keeps the
+legacy default as **SingBox Beta compatibility** — no GA, default switch or
+stable Gateway Release is claimed. Keep the device on automatic networking when
+the gateway is not running; a failed gateway can leave the device without
+internet. Physical iPhone/Android/desktop WireGuard matrix evidence is not
+available (MIN-24 uncovered; recommended Canceled/non-blocking for community
+Preview), so use the current source/local unsigned community build for Gateway
+on macOS.
 
 Prerequisites:
 
-- macOS root for TUN/pf.
-- ProxyBot running on `127.0.0.1:8088` as the normal user.
-- User-supplied sing-box v1.14.4-compatible binary built with
-  `-tags with_gvisor` (not bundled; see `docs/legal/sing-box.md`).
+- Current source/local unsigned community build (published 2.1.1 predates the
+  Rust WireGuard Gateway code; see Install/Local development and
+  `docs/gateway-release-notes.md`).
+- ProxyBot running as the normal user (default local proxy ports `8088/8089`).
+- WireGuard RC opt-in: no root/TUN/pf/launchd/sing-box required.
+- SingBox Beta compatibility: macOS root/TUN/pf + user-supplied sing-box
+  v1.14.4-compatible built with `-tags with_gvisor` (not bundled; see
+  `docs/legal/sing-box.md`).
 
 ```bash
-# terminal 1
-proxybot start
-# terminal 2
-sudo proxybot gateway start
-sudo proxybot gateway status
+# terminal 1 (normal user; same --data-dir/ports for both backends)
+proxybot start --no-open
+
+# terminal 2: WireGuard Release Candidate opt-in (no root/TUN/pf/sing-box)
+proxybot gateway peer add "Phone" --qr terminal
+proxybot gateway start --transport wireguard
+proxybot gateway status
+proxybot gateway stop                # release daemon/lease/ports; restore device Wi-Fi automatic
+
+# Fallback/rollback: explicit SingBox Beta compatibility (root + external sing-box)
+sudo proxybot gateway start --transport singbox --singbox /path/to/sing-box
 sudo proxybot gateway stop
+proxybot gateway doctor              # typed preflight, lease/state, rollback hints
 ```
 
 Optional policies:
@@ -132,12 +161,31 @@ Other options:
 ```bash
 sh minimal/install.sh
 PROXYBOT_VERSION=2.1.1 sh minimal/install.sh
-PROXYBOT_LOCAL_BINARY=minimal/target/release/proxybot sh minimal/install.sh
+PROXYBOT_LOCAL_BINARY=<release-binary> sh minimal/install.sh
 PROXYBOT_PREFIX=/usr/local/bin sh minimal/install.sh
 ```
 
 The script downloads the matching macOS archive, verifies SHA-256, and installs
 `proxybot` (default `~/.local/bin`). No Rust/Node/Python toolchain required.
+Published 2.1.1 assets are unsigned/unnotarized community artifacts (explicit
+HTTP proxy; they predate the Rust WireGuard Gateway code). Gatekeeper may warn
+or block depending on download path/policy; do not disable Gatekeeper.
+
+For the current Gateway RC from source (unsigned community build):
+
+```bash
+sh minimal/package.sh
+ls minimal/dist/proxybot-min-*-apple-darwin.tar.gz.sha256
+(cd minimal/dist && shasum -a 256 -c proxybot-min-*-apple-darwin.tar.gz.sha256)
+PROXYBOT_LOCAL_ARCHIVE="$PWD/minimal/dist/$(ls minimal/dist | grep 'proxybot-min-.*\.tar\.gz$' | head -1)" \
+  PROXYBOT_PREFIX="$HOME/.local/bin" sh minimal/install.sh
+proxybot --version
+```
+
+The local archive contains `proxybot`, `LICENSE`, `THIRD_PARTY.md`, inventory,
+SBOM, license texts and `uninstall.sh`; no sing-box/GPL binary. It is an
+unsigned community artifact: no Developer ID/notarization/Gatekeeper claim; the
+arm64 linker may attach an ad-hoc signature (not Apple signing).
 
 ### Windows x64
 
@@ -280,20 +328,25 @@ sing-box, which is GPL-3.0 and supplied separately by the operator (tested
 baseline v1.14.4; exact version/revision/build tags are documented, not enforced
 at runtime—gateway startup checks the binary path and runs `sing-box check`).
 
-Published 2.0.0 and 2.1.1 macOS archives are checksum-verified only and remain
-**unsigned and not notarized** history. The next tag release workflow is gated
-on Developer ID Application/hardened-runtime/notarization credentials from CI
-secrets; without credentials the gate is `BLOCKED` and no signed/notarized
-Gateway Release exists. Local trial builds are unsigned and not a Release.
-Gatekeeper behavior depends on download path, quarantine attributes and
-host/MDM policy; clean external Mac launch is not claimed until a real signed
-artifact is verified. Release archives include the generated dependency
-inventory, CycloneDX SBOM and collected third-party license texts; see
-`THIRD_PARTY.md` and `docs/legal/gateway-dependency-audit.md`. Commercial/
-external distribution requires qualified license review plus signing/
-notarization gates. See
-[`docs/legal/sing-box.md`](../docs/legal/sing-box.md) and
-[ADR-0014](../docs/adr/0014-distribution-licensing-and-macos-signing.md).
+ProxyBot is an open-source community edition distributed outside the Apple App
+Store (ADR-0020, 2026-12-27). Published 2.0.0/2.1.1 and future community macOS
+archives are checksum-verified **unsigned community artifacts** — no Developer
+ID signing, no notarization, no stapling and no Gatekeeper verification is
+required or claimed. On arm64 the Rust linker may attach an ad-hoc linker
+signature (`adhoc,linker-signed`), which is not Apple signing/notarization/
+Gatekeeper acceptance. The release workflow references no Apple credentials or
+secrets and emits unsigned-community status reports; the release manifest
+rejects forged signed/notarized claims. Gatekeeper behavior depends on download
+path, quarantine attributes and host/MDM policy; no clean external-Mac
+Gatekeeper acceptance is claimed, and do not disable Gatekeeper. Release
+archives include the generated dependency inventory, CycloneDX SBOM and
+collected third-party license texts; see `THIRD_PARTY.md` and
+`docs/legal/gateway-dependency-audit.md` (six `UNKNOWN` license-text crates are
+disclosed; engineering bundle, not legal advice/clearance). Qualified license
+review remains recommended before bundling/modifying/commercial GPL
+distribution. See [`docs/legal/sing-box.md`](../docs/legal/sing-box.md),
+[ADR-0014](../docs/adr/0014-distribution-licensing-and-macos-signing.md) and
+[ADR-0020](../docs/adr/0020-open-source-community-and-gateway-beta.md).
 
 ## Status and release
 

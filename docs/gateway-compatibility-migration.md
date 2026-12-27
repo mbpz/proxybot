@@ -1,10 +1,13 @@
 # Gateway backend compatibility, migration, downgrade and rollback
 
-- **Status:** current boundary after MIN-29 / GW-R12 (2026-12-27).
-- **Not MIN-26 GA:** the default `gateway start` backend is **still SingBox
-  Beta compatibility**. WireGuard is a **Release Candidate opt-in** selected
-  explicitly with `--transport wireguard`. Nothing in this document flips the
-  default or claims that the default Release no longer needs sing-box.
+- **Status:** current boundary after MIN-29 / GW-R12 and the MIN-26 decision
+  (ADR-0020, 2026-12-27).
+- **MIN-26 decision — Beta/RC, not GA:** Gateway remains **Beta**; the default
+  `gateway start` backend remains **SingBox Beta compatibility**; WireGuard is
+  a **Release Candidate opt-in** selected explicitly with `--transport
+  wireguard`. Explicit `--transport singbox` is the fallback/rollback. The
+  decision closes the default-switch/GA question without flipping the default,
+  requiring physical evidence that is not available, or making a GA Release.
 - **Applies to:** macOS Gateway only. The explicit HTTP proxy remains the
   supported Core mode and the safest workflow.
 
@@ -12,8 +15,8 @@
 
 | | WireGuard (Release Candidate, opt-in) | SingBox (Beta compatibility) |
 | --- | --- | --- |
-| CLI selection | `proxybot gateway start --transport wireguard` (explicit only) | `proxybot gateway start --transport singbox`, or unchanged default `proxybot gateway start` until MIN-26 |
-| Maturity | Release Candidate; opt-in before the MIN-26 GA decision | Beta compatibility; legacy default before MIN-26 |
+| CLI selection | `proxybot gateway start --transport wireguard` (explicit only) | `proxybot gateway start --transport singbox`, or unchanged default `proxybot gateway start` (MIN-26 decision keeps default) |
+| Maturity | Release Candidate, opt-in (MIN-26 decision: no GA/default switch) | Beta compatibility; legacy default retained |
 | Privileges | Current desktop user; no root required | Root (`sudo`) for TUN/pf/sing-box supervision |
 | Platform | Rust-native WireGuard data plane; no TUN/pf/launchd | macOS TUN/pf; optional LaunchDaemon service |
 | External binary | None | User-supplied sing-box v1.14.4-compatible built with `-tags with_gvisor`; GPL-3.0, **not bundled, redistributed or modified**; operator owns GPL compliance |
@@ -100,8 +103,8 @@ Use **WireGuard Release Candidate opt-in** when:
   accepts `AllowedIPs = 0.0.0.0/0` with IPv4-first routing;
 - the fail-closed policy is acceptable: only UDP/53 to the server tunnel IP is
   relayed, other UDP including QUIC is dropped, IPv6 is blocked;
-- the operator is explicitly choosing `--transport wireguard`; automatic
-  default switching is a MIN-26 decision, not part of this work.
+- the operator is explicitly choosing `--transport wireguard`; the MIN-26
+  decision (ADR-0020) keeps automatic default switching off.
 
 Use **SingBox Beta compatibility** when (current retention cases):
 
@@ -184,15 +187,18 @@ rewritten. Repeating this sequence after switching back to WireGuard is safe.
    Wi-Fi gateway/HTTP proxy settings back to automatic/manual-off as needed.
 6. Leave the device Wi-Fi in automatic mode before stopping the Gateway.
 
-### C. Future MIN-26 default change (not done here)
+### C. MIN-26 decision — no default change (ADR-0020)
 
-If and when MIN-26 decides to switch the **default** backend, the explicit
-`--transport singbox` selector must remain the rollback to Beta compatibility
-and this matrix's data steps must still apply. This branch does not change
-`LEGACY_DEFAULT_TRANSPORT` (still `TransportId::SingBox`), does not change the
-`gateway start` default argument (`singbox`), and does not announce a Release
-default that no longer needs sing-box. Any future default flip is a separate
-decision with its own evidence.
+The MIN-26 decision (2026-12-27) keeps Gateway **Beta** and keeps
+`LEGACY_DEFAULT_TRANSPORT = TransportId::SingBox` / default `gateway start`
+argument `singbox`. WireGuard stays Release Candidate opt-in; explicit
+`--transport singbox` remains the fallback/rollback to Beta compatibility, and
+the data-preservation steps above still apply. No GA/default switch or stable
+Gateway Release is claimed. If a future decision revisits GA/default switching,
+it must re-open the complete physical iPhone/Android/desktop WireGuard matrix,
+the remaining hardening/legal gates and a new ADR; the physical evidence gap is
+recorded as uncovered and is non-blocking only for the open-source community
+Beta/Preview under ADR-0020.
 
 ## 7. Deprecation or extraction evaluation
 
@@ -212,8 +218,9 @@ Options considered for SingBox Beta compatibility:
    and removing it would break documented Beta paths (and the acceptance
    requirement not to delete promised compatibility without evidence).
 
-Exit criteria before any future deprecation/extraction: MIN-26 GA decision and
-documented default behavior; measured migration/usage evidence; WireGuard
+Exit criteria before any future deprecation/extraction: a future GA decision
+(the MIN-26 decision keeps Beta/RC opt-in) and documented default behavior;
+measured migration/usage evidence; WireGuard
 parity or an explicit alternative for TUN-only devices, per-device routing,
 QUIC policy and launchd service; updated docs/ADRs and release/legal plan.
 Until then, both backends stay and share one engine lease.
@@ -229,7 +236,9 @@ Until then, both backends stay and share one engine lease.
   execution, no secret printing, explicit WireGuard start/stop while SingBox
   start is refused, and post-rollback data checks. See
   `docs/status/evidence/min29/`.
-- Not claimed: physical-device validation (MIN-24), MIN-26 default switch or
-  GA, root/LaunchDaemon live start in this environment, or sing-box version
+- Not claimed: physical-device validation (MIN-24 matrix remains
+  BLOCKED/UNEXECUTED and is recommended Canceled/non-blocking for community
+  Preview), MIN-26 default switch or GA (decision keeps Beta/RC opt-in),
+  root/LaunchDaemon live start in this environment, or sing-box version
   execution by the doctor. The doctor intentionally reports unverifiable
   checks as `UNKNOWN`.

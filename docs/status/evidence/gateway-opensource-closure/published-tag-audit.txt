@@ -1,0 +1,48 @@
+Published tag / Gateway ancestry audit
+minimal-v2.1.1 tag object: 11f20e0a3e3f3075d87e547ce17b2e450b8c5398
+minimal-v2.1.1 peeled commit: 5eba36e8d6875162e2dd4b2a7c78db3be9f474fe
+Gateway files in published minimal-v2.1.1 tree:
+  minimal/src/gateway.rs
+  minimal/src/gateway_run.rs
+WireGuard/gateway files on current main minimal/src:
+  minimal/src/device_registry.rs
+  minimal/src/gateway.rs
+  minimal/src/gateway_doctor.rs
+  minimal/src/gateway_handoff.rs
+  minimal/src/gateway_run.rs
+  minimal/src/gateway_transport.rs
+  minimal/src/gateway_ui.rs
+  minimal/src/wireguard_daemon.rs
+  minimal/src/wireguard_peer.rs
+  minimal/src/wireguard_runtime.rs
+Commits after published 5eba36e touching minimal/src (first 30):
+  b4d15d3 chore(release): audit Rust WG-first Gateway licenses and gate macOS signing (MIN-23)
+  3562649 Merge MIN-39 profile lease, discovery and schema negotiation
+  dce239a feat(profile): add single-writer lease, discovery and schema negotiation (MIN-39)
+  5c5fb6e feat(gateway): enforce SingBox/WireGuard exclusivity and typed compat doctor (MIN-29)
+  027ac50 fix(gateway): inject host executables and return typed CLI outcomes (MIN-49 F1 follow-up)
+  f31189a feat(engine): own Gateway runtime, handoff registry and WireGuard/sing-box lifecycle (MIN-49)
+  b37cd0e fix(web): offload gateway status waits and bound pending requests (MIN-48 F1 follow-up)
+  e30eb21 fix(engine): harden worker lifecycle and offload status probing (MIN-48 follow-up)
+  64e4a76 feat(engine): own capture runtime and bound admission (MIN-48)
+  1a1ec8f feat(engine): extract proxybot-engine runtime and wire Lite adapters (MIN-45)
+  eda54c5 fix(core): audit proxybot-core against Lite with parity harness (MIN-46)
+  51204db test(gateway): harden R10b soak assertions and cleanup
+  1f303eb test(gateway): add detached WireGuard lifecycle and soak gates
+  aa140bd chore(security): add cargo-deny gate and remediate dependency advisories
+  5ee9147 fix(gateway): bound transparent adapter bootstrap timeouts
+  3756ca1 fix(gateway): harden WireGuard handoff, TLS loop and resource bounds
+  f0505e0 feat(gateway): carry authenticated WireGuard identity into capture
+  51c151a feat(gateway): add Web UI gateway panel and WireGuard setup
+  5143056 feat(gateway): add persistent device registry and identity wiring
+  6214e20 feat(gateway): expose DNS/UDP/QUIC policy and truthful counters
+  43b3473 test: integrate WireGuard adapter with authenticated handoff
+  ad7ea72 fix(gateway): harden WireGuard DNS and daemon ownership
+  22e39e4 fix(gateway): publish WireGuard peers in initial snapshot
+  ce878f0 feat(gateway): add native Rust WireGuard data plane
+  913d6ec fix(gateway): keep handoff credentials instance-lifetime and redact logs
+  c4734f4 feat(gateway): authenticate handoff and type peer metadata
+  42722bf fix(wireguard): default device DNS to tunnel server and document IPv4-first scope
+  5bd9a35 feat(cli): expose gateway peer WireGuard config and key lifecycle
+  774f766 feat(wireguard): add peer config, key lifecycle, and QR module
+  143115f feat(gateway): add transport boundary and sing-box adapter

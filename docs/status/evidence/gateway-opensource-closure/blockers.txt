@@ -1,0 +1,9 @@
+Gateway open-source closure BLOCKED/UNKNOWN/NOT CLAIMED
+- App Store listing, Apple Developer ID signing, notarization, stapling, Gatekeeper acceptance: NOT REQUIRED/NOT CLAIMED under open-source community policy (ADR-0020); arm64 linker ad-hoc signature is not Apple signing.
+- Published 2.1.1 assets predate the Rust WireGuard Gateway code; no new tag/Release was created here. Owner/supervisor must publish a future unsigned community release if a downloadable Gateway build is required.
+- Physical iPhone/Android/desktop WireGuard matrix (MIN-24): BLOCKED/UNEXECUTED; recommended Canceled/non-blocking for community Preview; evidence retained; no physical acceptance claim.
+- MIN-26 GA/default switch: NOT DONE by decision; Gateway remains Beta, WireGuard RC opt-in, legacy SingBox Beta default/fallback.
+- Qualified GPL-3.0/third-party legal review and 6 license-text UNKNOWN crates: not completed/not legal advice; preserved in inventory/SBOM/license bundle.
+- Windows physical/Intel physical lanes, clean external-Mac Gatekeeper acceptance: not passed/not claimed.
+- Runtime smoke first attempt external example.com TLS transient failure; isolated rerun PASS; no business code changed.
+- CLI help string historical "until MIN-26" wording not edited (business code prohibited); behavior/default unchanged.

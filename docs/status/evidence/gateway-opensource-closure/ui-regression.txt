@@ -1,0 +1,10 @@
+ok - TLS panel does not hardcode the macOS passthrough path
+ok - TLS panel does not claim CertificateUnknown equals pinning
+ok - runtime path helper separates Windows and macOS paths
+ok - Gateway panel and device registry are wired into the local UI
+ok - Setup presents Rust WireGuard first and preserves SingBox Beta compatibility
+ok - Gateway helpers keep confirmed, inferred, unknown and policy semantics distinct
+ok - Gateway freshness distinguishes live samples from unknown counters
+ok - Gateway UI is responsive and exposes accessible status regions
+ok - Embedded dashboard JavaScript and gateway-ui.js parse cleanly
+ui regression tests: 9 passed

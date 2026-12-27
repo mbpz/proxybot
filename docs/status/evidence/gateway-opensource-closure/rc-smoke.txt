@@ -1,0 +1,31 @@
+macOS:   27.3.1 (arm64)
+archive: <worktree>/minimal/dist/proxybot-min-aarch64-apple-darwin.tar.gz
+tmp:     <tmp>/...
+PASS: checksum file verified (e9f611fb5ff3e6e5f40289bd4b45935b76175a296eba219c8d2c83861ebc48bd)
+PASS: archive has proxybot
+PASS: archive has LICENSE
+PASS: archive has THIRD_PARTY
+PASS: archive has THIRD_PARTY_INVENTORY.json
+PASS: archive has THIRD_PARTY_SBOM.cdx.json
+PASS: archive has THIRD_PARTY_LICENSES.md
+PASS: archive has uninstall.sh
+PASS: no sing-box in archive
+PASS: install.sh
+PASS: installed binary
+PASS: installed LICENSE
+PASS: installed THIRD_PARTY.md
+PASS: installed THIRD_PARTY_INVENTORY.json
+PASS: installed THIRD_PARTY_SBOM.cdx.json
+PASS: installed THIRD_PARTY_LICENSES.md
+PASS: version 2.1.1
+PASS: fresh data start
+PASS: HTTP proxy 200
+PASS: HTTPS MITM with generated CA
+PASS: request persisted
+PASS: proxy stopped
+PASS: binary removed
+PASS: license removed
+PASS: user data kept
+
+SMOKE RESULT: PASS (PASS=25 FAIL=0)
+tmp cleaned (KEEP_TMP=1 to retain)

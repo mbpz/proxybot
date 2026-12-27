@@ -1,0 +1,23 @@
+Local release binary signature inspection (informational only; not a signing claim)
+## minimal/dist/proxybot
+sha256=96ac745ec3c62c1e5f5e8f0007b998cbb84e71796f347ceb52e831966f88fd03 bytes=10126864
+Mach-O 64-bit executable arm64
+  Identifier=proxybot
+  Format=Mach-O thin (arm64)
+  CodeDirectory v=20400 size=78632 flags=0x20002(adhoc,linker-signed) hashes=2454+0 location=embedded
+  Executable Segment flags=0x1
+  Signature=adhoc
+  Info.plist=not bound
+  TeamIdentifier=not set
+  note=unsigned community policy: no Developer ID signing, no notarization, no Gatekeeper verification claimed; linker ad-hoc signature is toolchain behavior, not Apple signing.
+## temp-target release
+sha256=c529cb90abdc7134458b8e7bf122e9d209cca674089374d549b8a9c51ec88e54 bytes=10126864
+Mach-O 64-bit executable arm64
+  Identifier=proxybot
+  Format=Mach-O thin (arm64)
+  CodeDirectory v=20400 size=78632 flags=0x20002(adhoc,linker-signed) hashes=2454+0 location=embedded
+  Executable Segment flags=0x1
+  Signature=adhoc
+  Info.plist=not bound
+  TeamIdentifier=not set
+  note=unsigned community policy: no Developer ID signing, no notarization, no Gatekeeper verification claimed; linker ad-hoc signature is toolchain behavior, not Apple signing.

@@ -65,111 +65,7 @@ PY
 pass "inventory lists actual lock/release graph, no GPL/sing-box, key licenses and UNKNOWN text gaps"
 
 # ---------------------------------------------------------------------------
-# 2. Signing preflight without secrets is BLOCKED, never fake-success
-# ---------------------------------------------------------------------------
-PREFLIGHT="$ROOT/.github/scripts/macos-signing-preflight.sh"
-unset MACOS_DEVELOPER_ID_P12_BASE64 MACOS_DEVELOPER_ID_P12_PASSWORD MACOS_KEYCHAIN_PASSWORD
-unset MACOS_SIGNING_IDENTITY APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID APPLE_NOTARY_KEY_P8_BASE64
-set +e
-bash "$PREFLIGHT" --dry-run > "$TMP/preflight-dry.out" 2>&1
-dry_rc=$?
-bash "$PREFLIGHT" --require > "$TMP/preflight-require.out" 2>&1
-require_rc=$?
-set -e
-[ "$dry_rc" -eq 0 ] || fail "preflight --dry-run should exit 0 when blocked"
-[ "$require_rc" -ne 0 ] || fail "preflight --require must fail when credentials are missing"
-grep -qx 'MACOS_SIGNING_STATUS: BLOCKED' "$TMP/preflight-dry.out" || fail "preflight did not report BLOCKED"
-grep -q 'MACOS_KEYCHAIN_PASSWORD' "$TMP/preflight-dry.out" || fail "preflight did not list missing secret names"
-pass "missing Apple credentials are reported BLOCKED and --require fails (no fabricated signing)"
-
-# Fake macOS tools for command/dry-run testing only.
-FAKEBIN="$TMP/fakebin"
-mkdir -p "$FAKEBIN"
-FAKE_LOG="$TMP/fake-tools.log"
-export FAKE_TOOL_LOG="$FAKE_LOG"
-cat > "$FAKEBIN/security" <<'EOF'
-#!/usr/bin/env bash
-printf 'security %s\n' "$*" >> "${FAKE_TOOL_LOG}"
-if [ "${1:-}" = "find-identity" ]; then
-  printf '  1) ABCDEF "Developer ID Application: ProxyBot Test (TEAMID)"\n'
-fi
-exit 0
-EOF
-cat > "$FAKEBIN/codesign" <<'EOF'
-#!/usr/bin/env bash
-printf 'codesign %s\n' "$*" >> "${FAKE_TOOL_LOG}"
-if [ "${1:-}" = "-d" ]; then
-  printf 'flags=0x10000(runtime)\n'
-fi
-exit 0
-EOF
-cat > "$FAKEBIN/xcrun" <<'EOF'
-#!/usr/bin/env bash
-printf 'xcrun %s\n' "$*" >> "${FAKE_TOOL_LOG}"
-if [ "${1:-}" = "notarytool" ] && [ "${2:-}" = "submit" ]; then
-  printf '{"status":"Accepted","id":"fake-notary-id"}\n'
-fi
-exit 0
-EOF
-cat > "$FAKEBIN/spctl" <<'EOF'
-#!/usr/bin/env bash
-printf 'spctl %s\n' "$*" >> "${FAKE_TOOL_LOG}"
-printf 'accepted\n'
-exit 0
-EOF
-cat > "$FAKEBIN/ditto" <<'EOF'
-#!/usr/bin/env bash
-printf 'ditto %s\n' "$*" >> "${FAKE_TOOL_LOG}"
-printf 'fake-zip\n' > "${!#}"
-exit 0
-EOF
-chmod 755 "$FAKEBIN/security" "$FAKEBIN/codesign" "$FAKEBIN/xcrun" "$FAKEBIN/spctl" "$FAKEBIN/ditto"
-
-export PATH="$FAKEBIN:$PATH"
-export MACOS_DEVELOPER_ID_P12_BASE64="ZmFrZS1wMTItc2VjcmV0"
-export MACOS_DEVELOPER_ID_P12_PASSWORD="SUPER_SECRET_P12_PASSWORD"
-export MACOS_KEYCHAIN_PASSWORD="SUPER_SECRET_KEYCHAIN_PASSWORD"
-export APPLE_NOTARY_KEY_ID="FAKEKEYID"
-export APPLE_NOTARY_ISSUER_ID="00000000-0000-0000-0000-000000000000"
-export APPLE_NOTARY_KEY_P8_BASE64="ZmFrZS1wOC1zZWNyZXQ="
-unset MACOS_SIGNING_IDENTITY
-
-bash "$PREFLIGHT" --dry-run > "$TMP/preflight-ready.out" 2>&1 || fail "preflight --dry-run should be READY with fake tools"
-grep -qx 'MACOS_SIGNING_STATUS: READY' "$TMP/preflight-ready.out" || fail "preflight did not report READY"
-pass "preflight reports READY only when credential names and macOS tools are present"
-
-BINARY="$TMP/proxybot"
-printf '#!/bin/sh\necho fake\n' > "$BINARY"
-chmod 755 "$BINARY"
-REPORT="$TMP/signing-report-aarch64-apple-darwin.json"
-bash "$ROOT/.github/scripts/macos-sign-and-notarize.sh" \
-  --target aarch64-apple-darwin --binary "$BINARY" --report "$REPORT" \
-  > "$TMP/sign.out" 2> "$TMP/sign.err" || { cat "$TMP/sign.err" >&2; fail "signing dry-run with fake tools failed"; }
-grep -q 'MACOS_SIGNING_STATUS: SIGNED_NOTARIZED_VERIFIED' "$TMP/sign.out" || fail "missing signing success marker"
-grep -q 'codesign --force --options runtime --timestamp' "$FAKE_LOG" || fail "hardened runtime signing command missing"
-grep -q 'xcrun notarytool submit' "$FAKE_LOG" || fail "notarytool submit command missing"
-grep -q -- '--wait' "$FAKE_LOG" || fail "notarytool wait flag missing"
-grep -q 'spctl --assess --type execute' "$FAKE_LOG" || fail "spctl verification missing"
-python3 - "$REPORT" <<'PY'
-import json, sys
-report = json.load(open(sys.argv[1]))
-assert report["signing"] == "Developer ID Application"
-assert report["hardenedRuntime"] is True
-assert report["codesignVerify"] is True
-assert report["notarization"] == "Accepted"
-assert report["gatekeeper"] == "accepted"
-assert report["stapling"] == "not_applicable_raw_binary"
-assert report["status"] == "signed-notarized-verified"
-PY
-for secret in "$MACOS_DEVELOPER_ID_P12_PASSWORD" "$MACOS_KEYCHAIN_PASSWORD" "$MACOS_DEVELOPER_ID_P12_BASE64" "$APPLE_NOTARY_KEY_P8_BASE64"; do
-  if grep -Fq "$secret" "$TMP/sign.out" "$TMP/sign.err" "$REPORT"; then
-    fail "secret value leaked into signing output/report"
-  fi
-done
-pass "fake-tool sign/notarize/verify dry-run uses hardened runtime, notarytool wait and spctl; no secrets in output/report"
-
-# ---------------------------------------------------------------------------
-# 3. Release manifest: checksums, contents, forbidden sing-box, signing reports
+# 3. Release manifest: checksums, contents, forbidden sing-box, unsigned reports
 # ---------------------------------------------------------------------------
 ASSETS="$TMP/assets"
 mkdir -p "$ASSETS"
@@ -213,13 +109,15 @@ for target in ["aarch64-apple-darwin", "x86_64-apple-darwin"]:
     report = {
         "schemaVersion": 1,
         "target": target,
-        "signing": "Developer ID Application",
-        "hardenedRuntime": True,
-        "codesignVerify": True,
-        "notarization": "Accepted",
-        "gatekeeper": "accepted",
-        "stapling": "not_applicable_raw_binary",
-        "status": "signed-notarized-verified",
+        "distribution": "open-source-community",
+        "signing": "unsigned-community",
+        "developerIdSigned": False,
+        "adHocSigningStep": False,
+        "notarized": False,
+        "stapled": False,
+        "gatekeeperVerified": False,
+        "status": "unsigned-community-not-notarized",
+        "note": "fake unsigned community release report (tests only)",
     }
     (assets / f"signing-report-{target}.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
 for name in [
@@ -244,6 +142,10 @@ manifest = json.load(open(sys.argv[1]))
 assert manifest["source"]["commit"] == sys.argv[2]
 assert manifest["release"]["tag"] == "minimal-v9.9.9"
 assert len(manifest["signing"]["macos"]) == 2
+assert all(item["status"] == "unsigned-community-not-notarized" for item in manifest["signing"]["macos"])
+assert all(item["developerIdSigned"] is False and item["notarized"] is False for item in manifest["signing"]["macos"])
+assert manifest["distribution"]["channel"] == "open-source-community"
+assert manifest["distribution"]["appleSigningRequired"] is False
 assert manifest["signing"]["windows"]["status"] == "unsigned"
 assert any(item["name"] == "release-manifest.json" for item in manifest["artifacts"]) is False
 assert any(item["name"] == "proxybot-min-aarch64-apple-darwin.tar.gz" for item in manifest["artifacts"])
@@ -254,7 +156,35 @@ python3 "$ROOT/.github/scripts/generate-release-manifest.py" \
   --tag minimal-v9.9.9 --version 9.9.9 --commit "$COMMIT" \
   --assets-dir "$ASSETS" --output "$ASSETS/release-manifest.json" >/dev/null
 diff -u "$TMP/manifest-first.json" "$ASSETS/release-manifest.json" || fail "manifest is not deterministic"
-pass "release manifest maps source tag/commit, checksums, licenses and signed macOS reports deterministically"
+pass "release manifest maps source tag/commit, checksums, licenses and unsigned community macOS reports deterministically"
+
+# A report claiming Apple signing/notarization must be rejected under unsigned policy.
+ASSETS_SIGNED="$TMP/assets-signed"
+cp -R "$ASSETS" "$ASSETS_SIGNED"
+python3 - "$ASSETS_SIGNED" <<'PY'
+import json, sys
+from pathlib import Path
+assets = Path(sys.argv[1])
+path = assets / "signing-report-aarch64-apple-darwin.json"
+report = json.loads(path.read_text())
+report.update({
+    "signing": "Developer ID Application",
+    "hardenedRuntime": True,
+    "notarization": "Accepted",
+    "gatekeeper": "accepted",
+    "status": "signed-notarized-verified",
+})
+path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+PY
+set +e
+python3 "$ROOT/.github/scripts/generate-release-manifest.py" \
+  --tag minimal-v9.9.9 --version 9.9.9 --commit "$COMMIT" \
+  --assets-dir "$ASSETS_SIGNED" --output "$TMP/signed-claim-manifest.json" > "$TMP/signed-claim.out" 2>&1
+signed_rc=$?
+set -e
+[ "$signed_rc" -ne 0 ] || fail "manifest accepted forged signed/notarized report under unsigned policy"
+grep -q 'expected signing' "$TMP/signed-claim.out" || fail "signed-claim rejection diagnostic missing"
+pass "release manifest rejects forged signed/notarized claims in unsigned community reports"
 
 # Tampered archive checksum must block.
 printf 'tampered' >> "$ASSETS/proxybot-min-aarch64-apple-darwin.tar.gz"
@@ -298,7 +228,7 @@ grep -q 'forbidden bundled GPL/sing-box entries' "$TMP/singbox.out" || fail "sin
 pass "release manifest rejects an archive containing a sing-box entry"
 
 # ---------------------------------------------------------------------------
-# 4. Workflow/signing configuration assertions (no credentials or real calls)
+# 4. Unsigned community workflow assertions (no Apple credentials/secrets)
 # ---------------------------------------------------------------------------
 python3 - "$ROOT" <<'PY'
 from pathlib import Path
@@ -309,7 +239,7 @@ try:
     import yaml
 except ImportError:  # pragma: no cover - CI installs the pinned wheel
     raise SystemExit(
-        "PyYAML is required for workflow YAML security assertions "
+        "PyYAML is required for workflow YAML assertions "
         "(python3 -m pip install pyyaml==6.0.3)"
     )
 
@@ -327,92 +257,36 @@ if not isinstance(release, dict) or "jobs" not in release:
 if not isinstance(trial, dict) or "jobs" not in trial:
     raise SystemExit("trial workflow YAML has no jobs mapping")
 
-required = [
-    "MACOS_DEVELOPER_ID_P12_BASE64",
-    "MACOS_DEVELOPER_ID_P12_PASSWORD",
-    "MACOS_KEYCHAIN_PASSWORD",
-    "APPLE_NOTARY_KEY_ID",
-    "APPLE_NOTARY_ISSUER_ID",
-    "APPLE_NOTARY_KEY_P8_BASE64",
-]
-optional_identity = "MACOS_SIGNING_IDENTITY"
-preflight_name = "Verify Apple Developer ID signing/notarization credentials are configured"
-sign_name = "Sign with Developer ID Application (hardened runtime), notarize and verify"
-allowed_steps = {preflight_name, sign_name}
-
 if "workflow_dispatch" in release_text:
     raise SystemExit("release workflow must stay tag-push only")
-for needle in (
-    "macos-signing-preflight.sh --require",
+if "secrets." in release_text or "vars." in release_text:
+    raise SystemExit("unsigned community release workflow must not reference secrets or vars")
+for forbidden in (
+    "MACOS_DEVELOPER_ID",
+    "APPLE_NOTARY",
+    "MACOS_KEYCHAIN_PASSWORD",
+    "MACOS_SIGNING_IDENTITY",
+    "macos-signing-preflight.sh",
     "macos-sign-and-notarize.sh",
+    "Developer ID Application",
+):
+    if forbidden in release_text:
+        raise SystemExit(f"unsigned community release workflow retains Apple signing gate/reference: {forbidden}")
+for needle in (
+    "Record unsigned community release status",
+    "unsigned-community-not-notarized",
+    "developerIdSigned",
     "generate-release-manifest.py",
     "release-manifest.json",
 ):
     if needle not in release_text:
-        raise SystemExit(f"release workflow missing {needle}")
-
-secret_steps = []
-for job_name, job in release["jobs"].items():
-    if not isinstance(job, dict):
-        raise SystemExit(f"workflow job {job_name} is not a mapping")
-    job_env = job.get("env")
-    if job_env is not None and not isinstance(job_env, dict):
-        raise SystemExit(f"workflow job {job_name} env is not a mapping")
-    # Security boundary: no job-level env may reference secrets, so build steps
-    # (cargo/crate build.rs/cache/test/package/upload) never inherit them.
-    for key, value in (job_env or {}).items():
-        if "secrets." in str(value):
-            raise SystemExit(
-                f"job-level env in {job_name} exposes signing/notary secret {key}"
-            )
-    for step in job.get("steps", []) or []:
-        if not isinstance(step, dict):
-            raise SystemExit(f"workflow step in {job_name} is not a mapping")
-        step_name = step.get("name", "<unnamed>")
-        step_env = step.get("env") or {}
-        if not isinstance(step_env, dict):
-            raise SystemExit(f"step env is not a mapping: {job_name}/{step_name}")
-        env_refs = {
-            key: str(value)
-            for key, value in step_env.items()
-            if "secrets." in str(value)
-        }
-        is_allowed = job_name == "build" and step_name in allowed_steps
-        # Any secret reference anywhere outside the two approved step-level
-        # env blocks is a failure (including workflow expressions in run/with).
-        if not is_allowed and "secrets." in yaml.safe_dump(step, sort_keys=True):
-            raise SystemExit(
-                f"secret reference outside approved preflight/sign step: {job_name}/{step_name}"
-            )
-        if env_refs:
-            if not is_allowed:
-                raise SystemExit(
-                    f"secrets bound to disallowed step env: {job_name}/{step_name}"
-                )
-            secret_steps.append(step_name)
-            for key, value in env_refs.items():
-                if value != "${{ secrets." + key + " }}":
-                    raise SystemExit(
-                        f"step env {key} must map exactly to its own secrets expression"
-                    )
-            if step_name == preflight_name:
-                if set(env_refs) != set(required):
-                    raise SystemExit(
-                        "preflight step env must contain exactly the required "
-                        "signing/notary secret names (no optional identity)"
-                    )
-            else:
-                if set(env_refs) != set(required) | {optional_identity}:
-                    raise SystemExit(
-                        "sign step env must contain the required secrets plus "
-                        "optional MACOS_SIGNING_IDENTITY"
-                    )
+        raise SystemExit(f"release workflow missing unsigned community requirement: {needle}")
 
 build = release["jobs"].get("build")
 if not isinstance(build, dict):
     raise SystemExit("release build job missing after YAML parse")
 if build.get("env"):
-    raise SystemExit("build job must not define job-level env at all")
+    raise SystemExit("build job must not define job-level env")
 steps = build.get("steps") or []
 names = [step.get("name", "") for step in steps]
 
@@ -424,22 +298,16 @@ def find_step(name_fragment: str) -> int:
     raise SystemExit(f"release build step not found: {name_fragment}")
 
 
-preflight_index = find_step("Verify Apple Developer ID signing/notarization credentials")
 build_index = find_step("Build")
-sign_index = find_step("Sign with Developer ID Application")
+unsigned_index = find_step("Record unsigned community release status")
 package_index = find_step("Package")
-if not preflight_index < build_index < sign_index < package_index:
-    raise SystemExit("step order must be preflight < build < sign < package")
-for protected in ("Setup Rust", "Cache cargo", "Build", "Package", "Upload release assets"):
-    index = find_step(protected)
-    if "secrets." in yaml.safe_dump(steps[index], sort_keys=True):
-        raise SystemExit(f"protected step contains a secret reference: {protected}")
+upload_index = find_step("Upload release assets")
+if not build_index < unsigned_index < package_index < upload_index:
+    raise SystemExit("step order must be build < unsigned status report < package < upload")
+for index, step in enumerate(steps):
+    if "secrets." in yaml.safe_dump(step, sort_keys=True) or "vars." in yaml.safe_dump(step, sort_keys=True):
+        raise SystemExit(f"release build step contains secrets/vars reference: {names[index]}")
 
-if secret_steps != [preflight_name, sign_name]:
-    raise SystemExit(
-        "only the preflight and sign steps may bind secrets, in that order; "
-        f"got {secret_steps}"
-    )
 publish = release["jobs"].get("publish", {})
 pnames = [step.get("name", "") for step in publish.get("steps", [])]
 if not any("Generate release provenance manifest" in name for name in pnames):
@@ -449,19 +317,13 @@ if not any("Re-verify tag immediately before publishing" in name for name in pna
 if publish.get("needs") != ["validate", "supply-chain", "build", "build-windows"]:
     raise SystemExit("publish job dependencies changed unexpectedly")
 
-if "macos-sign-and-notarize" in trial_text or "MACOS_DEVELOPER_ID" in trial_text:
-    raise SystemExit("trial workflow must not pretend to sign release artifacts")
-for path in (
-    release_path,
-    root / ".github/scripts/macos-signing-preflight.sh",
-    root / ".github/scripts/macos-sign-and-notarize.sh",
-):
+if "macos-sign-and-notarize" in trial_text or "MACOS_DEVELOPER_ID" in trial_text or "secrets." in trial_text:
+    raise SystemExit("trial workflow must stay unsigned/read-only and never reference signing secrets")
+for path in (release_path, trial_path):
     text = path.read_text()
     if "PRIVATE KEY-----" in text or "BEGIN CERTIFICATE" in text:
         raise SystemExit(f"literal credential material in {path}")
-if "secrets." in (root / ".github/scripts/macos-sign-and-notarize.sh").read_text():
-    raise SystemExit("signing script must receive credentials via environment, not read gh secrets")
 PY
-pass "release workflow YAML: secrets only in step-scoped preflight/sign env; build/package/test steps inherit none; manifest/tag-only/trial guards"
+pass "unsigned community release workflow: no Apple secrets/signing gates; build < unsigned report < package/upload; manifest/tag-only/trial guards"
 
 echo "RELEASE-ASSETS-AND-SIGNING RESULT: PASS=$PASS"

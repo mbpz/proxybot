@@ -1,12 +1,15 @@
 # ProxyBot status
 
 Last updated: 2026-12-27 (published source version **2.1.1**, tag
-`minimal-v2.1.1`; MIN-23 adds an unpublished Rust-WireGuard-first Gateway
-Release readiness/license audit and signing gate; MIN-24 adds the Gateway
-Release acceptance matrix and automated evidence on main@02f9467, with
-physical-device acceptance BLOCKED; no new tag/release was published. The
-2.0.1 candidate was never published, and the pushed `minimal-v2.1.0` tag
-produced no GitHub Release; both are superseded by 2.1.1)
+`minimal-v2.1.1`; **Gateway open-source closure / ADR-0020**: open-source
+community distribution is unsigned / not Developer ID signed / not notarized,
+Apple signing is no longer a release blocker; MIN-26 decision keeps Gateway
+Beta + WireGuard RC opt-in + SingBox Beta default/fallback; MIN-24 physical
+matrix remains BLOCKED/UNEXECUTED and is recommended Canceled/non-blocking for
+community Preview; no new tag/release was published. The published 2.1.1 tag
+predates the Rust WireGuard Gateway code. The 2.0.1 candidate was never
+published, and the pushed `minimal-v2.1.0` tag produced no GitHub Release; both
+are superseded by 2.1.1)
 
 This is the single status overview. Phase records live under `docs/status/`.
 Evidence levels stay separate: published assets, hosted CI results, local
@@ -79,8 +82,10 @@ lease contracts, minimal 43+8 tests, release build, Gateway CLI compat smoke
 PASS=25 FAIL=0, cargo-deny/inventory/UI gates). Device probe was executed:
 `adb devices -l` empty, no `devicectl`/iPhone, no desktop WireGuard app/`wg`;
 physical iPhone/Android/desktop WG matrix is **BLOCKED/UNEXECUTED** (no
-physical Gateway acceptance; prior Mi 10 is explicit proxy only). MIN-24
-remains In Progress; no MIN-26 default switch or Release claim. Evidence:
+physical Gateway acceptance; prior Mi 10 is explicit proxy only). Under
+ADR-0020 MIN-24 physical acceptance is recommended Canceled/non-blocking for
+community Preview; MIN-26 decision keeps Beta/RC opt-in and SingBox default;
+no default switch or Release claim. Evidence:
 `docs/status/evidence/min24/` with `MANIFEST.sha256`.
 
 ## Capture modes
@@ -89,7 +94,7 @@ remains In Progress; no MIN-26 default switch or Release claim. Evidence:
 | --- | --- | --- |
 | Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device evidence** | iPhone Safari/WeChat verified on 2.0.0; 2.1.1 additionally tested with a real Mi 10 over same-LAN explicit proxy (Chrome HTTPS with Android user CA; MIUI HTTPS limitation). Hosted clean ARM64 VM run `51904935024` verified published 2.1.1 assets, real macOS System-keychain trust, captured HTTPS, and uninstall cleanup (**PASS=87 FAIL=0**); it is not a physical Mac. No admin for explicit proxy. |
 | Explicit HTTP proxy (Windows x64) | **Published + hosted CI passed; physical-device lane Canceled (MIN-9, not passed)** | 2.1.1 ZIP is published and 2.0.0 remains published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke. Physical Windows x64 hardware was confirmed unavailable; the lane is Canceled, not passed and not pending. Copy-as-cURL is hidden on Windows until PowerShell quoting is verified. |
-| Gateway (Rust WireGuard-first; SingBox Beta compatibility) | **macOS Beta** | Release binary ships the Rust-native WireGuard Release Candidate opt-in path (`--transport wireguard`; no root/TUN/pf/sing-box) and the explicit SingBox Beta compatibility path (root/TUN/pf + separately installed external GPL-3.0 sing-box, never bundled). Legacy `gateway start` default selection remains SingBox Beta compatibility until MIN-26 (MIN-29 boundary); no default switch by MIN-23. Not a Core support claim. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed the non-interactive launchd/TUN/pf/recovery/crash-after-uninstall subset (`PASS=54 FAIL=0`). MIN-24 acceptance matrix/automated evidence on main@02f9467 is recorded with physical iPhone/Android/desktop WG **BLOCKED/UNEXECUTED** (`docs/gateway-release-acceptance-matrix.md`); this does not promote Gateway Beta. The Mi 10 evidence is explicit proxy only, not the Gateway phone path. |
+| Gateway (Rust WireGuard-first; SingBox Beta compatibility) | **macOS Beta** | Current source binary ships the Rust-native WireGuard Release Candidate opt-in path (`--transport wireguard`; no root/TUN/pf/sing-box) and the explicit SingBox Beta compatibility path (root/TUN/pf + separately installed external GPL-3.0 sing-box, never bundled). MIN-26 decision (ADR-0020): Gateway stays Beta; WireGuard RC opt-in; legacy `gateway start` default remains SingBox Beta compatibility; explicit `--transport singbox` fallback/rollback; no GA/default switch/Release. Published 2.1.1 predates Rust WireGuard Gateway code. Not a Core support claim. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed non-interactive launchd/TUN/pf/recovery/crash subset (`PASS=54 FAIL=0`). MIN-24 acceptance matrix/automated evidence recorded; physical iPhone/Android/desktop WG **BLOCKED/UNEXECUTED** (`docs/gateway-release-acceptance-matrix.md`), recommended Canceled/non-blocking for community Preview; no physical acceptance claimed. Mi 10 evidence is explicit proxy only. |
 | Passive sniff | Experimental / macOS only | Metadata only; no decryption |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | Historical research only; not the gateway implementation |
 
@@ -279,12 +284,14 @@ interactive sleep/Wi-Fi/phone and physical-Mac checks remain pending).
 - Bundling, redistributing or modifying sing-box, or commercial/external
   distribution requiring GPL review. Current Beta keeps sing-box user-supplied
   and unmodified (ADR-0014); qualified legal review is not complete.
-- Signed/notarized macOS distribution and clean external Mac Gatekeeper
-  acceptance; published 2.0.0 and 2.1.1 macOS assets are checksum-verified but
-  unsigned and unnotarized (ADR-0014). MIN-23 configures a tag-release signing/
-  notarization gate with CI-secret inputs and a fake-tool dry-run; without Apple
-  credentials the gate is **BLOCKED** and no signed/notarized Gateway Release
-  exists. Clean external Mac Gatekeeper remains unverified (no receipt claimed).
+- **Unsigned community distribution (ADR-0020):** published 2.0.0/2.1.1 and
+  future community macOS artifacts are checksum-verified **unsigned / not
+  Developer ID signed / not notarized**; Apple credentials/signing/notarization/
+  stapling/Gatekeeper are no longer release blockers or claimed. The release
+  workflow has no Apple secrets/signing gate and emits unsigned-community status
+  reports (forged signed claims rejected). Arm64 linker ad-hoc signature is
+  toolchain behavior, not Apple signing; clean external-Mac Gatekeeper
+  acceptance remains unclaimed/no receipt.
 
 ## Known behavior
 
@@ -309,9 +316,10 @@ interactive sleep/Wi-Fi/phone and physical-Mac checks remain pending).
   the documented v1.14.4 baseline is not enforced as an exact runtime version.
   Release archives are checksum-verified and include the generated license
   inventory, CycloneDX SBOM and collected third-party license texts (6
-  package-text gaps marked `UNKNOWN`); the published 2.0.0 and 2.1.1 macOS
-  assets are unsigned and not notarized (ADR-0014). No signed/notarized release
-  exists yet; the MIN-23 release signing gate is BLOCKED without CI secrets.
+  package-text gaps marked `UNKNOWN`, engineering bundle not legal clearance);
+  published and future community macOS assets are unsigned / not Developer ID
+  signed / not notarized (ADR-0020); no Apple signing/notarization/Gatekeeper
+  claim.
 - `confidence` is an association-strength label, not device authentication.
 
 ## Roadmap gates
@@ -320,11 +328,41 @@ Before a public Gateway release:
 
 1. Documentation/Beta boundary (this change).
 2. sing-box GPL-3.0 distribution decision: current user-supplied Beta boundary
-   and signing gates are recorded in `docs/legal/sing-box.md` and ADR-0014;
-   qualified legal review and signing/notarization remain required before
-   bundling, modification or commercial/external distribution.
+   is recorded in `docs/legal/sing-box.md` and ADR-0014; qualified legal review
+   remains recommended before bundling, modification or commercial/external
+   distribution (unsigned open-source community distribution no longer requires
+   Apple signing/notarization/Gatekeeper; ADR-0020).
 3. Device list/filter UI (P4.4), preserving unknown/inferred semantics.
 4. Interactive launchd/sleep/Wi-Fi lifecycle gates (automatic network
    reconfiguration still out of scope); the automated noninteractive root
    subset passed run `51898438567`, while interactive/physical checks remain.
 5. Release/package/clean-environment checklist.
+
+
+## Gateway open-source closure decision (2026-12-27, ADR-0020)
+
+- **Distribution:** open-source community edition, no App Store; macOS artifacts
+  are unsigned / not Developer ID signed / not notarized; no Apple signing,
+  notarization, stapling or Gatekeeper claim. Release workflow has no Apple
+  credentials/secrets; unsigned-community status reports are required and
+  forged signed/notarized claims rejected. Arm64 linker ad-hoc signature is
+  toolchain behavior, not Apple signing.
+- **MIN-23:** engineering license/SBOM/notice/no-sing-box/checksum/package/
+  manifest checks pass on current main; Apple signing gate removed as blocker;
+  six license-text `UNKNOWN` crates remain disclosed (not legal advice/
+  clearance). Recommended Done under open-source closure.
+- **MIN-26:** Gateway Beta + WireGuard RC opt-in + legacy SingBox Beta default
+  + explicit fallback/rollback; no GA/default switch/Release. Recommended Done
+  as explicit Beta/RC decision.
+- **MIN-24:** existing automated evidence retained; physical iPhone/Android/
+  desktop WireGuard matrix remains BLOCKED/UNEXECUTED; recommended Canceled/
+  non-blocking for community Preview, evidence retained; future GA must complete.
+- **MIN-15:** MIN-23 closure + MIN-26 decision retire the "must switch to GA"
+  umbrella expectation; recommended Done/Canceled cleanup (no open GA-required
+  parent).
+- **Current published assets:** `minimal-v2.1.1` (unsigned community CLI,
+  explicit proxy) predates the Rust WireGuard Gateway code; no new tag/Release
+  was created by this closure. Build/install current source for Gateway RC.
+- Evidence: `docs/status/2026-12-27-gateway-opensource-closure.md`,
+  `docs/status/evidence/gateway-opensource-closure/` (MANIFEST.sha256),
+  ADR-0020.

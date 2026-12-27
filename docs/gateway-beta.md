@@ -8,13 +8,16 @@ workflow.
 | Backend | Label | How to select | Requirements |
 | --- | --- | --- | --- |
 | Rust-native WireGuard | **Release Candidate, opt-in** | `proxybot gateway start --transport wireguard` (explicit only) | None of root/TUN/pf/launchd/external binary |
-| TUN + sing-box | **Beta compatibility** | `proxybot gateway start --transport singbox` or the unchanged default `proxybot gateway start` until MIN-26 | macOS root, TUN/pf, launchd optional, separately installed sing-box |
+| TUN + sing-box | **Beta compatibility** | `proxybot gateway start --transport singbox` or the unchanged default `proxybot gateway start` (MIN-26 decision: Beta/RC stays, no default switch) | macOS root, TUN/pf, launchd optional, separately installed sing-box |
 
-The default `gateway start` backend remains **SingBox Beta compatibility**
-until the MIN-26 GA decision. Do not describe the default Release as no longer
-depending on root/TUN/pf/sing-box yet; only the explicit WireGuard Release
-Candidate opt-in path drops those prerequisites. The two backends share one
-engine-owned host-wide lease and can never run in parallel for one Gateway
+The default `gateway start` backend remains **SingBox Beta compatibility**.
+The MIN-26 decision (ADR-0020, 2026-12-27) closes the default-switch/GA
+question as **keep Gateway Beta, keep WireGuard Release Candidate opt-in, keep
+the legacy SingBox Beta compatibility default and explicit fallback**; no GA
+tag, stable Gateway Release or default switch is made. Do not describe the
+default Release as free of root/TUN/pf/sing-box; only the explicit WireGuard
+Release Candidate opt-in path drops those prerequisites. The two backends share
+one engine-owned host-wide lease and can never run in parallel for one Gateway
 instance. See [compatibility, migration and rollback](gateway-compatibility-migration.md).
 
 ## SingBox Beta compatibility prerequisites and start
@@ -49,12 +52,12 @@ DNS can stay on the router.
 `/tmp/proxybot-gateway/state.json`, and logs under
 `/tmp/proxybot-gateway/instances/<instance>/`.
 
-## WireGuard Release Candidate opt-in start
+## WireGuard Release Candidate opt-in start (community unsigned build)
 
 ```bash
 proxybot start                       # terminal 1, normal user
-proxybot gateway peer add "Phone" --qr terminal
-proxybot gateway start --transport wireguard
+proxybot gateway peer add "Phone" --qr terminal --state <wg-state.json>
+proxybot gateway start --transport wireguard --wg-state <wg-state.json>
 proxybot gateway status
 proxybot gateway stop
 ```
@@ -63,8 +66,16 @@ On the device import the one-time WireGuard config/QR. This path does not
 require root, TUN/pf, launchd or sing-box; its policy is fail-closed (IPv4
 TCP/80 and TCP/443 captured, UDP/53 relayed to the configured upstream, other
 UDP including QUIC blocked/uninspected, IPv6 blocked). The default `gateway
-start` is not switched to WireGuard by this document or by MIN-29; that is a
-MIN-26 GA decision.
+start` is not switched to WireGuard; the MIN-26 decision (ADR-0020) keeps it
+as Beta/RC opt-in, with explicit `--transport singbox` fallback/rollback.
+Use `<data-dir>/wireguard/peers.json` consistently for peer state and
+`--wg-state` if you override it; stopping the Gateway restores device
+networking and releases the backend lease. If a WireGuard start fails, run
+`proxybot gateway stop`, check `proxybot gateway status` / `gateway doctor`,
+and fall back to explicit HTTP proxy or explicit SingBox Beta compatibility.
+Published `minimal-v2.1.1` assets predate this Rust WireGuard Gateway code; use
+a current source/local unsigned community build (see release notes) or a newer
+owner-published unsigned community release when available.
 
 ## Compatibility doctor
 
@@ -144,25 +155,32 @@ The current acceptance matrix is [Gateway Release acceptance matrix](gateway-rel
 its machine-readable form and sanitized evidence are in
 `docs/status/evidence/min24/` with `MANIFEST.sha256`.
 
-- **Automated/local evidence on `main@02f9467` (2026-12-27, not a Release):**
-  crates/engine unit and integration tests, gateway runtime/compat/lease
-  contracts, minimal tests, release build, Gateway CLI compat smoke (58 PASS),
-  MIN-49 CLI smoke (27 PASS), Lite runtime smoke (27 PASS), `rc-smoke`
-  (PASS=25 FAIL=0, controlled loopback ports) and UI/support gates pass
-  locally. These are automated/local evidence, not whole-device acceptance.
-- **Physical-device acceptance is BLOCKED/UNEXECUTED:** no authorized iPhone,
-  Android phone or standard desktop WireGuard client was available; `adb
-  devices -l` was empty, no `devicectl`, and no desktop WireGuard app/`wg`
-  CLI. The required R9-D matrix (first unpinned HTTPS decrypt/capture, IPv4/
-  IPv6/UDP/QUIC policy, disconnect/reconnect, Host IP/network change,
-  stop/restart, delete/cleanup, failure recovery) is recorded as BLOCKED in
-  `docs/status/evidence/min24/physical-matrix.json`. No physical Gateway
-  claim is made; the prior Mi 10 record is explicit proxy only, and hosted VM
-  / loopback results are not physical evidence.
-- **No Release/GA claim:** `LEGACY_DEFAULT_TRANSPORT` remains `SingBox` and
-  the legacy `gateway start` default remains SingBox Beta compatibility until
-  MIN-26; MIN-24 remains In Progress until all P0/physical gates are met.
-  Real Apple signing/notarization/Gatekeeper (MIN-23) remains BLOCKED/UNKNOWN.
+- **Automated/local evidence on current main (2026-12-27 closure rerun, not a
+  Release):** crates/engine unit and integration tests, gateway runtime/compat/
+  lease contracts, minimal tests, release build, Gateway CLI compat smoke (58
+  PASS), MIN-49 CLI smoke (27 PASS), Lite runtime smoke (27 PASS on isolated
+  rerun), `rc-smoke` (PASS=25 FAIL=0), package/archive/license/SBOM/no-sing-box
+  checks, release-asset/manifest tests and UI gates pass locally. These are
+  automated/local evidence, not whole-device acceptance.
+- **Physical-device acceptance remains uncovered/UNEXECUTED:** no authorized
+  iPhone, Android phone or standard desktop WireGuard client was available; the
+  full R9-D matrix remains recorded as BLOCKED/UNEXECUTED in
+  `docs/status/evidence/min24/physical-matrix.json`. No physical Gateway claim
+  is made; the prior Mi 10 record is explicit proxy only, and hosted VM/
+  loopback results are not physical evidence. Under the owner's open-source
+  community scope (ADR-0020), MIN-24 physical acceptance is recommended to be
+  marked Canceled/non-blocking for the community Preview, with evidence
+  retained and any future GA claim requiring the physical matrix.
+- **MIN-26 decision made:** Gateway remains Beta; WireGuard remains RC opt-in;
+  default `gateway start` remains SingBox Beta compatibility; explicit
+  `--transport singbox` is the fallback/rollback; no GA/default switch/Release
+  is claimed. No open parent requires a future GA migration.
+- **MIN-23 open-source closure:** Apple Developer ID/notarization/stapling/
+  Gatekeeper are no longer blockers; the release workflow builds **unsigned
+  community** artifacts with truthful unsigned status reports (no Apple
+  credentials/secrets). Existing published assets remain unsigned/unnotarized
+  history. Qualification/legal review of the six license-text `UNKNOWN` crates
+  is still not claimed; see ADR-0020 and the closure report.
 
 ## Legacy PF warning
 
@@ -176,13 +194,19 @@ ProxyBot is MIT; sing-box is GPL-3.0, supplied separately and not bundled or
 modified in the beta. Release archives are checksum-verified and include
 `THIRD_PARTY.md`, `THIRD_PARTY_INVENTORY.json`, `THIRD_PARTY_SBOM.cdx.json` and
 `THIRD_PARTY_LICENSES.md` (collected upstream texts; 6 package-text gaps are
-marked `UNKNOWN`); the release manifest maps source tag/commit and hashes.
-Published 2.0.0/2.1.1 macOS assets are unsigned and not notarized; the next
-tag release workflow is gated on Apple Developer ID/hardened-runtime/
-notarization credentials from CI secrets, currently **BLOCKED** with no signed
-Gateway Release yet. A raw CLI tarball has no staplable bundle (`stapling:
-not_applicable_raw_binary`); clean external-Mac Gatekeeper acceptance remains
-unverified. See `docs/legal/sing-box.md`, `docs/legal/gateway-dependency-audit.md`,
-`docs/gateway-release-notes.md` and ADR-0014 for current facts, Gatekeeper
-limits and the gates required before bundling, modifying or commercial/external
-distribution (engineering boundary, not legal advice).
+marked `UNKNOWN`); the release manifest maps source tag/commit, artifact
+checksums, license hashes and unsigned-community status reports.
+
+Under the owner's open-source community decision (ADR-0020, 2026-12-27) the
+App Store is not used and Apple Developer ID signing, notarization, stapling and
+Gatekeeper verification are **no longer release blockers or claimed**. Published
+2.0.0/2.1.1 macOS assets and the unsigned community release workflow are
+explicitly **unsigned / not Developer ID signed / not notarized**; the release
+workflow performs no Apple signing or ad-hoc signing step. On arm64 macOS the
+Rust linker may embed an ad-hoc linker signature (`adhoc,linker-signed`), which
+is not Apple signing, not notarization and not a Gatekeeper acceptance. A raw
+CLI tarball has no staplable bundle; Gatekeeper may warn/block depending on
+download path/quarantine/host policy, and no clean-external-Mac Gatekeeper
+acceptance is claimed. See ADR-0020, `docs/legal/sing-box.md`,
+`docs/legal/gateway-dependency-audit.md` and `docs/gateway-release-notes.md`
+(engineering boundary, not legal advice).

@@ -1,6 +1,6 @@
 # Gateway Release acceptance matrix (MIN-24 / GW-R9)
 
-- **Status:** NOT A RELEASE. This is an audit matrix for the Rust WireGuard-first Gateway on `main@02f9467`; the legacy `gateway start` default remains SingBox Beta compatibility until MIN-26. No GA/default switch, tag, Release, or physical acceptance is claimed.
+- **Status:** NOT A RELEASE. This is a historical audit matrix for the Rust WireGuard-first Gateway on `main@02f9467`. **Open-source closure update (ADR-0020, 2026-12-27):** MIN-26 decision is made — Gateway stays **Beta**, WireGuard stays **RC opt-in**, legacy default remains **SingBox Beta compatibility**, explicit `--transport singbox` is fallback/rollback, and no GA/default switch/Release is claimed. Apple Developer ID/notarization/stapling/Gatekeeper are no longer blockers or claimed (unsigned community artifacts). MIN-24 physical matrix remains BLOCKED/UNEXECUTED as recorded below and is recommended Canceled/non-blocking for community Preview; no physical acceptance is claimed. Historical row statuses/evidence are retained.
 - **Date:** 2026-12-27
 - **Baseline:** `main@02f9467f5809ca566b396f11c9e58f54aa9bec44`; worktree branch `dsh/pb2-gw-r9-acceptance`; ProxyBot 2.1.1; macOS 27.3.1 arm64; rustc/cargo 1.100.1; local release binary SHA-256 `af102573bf6cdc750b72b91fbd13c883586542e593707ead97a845627da7f3ad`.
 - **Machine-readable matrix:** [`docs/status/evidence/min24/acceptance-matrix.json`](status/evidence/min24/acceptance-matrix.json) and [`physical-matrix.json`](status/evidence/min24/physical-matrix.json).
@@ -43,7 +43,7 @@
 ### R1/GW-R1 — MIN-16 GatewayTransport boundary and WireGuard/SingBox dual-backend contract
 
 - Release gate: yes
-- Automated contract: **PASS** — Fake transport lifecycle/snapshot/capability/failure tests and engine lease/exclusivity contracts pass on main@02f9467; default remains SingBox until MIN-26.
+- Automated contract: **PASS** — Fake transport lifecycle/snapshot/capability/failure tests and engine lease/exclusivity contracts pass on main@02f9467; default remained SingBox before the MIN-26 decision (ADR-0020 keeps it SingBox).
   - Commands: `cargo test --locked --manifest-path crates/Cargo.toml`; `cargo test --locked --manifest-path crates/Cargo.toml --test gateway_lease_contract --test gateway_runtime_contract --test gateway_compat_contract`
 - Local release smoke: **PASS** — Gateway CLI compatibility smoke and fresh default-not-flipped checks pass.
 - Physical device: **NOT_APPLICABLE** — Contract boundary has no separate physical-device gate; device behavior is covered by R2-R7/R9 rows.
@@ -181,7 +181,7 @@
 ### R12/GW-R12 — MIN-29 SingBoxTransport Beta compatibility boundary, downgrade and migration
 
 - Release gate: yes
-- Automated contract: **PASS** — Engine lease/transition/compat/doctor contracts and 58-pass gateway CLI compat smoke on main@02f9467; default stays SingBox until MIN-26; data preservation tested.
+- Automated contract: **PASS** — Engine lease/transition/compat/doctor contracts and 58-pass gateway CLI compat smoke on main@02f9467; default stayed SingBox before the MIN-26 decision (ADR-0020 keeps it SingBox); data preservation tested.
 - Local release smoke: **PASS** — Gateway CLI compat smoke verifies explicit selection, lease conflict, doctor and rollback with no secret leak.
 - Physical device: **NOT_APPLICABLE** — Compatibility/migration boundary is not a physical-device claim; physical Gate for WireGuard is R9-D.
 - Evidence: `docs/status/2026-12-27-min29-gw-r12-singbox-compat.md`

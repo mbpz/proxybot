@@ -15,7 +15,7 @@
 
 ProxyBot 为 MIT 许可。Gateway Beta 需要用户自行安装 GPL-3.0 的 sing-box；ProxyBot 不捆绑、不分发、不修改 sing-box，操作者需自行遵守其 GPL 要求。文档记录的验证基线为 v1.14.4，但运行时代码不强制校验精确版本/构建标签（仅检查二进制路径并运行 `sing-box check`）。
 
-已发布 2.0.0 与 2.1.1 macOS 发布包均仅做 SHA-256 校验，**未做 Developer ID 签名，也未公证**；Gatekeeper 是否告警或拦截取决于下载方式、隔离属性与主机策略。商业或面向外部用户分发前，需由合格专业人士复核许可证，并完成签名/公证及干净外部 Mac 验收。详见英文 [分发与签名边界](../legal/sing-box.md)。
+开源社区政策（ADR-0020，2026-12-27）：本项目不上架 Apple App Store；Apple 凭据、Developer ID 签名、公证、staple 与 Gatekeeper 验收不再是发布阻塞，也不作相关声明。已发布 2.0.0/2.1.1 及未来社区 macOS 包均为校验和验证的 **unsigned / 未 Developer ID 签名 / 未公证** 产物；arm64 Rust 链接器可能附带 ad-hoc 链接签名（不是 Apple 签名）。Gatekeeper 可能按下载方式/隔离属性/主机策略告警或阻止；不声称干净外部 Mac 通过。许可证工程清单中 6 个许可文本 `UNKNOWN` 保留，非法律意见/法律 clearance；商业或捆绑/修改 GPL 分发前建议合格专业人士复核。详见英文 [分发与签名边界](../legal/sing-box.md) 与 [Gateway 社区发布说明](../gateway-release-notes.md)。
 
 ## 安装
 
@@ -26,7 +26,7 @@ curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh 
 proxybot --version
 ```
 
-默认安装到 `~/.local/bin`。
+默认安装到 `~/.local/bin`。已发布 2.1.1 早于 Rust WireGuard Gateway 代码；需要 Gateway RC 时从当前源码构建并安装未签名社区包（`sh minimal/package.sh` + `PROXYBOT_LOCAL_ARCHIVE=... sh minimal/install.sh`，校验 `.sha256`），或在未来 owner 发布的新未签名社区包中获取。
 
 Windows x64：2.1.1 CLI Release 已发布 `proxybot-min-x86_64-pc-windows-msvc.zip`
 及对应 `.sha256`；托管 CI 已通过测试、打包、Web/CA 启动与显式 HTTP 代理冒烟，
@@ -44,4 +44,4 @@ proxybot start
 
 完成后关闭设备代理、Ctrl+C 停止，并移除测试 CA。
 
-Gateway Beta 仅支持 macOS 且需要 sing-box，详见英文 [Gateway Beta](../gateway-beta.md)。
+Gateway 保持 Beta（MIN-26 决策 / ADR-0020）：WireGuard 保持 Release Candidate opt-in（`--transport wireguard`，无需 root/TUN/pf/sing-box）；旧默认 `gateway start` 仍为 SingBox Beta 兼容（需要 root + 用户自行安装的 sing-box）；显式 `--transport singbox` 为回退/回滚；不做 GA/默认切换。物理 iPhone/Android/桌面 WireGuard 矩阵未覆盖（MIN-24 建议 Canceled/非阻塞，证据保留），不声称真机验收。详见英文 [Gateway Beta](../gateway-beta.md)、[迁移/回滚](../gateway-compatibility-migration.md) 与 [社区发布说明](../gateway-release-notes.md)。

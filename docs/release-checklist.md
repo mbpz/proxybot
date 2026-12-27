@@ -16,6 +16,19 @@ local verification, and physical-device/root-isolated acceptance. **CI is not
 physical-device evidence.** Items checked below as local verification do not
 sign off hosted CI, root-isolated macOS, or device acceptance.
 
+**Open-source community policy (ADR-0020, 2026-12-27):** ProxyBot is an
+open-source community edition distributed outside the Apple App Store. Apple
+Developer ID credentials, notarization, stapling, Gatekeeper acceptance and an
+App Store listing are **no longer release blockers or claimed**. macOS
+community artifacts are labelled **unsigned / not Developer ID signed / not
+notarized**; the release workflow performs no Apple signing or ad-hoc signing
+step (the Rust linker may attach an ad-hoc linker signature on arm64, which is
+not Apple signing/notarization/Gatekeeper acceptance). Gatekeeper may warn or
+block unsigned downloads; no frictionless Gatekeeper claim is made. The 2.1.1
+items below are historical/scoped release evidence; the current closure policy
+and MIN-23/MIN-24/MIN-26/MIN-15 decisions are recorded in ADR-0020 and
+`docs/status/2026-12-27-gateway-opensource-closure.md`.
+
 **2.1.1 release decision (2026-12-26, maintainer/supervisor):** maintainer and
 supervisor authorized publishing 2.1.1 with the limitations disclosed
 in the release notes and docs, and 2.1.1 is now published. The non-interactive
@@ -23,9 +36,11 @@ root macOS subset is recorded below from hosted run `51898438567`. The external
 clean ARM64 published-install and macOS System-keychain trust path is recorded
 below from hosted VM run `51904935024` (**PASS=87/0**, not a physical Mac).
 Remaining interactive/physical-root Gateway checks, physical-Mac interactive
-Gateway acceptance, Windows/Intel physical lanes (Canceled due unavailable
-hardware, not passed), and signing/notarization remain **NOT passed and
-unchecked**. Physical phone
+Gateway acceptance and Windows/Intel physical lanes (Canceled due unavailable
+hardware, not passed) remain **NOT passed and unchecked**. Apple Developer ID
+signing/notarization/Gatekeeper was not passed/claimed historically and under
+ADR-0020 is **no longer required or claimed** for the unsigned open-source
+community edition. Physical phone
 explicit-proxy HTTP/HTTPS evidence is checked below with the MIUI limitation
 recorded. This is a scoped release decision for 2.1.1 only; it does not claim
 every blocking item passed, does not sign off those gates, and does not waive
@@ -89,7 +104,7 @@ non-root):
   deleted by this work. The pushed `minimal-v2.1.0` tag is also preserved
   (unreleased); its failed run is recorded above.
 
-## 2.1.1 remaining gates — NOT complete (publication complete; device/root/signing NOT passed)
+## 2.1.1 remaining gates — historical (publication complete; device/root NOT passed; Apple signing superseded by ADR-0020)
 
 Publication, hosted CI, tag and asset verification are complete and checked
 below. The maintainer-approved 2.1.1 release decision permitted publication
@@ -234,24 +249,31 @@ This evidence does not cover physical Macs/phones or promote Gateway Beta.
 - [ ] Explicit sing-box version/revision/build-tag validation before any bundled
   or modified distribution.
 
-## macOS distribution and signing
+## macOS distribution and signing (open-source community, ADR-0020)
 
-Published 2.0.0 and 2.1.1 macOS assets use the unsigned,
-unnotarized workflow:
+Published 2.0.0 and 2.1.1 macOS assets and the open-source community release
+workflow are **unsigned community artifacts**:
 
 - [x] Release workflow builds checksum-verified macOS arm64/x64 archives:
   current 2.1.1 hosted CI `51889312128` and release run `51890630390`; historical
-  2.0.0 CI `41450530110` / release run `41451429010`.
-- [x] Current support/docs label the published 2.0.0 and 2.1.1 macOS
-  assets as unsigned and not notarized (ADR-0014, `docs/legal/sing-box.md`).
-- [ ] Developer ID Application signing with hardened runtime configured in the
-  release workflow for the next release.
-- [ ] Notarization and verification (`notarytool`, `codesign`, `spctl`,
-  `stapler` as applicable) configured and verified in CI.
-- [ ] Gatekeeper install/launch verified on a clean external macOS machine;
-  support statement updated.
+  2.0.0 CI `41450530110` / release run `41451429010`; current branch local
+  package/checksum/rc-smoke and unsigned release-manifest 7-test regression pass.
+- [x] Current support/docs label published 2.0.0/2.1.1 and future community
+  artifacts as **unsigned / not Developer ID signed / not notarized** (ADR-0020;
+  ADR-0014 GPL boundary retained).
+- [x] Apple Developer ID credentials, notarization, stapling and Gatekeeper
+  acceptance removed as release blockers and from the release workflow/manifest;
+  unsigned-community status reports required and forged signed/notarized claims
+  rejected (`test-release-assets-and-signing.sh` PASS=7). **Not required and
+  not claimed: Developer ID signing, notarization, stapling, Gatekeeper
+  verification.** On arm64 the linker may attach an ad-hoc signature; no
+  Apple-signing claim is made.
+- [ ] Optional future signed/distribution path (if ever chosen): real Apple
+  credentials/tools and clean external Mac Gatekeeper acceptance; not present
+  and not a blocker for open-source community distribution.
 - [ ] Qualified GPL-3.0/sing-box licensing review completed before
-  external/commercial distribution or any bundling/modification.
+  bundling/modification or commercial distribution (not performed; six
+  license-text `UNKNOWN` crates disclosed, not legal clearance).
 
 ## Historical 2.0.0 published evidence (not 2.1.1 acceptance)
 
@@ -278,13 +300,18 @@ unnotarized workflow:
   subset is checked above from run `51898438567`; remaining interactive/
   physical/signing gates stay unchecked.
 
-## MIN-23 / GW-R8 Gateway Release readiness (2026-12-27, not a published release)
+## MIN-23 / GW-R8 Gateway Release readiness (2026-12-27 historical record; signing gate superseded by ADR-0020)
 
 This section records the Rust-WireGuard-first Gateway Release readiness work on
 `main@3562649`. It does **not** modify historical `minimal-v2.0.0`,
-`minimal-v2.1.0`, or `minimal-v2.1.1` tags/releases and does **not** claim a
-new signed or published release. The current published 2.1.1 assets remain
-unsigned/unnotarized.
+`minimal-v2.1.0`, or `minimal-v2.1.1` tags/releases and did not publish a new
+release. **Update 2026-12-27 (ADR-0020, open-source community closure):** the
+Apple Developer ID/notarization/Gatekeeper gate and BLOCKED signing items in
+this historical section are **superseded** — Apple credentials/signing are no
+longer release blockers or claimed; the workflow now produces unsigned
+community artifacts with unsigned status reports. The audit/licensing/packaging
+checks and six `UNKNOWN` license-text disclosures remain current. See the
+closure section at the end and the MIN-23 closure report/evidence.
 
 ### Licensing, inventory and provenance
 
@@ -328,48 +355,20 @@ unsigned/unnotarized.
       license-text packages before external/commercial distribution — not
       performed; `UNKNOWN`/not passed.
 
-### macOS signing, notarization and Gatekeeper
+### macOS signing, notarization and Gatekeeper (historical; superseded by ADR-0020)
 
-- [x] Release workflow audited and gated: macOS tag builds now require
-      Developer ID Application credentials from CI secrets only, bound only as
-      step-level env on the preflight/sign steps (no build job-level secret env)
-      (`MACOS_DEVELOPER_ID_P12_BASE64`, `MACOS_DEVELOPER_ID_P12_PASSWORD`,
-      `MACOS_KEYCHAIN_PASSWORD`, optional `MACOS_SIGNING_IDENTITY`,
-      `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`,
-      `APPLE_NOTARY_KEY_P8_BASE64`). `.github/scripts/macos-signing-preflight.sh
-      --require` fails before build when absent; no literal credentials are in
-      the repository and scripts never print secret values.
-- [x] `.github/scripts/macos-sign-and-notarize.sh` implements hardened runtime
-      (`codesign --force --options runtime --timestamp`), strict codesign
-      verification, `notarytool submit --wait` with an `Accepted` check,
-      `spctl --assess --type execute` verification and a non-secret signing
-      report; it records `stapling: not_applicable_raw_binary` because the
-      artifact is a raw Mach-O CLI in a tarball (no `.app`/DMG/pkg to staple).
-- [x] Local dry-run/regression (`test-release-assets-and-signing.sh`) proves:
-      absent credentials => `MACOS_SIGNING_STATUS: BLOCKED` and preflight
-      `--require` exits non-zero; fake-tool dry-run exercises the exact
-      signing/notarization/verification command sequence without contacting
-      Apple; no secrets appear in output/report; manifest rejects tampered
-      checksums and sing-box entries. This is not a real signature/notarization
-      receipt.
-- [ ] **BLOCKED:** actual Developer ID signing/notarization (`codesign`,
-      `notarytool`, `spctl`) of a macOS release asset — requires Apple
-      Developer ID Application P12/password, keychain password, App Store
-      Connect API key ID/issuer/private key configured as CI secrets and a
-      real tag/release run. No such credentials or signed artifact exist here.
-- [ ] **BLOCKED:** clean external macOS Gatekeeper install/launch for the
-      signed/notarized artifact (browser/quarantine and terminal paths) —
-      requires the signed/notarized asset and an external macOS machine; not
-      executed. No Gatekeeper receipt is claimed.
-- [ ] **BLOCKED/UNKNOWN:** physical external-Mac/Intel/Windows/phone Gateway
-      acceptance and MIN-24 physical evidence — not executed here; CI/dry-run
-      evidence is not a physical-device acceptance claim.
-- [ ] **Not configured:** Windows Authenticode/SmartScreen signing; release
-      manifest records Windows as `unsigned`.
-- [x] No MIN-26 GA default switch: `LEGACY_DEFAULT_TRANSPORT=SingBox` and the
-      `gateway start` default remain unchanged; the Rust WireGuard-first
-      release artifact ships the RC opt-in path without claiming the default
-      has flipped.
+The 2026-12-27 MIN-23 record originally added an Apple Developer ID/hardened
+runtime/notarization/Gatekeeper CI gate with credential names only and local
+fake-tool dry-runs; no real Apple credentials, signature, notarization or
+Gatekeeper receipt existed. Under the owner's open-source community decision
+(ADR-0020), that gate is **removed as a requirement and from the release
+workflow**. Community artifacts are explicitly **unsigned / not Developer ID
+signed / not notarized**; the release workflow performs no Apple signing or
+ad-hoc signing step. On arm64, the Rust linker may attach an ad-hoc linker
+signature, which is not Apple signing/notarization/Gatekeeper acceptance.
+Gatekeeper may warn or block downloads; no clean-external-Mac acceptance is
+claimed. The no-sing-box/GPL boundary and the 6 `UNKNOWN` license-text gaps
+remain; qualified legal review is not performed or claimed.
 
 ## MIN-24 / GW-R9 acceptance matrix and automated evidence (2026-12-27, not a Release)
 
@@ -429,9 +428,13 @@ Baseline: `main@02f9467f5809ca566b396f11c9e58f54aa9bec44`; worktree
       and automated evidence do not satisfy them. No MIN-26 GA/default switch
       (`LEGACY_DEFAULT_TRANSPORT=SingBox`, `gateway start` default remains
       SingBox Beta compatibility) and no formal Release is declared.
-- [ ] **Inherited MIN-23 gates remain BLOCKED/UNKNOWN:** real Apple Developer
-      ID signing/notarization/clean external-Mac Gatekeeper and qualified
-      legal review of the 6 `UNKNOWN` license-text packages are not executed.
+- [x] **Inherited MIN-23 Apple signing gate superseded by ADR-0020:** unsigned
+      community policy; no Apple credentials/signing/notarization/Gatekeeper
+      claim. Qualified legal review of the 6 `UNKNOWN` license-text packages is
+      still not performed/claimed (engineering notice bundle, not legal advice).
+- [x] **Recommended MIN-24 state:** Canceled / non-blocking for open-source
+      community Preview (evidence retained; physical matrix BLOCKED/UNEXECUTED;
+      no physical acceptance; future GA claim must complete it).
 
 See `docs/status/2026-12-27-min24-gw-r9-acceptance-matrix.md` and
 `docs/gateway-release-acceptance-matrix.md`.
@@ -490,3 +493,35 @@ separate and unchanged.
   notarization/Gatekeeper trust, no stable/GA, no Windows Preview artifact, no
   physical-device validation; no tag or Release is created by this checklist
   update itself.
+## Gateway open-source closure (MIN-23 / MIN-24 / MIN-26 / MIN-15, 2026-12-27)
+
+Policy and evidence: ADR-0020, `docs/status/2026-12-27-gateway-opensource-closure.md`,
+`docs/status/evidence/gateway-opensource-closure/` (MANIFEST.sha256).
+
+- [x] **MIN-23 closure (engineering, open-source scope):** release archives
+  contain `proxybot`, `LICENSE`, `THIRD_PARTY.md`, inventory/SBOM/license texts
+  and `uninstall.sh`; checksum verified; no sing-box/GPL entry; inventory
+  deterministic (`LICENSE_INVENTORY_CHECK: OK`, 300 locked/258 release-graph/255
+  external release, 6 license-text UNKNOWN preserved); cargo-deny advisories/
+  licenses/sources ok; package/rc-smoke/release-manifest tests pass; unsigned
+  community workflow has no Apple secrets/signing gate and rejects forged signed
+  claims. Recommended Linear state: **Done** (not legal clearance; six UNKNOWN
+  texts disclosed, no Apple signing claim).
+- [x] **MIN-26 decision:** Gateway remains **Beta**; WireGuard **RC opt-in**
+  (`--transport wireguard`); legacy default remains **SingBox Beta
+  compatibility**; explicit `--transport singbox` fallback/rollback; no GA,
+  default switch or stable release. Recommended Linear state: **Done** (explicit
+  product decision, not GA completion).
+- [x] **MIN-24 boundary:** automated/local/hosted evidence retained; full
+  physical iPhone/Android/desktop WireGuard matrix remains
+  BLOCKED/UNEXECUTED and no physical acceptance is claimed. Under community
+  Preview scope recommended Linear state: **Canceled / non-blocking** (evidence
+  retained; future GA claim must complete matrix).
+- [x] **MIN-15 cleanup:** MIN-23 unsigned closure + MIN-26 Beta/RC decision
+  remove the "must switch to GA" umbrella expectation; no open parent requiring
+  GA remains. Recommended Linear state: **Done** for community-release closure
+  (or Canceled as retired GA-umbrella tracking) by supervisor.
+- [ ] Future owner/supervisor action only: publish a new unsigned community
+  tag/Release from current code (existing 2.1.1 predates Rust WireGuard
+  Gateway); complete physical matrix before any GA claim; qualified legal review
+  before bundling/modifying/commercial GPL distribution.

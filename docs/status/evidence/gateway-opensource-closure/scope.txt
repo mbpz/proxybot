@@ -1,0 +1,7 @@
+issue=MIN-23/MIN-24/MIN-26/MIN-15 Gateway open-source delivery closure
+base_main=5e0fca8c87e5a2f3487f0c1e1f3a3d63440ba7ca
+branch=claude/gw-opensource-closure
+worktree=.agents/worktrees/claude-gw-opensource-closure
+doc_ci_script_changes=ADR-0020; Gateway release checklist/guide/notes/status/roadmap/getting-started/index/legal docs; minimal README/THIRD_PARTY/CHANGELOG docs; root READMEs; minimal-release workflow unsigned policy; generate-release-manifest unsigned reports; test-release-assets-and-signing updated; minimal-trial comment
+not_changed=main/push/Linear/tag/Release; desktop release/inventory/preview workflow/desktop README; minimal/src business code; minimal/tools; crates/**; existing MIN24 evidence; existing published release assets
+status=pending supervisor review; no new tag/Release; no Apple signing claim; no physical acceptance claim

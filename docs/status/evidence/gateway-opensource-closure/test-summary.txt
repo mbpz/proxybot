@@ -1,0 +1,15 @@
+Gateway open-source closure local rerun summary (2026-12-27)
+base_main=5e0fca8c87e5a2f3487f0c1e1f3a3d63440ba7ca
+host=macOS 27.3.1 arm64; rustc/cargo 1.100.1
+crates_test=rc=0
+crates_suites=13
+gateway_contracts_targeted=runtime 3 + compat 1 + lease 1 (+1 helper ignored) PASS (see gateway-contracts-test.txt)
+gateway_cli_compat_smoke=MIN29_GATEWAY_COMPAT_SMOKE_PASS pass_lines=58
+min49_gateway_cli=MIN49_GATEWAY_CLI_SMOKE_PASS pass_lines=27
+lite_runtime=LITE_RUNTIME_SMOKE_PASS pass_lines=27
+minimal_test_lines=['test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.56s', 'test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s']
+rc_smoke=['SMOKE RESULT: PASS (PASS=25 FAIL=0)']
+release_assets=['RELEASE-ASSETS-AND-SIGNING RESULT: PASS=7']
+release_tag=['RELEASE-VALIDATION RESULT: PASS=11']
+runtime_smoke_note=first attempt failed transiently on external example.com TLS MITM; isolated rerun PASS 27/27; no business code changed
+real_apple_signing_or_notarization=false; release_published=false; new_tag_created=false; physical_acceptance_claimed=false

@@ -36,9 +36,10 @@ Before creating a release tag, use the **Minimal CLI trial build (no publish)**
 workflow with a branch/tag/commit ref. It resolves that ref to one commit,
 verifies Cargo.toml/Cargo.lock, builds macOS arm64/x64 and Windows x64, and
 uploads only workflow artifacts. Its permissions are `contents: read`; it has
-no release, tag, or push step. Trial artifacts are **unsigned** and are not a
-signed/notarized Gateway Release; the release signing gate below applies only
-to the tag-push release workflow.
+no release, tag, or push step. Trial artifacts are **unsigned community**
+workflow artifacts, not a published Release; under the owner's open-source
+community policy (ADR-0020) the tag-push release workflow is also unsigned and
+does not require or claim Apple Developer ID signing/notarization/Gatekeeper.
 
 ## Release
 
@@ -61,11 +62,12 @@ to the tag-push release workflow.
    jobs and the publish job check out that exact resolved commit and verify
    `git rev-parse HEAD`; publish re-fetches the tag and refuses to publish if
    the tag no longer points at the validated commit.
-6. Wait for tag/version validation, supply-chain/license inventory, macOS
-   Developer ID preflight + sign/notarize/verify, both macOS builds, the Windows
-   build, release-manifest generation and publishing to succeed. If Apple
-   credentials are absent, the macOS build fails at preflight by design and
-   nothing is published; do not call an unsigned trial build a signed release.
+6. Wait for tag/version validation, supply-chain/license inventory, both macOS
+   unsigned community builds (including the unsigned status report), the
+   Windows build, release-manifest generation and publishing to succeed. No
+   Apple credentials/secrets are used. Do not describe unsigned community
+   artifacts as Apple-signed, Developer ID signed, notarized, stapled or
+   Gatekeeper-verified.
 7. Verify the downloaded asset checksums and `release-manifest.json`, and run
    the smoke test against the GitHub asset:
    ```bash
@@ -73,15 +75,15 @@ to the tag-push release workflow.
    cd /tmp/release
    shasum -a 256 -c proxybot-min-aarch64-apple-darwin.tar.gz.sha256
    ```
-8. Record the tag commit SHA, run URLs, published asset SHA-256 values, signing
-   report/notary/Gatekeeper evidence (only if actually obtained) and the
-   platform evidence level in `docs/status/` and update `docs/status.md`,
+8. Record the tag commit SHA, run URLs, published asset SHA-256 values,
+   unsigned-community status reports (no Apple signing claims) and the platform
+   evidence level in `docs/status/` and update `docs/status.md`,
    `docs/release-checklist.md` and `HANDOFF.md` only for evidence actually
    obtained. Do not record device acceptance from CI alone, and never mark
-   physical-device, Intel/phone, root-isolated Gateway or signing gates as
-   passed when they were not executed. A signed/notarized macOS tag release
-   additionally requires clean external-Mac Gatekeeper install/launch evidence
-   before claiming it is Gatekeeper-ready.
+   physical-device, Intel/phone or root-isolated Gateway gates as passed when
+   they were not executed. Do not claim Gatekeeper/signing readiness for
+   unsigned artifacts; Gatekeeper may warn/block depending on download path and
+   policy.
 
 ## Gateway Release licensing and provenance assets
 
@@ -102,42 +104,43 @@ publish job generates `release-manifest.json` (source tag/version/commit,
 artifact checksums, license/SBOM hashes and signing reports). Historical tags
 and releases (including `minimal-v2.1.1`) are immutable; do not rewrite them.
 
-## Signing and distribution
+## Signing and distribution (open-source community, ADR-0020)
 
-**Current status: BLOCKED for signed tag releases.** The tag-push
-`minimal-release.yml` now requires macOS Developer ID Application signing,
-hardened runtime, notarization and verification before a macOS build can
-succeed. Credentials are read only from CI secrets and never printed:
-`MACOS_DEVELOPER_ID_P12_BASE64`, `MACOS_DEVELOPER_ID_P12_PASSWORD`,
-`MACOS_KEYCHAIN_PASSWORD`, optional `MACOS_SIGNING_IDENTITY`,
-`APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`,
-`APPLE_NOTARY_KEY_P8_BASE64`. The preflight is
-`.github/scripts/macos-signing-preflight.sh --require`; signing/notarization is
-`.github/scripts/macos-sign-and-notarize.sh` (`codesign --options runtime
---timestamp`, `notarytool ... --wait`, `spctl --assess --type execute`). A raw
-Mach-O CLI tarball has no staplable app/dmg/pkg bundle; the signing report
-records `stapling: not_applicable_raw_binary`. Acceptance of a bare Mach-O CLI
-zip by Apple's notary service is unverified without credentials (the local
-fake-tool test proves command ordering only); if Apple rejects that format, a
-future `.pkg`/`.app`/DMG artifact and `stapler validate` path is required.
+**Current policy: unsigned open-source community release; no Apple signing
+blocker.** ProxyBot is distributed as an open-source community edition outside
+the Apple App Store. `minimal-release.yml` performs **no Developer ID
+Application signing, no ad-hoc signing step, no notarization, no stapling and
+no Gatekeeper verification**, and references no Apple credentials or secrets.
+Each macOS build writes `signing-report-<target>.json` with
+`distribution=open-source-community`, `signing=unsigned-community`,
+`developerIdSigned=false`, `notarized=false`, `stapled=false`,
+`gatekeeperVerified=false`, `status=unsigned-community-not-notarized`. The
+manifest requires those reports and rejects forged signed/notarized claims.
 
-Secret values are bound only as step-level env on the preflight and sign
-steps; the build job has no job-level secret env, so cargo/crate build.rs,
-cache, test and package/upload steps do not inherit signing/notary secrets.
-
-No signed/notarized Gateway Release exists yet; published 2.0.0 and 2.1.1
-macOS assets remain **unsigned and not notarized** history. A local dry-run
-(`bash .github/scripts/macos-signing-preflight.sh --dry-run`) reports
-`MACOS_SIGNING_STATUS: BLOCKED` when secrets are absent; the fake-tool test in
-`test-release-assets-and-signing.sh` never contacts Apple and is not a real
-signature/notarization/Gatekeeper receipt. Do not describe an unsigned preview
-as signed/notarized. sing-box remains external, unmodified, operator-supplied
-GPL-3.0 and is never bundled; sing-box version/revision is a documented
-validation baseline, not enforced by runtime code. Before external or
-commercial distribution, complete the gates in `docs/release-checklist.md`
-and `docs/legal/sing-box.md` (ADR-0014), including clean external Mac
-Gatekeeper validation and qualified licensing review of the `UNKNOWN` notice
-texts listed in `docs/legal/gateway-dependency-audit.md`.
+- **Truthful unsigned status:** published 2.0.0/2.1.1 and future community
+  artifacts are **unsigned / not Developer ID signed / not notarized**. On arm64
+  macOS the Rust linker may embed an ad-hoc linker signature
+  (`adhoc,linker-signed`); this is a toolchain artifact, not Apple signing, not
+  notarization and not Gatekeeper acceptance. Never describe an unsigned
+  community build as signed, notarized, stapled or Gatekeeper-verified.
+- **Gatekeeper:** raw CLI tarballs are not staplable (.app/.dmg/.pkg). Gatekeeper
+  may warn or block depending on download path/quarantine/host policy; no
+  clean-external-Mac Gatekeeper acceptance is claimed and do not instruct users
+  to disable Gatekeeper.
+- **Optional legacy signing helpers:** `.github/scripts/macos-signing-preflight.sh`
+  and `.github/scripts/macos-sign-and-notarize.sh` remain in the repository as
+  optional tooling/history for a future explicit signed-distribution decision;
+  they are **not used by the release workflow**, not required, and no signed
+  artifact/receipt is claimed. (Apple notary acceptance of a raw Mach-O CLI zip
+  was never verified.)
+- **GPL-3.0 boundary unchanged:** sing-box remains external, unmodified,
+  operator-supplied GPL-3.0 and is never bundled, linked or redistributed;
+  archives/manifest reject any sing-box/GPL entry. Sing-box version/revision is
+  a documented validation baseline, not enforced by runtime code.
+- **Legal boundary:** the deterministic inventory/SBOM/license bundle and its
+  six `UNKNOWN` license-text crates are an engineering notice artifact, not
+  legal advice or completed legal clearance; qualified review is recommended
+  before bundling/modifying/commercial distribution (ADR-0014/ADR-0020).
 
 ## Assets
 
@@ -147,11 +150,11 @@ texts listed in `docs/legal/gateway-dependency-audit.md`.
 - `install.sh`, `install.sh.sha256`
 - `uninstall.sh`, `uninstall.sh.sha256`
 - `release-manifest.json` (published by the publish job after verifying
-  checksums/archives/signing reports; records source tag/version/commit and
-  every artifact SHA-256)
+  checksums/archives/unsigned-community status reports; records source
+  tag/version/commit, distribution/signing policy and every artifact SHA-256)
 - `signing-report-aarch64-apple-darwin.json`,
-  `signing-report-x86_64-apple-darwin.json` (non-secret codesign/notary/
-  Gatekeeper results; required by the manifest)
+  `signing-report-x86_64-apple-darwin.json` (unsigned-community status reports:
+  no Developer ID/notarization/Gatekeeper claim; required by the manifest)
 
 Archives contain `proxybot`, `LICENSE`, `THIRD_PARTY.md`,
 `THIRD_PARTY_INVENTORY.json`, `THIRD_PARTY_SBOM.cdx.json`,
