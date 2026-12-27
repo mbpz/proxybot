@@ -4,13 +4,15 @@
 - **Branch / worktree:** `claude/pb2-d6k-stable-signing` at
   `.agents/worktrees/claude-pb2-d6k-stable-signing`
 - **Base:** `main@99b83073752a95b4325dd6bc7f69769a1f29f513` (D6-J accepted).
-- **Status:** **D6-K credential-gated orchestration implemented and fake-tool
-  verified; review follow-up fixes applied in a new commit; pending supervisor
-  review. NOT A RELEASE / NOT DONE.** Real Apple
+- **Status:** **D6-K credential-gated orchestration implemented, independently
+  reviewed, hardened in `42570a0`, and merged into `main` at `a78e147`.
+  NOT A RELEASE / NOT DONE.** Real Apple
   credentials, Developer ID signing, notarytool, stapling, Gatekeeper and clean
   external Mac validation remain **BLOCKED / UNKNOWN** and were not executed.
-  No main/push/Linear/tag/Release change occurred.
-- **Review follow-up:** commit `d6256c3` was not merged; three review findings
+  Agent work did not change main, push, Linear, tag or Release; the supervisor
+  merged the reviewed commits later (see §8).
+- **Review follow-up:** initial commit `d6256c3` was reviewed and returned;
+  three review findings
   were fixed in a new independent commit (see §7). The parent
   `docs/status/evidence/min38/MANIFEST.sha256` was intentionally not modified
   in this follow-up (supervisor handles d6i/d6k adjacency at merge).
@@ -229,3 +231,25 @@ no-credential preflight `BLOCKED` rc=1, syntax PASS; evidence rebuilt under
 `docs/status/evidence/min38/MANIFEST.sha256` was left untouched per the review
 instruction. Real Apple credentials/signing/notarization/Gatekeeper/clean
 external Mac remain BLOCKED/UNKNOWN; no publication occurred.
+
+## 8. Supervisor verification and merge
+
+- The supervisor independently reproduced the initial merge blockers on
+  `d6256c3`: `validate_inventory_dir` accepted an inventory with
+  `clear_for_release=false` and one UNKNOWN; a child tool inherited raw
+  `DESKTOP_*` secrets; decoded P8 content was not caught by the leak scanner.
+- After `42570a0`, the supervisor re-ran the same probes: unresolved inventory
+  was rejected, the child environment contained no secret value, decoded P8
+  leakage was caught, and production tool resolution returned only the fixed
+  system paths even with an adversarial fakebin on inherited PATH.
+- Independent checks on `42570a0`: contract `PASS=25`, fake-tool suite
+  `46/46`, own evidence MANIFEST 10/10 OK. After merging D6-K with D6-I on
+  `main`, the combined contract suite remained `PASS=26`, the merged fake-tool
+  suite remained `46/46`, and all 26 parent MIN-38 evidence-manifest entries
+  verified OK after updating the D6-K digest to
+  `59550d376b31e136eb91f7e8a4ddaf1362b61e62700bbd2e4b09664d90c4880e`.
+- D6-K (`d6256c3` + `42570a0`) was merged into `main` at `a78e147`.
+  MIN-38 stays In Progress: real Apple credentials, signing, notarization,
+  stapling, Gatekeeper on a clean external Mac, and publication remain
+  BLOCKED; `rune-a11y` remains UNKNOWN and keeps the real signing workflow
+  fail-closed. No tag, Release, signing claim or GA status was changed.
