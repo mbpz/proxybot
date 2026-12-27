@@ -12,3 +12,4 @@ workflow_yaml_exit=0
 workflow_yaml_ruby_exit=0
 signing_preflight_dry_run_exit=0
 singbox_audit_exit=0
+step_scoped_secret_review_fix=release_assets_test_exit=0; workflow_yaml_exit=0; workflow_yaml_ruby_exit=0; workflow_semantic_exit=0

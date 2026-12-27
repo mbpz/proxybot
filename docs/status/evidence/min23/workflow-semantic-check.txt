@@ -1,2 +1,1 @@
-workflow semantic checks:
-PASS release workflow: secret env mapping, preflight < build < sign < package, signing report upload, publish manifest, tag-only, trial unsigned/read-only
+PASS workflow YAML: no job-level secret env anywhere; secrets only in step-scoped preflight (6 required) and sign (6 required + optional identity) env; build/package/cache/upload steps contain no secret refs; order preflight < build < sign < package

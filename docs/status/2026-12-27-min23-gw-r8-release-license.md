@@ -138,8 +138,14 @@ step.
 
 **After (MIN-23):**
 
-- `.github/workflows/minimal-release.yml` macOS `build` matrix jobs map secrets
-  only via `env` and require:
+- `.github/workflows/minimal-release.yml` macOS `build` matrix jobs bind secrets
+  only as **step-level `env`** on the two approved steps: the preflight step
+  gets the six required secret names for an existence-only check, and the sign
+  step gets the six required values plus optional `MACOS_SIGNING_IDENTITY`.
+  The `build` job has **no job-level `env`**, and checkout/verify/Setup
+  Rust/cache/cargo build/package/upload steps contain no secret references;
+  therefore cargo, crate `build.rs` scripts and package/test steps never inherit
+  Developer ID P12 passwords, notary P8 or other signing material.
   - `MACOS_DEVELOPER_ID_P12_BASE64`
   - `MACOS_DEVELOPER_ID_P12_PASSWORD`
   - `MACOS_KEYCHAIN_PASSWORD`
@@ -199,7 +205,7 @@ is not claimed; published 2.0.0/2.1.1 assets remain unsigned/unnotarized.
 | `sh minimal/package.sh` | exit 0; archive/checksum/forbidden scan/install propagation verified |
 | `sh minimal/rc-smoke-test.sh` | exit 0: `SMOKE RESULT: PASS (PASS=25 FAIL=0)` |
 | Workflow YAML parse (PyYAML `safe_load` + Ruby YAML) | exit 0 for release/trial/CI workflows; jobs release `[validate, supply-chain, build, build-windows, publish]` |
-| Workflow semantic checks | PASS secret env mapping, preflight < build < sign < package, signing report upload, publish manifest, tag-only, trial unsigned/read-only |
+| Workflow semantic checks (YAML) | PASS secret env mapping, **no job-level secret env; secrets only on step-scoped preflight/sign env (preflight six required, sign six required + optional identity); Build/Package/Setup Rust/Cache cargo/Upload contain no secret references**, preflight < build < sign < package, signing report upload, publish manifest, tag-only, trial unsigned/read-only |
 | `macos-signing-preflight.sh --dry-run` with env unset | `MACOS_SIGNING_STATUS: BLOCKED`, missing CI secret names listed; exit 0 dry-run (tested `--require` non-zero in regression) |
 | `git ls-files`/archive/ inventory sing-box audit | no tracked sing-box binary/source; no archive sing-box/GPL entry; no sing-box package in inventory |
 
@@ -209,6 +215,41 @@ still exits 1 for pre-existing drift in `src/main.rs` (11 hunks),
 hunks; our maintenance edit stays within the existing drift set and no new
 drift file was introduced. `git diff --check` passed. Evidence files are
 listed/hashed in `docs/status/evidence/min23/MANIFEST.sha256`.
+
+## 4.1 Supervisor review follow-up — step-scoped signing secrets
+
+The first delivery (`b4d15d3`) placed the seven signing/notarization secrets in
+the macOS `build` job-level `env`. The supervisor flagged that cargo build,
+third-party crate `build.rs` scripts, caching and package/upload steps could
+inherit those secrets, exposing the supply chain. The follow-up commit fixes
+this:
+
+- Removed the `build` job-level `env` block entirely. The six required
+  secret references are placed only on the
+  `Verify Apple Developer ID signing/notarization credentials are configured`
+  step (existence-only preflight); all six required plus optional
+  `MACOS_SIGNING_IDENTITY` are placed only on the
+  `Sign with Developer ID Application (hardened runtime), notarize and verify`
+  step. No checkout, Setup Rust, Cache cargo, Build, Package, or Upload step
+  contains a secret reference.
+- `.github/scripts/test-release-assets-and-signing.sh` now parses the release
+  workflow with PyYAML (`yaml.safe_load`) and asserts: no job-level `env`
+  contains `secrets.`; the build job has no job-level `env`; only the two
+  approved steps bind secrets, in order; each binding maps exactly to its own
+  `${{ secrets.NAME }}`; preflight env is exactly the six required names; sign
+  env is the six required plus optional identity; protected steps contain no
+  secret references; all other job/step structures contain no secret refs.
+  `.github/workflows/minimal-ci.yml` installs pinned `pyyaml==6.0.3` for this
+  assertion. YAML parsing is also verified with PyYAML and Ruby in evidence.
+- The follow-up commit is the commit that adds this section; its SHA is
+  reported to the supervisor in the final delivery (do not reuse `b4d15d3`).
+  Evidence: `release-assets-test.txt` (new YAML security PASS),
+  `workflow-yaml.txt` / `workflow-yaml-ruby.txt`,
+  `workflow-semantic-check.txt` and `secret-scope-audit.txt` (build job env
+  absent; only preflight/sign steps bind secrets).
+- Actual Apple credentials/signing/notarytool/Gatekeeper/clean external Mac
+  remain **BLOCKED/UNKNOWN**; no tag/release was created and main/push/Linear
+  were not touched.
 
 ## 5. Blockers / UNKNOWN (must not be reported as passed)
 

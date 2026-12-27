@@ -56,8 +56,11 @@ qualified open-source licensing professional review the obligations.
   - The minimal CLI is distributed as a standalone tarball binary, not a signed
     `.app`/DMG bundle; no entitlements file is committed.
   - `.github/workflows/minimal-release.yml` now gates macOS tag builds on
-    Developer ID Application credentials from CI secrets only; no literal
-    credential values are committed. `.github/scripts/macos-signing-preflight.sh`
+    Developer ID Application credentials from CI secrets only, bound only as
+    step-level env on the preflight and sign steps (the build job has no
+    job-level secret env; cargo/build.rs/cache/package/upload steps do not
+    inherit signing/notary secrets); no literal credential values are
+    committed. `.github/scripts/macos-signing-preflight.sh`
     reports `BLOCKED` when the required secret names are absent (the state in
     this environment); `.github/scripts/macos-sign-and-notarize.sh` implements
     hardened runtime signing, `notarytool ... --wait`, and `spctl` verification
@@ -168,7 +171,9 @@ Before bundling, modifying, or offering commercial/external support:
   were produced by the earlier unsigned workflow. Treat them as
   checksum-verified but **unsigned and not notarized**.
 - The tag release workflow now (MIN-23) requires Developer ID Application
-  credentials from CI secrets only; `.github/scripts/macos-signing-preflight.sh`
+  credentials from CI secrets only, bound only as step-level env on the
+  preflight and sign steps (no build job-level secret env; cargo/build.rs/
+  package/upload steps do not inherit them); `.github/scripts/macos-signing-preflight.sh`
   reports `BLOCKED` without them, and `.github/scripts/macos-sign-and-notarize.sh`
   configures hardened runtime signing (`codesign --force --options runtime
   --timestamp`), `notarytool submit --wait` and `spctl --assess --type execute`

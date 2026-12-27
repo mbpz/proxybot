@@ -331,7 +331,8 @@ unsigned/unnotarized.
 ### macOS signing, notarization and Gatekeeper
 
 - [x] Release workflow audited and gated: macOS tag builds now require
-      Developer ID Application credentials from CI secrets only
+      Developer ID Application credentials from CI secrets only, bound only as
+      step-level env on the preflight/sign steps (no build job-level secret env)
       (`MACOS_DEVELOPER_ID_P12_BASE64`, `MACOS_DEVELOPER_ID_P12_PASSWORD`,
       `MACOS_KEYCHAIN_PASSWORD`, optional `MACOS_SIGNING_IDENTITY`,
       `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`,

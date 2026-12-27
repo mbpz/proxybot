@@ -302,36 +302,166 @@ pass "release manifest rejects an archive containing a sing-box entry"
 # ---------------------------------------------------------------------------
 python3 - "$ROOT" <<'PY'
 from pathlib import Path
-import re
 import sys
+
 root = Path(sys.argv[1])
-release = (root / ".github/workflows/minimal-release.yml").read_text()
-trial = (root / ".github/workflows/minimal-trial-build.yml").read_text()
-for needle in [
-    "secrets.MACOS_DEVELOPER_ID_P12_BASE64",
-    "secrets.MACOS_DEVELOPER_ID_P12_PASSWORD",
-    "secrets.MACOS_KEYCHAIN_PASSWORD",
-    "secrets.APPLE_NOTARY_KEY_ID",
-    "secrets.APPLE_NOTARY_ISSUER_ID",
-    "secrets.APPLE_NOTARY_KEY_P8_BASE64",
+try:
+    import yaml
+except ImportError:  # pragma: no cover - CI installs the pinned wheel
+    raise SystemExit(
+        "PyYAML is required for workflow YAML security assertions "
+        "(python3 -m pip install pyyaml==6.0.3)"
+    )
+
+release_path = root / ".github/workflows/minimal-release.yml"
+trial_path = root / ".github/workflows/minimal-trial-build.yml"
+release_text = release_path.read_text()
+trial_text = trial_path.read_text()
+try:
+    release = yaml.safe_load(release_text)
+    trial = yaml.safe_load(trial_text)
+except yaml.YAMLError as error:
+    raise SystemExit(f"workflow YAML parse failed: {error}")
+if not isinstance(release, dict) or "jobs" not in release:
+    raise SystemExit("release workflow YAML has no jobs mapping")
+if not isinstance(trial, dict) or "jobs" not in trial:
+    raise SystemExit("trial workflow YAML has no jobs mapping")
+
+required = [
+    "MACOS_DEVELOPER_ID_P12_BASE64",
+    "MACOS_DEVELOPER_ID_P12_PASSWORD",
+    "MACOS_KEYCHAIN_PASSWORD",
+    "APPLE_NOTARY_KEY_ID",
+    "APPLE_NOTARY_ISSUER_ID",
+    "APPLE_NOTARY_KEY_P8_BASE64",
+]
+optional_identity = "MACOS_SIGNING_IDENTITY"
+preflight_name = "Verify Apple Developer ID signing/notarization credentials are configured"
+sign_name = "Sign with Developer ID Application (hardened runtime), notarize and verify"
+allowed_steps = {preflight_name, sign_name}
+
+if "workflow_dispatch" in release_text:
+    raise SystemExit("release workflow must stay tag-push only")
+for needle in (
     "macos-signing-preflight.sh --require",
     "macos-sign-and-notarize.sh",
     "generate-release-manifest.py",
     "release-manifest.json",
-]:
-    if needle not in release:
+):
+    if needle not in release_text:
         raise SystemExit(f"release workflow missing {needle}")
-if "workflow_dispatch" in release:
-    raise SystemExit("release workflow must stay tag-push only")
-if "macos-sign-and-notarize" in trial or "MACOS_DEVELOPER_ID" in trial:
+
+secret_steps = []
+for job_name, job in release["jobs"].items():
+    if not isinstance(job, dict):
+        raise SystemExit(f"workflow job {job_name} is not a mapping")
+    job_env = job.get("env")
+    if job_env is not None and not isinstance(job_env, dict):
+        raise SystemExit(f"workflow job {job_name} env is not a mapping")
+    # Security boundary: no job-level env may reference secrets, so build steps
+    # (cargo/crate build.rs/cache/test/package/upload) never inherit them.
+    for key, value in (job_env or {}).items():
+        if "secrets." in str(value):
+            raise SystemExit(
+                f"job-level env in {job_name} exposes signing/notary secret {key}"
+            )
+    for step in job.get("steps", []) or []:
+        if not isinstance(step, dict):
+            raise SystemExit(f"workflow step in {job_name} is not a mapping")
+        step_name = step.get("name", "<unnamed>")
+        step_env = step.get("env") or {}
+        if not isinstance(step_env, dict):
+            raise SystemExit(f"step env is not a mapping: {job_name}/{step_name}")
+        env_refs = {
+            key: str(value)
+            for key, value in step_env.items()
+            if "secrets." in str(value)
+        }
+        is_allowed = job_name == "build" and step_name in allowed_steps
+        # Any secret reference anywhere outside the two approved step-level
+        # env blocks is a failure (including workflow expressions in run/with).
+        if not is_allowed and "secrets." in yaml.safe_dump(step, sort_keys=True):
+            raise SystemExit(
+                f"secret reference outside approved preflight/sign step: {job_name}/{step_name}"
+            )
+        if env_refs:
+            if not is_allowed:
+                raise SystemExit(
+                    f"secrets bound to disallowed step env: {job_name}/{step_name}"
+                )
+            secret_steps.append(step_name)
+            for key, value in env_refs.items():
+                if value != "${{ secrets." + key + " }}":
+                    raise SystemExit(
+                        f"step env {key} must map exactly to its own secrets expression"
+                    )
+            if step_name == preflight_name:
+                if set(env_refs) != set(required):
+                    raise SystemExit(
+                        "preflight step env must contain exactly the required "
+                        "signing/notary secret names (no optional identity)"
+                    )
+            else:
+                if set(env_refs) != set(required) | {optional_identity}:
+                    raise SystemExit(
+                        "sign step env must contain the required secrets plus "
+                        "optional MACOS_SIGNING_IDENTITY"
+                    )
+
+build = release["jobs"].get("build")
+if not isinstance(build, dict):
+    raise SystemExit("release build job missing after YAML parse")
+if build.get("env"):
+    raise SystemExit("build job must not define job-level env at all")
+steps = build.get("steps") or []
+names = [step.get("name", "") for step in steps]
+
+
+def find_step(name_fragment: str) -> int:
+    for index, name in enumerate(names):
+        if name_fragment in name:
+            return index
+    raise SystemExit(f"release build step not found: {name_fragment}")
+
+
+preflight_index = find_step("Verify Apple Developer ID signing/notarization credentials")
+build_index = find_step("Build")
+sign_index = find_step("Sign with Developer ID Application")
+package_index = find_step("Package")
+if not preflight_index < build_index < sign_index < package_index:
+    raise SystemExit("step order must be preflight < build < sign < package")
+for protected in ("Setup Rust", "Cache cargo", "Build", "Package", "Upload release assets"):
+    index = find_step(protected)
+    if "secrets." in yaml.safe_dump(steps[index], sort_keys=True):
+        raise SystemExit(f"protected step contains a secret reference: {protected}")
+
+if secret_steps != [preflight_name, sign_name]:
+    raise SystemExit(
+        "only the preflight and sign steps may bind secrets, in that order; "
+        f"got {secret_steps}"
+    )
+publish = release["jobs"].get("publish", {})
+pnames = [step.get("name", "") for step in publish.get("steps", [])]
+if not any("Generate release provenance manifest" in name for name in pnames):
+    raise SystemExit("publish job missing release manifest generation")
+if not any("Re-verify tag immediately before publishing" in name for name in pnames):
+    raise SystemExit("publish job missing tag re-verification")
+if publish.get("needs") != ["validate", "supply-chain", "build", "build-windows"]:
+    raise SystemExit("publish job dependencies changed unexpectedly")
+
+if "macos-sign-and-notarize" in trial_text or "MACOS_DEVELOPER_ID" in trial_text:
     raise SystemExit("trial workflow must not pretend to sign release artifacts")
-for path in [root / ".github/workflows/minimal-release.yml", root / ".github/scripts/macos-signing-preflight.sh", root / ".github/scripts/macos-sign-and-notarize.sh"]:
+for path in (
+    release_path,
+    root / ".github/scripts/macos-signing-preflight.sh",
+    root / ".github/scripts/macos-sign-and-notarize.sh",
+):
     text = path.read_text()
     if "PRIVATE KEY-----" in text or "BEGIN CERTIFICATE" in text:
         raise SystemExit(f"literal credential material in {path}")
 if "secrets." in (root / ".github/scripts/macos-sign-and-notarize.sh").read_text():
     raise SystemExit("signing script must receive credentials via environment, not read gh secrets")
 PY
-pass "release workflow requires the signing gate and manifest; trial stays unsigned/read-only; no literal credentials"
+pass "release workflow YAML: secrets only in step-scoped preflight/sign env; build/package/test steps inherit none; manifest/tag-only/trial guards"
 
 echo "RELEASE-ASSETS-AND-SIGNING RESULT: PASS=$PASS"

@@ -7,5 +7,5 @@ PASS: fake-tool sign/notarize/verify dry-run uses hardened runtime, notarytool w
 PASS: release manifest maps source tag/commit, checksums, licenses and signed macOS reports deterministically
 PASS: release manifest rejects a checksum mismatch
 PASS: release manifest rejects an archive containing a sing-box entry
-PASS: release workflow requires the signing gate and manifest; trial stays unsigned/read-only; no literal credentials
+PASS: release workflow YAML: secrets only in step-scoped preflight/sign env; build/package/test steps inherit none; manifest/tag-only/trial guards
 RELEASE-ASSETS-AND-SIGNING RESULT: PASS=9

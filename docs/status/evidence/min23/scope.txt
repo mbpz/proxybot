@@ -24,3 +24,5 @@ modified_scope:
 - release validator test: .github/scripts/test-validate-release-tag.sh (RequestPage moved to core)
 - docs: README.md, README.zh-CN.md, minimal/README.md, docs/status.md, docs/releasing.md, docs/release-checklist.md, docs/legal/sing-box.md, docs/gateway-beta.md, docs/getting-started.md, docs/index.md, docs/roadmap.md
 - not modified: minimal/Cargo.toml/lock, deny.toml (existing MIN-42 gate reused; no version/tag change), historical release notes/tags
+
+review_follow_up: supervisor MIN-23 security finding fixed in new commit on top of b4d15d3; removed macOS build job-level signing/notary secrets env; secrets bound only as step-level env on preflight (6 required presence checks) and sign (6 required + optional identity); build/cache/package/upload inherit no secret refs; YAML security assertions added and PyYAML pinned in CI; real Apple credentials/signing/notarytool/Gatekeeper remain BLOCKED/UNKNOWN; no tag/release/main/push/Linear changes.

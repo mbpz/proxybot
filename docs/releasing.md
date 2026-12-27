@@ -121,6 +121,10 @@ zip by Apple's notary service is unverified without credentials (the local
 fake-tool test proves command ordering only); if Apple rejects that format, a
 future `.pkg`/`.app`/DMG artifact and `stapler validate` path is required.
 
+Secret values are bound only as step-level env on the preflight and sign
+steps; the build job has no job-level secret env, so cargo/crate build.rs,
+cache, test and package/upload steps do not inherit signing/notary secrets.
+
 No signed/notarized Gateway Release exists yet; published 2.0.0 and 2.1.1
 macOS assets remain **unsigned and not notarized** history. A local dry-run
 (`bash .github/scripts/macos-signing-preflight.sh --dry-run`) reports

@@ -36,6 +36,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Install pinned PyYAML for workflow YAML security assertions
+        run: python3 -m pip install --disable-pip-version-check pyyaml==6.0.3
+
       - name: Test cURL shell serialization
         run: node --test minimal/web/curl.test.mjs
 
