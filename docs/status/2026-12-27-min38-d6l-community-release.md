@@ -224,13 +224,19 @@ Observed:
 
 ## 7. Actual community Preview publication
 
-- The corrected Preview.2 tag points to `7e5bfeecdd5445f9471660ad317ebe1c98ec9a7e`
-  and is published as an unsigned GitHub prerelease:
-  https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.2 .
+- Preview.2 was published first but browser-downloaded builds failed because
+  its `.app` had only the executable linker signature and failed strict bundle
+  verification. `8167bcd` fixes packaging with a credential-free ad-hoc bundle
+  signature (`com.proxybot.desktop`, `_CodeSignature/CodeResources`); the
+  current release is
+  https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.3 .
 - The release was built from the real arm64 macOS binary, packaged with the
   community inventory (435 files), and passed both `desktop_release_package.py
   verify` and `desktop_community_release_policy.py verify-artifact`. Archive
   SHA-256: `103ca3c8cbc610651a18141be85711c61d4590d6433f8a304428126e1598f583`.
+- Preview.3 is ad-hoc signed for integrity only, still not Developer ID signed,
+  not notarized and not Apple-trusted. After checksum verification, users may
+  clear quarantine from the installed app only and open it.
 - Published assets include the archive/checksum, release manifest, unsigned
   status, LICENSE, inventory, SBOM, notices and full license-text summary. The
   release is explicitly unsigned/not-notarized/no-Apple-trust/no-App-Store;

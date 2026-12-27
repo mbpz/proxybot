@@ -6,9 +6,10 @@
   not submitted to the App Store. No Apple trust, Gatekeeper acceptance,
   signing, notarization, clean-external-Mac or Windows runtime claim is made.
 - **Current published Preview:**
-  [`desktop-v0.0.1-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.2)
-  (unsigned GitHub prerelease, 2026-12-27). The earlier `preview.1` tag produced
-  no Release because its macOS metadata-fetch gate failed closed.
+  [`desktop-v0.0.1-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.3)
+  (unsigned GitHub prerelease with an ad-hoc integrity signature, 2026-12-27).
+  `preview.1` produced no Release because its macOS metadata-fetch gate failed;
+  `preview.2` is superseded because its `.app` lacked a valid bundle signature.
 - **Channel / tag:** `desktop-vX.Y.Z-preview.N` (Preview prerelease only).
   Stable `desktop-vX.Y.Z` and the D6-K
   credential-gated signed dry-run remain separate and fail closed.
