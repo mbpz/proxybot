@@ -1,0 +1,82 @@
+== NORMALIZED GIT STATUS ==
+ M README.md
+ M README.zh-CN.md
+ M desktop/README.md
+ M desktop/scripts/release-perf-gate.py
+ M desktop/src/components.rs
+ M desktop/src/traffic.rs
+?? desktop/scripts/d4-bench-script.json
+?? desktop/scripts/d4-traffic-gate.sh
+?? desktop/scripts/d4-traffic-script.json
+?? desktop/scripts/traffic-bench.py
+?? docs/desktop-traffic-contract.md
+?? docs/status/2026-12-27-min37-pb2-d4-traffic.md
+?? docs/status/evidence/min37/
+== TRACKED CHANGES vs main@aa7a468 ==
+README.md
+README.zh-CN.md
+desktop/README.md
+desktop/scripts/release-perf-gate.py
+desktop/src/app.rs
+desktop/src/bridge.rs
+desktop/src/components.rs
+desktop/src/diagnostics.rs
+desktop/src/engine_backend.rs
+desktop/src/main.rs
+desktop/src/tests.rs
+desktop/src/traffic.rs
+== PROTECTED PATH DIFF vs main@aa7a468 (must be empty) ==
+== scope check ==
+SCOPE_BOUNDARY_OK: crates/core/engine, minimal/, .github, D5 files, non-owned desktop files, manifests/lock/pin/licenses unchanged vs main@aa7a468
+== untracked files (expected D4 scripts/docs/evidence only) ==
+desktop/scripts/d4-bench-script.json
+desktop/scripts/d4-traffic-gate.sh
+desktop/scripts/d4-traffic-script.json
+desktop/scripts/traffic-bench.py
+docs/desktop-traffic-contract.md
+docs/status/2026-12-27-min37-pb2-d4-traffic.md
+docs/status/evidence/min37/bench/continuous-status.json
+docs/status/evidence/min37/bench/headless-status.json
+docs/status/evidence/min37/bench/headless-tree.json
+docs/status/evidence/min37/bench/headless.png
+docs/status/evidence/min37/bench/traffic-bench.json
+docs/status/evidence/min37/bench/traffic-bench.txt
+docs/status/evidence/min37/blocked-environment.txt
+docs/status/evidence/min37/core-boundary.txt
+docs/status/evidence/min37/crates-tests.txt
+docs/status/evidence/min37/d3-regression/headless/light-tree.json
+docs/status/evidence/min37/d3-regression/headless/light.png
+docs/status/evidence/min37/d3-regression/headless/script-final-tree.json
+docs/status/evidence/min37/d3-regression/headless/script-final.png
+docs/status/evidence/min37/d3-regression/headless/script-setup-tree.json
+docs/status/evidence/min37/d3-regression/headless/script-setup.png
+docs/status/evidence/min37/d3-regression/release-perf-gate.txt
+docs/status/evidence/min37/d3-regression/release-perf/headless/perf-light-tree.json
+docs/status/evidence/min37/d3-regression/release-perf/headless/perf-light.png
+docs/status/evidence/min37/d3-regression/release-perf/headless/perf-script-tree.json
+docs/status/evidence/min37/d3-regression/release-perf/headless/perf-script.png
+docs/status/evidence/min37/d3-regression/release-perf/perf-summary.json
+docs/status/evidence/min37/d3-regression/release-perf/real-window/cold-1.json
+docs/status/evidence/min37/d3-regression/release-perf/real-window/cold-2.json
+docs/status/evidence/min37/d3-regression/release-perf/real-window/cold-3.json
+docs/status/evidence/min37/d3-regression/release-perf/real-window/cold-4.json
+docs/status/evidence/min37/d3-regression/release-perf/real-window/cold-5.json
+docs/status/evidence/min37/d3-regression/release-perf/real-window/idle-16000-status.json
+docs/status/evidence/min37/d3-regression/release-perf/real-window/idle-8000-status.json
+docs/status/evidence/min37/d3-regression/release-perf/real-window/status-window-perf.json
+docs/status/evidence/min37/d3-regression/release-perf/scroll/scroll-tree.json
+docs/status/evidence/min37/d3-regression/release-perf/scroll/scroll.png
+docs/status/evidence/min37/d4-traffic-gate/narrow-status.json
+docs/status/evidence/min37/d4-traffic-gate/narrow-tree.json
+docs/status/evidence/min37/d4-traffic-gate/narrow.png
+docs/status/evidence/min37/d4-traffic-gate/regular-status.json
+docs/status/evidence/min37/d4-traffic-gate/regular-tree.json
+docs/status/evidence/min37/d4-traffic-gate/regular.png
+docs/status/evidence/min37/desktop-clippy.txt
+docs/status/evidence/min37/desktop-fmt.txt
+docs/status/evidence/min37/desktop-test.txt
+docs/status/evidence/min37/engine-boundary.txt
+docs/status/evidence/min37/minimal-tests.txt
+docs/status/evidence/min37/pin-check.txt
+docs/status/evidence/min37/release-binary.json
+docs/status/evidence/min37/scope-boundary.txt

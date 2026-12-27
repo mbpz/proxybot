@@ -18,6 +18,23 @@ contracts and placeholders.
 Protocol/bridge/redaction/budget/limits: [`docs/desktop-shell-contract.md`](../docs/desktop-shell-contract.md).
 Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
 
+## D4 Traffic shell (MIN-37 / PB2-D4 — pending review)
+
+On branch `claude/pb2-d4-traffic` (based on `main@c6b9b2f`, merged
+`main@aa7a468` before final validation), the Traffic page is implemented on the
+D3 real-engine typed bridge: bounded filter/pagination `Query::ListRequests`
+with `ListFilter`/`PageCursor`, on-demand `RequestDetail`/`TlsHosts`/`WsHosts`/
+`WsFrames`, typed `ClearCaptures`, coalesced live worker event batches with
+explicit pause/freeze wording and gap markers, bounded detail cache/body
+truncation with sensitive cleanup, and explicit user-triggered HAR/cURL export
+boundaries. See [`docs/desktop-traffic-contract.md`](../docs/desktop-traffic-contract.md)
+and [`docs/status/2026-12-27-min37-pb2-d4-traffic.md`](../docs/status/2026-12-27-min37-pb2-d4-traffic.md).
+D4 scripts: `desktop/scripts/d4-traffic-gate.sh`, `d4-traffic-script.json`,
+`d4-bench-script.json`, `traffic-bench.py`; 100k history + continuous proxy
+events benchmark evidence is under `docs/status/evidence/min37/`. Core/engine
+gaps (`ListFilter` path-only, `RequestSummary` error, no capture pause API) are
+recorded in the contract without editing crates/core/engine or D5 files.
+
 ## Real engine backend (supervisor review follow-up)
 
 - Production `AppState::default/new` always constructs

@@ -113,7 +113,9 @@ fn header_view(state: &AppState, tokens: &Tokens) -> El {
                 .key("app-title")
                 .font(tokens.font_title)
                 .color(tokens.base.text)
-                .max_lines(1),
+                .grow(1.0)
+                .min_w(0.0)
+                .truncate_fade(),
         )
         .child(
             row()
@@ -178,7 +180,7 @@ fn sidebar_view(state: &AppState, tokens: &Tokens) -> El {
                 text(route_label)
                     .font(tokens.font_body)
                     .color(label_color)
-                    .wrap(),
+                    .truncate_fade(),
             );
         sidebar = sidebar.child(button);
     }
@@ -216,6 +218,7 @@ fn main_view(state: &AppState, tokens: &Tokens) -> El {
     col()
         .key("main-content")
         .grow(1.0)
+        .min_w(0.0)
         .h_full()
         .min_h(0.0)
         .px(tokens.gap_lg)
@@ -556,6 +559,7 @@ fn traffic_filter_input(
         .key(key)
         .label(label)
         .grow(1.0)
+        .min_w(0.0)
         .min_h(28.0)
         .px(tokens.gap_xs)
         .py(3.0)
@@ -572,7 +576,7 @@ fn traffic_filter_input(
             text(label)
                 .font(tokens.font_caption)
                 .color(tokens.base.text_secondary)
-                .max_lines(1),
+                .truncate_fade(),
         )
         .child(input)
 }
@@ -716,7 +720,14 @@ fn traffic_filter_card(state: &AppState, tokens: &Tokens) -> El {
                     .child(app)
                     .child(method)
                     .child(status)
-                    .child(source)
+                    .child(source),
+            )
+            .child(
+                row()
+                    .key("traffic-filter-row-actions")
+                    .w_full()
+                    .gap(tokens.gap_xs)
+                    .items_center()
                     .child(apply)
                     .child(reset),
             );
@@ -792,6 +803,7 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
         .key("page-traffic")
         .w_full()
         .grow(1.0)
+        .min_w(0.0)
         .min_h(0.0)
         .gap(tokens.gap_xs)
         .child(heading)
@@ -802,6 +814,9 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
         || state.traffic.export_loading
     {
         content = content.child(traffic_export_card(state, tokens));
+    }
+    if state.traffic.selected_id.is_some() {
+        content = content.child(traffic_detail_card(state, tokens));
     }
     if !narrow {
         content = content.child(input_card_view(state, tokens));
@@ -839,9 +854,6 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
             .color(tokens.base.text_secondary),
         );
     content = content.child(controls);
-    if state.traffic.selected_id.is_some() {
-        content = content.child(traffic_detail_card(state, tokens));
-    }
     content
 }
 
@@ -929,6 +941,7 @@ fn traffic_detail_card(state: &AppState, tokens: &Tokens) -> El {
     let card = col()
         .key("traffic-detail")
         .w_full()
+        .min_w(0.0)
         .gap(tokens.gap_xs)
         .px(tokens.gap_sm)
         .py(tokens.gap_xs)
@@ -936,20 +949,24 @@ fn traffic_detail_card(state: &AppState, tokens: &Tokens) -> El {
         .fill(tokens.base.card)
         .border(1.0, tokens.base.card_border)
         .child(
-            row()
+            col()
+                .key("detail-header")
                 .w_full()
-                .items_center()
-                .justify_between()
+                .gap(tokens.gap_xs)
                 .child(
                     text(format!(
                         "请求详情 #{}（按需加载；敏感 Header/Body 仅在此处显式显示）",
                         state.traffic.selected_id.unwrap_or(0)
                     ))
                     .font(tokens.font_label)
-                    .color(tokens.base.text),
+                    .color(tokens.base.text)
+                    .w_full()
+                    .wrap_anywhere(),
                 )
                 .child(
                     row()
+                        .key("detail-actions")
+                        .w_full()
                         .gap(tokens.gap_xs)
                         .items_center()
                         .child(
@@ -1160,6 +1177,7 @@ fn traffic_list(state: &AppState, tokens: &Tokens) -> El {
         .key("rows-scroll")
         .w_full()
         .grow(1.0)
+        .min_w(0.0)
         .min_h(120.0)
         .scroll(ScrollSpec {
             stick_bottom: false,
@@ -1194,7 +1212,7 @@ fn traffic_list(state: &AppState, tokens: &Tokens) -> El {
                                     s.note_input_event(tx.input_time());
                                     s.select_traffic_row(id);
                                 })
-                                .child(text(label).font(row_style).color(row_color).max_lines(1))
+                                .child(text(label).font(row_style).color(row_color).truncate_fade())
                         } else {
                             row()
                                 .key(format!("row-{index}"))
@@ -1206,7 +1224,7 @@ fn traffic_list(state: &AppState, tokens: &Tokens) -> El {
                                     text(format!("{index:05} · 加载中 · Traffic 虚拟列表"))
                                         .font(row_style)
                                         .color(secondary_color)
-                                        .max_lines(1),
+                                        .truncate_fade(),
                                 )
                         }
                     },

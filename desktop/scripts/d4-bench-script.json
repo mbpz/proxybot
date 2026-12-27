@@ -1,0 +1,17 @@
+{
+  "events": [
+    {"t": 0.25, "type": "tap", "key": "traffic-filter-method"},
+    {"t": 0.35, "type": "type", "text": "POST", "every": 0.04},
+    {"t": 0.65, "type": "tap", "key": "traffic-apply-filter"},
+    {"t": 1.30, "type": "tap", "key": "traffic-load-older-button"},
+    {"t": 1.75, "type": "tap", "key": "row-0"},
+    {"t": 2.15, "type": "tap", "key": "detail-close-button"},
+    {"t": 2.35, "type": "tap", "key": "traffic-pause-toggle"},
+    {"t": 2.60, "type": "tap", "key": "traffic-pause-toggle"},
+    {"t": 2.90, "type": "wheel", "key": "rows-scroll", "dy": -900},
+    {"t": 3.05, "type": "wheel", "key": "rows-scroll", "dy": -900},
+    {"t": 3.20, "type": "wheel", "key": "rows-scroll", "dy": -900},
+    {"t": 3.35, "type": "wheel", "key": "rows-scroll", "dy": -900},
+    {"t": 3.70, "type": "mark", "name": "done"}
+  ]
+}

@@ -24,7 +24,7 @@ pub const DETAIL_HEADER_VALUE_MAX_BYTES: usize = 4 * 1024;
 pub const DETAIL_WS_FRAME_LIMIT: usize = 100;
 pub const DETAIL_WS_PAYLOAD_MAX_BYTES: usize = 8 * 1024;
 pub const HAR_EXPORT_MAX_BYTES: usize = 2 * 1024 * 1024;
-pub const EXPORT_PREVIEW_MAX_BYTES: usize = 4 * 1024;
+pub const EXPORT_PREVIEW_MAX_BYTES: usize = 512;
 pub const MAX_TRAFFIC_ROWS_DEFAULT: usize = 10_000;
 
 fn opt_trimmed(value: &str) -> Option<String> {

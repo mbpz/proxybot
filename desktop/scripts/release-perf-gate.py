@@ -309,8 +309,11 @@ def main():
     check("idle_rss_growth_bytes", rss_growth, BUDGETS["idle_rss_growth_max_bytes"], rss_growth <= BUDGETS["idle_rss_growth_max_bytes"])
     status16 = idle16["status"]
     check("idle_heartbeat_ms", status16["heartbeat_ms"], 0, status16["heartbeat_ms"] == 0)
-    check("idle_heartbeat_events", status16["event_count"], 1, status16["event_count"] <= 1)
-    check("idle_produced", status16["produced"], 2, status16["produced"] == 2)
+    # D4 adds one bounded initial typed traffic query response at startup
+    # (produced <= 3: snapshot + connection + initial TrafficQuery; event_count
+    # <= 2: snapshot + TrafficQuery) with no periodic events during idle.
+    check("idle_heartbeat_events", status16["event_count"], 2, status16["event_count"] <= 2)
+    check("idle_produced", status16["produced"], 3, status16["produced"] <= 3)
     check("idle_backend_real", status16.get("backend"), "proxybot-engine", status16.get("backend") == "proxybot-engine")
     idle_cleanup_ok = (
         status16["bridge_joined"] and status16["bridge_closed"] and status16["tasks_stopped"]

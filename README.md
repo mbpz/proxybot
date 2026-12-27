@@ -192,8 +192,12 @@ on phones must be removed manually. System Keychain removal may require
   runtime, physical OS IME/Cmd/VoiceOver, distribution signing/notarization, full
   packaging and D4/D5 full UI/Gateway controls remain BLOCKED, unverified or out of
   scope. See [desktop/README.md](desktop/README.md),
-  [desktop shell contract](docs/desktop-shell-contract.md) and
-  [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md).
+  [desktop shell contract](docs/desktop-shell-contract.md),
+  [desktop traffic contract](docs/desktop-traffic-contract.md) and
+  [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md). The PB2-D4 Traffic
+  slice (MIN-37) is implemented on a separate review branch from
+  `main@aa7a468` with typed query/detail/export, filters, live/pause/gap rules,
+  bounded detail cache and 100k-history benchmark; pending supervisor review.
 
 Detailed support boundaries are in [status](docs/status.md) and the
 [release checklist](docs/release-checklist.md).

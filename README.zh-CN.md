@@ -156,8 +156,11 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
   依赖并刷新 pin 锁哈希，Rune 固定 rev/features 未变。本地 macOS arm64 发布性能
   预算通过；Windows 真窗口、物理 OS IME/Cmd/VoiceOver、分发签名/公证、完整打包
   及 D4/D5 完整界面/Gateway 控制仍为 BLOCKED、未验证或不在本 issue 范围。详见
-  [desktop/README.md](desktop/README.md)、[桌面壳契约](docs/desktop-shell-contract.md)
-  和 [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)。
+  [desktop/README.md](desktop/README.md)、[桌面壳契约](docs/desktop-shell-contract.md)、
+  [桌面 Traffic 契约](docs/desktop-traffic-contract.md)
+  和 [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)。PB2-D4 Traffic
+  切片（MIN-37）已在基于 `main@aa7a468` 的独立复核分支实现 typed 查询/详情/导出、
+  过滤、实时冻结缺口规则、有界详情缓存与 10 万历史基准，当前等待监督复核。
 
 完整支持边界见[状态说明](docs/status.md)和[发布检查清单](docs/release-checklist.md)。
 
@@ -176,6 +179,7 @@ sh minimal/rc-smoke-test.sh          # 全新安装、HTTP/HTTPS 和卸载冒烟
 - [CLI 参考与平台说明](minimal/README.md)
 - [Profile 租约、发现与 schema 协议](docs/profile-lease-protocol.md)
 - [Rune 桌面壳契约（PB2-D3）](docs/desktop-shell-contract.md)
+- [Rune 桌面 Traffic 契约（PB2-D4）](docs/desktop-traffic-contract.md)
 - [Gateway Beta](docs/gateway-beta.md)
 - [状态与已知限制](docs/status.md)
 - [架构决策](docs/adr/README.md)

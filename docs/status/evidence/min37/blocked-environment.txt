@@ -1,0 +1,9 @@
+host: Darwin Mac-mini.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132 arm64
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+platform: macOS arm64 local; no Windows host/window/toolchain
+BLOCKED: Windows x64 real-window runtime smoke (no Windows host/window/target toolchain)
+BLOCKED: physical OS IME (Pinyin/Japanese/Windows), physical Cmd/Ctrl+C/V/X/A, VoiceOver/accessibility, multi-monitor, real OS resize
+BLOCKED: Developer ID signing/notarization, full rune bundle/installer, pinned Rune 1.99.1 toolchain, full transitive license gate, long-lived soak
+RECORDED GAPS (not edited in crates/core/engine per D4 ownership): ListFilter has no path-only field (bounded post-filter extension; HAR path filter rejected typed); RequestSummary has no error field (list error from explicit detail cache only); engine has no capture pause API (UI freeze labeled 暂停 UI 更新/冻结视图, 捕获仍在继续)
+D4 scope: desktop/src/traffic.rs + owned desktop files + scripts/docs/evidence; D5 files/core/engine/minimal unchanged; D5 main@aa7a468 merged

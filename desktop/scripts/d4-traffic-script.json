@@ -1,0 +1,14 @@
+{
+  "events": [
+    {"t": 0.25, "type": "tap", "key": "traffic-filter-q"},
+    {"t": 0.32, "type": "type", "text": "api.example", "every": 0.02},
+    {"t": 0.75, "type": "tap", "key": "traffic-apply-filter"},
+    {"t": 1.15, "type": "tap", "key": "row-0"},
+    {"t": 1.75, "type": "tap", "key": "detail-close-button"},
+    {"t": 2.05, "type": "tap", "key": "traffic-pause-toggle"},
+    {"t": 2.45, "type": "tap", "key": "traffic-pause-toggle"},
+    {"t": 2.80, "type": "tap", "key": "traffic-load-older-button"},
+    {"t": 3.10, "type": "tap", "key": "traffic-export-har-button"},
+    {"t": 3.80, "type": "mark", "name": "done"}
+  ]
+}

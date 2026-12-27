@@ -1,0 +1,5 @@
+device=macOS-27.3.1-arm64-arm-64bit arm64
+history_rows=100000
+headless: wall_s=4.26 rss_bytes=144293888 loaded_rows=400 mounted_rows=10 cache_entries=0 cache_bytes=0
+continuous: requests=40 wall_s=6.1 rss_bytes=201162752 live_received=40 live_inserted=37 overflow=0 loaded_rows=236 cache_entries=0 cache_bytes=0
+TRAFFIC_BENCH_PASS
