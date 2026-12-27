@@ -44,30 +44,27 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime
 (B[m     }
  }
  
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:8:
- #[allow(dead_code)]
- mod capture;
- mod clock;
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:13:
+ // MIN-49 owns the Gateway handoff runtime. A few compatibility accessors in
+ // this module are only exercised by tests after MIN-48 moved capture/transparent
+ // into proxybot-engine; keep this narrow allow instead of editing MIN-49 code.
 [32m+#[cfg(test)]
 (B[m[32m+mod core_parity_tests;
-(B[m mod device_registry;
-[31m-mod gateway_ui;
 (B[m[32m+#[cfg(target_os = "macos")]
 (B[m[32m+mod gateway;
 (B[m #[allow(dead_code)]
  mod gateway_handoff;
  #[cfg(target_os = "macos")]
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:16:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:19:
 [31m-mod gateway;
 (B[m[32m+mod gateway_run;
 (B[m #[cfg(target_os = "macos")]
 [32m+mod gateway_transport;
-(B[m[32m+mod gateway_ui;
 (B[m[32m+#[cfg(target_os = "macos")]
 (B[m mod launchd;
  #[cfg(target_os = "macos")]
  mod maintenance;
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:21:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:24:
 [31m-#[cfg(target_os = "macos")]
 (B[m[31m-mod gateway_run;
 (B[m[31m-#[cfg(target_os = "macos")]
@@ -79,9 +76,9 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime
 (B[m[32m+#[cfg(target_os = "macos")]
 (B[m[32m+mod sniff;
 (B[m mod store;
- #[allow(dead_code)]
+ #[cfg(any(target_os = "macos", test))]
  mod transparent;
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:30:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:33:
  #[cfg(target_os = "macos")]
 [31m-mod sniff;
 (B[m[31m-#[cfg(target_os = "macos")]
@@ -98,7 +95,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime
 (B[m #[cfg(any(target_os = "macos", test))]
  mod wireguard_peer;
  #[cfg(target_os = "macos")]
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:44:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:47:
  mod wireguard_runtime;
 [31m-#[cfg(target_os = "macos")]
 (B[m[31m-mod wireguard_daemon;
@@ -110,7 +107,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime
 (B[m use std::net::SocketAddr;
  use std::path::PathBuf;
  use std::sync::Arc;
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:285:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:288:
  fn print_command_list() {
      #[cfg(target_os = "windows")]
      {
@@ -122,7 +119,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime
 (B[m         println!("  proxybot start [--proxy-port PORT] [--web-port PORT] [--ca-port PORT] [--lan-ip IPV4] [--no-open]");
          println!("  proxybot rules path | show | reset");
          println!("  proxybot version | list");
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:294:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:297:
      }
      #[cfg(target_os = "macos")]
      {
@@ -352,7 +349,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime
 (B[m     }
  }
  #[cfg(target_os = "macos")]
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:418:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:421:
              wg_handoff,
              wg_dns_upstream,
              wg_bind,
@@ -439,7 +436,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime
 (B[m         GatewayCommand::Stop => {
              if wireguard_daemon::stop_detached()? {
                  return Ok(());
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:556:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:559:
          ([127, 0, 0, 1], args.transparent_port).into()
      };
  
@@ -451,7 +448,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime
 (B[m     ensure_port_available(transparent_bind, "transparent adapter")?;
      ensure_port_available(([127, 0, 0, 1], args.web_port).into(), "web UI")?;
      ensure_port_available(([0, 0, 0, 0], args.ca_port).into(), "device CA page")?;
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:599:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:602:
      let status_dir = data_dir.clone();
      let config = proxybot_engine::EngineConfig::new(env!("CARGO_PKG_VERSION"))
          .with_setup(setup.clone())
@@ -462,7 +459,7 @@ Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime
 (B[m         .with_event_capacity(512);
      let store = Arc::new(store::Store::open_with_config(
          &data_dir.join("history.sqlite"),
-Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:705:
+Diff in /Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal/src/main.rs:708:
  }
  
  fn ensure_port_available(addr: SocketAddr, label: &str) -> Result<()> {

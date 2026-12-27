@@ -5,9 +5,12 @@
   `.agents/worktrees/claude-pb2-d1b2-runtime`
 - **Base:** `main@1a1ec8f` (MIN-45 `proxybot-engine` slice merged). No main push, Linear
   state change, tag, Release, desktop/Rune change, or Gateway/WireGuard runtime change.
-- **Status:** assigned engine-runtime slice implemented and locally verified; **MIN-48 remains
-  In Progress pending supervisor review/merge** (Linear is not marked Done).
-- **Delivery commit:** the commit that adds this file (SHA reported to the supervisor).
+- **Status:** assigned engine-runtime slice implemented and locally verified, plus
+  supervisor-review follow-up fixes; **MIN-48 remains In Progress pending supervisor
+  re-review/merge** (Linear is not marked Done).
+- **Delivery commits:** initial MIN-48 delivery `101eb1e` (this status file was added
+  there); supervisor-review follow-up commit is the commit that updates this file (SHA
+  reported to the supervisor). No main/push/Linear/tag/Release changes.
 
 ## 0. Result
 
@@ -45,6 +48,12 @@ Highlights:
   and package/install/release files are unchanged. No Gateway/WireGuard runtime file,
   desktop/Rune file, `.github/` workflow, `minimal/web/*`, or package/install/uninstall
   script was modified.
+- **Supervisor-review follow-up (MIN-50 F1–F4 + cleanup):** moved `GatewayStatus` probing
+  off the store worker onto a dedicated single-flight cancel-aware status boundary; added
+  worker panic supervision with a terminal failed state and consistent rejection across
+  typed/HAR/lifecycle-gated registry paths; made concurrent `join()` wait on a shared
+  completion signal; lifecycle-gated the public registry handle; and removed MIN-48's
+  dead-code module allows/duplicate test helper where safe. See §3.1.
 
 ## 1. Bounded admission design (HIGH priority)
 
@@ -130,21 +139,83 @@ Scope preserved:
 - No log/redaction code was changed; handoff error strings continue to come from Lite's
   `gateway_handoff` types.
 
+## 3.1 Supervisor-review follow-up (MIN-50 F1–F4 + cleanup)
+
+Review baseline: supervisor independently reviewed MIN-48 at `101eb1e` and reported F1–F4
+against `crates/proxybot-engine` (`docs` in the MIN-50 review branch). The characterization
+PoCs were replaced by fixed regression gates in
+`crates/proxybot-engine/tests/min50_review.rs` plus unit lifecycle tests in `api.rs`.
+
+- **F1 — GatewayStatus provider moved off the worker:** `Engine::open_with_config` takes
+  the provider out of the worker config and installs a `GatewayStatusRuntime` boundary.
+  `Query::GatewayStatus` is intercepted in `Engine::query` and never enters the bounded
+  worker queue. Each probe runs on a dedicated `proxybot-gateway-status` thread;
+  concurrent queries share one in-flight `GatewayFlight` (single-flight), panics are
+  caught per provider call and returned as typed `Internal` without killing the worker,
+  and `cancel()`/`shutdown()`/failure wake status waiters via a condvar (plus a bounded
+  50 ms recheck timeout). Slow/blocked `ps`/`ifconfig`/`route` probing therefore cannot
+  starve capture (`record_request`), persistence or queries, and cancel returns promptly
+  without waiting for the provider closure. The provider is invoked only after the
+  lifecycle is active; no-provider behavior remains `Unsupported` (and `Closed`/`Cancelled`
+  after lifecycle transition).
+- **F2 — worker panic supervision + terminal failed state:** the worker loop wraps request
+  dispatch in `catch_unwind` (borrow-based dispatch keeps the current reply sender alive
+  until failure handling), catches any outer loop panic as well, transitions lifecycle to
+  `FAILED` with the retained panic message, rejects the current and queued requests with
+  typed `CoreError::Internal { message: "engine worker failed: …" }`, and wakes status
+  waiters. `send_request` failure fallback is `Internal` (`"engine worker stopped
+  unexpectedly"`) instead of `Closed`; `write_har`/`har_summary` and the
+  `DeviceRegistry` handle check the same lifecycle and reject `Internal` after failure;
+  `join()` surfaces the failed state instead of `Ok`. `shutdown()` does not relabel a
+  failed engine as `Closed`, and `cancel()` cannot overwrite `FAILED`.
+- **F3 — concurrent join:** `Engine` now owns a `JoinCoordinator` (`Mutex<JoinState>` +
+  `Condvar`). The first joiner takes and joins the worker handle outside the lock; every
+  other concurrent joiner waits on the shared completion signal until the worker thread has
+  actually exited, then observes the same panic/result state. `Drop` delegates to `join()`
+  so handle ownership cannot skip waiting. Regression:
+  `api::admission_tests::concurrent_join_all_wait_until_worker_exits`.
+- **F4 — raw registry handle closed:** `DeviceRegistry` carries an optional
+  `Arc<Lifecycle>` binding; `Engine::device_registry()` returns a lifecycle-gated handle
+  (including handles obtained while active). Every read/write (`observe_*`, `get`,
+  `list`, `rename`, `revoke`, `delete`) rejects `Cancelled`/`Closed`/`Internal` once the
+  engine leaves active. `Store::device_registry` is now `pub(crate)` so external callers
+  cannot obtain an ungated raw writer; tests use the gated `Engine` handle (or internal
+  `Store` unit helpers). Regression:
+  `tests/min50_review.rs::public_device_registry_handle_rejects_after_shutdown_and_cancel`.
+- **F5/MIN-48 cleanup:** removed `#[allow(dead_code)]` from `minimal/src/main.rs` for `ca`,
+  `capture` and `transparent` by compiling `ca`/`capture` only in tests and compiling
+  `transparent` only on macOS production (where `sniff.rs` uses `parse_sni`) or tests;
+  adapter exports used only by tests are `#[cfg(test)]`. Removed the duplicate
+  `MAX_PEEK`/`find_header_end` test helper from `minimal/src/transparent.rs` by exposing the
+  engine helpers for reuse. `minimal/src/device_registry.rs` now uses the existing
+  `HandoffIdentitySource::as_str` / `HandoffConfidence::as_str` accessors instead of
+  duplicating enum matches. One narrow `#[allow(dead_code)] mod gateway_handoff` remains
+  with an explanatory comment: `gateway_handoff.rs` is MIN-49-owned and its remaining
+  compatibility accessors (`HANDOFF_HEADER`, `VerifiedHandoff::{source_type, client_ip,
+  tunnel_addr}`) are now test-only; we deliberately did not edit the MIN-49 runtime file.
+- **Reproduction gates:** `crates/proxybot-engine/tests/min50_review.rs` now asserts fixed
+  behavior (off-worker blocking provider allows capture/queries and cancel wakes waiters;
+  provider panic is contained as `Internal` and engine remains usable; registry rejects
+  after close/cancel; no-provider contract). Unit tests add worker panic failed-state
+  rejection across query/HAR/write-HAR/registry/join and concurrent join wait behavior.
+  Characterization assertions of the buggy behavior were not retained.
+
 ## 4. Verification (final tree)
 
 | Check | Command | Result |
 | --- | --- | --- |
 | crates fmt | `cargo fmt --manifest-path crates/Cargo.toml --check` | pass (`evidence/min48/crates-fmt.txt`) |
-| crates tests | `cargo test --offline --locked --manifest-path crates/Cargo.toml` | core **2 unit + 18 integration**; engine **27 unit** (4 admission, 2 CA, 3 capture authority, 2 transparent helper included) + **5 engine contract + 2 runtime contract**; 0 failed (`crates-test.txt`, `admission-tests.txt`, `runtime-contract-test.txt`) |
+| crates tests | `cargo test --offline --locked --manifest-path crates/Cargo.toml` | core **2 unit + 18 integration**; engine **29 unit** (4 admission, 2 worker lifecycle, 2 CA, 3 capture authority, 2 transparent helper included) + **5 engine contract + 4 MIN-50 regression + 2 runtime contract**; 0 failed (`crates-test.txt`, `admission-tests.txt`, `min50-review-test.txt`, `runtime-contract-test.txt`) |
 | crates clippy | `cargo clippy --offline --locked --manifest-path crates/Cargo.toml --all-targets -- -D warnings` | pass (`crates-clippy.txt`) |
 | minimal tests | `cargo test --offline --locked --manifest-path minimal/Cargo.toml` | **148 passed, 0 failed, 6 ignored** (MIN-45 baseline 153 passed; 5 helper/authority tests moved into engine, all remaining Lite capture/transparent/WireGuard/Web/parity tests pass) (`minimal-test.txt`) |
 | minimal clippy | `cargo clippy --offline --locked --manifest-path minimal/Cargo.toml --all-targets -- -D warnings` | pass (`minimal-clippy.txt`) |
-| touched minimal adapters fmt | `rustfmt --edition 2021 --config skip_children=true --check minimal/src/{ca,capture,transparent,store}.rs` | pass (`minimal-adapters-fmt.txt`) |
+| touched minimal adapters fmt | `rustfmt --edition 2021 --config skip_children=true --check minimal/src/{ca,capture,transparent,store,device_registry}.rs` | pass (`minimal-adapters-fmt.txt`) |
 | minimal full fmt | `cargo fmt --manifest-path minimal/Cargo.toml --check` | exit 1: **pre-existing drift only** in 7 untouched baseline files (`gateway_handoff.rs`, `gateway.rs`, `main.rs`, `maintenance.rs`, `sniff.rs`, `tun_probe.rs`, `wireguard_runtime.rs`); no baseline reformatting in this change (`minimal-fmt-pre-existing.txt`) |
 | engine boundary | `sh crates/proxybot-engine/scripts/check-boundary.sh` | `ENGINE BOUNDARY CHECK OK` — engine normal tree excludes Rune/axum/tauri/desktop stack; direct deps on updated allow-list; source has no Rune/axum/tauri/embedded Lite Web asset references; Lite normal tree excludes Rune (`engine-boundary.txt`) |
 | core boundary | `sh crates/proxybot-core/scripts/check-boundary.sh` | `BOUNDARY CHECK OK` — core remains serde-only; Lite wires core+engine, no Rune (`core-boundary.txt`) |
 | release build | `cargo build --release --locked --offline --manifest-path minimal/Cargo.toml` | pass (`Finished release profile ...`); `proxybot --version` = `proxybot 2.1.1` (`release-build.txt`, `cli-version.txt`) |
 | Lite real binary smoke | release `proxybot start --no-open ... --data-dir <temp>` driven by `evidence/min48/lite-runtime-smoke.py` | **27 PASS**, `LITE_RUNTIME_SMOKE_PASS` (`lite-runtime-smoke.txt`): CLI/setup metadata, CA files + `/ca.crt` byte equality, embedded UI + gateway status endpoint, explicit HTTP capture + response body, transparent plain HTTP capture, WebSocket echo + c2s/s2c frame capture, TLS MITM via CONNECT to public `example.com` + body/TLS-host capture, 24 concurrent capture burst, SIGINT exit 0 + all 4 ports released, restart same ports/data dir preserves SQLite history, second SIGINT exit 0 + ports released again. |
+| MIN-50 review regressions | `cargo test --offline --locked --manifest-path crates/Cargo.toml --test min50_review` | **4 passed** (`min50-review-test.txt`): blocking provider off-worker capture/query/cancel; provider panic contained as Internal + engine usable; registry handle rejects after close/cancel (including handle obtained pre-close); unconfigured status contract. |
 | engine runtime integration | `cargo test --offline --locked --manifest-path crates/Cargo.toml --test runtime_contract` | 2 passed (`runtime-contract-test.txt`): hermetic local HTTP + WS capture + shutdown/idempotent shutdown/port release; local TLS MITM (explicit CONNECT + transparent SNI path) with local CA-signed upstream using optional extra root + `signal_shutdown`/`join` + port release + restart preserving history. |
 | scope boundary | `git diff --name-only 1a1ec8f -- desktop .github minimal/web minimal/install.sh minimal/uninstall.sh minimal/package.sh minimal/package.ps1 minimal/THIRD_PARTY.md minimal/Cargo.toml <gateway/wireguard runtime files>` | empty (`scope-boundary.txt`) |
 
@@ -161,13 +232,23 @@ logs, real-binary smoke report and smoke driver, scope boundary).
 
 ## 6. Residual risks / ownership boundaries
 
+- **Status provider boundary residual:** the provider closure still runs synchronously
+  on a detached dedicated status thread per in-flight flight (single-flight per Engine);
+  a closure that never returns deliberately does not block worker exit/join, but that one
+  status thread remains until the closure returns/process exit. A web request awaiting a
+  slow status probe still waits on its own Tokio task (single-flight prevents worker
+  starvation); the store worker/capture path is unaffected.
+
 1. **Web/CLI/platform hosts remain Lite-owned:** axum/embedded `minimal/web/*` UI, CLI
    parsing, `platform.rs`, maintenance/launchd/sniff/tun-probe and Gateway/WireGuard runtime
    are intentionally outside `proxybot-engine` (Gateway/WireGuard runtime is MIN-49; Web UI
    stays the Lite host adapter).
 2. **Handoff crypto stays Lite-owned:** `gateway_handoff.rs` (signing/key-file/in-memory
-   registry) is unchanged; Lite implements the engine's `HandoffProvider` and device
-   `VerifiedPeer` boundary. No Gateway/WireGuard runtime modifications.
+   registry) content is unchanged; Lite implements the engine's `HandoffProvider` and
+   device `VerifiedPeer` boundary in `minimal/src/device_registry.rs`. No Gateway/WireGuard
+   runtime modifications. The narrow module-level `#[allow(dead_code)]` on
+   `gateway_handoff` remains for four MIN-49-owned compatibility accessors that are only
+   test-exercised; editing that MIN-49 runtime file was deliberately avoided.
 3. **Reject-not-block policy drops captures under sustained overload:** `CoreError::Busy`
    is returned and capture handlers log a warning while still forwarding the proxied
    traffic; there is no client-facing retry/429 path or UI backpressure indicator yet.

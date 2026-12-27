@@ -19,7 +19,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
-const MAX_PEEK: usize = 16 * 1024;
+/// Maximum bytes peeked/buffered for transparent protocol detection and headers.
+pub const MAX_PEEK: usize = 16 * 1024;
 const MAX_TRANSPARENT_CONNECTIONS: usize = 256;
 const WIREGUARD_PREAMBLE: &str = "PBWG1 ";
 const WIREGUARD_PREAMBLE_MAGIC: &[u8] = b"PBWG1";
@@ -698,7 +699,8 @@ async fn read_until_headers(stream: &mut TcpStream, buffer: &mut Vec<u8>) -> io:
     }
 }
 
-fn find_header_end(buffer: &[u8]) -> Option<usize> {
+/// Return the end offset (after `\r\n\r\n`) of an HTTP header block.
+pub fn find_header_end(buffer: &[u8]) -> Option<usize> {
     buffer
         .windows(4)
         .position(|window| window == b"\r\n\r\n")

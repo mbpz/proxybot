@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running tests/min50_review.rs (crates/target/debug/build/proxybot-engine/2ec1cd06a09edf6e/out/min50_review-2ec1cd06a09edf6e)
+
+running 4 tests
+test gateway_status_unconfigured_remains_unsupported ... ok
+test panicking_status_provider_returns_internal_and_leaves_engine_usable ... ok
+test public_device_registry_handle_rejects_after_shutdown_and_cancel ... ok
+test blocking_status_provider_does_not_starve_capture_or_cancel_queued_work ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+

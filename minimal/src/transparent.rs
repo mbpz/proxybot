@@ -6,16 +6,23 @@
 //! and keeps the existing `crate::transparent::*` paths for `main.rs`, `sniff.rs`
 //! and `wireguard_runtime.rs`.
 
+pub use proxybot_engine::runtime::transparent::parse_sni;
+
+#[cfg(test)]
 use crate::gateway_handoff::HandoffRuntime;
+#[cfg(test)]
 use anyhow::Result;
-#[allow(unused_imports)]
+#[cfg(test)]
 pub use proxybot_engine::runtime::transparent::{
-    parse_sni, rewrite_http_head, serve_on_listener_with_shutdown, serve_with_tls_port,
-    TransparentConfig, TransparentStats, TransparentStatsSnapshot,
+    find_header_end, rewrite_http_head, serve_with_tls_port, TransparentConfig, TransparentStats,
+    TransparentStatsSnapshot, MAX_PEEK,
 };
+#[cfg(test)]
 use std::net::SocketAddr;
+#[cfg(test)]
 use tokio::net::TcpListener;
 
+#[cfg(test)]
 pub async fn serve(
     listen: SocketAddr,
     proxy: SocketAddr,
@@ -24,6 +31,7 @@ pub async fn serve(
     proxybot_engine::runtime::transparent::serve(listen, proxy, handoff).await
 }
 
+#[cfg(test)]
 pub async fn serve_on_listener(
     listener: TcpListener,
     proxy: SocketAddr,
@@ -40,7 +48,6 @@ pub async fn serve_on_listener(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gateway_handoff::HandoffRuntime;
     use std::io;
     use std::sync::Arc;
     use std::time::Duration;
@@ -339,15 +346,6 @@ mod tests {
             .await
             .expect("timed out waiting for response bytes");
         bytes
-    }
-
-    const MAX_PEEK: usize = 16 * 1024;
-
-    fn find_header_end(buffer: &[u8]) -> Option<usize> {
-        buffer
-            .windows(4)
-            .position(|window| window == b"\r\n\r\n")
-            .map(|index| index + 4)
     }
 
     async fn read_proxy_request(

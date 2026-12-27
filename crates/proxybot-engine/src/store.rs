@@ -371,7 +371,7 @@ impl Store {
     }
 
     /// Shared SQLite connection view for the MIN-21 device registry.
-    pub fn device_registry(&self) -> crate::device_registry::DeviceRegistry {
+    pub(crate) fn device_registry(&self) -> crate::device_registry::DeviceRegistry {
         crate::device_registry::DeviceRegistry::new(self.conn.clone())
     }
 

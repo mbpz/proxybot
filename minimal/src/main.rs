@@ -3,13 +3,16 @@
 //! One process owns the explicit proxy, the transparent adapter used by the pf
 //! gateway redirect, and the local web UI.
 
-#[allow(dead_code)]
+#[cfg(test)]
 mod ca;
-#[allow(dead_code)]
+#[cfg(test)]
 mod capture;
 mod clock;
 mod device_registry;
 mod gateway_ui;
+// MIN-49 owns the Gateway handoff runtime. A few compatibility accessors in
+// this module are only exercised by tests after MIN-48 moved capture/transparent
+// into proxybot-engine; keep this narrow allow instead of editing MIN-49 code.
 #[allow(dead_code)]
 mod gateway_handoff;
 #[cfg(target_os = "macos")]
@@ -25,7 +28,7 @@ mod gateway_transport;
 mod platform;
 mod rules;
 mod store;
-#[allow(dead_code)]
+#[cfg(any(target_os = "macos", test))]
 mod transparent;
 #[cfg(target_os = "macos")]
 mod sniff;

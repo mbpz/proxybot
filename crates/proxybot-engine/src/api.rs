@@ -13,12 +13,22 @@
 //! rather than accumulating unbounded memory. Cancellation/shutdown state is an
 //! atomic checked before and after admission, and control wake-ups never wait
 //! on a full queue, so a full queue cannot delay cancel/close.
+//!
+//! The worker is supervised: panics are caught and transition the lifecycle to
+//! a terminal failed state (`CoreError::Internal`), all direct store paths
+//! (HAR, lifecycle-gated registry handle) share that rejection, and concurrent
+//! `join()` callers wait on one shared completion signal until the worker has
+//! actually exited. The GatewayStatus provider runs on a separate off-worker
+//! status boundary with single-flight/cancel wakeups, so slow platform probes
+//! cannot starve capture or persistence.
 
+use std::any::Any;
 use std::fmt;
 use std::io::Write;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, AtomicU8, AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -35,6 +45,7 @@ use crate::store::{Captured, HarMetadata, Store, WsFrameInput};
 const ACTIVE: u8 = 0;
 const CANCELLED: u8 = 1;
 const CLOSED: u8 = 2;
+const FAILED: u8 = 3;
 
 const DEFAULT_EVENT_CAPACITY: usize = 512;
 /// Default bounded worker-request queue capacity. Configurable through
@@ -51,7 +62,8 @@ pub struct EngineConfig {
     /// `GET /api/setup` response; `Query::Setup` returns `Unsupported` if unset.
     pub setup: Option<SetupInfo>,
     /// Provider for `GET /api/gateway/status`; the engine does not read
-    /// platform gateway files itself.
+    /// platform gateway files itself. It is invoked on a dedicated off-worker
+    /// status boundary (single-flight, cancel-aware), never by the SQLite worker.
     pub gateway_status: Option<Arc<dyn Fn() -> proxybot_core::GatewayUiStatus + Send + Sync>>,
     /// Broadcast event ring capacity (Lite default 512).
     pub event_capacity: usize,
@@ -232,6 +244,10 @@ impl EngineMetrics {
         self.aborted_total.fetch_add(1, Ordering::Relaxed);
     }
 
+    fn worker_dead(&self) {
+        decrement_usize(&self.in_flight);
+    }
+
     fn queued_aborted(&self) {
         decrement_usize(&self.queued);
         self.aborted_total.fetch_add(1, Ordering::Relaxed);
@@ -302,6 +318,10 @@ enum WorkerRequest {
         started: ReplySender<()>,
         release: Arc<(Mutex<bool>, std::sync::Condvar)>,
     },
+    #[cfg(test)]
+    TestPanic {
+        reply: ReplySender<()>,
+    },
     Control,
 }
 
@@ -311,14 +331,16 @@ impl WorkerRequest {
     }
 }
 
-struct Lifecycle {
+pub(crate) struct Lifecycle {
     state: AtomicU8,
+    failure: Mutex<Option<String>>,
 }
 
 impl Lifecycle {
     fn new() -> Self {
         Self {
             state: AtomicU8::new(ACTIVE),
+            failure: Mutex::new(None),
         }
     }
 
@@ -326,11 +348,244 @@ impl Lifecycle {
         self.state.load(Ordering::Acquire)
     }
 
-    fn rejected_error(&self) -> Option<CoreError> {
+    pub(crate) fn rejected_error(&self) -> Option<CoreError> {
         match self.state() {
             CANCELLED => Some(CoreError::Cancelled),
             CLOSED => Some(CoreError::Closed),
+            FAILED => Some(self.failure_error()),
             _ => None,
+        }
+    }
+
+    fn failure_error(&self) -> CoreError {
+        let detail = self.failure.lock().ok().and_then(|guard| guard.clone());
+        match detail {
+            Some(message) => internal(format!("engine worker failed: {message}")),
+            None => internal("engine worker failed"),
+        }
+    }
+
+    /// Transition to the terminal failed state and return the typed error
+    /// callers should observe. The first failure detail is retained.
+    fn fail(&self, message: impl Into<String>) -> CoreError {
+        let message = message.into();
+        if let Ok(mut failure) = self.failure.lock() {
+            if failure.is_none() {
+                *failure = Some(message);
+            }
+        }
+        self.state.store(FAILED, Ordering::Release);
+        self.failure_error()
+    }
+}
+
+fn panic_message(payload: Box<dyn Any + Send>) -> String {
+    if let Some(message) = payload.downcast_ref::<&str>() {
+        (*message).to_string()
+    } else if let Some(message) = payload.downcast_ref::<String>() {
+        message.clone()
+    } else {
+        "non-string panic payload".to_string()
+    }
+}
+
+type GatewayStatusProvider = Arc<dyn Fn() -> proxybot_core::GatewayUiStatus + Send + Sync>;
+
+/// One in-flight off-worker provider invocation. Waiters share the result and
+/// can leave immediately when the engine lifecycle is cancelled/closed/failed.
+struct GatewayFlight {
+    result: Mutex<Option<Result<proxybot_core::GatewayUiStatus, String>>>,
+    wake: Condvar,
+}
+
+impl GatewayFlight {
+    fn new() -> Self {
+        Self {
+            result: Mutex::new(None),
+            wake: Condvar::new(),
+        }
+    }
+
+    fn wait(&self, lifecycle: &Lifecycle) -> Result<proxybot_core::GatewayUiStatus, CoreError> {
+        let mut guard = self
+            .result
+            .lock()
+            .map_err(|_| internal("gateway status flight lock poisoned"))?;
+        loop {
+            if let Some(error) = lifecycle.rejected_error() {
+                return Err(error);
+            }
+            if let Some(result) = guard.as_ref() {
+                return match result {
+                    Ok(status) => Ok(status.clone()),
+                    Err(message) => Err(internal(message.clone())),
+                };
+            }
+            let (next, _) = self
+                .wake
+                .wait_timeout(guard, Duration::from_millis(50))
+                .map_err(|_| internal("gateway status flight lock poisoned"))?;
+            guard = next;
+        }
+    }
+
+    fn complete(&self, result: Result<proxybot_core::GatewayUiStatus, String>) {
+        if let Ok(mut guard) = self.result.lock() {
+            *guard = Some(result);
+            self.wake.notify_all();
+        }
+    }
+
+    fn notify_all(&self) {
+        // Locking avoids losing a wake that races the waiter's check/wait.
+        let _guard = self.result.lock();
+        self.wake.notify_all();
+    }
+}
+
+/// Off-worker gateway status boundary. Platform probing (`ps`/`ifconfig`/
+/// `route`) is a user-supplied provider that must never run on the store
+/// worker: a slow/blocked/panicking provider gets its own thread, concurrent
+/// callers share one in-flight invocation, and capture/query keep flowing.
+struct GatewayStatusRuntime {
+    provider: Option<GatewayStatusProvider>,
+    active: Mutex<Option<Arc<GatewayFlight>>>,
+}
+
+impl GatewayStatusRuntime {
+    fn new(provider: Option<GatewayStatusProvider>) -> Self {
+        Self {
+            provider,
+            active: Mutex::new(None),
+        }
+    }
+
+    fn query(
+        self: &Arc<Self>,
+        lifecycle: &Lifecycle,
+    ) -> Result<proxybot_core::GatewayUiStatus, CoreError> {
+        if let Some(error) = lifecycle.rejected_error() {
+            return Err(error);
+        }
+        let Some(provider) = self.provider.clone() else {
+            return Err(CoreError::Unsupported {
+                feature: "gateway_status".into(),
+            });
+        };
+        let flight = {
+            let mut active = self
+                .active
+                .lock()
+                .map_err(|_| internal("gateway status state lock poisoned"))?;
+            if let Some(flight) = active.as_ref() {
+                flight.clone()
+            } else {
+                let flight = Arc::new(GatewayFlight::new());
+                *active = Some(flight.clone());
+                let runtime = self.clone();
+                let spawn_flight = flight.clone();
+                let spawned = thread::Builder::new()
+                    .name("proxybot-gateway-status".into())
+                    .spawn(move || {
+                        let result = catch_unwind(AssertUnwindSafe(|| provider()));
+                        let mapped = match result {
+                            Ok(status) => Ok(status),
+                            Err(payload) => Err(format!(
+                                "gateway status provider panicked: {}",
+                                panic_message(payload)
+                            )),
+                        };
+                        // Clear the active slot before publishing completion so
+                        // a later query starts a fresh probe instead of reusing
+                        // an already completed flight.
+                        if let Ok(mut active) = runtime.active.lock() {
+                            let clear = active
+                                .as_ref()
+                                .is_some_and(|current| Arc::ptr_eq(current, &spawn_flight));
+                            if clear {
+                                *active = None;
+                            }
+                        }
+                        spawn_flight.complete(mapped);
+                    });
+                if let Err(error) = spawned {
+                    *active = None;
+                    return Err(internal(format!("spawn gateway status provider: {error}")));
+                }
+                flight
+            }
+        };
+        flight.wait(lifecycle)
+    }
+
+    fn notify_waiters(&self) {
+        if let Ok(active) = self.active.lock() {
+            if let Some(flight) = active.as_ref() {
+                flight.notify_all();
+            }
+        }
+    }
+}
+
+struct JoinState {
+    handle: Option<JoinHandle<()>>,
+    completed: bool,
+    panic_message: Option<String>,
+}
+
+/// Shared join completion: every concurrent joiner waits until the single
+/// worker handle has actually finished, not just the first caller that took it.
+struct JoinCoordinator {
+    state: Mutex<JoinState>,
+    done: Condvar,
+}
+
+impl JoinCoordinator {
+    fn new(handle: JoinHandle<()>) -> Self {
+        Self {
+            state: Mutex::new(JoinState {
+                handle: Some(handle),
+                completed: false,
+                panic_message: None,
+            }),
+            done: Condvar::new(),
+        }
+    }
+
+    fn join(&self) -> Result<(), String> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| "engine join lock poisoned".to_string())?;
+        if !state.completed {
+            if let Some(handle) = state.handle.take() {
+                drop(state);
+                let outcome = handle.join();
+                state = self
+                    .state
+                    .lock()
+                    .map_err(|_| "engine join lock poisoned".to_string())?;
+                state.completed = true;
+                if let Err(payload) = outcome {
+                    if state.panic_message.is_none() {
+                        state.panic_message = Some(panic_message(payload));
+                    }
+                }
+                self.done.notify_all();
+            } else {
+                while !state.completed {
+                    state = self
+                        .done
+                        .wait(state)
+                        .map_err(|_| "engine join lock poisoned".to_string())?;
+                }
+            }
+        }
+        let panic_message = state.panic_message.clone();
+        drop(state);
+        match panic_message {
+            Some(message) => Err(message),
+            None => Ok(()),
         }
     }
 }
@@ -354,8 +609,9 @@ pub struct Engine {
     tx: Mutex<mpsc::SyncSender<WorkerRequest>>,
     events: broadcast::Sender<EventEnvelope>,
     lifecycle: Arc<Lifecycle>,
-    join: Mutex<Option<JoinHandle<()>>>,
+    join: JoinCoordinator,
     metrics: Arc<EngineMetrics>,
+    gateway_status: Arc<GatewayStatusRuntime>,
     /// Same connection as the worker; used only for streaming HAR export
     /// because the `Write` sink is borrowed and cannot cross the worker queue.
     store_handle: Store,
@@ -366,7 +622,7 @@ impl Engine {
         Self::open_with_config(path, EngineConfig::default())
     }
 
-    pub fn open_with_config(path: &Path, config: EngineConfig) -> Result<Self, CoreError> {
+    pub fn open_with_config(path: &Path, mut config: EngineConfig) -> Result<Self, CoreError> {
         let store = Store::open_with_version(path, &config.app_version).map_err(map_anyhow)?;
         let store_handle = store.clone();
         let request_capacity = config.request_capacity.max(1);
@@ -374,19 +630,24 @@ impl Engine {
         let (events, _) = broadcast::channel(config.event_capacity.max(1));
         let lifecycle = Arc::new(Lifecycle::new());
         let metrics = Arc::new(EngineMetrics::new(request_capacity));
+        // The user provider is invoked only by the dedicated status boundary,
+        // never by the store worker.
+        let gateway_status = Arc::new(GatewayStatusRuntime::new(config.gateway_status.take()));
         let worker_lifecycle = lifecycle.clone();
         let worker_events = events.clone();
         let worker_metrics = metrics.clone();
+        let worker_gateway_status = gateway_status.clone();
         let handle = thread::Builder::new()
             .name("proxybot-engine".into())
             .spawn(move || {
-                worker_main(
+                worker_thread(
                     store,
                     rx,
                     worker_events,
                     config,
                     worker_lifecycle,
                     worker_metrics,
+                    worker_gateway_status,
                 )
             })
             .map_err(|error| internal(format!("spawn engine worker: {error}")))?;
@@ -394,8 +655,9 @@ impl Engine {
             tx: Mutex::new(tx),
             events,
             lifecycle,
-            join: Mutex::new(Some(handle)),
+            join: JoinCoordinator::new(handle),
             metrics,
+            gateway_status,
             store_handle,
         })
     }
@@ -406,7 +668,16 @@ impl Engine {
     }
 
     /// Typed read query. Mirrors the core contract and returns `CoreError`.
+    ///
+    /// `GatewayStatus` runs on the off-worker provider boundary so a slow or
+    /// blocked platform probe never starves capture/persistence queries.
     pub fn query(&self, query: Query) -> Result<QueryResponse, CoreError> {
+        if matches!(query, Query::GatewayStatus) {
+            return self
+                .gateway_status
+                .query(&self.lifecycle)
+                .map(QueryResponse::GatewayStatus);
+        }
         self.send_request(|reply| WorkerRequest::Query { query, reply })
     }
 
@@ -486,9 +757,12 @@ impl Engine {
 
     /// Shared handle for compatibility diagnostics/tests. Production Web and
     /// capture paths use the typed query/command/observe API above; this handle
-    /// still touches the same SQLite connection and identity rules.
+    /// checks the engine lifecycle before every read/write and rejects with
+    /// `Cancelled`/`Closed`/`Internal` once the engine is no longer active.
     pub fn device_registry(&self) -> DeviceRegistry {
-        self.store_handle.device_registry()
+        self.store_handle
+            .device_registry()
+            .with_lifecycle(self.lifecycle.clone())
     }
 
     /// Lite adapter compatibility aliases (parity harness / sync tests); all
@@ -628,34 +902,42 @@ impl Engine {
             Ordering::AcqRel,
             Ordering::Acquire,
         );
+        self.gateway_status.notify_waiters();
         self.send_control();
         Ok(())
     }
 
     /// Close the engine: reject queued/future work with `CoreError::Closed`
-    /// and stop the worker after the current operation.
+    /// and stop the worker after the current operation. A failed engine keeps
+    /// its terminal `Internal` failure state instead of being relabelled.
     pub fn shutdown(&self) -> Result<(), CoreError> {
-        self.lifecycle.state.store(CLOSED, Ordering::Release);
+        if self.lifecycle.state() != FAILED {
+            self.lifecycle.state.store(CLOSED, Ordering::Release);
+        }
+        self.gateway_status.notify_waiters();
         self.send_control();
         Ok(())
     }
 
-    /// Stop (if still active) and wait for the worker thread to exit.
+    /// Stop (if still active) and wait for the worker thread to exit. Every
+    /// concurrent caller waits on the shared completion signal; after worker
+    /// failure all joiners receive the terminal `Internal` error.
     pub fn join(&self) -> Result<(), CoreError> {
         if self.lifecycle.state() == ACTIVE {
             self.shutdown()?;
         } else {
+            self.gateway_status.notify_waiters();
             self.send_control();
         }
-        let handle = self
-            .join
-            .lock()
-            .map_err(|_| internal("engine join lock poisoned"))?
-            .take();
-        if let Some(handle) = handle {
-            handle
-                .join()
-                .map_err(|_| internal("engine worker thread panicked"))?;
+        if let Err(message) = self.join.join() {
+            let error = self
+                .lifecycle
+                .fail(format!("worker thread panicked: {message}"));
+            self.gateway_status.notify_waiters();
+            return Err(error);
+        }
+        if self.lifecycle.state() == FAILED {
+            return Err(self.lifecycle.failure_error());
         }
         Ok(())
     }
@@ -712,7 +994,10 @@ impl Engine {
         admission?;
         match reply_rx.recv() {
             Ok(result) => result,
-            Err(_) => Err(self.lifecycle.rejected_error().unwrap_or(CoreError::Closed)),
+            Err(_) => Err(self
+                .lifecycle
+                .rejected_error()
+                .unwrap_or_else(|| internal("engine worker stopped unexpectedly"))),
         }
     }
 
@@ -723,30 +1008,55 @@ impl Engine {
             release,
         })
     }
+
+    #[cfg(test)]
+    fn test_panic_worker(&self) -> Result<(), CoreError> {
+        self.send_request(|reply| WorkerRequest::TestPanic { reply })
+    }
 }
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        if self.lifecycle.state() == ACTIVE {
-            let _ = self.shutdown();
-        } else {
-            self.send_control();
-        }
-        if let Ok(mut guard) = self.join.lock() {
-            if let Some(handle) = guard.take() {
-                let _ = handle.join();
-            }
-        }
+        let _ = self.join();
     }
 }
 
-fn worker_main(
+fn worker_thread(
     store: Store,
     rx: mpsc::Receiver<WorkerRequest>,
     events: broadcast::Sender<EventEnvelope>,
     config: EngineConfig,
     lifecycle: Arc<Lifecycle>,
     metrics: Arc<EngineMetrics>,
+    gateway_status: Arc<GatewayStatusRuntime>,
+) {
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        worker_main(
+            &store,
+            &rx,
+            &events,
+            &config,
+            &lifecycle,
+            &metrics,
+            &gateway_status,
+        )
+    }));
+    if let Err(payload) = outcome {
+        let error = lifecycle.fail(format!("worker panicked: {}", panic_message(payload)));
+        gateway_status.notify_waiters();
+        metrics.worker_dead();
+        drain_rejected(&rx, &metrics, &error);
+    }
+}
+
+fn worker_main(
+    store: &Store,
+    rx: &mpsc::Receiver<WorkerRequest>,
+    events: &broadcast::Sender<EventEnvelope>,
+    config: &EngineConfig,
+    lifecycle: &Lifecycle,
+    metrics: &EngineMetrics,
+    gateway_status: &GatewayStatusRuntime,
 ) {
     loop {
         if lifecycle.state() != ACTIVE {
@@ -769,12 +1079,30 @@ fn worker_main(
             reject_request(request, error);
             break;
         }
-        handle_request(&store, &events, &config, request);
-        metrics.worker_finished();
+        let handled = catch_unwind(AssertUnwindSafe(|| {
+            handle_request_borrowed(store, events, config, &request)
+        }));
+        match handled {
+            Ok(()) => metrics.worker_finished(),
+            Err(payload) => {
+                let error = lifecycle.fail(format!(
+                    "worker panicked while handling request: {}",
+                    panic_message(payload)
+                ));
+                gateway_status.notify_waiters();
+                metrics.worker_aborted();
+                reject_request(request, error);
+                break;
+            }
+        }
     }
-    // Explicitly reject queued work on cancel/close (rather than silently
-    // dropping reply channels) and account for it in metrics.
-    let error = lifecycle.rejected_error().unwrap_or(CoreError::Closed);
+    let error = lifecycle
+        .rejected_error()
+        .unwrap_or_else(|| internal("engine worker stopped unexpectedly"));
+    drain_rejected(rx, metrics, &error);
+}
+
+fn drain_rejected(rx: &mpsc::Receiver<WorkerRequest>, metrics: &EngineMetrics, error: &CoreError) {
     while let Ok(request) = rx.try_recv() {
         if request.is_control() {
             continue;
@@ -811,40 +1139,44 @@ fn reject_request(request: WorkerRequest, error: CoreError) {
         WorkerRequest::TestBlock { started, .. } => {
             let _ = started.try_send(Err(error));
         }
+        #[cfg(test)]
+        WorkerRequest::TestPanic { reply } => {
+            let _ = reply.try_send(Err(error));
+        }
         WorkerRequest::Control => {}
     }
 }
 
-fn handle_request(
+fn handle_request_borrowed(
     store: &Store,
     events: &broadcast::Sender<EventEnvelope>,
     config: &EngineConfig,
-    request: WorkerRequest,
+    request: &WorkerRequest,
 ) {
     match request {
         WorkerRequest::Query { query, reply } => {
-            let _ = reply.send(handle_query(store, config, query));
+            let _ = reply.try_send(handle_query(store, config, query.clone()));
         }
         WorkerRequest::Execute { command, reply } => {
-            let _ = reply.send(handle_command(store, command));
+            let _ = reply.try_send(handle_command(store, command.clone()));
         }
         WorkerRequest::RecordCaptured { captured, reply } => {
-            let result = store.insert(&captured).map_err(map_anyhow);
+            let result = store.insert(captured.as_ref()).map_err(map_anyhow);
             if let Ok(summary) = &result {
                 let _ = events.send(EventEnvelope::Request {
                     request: Box::new(summary.clone()),
                 });
             }
-            let _ = reply.send(result);
+            let _ = reply.try_send(result);
         }
         WorkerRequest::RecordWsFrame { frame, reply } => {
-            let result = store.insert_ws_frame(&frame).map_err(map_anyhow);
+            let result = store.insert_ws_frame(frame).map_err(map_anyhow);
             if result.is_ok() {
                 let _ = events.send(EventEnvelope::Ws {
                     host: frame.host.clone(),
                 });
             }
-            let _ = reply.send(result);
+            let _ = reply.try_send(result);
         }
         WorkerRequest::RecordTlsAttempt {
             ts_ms,
@@ -854,9 +1186,9 @@ fn handle_request(
             reply,
         } => {
             let result = store
-                .insert_tls_attempt(ts_ms, &host, client_ip.as_deref(), passthrough)
+                .insert_tls_attempt(*ts_ms, host, client_ip.as_deref(), *passthrough)
                 .map_err(map_anyhow);
-            let _ = reply.send(result);
+            let _ = reply.try_send(result);
         }
         WorkerRequest::UpdateResponseBody {
             id,
@@ -866,9 +1198,9 @@ fn handle_request(
             reply,
         } => {
             let result = store
-                .update_response_body(id, &bytes, truncated, &headers)
+                .update_response_body(*id, bytes, *truncated, headers)
                 .map_err(map_anyhow);
-            let _ = reply.send(result);
+            let _ = reply.try_send(result);
         }
         WorkerRequest::ObserveVerified {
             observation,
@@ -876,16 +1208,20 @@ fn handle_request(
             reply,
         } => {
             let registry = store.device_registry();
-            let _ = reply.send(registry.observe_observation(&observation, now_ms));
+            let _ = reply.try_send(registry.observe_observation(observation, *now_ms));
         }
         #[cfg(test)]
         WorkerRequest::TestBlock { started, release } => {
-            let _ = started.send(Ok(()));
-            let (lock, condvar) = &*release;
+            let _ = started.try_send(Ok(()));
+            let (lock, condvar) = &**release;
             let mut released = lock.lock().expect("test block mutex poisoned");
             while !*released {
                 released = condvar.wait(released).expect("test block condvar poisoned");
             }
+        }
+        #[cfg(test)]
+        WorkerRequest::TestPanic { .. } => {
+            panic!("simulated worker panic");
         }
         WorkerRequest::Control => {}
     }
@@ -928,13 +1264,9 @@ fn handle_query(
             .device_registry()
             .get_device(&device_id)
             .map(QueryResponse::Device),
-        Query::GatewayStatus => config
-            .gateway_status
-            .as_ref()
-            .map(|provider| QueryResponse::GatewayStatus(provider()))
-            .ok_or_else(|| CoreError::Unsupported {
-                feature: "gateway_status".into(),
-            }),
+        Query::GatewayStatus => Err(internal(
+            "gateway status is served by the off-worker status boundary",
+        )),
         Query::WsHosts => store
             .ws_hosts()
             .map(QueryResponse::WsHosts)
@@ -1220,5 +1552,114 @@ mod admission_tests {
         assert_eq!(engine.metrics().request_capacity, 1);
         engine.shutdown().unwrap();
         engine.join().unwrap();
+    }
+
+    #[test]
+    fn worker_panic_marks_failed_and_rejects_all_store_paths_internal() {
+        let (_db, engine) = open("worker-panic", 4);
+        let panic_error = engine.test_panic_worker().unwrap_err();
+        assert_eq!(panic_error.kind(), proxybot_core::CoreErrorKind::Internal);
+        assert!(
+            panic_error.to_string().contains("simulated worker panic"),
+            "unexpected panic error: {panic_error}"
+        );
+
+        let query_error = engine.query(Query::Sources).unwrap_err();
+        assert_eq!(query_error.kind(), proxybot_core::CoreErrorKind::Internal);
+        assert!(
+            query_error.to_string().contains("engine worker failed"),
+            "failed worker must not be reported as Closed: {query_error}"
+        );
+
+        let har_error = engine
+            .har_summary(&ListFilter::default(), None)
+            .unwrap_err();
+        assert_eq!(har_error.kind(), proxybot_core::CoreErrorKind::Internal);
+        let mut sink = Vec::new();
+        let write_error = engine
+            .write_har(&ListFilter::default(), None, &mut sink)
+            .unwrap_err();
+        assert_eq!(write_error.kind(), proxybot_core::CoreErrorKind::Internal);
+
+        let observation = crate::device_registry::PeerObservation {
+            transport: proxybot_core::DeviceTransport::WireGuard,
+            identity_source: proxybot_core::IdentitySource::WireGuardPeer,
+            confidence: proxybot_core::Confidence::Confirmed,
+            peer: crate::device_registry::ObservedPeer::WireGuardPeer {
+                transport_peer_id: "failed-worker-key".into(),
+                tunnel_addr: "10.7.0.45".parse().unwrap(),
+                display_name: Some("failed-worker".into()),
+            },
+            network: "net-a".into(),
+            generation: 1,
+            instance_id: "gw-1".into(),
+        };
+        let registry_error = engine
+            .device_registry()
+            .observe_observation(&observation, 100)
+            .unwrap_err();
+        assert_eq!(
+            registry_error.kind(),
+            proxybot_core::CoreErrorKind::Internal
+        );
+        let list_error = engine.device_registry().list_devices().unwrap_err();
+        assert_eq!(list_error.kind(), proxybot_core::CoreErrorKind::Internal);
+
+        let join_error = engine.join().unwrap_err();
+        assert_eq!(join_error.kind(), proxybot_core::CoreErrorKind::Internal);
+        assert!(
+            join_error.to_string().contains("engine worker failed"),
+            "join must surface failed worker state: {join_error}"
+        );
+        let after_join = engine.query(Query::Sources).unwrap_err();
+        assert_eq!(after_join.kind(), proxybot_core::CoreErrorKind::Internal);
+    }
+
+    #[test]
+    fn concurrent_join_all_wait_until_worker_exits() {
+        let (_db, engine) = open("concurrent-join", 4);
+        let gate = gate();
+        let blocked = spawn_block(&engine, &gate);
+        wait_for(&engine, "blocking request in flight", |metrics| {
+            metrics.in_flight == 1
+        });
+        blocked.join().unwrap().unwrap();
+
+        let (tx, rx) = mpsc::channel();
+        let mut joiners = Vec::new();
+        for id in 0..2 {
+            let engine = engine.clone();
+            let tx = tx.clone();
+            joiners.push(thread::spawn(move || {
+                let started = Instant::now();
+                let result = engine.join();
+                let _ = tx.send((id, started.elapsed(), result));
+            }));
+        }
+        drop(tx);
+        thread::sleep(Duration::from_millis(200));
+        assert!(
+            rx.try_recv().is_err(),
+            "no concurrent join may return before the worker exits"
+        );
+
+        release(&gate);
+        let mut completed = Vec::new();
+        for _ in 0..2 {
+            let (id, elapsed, result) = rx
+                .recv_timeout(Duration::from_secs(2))
+                .expect("both join callers must return after worker exit");
+            result.unwrap_or_else(|error| panic!("join caller {id} failed: {error}"));
+            assert!(
+                elapsed >= Duration::from_millis(150),
+                "join caller {id} returned before the blocked worker exited: {elapsed:?}"
+            );
+            completed.push(id);
+        }
+        completed.sort_unstable();
+        assert_eq!(completed, vec![0, 1]);
+        for joiner in joiners {
+            joiner.join().unwrap();
+        }
     }
 }

@@ -21,6 +21,14 @@ admitted/completed/aborted counts and busy/unavailable rejections. Cancel/close 
 is atomic and never blocks on a full queue; queued requests are rejected with
 `CoreError::Cancelled` / `Closed` on worker drain.
 
+Lifecycle hardening (MIN-50 follow-up): the `GatewayStatus` provider runs on a
+dedicated off-worker status boundary (single-flight invocation, panic-contained,
+cancel-aware) so slow platform probing never starves capture/query. Worker panics are
+caught, transition to a terminal failed state (`CoreError::Internal`) and reject all
+typed/HAR/lifecycle-gated registry paths consistently. Concurrent `join()` callers all
+wait on a shared completion signal for real worker exit; `Engine::device_registry()`
+returns a lifecycle-gated handle (the raw `Store` accessor is crate-private).
+
 `minimal/` consumes this crate through thin adapters (`store.rs`, `device_registry.rs`,
 `rules.rs`, `capture.rs`, `ca.rs`, `transparent.rs`, `web.rs`, `gateway_*.rs`). The
 Lite adapter implements `HandoffProvider` for its authenticated `HandoffRuntime` and

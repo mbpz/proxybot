@@ -5,59 +5,13 @@
 //! to Lite's authenticated `HandoffRuntime` and keeps the existing module/type
 //! names used by `main.rs`, `wireguard_runtime.rs` and tests.
 
-use crate::gateway_handoff::{HandoffRuntime, VerifiedHandoff};
-
-#[allow(unused_imports)]
-pub use proxybot_engine::runtime::capture::{
-    CaptureHandler as EngineCaptureHandler, CaptureSink, CaptureState as EngineCaptureState,
-    ConnectionIdentity,
-};
+use crate::gateway_handoff::HandoffRuntime;
 
 /// Lite capture state specialized to the authenticated gateway handoff runtime.
-pub type CaptureState = EngineCaptureState<HandoffRuntime>;
+pub type CaptureState = proxybot_engine::CaptureState<HandoffRuntime>;
 
 /// Lite capture handler specialized to the authenticated gateway handoff runtime.
-pub type CaptureHandler = EngineCaptureHandler<HandoffRuntime>;
-
-impl proxybot_engine::HandoffProvider for HandoffRuntime {
-    type Verified = VerifiedHandoff;
-
-    fn verify_provider_token(&self, token: &str, at_ms: i64) -> Result<Self::Verified, String> {
-        verify_handoff_runtime_token(self, token, at_ms)
-    }
-
-    fn take_provider_in_memory(&self, connection_key: &str, at_ms: i64) -> Option<Self::Verified> {
-        take_handoff_runtime_in_memory(self, connection_key, at_ms)
-    }
-
-    fn sign_unknown_provider_token(&self, at_ms: i64) -> Result<String, String> {
-        sign_handoff_runtime_unknown(self, at_ms)
-    }
-}
-
-fn verify_handoff_runtime_token(
-    runtime: &HandoffRuntime,
-    token: &str,
-    at_ms: i64,
-) -> Result<VerifiedHandoff, String> {
-    runtime
-        .verify_token(token, at_ms)
-        .map_err(|error| error.to_string())
-}
-
-fn take_handoff_runtime_in_memory(
-    runtime: &HandoffRuntime,
-    connection_key: &str,
-    at_ms: i64,
-) -> Option<VerifiedHandoff> {
-    runtime.take_in_memory(connection_key, at_ms)
-}
-
-fn sign_handoff_runtime_unknown(runtime: &HandoffRuntime, at_ms: i64) -> Result<String, String> {
-    runtime
-        .sign_gateway_unknown_token(at_ms)
-        .map_err(|error| error.to_string())
-}
+pub type CaptureHandler = proxybot_engine::CaptureHandler<HandoffRuntime>;
 
 #[cfg(test)]
 mod metadata_tests {

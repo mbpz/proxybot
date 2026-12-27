@@ -10,6 +10,7 @@
 //! * Revoked keys stay reserved (cannot silently reactivate); explicit delete
 //!   removes the registry row and unlinks historical request rows.
 
+use crate::api::Lifecycle;
 use anyhow::{Context, Result as AnyResult};
 use proxybot_core::error::CoreError;
 use proxybot_core::identity::{
@@ -75,6 +76,7 @@ impl VerifiedPeer for PeerObservation {
 #[derive(Clone)]
 pub struct DeviceRegistry {
     conn: Arc<Mutex<Connection>>,
+    lifecycle: Option<Arc<Lifecycle>>,
 }
 
 const DEVICE_COLUMNS: &str = "device_id, transport, identity_source, confidence, public_key, tunnel_addr, source_ip, \
@@ -288,7 +290,26 @@ struct Observation<'a> {
 
 impl DeviceRegistry {
     pub(crate) fn new(conn: Arc<Mutex<Connection>>) -> Self {
-        Self { conn }
+        Self {
+            conn,
+            lifecycle: None,
+        }
+    }
+
+    /// Bind this handle to the owning engine lifecycle so reads and writes
+    /// reject once the engine is cancelled, closed, or failed.
+    pub(crate) fn with_lifecycle(mut self, lifecycle: Arc<Lifecycle>) -> Self {
+        self.lifecycle = Some(lifecycle);
+        self
+    }
+
+    fn ensure_active(&self) -> Result<(), CoreError> {
+        if let Some(lifecycle) = &self.lifecycle {
+            if let Some(error) = lifecycle.rejected_error() {
+                return Err(error);
+            }
+        }
+        Ok(())
     }
 
     /// Resolve a verified gateway handoff to a stable device row. This is the
@@ -299,6 +320,7 @@ impl DeviceRegistry {
         verified: &impl VerifiedPeer,
         now_ms: i64,
     ) -> Result<DeviceResolution, CoreError> {
+        self.ensure_active()?;
         let observation = verified.observation();
         self.observe_observation(&observation, now_ms)
     }
@@ -309,6 +331,7 @@ impl DeviceRegistry {
         observation: &PeerObservation,
         now_ms: i64,
     ) -> Result<DeviceResolution, CoreError> {
+        self.ensure_active()?;
         let now_ms = now_ms.max(1);
         let display_name = observation.display_name();
         let prepared = match &observation.peer {
@@ -357,6 +380,7 @@ impl DeviceRegistry {
         observation: &Observation<'_>,
         now_ms: i64,
     ) -> Result<DeviceResolution, CoreError> {
+        self.ensure_active()?;
         let mut conn = lock_registry(&self.conn)?;
         let tx = conn.transaction().map_err(db_error)?;
         let existing = fetch_device_by_identity(&tx, &observation.identity_key)?;
@@ -445,11 +469,13 @@ impl DeviceRegistry {
     }
 
     pub fn get_device(&self, device_id: &str) -> Result<Option<DeviceRecord>, CoreError> {
+        self.ensure_active()?;
         let conn = lock_registry(&self.conn)?;
         fetch_device_by_id(&conn, device_id)
     }
 
     pub fn list_devices(&self) -> Result<Vec<DeviceRecord>, CoreError> {
+        self.ensure_active()?;
         let conn = lock_registry(&self.conn)?;
         let mut stmt = conn
             .prepare(&format!(
@@ -470,6 +496,7 @@ impl DeviceRegistry {
         new_display_name: &str,
         notes: Option<&str>,
     ) -> Result<DeviceRecord, CoreError> {
+        self.ensure_active()?;
         let display_name = normalize_display_name(new_display_name)?;
         let notes = notes.map(validate_notes).transpose()?;
         let mut conn = lock_registry(&self.conn)?;
@@ -502,6 +529,7 @@ impl DeviceRegistry {
     }
 
     pub fn revoke_device(&self, device_id: &str) -> Result<DeviceRecord, CoreError> {
+        self.ensure_active()?;
         let mut conn = lock_registry(&self.conn)?;
         let tx = conn.transaction().map_err(db_error)?;
         let existing =
@@ -526,6 +554,7 @@ impl DeviceRegistry {
     /// Explicit delete: remove the registry row and unlink historical requests.
     /// Revocation is preferred when history must remain attributable.
     pub fn delete_device(&self, device_id: &str) -> Result<bool, CoreError> {
+        self.ensure_active()?;
         let mut conn = lock_registry(&self.conn)?;
         let tx = conn.transaction().map_err(db_error)?;
         let rows = tx

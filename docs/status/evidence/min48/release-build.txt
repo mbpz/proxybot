@@ -1,3 +1,3 @@
    Compiling proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/crates/proxybot-engine)
    Compiling proxybot-min v2.1.1 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal)
-    Finished `release` profile [optimized] target(s) in 33.31s
+    Finished `release` profile [optimized] target(s) in 25.96s

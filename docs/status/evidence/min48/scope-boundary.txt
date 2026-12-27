@@ -1,41 +1,51 @@
 == NORMALIZED GIT STATUS ==
- M crates/Cargo.lock
- M crates/Cargo.toml
- M crates/proxybot-core/src/error.rs
- M crates/proxybot-engine/Cargo.toml
  M crates/proxybot-engine/README.md
- M crates/proxybot-engine/scripts/check-boundary.sh
  M crates/proxybot-engine/src/api.rs
- M crates/proxybot-engine/src/lib.rs
- M minimal/Cargo.lock
+ M crates/proxybot-engine/src/device_registry.rs
+ M crates/proxybot-engine/src/runtime/transparent.rs
+ M crates/proxybot-engine/src/store.rs
+ M docs/status/2026-12-27-min48-engine-runtime-admission.md
+ M docs/status/evidence/min48/admission-tests.txt
+ M docs/status/evidence/min48/crates-clippy.txt
+ M docs/status/evidence/min48/crates-test.txt
+ M docs/status/evidence/min48/lite-runtime-smoke.txt
+ M docs/status/evidence/min48/minimal-clippy.txt
+ M docs/status/evidence/min48/minimal-fmt-pre-existing.txt
+ M docs/status/evidence/min48/minimal-test.txt
+ M docs/status/evidence/min48/release-build.txt
+ M docs/status/evidence/min48/runtime-contract-test.txt
+ M docs/status/evidence/min48/scope-boundary.txt
  M minimal/src/ca.rs
  M minimal/src/capture.rs
+ M minimal/src/device_registry.rs
  M minimal/src/main.rs
- M minimal/src/store.rs
  M minimal/src/transparent.rs
-?? crates/proxybot-engine/src/runtime/
-?? crates/proxybot-engine/tests/runtime_contract.rs
-?? docs/status/2026-12-27-min48-engine-runtime-admission.md
-?? docs/status/evidence/min48/
+?? crates/proxybot-engine/tests/min50_review.rs
+?? docs/status/evidence/min48/min50-review-test.txt
 == SCOPE BOUNDARY (must be empty) ==
 
 SCOPE_BOUNDARY_OK: no desktop/Rune/.github/web assets/install/package/Gateway/WireGuard runtime changes
 == CHANGED FILE LIST ==
-crates/Cargo.lock
-crates/Cargo.toml
-crates/proxybot-core/src/error.rs
-crates/proxybot-engine/Cargo.toml
 crates/proxybot-engine/README.md
-crates/proxybot-engine/scripts/check-boundary.sh
 crates/proxybot-engine/src/api.rs
-crates/proxybot-engine/src/lib.rs
-crates/proxybot-engine/src/runtime/
-crates/proxybot-engine/tests/runtime_contract.rs
+crates/proxybot-engine/src/device_registry.rs
+crates/proxybot-engine/src/runtime/transparent.rs
+crates/proxybot-engine/src/store.rs
+crates/proxybot-engine/tests/min50_review.rs
 docs/status/2026-12-27-min48-engine-runtime-admission.md
-docs/status/evidence/min48/
-minimal/Cargo.lock
+docs/status/evidence/min48/admission-tests.txt
+docs/status/evidence/min48/crates-clippy.txt
+docs/status/evidence/min48/crates-test.txt
+docs/status/evidence/min48/lite-runtime-smoke.txt
+docs/status/evidence/min48/min50-review-test.txt
+docs/status/evidence/min48/minimal-clippy.txt
+docs/status/evidence/min48/minimal-fmt-pre-existing.txt
+docs/status/evidence/min48/minimal-test.txt
+docs/status/evidence/min48/release-build.txt
+docs/status/evidence/min48/runtime-contract-test.txt
+docs/status/evidence/min48/scope-boundary.txt
 minimal/src/ca.rs
 minimal/src/capture.rs
+minimal/src/device_registry.rs
 minimal/src/main.rs
-minimal/src/store.rs
 minimal/src/transparent.rs

@@ -5,9 +5,7 @@
 //! module path and converts the authenticated gateway handoff into the engine's
 //! transport-neutral observation contract once, at the boundary.
 
-use crate::gateway_handoff::{
-    HandoffConfidence, HandoffIdentitySource, HandoffPeer, HandoffTransport, VerifiedHandoff,
-};
+use crate::gateway_handoff::{HandoffPeer, HandoffRuntime, HandoffTransport, VerifiedHandoff};
 
 #[allow(unused_imports)]
 pub use proxybot_core::{
@@ -25,16 +23,10 @@ impl VerifiedPeer for VerifiedHandoff {
             HandoffTransport::SingBox => DeviceTransport::SingBox,
             HandoffTransport::WireGuard => DeviceTransport::WireGuard,
         };
-        let identity_source = match self.identity_source() {
-            HandoffIdentitySource::Unknown => proxybot_core::IdentitySource::Unknown,
-            HandoffIdentitySource::TunSourceIp => proxybot_core::IdentitySource::TunSourceIp,
-            HandoffIdentitySource::WireGuardPeer => proxybot_core::IdentitySource::WireGuardPeer,
-        };
-        let confidence = match self.confidence() {
-            HandoffConfidence::Unknown => proxybot_core::Confidence::Unknown,
-            HandoffConfidence::Inferred => proxybot_core::Confidence::Inferred,
-            HandoffConfidence::TransportConfirmed => proxybot_core::Confidence::Confirmed,
-        };
+        let identity_source = proxybot_core::IdentitySource::parse(self.identity_source().as_str())
+            .expect("handoff identity source maps to core");
+        let confidence = proxybot_core::Confidence::parse(self.confidence().as_str())
+            .expect("handoff confidence maps to core");
         let peer = match self.peer() {
             HandoffPeer::Unknown => ObservedPeer::Unknown,
             HandoffPeer::TunSourceIp {
@@ -64,4 +56,44 @@ impl VerifiedPeer for VerifiedHandoff {
             instance_id: self.instance_id().to_string(),
         }
     }
+}
+
+impl proxybot_engine::HandoffProvider for HandoffRuntime {
+    type Verified = VerifiedHandoff;
+
+    fn verify_provider_token(&self, token: &str, at_ms: i64) -> Result<Self::Verified, String> {
+        verify_handoff_runtime_token(self, token, at_ms)
+    }
+
+    fn take_provider_in_memory(&self, connection_key: &str, at_ms: i64) -> Option<Self::Verified> {
+        take_handoff_runtime_in_memory(self, connection_key, at_ms)
+    }
+
+    fn sign_unknown_provider_token(&self, at_ms: i64) -> Result<String, String> {
+        sign_handoff_runtime_unknown(self, at_ms)
+    }
+}
+
+fn verify_handoff_runtime_token(
+    runtime: &HandoffRuntime,
+    token: &str,
+    at_ms: i64,
+) -> Result<VerifiedHandoff, String> {
+    runtime
+        .verify_token(token, at_ms)
+        .map_err(|error| error.to_string())
+}
+
+fn take_handoff_runtime_in_memory(
+    runtime: &HandoffRuntime,
+    connection_key: &str,
+    at_ms: i64,
+) -> Option<VerifiedHandoff> {
+    runtime.take_in_memory(connection_key, at_ms)
+}
+
+fn sign_handoff_runtime_unknown(runtime: &HandoffRuntime, at_ms: i64) -> Result<String, String> {
+    runtime
+        .sign_gateway_unknown_token(at_ms)
+        .map_err(|error| error.to_string())
 }
