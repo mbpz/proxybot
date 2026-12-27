@@ -1,3 +1,1 @@
-    Checking proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/crates/proxybot-engine)
-    Checking proxybot-min v2.1.1 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/minimal)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.31s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.15s

@@ -21,11 +21,12 @@ use proxybot_core::{
     DEFAULT_WS_FRAME_LIMIT, RULES_UPDATED_BODY,
 };
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::convert::Infallible;
 use std::io::{self, Write};
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::RwLock;
 use tokio_stream::wrappers::{BroadcastStream, ReceiverStream};
 use tokio_stream::StreamExt;
@@ -35,6 +36,10 @@ const CA_PAGE_HTML: &str = include_str!("../web/ca.html");
 const TLS_HINTS_JS: &str = include_str!("../web/tls-hints.js");
 const CURL_JS: &str = include_str!("../web/curl.js");
 const GATEWAY_UI_JS: &str = include_str!("../web/gateway-ui.js");
+/// Bound pending `/api/gateway/status` requests per WebState/Store so a
+/// blocked platform provider cannot accumulate unbounded spawn_blocking
+/// waiters or HTTP requests on the shared Tokio runtime.
+const MAX_PENDING_GATEWAY_STATUS_REQUESTS: usize = 16;
 
 #[derive(Clone)]
 pub struct WebState {
@@ -183,14 +188,54 @@ async fn setup(State(state): State<WebState>) -> Result<Json<SetupInfo>, (Status
     }
 }
 
+fn gateway_status_permits(state: &WebState) -> Arc<tokio::sync::Semaphore> {
+    static LIMITERS: OnceLock<Mutex<HashMap<usize, Arc<tokio::sync::Semaphore>>>> = OnceLock::new();
+    let key = Arc::as_ptr(&state.store) as usize;
+    let mut limiters = LIMITERS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    limiters
+        .entry(key)
+        .or_insert_with(|| {
+            Arc::new(tokio::sync::Semaphore::new(
+                MAX_PENDING_GATEWAY_STATUS_REQUESTS,
+            ))
+        })
+        .clone()
+}
+
+/// Never await the synchronous engine status call on a Tokio runtime worker.
+/// The provider already runs on its own status thread; `spawn_blocking` keeps
+/// the async worker free while the per-WebState semaphore bounds how many
+/// pending status requests can pile up behind a blocked provider.
 async fn gateway_status(
     State(state): State<WebState>,
 ) -> Result<Json<proxybot_core::GatewayUiStatus>, (StatusCode, String)> {
-    match state
-        .store
-        .query(EngineQuery::GatewayStatus)
-        .map_err(web_core_error)?
-    {
+    let permit = match gateway_status_permits(&state).try_acquire_owned() {
+        Ok(permit) => permit,
+        Err(_) => {
+            return Err((
+                StatusCode::SERVICE_UNAVAILABLE,
+                format!(
+                    "gateway status busy: at most {MAX_PENDING_GATEWAY_STATUS_REQUESTS} pending requests"
+                ),
+            ));
+        }
+    };
+    let response = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        state.store.query(EngineQuery::GatewayStatus)
+    })
+    .await
+    .map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("gateway status task failed: {error}"),
+        )
+    })?
+    .map_err(web_core_error)?;
+    match response {
         QueryResponse::GatewayStatus(status) => Ok(Json(status)),
         _ => Err(unexpected_response()),
     }
@@ -939,6 +984,216 @@ mod tests {
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].device_id, tun.device_id);
 
+        drop(state);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    type BlockingGate = Arc<(Mutex<bool>, std::sync::Condvar)>;
+
+    fn test_captured() -> crate::store::Captured {
+        crate::store::Captured {
+            ts_ms: 1_000,
+            client_ip: Some("127.0.0.1".into()),
+            source_type: "local_proxy".into(),
+            peer_ip: Some("127.0.0.1".into()),
+            device_id: None,
+            connection_id: Some("conn".into()),
+            identity_source: "unknown".into(),
+            confidence: "unknown".into(),
+            scheme: "http".into(),
+            method: "GET".into(),
+            host: "web-status-runtime.test".into(),
+            path: "/captured-during-status-wait".into(),
+            status: Some(200),
+            duration_ms: Some(1),
+            app: None,
+            app_source: None,
+            req_headers: Vec::new(),
+            req_body: None,
+            req_truncated: false,
+            req_body_state: "none".into(),
+            resp_headers: Vec::new(),
+            resp_body: None,
+            resp_truncated: false,
+            content_type: None,
+            error: None,
+        }
+    }
+
+    fn blocking_web_state(
+        dir: &std::path::Path,
+        gateway_status_waiters: usize,
+    ) -> (WebState, Arc<std::sync::atomic::AtomicBool>, BlockingGate) {
+        let rules_path = dir.join("rules").join("apps.yaml");
+        let setup_value = SetupInfo {
+            platform: "macos".into(),
+            data_dir: dir.display().to_string(),
+            passthrough_path: dir
+                .join("rules")
+                .join("passthrough.txt")
+                .display()
+                .to_string(),
+            gateway_supported: cfg!(target_os = "macos"),
+            lan_ip: "192.0.2.1".into(),
+            quic_policy: "direct".into(),
+            proxy_port: 8088,
+            transparent_port: 8089,
+            web_port: 8899,
+            ca_port: 8090,
+            ca_url: "http://192.0.2.1:8090/ca.crt".into(),
+            ca_page_url: "http://192.0.2.1:8090/".into(),
+            gateway_active: false,
+        };
+        let setup = Arc::new(setup_value.clone());
+        let entered = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let release_gate: BlockingGate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let provider_entered = entered.clone();
+        let provider_gate = release_gate.clone();
+        let config = proxybot_engine::EngineConfig::new(env!("CARGO_PKG_VERSION"))
+            .with_setup(setup_value)
+            .with_gateway_status(Arc::new(move || {
+                provider_entered.store(true, std::sync::atomic::Ordering::SeqCst);
+                let (lock, condvar) = &*provider_gate;
+                let mut released = lock.lock().unwrap_or_else(|p| p.into_inner());
+                while !*released {
+                    released = condvar.wait(released).unwrap_or_else(|p| p.into_inner());
+                }
+                proxybot_core::empty_gateway_status(true, "none", "stopped", None)
+            }))
+            .with_gateway_status_waiters(gateway_status_waiters)
+            .with_event_capacity(32);
+        let store = Arc::new(Store::open_with_config(&dir.join("history.sqlite"), config).unwrap());
+        (
+            WebState {
+                store,
+                rules: Arc::new(RwLock::new(Rules::default())),
+                rules_path,
+                ca_pem: Arc::new(String::new()),
+                setup,
+            },
+            entered,
+            release_gate,
+        )
+    }
+
+    fn release_gate(gate: &BlockingGate) {
+        let (lock, condvar) = &**gate;
+        *lock.lock().unwrap_or_else(|p| p.into_inner()) = true;
+        condvar.notify_all();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn gateway_status_waits_do_not_block_tokio_runtime_workers() {
+        use std::time::Duration;
+
+        let dir = temp_web_dir("gateway-status-runtime");
+        let (state, entered, gate) = blocking_web_state(&dir, 8);
+        let status_state_a = state.clone();
+        let status_state_b = state.clone();
+        let status_a = tokio::spawn(async move { gateway_status(State(status_state_a)).await });
+        let status_b = tokio::spawn(async move { gateway_status(State(status_state_b)).await });
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let metrics = state.store.metrics();
+                if entered.load(std::sync::atomic::Ordering::SeqCst)
+                    && metrics.gateway_status_waiters == 2
+                {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("two status handlers must be waiting on the off-worker status boundary");
+        assert!(!status_a.is_finished() && !status_b.is_finished());
+
+        // Ordinary query/capture work on the same 2-worker Tokio runtime must
+        // still be schedulable while both status requests wait out the provider.
+        let progress_state = state.clone();
+        let progress = tokio::spawn(async move {
+            let sources = progress_state.store.query(EngineQuery::Sources)?;
+            let summary = progress_state.store.record_request(&test_captured())?;
+            Ok::<_, CoreError>((matches!(sources, QueryResponse::Sources(_)), summary.id))
+        });
+        let (sources_ok, captured_id) = tokio::time::timeout(Duration::from_millis(500), progress)
+            .await
+            .expect("ordinary query/capture must progress while status waits")
+            .unwrap()
+            .unwrap();
+        assert!(sources_ok);
+        assert_eq!(captured_id, 1);
+
+        state.store.cancel().unwrap();
+        for (label, status) in [("a", status_a), ("b", status_b)] {
+            let error = tokio::time::timeout(Duration::from_secs(1), status)
+                .await
+                .unwrap_or_else(|_| panic!("status request {label} did not exit after cancel"))
+                .unwrap()
+                .unwrap_err();
+            assert_eq!(error.0, StatusCode::SERVICE_UNAVAILABLE);
+            assert!(
+                error.1.contains("cancelled"),
+                "unexpected cancel error for {label}: {}",
+                error.1
+            );
+        }
+        assert_eq!(state.store.metrics().gateway_status_waiters, 0);
+        release_gate(&gate);
+        state.store.join().unwrap();
+        drop(state);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn gateway_status_pending_requests_are_bounded_and_shutdown_releases_waiters() {
+        use std::time::Duration;
+
+        let dir = temp_web_dir("gateway-status-bounded");
+        let (state, entered, gate) = blocking_web_state(&dir, 4);
+        let total = MAX_PENDING_GATEWAY_STATUS_REQUESTS + 8;
+        let mut requests = Vec::new();
+        for _ in 0..total {
+            let request_state = state.clone();
+            requests.push(tokio::spawn(async move {
+                gateway_status(State(request_state)).await
+            }));
+        }
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let metrics = state.store.metrics();
+                let finished = requests.iter().filter(|task| task.is_finished()).count();
+                if entered.load(std::sync::atomic::Ordering::SeqCst)
+                    && metrics.gateway_status_waiters == 4
+                    && metrics.gateway_status_rejected_busy_total >= 1
+                    && finished >= total - 4
+                {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("pending status requests must be bounded and excess rejected");
+        let bounded = state.store.metrics();
+        assert_eq!(bounded.gateway_status_waiters, 4);
+        assert!(bounded.gateway_status_rejected_busy_total >= 1);
+
+        // Close the engine while the provider is still blocked: all waiting
+        // spawn_blocking tasks and HTTP requests must finish without leaking
+        // waiters or permits.
+        state.store.shutdown().unwrap();
+        for request in requests {
+            let result = tokio::time::timeout(Duration::from_secs(1), request)
+                .await
+                .expect("status request exits after close")
+                .unwrap();
+            let error =
+                result.expect_err("blocked provider request must not return Ok after close");
+            assert_eq!(error.0, StatusCode::SERVICE_UNAVAILABLE);
+        }
+        assert_eq!(state.store.metrics().gateway_status_waiters, 0);
+        release_gate(&gate);
+        state.store.join().unwrap();
         drop(state);
         let _ = std::fs::remove_dir_all(&dir);
     }

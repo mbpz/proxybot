@@ -9,8 +9,9 @@
   supervisor-review follow-up fixes; **MIN-48 remains In Progress pending supervisor
   re-review/merge** (Linear is not marked Done).
 - **Delivery commits:** initial MIN-48 delivery `101eb1e` (this status file was added
-  there); supervisor-review follow-up commit is the commit that updates this file (SHA
-  reported to the supervisor). No main/push/Linear/tag/Release changes.
+  there); first supervisor-review follow-up `58f2cdc` (F2–F5 + off-worker status); residual
+  F1 follow-up is the commit that updates this file (SHA reported to the supervisor). No
+  main/push/Linear/tag/Release changes.
 
 ## 0. Result
 
@@ -53,7 +54,10 @@ Highlights:
   worker panic supervision with a terminal failed state and consistent rejection across
   typed/HAR/lifecycle-gated registry paths; made concurrent `join()` wait on a shared
   completion signal; lifecycle-gated the public registry handle; and removed MIN-48's
-  dead-code module allows/duplicate test helper where safe. See §3.1.
+  dead-code module allows/duplicate test helper where safe. See §3.1. A residual F1
+  follow-up then moved the synchronous status wait off Tokio runtime workers via
+  `spawn_blocking`, bounded pending Web status requests and engine status waiters, and
+  added 2-worker Tokio runtime/cancel-close regressions; see §3.2.
 
 ## 1. Bounded admission design (HIGH priority)
 
@@ -200,22 +204,65 @@ PoCs were replaced by fixed regression gates in
   rejection across query/HAR/write-HAR/registry/join and concurrent join wait behavior.
   Characterization assertions of the buggy behavior were not retained.
 
+## 3.2 Residual F1 follow-up (Web async status boundary + waiter bounds)
+
+Supervisor re-review of `58f2cdc` confirmed F2–F5 but found the remaining async-runtime
+block in `minimal/src/web.rs::gateway_status`: the async handler still awaited the
+synchronous `state.store.query(GatewayStatus)` directly, so each waiting HTTP request
+occupied a Tokio runtime worker (two concurrent requests exhausted a 2-worker runtime and
+prevented ordinary `Sources`/capture tasks from being scheduled).
+
+- **Async handler no longer blocks Tokio workers:** `gateway_status` acquires a bounded
+  per-WebState pending permit and runs the synchronous Engine query inside
+  `tokio::task::spawn_blocking`, awaiting only the join handle in the async handler. The
+  provider itself remains on its dedicated off-worker status thread from §3.1.
+- **Pending request bound at Web adapter:** a per-`WebState`/`Store` semaphore
+  (`MAX_PENDING_GATEWAY_STATUS_REQUESTS = 16`) admits at most 16 pending status requests;
+  excess browser polls immediately receive HTTP 503 `"gateway status busy: at most 16
+  pending requests"` without spawning another blocking waiter or piling up HTTP tasks.
+  The semaphore is keyed by the `Arc<Store>` address and stored in a process-local map, so
+  all clones of one WebState share one bound without changing `WebState`'s public fields.
+- **Bounded engine waiters + metrics:** `GatewayStatusRuntime` now enforces
+  `EngineConfig::gateway_status_waiters` (default
+  `DEFAULT_GATEWAY_STATUS_WAITERS = 16`, minimum 1) with an atomic compare-exchange
+  reservation around the shared `GatewayFlight`; excess query callers fail immediately with
+  `CoreError::Busy { capacity }` (kind `Unavailable`, Web 503) instead of accumulating
+  waiters. `EngineMetricsSnapshot` exposes `gateway_status_waiters` and
+  `gateway_status_rejected_busy_total`. Cancel/close/failure wake all waiting status
+  callers (`Cancelled`/`Closed`/`Internal`) and every waiter decrements its reservation on
+  exit, including dropped/failed paths.
+- **New regressions:**
+  - `minimal::web::tests::gateway_status_waits_do_not_block_tokio_runtime_workers`
+    (`#[tokio::test(flavor = "multi_thread", worker_threads = 2)]`): two concurrent
+    `gateway_status` handlers wait on a blocked provider while an ordinary task on the same
+    2-worker runtime runs a synchronous `Sources` query and capture `record_request`
+    within 500 ms; cancel wakes both status requests promptly as 503 and waiter metrics
+    return to 0.
+  - `minimal::web::tests::gateway_status_pending_requests_are_bounded_and_shutdown_releases_waiters`:
+    24 concurrent status requests with `gateway_status_waiters = 4` keep at most 4 engine
+    waiters, reject excess requests immediately with 503, and after close all requests
+    finish without leaking waiters/permits (waiters return to 0).
+  - `min50_review.rs::gateway_status_waiter_bound_rejects_excess_and_cancel_releases_waiters`:
+    engine-level waiter cap enforces 2 waiting + 4 `Busy` callers, cancel releases both
+    waiters and metrics return to 0.
+
 ## 4. Verification (final tree)
 
 | Check | Command | Result |
 | --- | --- | --- |
 | crates fmt | `cargo fmt --manifest-path crates/Cargo.toml --check` | pass (`evidence/min48/crates-fmt.txt`) |
-| crates tests | `cargo test --offline --locked --manifest-path crates/Cargo.toml` | core **2 unit + 18 integration**; engine **29 unit** (4 admission, 2 worker lifecycle, 2 CA, 3 capture authority, 2 transparent helper included) + **5 engine contract + 4 MIN-50 regression + 2 runtime contract**; 0 failed (`crates-test.txt`, `admission-tests.txt`, `min50-review-test.txt`, `runtime-contract-test.txt`) |
+| crates tests | `cargo test --offline --locked --manifest-path crates/Cargo.toml` | core **2 unit + 18 integration**; engine **29 unit** (4 admission, 2 worker lifecycle, 2 CA, 3 capture authority, 2 transparent helper included) + **5 engine contract + 5 MIN-50 regression + 2 runtime contract**; 0 failed (`crates-test.txt`, `admission-tests.txt`, `min50-review-test.txt`, `runtime-contract-test.txt`) |
 | crates clippy | `cargo clippy --offline --locked --manifest-path crates/Cargo.toml --all-targets -- -D warnings` | pass (`crates-clippy.txt`) |
-| minimal tests | `cargo test --offline --locked --manifest-path minimal/Cargo.toml` | **148 passed, 0 failed, 6 ignored** (MIN-45 baseline 153 passed; 5 helper/authority tests moved into engine, all remaining Lite capture/transparent/WireGuard/Web/parity tests pass) (`minimal-test.txt`) |
+| minimal tests | `cargo test --offline --locked --manifest-path minimal/Cargo.toml` | **150 passed, 0 failed, 6 ignored** (MIN-45 baseline 153 passed; 5 helper/authority tests moved into engine, 2 new Web status runtime regressions added, all remaining Lite capture/transparent/WireGuard/Web/parity tests pass) (`minimal-test.txt`) |
+| minimal Web status regressions | `cargo test --offline --locked --manifest-path minimal/Cargo.toml gateway_status` | **4 passed** (`minimal-gateway-status-test.txt`): handler UI contract + 2-worker Tokio non-blocking/cancel + 24-request bound/shutdown waiters. |
 | minimal clippy | `cargo clippy --offline --locked --manifest-path minimal/Cargo.toml --all-targets -- -D warnings` | pass (`minimal-clippy.txt`) |
-| touched minimal adapters fmt | `rustfmt --edition 2021 --config skip_children=true --check minimal/src/{ca,capture,transparent,store,device_registry}.rs` | pass (`minimal-adapters-fmt.txt`) |
+| touched minimal adapters fmt | `rustfmt --edition 2021 --config skip_children=true --check minimal/src/{ca,capture,transparent,store,device_registry,web}.rs` | pass (`minimal-adapters-fmt.txt`) |
 | minimal full fmt | `cargo fmt --manifest-path minimal/Cargo.toml --check` | exit 1: **pre-existing drift only** in 7 untouched baseline files (`gateway_handoff.rs`, `gateway.rs`, `main.rs`, `maintenance.rs`, `sniff.rs`, `tun_probe.rs`, `wireguard_runtime.rs`); no baseline reformatting in this change (`minimal-fmt-pre-existing.txt`) |
 | engine boundary | `sh crates/proxybot-engine/scripts/check-boundary.sh` | `ENGINE BOUNDARY CHECK OK` — engine normal tree excludes Rune/axum/tauri/desktop stack; direct deps on updated allow-list; source has no Rune/axum/tauri/embedded Lite Web asset references; Lite normal tree excludes Rune (`engine-boundary.txt`) |
 | core boundary | `sh crates/proxybot-core/scripts/check-boundary.sh` | `BOUNDARY CHECK OK` — core remains serde-only; Lite wires core+engine, no Rune (`core-boundary.txt`) |
 | release build | `cargo build --release --locked --offline --manifest-path minimal/Cargo.toml` | pass (`Finished release profile ...`); `proxybot --version` = `proxybot 2.1.1` (`release-build.txt`, `cli-version.txt`) |
 | Lite real binary smoke | release `proxybot start --no-open ... --data-dir <temp>` driven by `evidence/min48/lite-runtime-smoke.py` | **27 PASS**, `LITE_RUNTIME_SMOKE_PASS` (`lite-runtime-smoke.txt`): CLI/setup metadata, CA files + `/ca.crt` byte equality, embedded UI + gateway status endpoint, explicit HTTP capture + response body, transparent plain HTTP capture, WebSocket echo + c2s/s2c frame capture, TLS MITM via CONNECT to public `example.com` + body/TLS-host capture, 24 concurrent capture burst, SIGINT exit 0 + all 4 ports released, restart same ports/data dir preserves SQLite history, second SIGINT exit 0 + ports released again. |
-| MIN-50 review regressions | `cargo test --offline --locked --manifest-path crates/Cargo.toml --test min50_review` | **4 passed** (`min50-review-test.txt`): blocking provider off-worker capture/query/cancel; provider panic contained as Internal + engine usable; registry handle rejects after close/cancel (including handle obtained pre-close); unconfigured status contract. |
+| MIN-50 review regressions | `cargo test --offline --locked --manifest-path crates/Cargo.toml --test min50_review` | **5 passed** (`min50-review-test.txt`): blocking provider off-worker capture/query/cancel; provider panic contained as Internal + engine usable; registry handle rejects after close/cancel (including handle obtained pre-close); waiter bound + cancel release; unconfigured status contract. |
 | engine runtime integration | `cargo test --offline --locked --manifest-path crates/Cargo.toml --test runtime_contract` | 2 passed (`runtime-contract-test.txt`): hermetic local HTTP + WS capture + shutdown/idempotent shutdown/port release; local TLS MITM (explicit CONNECT + transparent SNI path) with local CA-signed upstream using optional extra root + `signal_shutdown`/`join` + port release + restart preserving history. |
 | scope boundary | `git diff --name-only 1a1ec8f -- desktop .github minimal/web minimal/install.sh minimal/uninstall.sh minimal/package.sh minimal/package.ps1 minimal/THIRD_PARTY.md minimal/Cargo.toml <gateway/wireguard runtime files>` | empty (`scope-boundary.txt`) |
 
@@ -235,9 +282,12 @@ logs, real-binary smoke report and smoke driver, scope boundary).
 - **Status provider boundary residual:** the provider closure still runs synchronously
   on a detached dedicated status thread per in-flight flight (single-flight per Engine);
   a closure that never returns deliberately does not block worker exit/join, but that one
-  status thread remains until the closure returns/process exit. A web request awaiting a
-  slow status probe still waits on its own Tokio task (single-flight prevents worker
-  starvation); the store worker/capture path is unaffected.
+  status thread remains until the closure returns/process exit. Web status handlers now
+  offload their synchronous wait to `spawn_blocking` and bound pending requests to 16 per
+  WebState; the engine independently bounds waiters to
+  `EngineConfig.gateway_status_waiters` (default 16). A disconnected HTTP client's
+  already-started blocking task continues until the provider returns or cancel/close wakes
+  it, but the number of such tasks/waiters is bounded by those limits.
 
 1. **Web/CLI/platform hosts remain Lite-owned:** axum/embedded `minimal/web/*` UI, CLI
    parsing, `platform.rs`, maintenance/launchd/sniff/tun-probe and Gateway/WireGuard runtime

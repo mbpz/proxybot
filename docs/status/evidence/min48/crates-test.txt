@@ -1,5 +1,4 @@
-   Compiling proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/claude-pb2-d1b2-runtime/crates/proxybot-engine)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.18s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
      Running unittests src/lib.rs (crates/target/debug/build/proxybot-core/1e919a8aea67c1b1/out/proxybot_core-1e919a8aea67c1b1)
 
 running 2 tests
@@ -12,22 +11,22 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 18 tests
 test device_identity_keys_match_lite_rules ... ok
-test gateway_view_projects_policy_counters_peers_and_timeline ... ok
-test display_name_and_notes_validation_matches_lite_limits ... ok
-test cursor_pagination_is_stable_under_live_inserts ... ok
-test query_and_command_contract_maps_to_existing_lite_routes_and_limits ... ok
-test gateway_policy_and_counters_are_truthful ... ok
-test device_records_cover_confirmed_inferred_and_revoked_identities ... ok
-test live_event_envelope_roundtrips_and_filters_like_lite_sse ... ok
 test body_view_omits_absent_optional_fields_and_keeps_hex_preview ... ok
+test display_name_and_notes_validation_matches_lite_limits ... ok
+test query_and_command_contract_maps_to_existing_lite_routes_and_limits ... ok
+test gateway_view_projects_policy_counters_peers_and_timeline ... ok
+test gateway_policy_and_counters_are_truthful ... ok
 test rules_classify_uses_longest_domain_suffix_like_lite ... ok
+test cursor_pagination_is_stable_under_live_inserts ... ok
+test live_event_envelope_roundtrips_and_filters_like_lite_sse ... ok
 test list_filter_matches_existing_lite_sql_and_live_semantics ... ok
 test small_api_dtos_match_lite_field_names_and_headers ... ok
-test ws_and_tls_observability_dto_shapes_and_limits ... ok
-test request_page_and_source_groups_match_captured_lite_responses ... ok
 test schema_and_version_boundary_matches_the_lite_sqlite_baseline ... ok
-test empty_gateway_ws_tls_and_registry_shapes_match_captured_lite_responses ... ok
+test request_page_and_source_groups_match_captured_lite_responses ... ok
+test ws_and_tls_observability_dto_shapes_and_limits ... ok
+test device_records_cover_confirmed_inferred_and_revoked_identities ... ok
 test setup_dto_matches_captured_lite_response ... ok
+test empty_gateway_ws_tls_and_registry_shapes_match_captured_lite_responses ... ok
 test request_page_limit_clamps_and_cursor_needs_a_next_row ... ok
 
 test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
@@ -46,17 +45,17 @@ test runtime::capture::authority_tests::ip_host_with_port_does_not_rewrite_upstr
 test runtime::capture::authority_tests::malformed_host_never_rewrites_upstream ... ok
 test runtime::transparent::tests::detects_http_methods ... ok
 test runtime::transparent::tests::finds_header_end ... ok
-test api::admission_tests::bounded_queue_rejects_with_busy_and_records_backpressure_metrics ... ok
 test runtime::ca::tests::corrupt_stored_pair_fails_validation ... ok
 test api::admission_tests::cancel_rejects_queued_work_without_waiting_for_a_full_queue ... ok
 test runtime::ca::tests::creates_validates_and_reloads_a_persistent_ca ... ok
+test api::admission_tests::bounded_queue_rejects_with_busy_and_records_backpressure_metrics ... ok
 test store::tests::detail_reports_request_body_capture_state ... ok
-test store::tests::filters_by_source_and_unknown_identity ... ok
-test store::tests::har_exact_host_reports_row_limit_and_stored_body_truncation_separately ... ok
 test store::tests::cursor_pagination_is_stable_under_live_inserts ... ok
+test store::tests::har_exact_host_reports_row_limit_and_stored_body_truncation_separately ... ok
+test store::tests::filters_by_source_and_unknown_identity ... ok
 test store::tests::migrates_legacy_schema_without_req_body_state ... ok
-test device_registry::tests::tun_is_inferred_and_reused_ip_in_new_generation_is_a_new_device ... ok
 test device_registry::tests::revoke_blocks_registry_resolution_delete_unlinks_history_and_unknown_has_no_device ... ok
+test device_registry::tests::tun_is_inferred_and_reused_ip_in_new_generation_is_a_new_device ... ok
 test store::tests::sql_and_live_filter_semantics_agree ... ok
 test device_registry::tests::confirmed_identity_is_keyed_by_public_key_and_survives_restart ... ok
 test api::admission_tests::shutdown_and_join_reject_queued_work_with_closed_and_restart_cleanly ... ok
@@ -65,7 +64,7 @@ test store::tests::har_exports_all_matches_past_the_list_page_limit ... ok
 test api::admission_tests::concurrent_join_all_wait_until_worker_exits ... ok
 test store::tests::har_export_covers_the_full_local_retention_window ... ok
 
-test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.07s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.63s
 
      Running tests/engine_contract.rs (crates/target/debug/build/proxybot-engine/0c3ab3d881b11ab8/out/engine_contract-0c3ab3d881b11ab8)
 
@@ -76,17 +75,18 @@ test sqlite_schema_matches_core_baseline_and_legacy_database_is_forward_compatib
 test lifecycle_cancel_shutdown_and_join_reject_follow_up_work ... ok
 test typed_queries_commands_and_errors_map_to_core_contract ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running tests/min50_review.rs (crates/target/debug/build/proxybot-engine/2ec1cd06a09edf6e/out/min50_review-2ec1cd06a09edf6e)
 
-running 4 tests
+running 5 tests
 test gateway_status_unconfigured_remains_unsupported ... ok
+test gateway_status_waiter_bound_rejects_excess_and_cancel_releases_waiters ... ok
 test panicking_status_provider_returns_internal_and_leaves_engine_usable ... ok
 test public_device_registry_handle_rejects_after_shutdown_and_cancel ... ok
 test blocking_status_provider_does_not_starve_capture_or_cancel_queued_work ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
      Running tests/runtime_contract.rs (crates/target/debug/build/proxybot-engine/a3b7562b174a8046/out/runtime_contract-a3b7562b174a8046)
 
@@ -94,7 +94,7 @@ running 2 tests
 test runtime_http_and_websocket_capture_with_shutdown_and_port_release ... ok
 test runtime_tls_mitm_capture_and_restart_preserves_history ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
 
    Doc-tests proxybot_core
 

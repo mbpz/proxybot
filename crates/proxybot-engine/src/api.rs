@@ -51,6 +51,9 @@ const DEFAULT_EVENT_CAPACITY: usize = 512;
 /// Default bounded worker-request queue capacity. Configurable through
 /// [`EngineConfig::with_request_capacity`].
 pub const DEFAULT_REQUEST_CAPACITY: usize = 1024;
+/// Default bound on concurrent waiters for an in-flight GatewayStatus probe.
+/// Configurable through [`EngineConfig::with_gateway_status_waiters`].
+pub const DEFAULT_GATEWAY_STATUS_WAITERS: usize = 16;
 
 type ReplySender<T> = mpsc::SyncSender<Result<T, CoreError>>;
 
@@ -70,6 +73,10 @@ pub struct EngineConfig {
     /// Bounded worker request queue capacity (minimum 1). When full, callers
     /// receive `CoreError::Busy { capacity }` without blocking.
     pub request_capacity: usize,
+    /// Maximum concurrent callers waiting for the off-worker GatewayStatus
+    /// provider (minimum 1). Excess callers receive `CoreError::Busy` rather
+    /// than piling up waiters.
+    pub gateway_status_waiters: usize,
 }
 
 impl EngineConfig {
@@ -80,6 +87,7 @@ impl EngineConfig {
             gateway_status: None,
             event_capacity: DEFAULT_EVENT_CAPACITY,
             request_capacity: DEFAULT_REQUEST_CAPACITY,
+            gateway_status_waiters: DEFAULT_GATEWAY_STATUS_WAITERS,
         }
     }
 
@@ -105,6 +113,11 @@ impl EngineConfig {
         self.request_capacity = capacity.max(1);
         self
     }
+
+    pub fn with_gateway_status_waiters(mut self, waiters: usize) -> Self {
+        self.gateway_status_waiters = waiters.max(1);
+        self
+    }
 }
 
 impl Default for EngineConfig {
@@ -121,6 +134,7 @@ impl fmt::Debug for EngineConfig {
             .field("has_gateway_status", &self.gateway_status.is_some())
             .field("event_capacity", &self.event_capacity)
             .field("request_capacity", &self.request_capacity)
+            .field("gateway_status_waiters", &self.gateway_status_waiters)
             .finish()
     }
 }
@@ -163,6 +177,10 @@ pub struct EngineMetricsSnapshot {
     pub rejected_busy_total: u64,
     /// Calls rejected before admission because the engine was cancelled/closed.
     pub rejected_unavailable_total: u64,
+    /// Current callers waiting for an in-flight GatewayStatus probe.
+    pub gateway_status_waiters: usize,
+    /// GatewayStatus callers rejected immediately by the waiter bound.
+    pub gateway_status_rejected_busy_total: u64,
 }
 
 #[derive(Debug)]
@@ -273,6 +291,8 @@ impl EngineMetrics {
             aborted_total: self.aborted_total.load(Ordering::Relaxed),
             rejected_busy_total: self.rejected_busy_total.load(Ordering::Relaxed),
             rejected_unavailable_total: self.rejected_unavailable_total.load(Ordering::Relaxed),
+            gateway_status_waiters: 0,
+            gateway_status_rejected_busy_total: 0,
         }
     }
 }
@@ -394,51 +414,77 @@ type GatewayStatusProvider = Arc<dyn Fn() -> proxybot_core::GatewayUiStatus + Se
 /// One in-flight off-worker provider invocation. Waiters share the result and
 /// can leave immediately when the engine lifecycle is cancelled/closed/failed.
 struct GatewayFlight {
-    result: Mutex<Option<Result<proxybot_core::GatewayUiStatus, String>>>,
+    state: Mutex<GatewayFlightState>,
     wake: Condvar,
+}
+
+struct GatewayFlightState {
+    result: Option<Result<proxybot_core::GatewayUiStatus, String>>,
 }
 
 impl GatewayFlight {
     fn new() -> Self {
         Self {
-            result: Mutex::new(None),
+            state: Mutex::new(GatewayFlightState { result: None }),
             wake: Condvar::new(),
         }
     }
 
-    fn wait(&self, lifecycle: &Lifecycle) -> Result<proxybot_core::GatewayUiStatus, CoreError> {
-        let mut guard = self
-            .result
+    fn wait(
+        &self,
+        runtime: &GatewayStatusRuntime,
+        lifecycle: &Lifecycle,
+    ) -> Result<proxybot_core::GatewayUiStatus, CoreError> {
+        let mut state = self
+            .state
             .lock()
             .map_err(|_| internal("gateway status flight lock poisoned"))?;
-        loop {
+        let mut counted = false;
+        let outcome = loop {
             if let Some(error) = lifecycle.rejected_error() {
-                return Err(error);
+                break Err(error);
             }
-            if let Some(result) = guard.as_ref() {
-                return match result {
+            if let Some(result) = state.result.as_ref() {
+                break match result {
                     Ok(status) => Ok(status.clone()),
                     Err(message) => Err(internal(message.clone())),
                 };
             }
-            let (next, _) = self
-                .wake
-                .wait_timeout(guard, Duration::from_millis(50))
-                .map_err(|_| internal("gateway status flight lock poisoned"))?;
-            guard = next;
+            if !counted {
+                if !runtime.try_reserve_waiter() {
+                    runtime.rejected_busy.fetch_add(1, Ordering::Relaxed);
+                    break Err(CoreError::Busy {
+                        capacity: runtime.max_waiters,
+                    });
+                }
+                counted = true;
+            }
+            match self.wake.wait_timeout(state, Duration::from_millis(50)) {
+                Ok((next, _)) => state = next,
+                Err(_) => {
+                    if counted {
+                        runtime.waiters.fetch_sub(1, Ordering::SeqCst);
+                    }
+                    return Err(internal("gateway status flight lock poisoned"));
+                }
+            }
+        };
+        if counted {
+            runtime.waiters.fetch_sub(1, Ordering::SeqCst);
         }
+        outcome
     }
 
     fn complete(&self, result: Result<proxybot_core::GatewayUiStatus, String>) {
-        if let Ok(mut guard) = self.result.lock() {
-            *guard = Some(result);
+        if let Ok(mut state) = self.state.lock() {
+            state.result = Some(result);
             self.wake.notify_all();
         }
     }
 
     fn notify_all(&self) {
         // Locking avoids losing a wake that races the waiter's check/wait.
-        let _guard = self.result.lock();
+        let _guard = self.state.lock();
         self.wake.notify_all();
     }
 }
@@ -446,18 +492,51 @@ impl GatewayFlight {
 /// Off-worker gateway status boundary. Platform probing (`ps`/`ifconfig`/
 /// `route`) is a user-supplied provider that must never run on the store
 /// worker: a slow/blocked/panicking provider gets its own thread, concurrent
-/// callers share one in-flight invocation, and capture/query keep flowing.
+/// callers share one in-flight invocation, the waiter count is bounded, and
+/// capture/query keep flowing.
 struct GatewayStatusRuntime {
     provider: Option<GatewayStatusProvider>,
     active: Mutex<Option<Arc<GatewayFlight>>>,
+    max_waiters: usize,
+    waiters: AtomicUsize,
+    rejected_busy: AtomicU64,
 }
 
 impl GatewayStatusRuntime {
-    fn new(provider: Option<GatewayStatusProvider>) -> Self {
+    fn new(provider: Option<GatewayStatusProvider>, max_waiters: usize) -> Self {
         Self {
             provider,
             active: Mutex::new(None),
+            max_waiters: max_waiters.max(1),
+            waiters: AtomicUsize::new(0),
+            rejected_busy: AtomicU64::new(0),
         }
+    }
+
+    fn try_reserve_waiter(&self) -> bool {
+        let mut current = self.waiters.load(Ordering::SeqCst);
+        loop {
+            if current >= self.max_waiters {
+                return false;
+            }
+            match self.waiters.compare_exchange_weak(
+                current,
+                current + 1,
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            ) {
+                Ok(_) => return true,
+                Err(observed) => current = observed,
+            }
+        }
+    }
+
+    fn waiter_count(&self) -> usize {
+        self.waiters.load(Ordering::SeqCst)
+    }
+
+    fn rejected_busy_count(&self) -> u64 {
+        self.rejected_busy.load(Ordering::Relaxed)
     }
 
     fn query(
@@ -515,7 +594,7 @@ impl GatewayStatusRuntime {
                 flight
             }
         };
-        flight.wait(lifecycle)
+        flight.wait(self, lifecycle)
     }
 
     fn notify_waiters(&self) {
@@ -632,7 +711,10 @@ impl Engine {
         let metrics = Arc::new(EngineMetrics::new(request_capacity));
         // The user provider is invoked only by the dedicated status boundary,
         // never by the store worker.
-        let gateway_status = Arc::new(GatewayStatusRuntime::new(config.gateway_status.take()));
+        let gateway_status = Arc::new(GatewayStatusRuntime::new(
+            config.gateway_status.take(),
+            config.gateway_status_waiters.max(1),
+        ));
         let worker_lifecycle = lifecycle.clone();
         let worker_events = events.clone();
         let worker_metrics = metrics.clone();
@@ -664,7 +746,10 @@ impl Engine {
 
     /// Current bounded-admission / queue metrics snapshot.
     pub fn metrics(&self) -> EngineMetricsSnapshot {
-        self.metrics.snapshot()
+        let mut snapshot = self.metrics.snapshot();
+        snapshot.gateway_status_waiters = self.gateway_status.waiter_count();
+        snapshot.gateway_status_rejected_busy_total = self.gateway_status.rejected_busy_count();
+        snapshot
     }
 
     /// Typed read query. Mirrors the core contract and returns `CoreError`.

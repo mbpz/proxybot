@@ -318,6 +318,73 @@ fn public_device_registry_handle_rejects_after_shutdown_and_cancel() {
 }
 
 #[test]
+fn gateway_status_waiter_bound_rejects_excess_and_cancel_releases_waiters() {
+    let db = TempDb::new("status-waiters");
+    let entered = Arc::new(Barrier::new(2));
+    let release_gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let calls = Arc::new(AtomicUsize::new(0));
+    let engine = Arc::new(
+        Engine::open_with_config(
+            &db.path,
+            blocking_config(entered.clone(), release_gate.clone(), calls)
+                .with_gateway_status_waiters(2),
+        )
+        .unwrap(),
+    );
+
+    let (tx, rx) = mpsc::channel();
+    let mut callers = Vec::new();
+    for id in 0..6 {
+        let engine = engine.clone();
+        let tx = tx.clone();
+        callers.push(thread::spawn(move || {
+            let result = engine.query(Query::GatewayStatus).map(|_| ());
+            let _ = tx.send((id, result));
+        }));
+    }
+    drop(tx);
+    entered.wait(); // provider thread is blocked on its dedicated status thread
+
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        let metrics = engine.metrics();
+        if metrics.gateway_status_waiters == 2 && metrics.gateway_status_rejected_busy_total == 4 {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "waiter bound was not enforced: {:?}",
+            engine.metrics()
+        );
+        thread::sleep(Duration::from_millis(5));
+    }
+
+    engine.cancel().unwrap();
+    let mut busy = 0;
+    let mut cancelled = 0;
+    for _ in 0..6 {
+        let (_, result) = rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("all status callers must finish after cancel");
+        match result {
+            Err(CoreError::Busy { capacity: 2 }) => busy += 1,
+            Err(CoreError::Cancelled) => cancelled += 1,
+            other => panic!("unexpected status caller result: {other:?}"),
+        }
+    }
+    assert_eq!(busy, 4);
+    assert_eq!(cancelled, 2);
+    for caller in callers {
+        caller.join().unwrap();
+    }
+    assert_eq!(engine.metrics().gateway_status_waiters, 0);
+    assert_eq!(engine.metrics().gateway_status_rejected_busy_total, 4);
+
+    release(&release_gate);
+    engine.join().unwrap();
+}
+
+#[test]
 fn gateway_status_unconfigured_remains_unsupported() {
     let db = TempDb::new("no-provider");
     let engine = Engine::open_with_config(&db.path, EngineConfig::new("min50-regression")).unwrap();

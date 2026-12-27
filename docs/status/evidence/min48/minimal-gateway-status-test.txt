@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running unittests src/main.rs (minimal/target/debug/build/proxybot-min/23f7f9fe2d755642/out/proxybot-23f7f9fe2d755642)
+
+running 4 tests
+test gateway_ui::core_parity_tests::empty_and_unsupported_gateway_statuses_match_core ... ok
+test web::tests::gateway_status_handler_returns_ui_contract ... ok
+test web::tests::gateway_status_pending_requests_are_bounded_and_shutdown_releases_waiters ... ok
+test web::tests::gateway_status_waits_do_not_block_tokio_runtime_workers ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 152 filtered out; finished in 0.01s
+

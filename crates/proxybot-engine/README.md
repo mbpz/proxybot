@@ -23,11 +23,16 @@ is atomic and never blocks on a full queue; queued requests are rejected with
 
 Lifecycle hardening (MIN-50 follow-up): the `GatewayStatus` provider runs on a
 dedicated off-worker status boundary (single-flight invocation, panic-contained,
-cancel-aware) so slow platform probing never starves capture/query. Worker panics are
-caught, transition to a terminal failed state (`CoreError::Internal`) and reject all
-typed/HAR/lifecycle-gated registry paths consistently. Concurrent `join()` callers all
-wait on a shared completion signal for real worker exit; `Engine::device_registry()`
-returns a lifecycle-gated handle (the raw `Store` accessor is crate-private).
+cancel-aware) so slow platform probing never starves capture/query. Its concurrent waiter
+count is bounded by `EngineConfig::gateway_status_waiters` (default 16; excess callers get
+`CoreError::Busy`) and exposed through `EngineMetricsSnapshot.gateway_status_waiters` /
+`gateway_status_rejected_busy_total`. Lite's async `/api/gateway/status` handler also
+awaits the synchronous query via `spawn_blocking` and bounds pending Web requests to 16
+per WebState (excess polls get HTTP 503 immediately). Worker panics are caught, transition
+to a terminal failed state (`CoreError::Internal`) and reject all typed/HAR/lifecycle-gated
+registry paths consistently. Concurrent `join()` callers all wait on a shared completion
+signal for real worker exit; `Engine::device_registry()` returns a lifecycle-gated handle
+(the raw `Store` accessor is crate-private).
 
 `minimal/` consumes this crate through thin adapters (`store.rs`, `device_registry.rs`,
 `rules.rs`, `capture.rs`, `ca.rs`, `transparent.rs`, `web.rs`, `gateway_*.rs`). The

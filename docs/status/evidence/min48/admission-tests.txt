@@ -1,4 +1,4 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
      Running unittests src/lib.rs (crates/target/debug/build/proxybot-core/1e919a8aea67c1b1/out/proxybot_core-1e919a8aea67c1b1)
 
 running 0 tests
@@ -10,8 +10,8 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; fini
 running 6 tests
 test api::admission_tests::request_capacity_is_always_at_least_one ... ok
 test api::admission_tests::worker_panic_marks_failed_and_rejects_all_store_paths_internal ... ok
-test api::admission_tests::bounded_queue_rejects_with_busy_and_records_backpressure_metrics ... ok
 test api::admission_tests::cancel_rejects_queued_work_without_waiting_for_a_full_queue ... ok
+test api::admission_tests::bounded_queue_rejects_with_busy_and_records_backpressure_metrics ... ok
 test api::admission_tests::shutdown_and_join_reject_queued_work_with_closed_and_restart_cleanly ... ok
 test api::admission_tests::concurrent_join_all_wait_until_worker_exits ... ok
 
