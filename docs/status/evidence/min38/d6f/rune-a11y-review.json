@@ -1,0 +1,92 @@
+{
+  "candidateCombinedSpdxExpression": null,
+  "identifiedDerivedPortions": [
+    {
+      "declaredOption": "Apache-2.0 OR MIT",
+      "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+      "project": "AccessKit",
+      "scopePerNotice": "macOS, Windows, Linux and Android bridges; accessibility tree/text semantics",
+      "upstream": "https://github.com/AccessKit/accesskit"
+    },
+    {
+      "declaredOption": "BSD-style (SPDX identifier not stated in the pinned rune-a11y notice)",
+      "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+      "project": "Chromium",
+      "scopePerNotice": "accessibility role/attribute abstractions derived via AccessKit",
+      "upstream": "https://chromium.googlesource.com/chromium/src"
+    },
+    {
+      "declaredOption": "Apache-2.0 OR MIT",
+      "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+      "project": "kurbo",
+      "scopePerNotice": "2D geometry primitives Point, Vec2, Size, Rect and Affine in src/geometry.rs",
+      "upstream": "https://github.com/linebender/kurbo"
+    }
+  ],
+  "inventory_evidence": "THIRD_PARTY_INVENTORY.json runeA11yReview",
+  "legalAdvice": false,
+  "legalConclusion": false,
+  "missingEvidence": [
+    "exact upstream AccessKit, Chromium and kurbo versions or commits are not pinned in the pinned Rune checkout",
+    "upstream AccessKit, Chromium and kurbo license texts are not present in the pinned Rune checkout or desktop/licenses",
+    "derivation boundaries are described at feature/directory level; reviewed source files do not carry per-file copyright/license headers",
+    "the pinned rune-a11y notice calls Chromium 'BSD-style' without an SPDX identifier or full license text"
+  ],
+  "packageLicenseField": {
+    "workspace": true
+  },
+  "packageManifest": "crates/rune-a11y/Cargo.toml",
+  "pinnedRev": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
+  "reason": "pinned Cargo.toml/THIRD_PARTY_NOTICES identify AccessKit (Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo (Apache-2.0 OR MIT) derived portions, but exact upstream versions/license texts and file-level boundaries are not pinned; SPDX composition remains UNKNOWN, no legal conclusion",
+  "reviewFiles": [
+    {
+      "bytes": 27612,
+      "path": "Cargo.toml",
+      "sha256": "e33c2a65a763de3524c5c808fdab02f006aa164d5e8fc0922b3e656091546a3b"
+    },
+    {
+      "bytes": 1336,
+      "path": "crates/rune-a11y/Cargo.toml",
+      "sha256": "b81ecc93c77ebb308d7b6ec84059b3909037f1ac549cb904963efaf920dc3e20"
+    },
+    {
+      "bytes": 1332,
+      "path": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+      "sha256": "9d913071222ef70d1c88f162256ff5b0e487eca5cfa70672f06ade2931828966"
+    },
+    {
+      "bytes": 15471,
+      "path": "crates/rune-a11y/src/geometry.rs",
+      "sha256": "e1ff4ea0a717b29bc677fdce09d3973f2ef67ec1309a67ef37b73407decdb648"
+    },
+    {
+      "bytes": 2217,
+      "path": "crates/rune-a11y/src/lib.rs",
+      "sha256": "9bcd73fef1695089283dfdcd84a2fb3de7528a7b74e9a827098c838b3eeeb8a3"
+    },
+    {
+      "bytes": 3061,
+      "path": "crates/rune-a11y/src/macos/mod.rs",
+      "sha256": "0f2f60de1aef5a2c40e331d127544e43bfaf6dfb7a97bdd5a1c4f7b0a6e9a8a6"
+    },
+    {
+      "bytes": 1188,
+      "path": "crates/rune-a11y/src/windows/mod.rs",
+      "sha256": "4156ddf5bdfae68598169aabdc7f748c6109bba232c589823b263ad8b18b9f7b"
+    },
+    {
+      "bytes": 592,
+      "path": "crates/rune-a11y/src/linux/mod.rs",
+      "sha256": "57274b4004a9ca94adcd293d4dd585517dd70e3008b80f25a3f53faedd8ee373"
+    },
+    {
+      "bytes": 758,
+      "path": "crates/rune-a11y/src/android/mod.rs",
+      "sha256": "6bb5f2159dc2fc8e7cdd9bea0eba0dfcdd44decd71e34b7fde4d39e612136b83"
+    }
+  ],
+  "status": "UNKNOWN",
+  "thirdPartyNotice": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+  "workspaceCargoToml": "Cargo.toml",
+  "workspaceDeclaredLicense": "MIT"
+}

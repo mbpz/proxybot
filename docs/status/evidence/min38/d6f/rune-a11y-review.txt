@@ -1,0 +1,39 @@
+MIN-38 D6-F rune-a11y review mapping (UNKNOWN; no legal conclusion/advice)
+pinned_rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75
+status=UNKNOWN legalConclusion=False candidateCombinedSpdxExpression=None
+workspaceDeclaredLicense=MIT workspaceCargoToml=Cargo.toml
+packageManifest=crates/rune-a11y/Cargo.toml packageLicenseField={'workspace': True}
+thirdPartyNotice=crates/rune-a11y/THIRD_PARTY_NOTICES.md
+
+Review files (pinned blob SHA-256):
+- Cargo.toml sha256=e33c2a65a763de3524c5c808fdab02f006aa164d5e8fc0922b3e656091546a3b bytes=27612
+- crates/rune-a11y/Cargo.toml sha256=b81ecc93c77ebb308d7b6ec84059b3909037f1ac549cb904963efaf920dc3e20 bytes=1336
+- crates/rune-a11y/THIRD_PARTY_NOTICES.md sha256=9d913071222ef70d1c88f162256ff5b0e487eca5cfa70672f06ade2931828966 bytes=1332
+- crates/rune-a11y/src/geometry.rs sha256=e1ff4ea0a717b29bc677fdce09d3973f2ef67ec1309a67ef37b73407decdb648 bytes=15471
+- crates/rune-a11y/src/lib.rs sha256=9bcd73fef1695089283dfdcd84a2fb3de7528a7b74e9a827098c838b3eeeb8a3 bytes=2217
+- crates/rune-a11y/src/macos/mod.rs sha256=0f2f60de1aef5a2c40e331d127544e43bfaf6dfb7a97bdd5a1c4f7b0a6e9a8a6 bytes=3061
+- crates/rune-a11y/src/windows/mod.rs sha256=4156ddf5bdfae68598169aabdc7f748c6109bba232c589823b263ad8b18b9f7b bytes=1188
+- crates/rune-a11y/src/linux/mod.rs sha256=57274b4004a9ca94adcd293d4dd585517dd70e3008b80f25a3f53faedd8ee373 bytes=592
+- crates/rune-a11y/src/android/mod.rs sha256=6bb5f2159dc2fc8e7cdd9bea0eba0dfcdd44decd71e34b7fde4d39e612136b83 bytes=758
+
+Identified derived portions per pinned THIRD_PARTY_NOTICES:
+- AccessKit: option=Apache-2.0 OR MIT
+  upstream=https://github.com/AccessKit/accesskit
+  scope=macOS, Windows, Linux and Android bridges; accessibility tree/text semantics
+  evidence=crates/rune-a11y/THIRD_PARTY_NOTICES.md
+- Chromium: option=BSD-style (SPDX identifier not stated in the pinned rune-a11y notice)
+  upstream=https://chromium.googlesource.com/chromium/src
+  scope=accessibility role/attribute abstractions derived via AccessKit
+  evidence=crates/rune-a11y/THIRD_PARTY_NOTICES.md
+- kurbo: option=Apache-2.0 OR MIT
+  upstream=https://github.com/linebender/kurbo
+  scope=2D geometry primitives Point, Vec2, Size, Rect and Affine in src/geometry.rs
+  evidence=crates/rune-a11y/THIRD_PARTY_NOTICES.md
+
+Missing evidence (keeps rune-a11y UNKNOWN):
+- exact upstream AccessKit, Chromium and kurbo versions or commits are not pinned in the pinned Rune checkout
+- upstream AccessKit, Chromium and kurbo license texts are not present in the pinned Rune checkout or desktop/licenses
+- derivation boundaries are described at feature/directory level; reviewed source files do not carry per-file copyright/license headers
+- the pinned rune-a11y notice calls Chromium 'BSD-style' without an SPDX identifier or full license text
+
+reason=pinned Cargo.toml/THIRD_PARTY_NOTICES identify AccessKit (Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo (Apache-2.0 OR MIT) derived portions, but exact upstream versions/license texts and file-level boundaries are not pinned; SPDX composition remains UNKNOWN, no legal conclusion

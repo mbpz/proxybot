@@ -1,0 +1,9 @@
+date: 2026-12-27T19:32:25+08:00
+branch: dsh/pb2-d6f-license-provenance
+base_head: 2872914a854c8ff8912dbfb5f30b5d39d3f53d57
+worktree: /Users/doug/ai/system/proxybot/.agents/worktrees/dsh-pb2-d6f-license-provenance
+main_at_capture: e12a0b25d2df51ba3994848cc09f8d5a7137d5c8
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+root: Darwin Mac-mini.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132 arm64
+note: D6-F provenance work is uncommitted in the worktree; no main/push/Linear/tag/Release change

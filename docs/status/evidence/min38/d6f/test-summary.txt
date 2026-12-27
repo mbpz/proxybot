@@ -1,0 +1,6 @@
+MIN-38 D6-F verification summary
+generator --verify-output: PASS (307 locked; 306 traceable; 1 UNKNOWN rune-a11y; provenance 7/7 verified; issues 0; stale 0; clear_for_release false)
+--require-clear: expected fail-closed exit 1 (1 UNKNOWN rune-a11y; no provenance issues)
+contract test: PASS=24
+evidence MANIFEST: shasum -a 256 -c (verified)
+not legal advice; MIN-38 remains In Progress; no main/push/Linear/tag/Release change

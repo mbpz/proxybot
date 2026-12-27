@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "description": "Pinned engineering license-text provenance for registry packages whose published .crate ships no LICENSE/COPYING/NOTICE file. Sources are official upstream repositories at the exact commit recorded by the published crate .cargo_vcs_info.json; raw text bytes are stored under desktop_license_provenance/texts/ and verified by the release inventory generator. This is provenance evidence, not legal advice or a legal conclusion.",
+  "normalization": "UTF-8 decode, CRLF/CR to LF, per-line trailing whitespace trimmed, trailing LF",
+  "legalAdvice": false,
+  "packages": [
+    {
+      "name": "alloc-stdlib",
+      "version": "0.2.4",
+      "kind": "registry",
+      "repository": "https://github.com/dropbox/rust-alloc-no-stdlib",
+      "crate": {
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "0e76a019e91224d279006ff972f1e984179a6e9feb050adba6ce8274aef23195",
+        "vcsCommit": "ae42d22078b98549e987d2f03d12df7b984fde47",
+        "pathInVcs": "alloc-stdlib"
+      },
+      "upstream": {
+        "commit": "ae42d22078b98549e987d2f03d12df7b984fde47",
+        "tag": "0.2.4",
+        "tagCommit": "ae42d22078b98549e987d2f03d12df7b984fde47"
+      },
+      "declaredLicenseRaw": "BSD-3-Clause",
+      "spdxExpression": "BSD-3-Clause",
+      "spdxOptions": [
+        "BSD-3-Clause"
+      ],
+      "scope": "alloc-stdlib@0.2.4 package source; repository-root LICENSE at the exact published commit (also covers workspace member alloc-stdlib).",
+      "licenseTexts": [
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/ae42d22078b98549e987d2f03d12df7b984fde47/LICENSE",
+          "rawSha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae",
+          "lfSha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae",
+          "rawBytes": 1483,
+          "lfBytes": 1483,
+          "spdx": "BSD-3-Clause",
+          "appliesTo": "alloc-stdlib@0.2.4 package source; repository-root LICENSE at the exact published commit (also covers workspace member alloc-stdlib).",
+          "storedText": "texts/alloc-stdlib@0.2.4/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "alloc-stdlib",
+      "version": "0.3.0",
+      "kind": "registry",
+      "repository": "https://github.com/dropbox/rust-alloc-no-stdlib",
+      "crate": {
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1",
+        "vcsCommit": "0a81fd6928ea3b33c8cd484aa4575d50ffb98012",
+        "pathInVcs": "alloc-stdlib"
+      },
+      "upstream": {
+        "commit": "0a81fd6928ea3b33c8cd484aa4575d50ffb98012",
+        "tag": "0.3.0",
+        "tagCommit": "0a81fd6928ea3b33c8cd484aa4575d50ffb98012"
+      },
+      "declaredLicenseRaw": "BSD-3-Clause",
+      "spdxExpression": "BSD-3-Clause",
+      "spdxOptions": [
+        "BSD-3-Clause"
+      ],
+      "scope": "alloc-stdlib@0.3.0 package source; repository-root LICENSE at the exact published commit (also covers workspace member alloc-stdlib).",
+      "licenseTexts": [
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE",
+          "rawSha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae",
+          "lfSha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae",
+          "rawBytes": 1483,
+          "lfBytes": 1483,
+          "spdx": "BSD-3-Clause",
+          "appliesTo": "alloc-stdlib@0.3.0 package source; repository-root LICENSE at the exact published commit (also covers workspace member alloc-stdlib).",
+          "storedText": "texts/alloc-stdlib@0.3.0/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "asn1-rs-impl",
+      "version": "0.2.0",
+      "kind": "registry",
+      "repository": "https://github.com/rusticata/asn1-rs.git",
+      "crate": {
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "7b18050c2cd6fe86c3a76584ef5e0baf286d038cda203eb6223df2cc413565f7",
+        "vcsCommit": "a20e5f7319c896737ad0f2557037817b91ad854f",
+        "pathInVcs": "impl"
+      },
+      "upstream": {
+        "commit": "a20e5f7319c896737ad0f2557037817b91ad854f",
+        "tag": "asn1-rs-0.6.0",
+        "tagCommit": "a20e5f7319c896737ad0f2557037817b91ad854f"
+      },
+      "declaredLicenseRaw": "MIT/Apache-2.0",
+      "spdxExpression": "MIT OR Apache-2.0",
+      "spdxOptions": [
+        "MIT",
+        "Apache-2.0"
+      ],
+      "scope": "asn1-rs-impl@0.2.0 package (path in vcs: impl); repository-root LICENSE-MIT and LICENSE-APACHE at the exact published commit; each file corresponds to one option of MIT OR Apache-2.0.",
+      "licenseTexts": [
+        {
+          "path": "LICENSE-MIT",
+          "url": "https://raw.githubusercontent.com/rusticata/asn1-rs/a20e5f7319c896737ad0f2557037817b91ad854f/LICENSE-MIT",
+          "rawSha256": "a5c61b93b6ee1d104af9920cf020ff3c7efe818e31fe562c72261847a728f513",
+          "lfSha256": "a5c61b93b6ee1d104af9920cf020ff3c7efe818e31fe562c72261847a728f513",
+          "rawBytes": 1060,
+          "lfBytes": 1060,
+          "spdx": "MIT",
+          "appliesTo": "asn1-rs-impl@0.2.0 package (path in vcs: impl); repository-root LICENSE-MIT and LICENSE-APACHE at the exact published commit; each file corresponds to one option of MIT OR Apache-2.0.",
+          "storedText": "texts/asn1-rs-impl@0.2.0/LICENSE-MIT"
+        },
+        {
+          "path": "LICENSE-APACHE",
+          "url": "https://raw.githubusercontent.com/rusticata/asn1-rs/a20e5f7319c896737ad0f2557037817b91ad854f/LICENSE-APACHE",
+          "rawSha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "lfSha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "rawBytes": 10847,
+          "lfBytes": 10847,
+          "spdx": "Apache-2.0",
+          "appliesTo": "asn1-rs-impl@0.2.0 package (path in vcs: impl); repository-root LICENSE-MIT and LICENSE-APACHE at the exact published commit; each file corresponds to one option of MIT OR Apache-2.0.",
+          "storedText": "texts/asn1-rs-impl@0.2.0/LICENSE-APACHE"
+        }
+      ]
+    },
+    {
+      "name": "boringtun",
+      "version": "0.7.1",
+      "kind": "registry",
+      "repository": "https://github.com/cloudflare/boringtun",
+      "crate": {
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "15dd6a8a89cbe8997f37ca0cf035e6ea4d64cd2ecea4aed83ffb9f99f7126939",
+        "vcsCommit": "051c9d47dc9c5cb36e461b7d36dcd673820dc98b",
+        "pathInVcs": "boringtun"
+      },
+      "upstream": {
+        "commit": "051c9d47dc9c5cb36e461b7d36dcd673820dc98b",
+        "tag": "boringtun-0.7.1",
+        "tagCommit": "253f7afb2b3df9e952065d10bf2af19913cb176b",
+        "note": "crate .cargo_vcs_info.json sha1 is 051c9d47; tag boringtun-0.7.1 resolves to later release-prep commit 253f7afb; LICENSE.md hashes are identical at both commits."
+      },
+      "declaredLicenseRaw": "BSD-3-Clause",
+      "spdxExpression": "BSD-3-Clause",
+      "spdxOptions": [
+        "BSD-3-Clause"
+      ],
+      "scope": "boringtun@0.7.1 package (path in vcs: boringtun); repository-root LICENSE.md at the exact published commit. The release tag boringtun-0.7.1 is a later prepare-0.7.1 commit with identical LICENSE.md hash.",
+      "licenseTexts": [
+        {
+          "path": "LICENSE.md",
+          "url": "https://raw.githubusercontent.com/cloudflare/boringtun/051c9d47dc9c5cb36e461b7d36dcd673820dc98b/LICENSE.md",
+          "rawSha256": "6dbef24708bad8c727bd80cca58ba8aa1637cdcb2cc6e9a31ea49235717e9391",
+          "lfSha256": "6dbef24708bad8c727bd80cca58ba8aa1637cdcb2cc6e9a31ea49235717e9391",
+          "rawBytes": 1496,
+          "lfBytes": 1496,
+          "spdx": "BSD-3-Clause",
+          "appliesTo": "boringtun@0.7.1 package (path in vcs: boringtun); repository-root LICENSE.md at the exact published commit. The release tag boringtun-0.7.1 is a later prepare-0.7.1 commit with identical LICENSE.md hash.",
+          "storedText": "texts/boringtun@0.7.1/LICENSE.md"
+        }
+      ]
+    },
+    {
+      "name": "r-efi",
+      "version": "7.2.0",
+      "kind": "registry",
+      "repository": "https://github.com/r-efi/r-efi",
+      "crate": {
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4",
+        "vcsCommit": "c0371abfefa6e779867c378f62f750747e320ca9",
+        "pathInVcs": ""
+      },
+      "upstream": {
+        "commit": "c0371abfefa6e779867c378f62f750747e320ca9",
+        "tag": "v7.2.0",
+        "tagCommit": "c0371abfefa6e779867c378f62f750747e320ca9"
+      },
+      "declaredLicenseRaw": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
+      "spdxExpression": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
+      "spdxOptions": [
+        "MIT",
+        "Apache-2.0",
+        "LGPL-2.1-or-later"
+      ],
+      "scope": "r-efi@7.2.0 package (path in vcs empty); official AUTHORS license-notice file at the exact published commit and in the published .crate; states MIT OR Apache-2.0 OR LGPL-2.1-or-later, includes MIT text verbatim and Apache/LGPL notices; no standalone LICENSE files at this commit.",
+      "licenseTexts": [
+        {
+          "path": "AUTHORS",
+          "url": "https://raw.githubusercontent.com/r-efi/r-efi/c0371abfefa6e779867c378f62f750747e320ca9/AUTHORS",
+          "rawSha256": "cfb1806058da831762bbfd08d2f44da0f4cba49339e0782d8985ed84d42de75e",
+          "lfSha256": "cfb1806058da831762bbfd08d2f44da0f4cba49339e0782d8985ed84d42de75e",
+          "rawBytes": 3876,
+          "lfBytes": 3876,
+          "spdx": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
+          "appliesTo": "r-efi@7.2.0 package (path in vcs empty); official AUTHORS license-notice file at the exact published commit and in the published .crate; states MIT OR Apache-2.0 OR LGPL-2.1-or-later, includes MIT text verbatim and Apache/LGPL notices; no standalone LICENSE files at this commit.",
+          "storedText": "texts/r-efi@7.2.0/AUTHORS"
+        }
+      ]
+    },
+    {
+      "name": "rsqlite-vfs",
+      "version": "0.2.0",
+      "kind": "registry",
+      "repository": "https://github.com/Spxg/sqlite-wasm-rs",
+      "crate": {
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7",
+        "vcsCommit": "3d8318430bacd7d6a1aafdf5b5e54fb0fee8d451",
+        "pathInVcs": "crates/rsqlite-vfs"
+      },
+      "upstream": {
+        "commit": "3d8318430bacd7d6a1aafdf5b5e54fb0fee8d451"
+      },
+      "declaredLicenseRaw": "MIT",
+      "spdxExpression": "MIT",
+      "spdxOptions": [
+        "MIT"
+      ],
+      "scope": "rsqlite-vfs@0.2.0 package (path in vcs: crates/rsqlite-vfs); repository-root LICENSE at the exact published commit; Cargo.toml license.workspace = true (workspace MIT).",
+      "licenseTexts": [
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/Spxg/sqlite-wasm-rs/3d8318430bacd7d6a1aafdf5b5e54fb0fee8d451/LICENSE",
+          "rawSha256": "e1c1975c3474cce31722836f101a40ffaf1cc784e4d2f38ce3e77b9712934e78",
+          "lfSha256": "e1c1975c3474cce31722836f101a40ffaf1cc784e4d2f38ce3e77b9712934e78",
+          "rawBytes": 1061,
+          "lfBytes": 1061,
+          "spdx": "MIT",
+          "appliesTo": "rsqlite-vfs@0.2.0 package (path in vcs: crates/rsqlite-vfs); repository-root LICENSE at the exact published commit; Cargo.toml license.workspace = true (workspace MIT).",
+          "storedText": "texts/rsqlite-vfs@0.2.0/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "valuable",
+      "version": "0.1.1",
+      "kind": "registry",
+      "repository": "https://github.com/tokio-rs/valuable",
+      "crate": {
+        "source": "registry+https://github.com/rust-lang/crates.io-index",
+        "checksum": "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65",
+        "vcsCommit": "9efc29b6e58cef28f6566a47aa7e142a55fead77",
+        "pathInVcs": "valuable"
+      },
+      "upstream": {
+        "commit": "9efc29b6e58cef28f6566a47aa7e142a55fead77",
+        "tag": "v0.1.1",
+        "tagCommit": "9efc29b6e58cef28f6566a47aa7e142a55fead77"
+      },
+      "declaredLicenseRaw": "MIT",
+      "spdxExpression": "MIT",
+      "spdxOptions": [
+        "MIT"
+      ],
+      "scope": "valuable@0.1.1 package (path in vcs: valuable); repository-root LICENSE at the exact published commit.",
+      "licenseTexts": [
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/tokio-rs/valuable/9efc29b6e58cef28f6566a47aa7e142a55fead77/LICENSE",
+          "rawSha256": "ed60d479b8fd1f64e9cbc3de449a16a53ac1b3d1b6aeb9bf9d190a8e93061b44",
+          "lfSha256": "ed60d479b8fd1f64e9cbc3de449a16a53ac1b3d1b6aeb9bf9d190a8e93061b44",
+          "rawBytes": 1065,
+          "lfBytes": 1065,
+          "spdx": "MIT",
+          "appliesTo": "valuable@0.1.1 package (path in vcs: valuable); repository-root LICENSE at the exact published commit.",
+          "storedText": "texts/valuable@0.1.1/LICENSE"
+        }
+      ]
+    }
+  ]
+}

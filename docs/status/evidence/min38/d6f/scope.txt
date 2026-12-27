@@ -1,0 +1,12 @@
+MIN-38 D6-F scope (pre-commit worktree)
+ M .github/scripts/desktop_release_inventory.py
+ M .github/scripts/test-desktop-release-contract.sh
+?? .github/scripts/desktop_license_provenance.json
+?? .github/scripts/desktop_license_provenance/
+?? docs/status/2026-12-27-min38-pb2-d6f-license-provenance.md
+?? docs/status/evidence/min38/d6f/
+
+--- tracked diffstat ---
+ .github/scripts/desktop_release_inventory.py     | 783 ++++++++++++++++++++++-
+ .github/scripts/test-desktop-release-contract.sh | 328 +++++++++-
+ 2 files changed, 1068 insertions(+), 43 deletions(-)

@@ -16,9 +16,20 @@ D6-E license/notice closure (read-only reuse of the MIN-23 approach):
 - emits deterministic THIRD_PARTY_INVENTORY.json, THIRD_PARTY_SBOM.cdx.json,
   THIRD_PARTY_LICENSES.md, THIRD_PARTY_NOTICES.md and a licenses/ bundle
   (pinned copies plus deduplicated normalized texts);
+- reads the pinned `.github/scripts/desktop_license_provenance.json` manifest
+  and its raw texts for registry packages whose published `.crate` carries no
+  license file. It verifies the package version, Cargo.lock source/checksum,
+  the published `.crate` archive checksum and `.cargo_vcs_info.json` commit,
+  the official GitHub repository, the exact commit/tag, raw and LF-normalized
+  text hashes, the explicit SPDX expression/options and the file scope. An
+  absent, wrong, stale or unverifiable provenance entry leaves the package
+  UNKNOWN with an explicit reason (never silently cleared);
 - preserves Rune obligations: rune-svg MIT AND BSD-3-Clause, rune-text-fonts MIT
-  AND OFL-1.1 with Inter/IBM Plex, root Rune notices; rune-a11y remains UNKNOWN
-  until its AccessKit/Chromium/kurbo notice composition is reviewed;
+  AND OFL-1.1 with Inter/IBM Plex, root Rune notices; rune-a11y remains UNKNOWN:
+  its pinned Cargo.toml/THIRD_PARTY_NOTICES identify AccessKit (Apache-2.0 OR
+  MIT), Chromium (BSD-style) and kurbo (Apache-2.0 OR MIT) derived portions, but
+  exact upstream versions/license texts and file-level boundaries are not
+  pinned, so no SPDX composition/legal conclusion is invented;
 - registry crates with no license/notice text, or with malformed SPDX, remain
   UNKNOWN with explicit reasons (never silently cleared).
 
@@ -42,7 +53,7 @@ import sys
 import tarfile
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 REPO = Path(__file__).resolve().parents[2]
 DESKTOP = REPO / "desktop"
@@ -64,6 +75,25 @@ REQUIRED_LICENSE_FILES = {
     "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md",
     "desktop/licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt",
 }
+
+PROVENANCE_REL = ".github/scripts/desktop_license_provenance.json"
+PROVENANCE_MANIFEST = REPO / PROVENANCE_REL
+PROVENANCE_DIR = PROVENANCE_MANIFEST.parent / "desktop_license_provenance"
+PROVENANCE_SCHEMA_VERSION = 1
+
+# Files reviewed for the pinned rune-a11y notice/derivation mapping. The review
+# is evidence for an UNKNOWN decision, not a legal clearance.
+RUNE_A11Y_REVIEW_FILES = (
+    "Cargo.toml",
+    "crates/rune-a11y/Cargo.toml",
+    "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+    "crates/rune-a11y/src/geometry.rs",
+    "crates/rune-a11y/src/lib.rs",
+    "crates/rune-a11y/src/macos/mod.rs",
+    "crates/rune-a11y/src/windows/mod.rs",
+    "crates/rune-a11y/src/linux/mod.rs",
+    "crates/rune-a11y/src/android/mod.rs",
+)
 
 LICENSE_FILE_RE = re.compile(
     r"(?i)(^|[-_.])(licen[cs]es?|copying|notices?|unlicense|ofl)([-_.].*)?$"
@@ -165,10 +195,11 @@ RUNE_LICENSE_EXCEPTIONS = {
         "license": "UNKNOWN",
         "licenseStatus": "unknown",
         "licenseSource": (
-            "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md: AccessKit "
-            "(Apache-2.0 OR MIT), Chromium BSD-style and kurbo "
-            "(Apache-2.0 OR MIT) portions require a reviewed notice/license "
-            "composition; not reduced to a cleared SPDX expression here"
+            "pinned rune-a11y Cargo.toml (license.workspace = true; workspace "
+            "MIT) + crates/rune-a11y/THIRD_PARTY_NOTICES.md: AccessKit "
+            "(Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo "
+            "(Apache-2.0 OR MIT) derived portions; exact upstream "
+            "versions/license texts and file-level boundaries are not pinned"
         ),
         "noticeFiles": [
             "desktop/licenses/RUNE-LICENSE.txt",
@@ -179,9 +210,11 @@ RUNE_LICENSE_EXCEPTIONS = {
             "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
         ],
         "reason": (
-            "rune-a11y third-party notices (AccessKit Apache-2.0 OR MIT, "
-            "Chromium BSD-style, kurbo Apache-2.0 OR MIT) require notice "
-            "review; SPDX composition is not cleared"
+            "rune-a11y remains UNKNOWN: pinned Cargo.toml/THIRD_PARTY_NOTICES "
+            "identify AccessKit (Apache-2.0 OR MIT), Chromium (BSD-style) and "
+            "kurbo (Apache-2.0 OR MIT) derived portions, but exact upstream "
+            "versions, license texts and file-level boundaries are not pinned; "
+            "no SPDX composition or legal conclusion is invented"
         ),
     },
 }
@@ -371,6 +404,492 @@ def parse_spdx_expression(raw: str) -> tuple[str | None, str | None]:
         return None, f"invalid SPDX license expression {raw!r}"
     # Keep a marker for legacy slash normalization in the caller via raw string.
     return normalized, "legacy-slash-normalized" if legacy else None
+
+
+def _is_sha256_hex(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdef" for character in value)
+    )
+
+
+def _is_commit_hex(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 40
+        and all(character in "0123456789abcdef" for character in value)
+    )
+
+
+def _normalize_repository(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    text = value.strip().rstrip("/")
+    if text.endswith(".git"):
+        text = text[: -len(".git")]
+    return text
+
+
+def _github_repo_path(repository: object) -> str | None:
+    normalized = _normalize_repository(repository)
+    match = re.fullmatch(
+        r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)", normalized
+    )
+    if not match:
+        return None
+    return f"{match.group(1)}/{match.group(2)}"
+
+
+def spdx_options(expression: object) -> list[str] | None:
+    """Return explicit top-level OR options for a simple SPDX expression.
+
+    The provenance manifest records packages whose Cargo metadata is a single
+    license or an OR expression. AND/WITH/parenthesized compositions are not
+    reduced here; they require an explicit reviewed mapping and stay rejected.
+    """
+    if not isinstance(expression, str):
+        return None
+    normalized, _ = parse_spdx_expression(expression)
+    if normalized is None:
+        return None
+    if any(token in normalized for token in (" AND ", " WITH ", "(", ")")):
+        return None
+    return normalized.split(" OR ")
+
+
+def _safe_relative_posix(value: object) -> bool:
+    if not isinstance(value, str) or not value or "\\" in value:
+        return False
+    path = PurePosixPath(value)
+    if path.is_absolute():
+        return False
+    return all(part not in ("", ".", "..") for part in path.parts)
+
+
+def crate_vcs_info(crate_path: Path) -> tuple[dict | None, str]:
+    """Read the exact published commit from a registry .crate archive."""
+    try:
+        with tarfile.open(crate_path, "r:gz") as archive:
+            members = [
+                member
+                for member in archive.getmembers()
+                if member.isfile() and Path(member.name).name == ".cargo_vcs_info.json"
+            ]
+            if len(members) != 1:
+                return None, "crate archive has no unique .cargo_vcs_info.json"
+            handle = archive.extractfile(members[0])
+            if handle is None:
+                return None, "cannot read .cargo_vcs_info.json from crate archive"
+            info = json.loads(handle.read().decode("utf-8"))
+    except (tarfile.TarError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        return None, f"cannot read crate .cargo_vcs_info.json: {error}"
+    git = info.get("git") if isinstance(info, dict) else None
+    sha1 = git.get("sha1") if isinstance(git, dict) else None
+    path_in_vcs = info.get("path_in_vcs") if isinstance(info, dict) else None
+    if not _is_commit_hex(sha1) or not isinstance(path_in_vcs, str):
+        return None, "crate .cargo_vcs_info.json has an invalid git sha1/path_in_vcs"
+    return {"sha1": sha1, "pathInVcs": path_in_vcs}, ""
+
+
+def validate_provenance_entry(entry: object, provenance_dir: Path) -> tuple[list["LicenseFile"], dict, list[str]]:
+    """Validate one manifest entry's schema, official URL and stored text hashes."""
+    if not isinstance(entry, dict):
+        return [], {}, ["provenance entry must be an object"]
+    errors: list[str] = []
+    name = entry.get("name")
+    version = entry.get("version")
+    if not isinstance(name, str) or not name or not isinstance(version, str) or not version:
+        return [], {}, ["provenance entry name/version must be non-empty strings"]
+    if entry.get("kind") != "registry":
+        errors.append("provenance entry kind must be registry")
+    repository = entry.get("repository")
+    repo_path = _github_repo_path(repository)
+    if repo_path is None:
+        errors.append("repository must be an official https://github.com/<owner>/<repo> URL")
+    crate = entry.get("crate")
+    upstream = entry.get("upstream")
+    if not isinstance(crate, dict):
+        crate = {}
+        errors.append("crate object missing")
+    if not isinstance(upstream, dict):
+        upstream = {}
+        errors.append("upstream object missing")
+    source = crate.get("source")
+    checksum = crate.get("checksum")
+    vcs_commit = crate.get("vcsCommit")
+    path_in_vcs = crate.get("pathInVcs")
+    if not isinstance(source, str) or not source.startswith("registry+"):
+        errors.append("crate.source must be a registry+ source")
+    if not _is_sha256_hex(checksum):
+        errors.append("crate.checksum must be a 64-character SHA-256")
+    if not _is_commit_hex(vcs_commit):
+        errors.append("crate.vcsCommit must be a 40-character SHA-1")
+    if not isinstance(path_in_vcs, str):
+        errors.append("crate.pathInVcs must be a string")
+    commit = upstream.get("commit")
+    if not _is_commit_hex(commit):
+        errors.append("upstream.commit must be a 40-character SHA-1")
+    elif _is_commit_hex(vcs_commit) and commit != vcs_commit:
+        errors.append("upstream.commit differs from crate.vcsCommit")
+    tag = upstream.get("tag")
+    tag_commit = upstream.get("tagCommit")
+    if tag is not None:
+        if (
+            not isinstance(tag, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", tag)
+            or ".." in tag
+        ):
+            errors.append("upstream.tag is not a safe tag name")
+        if not _is_commit_hex(tag_commit):
+            errors.append("upstream.tagCommit must be a 40-character SHA-1 when tag is present")
+    elif tag_commit is not None:
+        errors.append("upstream.tagCommit present without upstream.tag")
+    note = upstream.get("note")
+    if note is not None and (not isinstance(note, str) or not note.strip()):
+        errors.append("upstream.note must be a non-empty string when present")
+    declared_raw = entry.get("declaredLicenseRaw")
+    expression = entry.get("spdxExpression")
+    declared_normalized, declared_error = parse_spdx_expression(declared_raw or "")
+    if declared_normalized is None:
+        errors.append(f"declaredLicenseRaw is not valid SPDX: {declared_error}")
+    if not isinstance(expression, str) or (
+        declared_normalized is not None and expression != declared_normalized
+    ):
+        errors.append("spdxExpression must equal the normalized declared license")
+    expected_options = spdx_options(expression)
+    options = entry.get("spdxOptions")
+    if expected_options is None:
+        errors.append("spdxExpression must be a simple SPDX license or OR expression")
+    elif not isinstance(options, list) or options != expected_options:
+        errors.append(
+            f"spdxOptions must explicitly equal {expected_options!r} for the OR/single expression"
+        )
+    scope = entry.get("scope")
+    if not isinstance(scope, str) or not scope.strip():
+        errors.append("scope must be a non-empty string")
+    license_texts = entry.get("licenseTexts")
+    if not isinstance(license_texts, list) or not license_texts:
+        errors.append("licenseTexts must be a non-empty list")
+        license_texts = []
+    texts: list[LicenseFile] = []
+    file_records: list[dict] = []
+    for index, item in enumerate(license_texts):
+        if not isinstance(item, dict):
+            errors.append(f"licenseTexts[{index}] must be an object")
+            continue
+        path = item.get("path")
+        url = item.get("url")
+        stored = item.get("storedText")
+        raw_sha = item.get("rawSha256")
+        lf_sha = item.get("lfSha256")
+        raw_bytes = item.get("rawBytes")
+        lf_bytes = item.get("lfBytes")
+        item_spdx = item.get("spdx")
+        applies_to = item.get("appliesTo")
+        if not _safe_relative_posix(path):
+            errors.append(f"licenseTexts[{index}].path is not a safe relative path")
+            continue
+        expected_stored = f"texts/{name}@{version}/{path}"
+        if stored != expected_stored:
+            errors.append(f"{path}: storedText must equal {expected_stored!r}")
+        if repo_path is not None and _is_commit_hex(commit):
+            expected_url = f"https://raw.githubusercontent.com/{repo_path}/{commit}/{path}"
+            if url != expected_url:
+                errors.append(f"{path}: URL does not match the pinned official raw URL")
+        else:
+            errors.append(f"{path}: URL cannot be verified without a valid official repo/commit")
+        if not _is_sha256_hex(raw_sha) or not _is_sha256_hex(lf_sha):
+            errors.append(f"{path}: rawSha256/lfSha256 must be 64-character hashes")
+        if (
+            not isinstance(raw_bytes, int)
+            or raw_bytes < 0
+            or not isinstance(lf_bytes, int)
+            or lf_bytes < 0
+        ):
+            errors.append(f"{path}: rawBytes/lfBytes must be non-negative integers")
+        item_normalized, item_error = parse_spdx_expression(item_spdx if isinstance(item_spdx, str) else "")
+        if item_normalized is None:
+            errors.append(f"{path}: spdx is not valid: {item_error}")
+        elif expected_options is not None and (
+            item_normalized not in expected_options and item_normalized != expression
+        ):
+            errors.append(f"{path}: spdx is not one of the declared options or full expression")
+        if not isinstance(applies_to, str) or not applies_to.strip():
+            errors.append(f"{path}: appliesTo must be non-empty")
+        if not isinstance(stored, str) or not _safe_relative_posix(stored):
+            continue
+        stored_path = provenance_dir / stored
+        if not stored_path.is_file():
+            errors.append(f"{path}: stored provenance text missing at {stored}")
+            continue
+        raw = stored_path.read_bytes()
+        lf_text = normalize_license_text(raw)
+        lf_data = lf_text.encode("utf-8")
+        actual_raw = sha256_bytes(raw)
+        actual_lf = sha256_text(lf_text)
+        if actual_raw != raw_sha:
+            errors.append(f"{path}: raw SHA-256 mismatch")
+        if actual_lf != lf_sha:
+            errors.append(f"{path}: LF-normalized SHA-256 mismatch")
+        if len(raw) != raw_bytes:
+            errors.append(f"{path}: raw byte length mismatch")
+        if len(lf_data) != lf_bytes:
+            errors.append(f"{path}: LF-normalized byte length mismatch")
+        texts.append(
+            LicenseFile(
+                file=path,
+                text=lf_text,
+                sha256=actual_lf,
+                bytes=len(lf_data),
+                source=f"license-provenance:{name}@{version}:{commit}:{path}",
+            )
+        )
+        file_records.append(
+            {
+                "path": path,
+                "url": url,
+                "storedText": stored,
+                "rawSha256": actual_raw,
+                "lfSha256": actual_lf,
+                "rawBytes": len(raw),
+                "lfBytes": len(lf_data),
+                "spdx": item_spdx,
+                "appliesTo": applies_to,
+            }
+        )
+    if not file_records and not errors:
+        errors.append("no license provenance text could be verified")
+    record = {
+        "upstreamRepository": _normalize_repository(repository),
+        "upstreamCommit": commit,
+        "upstreamTag": tag,
+        "upstreamTagCommit": tag_commit,
+        "crateSource": source,
+        "crateChecksum": checksum,
+        "crateVcsCommit": vcs_commit,
+        "pathInVcs": path_in_vcs,
+        "declaredLicenseRaw": declared_raw,
+        "spdxExpression": expression,
+        "spdxOptions": options,
+        "scope": scope,
+        "files": file_records,
+    }
+    if note is not None:
+        record["upstreamNote"] = note
+    return texts, record, errors
+
+
+def load_provenance_state(
+    manifest_path: Path | None = None, provenance_dir: Path | None = None
+) -> dict:
+    """Load the pinned manifest and verify every stored text hash.
+
+    Errors are returned as data so the generator can keep affected packages
+    UNKNOWN and report them, rather than silently clearing or dropping them.
+    """
+    manifest_path = PROVENANCE_MANIFEST if manifest_path is None else Path(manifest_path)
+    provenance_dir = PROVENANCE_DIR if provenance_dir is None else Path(provenance_dir)
+    state: dict = {
+        "manifestPath": PROVENANCE_REL,
+        "manifestSha256": None,
+        "byKey": {},
+        "keys": [],
+        "entries": 0,
+        "errors": [],
+        "provenanceDir": provenance_dir,
+    }
+    if not manifest_path.is_file():
+        state["errors"].append("pinned license provenance manifest missing")
+        return state
+    data = manifest_path.read_bytes()
+    state["manifestSha256"] = sha256_bytes(data)
+    try:
+        manifest = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        state["errors"].append(f"pinned license provenance manifest is not valid JSON: {error}")
+        return state
+    if not isinstance(manifest, dict):
+        state["errors"].append("pinned license provenance manifest root must be an object")
+        return state
+    if manifest.get("schemaVersion") != PROVENANCE_SCHEMA_VERSION:
+        state["errors"].append(
+            f"pinned license provenance manifest schemaVersion must be {PROVENANCE_SCHEMA_VERSION}"
+        )
+    if manifest.get("legalAdvice") is not False:
+        state["errors"].append("pinned license provenance manifest must state legalAdvice=false")
+    packages = manifest.get("packages")
+    if not isinstance(packages, list):
+        state["errors"].append("pinned license provenance manifest packages must be a list")
+        return state
+    state["entries"] = len(packages)
+    seen: set[tuple[str, str]] = set()
+    for index, entry in enumerate(packages):
+        if not isinstance(entry, dict):
+            state["errors"].append(f"provenance packages[{index}] is not an object")
+            continue
+        name = entry.get("name")
+        version = entry.get("version")
+        if not isinstance(name, str) or not name or not isinstance(version, str) or not version:
+            state["errors"].append(f"provenance packages[{index}] has no name/version")
+            continue
+        key = (name, version)
+        state["keys"].append(key)
+        if key in seen:
+            state["errors"].append(f"{name}@{version}: duplicate provenance entry")
+            continue
+        seen.add(key)
+        texts, record, entry_errors = validate_provenance_entry(entry, provenance_dir)
+        if entry_errors:
+            state["errors"].extend(f"{name}@{version}: {error}" for error in entry_errors)
+            continue
+        record["manifestPath"] = PROVENANCE_REL
+        record["manifestSha256"] = state["manifestSha256"]
+        record["package"] = f"{name}@{version}"
+        state["byKey"][key] = {"entry": entry, "texts": texts, "record": record}
+    return state
+
+
+def provenance_stale_entries(provenance_state: dict, packages: list[dict]) -> list[str]:
+    locked = {(package.get("name"), package.get("version")) for package in packages}
+    return sorted(
+        f"{name}@{version}"
+        for (name, version) in set(provenance_state.get("keys") or [])
+        if (name, version) not in locked
+    )
+
+
+def verify_provenance_entry(
+    verified: dict | None,
+    package: dict,
+    metadata_package: dict,
+    provenance_dir: Path | None = None,
+    crate_path: Path | None = None,
+) -> tuple[list["LicenseFile"], dict | None, list[str]]:
+    """Verify a loaded provenance entry against Cargo metadata/lock and .crate."""
+    if verified is None:
+        return (
+            [],
+            None,
+            [f"missing pinned license provenance entry for {package.get('name')}@{package.get('version')}"],
+        )
+    entry = verified["entry"]
+    texts = verified["texts"]
+    record = dict(verified["record"])
+    errors: list[str] = []
+    name = package.get("name")
+    version = package.get("version")
+    if entry.get("name") != name or entry.get("version") != version:
+        errors.append("provenance entry name/version does not match the locked package")
+    lock_source = package.get("source")
+    lock_checksum = package.get("checksum")
+    if entry.get("crate", {}).get("source") != lock_source:
+        errors.append("provenance crate.source differs from Cargo.lock source")
+    if entry.get("crate", {}).get("checksum") != lock_checksum:
+        errors.append("provenance crate.checksum differs from Cargo.lock checksum")
+    metadata_repo = metadata_package.get("repository")
+    if not _normalize_repository(metadata_repo):
+        errors.append("Cargo metadata repository missing; cannot verify official source")
+    elif _normalize_repository(entry.get("repository")) != _normalize_repository(metadata_repo):
+        errors.append("provenance repository differs from Cargo metadata official repository")
+    metadata_license = metadata_package.get("license")
+    if entry.get("declaredLicenseRaw") != metadata_license:
+        errors.append("provenance declaredLicenseRaw differs from Cargo metadata license")
+    normalized_declared, _ = parse_spdx_expression(metadata_license or "")
+    if normalized_declared is None or entry.get("spdxExpression") != normalized_declared:
+        errors.append("provenance spdxExpression differs from normalized Cargo metadata license")
+    crate = crate_cache_path(name or "", version or "") if crate_path is None else Path(crate_path)
+    if crate is None or not crate.is_file():
+        errors.append("published .crate archive not found in local cargo cache; cannot verify version/commit")
+    else:
+        try:
+            archive_bytes = crate.read_bytes()
+        except OSError as error:
+            errors.append(f"cannot read published .crate archive: {error}")
+        else:
+            archive_sha = sha256_bytes(archive_bytes)
+            if archive_sha != lock_checksum:
+                errors.append("published .crate archive SHA-256 differs from Cargo.lock checksum")
+            info, info_error = crate_vcs_info(crate)
+            if info is None:
+                errors.append(info_error)
+            else:
+                if info["sha1"] != entry.get("crate", {}).get("vcsCommit"):
+                    errors.append("published .crate .cargo_vcs_info.json sha1 differs from manifest vcsCommit")
+                if info["sha1"] != entry.get("upstream", {}).get("commit"):
+                    errors.append("published .crate .cargo_vcs_info.json sha1 differs from upstream commit")
+                if info["pathInVcs"] != entry.get("crate", {}).get("pathInVcs"):
+                    errors.append("published .crate .cargo_vcs_info.json path_in_vcs differs from manifest pathInVcs")
+            record["crateArchiveSha256"] = archive_sha
+    if errors:
+        record["status"] = "rejected"
+        record["errors"] = errors
+        return [], record, errors
+    record["status"] = "verified"
+    return texts, record, []
+
+
+def collect_rune_a11y_review(src: Path, rev: str) -> dict:
+    """Build an auditable UNKNOWN review for pinned rune-a11y (never legal advice)."""
+    files: list[dict] = []
+    raw_files: dict[str, bytes] = {}
+    for path in RUNE_A11Y_REVIEW_FILES:
+        data = git_run(src, "show", f"{rev}:{path}")
+        raw_files[path] = data
+        files.append({"path": path, "sha256": sha256_bytes(data), "bytes": len(data)})
+    workspace = tomllib.loads(raw_files["Cargo.toml"].decode("utf-8"))
+    a11y_manifest = tomllib.loads(raw_files["crates/rune-a11y/Cargo.toml"].decode("utf-8"))
+    workspace_license = (workspace.get("workspace", {}).get("package", {}) or {}).get("license")
+    package_license = (a11y_manifest.get("package", {}) or {}).get("license")
+    return {
+        "status": "UNKNOWN",
+        "legalConclusion": False,
+        "legalAdvice": False,
+        "pinnedRev": rev,
+        "packageManifest": "crates/rune-a11y/Cargo.toml",
+        "workspaceCargoToml": "Cargo.toml",
+        "workspaceDeclaredLicense": workspace_license,
+        "packageLicenseField": package_license,
+        "thirdPartyNotice": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+        "reviewFiles": files,
+        "identifiedDerivedPortions": [
+            {
+                "project": "AccessKit",
+                "upstream": "https://github.com/AccessKit/accesskit",
+                "declaredOption": "Apache-2.0 OR MIT",
+                "scopePerNotice": "macOS, Windows, Linux and Android bridges; accessibility tree/text semantics",
+                "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+            },
+            {
+                "project": "Chromium",
+                "upstream": "https://chromium.googlesource.com/chromium/src",
+                "declaredOption": "BSD-style (SPDX identifier not stated in the pinned rune-a11y notice)",
+                "scopePerNotice": "accessibility role/attribute abstractions derived via AccessKit",
+                "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+            },
+            {
+                "project": "kurbo",
+                "upstream": "https://github.com/linebender/kurbo",
+                "declaredOption": "Apache-2.0 OR MIT",
+                "scopePerNotice": "2D geometry primitives Point, Vec2, Size, Rect and Affine in src/geometry.rs",
+                "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+            },
+        ],
+        "candidateCombinedSpdxExpression": None,
+        "missingEvidence": [
+            "exact upstream AccessKit, Chromium and kurbo versions or commits are not pinned in the pinned Rune checkout",
+            "upstream AccessKit, Chromium and kurbo license texts are not present in the pinned Rune checkout or desktop/licenses",
+            "derivation boundaries are described at feature/directory level; reviewed source files do not carry per-file copyright/license headers",
+            "the pinned rune-a11y notice calls Chromium 'BSD-style' without an SPDX identifier or full license text",
+        ],
+        "reason": (
+            "pinned Cargo.toml/THIRD_PARTY_NOTICES identify AccessKit "
+            "(Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo (Apache-2.0 OR MIT) "
+            "derived portions, but exact upstream versions/license texts and "
+            "file-level boundaries are not pinned; SPDX composition remains UNKNOWN, "
+            "no legal conclusion"
+        ),
+    }
 
 
 def resolve_registry_license(
@@ -861,6 +1380,12 @@ def read_inputs() -> dict:
         rune_texts = collect_rune_checkout_texts(rune_src, rev, pin)
     except LicenseError as error:
         fail(str(error))
+    provenance = load_provenance_state()
+    provenance["stale"] = provenance_stale_entries(provenance, packages)
+    try:
+        rune_a11y_review = collect_rune_a11y_review(rune_src, rev)
+    except LicenseError as error:
+        fail(str(error))
 
     return {
         "pin": pin,
@@ -882,6 +1407,8 @@ def read_inputs() -> dict:
         "release_keys": release_keys,
         "rune_texts": rune_texts,
         "rune_rev": rev,
+        "provenance": provenance,
+        "rune_a11y_review": rune_a11y_review,
     }
 
 
@@ -905,6 +1432,21 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
     rune_texts = inputs["rune_texts"]
     rune_rev = inputs["rune_rev"]
     available_pinned = {item["file"]: item for item in inputs["licenses"]}
+    provenance = inputs.get("provenance") or {
+        "byKey": {},
+        "keys": [],
+        "errors": ["pinned license provenance manifest missing"],
+        "stale": [],
+        "entries": 0,
+        "manifestPath": PROVENANCE_REL,
+        "manifestSha256": None,
+    }
+    provenance_by_key = provenance.get("byKey") or {}
+    provenance_keys = set(provenance.get("keys") or [])
+    provenance_errors = list(provenance.get("errors") or [])
+    provenance_rejections: list[str] = []
+    provenance_verified_packages: list[str] = []
+    rune_a11y_review = inputs.get("rune_a11y_review")
 
     packages_sorted = sorted(
         inputs["packages"], key=lambda p: (p.get("name", ""), p.get("version", ""))
@@ -973,6 +1515,8 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         notice_files: list[str] = []
         notice_required = False
         reason = ""
+        license_source = ""
+        license_provenance: dict | None = None
         if name in rune_names:
             kind = "rune-git"
             repo = repo or RUNE_URL
@@ -1049,22 +1593,74 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
                 )
         elif str(source or "").startswith("registry+"):
             kind = "registry"
-            texts, scan_errors = registry_license_texts(name, version_out)
-            license_expr, license_status, reason = resolve_registry_license(declared_raw, texts)
-            if scan_errors and license_status == "unknown":
-                reason = "; ".join(scan_errors + ([reason] if reason else []))
+            key = (name, version_out)
+            if key in provenance_by_key:
+                texts, license_provenance, prov_errors = verify_provenance_entry(
+                    provenance_by_key[key],
+                    pkg,
+                    meta,
+                    provenance.get("provenanceDir"),
+                )
+                if prov_errors:
+                    normalized_declared, _ = parse_spdx_expression(declared_raw or "")
+                    texts = []
+                    license_expr = normalized_declared or "UNKNOWN"
+                    license_status = "unknown"
+                    reason = (
+                        "pinned license provenance rejected: " + "; ".join(prov_errors)
+                    )
+                    license_source = (
+                        "pinned license provenance rejected; package remains UNKNOWN"
+                    )
+                    provenance_rejections.extend(
+                        f"{package_key}: {error}" for error in prov_errors
+                    )
+                else:
+                    license_expr = license_provenance["spdxExpression"]
+                    license_status = "traceable"
+                    reason = ""
+                    license_source = (
+                        f"pinned license provenance {provenance.get('manifestPath')} "
+                        f"@ {license_provenance['upstreamCommit']} "
+                        "(published .crate checksum+vcs, official raw URL/files and "
+                        "raw/LF-normalized hashes verified)"
+                    )
+                    provenance_verified_packages.append(package_key)
+            elif key in provenance_keys:
+                normalized_declared, _ = parse_spdx_expression(declared_raw or "")
+                texts = []
+                license_expr = normalized_declared or "UNKNOWN"
+                license_status = "unknown"
+                reason = (
+                    "pinned license provenance entry invalid/rejected; "
+                    "see licenseProvenance errors"
+                )
+                license_source = "pinned license provenance rejected; package remains UNKNOWN"
+            else:
+                texts, scan_errors = registry_license_texts(name, version_out)
+                license_expr, license_status, reason = resolve_registry_license(
+                    declared_raw, texts
+                )
+                if scan_errors and license_status == "unknown":
+                    reason = "; ".join(scan_errors + ([reason] if reason else []))
+                if license_status == "unknown":
+                    reason = (
+                        (reason + "; " if reason else "")
+                        + "no verified pinned license provenance entry"
+                    )
             check_pinned_notice_files([], name)
             for item in texts:
                 license_files.append(make_license_record(item, package_key))
             bundle_paths = sorted({item["bundlePath"] for item in license_files})
             notice_files = bundle_paths
             notice_required = bool(license_files)
-            license_source = (
-                "Cargo metadata SPDX/license expression + bundled crate license/notice texts "
-                "(normalized, SHA-256 hashed)"
-                if license_status == "traceable"
-                else "Cargo metadata SPDX/license expression + local crate text scan (incomplete/UNKNOWN)"
-            )
+            if license_source == "UNKNOWN" or not license_source:
+                license_source = (
+                    "Cargo metadata SPDX/license expression + bundled crate license/notice texts "
+                    "(normalized, SHA-256 hashed)"
+                    if license_status == "traceable"
+                    else "Cargo metadata SPDX/license expression + local crate text scan (incomplete/UNKNOWN)"
+                )
             if license_status == "unknown":
                 unknowns.append(
                     {
@@ -1109,6 +1705,7 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
                 "noticeRequired": notice_required,
                 "noticeFiles": sorted(set(notice_files)),
                 "licenseFiles": license_files,
+                **({"licenseProvenance": license_provenance} if license_provenance else {}),
             }
         )
 
@@ -1118,6 +1715,13 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
     for item in both_parties:
         item["usedBy"] = sorted(set(item["usedBy"]))
         item["sourceFiles"] = sorted(set(item["sourceFiles"]))
+    provenance_stale = sorted(provenance.get("stale") or [])
+    provenance_issue_lines = (
+        provenance_errors
+        + provenance_rejections
+        + [f"stale provenance entry {item} is not present in Cargo.lock" for item in provenance_stale]
+    )
+    provenance_issue_count = len(provenance_issue_lines)
 
     # Deterministic generated NOTICES (notice/attribution index + remaining UNKNOWN).
     unknown_lines = [
@@ -1137,6 +1741,9 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         f"{len(both_parties)} unique normalized texts",
         f"- Lockfile SHA-256: `{inputs['lock_hash']}`",
         f"- Pinned Rune: `{pin.get('rune_git')}` @ `{rune_rev}`",
+        f"- Pinned registry license provenance: `{provenance.get('manifestPath')}` "
+        f"sha256=`{provenance.get('manifestSha256')}`; "
+        f"verified={len(provenance_verified_packages)}; issueCount={provenance_issue_count}",
         f"- Legal advice: false; remaining UNKNOWN blocks `--require-clear`.",
         "",
         "## Pinned Rune obligations (preserved)",
@@ -1146,9 +1753,44 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         "- `rune-svg`: `MIT AND BSD-3-Clause` with `RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt`.",
         "- `rune-text-fonts`: `MIT AND OFL-1.1` with `Inter-LICENSE.txt` and",
         "  `IBMPlexMono-LICENSE.txt`.",
-        "- `rune-a11y`: **UNKNOWN** — AccessKit (Apache-2.0 OR MIT), Chromium",
-        "  BSD-style and kurbo (Apache-2.0 OR MIT) notices remain in",
-        "  `RUNE-A11Y-THIRD_PARTY_NOTICES.md` and are not reduced to cleared SPDX.",
+        "- `rune-a11y`: **UNKNOWN** — pinned Cargo.toml/THIRD_PARTY_NOTICES identify",
+        "  AccessKit (Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo",
+        "  (Apache-2.0 OR MIT) derived portions; exact upstream versions/license",
+        "  texts and file-level boundaries are not pinned, so no SPDX composition",
+        "  or legal conclusion is invented. See `runeA11yReview` in",
+        "  `THIRD_PARTY_INVENTORY.json`.",
+        "",
+        "## Registry license provenance (engineering evidence, not legal advice)",
+        "",
+        f"- Manifest: `{provenance.get('manifestPath')}` (schema 1), "
+        f"sha256=`{provenance.get('manifestSha256')}`, entries={provenance.get('entries')}.",
+        "- Verified against Cargo.lock source/checksum, published `.crate` archive",
+        "  checksum and `.cargo_vcs_info.json`, Cargo metadata repository/license,",
+        "  exact official raw GitHub URLs and stored raw/LF-normalized hashes.",
+        f"- Verified packages: {', '.join(f'`{item}`' for item in sorted(provenance_verified_packages)) or 'none'}.",
+        "- OR expressions/options are preserved explicitly; no license option is",
+        "  elected and no legal conclusion is drawn by this inventory.",
+        "- Provenance issues (missing/wrong/stale/rejected/tampered) leave packages",
+        "  UNKNOWN and/or block `--require-clear`: "
+        + (
+            "; ".join(f"`{line}`" for line in provenance_issue_lines)
+            if provenance_issue_lines
+            else "none"
+        ),
+        "",
+        "## rune-a11y review mapping (UNKNOWN, no legal conclusion)",
+        "",
+        "- Workspace `Cargo.toml` declares MIT; `crates/rune-a11y/Cargo.toml` sets",
+        "  `license.workspace = true` (Rune-authored code).",
+        "- Pinned `crates/rune-a11y/THIRD_PARTY_NOTICES.md` identifies derived",
+        "  portions: AccessKit (Apache-2.0 OR MIT; macOS/Windows/Linux/Android",
+        "  bridges and accessibility tree/text semantics), Chromium (BSD-style;",
+        "  role/attribute abstractions derived via AccessKit), and kurbo",
+        "  (Apache-2.0 OR MIT; Point/Vec2/Size/Rect/Affine in src/geometry.rs).",
+        "- Missing evidence: exact upstream versions/commits, upstream license",
+        "  texts, and full file-level derivation boundaries/headers are not in",
+        "  the pinned checkout; the Chromium notice gives no SPDX id/full text.",
+        "- Effective combined SPDX expression: UNKNOWN; no legal conclusion.",
         "",
         "## Remaining UNKNOWN / unresolved license packages",
         "",
@@ -1171,11 +1813,16 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         "",
     ]
     for entry in entries:
+        provenance_note = ""
+        if entry.get("licenseProvenance"):
+            provenance_note = (
+                f" provenanceCommit={entry['licenseProvenance'].get('upstreamCommit')}"
+            )
         unknown_lines.append(
             f"- `{entry['name']}@{entry['version']}` [{entry['kind']}] "
             f"license={entry['license']} status={entry['licenseStatus']} "
             f"direct={str(entry['direct']).lower()} releaseGraph={str(entry['releaseGraph']).lower()} "
-            f"texts={len(entry['licenseFiles'])}"
+            f"texts={len(entry['licenseFiles'])}{provenance_note}"
         )
     unknown_lines += [
         "",
@@ -1196,11 +1843,15 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         "# ProxyBot Desktop third-party license and notice texts (generated)",
         "",
         "Generated by `.github/scripts/desktop_release_inventory.py`. Every text",
-        "below was read from local fetched registry `.crate` archives or the",
-        "pinned Rune git checkout, LF-normalized, sorted and SHA-256 hashed.",
+        "below was read from local fetched registry `.crate` archives, the",
+        "pinned registry license provenance manifest (stored raw upstream bytes,",
+        "raw and LF-normalized SHA-256 verified) or the pinned Rune git checkout,",
+        "LF-normalized, sorted and SHA-256 hashed.",
         "This is an engineering notice bundle, not legal advice.",
         "",
         f"Lockfile SHA-256: `{inputs['lock_hash']}`; Rune rev `{rune_rev}`.",
+        f"Registry license provenance manifest: `{provenance.get('manifestPath')}` "
+        f"sha256=`{provenance.get('manifestSha256')}`.",
         f"Packages: {len(entries)}; UNKNOWN: {len(unknowns)}; unique texts: {len(both_parties)}.",
         "",
         "## Unique license and notice texts",
@@ -1247,8 +1898,13 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
         "unique_license_texts": len(both_parties),
         "license_text_bytes": sum(item["bytes"] for item in both_parties),
         "bundle_license_files": len(bundle_records),
+        "provenance_manifest_entries": provenance.get("entries", 0),
+        "provenance_verified_packages": len(provenance_verified_packages),
+        "provenance_manifest_errors": provenance_issue_count,
+        "stale_provenance_entries": len(provenance_stale),
         "clear_for_release": len(unknowns) == 0
-        and all(e["licenseStatus"] == "traceable" for e in entries),
+        and all(e["licenseStatus"] == "traceable" for e in entries)
+        and provenance_issue_count == 0,
         "unknown_packages": sorted(u["id"] for u in unknowns),
     }
 
@@ -1267,6 +1923,8 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
             "rune_selected_features": pin.get("selected_features"),
             "rune_active_crates": len(pin.get("active_crates") or []),
             "rune_verified_blob_count": pin.get("verified_blob_count"),
+            "license_provenance_manifest": PROVENANCE_REL,
+            "license_provenance_manifest_sha256": provenance.get("manifestSha256"),
             "third_party_notices_input": "desktop/THIRD_PARTY_NOTICES.md",
             "third_party_notices_input_sha256": inputs["third_party_sha256"],
             "root_license_sha256": inputs["root_license_sha256"],
@@ -1278,6 +1936,17 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
             "legal_advice": False,
         },
         "summary": summary,
+        "licenseProvenance": {
+            "manifestPath": provenance.get("manifestPath"),
+            "manifestSha256": provenance.get("manifestSha256"),
+            "schemaVersion": PROVENANCE_SCHEMA_VERSION,
+            "entries": provenance.get("entries", 0),
+            "verifiedPackages": sorted(provenance_verified_packages),
+            "staleEntries": provenance_stale,
+            "issues": provenance_issue_lines,
+            "legalAdvice": False,
+        },
+        "runeA11yReview": rune_a11y_review,
         "licensePolicy": {
             "unknownBlocksStable": True,
             "clearanceCondition": (
@@ -1308,7 +1977,30 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
             "registryPolicy": (
                 "declared license parsed as SPDX (legacy A/B slash forms normalized to A OR B); "
                 "crate license/notice text files collected from local fetched .crate; missing "
-                "text or malformed SPDX remains UNKNOWN"
+                "text or malformed SPDX remains UNKNOWN; a pinned provenance manifest entry "
+                "is verified against Cargo.lock checksum/source, the published .crate "
+                "archive/.cargo_vcs_info.json, Cargo metadata repository/license, official "
+                "raw GitHub URL, explicit SPDX options and raw/LF text hashes; invalid, "
+                "missing or stale provenance leaves the package UNKNOWN"
+            ),
+            "licenseProvenance": {
+                "manifestPath": PROVENANCE_REL,
+                "manifestSha256": provenance.get("manifestSha256"),
+                "entries": provenance.get("entries", 0),
+                "verifiedPackages": sorted(provenance_verified_packages),
+                "sources": (
+                    "official upstream GitHub raw LICENSE/COPYING/NOTICE-equivalent "
+                    "files at the exact commit recorded by the published crate "
+                    ".cargo_vcs_info.json; raw bytes and LF-normalized hashes are "
+                    "stored in the pinned manifest directory"
+                ),
+            },
+            "runeA11yReview": (
+                "pinned fe9b5cf Cargo.toml/THIRD_PARTY_NOTICES reviewed; "
+                "AccessKit (Apache-2.0 OR MIT), Chromium (BSD-style) and kurbo "
+                "(Apache-2.0 OR MIT) derived portions identified, but upstream "
+                "versions/license texts and file-level boundaries are not pinned; "
+                "effective SPDX remains UNKNOWN, no legal conclusion"
             ),
         },
         "licenses": inputs["licenses"],
@@ -1374,6 +2066,37 @@ def build_outputs(inputs: dict) -> tuple[dict, dict, dict[str, bytes]]:
             )
         if entry.get("checksum"):
             properties.append({"name": "proxybot:cargo_checksum", "value": entry["checksum"]})
+        if entry.get("licenseProvenance"):
+            provenance_record = entry["licenseProvenance"]
+            provenance_files = provenance_record.get("files") or []
+            properties.extend(
+                [
+                    {
+                        "name": "proxybot:license_provenance_manifest",
+                        "value": str(provenance_record.get("manifestPath")),
+                    },
+                    {
+                        "name": "proxybot:license_provenance_commit",
+                        "value": str(provenance_record.get("upstreamCommit")),
+                    },
+                    {
+                        "name": "proxybot:license_provenance_raw_sha256",
+                        "value": ",".join(
+                            sorted({str(f.get("rawSha256")) for f in provenance_files})
+                        ),
+                    },
+                    {
+                        "name": "proxybot:license_provenance_lf_sha256",
+                        "value": ",".join(
+                            sorted({str(f.get("lfSha256")) for f in provenance_files})
+                        ),
+                    },
+                    {
+                        "name": "proxybot:spdx_options",
+                        "value": ",".join(provenance_record.get("spdxOptions") or []),
+                    },
+                ]
+            )
         component = {
             "type": "library",
             "bom-ref": ref,
@@ -1472,6 +2195,10 @@ def require_clear_failures(inventory: dict) -> list[str]:
         )
     if summary.get("clear_for_release") is not True:
         failures.append("inventory summary clear_for_release is not true")
+    if summary.get("provenance_manifest_errors", 0):
+        failures.append(
+            f"{summary.get('provenance_manifest_errors')} license provenance issues block stable and release"
+        )
     for entry in inventory.get("packages") or []:
         if entry.get("licenseStatus") != "traceable":
             failures.append(
