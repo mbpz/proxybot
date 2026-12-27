@@ -1,0 +1,14 @@
+cargo_deny_exit=0
+license_inventory_check_exit=0
+release_assets_test_exit=0
+release_tag_validator_exit=0
+minimal_test_exit=0
+minimal_clippy_exit=0
+minimal_fmt_exit=1
+package_exit=0
+archive_check_exit=0
+rc_smoke_exit=0
+workflow_yaml_exit=0
+workflow_yaml_ruby_exit=0
+signing_preflight_dry_run_exit=0
+singbox_audit_exit=0

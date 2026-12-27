@@ -150,9 +150,20 @@ import sys
 
 root = Path(sys.argv[1])
 ci = (root / ".github/workflows/minimal-ci.yml").read_text()
-store = (root / "minimal/src/store.rs").read_text()
+# RequestPage moved from minimal/src/store.rs to proxybot-core when the
+# engine/core split landed (MIN-45/MIN-39); follow the definition so this
+# release-workflow guard keeps checking the real paginated contract.
+store = "\n".join(
+    path.read_text()
+    for path in [
+        root / "minimal/src/store.rs",
+        root / "crates/proxybot-core/src/request.rs",
+        root / "crates/proxybot-engine/src/store.rs",
+    ]
+    if path.is_file()
+)
 if not re.search(r"pub struct RequestPage\s*\{[^}]*\bpub items:\s*Vec<RequestSummary>", store, re.S):
-    raise SystemExit("RequestPage.items contract not found in store.rs")
+    raise SystemExit("RequestPage.items contract not found in store/core/engine sources")
 if "Invoke-RestMethod 'http://127.0.0.1:18899/api/requests'" not in ci:
     raise SystemExit("Windows smoke no longer queries /api/requests")
 if "$requests = Invoke-RestMethod 'http://127.0.0.1:18899/api/requests'" in ci:

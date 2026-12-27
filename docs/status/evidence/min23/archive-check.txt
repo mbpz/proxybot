@@ -1,0 +1,12 @@
+entries:
+proxybot
+LICENSE
+THIRD_PARTY.md
+THIRD_PARTY_INVENTORY.json
+THIRD_PARTY_SBOM.cdx.json
+THIRD_PARTY_LICENSES.md
+uninstall.sh
+checksum:
+proxybot-min-aarch64-apple-darwin.tar.gz: OK
+forbidden-entry-scan:
+none

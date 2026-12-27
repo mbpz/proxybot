@@ -54,6 +54,9 @@ pass "checksum file verified ($ACTUAL)"
 tar -tzf "$ARCHIVE" | grep -qx proxybot && pass "archive has proxybot" || fail "archive missing proxybot"
 tar -tzf "$ARCHIVE" | grep -qx LICENSE && pass "archive has LICENSE" || fail "archive missing LICENSE"
 tar -tzf "$ARCHIVE" | grep -qx THIRD_PARTY.md && pass "archive has THIRD_PARTY" || fail "archive missing THIRD_PARTY"
+for f in THIRD_PARTY_INVENTORY.json THIRD_PARTY_SBOM.cdx.json THIRD_PARTY_LICENSES.md; do
+  tar -tzf "$ARCHIVE" | grep -qx "$f" && pass "archive has $f" || fail "archive missing $f"
+done
 tar -tzf "$ARCHIVE" | grep -qx uninstall.sh && pass "archive has uninstall.sh" || fail "archive missing uninstall.sh"
 if tar -tzf "$ARCHIVE" | grep -qi sing-box; then fail "archive contains sing-box"; else pass "no sing-box in archive"; fi
 
@@ -71,6 +74,9 @@ PROXYBOT_LOCAL_ARCHIVE="$ARCHIVE" PROXYBOT_PREFIX="$PREFIX" sh "$INSTALL_SH" >"$
   && pass "install.sh" || { fail "install.sh"; cat "$TMP/install.log"; exit 1; }
 [ -x "$BIN" ] && pass "installed binary" || fail "installed binary missing"
 [ -f "$PREFIX/share/proxybot/LICENSE" ] && pass "installed LICENSE" || fail "installed LICENSE missing"
+for f in THIRD_PARTY.md THIRD_PARTY_INVENTORY.json THIRD_PARTY_SBOM.cdx.json THIRD_PARTY_LICENSES.md; do
+  [ -f "$PREFIX/share/proxybot/$f" ] && pass "installed $f" || fail "installed $f missing"
+done
 EXPECTED_VERSION="$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$ROOT/minimal/Cargo.toml" | head -1)"
 [ "$("$BIN" --version)" = "proxybot $EXPECTED_VERSION" ] && pass "version $EXPECTED_VERSION" || fail "wrong version: $("$BIN" --version)"
 

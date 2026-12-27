@@ -5,7 +5,7 @@ gates for ProxyBot. It is **an engineering boundary, not legal advice**. Before
 bundling, modifying or commercially distributing ProxyBot with sing-box, have a
 qualified open-source licensing professional review the obligations.
 
-## Current distribution facts (verified in repository, 2026-12-25)
+## Current distribution facts (verified in repository; updated 2026-12-27 for MIN-23)
 
 | Item | Value |
 | --- | --- |
@@ -17,26 +17,32 @@ qualified open-source licensing professional review the obligations.
 | Tested validation baseline | sing-box v1.14.4, revision `c005f35300ce76427dc285481ec5695f5b179cd2`, Go 1.26.10, tags include `with_gvisor`, `with_quic` (from earlier validation record) |
 | Runtime version check | **not enforced**; gateway checks binary path and runs `sing-box check -c <config>`, then launches; no `sing-box version`/revision/build-tag validation |
 | Where binary comes from | operator supplies via `--singbox`, `PROXYBOT_SINGBOX_BIN`, known paths or `PATH` |
-| macOS code signing | **not signed / not notarized** |
-| Windows code signing | no Authenticode step in packaging/release workflow |
+| macOS code signing | **not signed / not notarized for published 2.0.0 and 2.1.1**; the next tag release workflow is gated on Developer ID/hardened runtime/notarization secrets, with no credentials configured here (BLOCKED, no signed release exists) |
+| Windows code signing | no Authenticode step in packaging/release workflow (`unsigned` in the release manifest) |
+| Rust release artifact | Rust-native WireGuard-first Gateway path is compiled in; no sing-box binary/source is bundled, linked or redistributed. Legacy `gateway start` default selection remains SingBox Beta compatibility until MIN-26; WireGuard is explicit `--transport wireguard` |
 
 ### Repository evidence
 
 - `minimal/THIRD_PARTY.md:3-14` — ProxyBot is MIT; Gateway Beta does not bundle
   sing-box; operator installs it separately; tested v1.14.4 with `with_gvisor`.
-- Packaging contains only ProxyBot's binary and notices:
-  - `minimal/package.sh:8-18` (macOS): `proxybot`, `LICENSE`,
-    `THIRD_PARTY.md`, `uninstall.sh` + SHA-256.
-  - `minimal/package.ps1:7-23` (Windows): `proxybot.exe`, `LICENSE`,
-    `THIRD_PARTY.md` + SHA-256.
-  - `.github/workflows/minimal-release.yml:88-102` and `:113-132` build and
-    upload those same archives; `:134-162` publishes them.
-  - `.github/workflows/minimal-ci.yml:44-53` checks the macOS archive manifest
-    and rejects any entry matching `sing-box`.
-  - `minimal/install.sh:81-103` downloads/extracts only the ProxyBot archive and
-    checksum; `:117-118` only prints a hint to install sing-box separately.
+- Packaging contains only ProxyBot's binary and notices/inventory:
+  - `minimal/package.sh` (macOS): `proxybot`, `LICENSE`, `THIRD_PARTY.md`,
+    `THIRD_PARTY_INVENTORY.json`, `THIRD_PARTY_SBOM.cdx.json`,
+    `THIRD_PARTY_LICENSES.md`, `uninstall.sh` + SHA-256.
+  - `minimal/package.ps1` (Windows): `proxybot.exe`, `LICENSE`,
+    `THIRD_PARTY.md`, the inventory/SBOM/license files + SHA-256.
+  - `.github/workflows/minimal-release.yml` build jobs package/upload those
+    same archives; `publish` generates `release-manifest.json` recording
+    source tag/commit and checksums/signing/license digests.
+  - `.github/workflows/minimal-ci.yml` checks the macOS/Windows archive
+    manifests and rejects any entry matching `sing-box`.
+  - `minimal/install.sh` downloads/extracts only the ProxyBot archive and
+    checksum; its final hint still tells the operator to install sing-box
+    separately for the Beta compatibility path.
   - `git ls-files` shows no sing-box binary or vendored source in the repository
-    (only ProxyBot config/examples/docs).
+    (only ProxyBot config/examples/docs). The generated
+    `minimal/THIRD_PARTY_LICENSES.md` mentions sing-box only as a notice and
+    is not a bundled binary.
 - Config generation and process invocation:
   - `minimal/src/singbox_config.rs:133-203` builds JSON headers/outbounds/rules;
     `:226-234` routes TCP/80 to the transparent adapter and TCP/443 to the `mitm`
@@ -46,16 +52,26 @@ qualified open-source licensing professional review the obligations.
     `sing-box run -c <config>`.
   - `minimal/src/launchd.rs:134-152` accepts an explicit/env/known-path sing-box
     binary for the service plist.
-- No macOS signing/notarization implementation:
-  - `minimal/package.sh:8-18` and `.github/workflows/minimal-release.yml:55-132`
-    run `cargo build --release` and `tar`, then SHA-256; there is no `codesign`,
-    `notarytool`, `stapler` or `spctl` step and no signing secrets/config in the
-    repository.
+- macOS signing/notarization configuration (MIN-23):
   - The minimal CLI is distributed as a standalone tarball binary, not a signed
     `.app`/DMG bundle; no entitlements file is committed.
+  - `.github/workflows/minimal-release.yml` now gates macOS tag builds on
+    Developer ID Application credentials from CI secrets only; no literal
+    credential values are committed. `.github/scripts/macos-signing-preflight.sh`
+    reports `BLOCKED` when the required secret names are absent (the state in
+    this environment); `.github/scripts/macos-sign-and-notarize.sh` implements
+    hardened runtime signing, `notarytool ... --wait`, and `spctl` verification
+    with a non-secret signing report. A raw Mach-O CLI tarball is not staplable
+    (`stapling: not_applicable_raw_binary`), and no stapler receipt is claimed.
+  - No signed/notarized release has been produced. Published 2.0.0 and 2.1.1
+    assets were built by the earlier unsigned workflow and remain unsigned and
+    not notarized history. `minimal-trial-build.yml` artifacts remain unsigned
+    read-only trial builds, not a signed release.
   - ADR-0006 recorded a signed/notarized contract for the former Tauri desktop;
     ADR-0012 moved the active product to the minimal CLI, and ADR-0014 records
-    that the current minimal release outputs are unsigned/unnotarized.
+    the unsigned/unnotarized history. MIN-23 adds the workflow configuration and
+    dry-run checks only; actual credentials/notarization/Gatekeeper acceptance
+    remain blocked.
 
 ## Current Beta posture (satisfied vs open)
 
@@ -146,15 +162,31 @@ Before bundling, modifying, or offering commercial/external support:
 
 ### Current facts
 
-- The active minimal release workflow (`minimal/package.sh:8-18`,
-  `.github/workflows/minimal-release.yml:55-132`) builds a raw release binary,
-  archives it with notices, and publishes SHA-256 checksums.
-- There is no Developer ID signing, hardened-runtime configuration, notarization
-  or stapling step, and no signing credentials/workflow secret references.
-- Published macOS 2.0.0 and 2.1.1 assets were produced by this unsigned
-  workflow. Treat them as checksum-verified but **unsigned and not notarized**.
+- The active minimal release workflow builds a raw macOS release binary,
+  archives it with notices/inventory/SBOM/license texts, and publishes SHA-256
+  checksums plus a release manifest. Published macOS 2.0.0 and 2.1.1 assets
+  were produced by the earlier unsigned workflow. Treat them as
+  checksum-verified but **unsigned and not notarized**.
+- The tag release workflow now (MIN-23) requires Developer ID Application
+  credentials from CI secrets only; `.github/scripts/macos-signing-preflight.sh`
+  reports `BLOCKED` without them, and `.github/scripts/macos-sign-and-notarize.sh`
+  configures hardened runtime signing (`codesign --force --options runtime
+  --timestamp`), `notarytool submit --wait` and `spctl --assess --type execute`
+  verification. Credentials are absent in this environment: no signed or
+  notarized release exists.
+- A raw Mach-O CLI in a tar.gz has no `.app`/DMG/pkg bundle to staple; the
+  signing report records `stapling: not_applicable_raw_binary`, not a stapler
+  receipt. A future bundle/DMG/pkg flow must add `stapler validate` and
+  validate its own artifact. Apple's acceptance of a zip containing a bare
+  Mach-O CLI for notarization is `UNKNOWN` until a credentialed real run; the
+  fake-tool dry-run does not prove that.
 - There is no `.app` or DMG bundle; the artifact is a CLI binary in a tarball.
-  Windows packaging also has no Authenticode signing step.
+  Windows packaging also has no Authenticode signing step (release manifest
+  records `unsigned`).
+- The local dry-run test (`test-release-assets-and-signing.sh`) uses fake tools
+  only and never contacts Apple; it is not a real signature, notarization or
+  Gatekeeper acceptance receipt. Clean external-Mac Gatekeeper acceptance for
+  a signed/notarized artifact remains `UNKNOWN`/unverified.
 
 ### Gatekeeper experience (engineering caution, not a guarantee)
 
@@ -166,8 +198,11 @@ Before bundling, modifying, or offering commercial/external support:
 - Unsigned/unnotarized binaries can be warned about or blocked by Gatekeeper or
   enterprise policy; this repository does not claim universal launch success or
   provide instructions to disable Gatekeeper.
-- Current support statements must say signing/notarization is not provided, and
-  clean external Mac Gatekeeper acceptance remains unverified.
+- Current support statements must say published assets are unsigned/unnotarized
+  and that no signed release exists yet, and clean external Mac Gatekeeper
+  acceptance remains unverified. Do not describe the configured signing gate
+  or local fake-tool dry-run as a completed signature/notarization/Gatekeeper
+  receipt.
 
 ### Engineering recommendation before external/commercial distribution
 
@@ -206,13 +241,18 @@ Before bundling, modifying, or offering commercial/external support:
 git ls-files | grep -iE 'sing-box|singbox'
 # Only ProxyBot config/examples/docs paths are expected.
 
-# Packaging/release workflows should have no signing/notarization step:
-grep -rnE 'codesign|notarytool|stapler|spctl' minimal .github/workflows || true
+# Signing configuration is gated on CI secrets and must remain BLOCKED locally:
+bash .github/scripts/macos-signing-preflight.sh --dry-run
+# -> MACOS_SIGNING_STATUS: BLOCKED, missing CI secret names (values never printed)
+
+# Real signing scripts are only invoked by the release workflow with secrets:
+grep -rnE 'codesign|notarytool|stapler|spctl' .github/scripts .github/workflows minimal | head
 
 # For a built archive (local example):
 sh minimal/package.sh
 tar -tzf minimal/dist/proxybot-min-*.tar.gz
-# Expected entries: proxybot, LICENSE, THIRD_PARTY.md, uninstall.sh (no sing-box).
+# Expected entries: proxybot, LICENSE, THIRD_PARTY.md, THIRD_PARTY_INVENTORY.json,
+# THIRD_PARTY_SBOM.cdx.json, THIRD_PARTY_LICENSES.md, uninstall.sh (no sing-box).
 
 # Operator-side compatibility check (version not enforced by ProxyBot code):
 sing-box version

@@ -73,6 +73,9 @@ if [ -n "${PROXYBOT_LOCAL_ARCHIVE:-}" ]; then
   install -m 0755 "${TMP}/proxybot" "${PREFIX}/proxybot"
   [ -f "${TMP}/LICENSE" ] && install -m 0644 "${TMP}/LICENSE" "$PREFIX/share/proxybot/LICENSE"
   [ -f "${TMP}/THIRD_PARTY.md" ] && install -m 0644 "${TMP}/THIRD_PARTY.md" "$PREFIX/share/proxybot/THIRD_PARTY.md"
+  for f in THIRD_PARTY_INVENTORY.json THIRD_PARTY_SBOM.cdx.json THIRD_PARTY_LICENSES.md; do
+    [ -f "${TMP}/${f}" ] && install -m 0644 "${TMP}/${f}" "$PREFIX/share/proxybot/${f}"
+  done
   [ -f "${TMP}/uninstall.sh" ] && install -m 0755 "${TMP}/uninstall.sh" "$PREFIX/share/proxybot/uninstall.sh"
   echo "Installed $( "${PREFIX}/proxybot" --version ) to ${PREFIX}/proxybot"
   exit 0
@@ -100,6 +103,9 @@ mkdir -p "$PREFIX/share/proxybot"
 install -m 0755 "${TMP}/proxybot" "${PREFIX}/proxybot"
 install -m 0644 "${TMP}/LICENSE" "$PREFIX/share/proxybot/LICENSE"
 install -m 0644 "${TMP}/THIRD_PARTY.md" "$PREFIX/share/proxybot/THIRD_PARTY.md"
+for f in THIRD_PARTY_INVENTORY.json THIRD_PARTY_SBOM.cdx.json THIRD_PARTY_LICENSES.md; do
+  [ -f "${TMP}/${f}" ] && install -m 0644 "${TMP}/${f}" "$PREFIX/share/proxybot/${f}"
+done
 install -m 0755 "${TMP}/uninstall.sh" "$PREFIX/share/proxybot/uninstall.sh"
 
 echo
@@ -115,4 +121,5 @@ esac
 echo
 echo "Next:"
 echo "  proxybot start                 # explicit proxy + web UI (supported)"
-echo "  proxybot gateway start         # Gateway Beta (root; install sing-box separately)"
+echo "  proxybot gateway start         # Gateway Beta default: SingBox Beta compatibility (root; external sing-box)"
+echo "  proxybot gateway start --transport wireguard   # WireGuard RC opt-in (no root/TUN/pf/sing-box)"

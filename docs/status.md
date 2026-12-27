@@ -1,7 +1,9 @@
 # ProxyBot status
 
-Last updated: 2026-12-26 (published source version **2.1.1**, tag
-`minimal-v2.1.1`; the 2.0.1 candidate was never published, and the pushed
+Last updated: 2026-12-27 (published source version **2.1.1**, tag
+`minimal-v2.1.1`; MIN-23 adds an unpublished Rust-WireGuard-first Gateway
+Release readiness/license audit and signing gate; no new tag/release was
+published. The 2.0.1 candidate was never published, and the pushed
 `minimal-v2.1.0` tag produced no GitHub Release; both are superseded by 2.1.1)
 
 This is the single status overview. Phase records live under `docs/status/`.
@@ -71,7 +73,7 @@ physical-device evidence. `minimal-v2.0.0` was not modified.
 | --- | --- | --- |
 | Explicit HTTP proxy (macOS) | **Supported / default; published + hosted CI + physical-device evidence** | iPhone Safari/WeChat verified on 2.0.0; 2.1.1 additionally tested with a real Mi 10 over same-LAN explicit proxy (Chrome HTTPS with Android user CA; MIUI HTTPS limitation). Hosted clean ARM64 VM run `51904935024` verified published 2.1.1 assets, real macOS System-keychain trust, captured HTTPS, and uninstall cleanup (**PASS=87 FAIL=0**); it is not a physical Mac. No admin for explicit proxy. |
 | Explicit HTTP proxy (Windows x64) | **Published + hosted CI passed; physical-device lane Canceled (MIN-9, not passed)** | 2.1.1 ZIP is published and 2.0.0 remains published; CI passed tests, package, web UI/CA startup and explicit HTTP proxy smoke. Physical Windows x64 hardware was confirmed unavailable; the lane is Canceled, not passed and not pending. Copy-as-cURL is hidden on Windows until PowerShell quoting is verified. |
-| Gateway (TUN + sing-box) | **macOS Beta** | Not a Core support claim; see limitations. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed the non-interactive launchd/TUN/pf/recovery/crash-after-uninstall subset (`PASS=54 FAIL=0`). Interactive sleep/Wi-Fi/CIDR/phone and physical-Mac validation remain pending; this does not promote Gateway Beta. The Mi 10 evidence is explicit proxy only, not the Gateway phone path. |
+| Gateway (Rust WireGuard-first; SingBox Beta compatibility) | **macOS Beta** | Release binary ships the Rust-native WireGuard Release Candidate opt-in path (`--transport wireguard`; no root/TUN/pf/sing-box) and the explicit SingBox Beta compatibility path (root/TUN/pf + separately installed external GPL-3.0 sing-box, never bundled). Legacy `gateway start` default selection remains SingBox Beta compatibility until MIN-26 (MIN-29 boundary); no default switch by MIN-23. Not a Core support claim. 2.1.1 local fault-injection tests pass; GitHub-hosted ephemeral macOS root run `51898438567` passed the non-interactive launchd/TUN/pf/recovery/crash-after-uninstall subset (`PASS=54 FAIL=0`). Interactive sleep/Wi-Fi/CIDR/phone and physical-Mac validation remain pending; this does not promote Gateway Beta. The Mi 10 evidence is explicit proxy only, not the Gateway phone path. |
 | Passive sniff | Experimental / macOS only | Metadata only; no decryption |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | Historical research only; not the gateway implementation |
 
@@ -262,8 +264,11 @@ interactive sleep/Wi-Fi/phone and physical-Mac checks remain pending).
   distribution requiring GPL review. Current Beta keeps sing-box user-supplied
   and unmodified (ADR-0014); qualified legal review is not complete.
 - Signed/notarized macOS distribution and clean external Mac Gatekeeper
-  acceptance; current 2.0.0 macOS assets are checksum-verified but unsigned and
-  unnotarized (ADR-0014).
+  acceptance; published 2.0.0 and 2.1.1 macOS assets are checksum-verified but
+  unsigned and unnotarized (ADR-0014). MIN-23 configures a tag-release signing/
+  notarization gate with CI-secret inputs and a fake-tool dry-run; without Apple
+  credentials the gate is **BLOCKED** and no signed/notarized Gateway Release
+  exists. Clean external Mac Gatekeeper remains unverified (no receipt claimed).
 
 ## Known behavior
 
@@ -286,8 +291,11 @@ interactive sleep/Wi-Fi/phone and physical-Mac checks remain pending).
 - sing-box is a separate user-supplied GPL-3.0 process; ProxyBot does not bundle,
   redistribute or modify it. Gateway checks binary path and runs `sing-box check`;
   the documented v1.14.4 baseline is not enforced as an exact runtime version.
-  Release archives are checksum-verified only; the published 2.0.0 and 2.1.1
-  macOS assets are unsigned and not notarized (ADR-0014).
+  Release archives are checksum-verified and include the generated license
+  inventory, CycloneDX SBOM and collected third-party license texts (6
+  package-text gaps marked `UNKNOWN`); the published 2.0.0 and 2.1.1 macOS
+  assets are unsigned and not notarized (ADR-0014). No signed/notarized release
+  exists yet; the MIN-23 release signing gate is BLOCKED without CI secrets.
 - `confidence` is an association-strength label, not device authentication.
 
 ## Roadmap gates

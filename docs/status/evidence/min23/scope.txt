@@ -1,0 +1,26 @@
+base=3562649f78e4fbe9312a10be13e0c27c9a63b9c5
+branch=dsh/pb2-gw-r8-release-license
+worktree=.agents/worktrees/dsh-pb2-gw-r8-release-license
+issue=MIN-23 / GW-R8
+default_gateway_transport=SingBox (unchanged; MIN-26 owns default switch)
+not_done: main/push/Linear/tag/Release; desktop/Rune; cmux MIN-34 worktree; MIN-26 GA default switch; physical acceptance claims
+new_files:
+- minimal/tools/generate_license_inventory.py
+- minimal/THIRD_PARTY_INVENTORY.json
+- minimal/THIRD_PARTY_SBOM.cdx.json
+- minimal/THIRD_PARTY_LICENSES.md
+- .github/scripts/generate-release-manifest.py
+- .github/scripts/macos-signing-preflight.sh
+- .github/scripts/macos-sign-and-notarize.sh
+- .github/scripts/test-release-assets-and-signing.sh
+- docs/legal/gateway-dependency-audit.md
+- docs/gateway-release-notes.md
+- docs/status/2026-12-27-min23-gw-r8-release-license.md
+- docs/status/evidence/min23/*
+modified_scope:
+- packaging/installer: minimal/package.sh, minimal/package.ps1, minimal/install.sh, minimal/src/maintenance.rs, minimal/rc-smoke-test.sh
+- notices: minimal/THIRD_PARTY.md
+- workflows: .github/workflows/minimal-release.yml, minimal-trial-build.yml, minimal-ci.yml
+- release validator test: .github/scripts/test-validate-release-tag.sh (RequestPage moved to core)
+- docs: README.md, README.zh-CN.md, minimal/README.md, docs/status.md, docs/releasing.md, docs/release-checklist.md, docs/legal/sing-box.md, docs/gateway-beta.md, docs/getting-started.md, docs/index.md, docs/roadmap.md
+- not modified: minimal/Cargo.toml/lock, deny.toml (existing MIN-42 gate reused; no version/tag change), historical release notes/tags

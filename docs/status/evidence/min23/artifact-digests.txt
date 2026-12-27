@@ -1,0 +1,8 @@
+generated artifact digests:
+98a24f60064e921d94b0ac6c83a52f3254af106f8f2fddadacde48d862db940c  minimal/THIRD_PARTY_INVENTORY.json
+b8de216cb75a56d93ffc3dbefbe976ba7873a94a633b3d3cdd857b543e313c40  minimal/THIRD_PARTY_SBOM.cdx.json
+7a856acfc5afe91ff09224f1bc6bb7a437ff6f2ddc320f9ce6a0d66856c600b0  minimal/THIRD_PARTY_LICENSES.md
+6c5002208240945e659701872cf374bf9f69bdc0bf929d997b44d3571113fc5b  minimal/Cargo.lock
+local archive (not a published asset):
+bd89568673f7fe5a21fc04bf7b43f935e4ab8fb3ea8565813a26b46813399979  proxybot-min-aarch64-apple-darwin.tar.gz
+ 5196678 proxybot-min-aarch64-apple-darwin.tar.gz

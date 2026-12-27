@@ -1,16 +1,46 @@
 # Third-party components and notices
 
 ProxyBot's own source is MIT-licensed (see repository-root `LICENSE`). Release
-archives include `LICENSE` and this notice. The Gateway Beta does **not** bundle
-sing-box or any other standalone third-party binary; the Rust crates pinned in
-`minimal/Cargo.lock` are compiled/statically linked into the `proxybot` binary.
+archives include `LICENSE`, this notice guide, the generated
+`THIRD_PARTY_INVENTORY.json`, `THIRD_PARTY_SBOM.cdx.json` and
+`THIRD_PARTY_LICENSES.md`. The Gateway Release binary is Rust-first: the
+Rust-native WireGuard Release Candidate opt-in path (`--transport wireguard`)
+does not invoke sing-box and the archive contains no sing-box/GPL binary or
+source. SingBox Beta compatibility remains an external, operator-supplied
+GPL-3.0 process; it is **never bundled** by ProxyBot. The legacy `gateway
+start` default selection remains SingBox Beta compatibility until the MIN-26
+GA decision (see `docs/gateway-compatibility-migration.md`). The Rust crates
+pinned in `minimal/Cargo.lock` are compiled/statically linked into the
+`proxybot` binary.
 
-This file is an inventory and notice guide, not a legal opinion. The machine-
-readable license expressions come from the locked crate metadata and are
-enforced by `deny.toml` / `cargo-deny` (see "Supply-chain gate" below). Before
-external or commercial redistribution, review the actual notice/license texts
-of the crates in `minimal/Cargo.lock` and attach any texts required by their
-license terms.
+This file is an inventory and notice guide, not a legal opinion. The
+machine-readable license expressions come from the locked crate metadata and
+are enforced by `deny.toml` / `cargo-deny` (see "Supply-chain gate" below).
+Generated deterministic artifacts (committed at this revision; `--check`
+verified in CI):
+
+- `THIRD_PARTY_INVENTORY.json` — every locked package/version, declared
+  SPDX/license expression, checksum, source, direct/target membership, release
+  graph membership, license-file status, policy allow-list and `UNKNOWN` list.
+- `THIRD_PARTY_SBOM.cdx.json` — CycloneDX 1.5 JSON SBOM for the release graph
+  components (cargo purls, declared licenses, cargo checksums, repository).
+- `THIRD_PARTY_LICENSES.md` — collected upstream license/notice texts for the
+  release graph (255 external crates); 6 crates whose packages ship no license
+  file are explicitly marked **UNKNOWN** with declared expression/repository.
+
+Regenerate/verify:
+
+```bash
+python3 minimal/tools/generate_license_inventory.py
+python3 minimal/tools/generate_license_inventory.py --check
+```
+
+The generator uses only `minimal/Cargo.toml`, `minimal/Cargo.lock`,
+`deny.toml`, Cargo metadata/tree for the three release targets and the
+locked `.crate`/registry license files; no clock, network or host path is
+written into the artifacts. `UNKNOWN` entries are preserved in the inventory
+and must not be read as a completed legal review. A qualified licensing
+review before external/commercial distribution remains required.
 
 ## sing-box (not distributed)
 
@@ -20,6 +50,10 @@ license terms.
   `with_gvisor` and `with_quic`, unmodified upstream source.
 - ProxyBot does not bundle, redistribute or modify sing-box; the operator must
   install it separately and is responsible for its GPL compliance.
+- The Rust-native WireGuard Release Candidate opt-in path (`--transport
+  wireguard`) does not use sing-box. SingBox Beta compatibility is the only
+  path that invokes it, as a separate process; the legacy `gateway start`
+  default remains SingBox Beta compatibility until MIN-26.
 - Runtime checks the binary path and runs `sing-box check`; exact version/
   revision/build tags are documented, not enforced by runtime code.
 - If ProxyBot later bundles, modifies or commercially distributes sing-box,
@@ -29,13 +63,24 @@ license terms.
 ## Rust dependencies (statically linked)
 
 Inventory basis: `cargo metadata --locked --offline --format-version 1` for the
-locked graph: **298 packages including proxybot-min, 297 external packages**
+locked graph at this revision: **300 packages including the 3 workspace crates
+(`proxybot-min`, `proxybot-core`, `proxybot-engine`), 297 external packages**
 (including target-specific and non-release platform crates in the lockfile).
-`cargo-deny 0.22.3` with `deny.toml` evaluates the three release target graphs
-(`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`);
-its gate reports **259 crates** in that target-filtered graph, all with a
-declared SPDX license expression (no missing license metadata, no GPL/AGPL-only
-expression in the resolved graph).
+The generated `THIRD_PARTY_INVENTORY.json` records every one; the release graph
+union via `cargo tree --target <release-target> --edges normal,build` is **258
+packages (255 external + 3 workspace)**; the per-target unique counts are 250
+(aarch64-apple-darwin), 252 (x86_64-apple-darwin), 245
+(x86_64-pc-windows-msvc). The 42 locked external packages not reachable by
+those release target graphs are marked `inReleaseGraph: false` (dev-only,
+other-platform or optional/unreachable crates such as `r-efi`, `fiat-crypto`,
+`wasm-bindgen`, `winapi`); they are not in the release binary inventory.
+`cargo-deny 0.22.3` with `deny.toml` evaluates the three release target graphs;
+its gate reports **259 crates** in that cargo-deny target/filter graph (the
+small difference from the `cargo tree` union is cargo-deny's graph/feature
+selection), all with declared license metadata and no GPL/AGPL-only expression
+in the resolved release graph. The generated inventory records declared
+license expressions and license-file coverage per package; missing license
+metadata or missing license files are reported as `UNKNOWN`, never as success.
 
 ### Runtime vs dev-only / target scope
 
@@ -127,6 +172,25 @@ Direct dev-dependency (also transitive runtime via `hudsucker`): `hyper-rustls
   Unlicense, and Unicode-3.0; all accepted alternatives are covered by
   `deny.toml`'s explicit allow-list. Unknown registries and git sources are
   denied.
+
+### Notice bundle and text coverage
+
+`THIRD_PARTY_LICENSES.md` collects the `LICENSE*`, `COPYING*`, `NOTICE*` and
+`UNLICENSE*` files shipped inside each locked `.crate` for the release graph
+(458 files across 249 of the 255 external release-graph crates; 2,306,122 bytes
+of collected text (LF-normalized) before Markdown wrapping). Six release-graph packages ship no
+license/notice file in the crate package and are marked **UNKNOWN** in the
+bundle and `THIRD_PARTY_INVENTORY.json`:
+`alloc-stdlib 0.2.4`, `alloc-stdlib 0.3.0`, `asn1-rs-impl 0.2.0`,
+`boringtun 0.7.1`, `ioctl-sys 0.6.0`, `tun 0.5.5` (their declared expressions
+and repository URLs are listed, not fabricated text). This closes the MIN-42
+"no upstream texts in archives" packaging gap for the crates that ship texts,
+while keeping the remaining text gaps explicit as `UNKNOWN`; it is not a
+substitute for qualified legal review, and upstream license files should be
+checked if redistribution terms require a specific notice form. Release
+archives include this bundle with `THIRD_PARTY.md`, `LICENSE`,
+`THIRD_PARTY_INVENTORY.json` and `THIRD_PARTY_SBOM.cdx.json`; the release
+manifest also records the inventory/SBOM digests.
 
 ### Supply-chain gate
 

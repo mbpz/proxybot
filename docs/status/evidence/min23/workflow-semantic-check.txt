@@ -1,0 +1,2 @@
+workflow semantic checks:
+PASS release workflow: secret env mapping, preflight < build < sign < package, signing report upload, publish manifest, tag-only, trial unsigned/read-only

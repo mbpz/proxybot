@@ -1,0 +1,11 @@
+tracked sing-box paths:
+crates/proxybot-engine/src/gateway/singbox_config.rs
+docs/legal/sing-box.md
+docs/status/2026-12-27-min29-gw-r12-singbox-compat.md
+minimal/examples/singbox-mitm.json
+minimal/examples/singbox-socks.json
+minimal/examples/singbox-tun-mitm.json
+minimal/src/singbox_config.rs
+archive entries matching forbidden:
+inventory packages named sing-box:
+[]

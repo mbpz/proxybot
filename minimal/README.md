@@ -22,7 +22,8 @@ a physical Mac). Gateway Beta is macOS only.
 
 ```
 phone --Wi-Fi HTTP proxy--> computer:8088 --> MITM / classification / SQLite / web UI
-phone --Wi-Fi gateway-----> Mac TUN  --> Gateway Beta (macOS only)
+phone --Wi-Fi gateway-----> Mac TUN  --> SingBox Beta compatibility (macOS only)
+phone --WireGuard---------> Rust WG  --> WireGuard Release Candidate opt-in (macOS only)
 ```
 
 ## Modes
@@ -30,7 +31,7 @@ phone --Wi-Fi gateway-----> Mac TUN  --> Gateway Beta (macOS only)
 | Mode | Status | Device setting | Admin |
 | --- | --- | --- | --- |
 | Explicit HTTP proxy | **Supported / default on macOS; Windows release + CI passed, physical-device lane Canceled (hardware unavailable; not passed)** | Wi-Fi HTTP proxy `<computer>:8088` | No |
-| Gateway (TUN + sing-box) | **Beta / macOS only** | Wi-Fi gateway `<Mac>`, HTTP proxy off | Yes (TUN/pf) |
+| Gateway (Rust WireGuard-first; SingBox Beta compatibility) | **Beta / macOS only** | WireGuard RC opt-in (`--transport wireguard`); or Wi-Fi gateway for SingBox Beta compatibility | WireGuard: no; SingBox: root/TUN/pf |
 | Passive sniff | Experimental / macOS only | none (same interface) | Yes (BPF) |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | do not use | — |
 
@@ -279,12 +280,18 @@ sing-box, which is GPL-3.0 and supplied separately by the operator (tested
 baseline v1.14.4; exact version/revision/build tags are documented, not enforced
 at runtime—gateway startup checks the binary path and runs `sing-box check`).
 
-Release archives are checksum-verified only. Published 2.0.0 and 2.1.1 macOS
-assets are **unsigned and not notarized**; the release workflow has
-no codesign/notarize step. Gatekeeper behavior depends on download path, quarantine attributes and
-host/MDM policy; clean external Mac launch is not claimed until signing and
-notarization are added. Commercial/external distribution requires qualified
-license review plus signing/notarization gates. See
+Published 2.0.0 and 2.1.1 macOS archives are checksum-verified only and remain
+**unsigned and not notarized** history. The next tag release workflow is gated
+on Developer ID Application/hardened-runtime/notarization credentials from CI
+secrets; without credentials the gate is `BLOCKED` and no signed/notarized
+Gateway Release exists. Local trial builds are unsigned and not a Release.
+Gatekeeper behavior depends on download path, quarantine attributes and
+host/MDM policy; clean external Mac launch is not claimed until a real signed
+artifact is verified. Release archives include the generated dependency
+inventory, CycloneDX SBOM and collected third-party license texts; see
+`THIRD_PARTY.md` and `docs/legal/gateway-dependency-audit.md`. Commercial/
+external distribution requires qualified license review plus signing/
+notarization gates. See
 [`docs/legal/sing-box.md`](../docs/legal/sing-box.md) and
 [ADR-0014](../docs/adr/0014-distribution-licensing-and-macos-signing.md).
 

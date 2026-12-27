@@ -18,6 +18,9 @@ try {
     Copy-Item $binary (Join-Path $staging 'proxybot.exe')
     Copy-Item 'LICENSE' $staging
     Copy-Item 'minimal/THIRD_PARTY.md' $staging
+    Copy-Item 'minimal/THIRD_PARTY_INVENTORY.json' $staging
+    Copy-Item 'minimal/THIRD_PARTY_SBOM.cdx.json' $staging
+    Copy-Item 'minimal/THIRD_PARTY_LICENSES.md' $staging
     Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $archive
     $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
     "$hash  $asset" | Set-Content -Encoding ascii "$archive.sha256"

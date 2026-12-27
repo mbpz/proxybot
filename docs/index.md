@@ -70,10 +70,14 @@ Then:
 | Mode | Status | Device setup | Admin |
 | --- | --- | --- | --- |
 | HTTP proxy | **Supported / default** (macOS + real Mi 10 explicit-proxy evidence; Windows release + CI passed, physical-device lane Canceled — not passed) | Wi-Fi HTTP proxy `<computer>:8088` | No |
-| Gateway Beta | macOS Beta | Wi-Fi gateway `<Mac>`, proxy off | Yes |
+| Gateway Beta | macOS Beta; Rust WireGuard-first release artifact | WireGuard RC opt-in (`--transport wireguard`) or Wi-Fi gateway for SingBox Beta compatibility | WireGuard: no; SingBox: root/TUN/pf |
 
-The HTTP proxy does not change host routing. On macOS, Gateway uses TUN + sing-box + pf
-route-to and needs a compatible sing-box binary with `-tags with_gvisor`.
+The HTTP proxy does not change host routing. On macOS, the Rust-native WireGuard
+Release Candidate opt-in path needs no root/TUN/pf/sing-box; the explicit
+SingBox Beta compatibility path uses TUN + pf + a separately installed GPL-3.0
+sing-box binary with `-tags with_gvisor` (never bundled). The legacy `gateway
+start` default remains SingBox Beta compatibility until MIN-26; see
+[Gateway Beta](gateway-beta.md).
 
 ## What it records
 

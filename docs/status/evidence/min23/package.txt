@@ -1,0 +1,2 @@
+    Finished `release` profile [optimized] target(s) in 0.19s
+built minimal/dist/proxybot-min-aarch64-apple-darwin.tar.gz

@@ -1,0 +1,5 @@
+Ignoring ffi-1.15.5 because its extensions are not built. Try: gem pristine ffi --version 1.15.5
+Ignoring ffi-1.13.1 because its extensions are not built. Try: gem pristine ffi --version 1.13.1
+RUBY_OK .github/workflows/minimal-release.yml
+RUBY_OK .github/workflows/minimal-trial-build.yml
+RUBY_OK .github/workflows/minimal-ci.yml

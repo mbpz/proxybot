@@ -1,0 +1,8 @@
+BLOCKED/UNKNOWN (not executed in this environment):
+1. Real Apple Developer ID Application signature: no credentials; release workflow gate fails at preflight by design.
+2. Real Apple notarization (notarytool Accepted) and spctl verification: no credentials; also raw Mach-O CLI zip acceptance by Apple notary is UNKNOWN until real run.
+3. Stapling: not applicable to raw CLI tarball (no .app/./dmg/pkg); stapler receipt not claimed.
+4. Clean external macOS Gatekeeper install/launch: requires signed/notarized artifact and external Mac; not executed; no receipt claimed.
+5. Physical external Mac/Intel/Windows/phone Gateway acceptance (MIN-24/MIN-9/MIN-10): not executed here; CI/dry-run/fake-tool tests are not physical acceptance.
+6. Windows Authenticode/SmartScreen: not configured; release manifest records unsigned.
+7. Qualified open-source/GPL legal review: not performed; 6 license-text packages remain UNKNOWN (declared expressions recorded).

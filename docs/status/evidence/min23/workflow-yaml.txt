@@ -1,0 +1,3 @@
+OK .github/workflows/minimal-release.yml jobs= ['validate', 'supply-chain', 'build', 'build-windows', 'publish']
+OK .github/workflows/minimal-trial-build.yml jobs= ['prepare', 'build', 'build-windows']
+OK .github/workflows/minimal-ci.yml jobs= ['test', 'windows', 'supply-chain']

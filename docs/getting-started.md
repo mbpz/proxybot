@@ -139,9 +139,12 @@ If the CA page is unreachable from the device:
 
 ## Gateway Beta
 
-Gateway is macOS only. It uses TUN + sing-box and is a separate Beta path. It requires root and a
-user-supplied sing-box built with `-tags with_gvisor`; see
-[Gateway Beta](gateway-beta.md).
+Gateway is macOS only and is a separate Beta path. The release binary ships the
+Rust-native WireGuard Release Candidate opt-in path (`--transport wireguard`;
+no root/TUN/pf/sing-box); the explicit SingBox Beta compatibility path retains
+TUN + pf + root and requires a separately installed, non-bundled sing-box built
+with `-tags with_gvisor`. The legacy `gateway start` default remains SingBox
+Beta compatibility until MIN-26; see [Gateway Beta](gateway-beta.md).
 
 ## Uninstall / update
 

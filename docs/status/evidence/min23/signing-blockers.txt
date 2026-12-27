@@ -1,0 +1,16 @@
+MACOS_SIGNING_STATUS: BLOCKED
+Required CI secret names (values not read or printed):
+- MACOS_DEVELOPER_ID_P12_BASE64
+- MACOS_DEVELOPER_ID_P12_PASSWORD
+- MACOS_KEYCHAIN_PASSWORD
+- APPLE_NOTARY_KEY_ID
+- APPLE_NOTARY_ISSUER_ID
+- APPLE_NOTARY_KEY_P8_BASE64
+Optional: MACOS_SIGNING_IDENTITY
+Required evidence before a signed Gateway Release exists:
+- real tag run with these CI secrets configured: preflight READY, codesign --options runtime --timestamp, codesign --verify, notarytool Accepted, spctl accepted, signing-report JSONs
+- release-manifest.json generated and checked by publish job
+- clean external macOS Gatekeeper install/launch (browser/quarantine + terminal paths) for the signed/notarized asset
+- qualified licensing review (and resolution of 6 UNKNOWN license-text packages)
+- physical external-Mac/Intel/Windows/phone evidence where claimed (MIN-24 separate)
+Not claimed: any signature, notarization, stapling (N/A raw CLI), Gatekeeper or physical acceptance receipt.

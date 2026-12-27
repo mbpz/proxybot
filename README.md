@@ -8,7 +8,9 @@
 
 ProxyBot is a lightweight MITM traffic debugger for mobile and test devices.
 One Rust binary provides an explicit HTTP proxy, a local web UI, a locally
-generated CA, and an optional macOS Gateway Beta (TUN + sing-box).
+generated CA, and an optional macOS Gateway Beta (Rust-native WireGuard-first;
+explicit SingBox Beta compatibility uses a separately installed GPL-3.0
+sing-box that is never bundled).
 
 Use ProxyBot only on devices, applications, and networks you own or are
 authorized to test. Captured traffic, private keys, and certificates are
@@ -24,8 +26,10 @@ sensitive.
   Copy as cURL for `sh`/`zsh` on macOS.
 - **Rules** — editable YAML app classification by domain suffix and a
   passthrough list for pinned apps.
-- **Gateway Beta** — transparent TUN capture for devices that do not support an
-  HTTP proxy; macOS only.
+- **Gateway Beta** — macOS-only transparent Gateway. The Rust-native WireGuard
+  Release Candidate opt-in path needs no root/TUN/pf/sing-box; the explicit
+  SingBox Beta compatibility path keeps the TUN + external GPL-3.0 sing-box
+  boundary. No sing-box binary/source is bundled. See [Gateway Beta](docs/gateway-beta.md).
 
 ## Install
 
@@ -173,8 +177,11 @@ on phones must be removed manually. System Keychain removal may require
   hardware validation claim.
 - **Gateway Beta** is macOS only and has additional routing and compatibility
   limits. It is not covered by the Core HTTP-proxy support claim.
-- **Signing:** macOS archives are checksum-verified but not Developer ID signed
-  or notarized. Gatekeeper behavior depends on how the archive is downloaded.
+- **Signing:** published macOS archives are checksum-verified but not Developer
+  ID signed or notarized. The next tag release workflow now requires Apple
+  Developer ID/hardened-runtime/notarization credentials from CI secrets; no
+  signed/notarized Gateway Release exists yet (the gate is BLOCKED without
+  credentials). Gatekeeper behavior depends on how the archive is downloaded.
 - **Native desktop spike (MIN-32 / MIN-43 / PB2-D0, Rune):** conditional-go for D1
   discovery only, with D3 held; not part of the shipping app, not integrated into
   `minimal/`, and not verified on Windows, with real OS IME, physical clipboard,
@@ -200,6 +207,7 @@ sh minimal/rc-smoke-test.sh          # clean-install/HTTP/HTTPS/uninstall smoke
 - [Profile lease, discovery and schema protocol](docs/profile-lease-protocol.md)
 - [Gateway Beta](docs/gateway-beta.md)
 - [Gateway compatibility, migration and rollback](docs/gateway-compatibility-migration.md)
+- [Gateway Release notes draft](docs/gateway-release-notes.md) and [dependency/license audit](docs/legal/gateway-dependency-audit.md) (unpublished readiness, not a signed release)
 - [Status and known limitations](docs/status.md)
 - [Architecture decisions](docs/adr/README.md)
 - [Native desktop spike (Rune, MIN-32)](desktop/README.md) and [ADR-0019](docs/adr/0019-rune-native-ui-feasibility.md)

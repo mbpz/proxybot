@@ -8,7 +8,8 @@
 
 ProxyBot 是一款面向移动端和测试设备的轻量级 MITM 流量调试工具。一个 Rust
 二进制文件同时提供显式 HTTP 代理、本地 Web UI、本地生成的 CA，以及可选的
-macOS Gateway Beta（TUN + sing-box）。
+macOS Gateway Beta（Rust 原生 WireGuard-first；显式 SingBox Beta 兼容路径使用单独安装的
+GPL-3.0 sing-box，绝不捆绑在发布包中）。
 
 请仅在你拥有或获准测试的设备、应用和网络上使用 ProxyBot。抓包流量、私钥和
 证书均属于敏感信息。
@@ -21,7 +22,9 @@ macOS Gateway Beta（TUN + sing-box）。
 - **抓包工具** — SQLite 历史记录、按当前窗口或精确主机导出 HAR，以及在 macOS
   上复制为 `sh`/`zsh` 可用的 cURL 命令。
 - **规则** — 通过可编辑的 YAML 按域名后缀归类应用，并提供固定证书应用的直通列表。
-- **Gateway Beta** — 为不支持 HTTP 代理的设备提供透明 TUN 抓包，仅支持 macOS。
+- **Gateway Beta** — 仅支持 macOS 的透明 Gateway；Rust 原生 WireGuard RC opt-in 路径
+  不需要 root/TUN/pf/sing-box，显式 SingBox Beta 兼容路径保留 TUN + 外置 GPL-3.0
+  sing-box 边界，发布包不捆绑 sing-box 二进制或源码。
 
 ## 安装
 
@@ -141,7 +144,9 @@ CA 信任关系保存在数据目录之外，例如 macOS 钥匙串、iOS 描述
   物理设备验收；托管 CI 不等同于实机验证。
 - **Gateway Beta**仅支持 macOS，并存在额外的路由与兼容性限制，不属于核心 HTTP
   代理的支持承诺。
-- **签名：** macOS 发布包已做校验和验证，但未使用 Developer ID 签名，也未公证。
+- **签名：** 已发布的 macOS 发布包已做校验和验证，但未使用 Developer ID 签名，也未公证。
+  下一次 tag 发布工作流已要求使用 CI secrets 中的 Apple Developer ID/硬编码运行时/公证
+  凭据；当前无凭据，签名发布门禁为 BLOCKED，尚不存在已签名/公证的 Gateway Release。
   Gatekeeper 的行为取决于压缩包的下载方式。
 
 完整支持边界见[状态说明](docs/status.md)和[发布检查清单](docs/release-checklist.md)。

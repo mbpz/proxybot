@@ -277,3 +277,95 @@ unnotarized workflow:
   earlier records are not a 2.1.1 sign-off. The automated noninteractive root
   subset is checked above from run `51898438567`; remaining interactive/
   physical/signing gates stay unchecked.
+
+## MIN-23 / GW-R8 Gateway Release readiness (2026-12-27, not a published release)
+
+This section records the Rust-WireGuard-first Gateway Release readiness work on
+`main@3562649`. It does **not** modify historical `minimal-v2.0.0`,
+`minimal-v2.1.0`, or `minimal-v2.1.1` tags/releases and does **not** claim a
+new signed or published release. The current published 2.1.1 assets remain
+unsigned/unnotarized.
+
+### Licensing, inventory and provenance
+
+- [x] Default release graph audited from the actual `minimal/Cargo.lock`:
+      300 locked packages (3 workspace + 297 external); release-target union
+      258 (255 external + 3 workspace) via
+      `cargo tree --edges normal,build`; 42 lock-only external packages marked
+      not in release graph. No GPL/AGPL-only Rust dependency in the release
+      graph; `r-efi`/`fiat-crypto` LGPL/BSD alternatives are not release
+      reachable; `tun` WTFPL is macOS-target-only. See
+      `docs/legal/gateway-dependency-audit.md`.
+- [x] Pinned `cargo-deny 0.22.3` gate rerun offline against `deny.toml` and
+      RustSec advisory DB `bc59f0e1a3b483937cc168f612e1fee83e0216ec`:
+      `advisories ok, licenses ok, sources ok`. The time-boxed
+      `RUSTSEC-2026-0620` ignore remains with expiry 2027-06-30.
+- [x] Deterministic `minimal/THIRD_PARTY_INVENTORY.json`,
+      `minimal/THIRD_PARTY_SBOM.cdx.json` (CycloneDX 1.5) and
+      `minimal/THIRD_PARTY_LICENSES.md` generated from the lock; 249 of 255
+      release-graph external crates have bundled license/notice files (458
+      files) and 6 are explicitly marked `UNKNOWN` (no invented text):
+      `alloc-stdlib 0.2.4/0.3.0`, `asn1-rs-impl 0.2.0`, `boringtun 0.7.1`,
+      `ioctl-sys 0.6.0`, `tun 0.5.5`.
+- [x] Archives include `LICENSE`, `THIRD_PARTY.md`, the generated inventory,
+      SBOM and license-text bundle (and `uninstall.sh` on macOS); CI and the
+      release manifest both reject sing-box/GPL archive entries. No sing-box
+      binary/source is bundled, linked or redistributed; external SingBox Beta
+      compatibility GPL-3.0 boundary is unchanged.
+- [x] Package/installer propagation tested locally: `sh minimal/package.sh`,
+      archive manifest/checksum checks and install/uninstall propagation of
+      the new notice files (see MIN-23 report evidence). Windows package script
+      includes the same files; Windows CI archive check updated.
+- [x] Release workflow publish job generates `release-manifest.json` mapping
+      source tag/version/full commit, artifact sizes/SHA-256, license/SBOM/
+      notice digests and macOS signing reports; it verifies `.sha256` sidecars,
+      required archive entries, forbidden sing-box entries and signing report
+      fields, failing the job on mismatch. Trial builds remain read-only,
+      unsigned workflow artifacts (not a Release).
+- [x] Historical tags/releases (`minimal-v2.1.1` and earlier) unchanged; no tag
+      or GitHub Release created by MIN-23.
+- [ ] Qualified legal review of the final artifact and the 6 `UNKNOWN`
+      license-text packages before external/commercial distribution — not
+      performed; `UNKNOWN`/not passed.
+
+### macOS signing, notarization and Gatekeeper
+
+- [x] Release workflow audited and gated: macOS tag builds now require
+      Developer ID Application credentials from CI secrets only
+      (`MACOS_DEVELOPER_ID_P12_BASE64`, `MACOS_DEVELOPER_ID_P12_PASSWORD`,
+      `MACOS_KEYCHAIN_PASSWORD`, optional `MACOS_SIGNING_IDENTITY`,
+      `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID`,
+      `APPLE_NOTARY_KEY_P8_BASE64`). `.github/scripts/macos-signing-preflight.sh
+      --require` fails before build when absent; no literal credentials are in
+      the repository and scripts never print secret values.
+- [x] `.github/scripts/macos-sign-and-notarize.sh` implements hardened runtime
+      (`codesign --force --options runtime --timestamp`), strict codesign
+      verification, `notarytool submit --wait` with an `Accepted` check,
+      `spctl --assess --type execute` verification and a non-secret signing
+      report; it records `stapling: not_applicable_raw_binary` because the
+      artifact is a raw Mach-O CLI in a tarball (no `.app`/DMG/pkg to staple).
+- [x] Local dry-run/regression (`test-release-assets-and-signing.sh`) proves:
+      absent credentials => `MACOS_SIGNING_STATUS: BLOCKED` and preflight
+      `--require` exits non-zero; fake-tool dry-run exercises the exact
+      signing/notarization/verification command sequence without contacting
+      Apple; no secrets appear in output/report; manifest rejects tampered
+      checksums and sing-box entries. This is not a real signature/notarization
+      receipt.
+- [ ] **BLOCKED:** actual Developer ID signing/notarization (`codesign`,
+      `notarytool`, `spctl`) of a macOS release asset — requires Apple
+      Developer ID Application P12/password, keychain password, App Store
+      Connect API key ID/issuer/private key configured as CI secrets and a
+      real tag/release run. No such credentials or signed artifact exist here.
+- [ ] **BLOCKED:** clean external macOS Gatekeeper install/launch for the
+      signed/notarized artifact (browser/quarantine and terminal paths) —
+      requires the signed/notarized asset and an external macOS machine; not
+      executed. No Gatekeeper receipt is claimed.
+- [ ] **BLOCKED/UNKNOWN:** physical external-Mac/Intel/Windows/phone Gateway
+      acceptance and MIN-24 physical evidence — not executed here; CI/dry-run
+      evidence is not a physical-device acceptance claim.
+- [ ] **Not configured:** Windows Authenticode/SmartScreen signing; release
+      manifest records Windows as `unsigned`.
+- [x] No MIN-26 GA default switch: `LEGACY_DEFAULT_TRANSPORT=SingBox` and the
+      `gateway start` default remain unchanged; the Rust WireGuard-first
+      release artifact ships the RC opt-in path without claiming the default
+      has flipped.

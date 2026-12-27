@@ -366,7 +366,14 @@ pub fn update(args: UpdateArgs) -> Result<()> {
 
     let share = prefix.join("share/proxybot");
     if share.is_dir() {
-        for name in ["LICENSE", "THIRD_PARTY.md", "uninstall.sh"] {
+        for name in [
+            "LICENSE",
+            "THIRD_PARTY.md",
+            "THIRD_PARTY_INVENTORY.json",
+            "THIRD_PARTY_SBOM.cdx.json",
+            "THIRD_PARTY_LICENSES.md",
+            "uninstall.sh",
+        ] {
             let from = tmp.join(name);
             if from.is_file() {
                 let _ = fs::copy(from, share.join(name));

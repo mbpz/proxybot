@@ -1,0 +1,11 @@
+PASS: license inventory, SBOM and notice bundle are current and deterministic
+inventory/SBOM/license-text assertions passed
+PASS: inventory lists actual lock/release graph, no GPL/sing-box, key licenses and UNKNOWN text gaps
+PASS: missing Apple credentials are reported BLOCKED and --require fails (no fabricated signing)
+PASS: preflight reports READY only when credential names and macOS tools are present
+PASS: fake-tool sign/notarize/verify dry-run uses hardened runtime, notarytool wait and spctl; no secrets in output/report
+PASS: release manifest maps source tag/commit, checksums, licenses and signed macOS reports deterministically
+PASS: release manifest rejects a checksum mismatch
+PASS: release manifest rejects an archive containing a sing-box entry
+PASS: release workflow requires the signing gate and manifest; trial stays unsigned/read-only; no literal credentials
+RELEASE-ASSETS-AND-SIGNING RESULT: PASS=9

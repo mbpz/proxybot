@@ -53,8 +53,13 @@ jobs:
         with:
           ref: ${{ needs.validate.outputs.commit }}
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - name: Fetch locked crates
         run: cargo fetch --locked --manifest-path minimal/Cargo.toml
+      - name: Check deterministic license inventory, SBOM, and notice bundle
+        run: python3 minimal/tools/generate_license_inventory.py --check
       - name: Install pinned cargo-deny
         run: cargo install cargo-deny --locked --version 0.22.3
       - name: Check advisories, licenses, and sources
@@ -76,6 +81,14 @@ jobs:
             target: x86_64-apple-darwin
             arch: x64
     runs-on: ${{ matrix.runner }}
+    env:
+      MACOS_DEVELOPER_ID_P12_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_P12_BASE64 }}
+      MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+      MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
+      MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+      APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+      APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+      APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -91,6 +104,10 @@ jobs:
             echo "checkout $actual differs from validated tag commit $expected" >&2
             exit 1
           fi
+
+      - name: Verify Apple Developer ID signing/notarization credentials are configured
+        shell: bash
+        run: bash .github/scripts/macos-signing-preflight.sh --require
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -110,6 +127,15 @@ jobs:
       - name: Build
         run: cargo build --release --locked --manifest-path minimal/Cargo.toml --target ${{ matrix.target }}
 
+      - name: Sign with Developer ID Application (hardened runtime), notarize and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash .github/scripts/macos-sign-and-notarize.sh \
+            --target "${{ matrix.target }}" \
+            --binary "minimal/target/${{ matrix.target }}/release/proxybot" \
+            --report "dist/signing-report-${{ matrix.target }}.json"
+
       - name: Package
         run: |
           set -eu
@@ -117,9 +143,12 @@ jobs:
           cp "minimal/target/${{ matrix.target }}/release/proxybot" dist/proxybot
           cp LICENSE dist/LICENSE
           cp minimal/THIRD_PARTY.md dist/THIRD_PARTY.md
+          cp minimal/THIRD_PARTY_INVENTORY.json dist/THIRD_PARTY_INVENTORY.json
+          cp minimal/THIRD_PARTY_SBOM.cdx.json dist/THIRD_PARTY_SBOM.cdx.json
+          cp minimal/THIRD_PARTY_LICENSES.md dist/THIRD_PARTY_LICENSES.md
           cp minimal/uninstall.sh dist/uninstall.sh
           ASSET="proxybot-min-${{ matrix.target }}.tar.gz"
-          tar -czf "dist/${ASSET}" -C dist proxybot LICENSE THIRD_PARTY.md uninstall.sh
+          tar -czf "dist/${ASSET}" -C dist proxybot LICENSE THIRD_PARTY.md THIRD_PARTY_INVENTORY.json THIRD_PARTY_SBOM.cdx.json THIRD_PARTY_LICENSES.md uninstall.sh
           ( cd dist && shasum -a 256 "${ASSET}" > "${ASSET}.sha256" )
           cat "dist/${ASSET}.sha256"
 
@@ -131,6 +160,7 @@ jobs:
           path: |
             dist/proxybot-min-${{ matrix.target }}.tar.gz
             dist/proxybot-min-${{ matrix.target }}.tar.gz.sha256
+            dist/signing-report-${{ matrix.target }}.json
 
   build-windows:
     name: Build Windows x64
@@ -210,6 +240,21 @@ jobs:
           cp minimal/install.sh release-assets/install.sh
           cp minimal/uninstall.sh release-assets/uninstall.sh
           ( cd release-assets && shasum -a 256 install.sh > install.sh.sha256 && shasum -a 256 uninstall.sh > uninstall.sh.sha256 )
+
+      - name: Generate release provenance manifest (source/tag/checksums/licenses/signing)
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+          RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/generate-release-manifest.py \
+            --tag "$RELEASE_TAG" \
+            --version "$RELEASE_VERSION" \
+            --commit "$RELEASE_COMMIT" \
+            --assets-dir release-assets \
+            --output release-assets/release-manifest.json
 
       - name: Re-verify tag immediately before publishing
         shell: bash

@@ -60,6 +60,9 @@ jobs:
       - name: Tests
         run: cargo test --locked --manifest-path minimal/Cargo.toml
 
+      - name: Test license inventory, release manifest, and macOS signing dry-run
+        run: bash .github/scripts/test-release-assets-and-signing.sh
+
       - name: Package
         run: sh minimal/package.sh
 
@@ -70,6 +73,9 @@ jobs:
           tar -tzf "$ARCHIVE" | grep -qx proxybot
           tar -tzf "$ARCHIVE" | grep -qx LICENSE
           tar -tzf "$ARCHIVE" | grep -qx THIRD_PARTY.md
+          tar -tzf "$ARCHIVE" | grep -qx THIRD_PARTY_INVENTORY.json
+          tar -tzf "$ARCHIVE" | grep -qx THIRD_PARTY_SBOM.cdx.json
+          tar -tzf "$ARCHIVE" | grep -qx THIRD_PARTY_LICENSES.md
           tar -tzf "$ARCHIVE" | grep -qx uninstall.sh
           ! tar -tzf "$ARCHIVE" | grep -qi sing-box
           shasum -a 256 "$ARCHIVE"
@@ -97,7 +103,7 @@ jobs:
           $contents = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $archive).Path)
           try {
             $names = $contents.Entries.FullName
-            foreach ($name in @('proxybot.exe', 'LICENSE', 'THIRD_PARTY.md')) {
+            foreach ($name in @('proxybot.exe', 'LICENSE', 'THIRD_PARTY.md', 'THIRD_PARTY_INVENTORY.json', 'THIRD_PARTY_SBOM.cdx.json', 'THIRD_PARTY_LICENSES.md')) {
               if ($name -notin $names) { throw "Missing $name" }
             }
           } finally { $contents.Dispose() }
@@ -160,8 +166,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - name: Fetch locked crates
         run: cargo fetch --locked --manifest-path minimal/Cargo.toml
+      - name: Check deterministic license inventory, SBOM, and notice bundle
+        run: python3 minimal/tools/generate_license_inventory.py --check
       - name: Install pinned cargo-deny
         run: cargo install cargo-deny --locked --version 0.22.3
       - name: Check advisories, licenses, and sources

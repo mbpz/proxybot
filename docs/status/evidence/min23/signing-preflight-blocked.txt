@@ -1,0 +1,3 @@
+MACOS_SIGNING_STATUS: BLOCKED
+missing CI secret names: MACOS_DEVELOPER_ID_P12_BASE64 MACOS_DEVELOPER_ID_P12_PASSWORD MACOS_KEYCHAIN_PASSWORD APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID APPLE_NOTARY_KEY_P8_BASE64
+The release signing gate cannot run; no unsigned Preview may be described as a signed/notarized Gateway Release.

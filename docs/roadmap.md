@@ -80,8 +80,11 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
   explicit proxy only, not Gateway.
 - Signed/notarized macOS distribution and Gatekeeper acceptance on a clean
   external Mac; published 2.0.0 and 2.1.1 macOS assets are checksum-verified but
-  unsigned and unnotarized. Commercial/external distribution also requires qualified
-  GPL-3.0 review and signing/notarization gates (ADR-0014,
+  unsigned and unnotarized. MIN-23 adds a CI-secret-gated Developer ID/
+  hardened-runtime/notarization workflow and fake-tool dry-run, but without
+  Apple credentials the release gate is **BLOCKED** and no signed/notarized
+  Gateway Release exists. Commercial/external distribution also requires
+  qualified GPL-3.0 review and signing/notarization gates (ADR-0014,
   `docs/legal/sing-box.md`).
 - Windows x64 physical-device lane (MIN-9) and macOS Intel physical-device lane
   (MIN-10) were canceled by the user due unavailable hardware — not passed and

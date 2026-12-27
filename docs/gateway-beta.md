@@ -147,8 +147,16 @@ not use it for new testing. It remains only for cleanup/diagnostics.
 ## Licensing, signing and distribution
 
 ProxyBot is MIT; sing-box is GPL-3.0, supplied separately and not bundled or
-modified in the beta. Release archives are checksum-verified only; published
-2.0.0 and 2.1.1 macOS assets are unsigned and not notarized. See
-`docs/legal/sing-box.md` and ADR-0014 for current facts, Gatekeeper limits and
-the gates required before bundling, modifying or commercial/external
+modified in the beta. Release archives are checksum-verified and include
+`THIRD_PARTY.md`, `THIRD_PARTY_INVENTORY.json`, `THIRD_PARTY_SBOM.cdx.json` and
+`THIRD_PARTY_LICENSES.md` (collected upstream texts; 6 package-text gaps are
+marked `UNKNOWN`); the release manifest maps source tag/commit and hashes.
+Published 2.0.0/2.1.1 macOS assets are unsigned and not notarized; the next
+tag release workflow is gated on Apple Developer ID/hardened-runtime/
+notarization credentials from CI secrets, currently **BLOCKED** with no signed
+Gateway Release yet. A raw CLI tarball has no staplable bundle (`stapling:
+not_applicable_raw_binary`); clean external-Mac Gatekeeper acceptance remains
+unverified. See `docs/legal/sing-box.md`, `docs/legal/gateway-dependency-audit.md`,
+`docs/gateway-release-notes.md` and ADR-0014 for current facts, Gatekeeper
+limits and the gates required before bundling, modifying or commercial/external
 distribution (engineering boundary, not legal advice).

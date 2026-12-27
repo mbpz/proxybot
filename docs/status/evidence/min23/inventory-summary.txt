@@ -1,0 +1,8 @@
+locked 300 external 297 workspace 3
+release_union 258 runtime_external_release_graph 255
+target_counts {'aarch64-apple-darwin': 250, 'x86_64-apple-darwin': 252, 'x86_64-pc-windows-msvc': 245}
+missing_license_metadata 0 missing_text 6
+missing_text_packages ['alloc-stdlib@0.2.4', 'alloc-stdlib@0.3.0', 'asn1-rs-impl@0.2.0', 'boringtun@0.7.1', 'ioctl-sys@0.6.0', 'tun@0.5.5']
+direct_external ['anyhow', 'aws-lc-rs', 'axum', 'base64', 'boringtun', 'brotli', 'bytes', 'clap', 'flate2', 'http-body-util', 'hudsucker', 'libc', 'pcap', 'qrcode', 'rusqlite', 'serde', 'serde_json', 'serde_yaml', 'smoltcp', 'tokio', 'tokio-stream', 'tracing', 'tracing-subscriber', 'tun', 'zeroize']
+unknowns 6
+lock_sha256 6c5002208240945e659701872cf374bf9f69bdc0bf929d997b44d3571113fc5b
