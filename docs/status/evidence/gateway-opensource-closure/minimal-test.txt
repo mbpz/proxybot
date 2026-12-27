@@ -167,4 +167,3 @@ test occupied_port_fails_without_partial_database_ca_rules_or_discovery ... ok
 test double_start_same_profile_fails_before_side_effects_and_different_profiles_run_parallel ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
-
