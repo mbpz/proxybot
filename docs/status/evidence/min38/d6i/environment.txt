@@ -1,0 +1,9 @@
+date: 2026-12-27T20:27:22+08:00
+branch: dsh/pb2-d6i-rune-a11y
+base_head: abd2c5197562303ab98c55ffba0d41aefd37db02
+worktree: <repo>/.agents/worktrees/dsh-pb2-d6i-rune-a11y
+main_at_capture: 99b83073752a95b4325dd6bc7f69769a1f29f513
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)
+cargo: cargo 1.100.1 (3acc79c0c 2026-11-05) (Homebrew)
+host: Darwin Mac-mini.local 27.3.0 Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132 arm64
+note: D6-I provenance work is uncommitted in the worktree; no main/push/Linear/tag/Release change

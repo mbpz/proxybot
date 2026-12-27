@@ -1,0 +1,335 @@
+{
+  "accesskit": {
+    "boundaryEvidence": [
+      "Rune migrations: 5dca124e0 adds rune-a11y + macOS bridge and retires vendor/accesskit_macos; 05577baf4 adds Linux bridge and retires vendor/accesskit_atspi_common/unix; 5cf19e485 adds Android bridge; 62f3cd957 adds Windows bridge and retires vendor/accesskit_windows; a26c0568d removes accesskit dependency and copies consumer/model code; 8bdbb3717 updates rune-a11y notice.",
+      "Rune final src files are adapted/trimmed, not byte-identical to AccessKit upstream; per-file headers were not retained in final Rune files."
+    ],
+    "commits": [
+      {
+        "commit": "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+        "crates": [
+          {
+            "name": "accesskit",
+            "pathInVcs": "accesskit",
+            "version": "0.25.2"
+          },
+          {
+            "name": "accesskit_macos",
+            "pathInVcs": "adapters/macos",
+            "version": "0.27.2"
+          },
+          {
+            "name": "accesskit_atspi_common",
+            "pathInVcs": "adapters/atspi-common",
+            "version": "0.21.1"
+          },
+          {
+            "name": "accesskit_unix",
+            "pathInVcs": "adapters/unix",
+            "version": "0.24.1"
+          },
+          {
+            "name": "accesskit_windows",
+            "pathInVcs": "adapters/windows",
+            "version": "0.35.2"
+          }
+        ],
+        "date": "2026-10-25T21:59:33+01:00",
+        "evidence": [
+          "Rune vendor/accesskit_macos, vendor/accesskit_atspi_common, vendor/accesskit_unix, vendor/accesskit_windows each carry .cargo_vcs_info.json git.sha1=f3026222559c7f5f46d8f25cb7404de68eb149f0 at Rune commits before their migration (5dca124e0^, 05577baf4^, 62f3cd957^)",
+          "crates.io accesskit 0.25.2 and adapter .crate .cargo_vcs_info.json sha1 also f3026222...",
+          "Rune Cargo.lock at 62f3cd957^ lists accesskit 0.25.2 and accesskit_consumer 0.39.3"
+        ],
+        "subject": "chore: release main (#814)",
+        "tags": [
+          "accesskit-v0.25.2",
+          "accesskit_macos-v0.27.2",
+          "accesskit_atspi_common-v0.21.1",
+          "accesskit_unix-v0.24.1",
+          "accesskit_windows-v0.35.2"
+        ]
+      },
+      {
+        "commit": "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8",
+        "crates": [
+          {
+            "name": "accesskit_consumer",
+            "pathInVcs": "accesskit_consumer",
+            "version": "0.39.3"
+          },
+          {
+            "name": "accesskit_android",
+            "pathInVcs": "adapters/android",
+            "version": "0.10.0"
+          }
+        ],
+        "date": "2026-12-06T19:06:16+01:00",
+        "evidence": [
+          "crates.io accesskit_consumer 0.39.3 and accesskit_android 0.10.0 .crate .cargo_vcs_info.json sha1=6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8",
+          "Rune Cargo.lock at 62f3cd957^ lists accesskit_consumer 0.39.3 and accesskit_android 0.10.0; Rune migration commits 5cf19e485 (Android) and a26c0568d (consumer/model fusion)"
+        ],
+        "subject": "chore: release main (#850)",
+        "tags": [
+          "accesskit_consumer-v0.39.3",
+          "accesskit_android-v0.10.0"
+        ]
+      }
+    ],
+    "declaredLicense": "MIT OR Apache-2.0",
+    "licenseTexts": [
+      {
+        "appliesTo": "AccessKit upstream repository license at both pinned commits (identical bytes/hashes); applies to AccessKit-derived portions via declared MIT OR Apache-2.0",
+        "commits": [
+          "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+          "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8"
+        ],
+        "lfBytes": 1023,
+        "lfSha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        "path": "LICENSE-MIT",
+        "rawBytes": 1023,
+        "rawSha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        "spdx": "MIT",
+        "storedText": "texts/rune-a11y/accesskit/LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE-MIT"
+      },
+      {
+        "appliesTo": "AccessKit upstream repository license at both pinned commits (identical bytes/hashes); applies to AccessKit-derived portions via declared MIT OR Apache-2.0",
+        "commits": [
+          "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+          "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8"
+        ],
+        "lfBytes": 9723,
+        "lfSha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+        "path": "LICENSE-APACHE",
+        "rawBytes": 9723,
+        "rawSha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+        "spdx": "Apache-2.0",
+        "storedText": "texts/rune-a11y/accesskit/LICENSE-APACHE",
+        "url": "https://raw.githubusercontent.com/AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE-APACHE"
+      },
+      {
+        "appliesTo": "AccessKit-bundled Chromium BSD-style license text at both AccessKit commits; covers Chromium-derived portions of AccessKit; exact Chromium source revision is not pinned; SPDX ID not asserted",
+        "commits": [
+          "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+          "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8"
+        ],
+        "lfBytes": 1559,
+        "lfSha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+        "licenseName": "Chromium BSD-style license (LICENSE.chromium)",
+        "path": "LICENSE.chromium",
+        "rawBytes": 1559,
+        "rawSha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+        "spdx": null,
+        "storedText": "texts/rune-a11y/accesskit/LICENSE.chromium",
+        "url": "https://raw.githubusercontent.com/AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE.chromium"
+      }
+    ],
+    "repository": "https://github.com/AccessKit/accesskit"
+  },
+  "candidateCombinedSpdxExpression": null,
+  "chromium": {
+    "attribution": {
+      "alsoAtCommit": "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8",
+      "lfBytes": 1559,
+      "lfSha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+      "licenseName": "Chromium BSD-style license (LICENSE.chromium)",
+      "rawBytes": 1559,
+      "rawSha256": "845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308",
+      "sourceCommit": "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+      "sourcePath": "LICENSE.chromium",
+      "sourceRepository": "https://github.com/AccessKit/accesskit",
+      "spdx": null,
+      "storedText": "texts/rune-a11y/accesskit/LICENSE.chromium",
+      "url": "https://raw.githubusercontent.com/AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE.chromium"
+    },
+    "chromiumHeaderFilesAtAccessKit": [
+      "accesskit/src/lib.rs",
+      "accesskit_consumer/src/iterators.rs",
+      "accesskit_consumer/src/node.rs",
+      "adapters/android/src/adapter.rs",
+      "adapters/android/src/event.rs",
+      "adapters/android/src/node.rs",
+      "adapters/atspi-common/src/adapter.rs",
+      "adapters/atspi-common/src/node.rs",
+      "adapters/macos/src/node.rs",
+      "adapters/windows/src/node.rs"
+    ],
+    "evidence": [
+      "AccessKit README at f302: \"Significant portions of AccessKit are derived from Chromium and are covered by its BSD-style license (LICENSE.chromium).\"",
+      "AccessKit git commit 9ed56791fe0826c1d00956ddecca751236c0482a (2021-06-26) is titled \"Add the Chromium license\" and does not cite a Chromium commit; early schema commit f1dfc904d8f6055fef411906e3dbb923913595eb (2021-06-26) also has no Chromium revision.",
+      "Rune pinned THIRD_PARTY_NOTICES says Chromium (accessibility role/attribute abstractions derived via AccessKit) — Copyright 2018 The Chromium Authors; Licensed under the BSD-style license.",
+      "AccessKit source files with Chromium headers are identified above; Rune final files do not carry per-file Chromium headers and are adapted/rewritten, so a complete file-level Chromium boundary is not established.",
+      "Header copyright years observed in these AccessKit files include 2017 (atspi-common adapter), 2018 (accesskit lib/Android nodes) and 2021 (accesskit_consumer node)."
+    ],
+    "missingEvidence": [
+      "exact Chromium upstream commit/version used by AccessKit for the Chromium-derived accessibility abstractions is not recorded",
+      "complete file/line-level Chromium-derived boundary in Rune final rune-a11y sources is not established",
+      "the Rune notice calls Chromium \"BSD-style\" without an SPDX identifier; no Chromium revision or full Chromium file boundary is pinned"
+    ],
+    "noticeInPinnedRune": "Chromium (accessibility role/attribute abstractions derived via AccessKit) — Copyright 2018 The Chromium Authors. Licensed under the BSD-style license.",
+    "repository": "https://chromium.googlesource.com/chromium/src",
+    "status": "UNVERIFIED",
+    "upstreamCommit": null,
+    "upstreamCommitPinned": false
+  },
+  "identifiedDerivedPortions": [
+    {
+      "declaredOption": "Apache-2.0 OR MIT",
+      "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+      "project": "AccessKit",
+      "scopePerNotice": "macOS, Windows, Linux and Android bridges; accessibility tree/text semantics",
+      "status": "VERSION_AND_LICENSE_TEXT_VERIFIED",
+      "upstream": "https://github.com/AccessKit/accesskit",
+      "upstreamCommits": [
+        "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+        "6d0a5fef47a2b4a4395b8689eb6db9d35874f7f8"
+      ]
+    },
+    {
+      "declaredOption": "BSD-style (SPDX identifier not stated in the pinned rune-a11y notice)",
+      "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+      "project": "Chromium",
+      "scopePerNotice": "accessibility role/attribute abstractions derived via AccessKit",
+      "status": "UNVERIFIED",
+      "upstream": "https://chromium.googlesource.com/chromium/src",
+      "upstreamCommit": null
+    },
+    {
+      "declaredOption": "Apache-2.0 OR MIT",
+      "evidence": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+      "project": "kurbo",
+      "scopePerNotice": "2D geometry primitives Point, Vec2, Size, Rect and Affine in src/geometry.rs",
+      "status": "VERSION_AND_LICENSE_TEXT_VERIFIED",
+      "upstream": "https://github.com/linebender/kurbo",
+      "upstreamCommit": "1ca29449bb4e654baa45ee7f9b901d642c1efc1d",
+      "version": "0.8.3"
+    }
+  ],
+  "kurbo": {
+    "crateChecksum": "7a53776d271cfb873b17c618af0298445c88afc52837f3e948fa3fafd131f449",
+    "declaredLicenseRaw": "MIT/Apache-2.0",
+    "evidence": [
+      "AccessKit commit 48111521439b76c1a8687418a4b20f9b705eac6d (2023-02-05) message: \"AccessKit now bundles the subset of kurbo that it needs rather than depending on kurbo itself\"",
+      "AccessKit 4811152^ Cargo.toml common dependency kurbo = \"0.8.3\" and Cargo.lock kurbo 0.8.3 checksum 7a53776d271cfb873b17c618af0298445c88afc52837f3e948fa3fafd131f449",
+      "AccessKit common/src/geometry.rs at 4811152 has header \"Derived from kurbo. Copyright 2018 The kurbo Authors. Licensed under the Apache License, Version 2.0 ... or the MIT license ... at your option.\"",
+      "Rune initial rune-a11y commit 5dca124e0 added crates/rune-a11y/src/geometry.rs; Rune notice attributes kurbo 2D geometry primitives Point/Vec2/Size/Rect/Affine in src/geometry.rs. Rune final geometry.rs sha256=e1ff4ea0a717b29bc677fdce09d3973f2ef67ec1309a67ef37b73407decdb648; AccessKit geometry.rs f302 sha256=2f2c37da6a856f1463c593bd2c01d07f237951556c3f72594cb05a2561afa7ed; AccessKit 4811152 common/src/geometry.rs sha256=8345a63f1e725b89f2857505e32c7268d46be09bb8f1e8ba1e45f43630d8f696; adapted/trimmed, not byte-identical."
+    ],
+    "fileBoundary": [
+      {
+        "accesskit4811152Sha256": "8345a63f1e725b89f2857505e32c7268d46be09bb8f1e8ba1e45f43630d8f696",
+        "accesskitCommit": "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+        "accesskitPath": "accesskit/src/geometry.rs",
+        "accesskitSha256": "2f2c37da6a856f1463c593bd2c01d07f237951556c3f72594cb05a2561afa7ed",
+        "accesskitSourceCommit": "48111521439b76c1a8687418a4b20f9b705eac6d",
+        "note": "Rune geometry is adapted/trimmed from AccessKit geometry.rs, which bundles a subset of kurbo 0.8.3.",
+        "runePath": "crates/rune-a11y/src/geometry.rs",
+        "runeSha256": "e1ff4ea0a717b29bc677fdce09d3973f2ef67ec1309a67ef37b73407decdb648"
+      }
+    ],
+    "licenseTexts": [
+      {
+        "appliesTo": "kurbo 0.8.3 published .crate license text (Cargo.toml declares MIT/Apache-2.0); applies to the kurbo-derived geometry subset bundled through AccessKit geometry.rs",
+        "crateChecksum": "7a53776d271cfb873b17c618af0298445c88afc52837f3e948fa3fafd131f449",
+        "lfBytes": 1055,
+        "lfSha256": "23c23145f6eac25c28cdcc03d38506a5712a9a8cffb5bd5301457f6173ea696e",
+        "path": "LICENSE-MIT",
+        "rawBytes": 1055,
+        "rawSha256": "23c23145f6eac25c28cdcc03d38506a5712a9a8cffb5bd5301457f6173ea696e",
+        "spdx": "MIT",
+        "storedText": "texts/rune-a11y/kurbo/LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/linebender/kurbo/1ca29449bb4e654baa45ee7f9b901d642c1efc1d/LICENSE-MIT",
+        "version": "0.8.3"
+      },
+      {
+        "appliesTo": "kurbo 0.8.3 published .crate license text (Cargo.toml declares MIT/Apache-2.0); applies to the kurbo-derived geometry subset bundled through AccessKit geometry.rs",
+        "crateChecksum": "7a53776d271cfb873b17c618af0298445c88afc52837f3e948fa3fafd131f449",
+        "lfBytes": 11358,
+        "lfSha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "path": "LICENSE-APACHE",
+        "rawBytes": 11358,
+        "rawSha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "spdx": "Apache-2.0",
+        "storedText": "texts/rune-a11y/kurbo/LICENSE-APACHE",
+        "url": "https://raw.githubusercontent.com/linebender/kurbo/1ca29449bb4e654baa45ee7f9b901d642c1efc1d/LICENSE-APACHE",
+        "version": "0.8.3"
+      }
+    ],
+    "repository": "https://github.com/linebender/kurbo",
+    "spdxExpression": "MIT OR Apache-2.0",
+    "spdxOptions": [
+      "MIT",
+      "Apache-2.0"
+    ],
+    "vcsCommit": "1ca29449bb4e654baa45ee7f9b901d642c1efc1d",
+    "version": "0.8.3"
+  },
+  "legalAdvice": false,
+  "legalConclusion": false,
+  "missingEvidence": [
+    "rune-a11y cannot be cleared: Chromium upstream commit/version and complete Chromium-derived file/line boundary are not pinned; Rune final files are adapted/rewritten and do not retain AccessKit per-file headers",
+    "no combined SPDX expression is asserted for rune-a11y; Rune workspace declares MIT, AccessKit declares MIT OR Apache-2.0 (plus bundled Chromium BSD-style text), and kurbo 0.8.3 declares MIT OR Apache-2.0"
+  ],
+  "packageLicenseField": {
+    "workspace": true
+  },
+  "packageManifest": "crates/rune-a11y/Cargo.toml",
+  "pinnedRev": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
+  "provenanceErrors": [],
+  "provenanceManifest": {
+    "errors": [],
+    "manifestPath": ".github/scripts/desktop_rune_a11y_provenance.json",
+    "manifestSha256": "ecda1d65d83bef61564c61e8545a26a770bc7d6601c620de7a3c6d1b4f4e6b05"
+  },
+  "reason": "rune-a11y remains UNKNOWN: AccessKit commits and kurbo 0.8.3 license texts are pinned and hash-verified, but Chromium upstream revision and complete Chromium-derived file-level boundary are not verifiable; no combined SPDX expression or legal conclusion",
+  "reviewFiles": [
+    {
+      "bytes": 27612,
+      "path": "Cargo.toml",
+      "sha256": "e33c2a65a763de3524c5c808fdab02f006aa164d5e8fc0922b3e656091546a3b"
+    },
+    {
+      "bytes": 1336,
+      "path": "crates/rune-a11y/Cargo.toml",
+      "sha256": "b81ecc93c77ebb308d7b6ec84059b3909037f1ac549cb904963efaf920dc3e20"
+    },
+    {
+      "bytes": 1332,
+      "path": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+      "sha256": "9d913071222ef70d1c88f162256ff5b0e487eca5cfa70672f06ade2931828966"
+    },
+    {
+      "bytes": 15471,
+      "path": "crates/rune-a11y/src/geometry.rs",
+      "sha256": "e1ff4ea0a717b29bc677fdce09d3973f2ef67ec1309a67ef37b73407decdb648"
+    },
+    {
+      "bytes": 2217,
+      "path": "crates/rune-a11y/src/lib.rs",
+      "sha256": "9bcd73fef1695089283dfdcd84a2fb3de7528a7b74e9a827098c838b3eeeb8a3"
+    },
+    {
+      "bytes": 3061,
+      "path": "crates/rune-a11y/src/macos/mod.rs",
+      "sha256": "0f2f60de1aef5a2c40e331d127544e43bfaf6dfb7a97bdd5a1c4f7b0a6e9a8a6"
+    },
+    {
+      "bytes": 1188,
+      "path": "crates/rune-a11y/src/windows/mod.rs",
+      "sha256": "4156ddf5bdfae68598169aabdc7f748c6109bba232c589823b263ad8b18b9f7b"
+    },
+    {
+      "bytes": 592,
+      "path": "crates/rune-a11y/src/linux/mod.rs",
+      "sha256": "57274b4004a9ca94adcd293d4dd585517dd70e3008b80f25a3f53faedd8ee373"
+    },
+    {
+      "bytes": 758,
+      "path": "crates/rune-a11y/src/android/mod.rs",
+      "sha256": "6bb5f2159dc2fc8e7cdd9bea0eba0dfcdd44decd71e34b7fde4d39e612136b83"
+    }
+  ],
+  "status": "UNKNOWN",
+  "thirdPartyNotice": "crates/rune-a11y/THIRD_PARTY_NOTICES.md",
+  "workspaceCargoToml": "Cargo.toml",
+  "workspaceDeclaredLicense": "MIT"
+}
