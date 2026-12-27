@@ -1,0 +1,2 @@
+command: cargo fmt --manifest-path desktop/Cargo.toml -- --check
+result: PASS (exit 0)

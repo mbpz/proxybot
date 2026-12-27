@@ -23,8 +23,10 @@ The project owner has chosen an open-source community edition that users can
 download, verify, install and use without Apple Developer ID credentials. The
 Preview contains the arm64 `ProxyBot.app`, the desktop shell binary, the full
 license/notice/SBOM bundle, `RELEASE-STATUS.txt` and the deterministic release
-manifest. Windows x64 remains compile-only boundary evidence; no Windows
-Preview artifact is published.
+manifest. Previews built with MIN-53 also bundle the arm64 minimal CLI at
+`ProxyBot.app/Contents/Resources/bin/proxybot` for Gateway control. Windows x64
+remains compile-only boundary evidence; no Windows Preview artifact is
+published.
 
 The `.app` bundle is **ad-hoc signed for local integrity only** (identifier
 `com.proxybot.desktop`, including `_CodeSignature/CodeResources`). This makes
@@ -33,6 +35,40 @@ clears quarantine from that app. It is **not** Developer ID signed, not
 notarized and not Gatekeeper accepted. `desktop-v0.0.1-preview.2` had only the
 linker signature on its executable and its app bundle failed strict
 `codesign --verify`; use `preview.3` or newer instead.
+
+## Bundled Gateway CLI sidecar (MIN-53)
+
+The Preview workflow builds the arm64 minimal ProxyBot CLI and embeds it at
+`ProxyBot.app/Contents/Resources/bin/proxybot`. The packager records its
+`kind=bundled-lite-cli-sidecar`, path, bytes, SHA-256 and executable flag in
+`release-manifest.json`, keeps mode `0755` in the archive, and includes it in
+the ad-hoc bundle signature. `verify` rejects a missing, non-executable,
+non-arm64, hash/bytes-mismatched or untracked sidecar; the community artifact
+policy verifies the same metadata and archive mode.
+
+Desktop Gateway control resolves a usable explicit
+`PROXYBOT_GATEWAY_HOST_PROGRAM` first, otherwise the current bundle's
+`Contents/Resources/bin/proxybot`. The old
+`gateway host program is not configured` error is limited to development builds
+without a sidecar and without that override.
+
+- **WireGuard (Release Candidate, opt-in):** Start/Stop use the bundled CLI.
+  Start requires a peer configured in Setup (or `gateway peer add`); without
+  one the UI reports the real peer-state error. The WireGuard daemon is
+  detached by design: closing the UI after Start does not stop it. Use the Stop
+  action to stop it and clean its state/handoff key; the real packaged-App
+  evidence records Start, Stop and cleanup.
+- **SingBox Beta compatibility:** the Desktop app does **not** elevate itself
+  and does not bundle sing-box. Starting it as a non-root user fails with an
+  actionable message explaining the root requirement and external sing-box
+  configuration (`PROXYBOT_SINGBOX_PROGRAM`). This is not a claim that SingBox
+  Beta works without root or an external sing-box.
+
+The already published `desktop-v0.0.1-preview.3` predates MIN-53 and contains
+no bundled sidecar. This change is source/test/evidence only: it creates no tag
+or Release and does not republish `preview.4`. A new Preview build/release is a
+separate owner step; until then the published `preview.3` still shows the old
+`gateway host program is not configured` error.
 
 ## Download, verify and install
 
@@ -80,11 +116,18 @@ git checkout <release-commit-or-tag>
 cargo build --release --locked \
   --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
 # desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike
+cargo build --release --locked --target aarch64-apple-darwin \
+  --manifest-path minimal/Cargo.toml --target-dir desktop/target
+# desktop/target/aarch64-apple-darwin/release/proxybot (Gateway CLI sidecar)
 ```
 
 This requires Rust and the macOS command-line tools. A source build is also
 unsigned and not notarized; no Apple credentials are required for the community
-Preview build. See `desktop/README.md` for source/test commands.
+Preview build. When packaging, pass the built CLI with
+`desktop_release_package.py package --gateway-host-program
+desktop/target/aarch64-apple-darwin/release/proxybot`; a development desktop
+binary without a sidecar still gives the diagnostic not-configured error. See
+`desktop/README.md` for source/test commands.
 
 ## License and notice preservation
 
@@ -120,6 +163,10 @@ notice bundle, not legal advice or legal clearance.
 - **Not stable/GA:** no stable tag, stable artifact or GA claim; stable remains
   fail-closed and only the optional D6-K signed dry-run exists.
 - **Windows x64:** compile-only boundary, no Windows Preview artifact.
+- **Gateway privileges/external program:** no root/TUN/pf/sing-box installation
+  or self-elevation is performed; SingBox Beta requires root and external
+  sing-box. WireGuard RC start/stop is verified with the bundled sidecar, not
+  with a bundled sing-box or privileged root flow.
 - **Other product/device gates:** physical-device, Gateway/root and other
   external validation remain separate; this document does not claim they are
   complete.

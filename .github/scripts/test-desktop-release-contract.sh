@@ -1131,6 +1131,7 @@ pass "package requires an arm64 Mach-O executable; x86_64 Mach-O and script fixt
 python3 "$PACKAGE" package \
   --binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
   --channel preview --output-dir "$PACKAGE_OUT" --inventory-dir "$TMP/inventory" \
+  --gateway-host-program "$TMP/fake-desktop-binary" \
   > "$TMP/package.out" 2>&1 || { cat "$TMP/package.out" >&2; fail "preview package failed"; }
 grep -q 'DESKTOP_PACKAGE_OK' "$TMP/package.out" || fail "package success marker missing"
 python3 "$PACKAGE" verify --artifact-dir "$PACKAGE_OUT" --channel preview \
@@ -1214,6 +1215,22 @@ assert manifest["icon"]["sha256"] == hashlib.sha256(bundle_icon.read_bytes()).he
 assert manifest["icon"]["bytes"] == bundle_icon.stat().st_size
 assert manifest["icon"]["CFBundleIconFile"] == "ProxyBot.icns"
 assert manifest["icon"]["CFBundleIconName"] == "ProxyBot"
+host_meta = manifest["bundle"]["gatewayHostProgram"]
+host_rel = "ProxyBot.app/Contents/Resources/bin/proxybot"
+host_file = out / host_rel
+assert host_meta == {
+    "path": host_rel,
+    "kind": "bundled-lite-cli-sidecar",
+    "sha256": hashlib.sha256(host_file.read_bytes()).hexdigest(),
+    "bytes": host_file.stat().st_size,
+    "executable": True,
+}
+assert host_file.stat().st_mode & 0o111
+assert host_file.read_bytes()[:4] == b"\xcf\xfa\xed\xfe"
+assert host_file.read_bytes()[4:8] == (0x0100000C).to_bytes(4, "little")
+assert any(r["path"] == host_rel
+           and r["sha256"] == host_meta["sha256"]
+           and r["bytes"] == host_meta["bytes"] for r in manifest["files"])
 assert any(r["path"] == "ProxyBot.app/Contents/Resources/ProxyBot.icns"
            and r["sha256"] == manifest["icon"]["sha256"]
            and r["bytes"] == manifest["icon"]["bytes"] for r in manifest["files"])
@@ -1221,10 +1238,16 @@ with tarfile.open(out / manifest["archive"]["name"], "r:gz") as archive:
     members = {m.name: m for m in archive.getmembers()}
     names = set(members)
     binary_header = archive.extractfile(members["ProxyBot.app/Contents/MacOS/ProxyBot"]).read(32)
+    host_member = members[host_rel]
+    host_header = archive.extractfile(host_member).read(32)
 assert binary_header[:4] == b"\xcf\xfa\xed\xfe"
 assert binary_header[4:8] == (0x0100000C).to_bytes(4, "little")
+assert host_member.mode & 0o111, "tar must preserve the sidecar executable bit"
+assert host_header[:4] == b"\xcf\xfa\xed\xfe"
+assert host_header[4:8] == (0x0100000C).to_bytes(4, "little")
 for required in [
     "ProxyBot.app/Contents/Info.plist", "ProxyBot.app/Contents/MacOS/ProxyBot",
+    host_rel,
     "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.md",
     "THIRD_PARTY_INVENTORY.json", "THIRD_PARTY_SBOM.cdx.json",
     "RELEASE-STATUS.txt", "LICENSE", "licenses/RUNE-LICENSE.txt", "licenses/Inter-LICENSE.txt",
@@ -1239,12 +1262,66 @@ PY
 pass "unsigned Preview bundle/archive/checksums/source manifest and license/SBOM inclusion"
 pass "open-source-community artifact policy passes unsigned Preview bundle and rejects stable/signed/notarized claims"
 
+# Production packaging must require an explicitly supplied arm64 sidecar;
+# the synthetic fixture is available only in the explicit contract-test mode.
+if env -u D6H_ALLOW_FAKE_ADHOC python3 "$PACKAGE" package \
+  --binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
+  --channel preview --output-dir "$TMP/prod-no-sidecar" --inventory-dir "$TMP/inventory" \
+  > "$TMP/prod-no-sidecar.out" 2>&1; then
+  fail "production package accepted a missing Gateway host sidecar"
+fi
+grep -q 'requires --gateway-host-program' "$TMP/prod-no-sidecar.out" || fail "production missing-sidecar diagnostic missing"
+for bad_sidecar in x64 script; do
+  if python3 "$PACKAGE" package \
+    --binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
+    --channel preview --output-dir "$TMP/bad-sidecar-$bad_sidecar" --inventory-dir "$TMP/inventory" \
+    --gateway-host-program "$TMP/fake-desktop-$bad_sidecar" \
+    > "$TMP/bad-sidecar-$bad_sidecar.out" 2>&1; then
+    fail "package accepted $bad_sidecar Gateway host sidecar"
+  fi
+  grep -q 'Gateway host sidecar' "$TMP/bad-sidecar-$bad_sidecar.out" || fail "$bad_sidecar sidecar diagnostic missing"
+done
+pass "package requires an explicit arm64 Gateway host sidecar; x86_64 and script sidecars rejected"
+
+# The no-argument synthetic fixture is accepted only while the contract-test
+# fake mode is enabled; production package/verify/policy reject that kind.
+PACKAGE_FIXTURE_OUT="$TMP/package-fixture-out"
+python3 "$PACKAGE" package \
+  --binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
+  --channel preview --output-dir "$PACKAGE_FIXTURE_OUT" --inventory-dir "$TMP/inventory" \
+  > "$TMP/package-fixture.out" 2>&1 || { cat "$TMP/package-fixture.out" >&2; fail "contract-test fixture package failed"; }
+python3 - "$PACKAGE_FIXTURE_OUT" <<'PY'
+import json, sys
+from pathlib import Path
+out = Path(sys.argv[1])
+manifest = json.loads((out / "release-manifest.json").read_text())
+host = manifest["bundle"]["gatewayHostProgram"]
+assert host["kind"] == "contract-test-only-fixture", host
+assert host["path"] == "ProxyBot.app/Contents/Resources/bin/proxybot"
+assert host["executable"] is True
+assert (out / host["path"]).is_file()
+PY
+python3 "$COMMUNITY_SCRIPT" verify-artifact --artifact-dir "$PACKAGE_FIXTURE_OUT" --policy "$POLICY" \
+  > "$TMP/community-fixture.out" 2>&1 || { cat "$TMP/community-fixture.out" >&2; fail "contract-test fixture community policy failed"; }
+if env -u D6H_ALLOW_FAKE_ADHOC python3 "$PACKAGE" verify \
+  --artifact-dir "$PACKAGE_FIXTURE_OUT" --channel preview > "$TMP/prod-fixture-verify.out" 2>&1; then
+  fail "production verify accepted the contract-test-only sidecar fixture"
+fi
+grep -q 'Gateway host sidecar metadata' "$TMP/prod-fixture-verify.out" || fail "production fixture verify diagnostic missing"
+if env -u D6H_ALLOW_FAKE_ADHOC python3 "$COMMUNITY_SCRIPT" verify-artifact \
+  --artifact-dir "$PACKAGE_FIXTURE_OUT" --policy "$POLICY" > "$TMP/prod-fixture-policy.out" 2>&1; then
+  fail "production community policy accepted the contract-test-only sidecar fixture"
+fi
+grep -q 'must declare the bundled arm64 Lite CLI Gateway host sidecar' "$TMP/prod-fixture-policy.out" || fail "production fixture policy diagnostic missing"
+pass "contract-test-only sidecar fixture works only in fake mode; production verify/community policy reject it"
+
 # Rebuilding the same fake binary/tag/version/commit/inventory must produce
 # byte-identical archive, sidecar and manifest (deterministic outputs).
 PACKAGE_OUT2="$TMP/package-out-2"
 python3 "$PACKAGE" package \
   --binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
   --channel preview --output-dir "$PACKAGE_OUT2" --inventory-dir "$TMP/inventory" \
+  --gateway-host-program "$TMP/fake-desktop-binary" \
   > "$TMP/package2.out" 2>&1 || { cat "$TMP/package2.out" >&2; fail "second preview package failed"; }
 python3 - "$PACKAGE_OUT" "$PACKAGE_OUT2" <<'PY'
 import json, sys
@@ -1363,11 +1440,14 @@ pass "negative tests: tampered manifest source commit rejected"
 # extra unlisted file, wrong bundle id/version, non-regular links, duplicate, traversal,
 # wrong architecture/malformed binary, previewNumber/archive-name mismatch. Each semantic
 # mutation refreshes its archive hash so the intended check fails (not a stale sidecar).
-python3 - "$ROOT" "$PACKAGE_OUT" "$TMP" "$PACKAGE" <<'PY'
+python3 - "$ROOT" "$PACKAGE_OUT" "$TMP" "$PACKAGE" "$COMMUNITY_SCRIPT" "$POLICY" <<'PY'
 import gzip, hashlib, io, json, plistlib, shutil, struct, subprocess, sys, tarfile
 from pathlib import Path
 
-root, package_out, tmp, package_script = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
+root, package_out, tmp = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+package_script = Path(sys.argv[4])
+community_script = Path(sys.argv[5])
+policy_path = Path(sys.argv[6])
 package_out = Path(package_out)
 tmp = Path(tmp)
 
@@ -1388,13 +1468,25 @@ def read_entries(archive_path: Path) -> dict[str, bytes]:
         return {m.name: archive.extractfile(m).read() for m in archive.getmembers() if m.isreg()}
 
 
-def regular(name: str, data: bytes):
+def regular(name: str, data: bytes, mode_override: int | None = None):
     info = tarfile.TarInfo(name)
     info.size = len(data)
     info.mtime = 0
     info.uid = info.gid = 0
     info.uname = info.gname = ""
-    info.mode = 0o755 if name.endswith("Contents/MacOS/ProxyBot") else 0o644
+    info.mode = (
+        mode_override
+        if mode_override is not None
+        else (
+            0o755
+            if name
+            in {
+                "ProxyBot.app/Contents/MacOS/ProxyBot",
+                "ProxyBot.app/Contents/Resources/bin/proxybot",
+            }
+            else 0o644
+        )
+    )
     return info, data
 
 
@@ -1414,12 +1506,19 @@ def macho(cputype: int) -> bytes:
     return struct.pack("<IiiIIIII", 0xFEEDFACF, cputype, 0, 2, 0, 0, 0, 0)
 
 
-def write_tar(archive_path: Path, entries: dict[str, bytes], extra_members=(), duplicate: str | None = None) -> None:
+def write_tar(
+    archive_path: Path,
+    entries: dict[str, bytes],
+    extra_members=(),
+    duplicate: str | None = None,
+    mode_overrides: dict[str, int] | None = None,
+) -> None:
+    mode_overrides = mode_overrides or {}
     with archive_path.open("wb") as raw:
         with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
             with tarfile.open(fileobj=gz, mode="w") as archive:
                 for name in sorted(entries):
-                    info, data = regular(name, entries[name])
+                    info, data = regular(name, entries[name], mode_overrides.get(name))
                     archive.addfile(info, io.BytesIO(data))
                     if name == duplicate:
                         info2, data2 = regular(name, entries[name])
@@ -1430,6 +1529,8 @@ def write_tar(archive_path: Path, entries: dict[str, bytes], extra_members=(), d
 
 def mutate_archive(mode: str) -> Path:
     out = tmp / f"bad-{mode}"
+    if out.exists():
+        shutil.rmtree(out)
     shutil.copytree(package_out, out)
     manifest_path = out / "release-manifest.json"
     manifest = json.loads(manifest_path.read_text())
@@ -1437,6 +1538,8 @@ def mutate_archive(mode: str) -> Path:
     entries = read_entries(archive_path)
     extra_members = []
     duplicate = None
+    mode_overrides: dict[str, int] = {}
+    host_path = "ProxyBot.app/Contents/Resources/bin/proxybot"
     if mode == "tamper":
         with archive_path.open("ab") as handle:
             handle.write(b"tampered")
@@ -1508,6 +1611,24 @@ def mutate_archive(mode: str) -> Path:
         entries["ProxyBot.app/Contents/MacOS/ProxyBot"] = macho(0x01000007)
     elif mode == "malformed-binary":
         entries["ProxyBot.app/Contents/MacOS/ProxyBot"] = b"#!/bin/sh\necho bad\n"
+    elif mode == "missing-sidecar":
+        entries.pop(host_path, None)
+    elif mode == "sidecar-not-executable":
+        mode_overrides[host_path] = 0o644
+    elif mode == "sidecar-wrong-arch":
+        entries[host_path] = macho(0x01000007)
+    elif mode == "sidecar-hash-mismatch":
+        manifest["bundle"]["gatewayHostProgram"]["sha256"] = "0" * 64
+    elif mode == "sidecar-bytes-mismatch":
+        manifest["bundle"]["gatewayHostProgram"]["bytes"] += 1
+    elif mode == "sidecar-wrong-kind":
+        manifest["bundle"]["gatewayHostProgram"]["kind"] = "unknown-unbundled-program"
+    elif mode == "sidecar-metadata-missing":
+        manifest["bundle"].pop("gatewayHostProgram", None)
+    elif mode == "sidecar-record-mismatch":
+        for record in manifest["files"]:
+            if record["path"] == host_path:
+                record["sha256"] = "0" * 64
     elif mode == "symlink":
         extra_members.append(special("ProxyBot.app/Contents/MacOS/evil-link", tarfile.SYMTYPE, "/etc/passwd"))
     elif mode == "hardlink":
@@ -1518,16 +1639,29 @@ def mutate_archive(mode: str) -> Path:
         extra_members.append(regular("../escape.txt", b"escape"))
     else:
         raise AssertionError(mode)
-    write_tar(archive_path, entries, extra_members, duplicate)
-    if mode in ("missing", "missing-icon", "missing-bundle", "bundle-id", "bundle-version", "wrong-arch", "malformed-binary"):
+    write_tar(archive_path, entries, extra_members, duplicate, mode_overrides)
+    if mode in (
+        "missing", "missing-icon", "missing-bundle", "bundle-id", "bundle-version",
+        "wrong-arch", "malformed-binary", "missing-sidecar", "sidecar-wrong-arch",
+    ):
         for record in manifest["files"]:
             if record["path"] in entries:
                 record["sha256"] = hashlib.sha256(entries[record["path"]]).hexdigest()
                 record["bytes"] = len(entries[record["path"]])
         manifest["files"] = [r for r in manifest["files"] if r["path"] in entries]
+        if mode == "sidecar-wrong-arch":
+            manifest["bundle"]["gatewayHostProgram"]["sha256"] = hashlib.sha256(
+                entries[host_path]
+            ).hexdigest()
+            manifest["bundle"]["gatewayHostProgram"]["bytes"] = len(entries[host_path])
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     elif mode in ("wrong-icon-magic", "truncated-icon", "empty-icon", "icon-field-wrong",
                   "icon-name-wrong", "icon-untracked", "icon-metadata-missing"):
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    elif mode in (
+        "sidecar-hash-mismatch", "sidecar-bytes-mismatch", "sidecar-wrong-kind",
+        "sidecar-metadata-missing", "sidecar-record-mismatch",
+    ):
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     rehash_archive(out)
     return out
@@ -1543,6 +1677,27 @@ def expect_failure(mode: str, needles: list[str]) -> None:
     output = result.stdout + result.stderr
     assert any(needle in output for needle in needles), f"{mode} diagnostic: {output}"
     print(f"negative {mode} rejected: {output.splitlines()[0] if output.splitlines() else ''}")
+
+
+def expect_community_failure(mode: str, needles: list[str]) -> None:
+    out = mutate_archive(mode)
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(community_script),
+            "verify-artifact",
+            "--artifact-dir",
+            str(out),
+            "--policy",
+            str(policy_path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0, f"community policy accepted {mode}"
+    output = result.stdout + result.stderr
+    assert any(needle in output for needle in needles), f"{mode} community diagnostic: {output}"
+    print(f"negative community {mode} rejected: {output.splitlines()[0] if output.splitlines() else ''}")
 
 for mode, needles in [
     ("tamper", ["checksum mismatch"]),
@@ -1566,13 +1721,34 @@ for mode, needles in [
     ("bundle-version", ["bundle version"]),
     ("wrong-arch", ["not arm64"]),
     ("malformed-binary", ["Mach-O executable"]),
+    ("missing-sidecar", ["missing required license/SBOM/bundle files"]),
+    ("sidecar-not-executable", ["Gateway host sidecar"]),
+    ("sidecar-wrong-arch", ["Gateway host sidecar is not arm64"]),
+    ("sidecar-hash-mismatch", ["Gateway host sidecar bytes/hash differs from manifest"]),
+    ("sidecar-bytes-mismatch", ["Gateway host sidecar bytes/hash differs from manifest"]),
+    ("sidecar-wrong-kind", ["Gateway host sidecar metadata is missing or invalid"]),
+    ("sidecar-metadata-missing", ["Gateway host sidecar metadata is missing or invalid"]),
+    ("sidecar-record-mismatch", ["manifest file checksum mismatch"]),
     ("preview-number", ["previewNumber differs from tag"]),
     ("archive-name", ["archive name"]),
 ]:
     expect_failure(mode, needles)
+
+for mode, needles in [
+    ("missing-sidecar", ["missing bundled Gateway host sidecar"]),
+    ("sidecar-not-executable", ["lacks its executable mode bit"]),
+    ("sidecar-wrong-arch", ["bundled Gateway host sidecar is not arm64"]),
+    ("sidecar-hash-mismatch", ["hash/bytes differs from manifest"]),
+    ("sidecar-bytes-mismatch", ["hash/bytes differs from manifest"]),
+    ("sidecar-wrong-kind", ["must declare the bundled arm64 Lite CLI Gateway host sidecar"]),
+    ("sidecar-metadata-missing", ["must declare the bundled arm64 Lite CLI Gateway host sidecar"]),
+    ("sidecar-record-mismatch", ["manifest files record for the bundled Gateway host sidecar is missing or mismatched"]),
+]:
+    expect_community_failure(mode, needles)
 PY
 pass "negative archive tests: tamper checksum, missing license/SBOM/notice bundle/icon, wrong/truncated/empty ICNS, wrong Info.plist icon fields, untracked icon, missing icon metadata, Lite asset, extra unlisted file, wrong bundle id/version, links, duplicate, traversal, previewNumber/archive-name mismatch"
 pass "negative binary tests: x86_64 Mach-O and malformed/script payload rejected by verify"
+pass "negative sidecar tests: missing/non-executable/x86_64/hash/bytes/kind/metadata/files-record rejected by package verify and community policy"
 
 # 5. Signing preflight: preview unsigned status; stable missing secrets BLOCKED;
 # fake-tool READY check without reading/printing values.
@@ -1726,6 +1902,38 @@ if not (fetch_index < build_indices[0] and fetch_index < inventory_indices[0]):
     raise SystemExit("preview build-macos fetch must run before build and inventory metadata gate")
 if "secrets." in yaml.safe_dump(build_steps[fetch_index], sort_keys=True):
     raise SystemExit("preview build-macos locked cargo fetch must not reference secrets")
+if "cargo fetch --locked --manifest-path minimal/Cargo.toml" not in str(
+    build_steps[fetch_index].get("run", "")
+):
+    raise SystemExit("preview build-macos fetch must also prefetch the bundled Lite CLI inputs")
+if cache_indices:
+    cache_key = str(build_steps[cache_indices[0]].get("with", {}).get("key", ""))
+    if "desktop/Cargo.lock" not in cache_key or "minimal/Cargo.lock" not in cache_key:
+        raise SystemExit("preview build-macos cargo cache key must cover desktop and minimal lockfiles")
+sidecar_build_indices = [
+    i for i, step in enumerate(build_steps)
+    if "cargo build --release --locked --target aarch64-apple-darwin" in str(step.get("run", ""))
+    and "minimal/Cargo.toml" in str(step.get("run", ""))
+    and "--target-dir desktop/target" in str(step.get("run", ""))
+]
+package_indices = [
+    i for i, step in enumerate(build_steps)
+    if "desktop_release_package.py package" in str(step.get("run", ""))
+    and "--gateway-host-program" in str(step.get("run", ""))
+    and "desktop/target/aarch64-apple-darwin/release/proxybot" in str(step.get("run", ""))
+]
+if len(sidecar_build_indices) != 1:
+    raise SystemExit(
+        "preview build-macos must build exactly one arm64 Lite CLI Gateway host sidecar into desktop/target"
+    )
+if len(package_indices) != 1:
+    raise SystemExit("preview package step must pass the arm64 bundled proxybot sidecar to the packager")
+if not (build_indices[0] < sidecar_build_indices[0] < inventory_indices[0]):
+    raise SystemExit("preview sidecar build must run after the desktop build and before the inventory gate")
+if not (inventory_indices[0] < package_indices[0]):
+    raise SystemExit("preview sidecar package step must run after the inventory gate")
+if "desktop/target/release/proxybot" in preview_text:
+    raise SystemExit("preview workflow must not use the host-default proxybot CLI path")
 if "desktop-v*" not in stable_text:
     raise SystemExit("stable workflow missing desktop-v* tag trigger")
 if "vars." in stable_text or "DESKTOP_STABLE_SIGNING_EVIDENCE" in stable_text:
@@ -1795,5 +2003,6 @@ print("workflow YAML/security assertions passed")
 PY
 pass "workflow YAML parse + preview unsigned/no-secrets + stable credential-gated step-scoped secrets/dry-run/no-publish semantics"
 pass "preview build-macos runs secret-free cargo fetch --locked after target/cache setup and before build/inventory metadata"
+pass "preview workflow builds the arm64 minimal CLI sidecar, passes it to the packager, and caches/locks both manifests"
 
 echo "DESKTOP-RELEASE-CONTRACT RESULT: PASS=$PASS"

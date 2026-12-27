@@ -1,0 +1,13 @@
+date: 2026-12-27T22:20:00+08:00
+branch: dsh/min53-gateway-host
+worktree: <repo>/.agents/worktrees/dsh-min53-gateway-host
+base_commit: 13a4f9ce8cebbaaec56de245d24c3c4b703db7e8
+main_at_capture: 13a4f9ce8cebbaaec56de245d24c3c4b703db7e8
+host_arch: arm64
+os: Darwin 27.3.0
+rustc: 1.100.1 (20ddd017c 2026-11-25)
+cargo: 1.100.1 (3acc79c0c 2026-11-05)
+effective_uid: 501 (non-root)
+external_singbox_installed: false
+note: real package tag string desktop-v0.0.1-preview.4 is evidence-only; no tag or Release was created
+note: no main/push/Linear/tag/Release change; worktree was uncommitted at evidence capture

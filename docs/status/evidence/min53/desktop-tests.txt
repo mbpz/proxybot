@@ -1,0 +1,59 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.32s
+     Running unittests src/main.rs (<tmp-target>/debug/build/proxybot-desktop-spike/2db320c93b9c297f/out/proxybot_desktop_spike-2db320c93b9c297f)
+
+running 42 tests
+test bridge::tests::queue_closed_rejects_later_events ... ok
+test bridge::tests::snapshot_coalesces_and_replaces_older_snapshot ... ok
+test bridge::tests::bounded_queue_coalesces_high_frequency_and_counts_peak_backpressure ... ok
+test diagnostics::tests::latency_summary_computes_percentiles_and_bounds_samples ... ok
+test engine_backend::gateway_host_resolution_tests::bundled_program_path_is_derived_from_packaged_executable ... ok
+test engine_backend::gateway_host_resolution_tests::missing_host_error_is_diagnostic_and_command_failures_are_actionable ... ok
+test d5_models::tests::devices_cover_evidence_filters_detail_and_confirmed_actions ... ok
+test diagnostics::tests::diagnostics_and_status_redact_secret_text ... ok
+test redaction::tests::redacts_credential_prefixes_and_preserves_benign_text ... ok
+test redaction::tests::redacts_tokens_keys_peer_config_headers_and_body_secrets ... ok
+test navigation::tests::route_keys_are_unique_and_round_trip ... ok
+test d5_models::tests::gateway_models_truthful_counters_and_confirmed_start_stop ... ok
+test d5_render_fixture::tests::render_fixture_covers_devices_gateway_and_setup_states ... ok
+test engine_backend::gateway_host_resolution_tests::resolver_prefers_usable_env_then_bundled_program ... ok
+test d5_models::tests::setup_ca_and_one_time_peer_secret_show_copy_clear_hygiene ... ok
+test tests::d4_traffic_state_rules_cache_bounds_and_live_batch_merge ... ok
+test tests::force_cleanup_and_drop_release_backend_and_queue_closes ... ok
+test tests::headless_ime_commit_focus_copy_and_paste_work ... ok
+test tests::d4_traffic_live_filter_pause_gap_and_concurrent_pagination ... ok
+test tests::bridge_typed_operations_disconnect_reconnect_cancel_and_repeated_click_are_explicit ... ok
+test tests::d4_traffic_detail_ws_tls_export_curl_and_sensitive_cleanup ... ok
+test tests::headless_shell_renders_navigation_theme_and_chinese_draft ... ok
+test d5_runtime_tests::d5_devices_headless_regular_and_narrow_cover_all_evidence_and_actions ... ok
+test d5_runtime_tests::d5_real_engine_backend_headless_devices_setup_gateway_roundtrip ... ok
+test tests::high_frequency_events_are_bounded_coalesced_and_track_peak_through_ui ... ok
+test tests::quit_hook_cancels_inflight_operation_joins_bridge_and_is_idempotent ... ok
+test tests::headless_navigation_resize_theme_modal_keyboard_and_empty_state ... ok
+test tests::real_engine_drop_and_cancelled_operation_cleanup_releases_resources ... ok
+test tests::d4_traffic_filter_pagination_parity_with_core_fixture_and_narrow_window ... ok
+test tests::loading_and_error_states_are_typed_visible_and_redacted ... ok
+test tests::snapshot_contract_and_typed_bridge_queue_are_bounded ... ok
+test tests::typing_and_multiline_chinese_draft_remains_local_only ... ok
+test theme::tests::light_and_dark_tokens_are_distinct_and_stable ... ok
+test d5_runtime_tests::d5_setup_headless_regular_and_narrow_explicit_secret_roundtrip_and_cleanup ... ok
+test tests::real_engine_busy_and_schema_errors_are_typed_without_mock_fallback ... ok
+test d5_runtime_tests::d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls ... ok
+test tests::real_engine_profile_start_query_clear_and_lease_release ... ok
+test tests::real_engine_busy_reconnect_adopts_worker_event_stream_without_manual_refresh ... ok
+test tests::secrets_are_redacted_from_toasts_logs_snapshot_diagnostics_and_status ... ok
+test tests::real_engine_worker_events_capture_refresh_and_queue_backpressure ... ok
+test tests::headless_virtual_rows_scroll_and_bounded_window ... ok
+test tests::d4_traffic_100k_history_filter_scroll_cache_and_continuous_events_are_bounded ... ok
+
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.85s
+
+     Running tests/d5_model_harness.rs (<tmp-target>/debug/build/proxybot-desktop-spike/8709d33cb38e89fd/out/d5_model_harness-8709d33cb38e89fd)
+
+running 4 tests
+test d5_models::tests::gateway_models_truthful_counters_and_confirmed_start_stop ... ok
+test d5_render_fixture::tests::render_fixture_covers_devices_gateway_and_setup_states ... ok
+test d5_models::tests::devices_cover_evidence_filters_detail_and_confirmed_actions ... ok
+test d5_models::tests::setup_ca_and_one_time_peer_secret_show_copy_clear_hygiene ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+

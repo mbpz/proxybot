@@ -1,0 +1,18 @@
+MIN-53 verification summary
+base commit: 13a4f9ce8cebbaaec56de245d24c3c4b703db7e8
+contract test: DESKTOP-RELEASE-CONTRACT RESULT: PASS=34 (was PASS=30)
+desktop tests: 42 bin tests + 4 d5_model_harness tests PASS
+desktop clippy --all-targets -- -D warnings: PASS
+desktop fmt --check: PASS
+minimal arm64 cargo check: PASS
+real packaged arm64 App gate: PASS (no fake ad-hoc mode; LaunchServices; host env PROXYBOT_GATEWAY_HOST_PROGRAM ABSENT)
+archive sha256: ea1747e8e26184a1827d725c04360a2db6bd1055e98e079e7482f7257688e3a0
+archive bytes: 29154267
+sidecar sha256: 76b6fe3fb1d9c639d741bbe4d438cb3488aba8067614150a5c2a346d2ff03655
+sidecar bytes: 10126912; tar mode 0755; kind bundled-lite-cli-sidecar
+codesign --verify --deep --strict: PASS rc=0; tampered sidecar reject rc=1
+WireGuard start: real started outcome; daemon command uses bundled app sidecar path; daemon pid alive after start App exit (detached by design)
+WireGuard stop: real stopped outcome already_stopped=false; daemon pid/state/handoff key cleaned; UDP bindable=true; profile lock released and ports bindable
+SingBox non-root/no external sing-box: concise actionable root/external-sing-box message; not host-not-configured; no outcome fabricated
+WireGuard no peer: real peer-state error with Setup hint; not host-not-configured
+non-claims: no Developer ID/notarization/Gatekeeper/Apple trust; no root/TUN/pf/SingBox end-to-end; no physical-device validation; no release/tag/push/main/Linear change

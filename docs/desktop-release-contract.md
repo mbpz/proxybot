@@ -206,13 +206,21 @@ including the pinned rev, lock and rune-preview build-script fingerprint.
    and the recursive `licenses/` bundle.
 3. `build-macos` (`macos-latest`): verify checkout equals the validated commit,
    install stable Rust and `rustup target add aarch64-apple-darwin`, run the pin
-   check, build with `cargo build --release --locked --target
-   aarch64-apple-darwin --manifest-path desktop/Cargo.toml`, regenerate the
-   inventory/license-notice bundle with `--require-clear`, assert the unsigned
-   Preview status, package/verify the bundle and upload
+   check, build the desktop with `cargo build --release --locked --target
+   aarch64-apple-darwin --manifest-path desktop/Cargo.toml`, build the bundled
+   arm64 minimal CLI with `cargo build --release --locked --target
+   aarch64-apple-darwin --manifest-path minimal/Cargo.toml --target-dir
+   desktop/target`, regenerate the inventory/license-notice bundle with
+   `--require-clear`, assert the unsigned
+   Preview status, package/verify the bundle (passing
+   `--gateway-host-program desktop/target/aarch64-apple-darwin/release/proxybot`)
+   and upload
    `desktop-preview-macos-arm64` including `THIRD_PARTY_LICENSES.md` and the
    recursive `licenses/` directory. The workflow uses the fixed arm64 binary
    path, not the host-default path.
+   The single secret-free cargo fetch step after target/cache setup prefetches
+   both `desktop/Cargo.toml` and `minimal/Cargo.toml` locked inputs; the cache
+   key covers both `desktop/Cargo.lock` and `minimal/Cargo.lock`.
 4. `windows-compile-boundary` (`windows-latest`): verify checkout equals the
    validated commit and run `cargo check --locked`; upload only
    `windows-status.txt` containing `COMPILE_ONLY_NO_PREVIEW_ARTIFACT`.
@@ -249,7 +257,8 @@ identity:
 The app contains `Contents/Info.plist`, the executable, the root `LICENSE`, the
 generated `THIRD_PARTY_NOTICES.md` and `THIRD_PARTY_LICENSES.md`, the pinned and
 normalized license bundle under `licenses/`, the deterministic inventory/SBOM
-and `RELEASE-STATUS.txt` under `Contents/Resources/`. The same license, notice,
+and `RELEASE-STATUS.txt` under `Contents/Resources/`, plus the bundled arm64
+minimal CLI sidecar at `Contents/Resources/bin/proxybot`. The same license, notice,
 license-text bundle, inventory, SBOM and status files are also at the archive
 top level for auditability; the packager/verifier check inventory bundle hashes
 and reject tampered/missing notice or license text files.
@@ -265,6 +274,9 @@ a gzip mtime of 0. The sidecar `<archive>.sha256`, `release-manifest.json`
 - release channel, preview flag, tag, version, preview number and commit;
 - source repository, desktop directory, tag/version/commit;
 - bundle id/executable/version/display name;
+- `bundle.gatewayHostProgram`: path
+  (`ProxyBot.app/Contents/Resources/bin/proxybot`),
+  `kind=bundled-lite-cli-sidecar`, bytes, SHA-256 and `executable=true`;
 - signing status and booleans (Preview:
   `unsigned-preview-not-notarized`, `unsigned=true`, `notarized/stapled/gatekeeper=false`);
 - macOS arm64 artifact and the separate Windows compile-boundary status
@@ -285,6 +297,19 @@ files, duplicate entries, symlinks, hardlinks, non-regular entries, absolute or
 traversal paths, and checks that archive name and `previewNumber` are derived
 from the tag. No historical artifact or Lite binary/CA/rules/profile is copied
 into the package.
+
+MIN-53 packaging requires the explicit arm64 minimal CLI sidecar (production
+packaging fails without `--gateway-host-program`; a synthetic fixture is
+accepted only in the contract-test fake mode). The deterministic tar keeps the
+sidecar executable mode `0755`. Verification requires the sidecar manifest
+metadata and manifest `files` record to agree, and rejects a missing,
+non-executable, non-arm64/Mach-O, hash/bytes-mismatched, wrong-kind,
+fixture-in-production or untracked sidecar. The ad-hoc bundle signature is
+applied after the sidecar copy; `codesign --verify --deep --strict` verifies
+the sealed sidecar and a tampered sidecar fails verification (real packaged
+evidence in `docs/status/evidence/min53/`). The community artifact policy
+independently verifies the sidecar metadata, tar executable mode, app bytes/
+hash and arm64 Mach-O header.
 
 ### 3.3 Windows x64 boundary
 
@@ -554,3 +579,44 @@ and keep MIN-38 In Progress.
   source-build alternative, notice/license policy and no-App-Store/no-Apple-trust
   statements. D6-L evidence/report are committed under
   `docs/status/evidence/min38/d6l/` and the D6-L status report.
+
+## 11. MIN-53 — Bundled Gateway CLI sidecar and packaged-App control
+
+- **Root cause fixed:** the packaged Desktop App had no injected minimal CLI
+  sidecar and Finder launches had no `PROXYBOT_GATEWAY_HOST_PROGRAM`, so
+  `gateway_control_provider` returned the typed host-not-configured error.
+- **Build/package:** the Preview workflow builds the arm64 minimal CLI with
+  `--manifest-path minimal/Cargo.toml --target-dir desktop/target` and passes
+  `desktop/target/aarch64-apple-darwin/release/proxybot` to the packager. The
+  packager embeds it at `ProxyBot.app/Contents/Resources/bin/proxybot` (tar
+  mode `0755`), records `bundle.gatewayHostProgram` path/kind/bytes/SHA-256/
+  executable in the manifest, includes it in `files`, ad-hoc bundle signing and
+  community policy verification; missing/non-executable/wrong-arch/hash-bytes
+  /kind/metadata/files-record negatives fail closed. Production requires an
+  explicit arm64 sidecar; the synthetic fixture exists only behind the
+  contract-test fake mode (`D6H_ALLOW_FAKE_ADHOC=1`), never in the workflow.
+- **Resolver:** `desktop/src/engine_backend.rs` uses a usable explicit
+  `PROXYBOT_GATEWAY_HOST_PROGRAM` override first, otherwise
+  `ProxyBot.app/Contents/Resources/bin/proxybot` relative to the current app
+  executable. Only a development build without either returns the diagnostic
+  typed host-not-configured error. Resolver unit tests cover env/bundled
+  priority and invalid/missing/non-executable fallback.
+- **Real control behavior:** the real packaged arm64 App launched through
+  LaunchServices with no `PROXYBOT_GATEWAY_HOST_PROGRAM` shows real WireGuard
+  Release Candidate Start/Stop outcomes through the bundled sidecar. Real
+  daemon state/pid/command prove the bundled path; Stop removes the daemon
+  state, handoff key and frees its UDP port; App exit releases the profile lease
+  and loopback ports. The daemon is detached by design (it remains after the
+  Start App exits) and is stopped by the Stop action; no daemon/app remains
+  after the evidence sequence. No peer state returns the real peer-state error
+  with a Setup hint. SingBox Beta as non-root without external sing-box returns
+  the concise actionable root/external-sing-box message (not host-not-
+  configured); no root/TUN/pf/sing-box or self-elevation is claimed.
+- **Evidence:** real package archive built in a temp dir
+  (SHA-256 `ea1747e8…`), packager verify/community policy PASS, no fake ad-hoc
+  mode, `codesign --verify --deep --strict` PASS and tampered-sidecar rejection
+  rc 1; per-scenario LaunchServices trees/status/PNG/logs, real package summary
+  and MANIFEST are under `docs/status/evidence/min53/`. Contract suite PASS=34
+  (was 30), desktop tests 42+4 PASS, clippy `-D warnings` PASS, minimal arm64
+  check PASS. No tag/Release/push/Linear/main change; published `preview.3`
+  predates this fix and must be rebuilt/republished by a separate owner step.

@@ -1085,28 +1085,20 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
     use proxybot_engine::gateway::wireguard_daemon::{self, WireGuardStopOutcome};
 
     Arc::new(move |request: GatewayControlRequest| {
-        let host_program = std::env::var_os("PROXYBOT_GATEWAY_HOST_PROGRAM")
-            .map(PathBuf::from)
-            .filter(|path| path.is_file())
-            .ok_or_else(|| CoreError::Unsupported {
-                feature: "gateway_control: gateway host program is not configured".into(),
-            })?;
-        fn failure(action: &str, error: impl std::fmt::Display) -> CoreError {
-            CoreError::Unsupported {
-                feature: format!("gateway_control {action} failed: {error}"),
-            }
-        }
+        let host_program =
+            gateway_host_program().ok_or_else(gateway_host_program_unavailable_error)?;
         match (request.action, request.transport) {
             (GatewayControlAction::Start, TransportId::SingBox) => {
                 let options = StartOptions {
-                    host_program,
+                    host_program: host_program.clone(),
                     block_quic: false,
                     singbox: std::env::var_os("PROXYBOT_SINGBOX_PROGRAM").map(PathBuf::from),
                     tun: "utun6".into(),
                     client_ip: None,
                     devices: None,
                 };
-                let outcome = run::start(options).map_err(|error| failure("start", error))?;
+                let outcome = run::start(options)
+                    .map_err(|error| singbox_control_failure("start", &host_program, &error))?;
                 Ok(match outcome {
                     GatewayStartOutcome::Started {
                         instance_id,
@@ -1142,7 +1134,7 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
                     options,
                     &TrafficPolicy::default(),
                 )
-                .map_err(|error| failure("start", error))?;
+                .map_err(|error| wireguard_control_failure("start", &host_program, &error))?;
                 Ok(GatewayControlOutcome::Started {
                     transport: TransportId::WireGuard,
                     instance_id: Some(outcome.instance_id),
@@ -1152,7 +1144,8 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
                 })
             }
             (GatewayControlAction::Stop, TransportId::SingBox) => {
-                let outcome = run::stop().map_err(|error| failure("stop", error))?;
+                let outcome = run::stop()
+                    .map_err(|error| singbox_control_failure("stop", &host_program, &error))?;
                 let (already_stopped, stale_recovery) = match outcome {
                     GatewayStopOutcome::NotRunning | GatewayStopOutcome::AlreadyStopped => {
                         (true, false)
@@ -1167,8 +1160,8 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
                 })
             }
             (GatewayControlAction::Stop, TransportId::WireGuard) => {
-                let outcome =
-                    wireguard_daemon::stop_detached().map_err(|error| failure("stop", error))?;
+                let outcome = wireguard_daemon::stop_detached()
+                    .map_err(|error| wireguard_control_failure("stop", &host_program, &error))?;
                 let (already_stopped, stale_recovery) = match outcome {
                     WireGuardStopOutcome::NotRunning => (true, false),
                     WireGuardStopOutcome::StaleOrUnowned => (true, true),
@@ -1183,6 +1176,128 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
             }
         }
     })
+}
+
+#[cfg(target_os = "macos")]
+const GATEWAY_HOST_PROGRAM_ENV: &str = "PROXYBOT_GATEWAY_HOST_PROGRAM";
+#[cfg(target_os = "macos")]
+const BUNDLED_GATEWAY_HOST_PROGRAM: &str = "Resources/bin/proxybot";
+
+#[cfg(target_os = "macos")]
+fn gateway_host_program_is_usable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    path.is_file()
+        && path
+            .metadata()
+            .map(|metadata| metadata.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false)
+}
+
+/// A packaged Desktop executable lives at
+/// `ProxyBot.app/Contents/MacOS/ProxyBot`; the bundled Lite CLI sidecar lives
+/// beside it at `ProxyBot.app/Contents/Resources/bin/proxybot`.
+#[cfg(target_os = "macos")]
+fn bundled_gateway_host_program_from_exe(exe: &Path) -> Option<PathBuf> {
+    Some(exe.parent()?.parent()?.join("Resources/bin/proxybot"))
+}
+
+#[cfg(target_os = "macos")]
+fn bundled_gateway_host_program() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    bundled_gateway_host_program_from_exe(&exe)
+}
+
+/// Resolution order for Gateway control host programs:
+/// 1. a usable explicit `PROXYBOT_GATEWAY_HOST_PROGRAM` override;
+/// 2. the usable bundled `Resources/bin/proxybot` beside the Desktop app.
+#[cfg(target_os = "macos")]
+fn resolve_gateway_host_program(
+    env_override: Option<&std::ffi::OsStr>,
+    bundled: Option<&Path>,
+) -> Option<PathBuf> {
+    if let Some(path) = env_override
+        .map(PathBuf::from)
+        .filter(|path| gateway_host_program_is_usable(path))
+    {
+        return Some(path);
+    }
+    bundled
+        .filter(|path| gateway_host_program_is_usable(path))
+        .map(Path::to_path_buf)
+}
+
+#[cfg(target_os = "macos")]
+fn gateway_host_program() -> Option<PathBuf> {
+    let env_override = std::env::var_os(GATEWAY_HOST_PROGRAM_ENV);
+    let bundled = bundled_gateway_host_program();
+    resolve_gateway_host_program(env_override.as_deref(), bundled.as_deref())
+}
+
+#[cfg(target_os = "macos")]
+fn gateway_host_program_unavailable_error() -> CoreError {
+    CoreError::Unsupported {
+        feature: format!(
+            "gateway_control: gateway host program is not configured or executable; set \
+             {GATEWAY_HOST_PROGRAM_ENV} to an executable proxybot CLI or use a packaged \
+             ProxyBot.app that bundles {BUNDLED_GATEWAY_HOST_PROGRAM}"
+        ),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn singbox_control_failure(
+    action: &str,
+    _host_program: &Path,
+    error: impl std::fmt::Display,
+) -> CoreError {
+    let details = error.to_string();
+    if details.contains("requires root") {
+        let message = if action == "start" {
+            "SingBox root + sing-box: set PROXYBOT_SINGBOX_PROGRAM; \
+             sudo run bundled CLI gateway start."
+                .to_string()
+        } else {
+            "SingBox stop needs root; sudo run bundled CLI gateway stop.".to_string()
+        };
+        return CoreError::Internal { message };
+    }
+    if action == "start"
+        && (details.contains("sing-box not found") || details.contains("sing-box binary not found"))
+    {
+        return CoreError::Internal {
+            message: "SingBox needs external sing-box; set PROXYBOT_SINGBOX_PROGRAM \
+                      (then sudo run bundled CLI gateway start)."
+                .to_string(),
+        };
+    }
+    if action == "start" && details.contains("not listening on 127.0.0.1:8088") {
+        return CoreError::Internal {
+            message: "SingBox needs ProxyBot proxy on 127.0.0.1:8088; start ProxyBot first."
+                .to_string(),
+        };
+    }
+    CoreError::Internal {
+        message: format!("gateway_control {action} failed: {details}"),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn wireguard_control_failure(
+    action: &str,
+    _host_program: &Path,
+    error: impl std::fmt::Display,
+) -> CoreError {
+    let details = error.to_string();
+    if details.contains("WireGuard peer state not initialized") {
+        return CoreError::Internal {
+            message: "WireGuard peer state not initialized; add a peer in Setup \
+                      (or run bundled CLI gateway peer add)."
+                .to_string(),
+        };
+    }
+    CoreError::Internal {
+        message: format!("gateway_control {action} failed: {details}"),
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -1248,4 +1363,164 @@ fn next_revision() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
     NEXT.fetch_add(1, Ordering::SeqCst)
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod gateway_host_resolution_tests {
+    use super::*;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_TEMP: AtomicU64 = AtomicU64::new(1);
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(label: &str) -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "proxybot-min53-{label}-{}-{}",
+                std::process::id(),
+                NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir_all(&path).expect("create test temp dir");
+            Self(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn write_program(path: &Path, mode: u32) {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).expect("create parent");
+        }
+        fs::write(path, b"#!/bin/sh\nexit 0\n").expect("write test host program");
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("set test mode");
+    }
+
+    #[test]
+    fn resolver_prefers_usable_env_then_bundled_program() {
+        let root = TempDir::new("resolver");
+        let env_program = root.0.join("override-proxybot");
+        let bundled = root.0.join("ProxyBot.app/Contents/Resources/bin/proxybot");
+        write_program(&env_program, 0o755);
+        write_program(&bundled, 0o755);
+
+        // A usable explicit override wins even when the bundled sidecar exists.
+        assert_eq!(
+            resolve_gateway_host_program(Some(env_program.as_os_str()), Some(&bundled)),
+            Some(env_program.clone())
+        );
+        // No override (or an invalid override) falls back to the bundled sidecar.
+        assert_eq!(
+            resolve_gateway_host_program(None, Some(&bundled)),
+            Some(bundled.clone())
+        );
+        let missing = root.0.join("missing-proxybot");
+        assert_eq!(
+            resolve_gateway_host_program(Some(missing.as_os_str()), Some(&bundled)),
+            Some(bundled.clone())
+        );
+        let non_executable = root.0.join("non-executable-proxybot");
+        write_program(&non_executable, 0o644);
+        assert_eq!(
+            resolve_gateway_host_program(Some(non_executable.as_os_str()), Some(&bundled)),
+            Some(bundled.clone())
+        );
+        // A directory is not a usable host program.
+        assert_eq!(
+            resolve_gateway_host_program(Some(root.0.as_os_str()), Some(&bundled)),
+            Some(bundled.clone())
+        );
+        // Without any usable program the resolver returns no host.
+        fs::remove_file(&bundled).expect("remove bundled fixture");
+        assert_eq!(
+            resolve_gateway_host_program(Some(missing.as_os_str()), Some(&bundled)),
+            None
+        );
+        assert_eq!(resolve_gateway_host_program(None, None), None);
+    }
+
+    #[test]
+    fn bundled_program_path_is_derived_from_packaged_executable() {
+        assert_eq!(
+            bundled_gateway_host_program_from_exe(Path::new(
+                "/Applications/ProxyBot.app/Contents/MacOS/ProxyBot"
+            )),
+            Some(PathBuf::from(
+                "/Applications/ProxyBot.app/Contents/Resources/bin/proxybot"
+            ))
+        );
+        assert_eq!(
+            bundled_gateway_host_program_from_exe(Path::new("/ProxyBot")),
+            None
+        );
+    }
+
+    #[test]
+    fn missing_host_error_is_diagnostic_and_command_failures_are_actionable() {
+        let missing = gateway_host_program_unavailable_error();
+        let text = missing.to_string();
+        assert!(matches!(missing, CoreError::Unsupported { .. }));
+        assert!(text.contains("gateway host program is not configured"));
+        assert!(text.contains("PROXYBOT_GATEWAY_HOST_PROGRAM"));
+        assert!(text.contains("Resources/bin/proxybot"));
+
+        let host = Path::new("/Applications/ProxyBot.app/Contents/Resources/bin/proxybot");
+        let root_error = singbox_control_failure(
+            "start",
+            host,
+            "gateway start requires root: sudo proxybot gateway start",
+        );
+        assert!(matches!(root_error, CoreError::Internal { .. }));
+        let root_text = root_error.to_string();
+        assert!(root_text.contains("SingBox root + sing-box"));
+        assert!(root_text.contains("set PROXYBOT_SINGBOX_PROGRAM"));
+        assert!(root_text.contains("sudo run bundled CLI gateway start"));
+        assert!(!root_text.contains("gateway host program is not configured"));
+
+        let missing_singbox = singbox_control_failure(
+            "start",
+            host,
+            "sing-box not found. Pass --singbox <path> or set PROXYBOT_SINGBOX_BIN",
+        )
+        .to_string();
+        assert!(missing_singbox.contains("SingBox needs external sing-box"));
+        assert!(missing_singbox.contains("PROXYBOT_SINGBOX_PROGRAM"));
+        assert!(missing_singbox.contains("sudo run bundled CLI gateway start"));
+        assert!(!missing_singbox.contains("gateway host program is not configured"));
+
+        let stop_root = singbox_control_failure(
+            "stop",
+            host,
+            "gateway stop requires root: sudo proxybot gateway stop",
+        )
+        .to_string();
+        assert!(stop_root.contains("SingBox stop needs root"));
+        assert!(stop_root.contains("sudo run bundled CLI gateway stop"));
+
+        let wireguard = wireguard_control_failure(
+            "stop",
+            host,
+            "gateway stop failed: stale state cannot be verified",
+        )
+        .to_string();
+        assert!(wireguard.contains("gateway_control stop failed"));
+        assert!(wireguard.contains("stale state cannot be verified"));
+
+        let no_peer = wireguard_control_failure(
+            "start",
+            host,
+            "WireGuard peer state not initialized at /tmp/peers.json; add peers with the gateway peer CLI first",
+        )
+        .to_string();
+        assert!(no_peer.contains("WireGuard peer state not initialized"));
+        assert!(no_peer.contains("add a peer in Setup"));
+        assert!(no_peer.contains("bundled CLI gateway peer add"));
+        assert!(!no_peer.contains("gateway host program is not configured"));
+    }
 }
