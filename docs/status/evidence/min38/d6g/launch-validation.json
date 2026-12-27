@@ -1,0 +1,152 @@
+{
+  "allPassed": true,
+  "cleanExternalMacInstall": false,
+  "gates": {
+    "d3": {
+      "gate": "desktop/scripts/headless-gate.sh",
+      "pagesCovered": [
+        "startup/traffic",
+        "devices",
+        "gateway",
+        "setup/diagnostics",
+        "confirm-clear"
+      ],
+      "passed": true,
+      "realEngineMarkerInSetupTree": true,
+      "trafficReady": true
+    },
+    "d4": {
+      "gate": "desktop/scripts/d4-traffic-gate.sh",
+      "pagesCovered": [
+        "traffic",
+        "traffic-filter/detail/pause/older/export",
+        "narrow"
+      ],
+      "passed": true,
+      "phase": "stopped",
+      "realEngineBackend": "proxybot-engine",
+      "trafficFilterActive": true
+    },
+    "d5": {
+      "gate": "desktop/scripts/d5-headless-gate.sh",
+      "pagesCovered": [
+        "devices",
+        "gateway",
+        "setup"
+      ],
+      "passed": true,
+      "realEngineBackend": "proxybot-engine",
+      "secretScanPassed": true,
+      "statuses": {
+        "devices": {
+          "backend": "proxybot-engine",
+          "backendErrorKind": null,
+          "bridgeClosed": true,
+          "bridgeJoined": true,
+          "phase": "stopped",
+          "quitCleanupCount": 1,
+          "route": "devices",
+          "tasksStopped": true
+        },
+        "final": {
+          "backend": "proxybot-engine",
+          "backendErrorKind": null,
+          "bridgeClosed": true,
+          "bridgeJoined": true,
+          "phase": "stopped",
+          "quitCleanupCount": 1,
+          "route": "setup",
+          "tasksStopped": true
+        },
+        "gateway": {
+          "backend": "proxybot-engine",
+          "backendErrorKind": null,
+          "bridgeClosed": true,
+          "bridgeJoined": true,
+          "phase": "stopped",
+          "quitCleanupCount": 1,
+          "route": "gateway",
+          "tasksStopped": true
+        },
+        "navigated": {
+          "backend": "proxybot-engine",
+          "backendErrorKind": null,
+          "bridgeClosed": true,
+          "bridgeJoined": true,
+          "phase": "stopped",
+          "quitCleanupCount": 1,
+          "route": "traffic",
+          "tasksStopped": true
+        },
+        "peer-hidden": {
+          "backend": "proxybot-engine",
+          "backendErrorKind": null,
+          "bridgeClosed": true,
+          "bridgeJoined": true,
+          "phase": "stopped",
+          "quitCleanupCount": 1,
+          "route": "setup",
+          "tasksStopped": true
+        }
+      }
+    }
+  },
+  "launchMethod": "direct executable invocation from temp extracted ProxyBot.app/Contents/MacOS/ProxyBot",
+  "launchServicesUsed": false,
+  "loopbackOnly": true,
+  "profileTemp": true,
+  "reacquire": {
+    "backend": "proxybot-engine",
+    "bridgeClosed": true,
+    "bridgeJoined": true,
+    "label": "reacquire",
+    "leaseReacquired": true,
+    "lockReleasedAfterExit": true,
+    "phase": "stopped",
+    "portsReleasedAfterExit": {
+      "65080": true,
+      "65081": true
+    },
+    "quitCleanupCount": 1,
+    "sameProfileAndPorts": true,
+    "tasksStopped": true
+  },
+  "scope": "local temporary extracted-bundle direct launch (not clean external Mac install)",
+  "startup": {
+    "backend": "proxybot-engine",
+    "backendErrorKind": null,
+    "bridgeClosed": true,
+    "bridgeJoined": true,
+    "bundleExecutable": "ProxyBot.app/Contents/MacOS/ProxyBot",
+    "firstPollMs": 53,
+    "label": "startup",
+    "lockPath": "profile/profile.lock",
+    "lockReleased": true,
+    "phase": "stopped",
+    "ports": {
+      "proxy": 65080,
+      "transparent": 65081
+    },
+    "portsReleased": {
+      "65080": true,
+      "65081": true
+    },
+    "profileDiscoveryPublished": false,
+    "profileFiles": [
+      "ca.key",
+      "ca.pem",
+      "history.sqlite",
+      "profile.lock",
+      "rules"
+    ],
+    "profileTemp": true,
+    "quitCleanupCount": 1,
+    "route": "traffic",
+    "setupMs": 20,
+    "tasksStarted": 1,
+    "tasksStopped": true,
+    "trafficPageReady": true,
+    "treeKeysPresent": true,
+    "treeWarnings": []
+  }
+}

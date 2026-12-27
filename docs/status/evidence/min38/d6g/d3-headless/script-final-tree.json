@@ -1,0 +1,4663 @@
+{
+  "t": 4.0,
+  "anim_t": 3.999999999999991,
+  "viewport": [
+    920.0,
+    720.0
+  ],
+  "scale": 1.0,
+  "dark_system": false,
+  "reduced_motion": false,
+  "time_scale": 1.0,
+  "animating": false,
+  "elements": [
+    {
+      "path": "app-root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        920.0,
+        720.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#121314ff",
+      "key": "app-root",
+      "baseline": 33.0
+    },
+    {
+      "path": "app-root/app-header",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        920.0,
+        51.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "app-header",
+      "borderColor": "#ffffff0d",
+      "baseline": 33.0
+    },
+    {
+      "path": "app-root/app-header/app-title",
+      "role": "text",
+      "rect": [
+        16.0,
+        13.0,
+        589.53,
+        25.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "app-title",
+      "text": "ProxyBot 原生客户端 · Rune 生产外壳",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 20.0,
+        "weight": 700.0,
+        "lineHeight": 25.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        340.75,
+        25.0
+      ],
+      "baseline": 33.0,
+      "inkBounds": [
+        16.0,
+        13.0,
+        340.74,
+        25.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-header/#1",
+      "role": "group",
+      "rect": [
+        617.53,
+        12.0,
+        286.47,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/theme-toggle",
+      "role": "button",
+      "rect": [
+        617.53,
+        12.0,
+        105.72,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "theme-toggle",
+      "label": "切换到浅色主题",
+      "borderColor": "#ffffff0d",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/theme-toggle/#0",
+      "role": "text",
+      "rect": [
+        629.53,
+        18.0,
+        81.72,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "切换到浅色主题",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        81.72,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        629.53,
+        18.0,
+        81.71,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-header/#1/copy-diagnostics-button",
+      "role": "button",
+      "rect": [
+        731.25,
+        12.0,
+        117.39,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "copy-diagnostics-button",
+      "label": "复制脱敏诊断信息",
+      "borderColor": "#ffffff0d",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/copy-diagnostics-button/#0",
+      "role": "text",
+      "rect": [
+        743.25,
+        18.0,
+        93.39,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "复制诊断（脱敏）",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        93.39,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        743.25,
+        18.0,
+        93.39,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-header/#1/quit-button",
+      "role": "button",
+      "rect": [
+        856.64,
+        12.0,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#fd736dff",
+      "key": "quit-button",
+      "label": "退出 ProxyBot",
+      "borderColor": "#ffffff0d",
+      "baseline": 30.0
+    },
+    {
+      "path": "app-root/app-header/#1/quit-button/#0",
+      "role": "text",
+      "rect": [
+        868.64,
+        18.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "退出",
+      "color": "#0c121aff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 30.0,
+      "inkBounds": [
+        868.64,
+        18.0,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body",
+      "role": "group",
+      "rect": [
+        0.0,
+        51.0,
+        920.0,
+        536.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "app-body",
+      "baseline": 75.0
+    },
+    {
+      "path": "app-root/app-body/sidebar",
+      "role": "group",
+      "rect": [
+        0.0,
+        51.0,
+        190.0,
+        536.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "sidebar",
+      "borderColor": "#ffffff0d",
+      "baseline": 75.0
+    },
+    {
+      "path": "app-root/app-body/sidebar/#0",
+      "role": "text",
+      "rect": [
+        12.0,
+        63.0,
+        166.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "导航",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 75.0,
+      "inkBounds": [
+        12.0,
+        63.0,
+        23.35,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-traffic",
+      "role": "button",
+      "rect": [
+        12.0,
+        86.0,
+        166.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#59aaf8ff",
+      "key": "nav-traffic",
+      "label": "导航到Traffic · 流量",
+      "borderColor": "#ffffff0d",
+      "baseline": 107.0
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-traffic/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        94.0,
+        108.38,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "流量  Traffic · 流量",
+      "color": "#0c121aff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        108.38,
+        16.25
+      ],
+      "baseline": 107.0,
+      "inkBounds": [
+        20.0,
+        94.0,
+        108.37,
+        16.25
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-devices",
+      "role": "button",
+      "rect": [
+        12.0,
+        126.25,
+        166.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "nav-devices",
+      "label": "导航到Devices · 设备",
+      "borderColor": "#ffffff0d",
+      "baseline": 147.25
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-devices/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        134.25,
+        117.58,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "设备  Devices · 设备",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        117.58,
+        16.25
+      ],
+      "baseline": 147.25,
+      "inkBounds": [
+        20.0,
+        134.25,
+        117.58,
+        16.25
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-gateway",
+      "role": "button",
+      "rect": [
+        12.0,
+        166.5,
+        166.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "nav-gateway",
+      "label": "导航到Gateway · 网关",
+      "borderColor": "#ffffff0d",
+      "baseline": 187.5
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-gateway/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        174.5,
+        121.86,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "网关  Gateway · 网关",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        121.86,
+        16.25
+      ],
+      "baseline": 187.5,
+      "inkBounds": [
+        20.0,
+        174.5,
+        121.86,
+        16.25
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-setup",
+      "role": "button",
+      "rect": [
+        12.0,
+        206.75,
+        166.0,
+        32.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "nav-setup",
+      "label": "导航到Setup · 设置与诊断",
+      "borderColor": "#ffffff0d",
+      "baseline": 227.75
+    },
+    {
+      "path": "app-root/app-body/sidebar/nav-setup/#0",
+      "role": "text",
+      "rect": [
+        20.0,
+        214.75,
+        142.97,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "设置  Setup · 设置与诊断",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 400.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        142.97,
+        16.25
+      ],
+      "baseline": 227.75,
+      "inkBounds": [
+        20.0,
+        214.75,
+        142.96,
+        16.25
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/sidebar/bridge-status",
+      "role": "text",
+      "rect": [
+        12.0,
+        247.0,
+        166.0,
+        71.88
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-status",
+      "text": "bridge: running | events=8 dropped=0 coalesced=0 peak=2\nconnection: 已连接 | operation: 清除流量完成：流量已清除",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        164.97,
+        71.88
+      ],
+      "baseline": 258.0,
+      "inkBounds": [
+        12.0,
+        247.0,
+        166.0,
+        71.88
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content",
+      "role": "group",
+      "rect": [
+        190.0,
+        51.0,
+        730.0,
+        536.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "main-content",
+      "baseline": 74.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar",
+      "role": "group",
+      "rect": [
+        206.0,
+        63.0,
+        698.0,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-toolbar",
+      "baseline": 74.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary",
+      "role": "group",
+      "rect": [
+        206.0,
+        63.0,
+        488.56,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "bridge-summary",
+      "baseline": 74.0
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary/operation-status",
+      "role": "text",
+      "rect": [
+        206.0,
+        63.0,
+        488.56,
+        28.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "operation-status",
+      "text": "已连接 · 清除流量完成：流量已清除 · 流量列表（真实 Engine 快照）：元数据虚拟列表，不包含请求/响应 Body 或认证头。",
+      "color": "#5bbd74ff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        487.61,
+        28.75
+      ],
+      "baseline": 74.0,
+      "inkBounds": [
+        206.0,
+        63.0,
+        487.6,
+        28.75
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1",
+      "role": "group",
+      "rect": [
+        702.56,
+        63.88,
+        201.44,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 81.88
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button",
+      "role": "button",
+      "rect": [
+        702.56,
+        63.88,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "refresh-button",
+      "label": "刷新",
+      "borderColor": "#ffffff0d",
+      "baseline": 81.88
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button/#0",
+      "role": "text",
+      "rect": [
+        714.56,
+        69.88,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "刷新",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 81.88,
+      "inkBounds": [
+        714.56,
+        69.88,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/cancel-button",
+      "role": "button",
+      "rect": [
+        753.92,
+        63.88,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "cancel-button",
+      "label": "取消",
+      "borderColor": "#ffffff0d",
+      "baseline": 81.88
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/cancel-button/#0",
+      "role": "text",
+      "rect": [
+        765.92,
+        69.88,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "取消",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 81.88,
+      "inkBounds": [
+        765.92,
+        69.88,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/disconnect-button",
+      "role": "button",
+      "rect": [
+        805.28,
+        63.88,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "disconnect-button",
+      "label": "断开",
+      "borderColor": "#ffffff0d",
+      "baseline": 81.88
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/disconnect-button/#0",
+      "role": "text",
+      "rect": [
+        817.28,
+        69.88,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "断开",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 81.88,
+      "inkBounds": [
+        817.28,
+        69.88,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/reconnect-button",
+      "role": "button",
+      "rect": [
+        856.64,
+        63.88,
+        47.36,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "reconnect-button",
+      "label": "重连",
+      "borderColor": "#ffffff0d",
+      "baseline": 81.88
+    },
+    {
+      "path": "app-root/app-body/main-content/bridge-toolbar/#1/reconnect-button/#0",
+      "role": "text",
+      "rect": [
+        868.64,
+        69.88,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "重连",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 81.88,
+      "inkBounds": [
+        868.64,
+        69.88,
+        23.35,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic",
+      "role": "group",
+      "rect": [
+        206.0,
+        103.75,
+        698.0,
+        471.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "page-traffic",
+      "baseline": 122.88
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0",
+      "role": "group",
+      "rect": [
+        206.0,
+        103.75,
+        698.0,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 122.88
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/page-title",
+      "role": "text",
+      "rect": [
+        206.0,
+        107.88,
+        90.39,
+        18.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "page-title",
+      "text": "Traffic · 流量",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 15.0,
+        "weight": 600.0,
+        "lineHeight": 18.75,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        90.39,
+        18.75
+      ],
+      "baseline": 122.88,
+      "inkBounds": [
+        206.0,
+        107.88,
+        90.38,
+        18.75
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/#1",
+      "role": "group",
+      "rect": [
+        514.91,
+        103.75,
+        389.09,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 121.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/#1/traffic-pause-toggle",
+      "role": "button",
+      "rect": [
+        514.91,
+        103.75,
+        89.63,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "traffic-pause-toggle",
+      "label": "暂停 UI 更新",
+      "borderColor": "#ffffff0d",
+      "baseline": 121.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/#1/traffic-pause-toggle/#0",
+      "role": "text",
+      "rect": [
+        526.91,
+        109.75,
+        65.63,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "暂停 UI 更新",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        65.63,
+        15.0
+      ],
+      "baseline": 121.75,
+      "inkBounds": [
+        526.91,
+        109.75,
+        65.61,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/#1/traffic-refresh-button",
+      "role": "button",
+      "rect": [
+        608.53,
+        103.75,
+        70.7,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "traffic-refresh-button",
+      "label": "刷新流量",
+      "borderColor": "#ffffff0d",
+      "baseline": 121.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/#1/traffic-refresh-button/#0",
+      "role": "text",
+      "rect": [
+        620.53,
+        109.75,
+        46.7,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "刷新流量",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        46.7,
+        15.0
+      ],
+      "baseline": 121.75,
+      "inkBounds": [
+        620.53,
+        109.75,
+        46.69,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/#1/traffic-export-har-button",
+      "role": "button",
+      "rect": [
+        683.23,
+        103.75,
+        76.03,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "traffic-export-har-button",
+      "label": "导出 HAR",
+      "borderColor": "#ffffff0d",
+      "baseline": 121.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/#1/traffic-export-har-button/#0",
+      "role": "text",
+      "rect": [
+        695.23,
+        109.75,
+        52.03,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "导出 HAR",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        52.03,
+        15.0
+      ],
+      "baseline": 121.75,
+      "inkBounds": [
+        695.23,
+        109.75,
+        52.02,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/#1/danger-clear-button",
+      "role": "button",
+      "rect": [
+        763.27,
+        103.75,
+        140.73,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#fd736dff",
+      "key": "danger-clear-button",
+      "label": "清除流量（危险操作）",
+      "borderColor": "#ffffff0d",
+      "baseline": 121.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/#0/#1/danger-clear-button/#0",
+      "role": "text",
+      "rect": [
+        775.27,
+        109.75,
+        116.73,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "清除流量（危险操作）",
+      "color": "#0c121aff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        116.73,
+        15.0
+      ],
+      "baseline": 121.75,
+      "inkBounds": [
+        775.27,
+        109.75,
+        116.73,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-empty",
+      "role": "group",
+      "rect": [
+        206.0,
+        134.75,
+        698.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-empty",
+      "baseline": 146.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-empty/#0",
+      "role": "text",
+      "rect": [
+        206.0,
+        134.75,
+        698.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "暂无流量：当前筛选无匹配，或尚未捕获请求（可刷新或重置筛选）",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        350.2,
+        15.0
+      ],
+      "baseline": 146.75,
+      "inkBounds": [
+        206.0,
+        134.75,
+        350.19,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters",
+      "role": "group",
+      "rect": [
+        206.0,
+        153.75,
+        698.0,
+        131.75
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "traffic-filters",
+      "borderColor": "#ffffff0d",
+      "baseline": 168.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path",
+      "role": "group",
+      "rect": [
+        214.0,
+        157.75,
+        682.0,
+        44.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-row-q-host-path",
+      "baseline": 168.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-q-wrap",
+      "role": "group",
+      "rect": [
+        214.0,
+        157.75,
+        224.67,
+        44.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-q-wrap",
+      "baseline": 168.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-q-wrap/#0",
+      "role": "text",
+      "rect": [
+        214.0,
+        157.75,
+        224.67,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "搜索 host / path / app (q)",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        132.84,
+        14.38
+      ],
+      "baseline": 168.75,
+      "inkBounds": [
+        214.0,
+        157.75,
+        132.84,
+        14.38
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-q-wrap/traffic-filter-q",
+      "role": "textbox",
+      "rect": [
+        214.0,
+        174.13,
+        224.67,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#121314ff",
+      "key": "traffic-filter-q",
+      "label": "搜索 host / path / app (q)",
+      "text": "",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        15.63
+      ],
+      "baseline": 189.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-host-wrap",
+      "role": "group",
+      "rect": [
+        442.67,
+        157.75,
+        224.67,
+        44.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-host-wrap",
+      "baseline": 168.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-host-wrap/#0",
+      "role": "text",
+      "rect": [
+        442.67,
+        157.75,
+        224.67,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "host 精确",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        49.3,
+        14.38
+      ],
+      "baseline": 168.75,
+      "inkBounds": [
+        442.67,
+        157.75,
+        49.29,
+        14.38
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-host-wrap/traffic-filter-host",
+      "role": "textbox",
+      "rect": [
+        442.67,
+        174.13,
+        224.67,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#121314ff",
+      "key": "traffic-filter-host",
+      "label": "host 精确",
+      "text": "",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        15.63
+      ],
+      "baseline": 189.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-path-wrap",
+      "role": "group",
+      "rect": [
+        671.33,
+        157.75,
+        224.67,
+        44.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-path-wrap",
+      "baseline": 168.75
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-path-wrap/#0",
+      "role": "text",
+      "rect": [
+        671.33,
+        157.75,
+        224.67,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "path 包含",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        49.91,
+        14.38
+      ],
+      "baseline": 168.75,
+      "inkBounds": [
+        671.33,
+        157.75,
+        49.89,
+        14.38
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-q-host-path/traffic-filter-path-wrap/traffic-filter-path",
+      "role": "textbox",
+      "rect": [
+        671.33,
+        174.13,
+        224.67,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#121314ff",
+      "key": "traffic-filter-path",
+      "label": "path 包含",
+      "text": "",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        15.63
+      ],
+      "baseline": 189.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source",
+      "role": "group",
+      "rect": [
+        214.0,
+        206.13,
+        682.0,
+        44.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-row-app-method-status-source",
+      "baseline": 217.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-app-wrap",
+      "role": "group",
+      "rect": [
+        214.0,
+        206.13,
+        167.5,
+        44.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-app-wrap",
+      "baseline": 217.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-app-wrap/#0",
+      "role": "text",
+      "rect": [
+        214.0,
+        206.13,
+        167.5,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "app 精确",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        45.97,
+        14.38
+      ],
+      "baseline": 217.13,
+      "inkBounds": [
+        214.0,
+        206.13,
+        45.97,
+        14.38
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-app-wrap/traffic-filter-app",
+      "role": "textbox",
+      "rect": [
+        214.0,
+        222.5,
+        167.5,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#121314ff",
+      "key": "traffic-filter-app",
+      "label": "app 精确",
+      "text": "",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        15.63
+      ],
+      "baseline": 237.5
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-method-wrap",
+      "role": "group",
+      "rect": [
+        385.5,
+        206.13,
+        167.5,
+        44.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-method-wrap",
+      "baseline": 217.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-method-wrap/#0",
+      "role": "text",
+      "rect": [
+        385.5,
+        206.13,
+        167.5,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "method (GET/POST/all)",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        124.3,
+        14.38
+      ],
+      "baseline": 217.13,
+      "inkBounds": [
+        385.5,
+        206.13,
+        124.29,
+        14.38
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-method-wrap/traffic-filter-method",
+      "role": "textbox",
+      "rect": [
+        385.5,
+        222.5,
+        167.5,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#121314ff",
+      "key": "traffic-filter-method",
+      "label": "method (GET/POST/all)",
+      "text": "",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        15.63
+      ],
+      "baseline": 237.5
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-status-wrap",
+      "role": "group",
+      "rect": [
+        557.0,
+        206.13,
+        167.5,
+        44.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-status-wrap",
+      "baseline": 217.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-status-wrap/#0",
+      "role": "text",
+      "rect": [
+        557.0,
+        206.13,
+        167.5,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "status 类 (2/3/4/5/all)",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        114.44,
+        14.38
+      ],
+      "baseline": 217.13,
+      "inkBounds": [
+        557.0,
+        206.13,
+        114.43,
+        14.38
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-status-wrap/traffic-filter-status",
+      "role": "textbox",
+      "rect": [
+        557.0,
+        222.5,
+        167.5,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#121314ff",
+      "key": "traffic-filter-status",
+      "label": "status 类 (2/3/4/5/all)",
+      "text": "",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        15.63
+      ],
+      "baseline": 237.5
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-source-wrap",
+      "role": "group",
+      "rect": [
+        728.5,
+        206.13,
+        167.5,
+        44.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-source-wrap",
+      "baseline": 217.13
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-source-wrap/#0",
+      "role": "text",
+      "rect": [
+        728.5,
+        206.13,
+        167.5,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "source (source_type)",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "System Font"
+      },
+      "textSize": [
+        116.0,
+        14.38
+      ],
+      "baseline": 217.13,
+      "inkBounds": [
+        728.5,
+        206.13,
+        115.99,
+        14.38
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-app-method-status-source/traffic-filter-source-wrap/traffic-filter-source",
+      "role": "textbox",
+      "rect": [
+        728.5,
+        222.5,
+        167.5,
+        28.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#121314ff",
+      "key": "traffic-filter-source",
+      "label": "source (source_type)",
+      "text": "",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.5,
+        "weight": 400.0,
+        "lineHeight": 15.63,
+        "tracking": 0.0,
+        "italic": false
+      },
+      "textSize": [
+        0.0,
+        15.63
+      ],
+      "baseline": 237.5
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-actions",
+      "role": "group",
+      "rect": [
+        214.0,
+        254.5,
+        682.0,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-filter-row-actions",
+      "baseline": 272.5
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-actions/traffic-apply-filter",
+      "role": "button",
+      "rect": [
+        214.0,
+        254.5,
+        70.7,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#59aaf8ff",
+      "key": "traffic-apply-filter",
+      "label": "应用筛选",
+      "borderColor": "#ffffff0d",
+      "baseline": 272.5
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-actions/traffic-apply-filter/#0",
+      "role": "text",
+      "rect": [
+        226.0,
+        260.5,
+        46.7,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "应用筛选",
+      "color": "#0c121aff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        46.7,
+        15.0
+      ],
+      "baseline": 272.5,
+      "inkBounds": [
+        226.0,
+        260.5,
+        46.69,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-actions/traffic-reset-filter",
+      "role": "button",
+      "rect": [
+        288.7,
+        254.5,
+        70.7,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "traffic-reset-filter",
+      "label": "重置筛选",
+      "borderColor": "#ffffff0d",
+      "baseline": 272.5
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-filters/traffic-filter-row-actions/traffic-reset-filter/#0",
+      "role": "text",
+      "rect": [
+        300.7,
+        260.5,
+        46.7,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "重置筛选",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        46.7,
+        15.0
+      ],
+      "baseline": 272.5,
+      "inkBounds": [
+        300.7,
+        260.5,
+        46.69,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card",
+      "role": "group",
+      "rect": [
+        206.0,
+        289.5,
+        698.0,
+        148.88
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "input-card",
+      "borderColor": "#ffffff0d",
+      "baseline": 309.5
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#0",
+      "role": "text",
+      "rect": [
+        218.0,
+        297.5,
+        674.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "可编辑多行输入 / 中文 IME / 复制粘贴自检（占位）",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        267.03,
+        15.0
+      ],
+      "baseline": 309.5,
+      "inkBounds": [
+        218.0,
+        297.5,
+        267.03,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/draft-input",
+      "role": "textbox",
+      "rect": [
+        218.0,
+        316.5,
+        674.0,
+        64.5
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": true,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#121314ff",
+      "key": "draft-input",
+      "label": "草稿输入",
+      "text": "你好，ProxyBot！\n第一行中文输入测试\n脚本输入：你好 Rune 粘贴脚本文本中文IME提交",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 14.0,
+        "weight": 400.0,
+        "lineHeight": 17.5,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        297.2,
+        52.5
+      ],
+      "baseline": 336.5,
+      "inkBounds": [
+        226.0,
+        322.5,
+        297.2,
+        52.5
+      ],
+      "caret": [
+        523.2,
+        357.5,
+        1.5,
+        18.0
+      ],
+      "selection": [
+        109,
+        109
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/draft-preview",
+      "role": "text",
+      "rect": [
+        218.0,
+        385.0,
+        674.0,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "draft-preview",
+      "text": "当前草稿：109 字节（状态/日志不写入正文）",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        227.81,
+        14.38
+      ],
+      "baseline": 396.0,
+      "inkBounds": [
+        218.0,
+        385.0,
+        227.8,
+        14.38
+      ]
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3",
+      "role": "group",
+      "rect": [
+        218.0,
+        403.38,
+        674.0,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 421.38
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3/copy-button",
+      "role": "button",
+      "rect": [
+        218.0,
+        403.38,
+        70.7,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "copy-button",
+      "label": "复制草稿",
+      "borderColor": "#ffffff0d",
+      "baseline": 421.38
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3/copy-button/#0",
+      "role": "text",
+      "rect": [
+        230.0,
+        409.38,
+        46.7,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "复制草稿",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        46.7,
+        15.0
+      ],
+      "baseline": 421.38,
+      "inkBounds": [
+        230.0,
+        409.38,
+        46.69,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3/paste-button",
+      "role": "button",
+      "rect": [
+        296.7,
+        403.38,
+        82.38,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "paste-button",
+      "label": "粘贴到草稿",
+      "borderColor": "#ffffff0d",
+      "baseline": 421.38
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/input-card/#3/paste-button/#0",
+      "role": "text",
+      "rect": [
+        308.7,
+        409.38,
+        58.38,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "粘贴到草稿",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        58.38,
+        15.0
+      ],
+      "baseline": 421.38,
+      "inkBounds": [
+        308.7,
+        409.38,
+        58.37,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-list-empty",
+      "role": "group",
+      "rect": [
+        206.0,
+        442.38,
+        698.0,
+        101.63
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-list-empty"
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-list-controls",
+      "role": "group",
+      "rect": [
+        206.0,
+        548.0,
+        698.0,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-list-controls",
+      "baseline": 566.0
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-list-controls/traffic-load-older-button",
+      "role": "button",
+      "rect": [
+        206.0,
+        548.0,
+        70.7,
+        27.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "traffic-load-older-button",
+      "label": "加载更早",
+      "borderColor": "#ffffff0d",
+      "baseline": 566.0
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-list-controls/traffic-load-older-button/#0",
+      "role": "text",
+      "rect": [
+        218.0,
+        554.0,
+        46.7,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "加载更早",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        46.7,
+        15.0
+      ],
+      "baseline": 566.0,
+      "inkBounds": [
+        218.0,
+        554.0,
+        46.69,
+        15.0
+      ],
+      "truncate": true
+    },
+    {
+      "path": "app-root/app-body/main-content/page-traffic/traffic-list-controls/traffic-pagination-status",
+      "role": "text",
+      "rect": [
+        792.23,
+        554.31,
+        111.77,
+        14.38
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "traffic-pagination-status",
+      "text": "已加载到最早已有分页",
+      "color": "#a2a5aaff",
+      "textStyle": {
+        "size": 11.5,
+        "weight": 400.0,
+        "lineHeight": 14.38,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        111.77,
+        14.38
+      ],
+      "baseline": 565.31,
+      "inkBounds": [
+        792.23,
+        554.31,
+        111.76,
+        14.38
+      ]
+    },
+    {
+      "path": "app-root/toast-stack",
+      "role": "group",
+      "rect": [
+        0.0,
+        587.0,
+        920.0,
+        133.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "key": "toast-stack",
+      "baseline": 611.0
+    },
+    {
+      "path": "app-root/toast-stack/toast-1",
+      "role": "status",
+      "rect": [
+        16.0,
+        587.0,
+        888.0,
+        39.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "toast-1",
+      "borderColor": "#59aaf8ff",
+      "baseline": 611.0
+    },
+    {
+      "path": "app-root/toast-stack/toast-1/#0",
+      "role": "text",
+      "rect": [
+        28.0,
+        599.0,
+        81.72,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "草稿已请求复制",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        81.72,
+        15.0
+      ],
+      "baseline": 611.0,
+      "inkBounds": [
+        28.0,
+        599.0,
+        81.71,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/toast-stack/toast-1/toast-dismiss-1",
+      "role": "button",
+      "rect": [
+        852.64,
+        595.0,
+        39.36,
+        23.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#27292cff",
+      "key": "toast-dismiss-1",
+      "label": "关闭info提示 草稿已请求复制",
+      "baseline": 611.0
+    },
+    {
+      "path": "app-root/toast-stack/toast-1/toast-dismiss-1/#0",
+      "role": "text",
+      "rect": [
+        860.64,
+        599.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "关闭",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 611.0,
+      "inkBounds": [
+        860.64,
+        599.0,
+        23.35,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/toast-stack/toast-2",
+      "role": "status",
+      "rect": [
+        16.0,
+        630.0,
+        888.0,
+        39.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "toast-2",
+      "borderColor": "#5bbd74ff",
+      "baseline": 654.0
+    },
+    {
+      "path": "app-root/toast-stack/toast-2/#0",
+      "role": "text",
+      "rect": [
+        28.0,
+        642.0,
+        140.08,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "诊断信息已复制（已脱敏）",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        140.08,
+        15.0
+      ],
+      "baseline": 654.0,
+      "inkBounds": [
+        28.0,
+        642.0,
+        140.08,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/toast-stack/toast-2/toast-dismiss-2",
+      "role": "button",
+      "rect": [
+        852.64,
+        638.0,
+        39.36,
+        23.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#27292cff",
+      "key": "toast-dismiss-2",
+      "label": "关闭success提示 诊断信息已复制（已脱敏）",
+      "baseline": 654.0
+    },
+    {
+      "path": "app-root/toast-stack/toast-2/toast-dismiss-2/#0",
+      "role": "text",
+      "rect": [
+        860.64,
+        642.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "关闭",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 654.0,
+      "inkBounds": [
+        860.64,
+        642.0,
+        23.35,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/toast-stack/toast-3",
+      "role": "status",
+      "rect": [
+        16.0,
+        673.0,
+        888.0,
+        39.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#1c1d20ff",
+      "key": "toast-3",
+      "borderColor": "#5bbd74ff",
+      "baseline": 697.0
+    },
+    {
+      "path": "app-root/toast-stack/toast-3/#0",
+      "role": "text",
+      "rect": [
+        28.0,
+        685.0,
+        140.08,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "清除流量完成：流量已清除",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        140.08,
+        15.0
+      ],
+      "baseline": 697.0,
+      "inkBounds": [
+        28.0,
+        685.0,
+        140.08,
+        15.0
+      ]
+    },
+    {
+      "path": "app-root/toast-stack/toast-3/toast-dismiss-3",
+      "role": "button",
+      "rect": [
+        852.64,
+        681.0,
+        39.36,
+        23.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 6.0,
+      "focusable": true,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#27292cff",
+      "key": "toast-dismiss-3",
+      "label": "关闭success提示 清除流量完成：流量已清除",
+      "baseline": 697.0
+    },
+    {
+      "path": "app-root/toast-stack/toast-3/toast-dismiss-3/#0",
+      "role": "text",
+      "rect": [
+        860.64,
+        685.0,
+        23.36,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "关闭",
+      "color": "#eff0f2ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": ".PingFang UI SC"
+      },
+      "textSize": [
+        23.36,
+        15.0
+      ],
+      "baseline": 697.0,
+      "inkBounds": [
+        860.64,
+        685.0,
+        23.35,
+        15.0
+      ]
+    }
+  ],
+  "warnings": [],
+  "imeArea": [
+    523.2,
+    358.0,
+    2.0,
+    18.0
+  ],
+  "title": "ProxyBot Rune Shell",
+  "pointer": {
+    "at": [
+      668.65,
+      263.75
+    ],
+    "cursor": "default"
+  },
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      920.0,
+      720.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          920.0,
+          720.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              920.0,
+              51.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  16.0,
+                  13.0,
+                  589.5,
+                  25.0
+                ],
+                "key": "app-title",
+                "name": "ProxyBot 原生客户端 · Rune 生产外壳",
+                "role": "label"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  617.5,
+                  12.0,
+                  105.7,
+                  27.0
+                ],
+                "key": "theme-toggle",
+                "name": "切换到浅色主题",
+                "role": "button"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  731.3,
+                  12.0,
+                  117.4,
+                  27.0
+                ],
+                "key": "copy-diagnostics-button",
+                "name": "复制脱敏诊断信息",
+                "role": "button"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  856.7,
+                  12.0,
+                  47.4,
+                  27.0
+                ],
+                "key": "quit-button",
+                "name": "退出 ProxyBot",
+                "role": "button"
+              }
+            ],
+            "key": "app-header",
+            "role": "group"
+          },
+          {
+            "bounds": [
+              0.0,
+              51.0,
+              920.0,
+              536.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  0.0,
+                  51.0,
+                  190.0,
+                  536.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      12.0,
+                      63.0,
+                      166.0,
+                      15.0
+                    ],
+                    "name": "导航",
+                    "role": "label"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      86.0,
+                      166.0,
+                      32.3
+                    ],
+                    "key": "nav-traffic",
+                    "name": "导航到Traffic · 流量",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      126.3,
+                      166.0,
+                      32.3
+                    ],
+                    "key": "nav-devices",
+                    "name": "导航到Devices · 设备",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      166.5,
+                      166.0,
+                      32.3
+                    ],
+                    "key": "nav-gateway",
+                    "name": "导航到Gateway · 网关",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      12.0,
+                      206.8,
+                      166.0,
+                      32.3
+                    ],
+                    "key": "nav-setup",
+                    "name": "导航到Setup · 设置与诊断",
+                    "role": "button"
+                  },
+                  {
+                    "bounds": [
+                      12.0,
+                      247.0,
+                      166.0,
+                      71.9
+                    ],
+                    "key": "bridge-status",
+                    "name": "bridge: running | events=8 dropped=0 coalesced=0 peak=2\nconnection: 已连接 | operation: 清除流量完成：流量已清除",
+                    "role": "label"
+                  }
+                ],
+                "key": "sidebar",
+                "role": "group"
+              },
+              {
+                "bounds": [
+                  190.0,
+                  51.0,
+                  730.0,
+                  536.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      206.0,
+                      63.0,
+                      698.0,
+                      28.8
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          206.0,
+                          63.0,
+                          488.6,
+                          28.8
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              206.0,
+                              63.0,
+                              488.6,
+                              28.8
+                            ],
+                            "key": "operation-status",
+                            "name": "已连接 · 清除流量完成：流量已清除 · 流量列表（真实 Engine 快照）：元数据虚拟列表，不包含请求/响应 Body 或认证头。",
+                            "role": "label"
+                          }
+                        ],
+                        "key": "bridge-summary",
+                        "role": "group"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          702.6,
+                          63.9,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "refresh-button",
+                        "name": "刷新",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          753.9,
+                          63.9,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "cancel-button",
+                        "name": "取消",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          805.3,
+                          63.9,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "disconnect-button",
+                        "name": "断开",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          856.7,
+                          63.9,
+                          47.4,
+                          27.0
+                        ],
+                        "key": "reconnect-button",
+                        "name": "重连",
+                        "role": "button"
+                      }
+                    ],
+                    "key": "bridge-toolbar",
+                    "role": "group"
+                  },
+                  {
+                    "bounds": [
+                      206.0,
+                      103.8,
+                      698.0,
+                      471.3
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          206.0,
+                          107.9,
+                          90.4,
+                          18.8
+                        ],
+                        "key": "page-title",
+                        "name": "Traffic · 流量",
+                        "role": "label"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          514.9,
+                          103.8,
+                          89.6,
+                          27.0
+                        ],
+                        "key": "traffic-pause-toggle",
+                        "name": "暂停 UI 更新",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          608.5,
+                          103.8,
+                          70.7,
+                          27.0
+                        ],
+                        "key": "traffic-refresh-button",
+                        "name": "刷新流量",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          683.3,
+                          103.8,
+                          76.0,
+                          27.0
+                        ],
+                        "key": "traffic-export-har-button",
+                        "name": "导出 HAR",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus"
+                        ],
+                        "bounds": [
+                          763.3,
+                          103.8,
+                          140.8,
+                          27.0
+                        ],
+                        "key": "danger-clear-button",
+                        "name": "清除流量（危险操作）",
+                        "role": "button"
+                      },
+                      {
+                        "bounds": [
+                          206.0,
+                          134.8,
+                          698.0,
+                          15.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              206.0,
+                              134.8,
+                              698.0,
+                              15.0
+                            ],
+                            "name": "暂无流量：当前筛选无匹配，或尚未捕获请求（可刷新或重置筛选）",
+                            "role": "label"
+                          }
+                        ],
+                        "key": "traffic-empty",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          206.0,
+                          153.8,
+                          698.0,
+                          131.8
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              214.0,
+                              157.8,
+                              682.0,
+                              44.4
+                            ],
+                            "children": [
+                              {
+                                "bounds": [
+                                  214.0,
+                                  157.8,
+                                  224.7,
+                                  44.4
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      214.0,
+                                      157.8,
+                                      224.7,
+                                      14.4
+                                    ],
+                                    "name": "搜索 host / path / app (q)",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "set-value",
+                                      "replace-selected-text",
+                                      "set-text-selection"
+                                    ],
+                                    "bounds": [
+                                      214.0,
+                                      174.1,
+                                      224.7,
+                                      28.0
+                                    ],
+                                    "key": "traffic-filter-q",
+                                    "name": "搜索 host / path / app (q)",
+                                    "role": "multiline-text-input",
+                                    "selection": [
+                                      1,
+                                      0,
+                                      1,
+                                      0
+                                    ],
+                                    "value": ""
+                                  }
+                                ],
+                                "key": "traffic-filter-q-wrap",
+                                "role": "group"
+                              },
+                              {
+                                "bounds": [
+                                  442.7,
+                                  157.8,
+                                  224.7,
+                                  44.4
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      442.7,
+                                      157.8,
+                                      224.7,
+                                      14.4
+                                    ],
+                                    "name": "host 精确",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "set-value",
+                                      "replace-selected-text",
+                                      "set-text-selection"
+                                    ],
+                                    "bounds": [
+                                      442.7,
+                                      174.1,
+                                      224.7,
+                                      28.0
+                                    ],
+                                    "key": "traffic-filter-host",
+                                    "name": "host 精确",
+                                    "role": "multiline-text-input",
+                                    "selection": [
+                                      1,
+                                      0,
+                                      1,
+                                      0
+                                    ],
+                                    "value": ""
+                                  }
+                                ],
+                                "key": "traffic-filter-host-wrap",
+                                "role": "group"
+                              },
+                              {
+                                "bounds": [
+                                  671.3,
+                                  157.8,
+                                  224.7,
+                                  44.4
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      671.3,
+                                      157.8,
+                                      224.7,
+                                      14.4
+                                    ],
+                                    "name": "path 包含",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "set-value",
+                                      "replace-selected-text",
+                                      "set-text-selection"
+                                    ],
+                                    "bounds": [
+                                      671.3,
+                                      174.1,
+                                      224.7,
+                                      28.0
+                                    ],
+                                    "key": "traffic-filter-path",
+                                    "name": "path 包含",
+                                    "role": "multiline-text-input",
+                                    "selection": [
+                                      1,
+                                      0,
+                                      1,
+                                      0
+                                    ],
+                                    "value": ""
+                                  }
+                                ],
+                                "key": "traffic-filter-path-wrap",
+                                "role": "group"
+                              }
+                            ],
+                            "key": "traffic-filter-row-q-host-path",
+                            "role": "group"
+                          },
+                          {
+                            "bounds": [
+                              214.0,
+                              206.1,
+                              682.0,
+                              44.4
+                            ],
+                            "children": [
+                              {
+                                "bounds": [
+                                  214.0,
+                                  206.1,
+                                  167.5,
+                                  44.4
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      214.0,
+                                      206.1,
+                                      167.5,
+                                      14.4
+                                    ],
+                                    "name": "app 精确",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "set-value",
+                                      "replace-selected-text",
+                                      "set-text-selection"
+                                    ],
+                                    "bounds": [
+                                      214.0,
+                                      222.5,
+                                      167.5,
+                                      28.0
+                                    ],
+                                    "key": "traffic-filter-app",
+                                    "name": "app 精确",
+                                    "role": "multiline-text-input",
+                                    "selection": [
+                                      1,
+                                      0,
+                                      1,
+                                      0
+                                    ],
+                                    "value": ""
+                                  }
+                                ],
+                                "key": "traffic-filter-app-wrap",
+                                "role": "group"
+                              },
+                              {
+                                "bounds": [
+                                  385.5,
+                                  206.1,
+                                  167.5,
+                                  44.4
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      385.5,
+                                      206.1,
+                                      167.5,
+                                      14.4
+                                    ],
+                                    "name": "method (GET/POST/all)",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "set-value",
+                                      "replace-selected-text",
+                                      "set-text-selection"
+                                    ],
+                                    "bounds": [
+                                      385.5,
+                                      222.5,
+                                      167.5,
+                                      28.0
+                                    ],
+                                    "key": "traffic-filter-method",
+                                    "name": "method (GET/POST/all)",
+                                    "role": "multiline-text-input",
+                                    "selection": [
+                                      1,
+                                      0,
+                                      1,
+                                      0
+                                    ],
+                                    "value": ""
+                                  }
+                                ],
+                                "key": "traffic-filter-method-wrap",
+                                "role": "group"
+                              },
+                              {
+                                "bounds": [
+                                  557.0,
+                                  206.1,
+                                  167.5,
+                                  44.4
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      557.0,
+                                      206.1,
+                                      167.5,
+                                      14.4
+                                    ],
+                                    "name": "status 类 (2/3/4/5/all)",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "set-value",
+                                      "replace-selected-text",
+                                      "set-text-selection"
+                                    ],
+                                    "bounds": [
+                                      557.0,
+                                      222.5,
+                                      167.5,
+                                      28.0
+                                    ],
+                                    "key": "traffic-filter-status",
+                                    "name": "status 类 (2/3/4/5/all)",
+                                    "role": "multiline-text-input",
+                                    "selection": [
+                                      1,
+                                      0,
+                                      1,
+                                      0
+                                    ],
+                                    "value": ""
+                                  }
+                                ],
+                                "key": "traffic-filter-status-wrap",
+                                "role": "group"
+                              },
+                              {
+                                "bounds": [
+                                  728.5,
+                                  206.1,
+                                  167.5,
+                                  44.4
+                                ],
+                                "children": [
+                                  {
+                                    "bounds": [
+                                      728.5,
+                                      206.1,
+                                      167.5,
+                                      14.4
+                                    ],
+                                    "name": "source (source_type)",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "set-value",
+                                      "replace-selected-text",
+                                      "set-text-selection"
+                                    ],
+                                    "bounds": [
+                                      728.5,
+                                      222.5,
+                                      167.5,
+                                      28.0
+                                    ],
+                                    "key": "traffic-filter-source",
+                                    "name": "source (source_type)",
+                                    "role": "multiline-text-input",
+                                    "selection": [
+                                      1,
+                                      0,
+                                      1,
+                                      0
+                                    ],
+                                    "value": ""
+                                  }
+                                ],
+                                "key": "traffic-filter-source-wrap",
+                                "role": "group"
+                              }
+                            ],
+                            "key": "traffic-filter-row-app-method-status-source",
+                            "role": "group"
+                          },
+                          {
+                            "bounds": [
+                              214.0,
+                              254.5,
+                              682.0,
+                              27.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "click",
+                                  "focus"
+                                ],
+                                "bounds": [
+                                  214.0,
+                                  254.5,
+                                  70.7,
+                                  27.0
+                                ],
+                                "key": "traffic-apply-filter",
+                                "name": "应用筛选",
+                                "role": "button"
+                              },
+                              {
+                                "actions": [
+                                  "click",
+                                  "focus"
+                                ],
+                                "bounds": [
+                                  288.7,
+                                  254.5,
+                                  70.7,
+                                  27.0
+                                ],
+                                "key": "traffic-reset-filter",
+                                "name": "重置筛选",
+                                "role": "button"
+                              }
+                            ],
+                            "key": "traffic-filter-row-actions",
+                            "role": "group"
+                          }
+                        ],
+                        "key": "traffic-filters",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          206.0,
+                          289.5,
+                          698.0,
+                          148.9
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              218.0,
+                              297.5,
+                              674.0,
+                              15.0
+                            ],
+                            "name": "可编辑多行输入 / 中文 IME / 复制粘贴自检（占位）",
+                            "role": "label"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "set-value",
+                              "replace-selected-text",
+                              "set-text-selection"
+                            ],
+                            "bounds": [
+                              218.0,
+                              316.5,
+                              674.0,
+                              64.5
+                            ],
+                            "key": "draft-input",
+                            "name": "草稿输入",
+                            "role": "multiline-text-input",
+                            "selection": [
+                              3,
+                              26,
+                              3,
+                              26
+                            ],
+                            "states": [
+                              "focused"
+                            ],
+                            "value": "你好，ProxyBot！\n第一行中文输入测试\n脚本输入：你好 Rune 粘贴脚本文本中文IME提交"
+                          },
+                          {
+                            "bounds": [
+                              218.0,
+                              385.0,
+                              674.0,
+                              14.4
+                            ],
+                            "key": "draft-preview",
+                            "name": "当前草稿：109 字节（状态/日志不写入正文）",
+                            "role": "label"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus"
+                            ],
+                            "bounds": [
+                              218.0,
+                              403.4,
+                              70.7,
+                              27.0
+                            ],
+                            "key": "copy-button",
+                            "name": "复制草稿",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus"
+                            ],
+                            "bounds": [
+                              296.7,
+                              403.4,
+                              82.4,
+                              27.0
+                            ],
+                            "key": "paste-button",
+                            "name": "粘贴到草稿",
+                            "role": "button"
+                          }
+                        ],
+                        "key": "input-card",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          206.0,
+                          442.4,
+                          698.0,
+                          101.6
+                        ],
+                        "key": "traffic-list-empty",
+                        "role": "group"
+                      },
+                      {
+                        "bounds": [
+                          206.0,
+                          548.0,
+                          698.0,
+                          27.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click",
+                              "focus"
+                            ],
+                            "bounds": [
+                              206.0,
+                              548.0,
+                              70.7,
+                              27.0
+                            ],
+                            "key": "traffic-load-older-button",
+                            "name": "加载更早",
+                            "role": "button"
+                          },
+                          {
+                            "bounds": [
+                              792.3,
+                              554.3,
+                              111.8,
+                              14.4
+                            ],
+                            "key": "traffic-pagination-status",
+                            "name": "已加载到最早已有分页",
+                            "role": "label"
+                          }
+                        ],
+                        "key": "traffic-list-controls",
+                        "role": "group"
+                      }
+                    ],
+                    "key": "page-traffic",
+                    "role": "group"
+                  }
+                ],
+                "key": "main-content",
+                "role": "group"
+              }
+            ],
+            "key": "app-body",
+            "role": "group"
+          },
+          {
+            "bounds": [
+              0.0,
+              587.0,
+              920.0,
+              133.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  16.0,
+                  587.0,
+                  888.0,
+                  39.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      28.0,
+                      599.0,
+                      81.7,
+                      15.0
+                    ],
+                    "name": "草稿已请求复制",
+                    "role": "label"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      852.7,
+                      595.0,
+                      39.4,
+                      23.0
+                    ],
+                    "key": "toast-dismiss-1",
+                    "name": "关闭info提示 草稿已请求复制",
+                    "role": "button"
+                  }
+                ],
+                "key": "toast-1",
+                "name": "草稿已请求复制 关闭info提示 草稿已请求复制",
+                "role": "status",
+                "states": [
+                  "live-polite"
+                ]
+              },
+              {
+                "bounds": [
+                  16.0,
+                  630.0,
+                  888.0,
+                  39.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      28.0,
+                      642.0,
+                      140.1,
+                      15.0
+                    ],
+                    "name": "诊断信息已复制（已脱敏）",
+                    "role": "label"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      852.7,
+                      638.0,
+                      39.4,
+                      23.0
+                    ],
+                    "key": "toast-dismiss-2",
+                    "name": "关闭success提示 诊断信息已复制（已脱敏）",
+                    "role": "button"
+                  }
+                ],
+                "key": "toast-2",
+                "name": "诊断信息已复制（已脱敏） 关闭success提示 诊断信息已复制（已脱敏）",
+                "role": "status",
+                "states": [
+                  "live-polite"
+                ]
+              },
+              {
+                "bounds": [
+                  16.0,
+                  673.0,
+                  888.0,
+                  39.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      28.0,
+                      685.0,
+                      140.1,
+                      15.0
+                    ],
+                    "name": "清除流量完成：流量已清除",
+                    "role": "label"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      852.7,
+                      681.0,
+                      39.4,
+                      23.0
+                    ],
+                    "key": "toast-dismiss-3",
+                    "name": "关闭success提示 清除流量完成：流量已清除",
+                    "role": "button"
+                  }
+                ],
+                "key": "toast-3",
+                "name": "清除流量完成：流量已清除 关闭success提示 清除流量完成：流量已清除",
+                "role": "status",
+                "states": [
+                  "live-polite"
+                ]
+              }
+            ],
+            "key": "toast-stack",
+            "role": "group"
+          }
+        ],
+        "key": "app-root",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "ProxyBot Rune Shell",
+    "role": "window"
+  },
+  "settle": {
+    "ready": true,
+    "timedOut": false,
+    "waitMs": 0.0
+  }
+}

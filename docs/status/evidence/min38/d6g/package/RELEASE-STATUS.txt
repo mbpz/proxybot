@@ -1,0 +1,3 @@
+ProxyBot Desktop Preview — UNSIGNED PREVIEW, NOT DEVELOPER ID SIGNED, NOT NOTARIZED, NOT STAPLED, NOT GATEKEEPER-VERIFIED
+tag=desktop-v0.0.1-preview.1 version=0.0.1 commit=2872914a854c8ff8912dbfb5f30b5d39d3f53d57 channel=preview preview=1
+This is not a stable/GA release. Apple signing/notarization/Gatekeeper gates are BLOCKED/not claimed.

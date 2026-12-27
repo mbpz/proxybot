@@ -1,0 +1,7 @@
+{
+  "binarySha256": "b84373157feeb7a3c604a40e0352adabf29434355e18d3c03f9e36f9883c8d5c",
+  "binarySupplied": true,
+  "builtInThisRun": false,
+  "command": "CARGO_TARGET_DIR=<temp-target> cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml",
+  "targetDirectory": "<temp-target>"
+}

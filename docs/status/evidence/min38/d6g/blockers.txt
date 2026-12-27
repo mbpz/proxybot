@@ -1,0 +1,11 @@
+MIN-38 D6-G BLOCKED / NOT CLAIMED
+- Clean external Mac install/launch/uninstall/upgrade: BLOCKED (local temp extracted launch only)
+- LaunchServices/Spotlight/Dock/Finder open and Gatekeeper acceptance: BLOCKED / not run
+- Developer ID signing, hardened runtime, notarization, stapling: BLOCKED / not claimed
+- Windows real-window/runtime Preview artifact and signing: BLOCKED (compile-boundary only)
+- Physical iPhone/Android/desktop WireGuard Gateway onboarding/handshake: BLOCKED (MIN-24)
+- Real privileged Gateway start/stop with root/TUN/pf/launchd/WireGuard daemon: NOT RUN
+- App icon resources: GAP (packager emits no CFBundleIconFile/CFBundleIconName/.icns)
+- Release tag/Release/GA/publication: NOT DONE; local synthetic tag/manifest only
+- License closure: local verify/package allowed explicit UNKNOWN list; --require-clear/Publish still blocked
+- Real binary checksum: b84373157feeb7a3c604a40e0352adabf29434355e18d3c03f9e36f9883c8d5c (58414816 bytes)

@@ -1,0 +1,17 @@
+{
+  "bytes": 58414816,
+  "file": "<temp-target>/aarch64-apple-darwin/release/proxybot-desktop-spike: Mach-O 64-bit executable arm64",
+  "lipoInfo": "Non-fat file: <temp-target>/aarch64-apple-darwin/release/proxybot-desktop-spike is architecture: arm64",
+  "machO": {
+    "cpusubtype": 0,
+    "cputype": "0x0100000c (arm64)",
+    "filetype": "MH_EXECUTE (2)",
+    "flags": 10485893,
+    "magic": "0xfeedfacf",
+    "ncmds": 36,
+    "sizeofcmds": 3944
+  },
+  "otoolHeader": "<temp-target>/aarch64-apple-darwin/release/proxybot-desktop-spike:\nMach header\n      magic  cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\nMH_MAGIC_64    ARM64        ALL  0x00     EXECUTE    36       3944   NOUNDEFS DYLDLINK TWOLEVEL PIE MH_HAS_TLV_DESCRIPTORS",
+  "path": "proxybot-desktop-spike",
+  "sha256": "b84373157feeb7a3c604a40e0352adabf29434355e18d3c03f9e36f9883c8d5c"
+}
