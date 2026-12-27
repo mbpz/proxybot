@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: version mismatch: manifest '0.0.1' != expected '9.9.9'",
+  "label": "version-expected-mismatch",
+  "rc": 1,
+  "rejected": true
+}

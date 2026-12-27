@@ -1,0 +1,10 @@
+{
+  "bytes": 58409696,
+  "file": "Mach-O 64-bit executable arm64",
+  "machO": {
+    "cputype": "0x0100000c (arm64)",
+    "filetype": "MH_EXECUTE (2)",
+    "magic": "0xfeedfacf"
+  },
+  "sha256": "066a1953b3d79bb85b9fcc39f03cc2509af7e810023d7a9a939a94661737dd3d"
+}

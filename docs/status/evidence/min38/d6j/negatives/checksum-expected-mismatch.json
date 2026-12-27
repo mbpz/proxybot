@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: archive checksum mismatch: actual 34649009c0e35bc7894568e3106c89c119d0cd63f28af19a9cafbd65110b9044 != expected 0000000000000000000000000000000000000000000000000000000000000000",
+  "label": "checksum-expected-mismatch",
+  "rc": 1,
+  "rejected": true
+}

@@ -1,0 +1,46 @@
+{
+  "appsDirHiddenLeftovers": [],
+  "installedAppPath": "<tmp-work>/apps/ProxyBot.app",
+  "installedTreeUnchangedAfterLaunch": true,
+  "launchMethod": "LaunchServices /usr/bin/open -W -n -a <installed ProxyBot.app> --env ... --args ...",
+  "openNaSemantics": true,
+  "openReturnCode": 0,
+  "openStderr": "",
+  "openStdout": "",
+  "passed": true,
+  "ports": {
+    "proxy": 56836,
+    "transparent": 56837
+  },
+  "portsReleased": {
+    "56836": true,
+    "56837": true
+  },
+  "profileDiscoveryPublished": false,
+  "profileFileNames": [
+    "ca.key",
+    "ca.pem",
+    "history.sqlite",
+    "profile.lock",
+    "rules"
+  ],
+  "profileLockReleased": true,
+  "profileTemp": true,
+  "signingClaim": "none; unsigned Preview ad-hoc binary only",
+  "status": {
+    "backend": "proxybot-engine",
+    "backend_error_kind": null,
+    "bridge_closed": true,
+    "bridge_joined": true,
+    "first_poll_ms": 36,
+    "phase": "stopped",
+    "quit_cleanup_count": 1,
+    "route": "traffic",
+    "setup_ms": 20,
+    "tasks_started": 1,
+    "tasks_stopped": true,
+    "window_height": 720,
+    "window_width": 920
+  },
+  "treeWarnings": []
+}

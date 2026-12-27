@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: tag mismatch: manifest 'desktop-v0.0.1-preview.1' != expected 'desktop-v0.0.1-preview.99'",
+  "label": "tag-expected-mismatch",
+  "rc": 1,
+  "rejected": true
+}

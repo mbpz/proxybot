@@ -1,0 +1,90 @@
+{
+  "hiddenLeftovers": [],
+  "idempotentSecondUninstall": true,
+  "passed": true,
+  "profileDataTouched": false,
+  "profileFilesAfter": {
+    "ca.key": {
+      "bytes": 306,
+      "sha256": "df793b01109ad5fc35a00fe771d5bb6cd16fde749838cf74adaaed8ff636c882"
+    },
+    "ca.pem": {
+      "bytes": 660,
+      "sha256": "d513a721ed071c759ea160e2ede83109968ec14828af963bdc8bbe28f50e66aa"
+    },
+    "captures/body.bin": {
+      "bytes": 21,
+      "sha256": "2eaad5675a88259716f374294fc7878d3778fd8f56544ded4871c3dcc1ca575d"
+    },
+    "history.sqlite": {
+      "bytes": 90112,
+      "sha256": "9da6eaf9c6ef295c8f597768ac500629e6b0107541403e034b9c1b6a7abad426"
+    },
+    "profile.lock": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "rules/custom.json": {
+      "bytes": 20,
+      "sha256": "cd92c8424728aff25f4e20657588023b72ed7cce29e01f7c2062c02301f18b13"
+    },
+    "rules/passthrough.txt": {
+      "bytes": 113,
+      "sha256": "383a8f9ff42ff8ef04b90a02de7c822da5ef1d211bc1439472f011d967abd0b4"
+    },
+    "rules/rules.yaml": {
+      "bytes": 1785,
+      "sha256": "c05a5cab5aefc9ae86245fdd8b16657902408997d254b63f7d43df4c0d79c283"
+    },
+    "user-note.txt": {
+      "bytes": 36,
+      "sha256": "85953de97f5580a48abab2870c80dc5baf1f855b3b4f1895e6d74d2bdc350d38"
+    }
+  },
+  "profileFilesBefore": {
+    "ca.key": {
+      "bytes": 306,
+      "sha256": "df793b01109ad5fc35a00fe771d5bb6cd16fde749838cf74adaaed8ff636c882"
+    },
+    "ca.pem": {
+      "bytes": 660,
+      "sha256": "d513a721ed071c759ea160e2ede83109968ec14828af963bdc8bbe28f50e66aa"
+    },
+    "captures/body.bin": {
+      "bytes": 21,
+      "sha256": "2eaad5675a88259716f374294fc7878d3778fd8f56544ded4871c3dcc1ca575d"
+    },
+    "history.sqlite": {
+      "bytes": 90112,
+      "sha256": "9da6eaf9c6ef295c8f597768ac500629e6b0107541403e034b9c1b6a7abad426"
+    },
+    "profile.lock": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "rules/custom.json": {
+      "bytes": 20,
+      "sha256": "cd92c8424728aff25f4e20657588023b72ed7cce29e01f7c2062c02301f18b13"
+    },
+    "rules/passthrough.txt": {
+      "bytes": 113,
+      "sha256": "383a8f9ff42ff8ef04b90a02de7c822da5ef1d211bc1439472f011d967abd0b4"
+    },
+    "rules/rules.yaml": {
+      "bytes": 1785,
+      "sha256": "c05a5cab5aefc9ae86245fdd8b16657902408997d254b63f7d43df4c0d79c283"
+    },
+    "user-note.txt": {
+      "bytes": 36,
+      "sha256": "85953de97f5580a48abab2870c80dc5baf1f855b3b4f1895e6d74d2bdc350d38"
+    }
+  },
+  "profileFilesUnchanged": true,
+  "removedApp": true,
+  "removedOnlyInstalledApp": true,
+  "siblingFilesUnchanged": true,
+  "siblings": {
+    "Other.app/Contents/keep.txt": "556762e934409ba19553c2b1cec63254cd7088dd3c2264a7de3a402a4bf8ba59",
+    "unrelated.txt": "6ce5d69ba5421ed63afe34631938e6b701d6e5fef257bce5355abf67d2769573"
+  }
+}

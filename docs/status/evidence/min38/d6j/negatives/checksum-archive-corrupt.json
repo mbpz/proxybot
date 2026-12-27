@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: archive checksum mismatch against .sha256 sidecar",
+  "label": "checksum-archive-corrupt",
+  "rc": 1,
+  "rejected": true
+}

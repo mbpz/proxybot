@@ -1,0 +1,10 @@
+issue=MIN-38 / PB2-D6-J Preview install/uninstall/LaunchServices gate
+base_main=abd2c5197562303ab98c55ffba0d41aefd37db02
+branch=claude/pb2-d6j-preview-install
+worktree=.agents/worktrees/claude-pb2-d6j-preview-install
+owned_changes=desktop/scripts/d6j-preview-install.py desktop/scripts/d6j-preview-install-gate.py docs/status/2026-12-27-min38-d6j-preview-install.md docs/status/evidence/min38/d6j docs/status/evidence/min38/MANIFEST.sha256
+not_modified=.github/scripts/desktop_release_inventory.py or provenance/license evidence; desktop_release_package.py; desktop/assets/**; desktop/src/**; desktop/tests/**; minimal/; D4/D5 source/evidence; main/push/Linear/tag/Release
+read_only_used=current inventory/packager read-only in temp dirs; macOS open/LaunchServices, launchctl-less temp-app launch
+evidence_policy=temp applications/profile dirs cleaned; no profile/CA/capture contents copied; no binary/archive/signing receipt committed; no host absolute paths; synthetic local tag only
+real_upgrade_untested=true (only one real 0.0.1 artifact exists; no fabricated second version used)
+status=phase implementation/evidence complete pending supervisor review

@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: conflict: existing ProxyBot.app has no valid Info.plist; refusing illegal overwrite",
+  "label": "illegal-overwrite-nonbundle",
+  "rc": 1,
+  "rejected": true
+}

@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: conflict: existing ProxyBot.app version 9.9.9 differs from incoming 0.0.1; cross-version upgrade requires --allow-upgrade and a real verified second-version artifact",
+  "label": "conflict-version-mismatch",
+  "rc": 1,
+  "rejected": true
+}

@@ -1,0 +1,15 @@
+{
+  "archive": "proxybot-desktop-0.0.1-preview-macos-arm64.tar.gz",
+  "archiveBytes": 24384885,
+  "archiveSha256": "34649009c0e35bc7894568e3106c89c119d0cd63f28af19a9cafbd65110b9044",
+  "bundleId": "com.proxybot.desktop",
+  "commit": "abd2c5197562303ab98c55ffba0d41aefd37db02",
+  "executable": "ProxyBot",
+  "iconSha256": "5ef92a678ba2a2ced2c6764d29efceb07d73dbc8f900fcd07cf4125d7bad16f2",
+  "manifestFileCount": 431,
+  "passed": true,
+  "signingStatus": "unsigned-preview-not-notarized",
+  "tag": "desktop-v0.0.1-preview.1",
+  "unsigned": true,
+  "version": "0.0.1"
+}

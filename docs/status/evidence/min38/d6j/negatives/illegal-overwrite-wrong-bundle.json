@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: conflict: existing ProxyBot.app is not com.proxybot.desktop/ProxyBot; refusing illegal overwrite",
+  "label": "illegal-overwrite-wrong-bundle",
+  "rc": 1,
+  "rejected": true
+}

@@ -1,0 +1,11 @@
+{
+  "action": "installed",
+  "hiddenLeftovers": [],
+  "installedTreeHash": "2e246755aa101748538745ef2ba79ee689341098333ebef62502431002203706",
+  "passed": true,
+  "profileDataTouched": false,
+  "sourceTreeHash": "2e246755aa101748538745ef2ba79ee689341098333ebef62502431002203706",
+  "sudoUsed": false,
+  "targetRelative": "ProxyBot.app",
+  "version": "0.0.1"
+}

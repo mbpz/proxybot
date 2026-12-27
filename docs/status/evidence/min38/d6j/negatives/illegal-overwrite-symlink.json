@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: refusing illegal overwrite of symlink target: ProxyBot.app",
+  "label": "illegal-overwrite-symlink",
+  "rc": 1,
+  "rejected": true
+}

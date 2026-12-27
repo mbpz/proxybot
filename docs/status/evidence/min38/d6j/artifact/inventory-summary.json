@@ -1,0 +1,36 @@
+{
+  "localVerificationOnly": true,
+  "requireClearUsed": false,
+  "summary": {
+    "bundle_license_files": 211,
+    "clear_for_release": false,
+    "direct_packages": 4,
+    "license_files_verified": true,
+    "license_text_bytes": 592073,
+    "license_text_files_collected": 581,
+    "lock_packages": 307,
+    "notice_required_packages": 307,
+    "provenance_manifest_entries": 7,
+    "provenance_manifest_errors": 0,
+    "provenance_verified_packages": 7,
+    "recorded_license_files": 6,
+    "registry_packages": 254,
+    "release_graph_packages": 307,
+    "rune_git_packages": 50,
+    "sbom_components": 306,
+    "stale_provenance_entries": 0,
+    "traceable_packages": 306,
+    "unique_license_texts": 202,
+    "unknown_license_packages": 1,
+    "unknown_packages": [
+      "license:rune-a11y@0.0.1"
+    ],
+    "unknown_registry_packages": 0,
+    "unknown_rune_packages": 1,
+    "unknown_workspace_packages": 0,
+    "workspace_packages": 3
+  },
+  "unknowns": [
+    "license:rune-a11y@0.0.1"
+  ]
+}

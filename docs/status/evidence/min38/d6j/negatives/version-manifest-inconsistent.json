@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: manifest tag version '0.0.1' differs from version '9.9.9'",
+  "label": "version-manifest-inconsistent",
+  "rc": 1,
+  "rejected": true
+}

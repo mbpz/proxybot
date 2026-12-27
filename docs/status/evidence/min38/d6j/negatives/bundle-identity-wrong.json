@@ -1,0 +1,7 @@
+{
+  "applicationsDirLeftovers": [],
+  "diagnostic": "D6J_INSTALL_BLOCKED: manifest bundle identity/version differs from Desktop contract",
+  "label": "bundle-identity-wrong",
+  "rc": 1,
+  "rejected": true
+}
