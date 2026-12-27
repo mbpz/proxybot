@@ -357,11 +357,12 @@ release readiness, installation success, Apple trust, Windows runtime or
 physical device acceptance; those gates keep MIN-38 In Progress.
 
 
-## 8. D6-E — License/notice closure bring-up (pending supervisor review)
+## 8. D6-E — License/notice closure bring-up (accepted on main)
 
 - **Branch / worktree / base:** `claude/pb2-d6e-license-closure` at
   `.agents/worktrees/claude-pb2-d6e-license-closure`, based on `main@37f28ea`
-  (no main/push/Linear/tag/Release; no edits to `desktop/src/**`,
+  and accepted into `main` at `738d15d` (the implementation work made no
+  Linear/tag/Release change and no edits to `desktop/src/**`,
   `desktop/tests/**`, D4 traffic evidence, `minimal/` release flow or MIN-23
   accepted files).
 - **Implemented:** deterministic Desktop inventory schema 2 using

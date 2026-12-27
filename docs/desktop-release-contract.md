@@ -2,10 +2,10 @@
 
 - **Status:** **SKELETON / NOT A RELEASE.** D6-A/B/C engineering skeleton plus
   D6-D fake-tool regression were accepted and merged into `main` at `80d685c`;
-  **D6-E license/notice closure** is implemented on
-  `claude/pb2-d6e-license-closure` (worktree
-  `.agents/worktrees/claude-pb2-d6e-license-closure`, based on `main@37f28ea`)
-  and is pending supervisor review. No Desktop tag, GitHub Release, real
+  **D6-E license/notice closure** was independently verified and accepted into
+  `main` at `738d15d` from branch `claude/pb2-d6e-license-closure` (worktree
+  `.agents/worktrees/claude-pb2-d6e-license-closure`, based on `main@37f28ea`).
+  No Desktop tag, GitHub Release, real
   signing, notarization, Gatekeeper, clean-external-Mac, Windows runtime or
   physical-device acceptance is claimed. MIN-38 remains In Progress until the
   external gates below exist.
@@ -441,11 +441,12 @@ to `main`. Real signing, release publication and productization remain blocked
 and keep MIN-38 In Progress.
 
 
-## 7. D6-E — License/notice closure implementation (pending review)
+## 7. D6-E — License/notice closure implementation (accepted on main)
 
 - **Branch / base:** `claude/pb2-d6e-license-closure` at
   `.agents/worktrees/claude-pb2-d6e-license-closure`, based on `main@37f28ea`;
-  does not modify `main`, push, Linear, tags, Releases or `desktop/src/**`,
+  accepted into `main` at `738d15d`. The implementation work did not modify
+  tags, Releases or `desktop/src/**`,
   `desktop/tests/**`, D4 traffic evidence, `minimal/` release flow or MIN-23
   accepted files.
 - **Generator:** `.github/scripts/desktop_release_inventory.py` (schema 2)
