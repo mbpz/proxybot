@@ -596,7 +596,7 @@ def main() -> int:
         require("PROXYBOT_GATEWAY_HOST_PROGRAM" not in launch_env_extra, "host override leaked into App env")
         require("PROXYBOT_SINGBOX_PROGRAM" not in launch_env_extra, "sing-box override leaked into App env")
 
-        def launch(
+        def launch_once(
             name: str,
             events: list[dict],
             at: str = "9.0",
@@ -737,6 +737,70 @@ def main() -> int:
                 "error": gateway_error_text(tree),
                 "script": script,
             }
+
+        def launch(
+            name: str,
+            events: list[dict],
+            at: str = "9.0",
+            profile_dir: Path | None = None,
+        ) -> dict:
+            """Run one LaunchServices case, retrying only an RPC startup race.
+
+            On busy CI hosts `open -W -n` can launch Rune before its bridge has
+            connected. The script then has commands_submitted=0 and reports
+            that the confirm action could not open because the connection is
+            still pending. No Gateway command was issued and no backend side
+            effect occurred, so it is safe to archive that attempt and retry.
+            Assertion/content failures are never retried or weakened.
+            """
+            case_dir = out_dir / name
+            for attempt in range(1, 4):
+                try:
+                    result = launch_once(name, events, at, profile_dir)
+                    result["record"]["launchAttempts"] = attempt
+                    if attempt > 1:
+                        result["record"]["recoveredFromStartupRace"] = True
+                    return result
+                except GateError as error:
+                    status_path = case_dir / "launch-status.json"
+                    stderr_path = case_dir / "open-stderr.log"
+                    status = {}
+                    try:
+                        status = json.loads(status_path.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        pass
+                    stderr = ""
+                    try:
+                        stderr = stderr_path.read_text(encoding="utf-8")
+                    except OSError:
+                        pass
+                    startup_race = (
+                        status.get("commands_submitted", 0) == 0
+                        and (
+                            "no element with key \"confirm-confirm\"" in stderr
+                            or "当前未连接（连接中），无法打开确认" in str(status.get("last_error") or "")
+                        )
+                    )
+                    if not startup_race or attempt == 3:
+                        if startup_race:
+                            raise GateError(
+                                f"{name}: LaunchServices bridge startup race persisted after 3 attempts: {error}"
+                            ) from error
+                        raise
+                    failed_dir = out_dir / f"{name}-failed-attempt-{attempt}"
+                    if failed_dir.exists():
+                        shutil.rmtree(failed_dir)
+                    if case_dir.exists():
+                        case_dir.rename(failed_dir)
+                        for failed_file in failed_dir.rglob("*"):
+                            if failed_file.is_file() and failed_file.suffix in {".json", ".log"}:
+                                try:
+                                    raw = failed_file.read_text(encoding="utf-8")
+                                    failed_file.write_text(sanitize(raw, replacements), encoding="utf-8")
+                                except UnicodeDecodeError:
+                                    pass
+                    time.sleep(1.5)
+            raise GateError(f"{name}: launch retry loop exhausted")
 
         def nav_click(key: str, t: float) -> dict:
             return {"t": t, "type": "tap", "key": key}
