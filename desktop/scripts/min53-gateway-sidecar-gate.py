@@ -751,8 +751,12 @@ def main() -> int:
         start_run = launch(
             "wireguard-start",
             [
+                # Keep the later startup slack (LaunchServices race) while
+                # scrolling past the full-height Wi-Fi/doctor card to reach
+                # the advanced WireGuard controls below it.
                 nav_click("nav-gateway", 1.2),
-                reveal_gateway_results(1.7, -180),
+                reveal_gateway_results(1.7, -5000),
+                reveal_gateway_results(2.2, -5000),
                 nav_click("d5-gateway-start-wireguard", 2.3),
                 nav_click("confirm-confirm", 2.9),
                 *[reveal_gateway_results(t, -300) for t in (3.4, 4.0, 4.6, 5.2)],
@@ -792,7 +796,8 @@ def main() -> int:
             "wireguard-stop",
             [
                 nav_click("nav-gateway", 1.2),
-                reveal_gateway_results(1.7, -180),
+                reveal_gateway_results(1.7, -5000),
+                reveal_gateway_results(2.2, -5000),
                 nav_click("d5-gateway-stop-wireguard", 2.3),
                 nav_click("confirm-confirm", 2.9),
                 *[reveal_gateway_results(t, -300) for t in (3.4, 4.0, 4.6, 5.2)],
@@ -872,7 +877,8 @@ def main() -> int:
             "wireguard-no-peer-error",
             [
                 nav_click("nav-gateway", 1.2),
-                reveal_gateway_results(1.7, -180),
+                reveal_gateway_results(1.7, -5000),
+                reveal_gateway_results(2.2, -5000),
                 nav_click("d5-gateway-start-wireguard", 2.3),
                 nav_click("confirm-confirm", 2.9),
                 await_mark("wireguard-peer-error", "toast-dismiss-1", 3.3, 30),
