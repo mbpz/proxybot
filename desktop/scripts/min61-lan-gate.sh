@@ -144,28 +144,28 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min61-lan-") as tmp:
 
     first = run("lan-first-open", "920x720", ca_port=ca_port, at="0.9")
     assert f"HTTP 代理 {expected_lan}:{proxy_port}" in first
-    assert f"CA 页面：http://{expected_lan}:{ca_port}/" in first
+    assert "公开 CA 二维码：打开 Setup/使用指南查看" in first
     for key in ["guide-button", "guide-prompt", "nav-traffic", "nav-devices", "nav-gateway",
                 "nav-setup", "bridge-toolbar", "refresh-button", "disconnect-button", "reconnect-button"]:
         assert f'"key": "{key}"' in first, f"first-open tree missing core key {key}"
 
     guide = run("lan-guide-ca", "920x720", use_script=True, ca_port=ca_port, at="0.9")
     assert f"HTTP 代理：{expected_lan}:{proxy_port}" in guide
-    assert f"CA 页面：http://{expected_lan}:{ca_port}/" in guide
+    assert f"公开 CA 二维码：手机扫码先打开公开 CA 页面 http://{expected_lan}:{ca_port}/" in guide
     assert f"http://{expected_lan}:{ca_port}/" in guide
     assert "guide-dynamic-http" in guide and "guide-dynamic-ca" in guide
     assert "在设备浏览器打开" in guide
 
     setup_ca = run("lan-setup-ca", "920x720", route="setup", ca_port=ca_port, at="0.9")
     assert f"lan={expected_lan}" in setup_ca
-    assert f"url=http://{expected_lan}:{ca_port}/ca.crt" in setup_ca
     assert f"page=http://{expected_lan}:{ca_port}/" in setup_ca
     assert "d5-ca-summary" in setup_ca and "setup-ports" in setup_ca
     assert "guide-entry-setup" in setup_ca
 
     setup_no_ca = run("lan-setup-no-ca", "920x720", route="setup", ca_port=0, at="0.9")
     assert f"lan={expected_lan}" in setup_no_ca
-    assert "CA：url= · page=" in setup_no_ca
+    assert "ca=未监听" in setup_no_ca
+    assert "CA：page= · certificate_visible=false" in setup_no_ca
     assert "d5-ca-summary" in setup_no_ca
     assert "http://:0" not in setup_no_ca
 

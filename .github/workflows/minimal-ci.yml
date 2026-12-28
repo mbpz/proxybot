@@ -63,6 +63,9 @@ jobs:
       - name: Tests
         run: cargo test --locked --manifest-path minimal/Cargo.toml
 
+      - name: Fetch all locked targets for offline release metadata
+        run: cargo fetch --locked --manifest-path minimal/Cargo.toml
+
       - name: Test license inventory, release manifest, and macOS signing dry-run
         run: bash .github/scripts/test-release-assets-and-signing.sh
 
