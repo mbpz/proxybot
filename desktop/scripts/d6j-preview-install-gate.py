@@ -242,6 +242,12 @@ def main() -> int:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument(
+        "--gateway-host-program",
+        type=Path,
+        default=ROOT / "minimal/target/release/proxybot",
+        help="arm64 minimal CLI sidecar bundled at Resources/bin/proxybot",
+    )
     parser.add_argument("--build-log", type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--commit")
@@ -262,6 +268,8 @@ def main() -> int:
     tag = args.tag or f"desktop-v{version}-preview.1"
     binary = args.binary.resolve()
     require(binary.is_file(), f"real arm64 binary missing: {binary}")
+    gateway_host = args.gateway_host_program.resolve()
+    require(gateway_host.is_file(), f"arm64 Gateway CLI sidecar missing: {gateway_host}")
 
     work = Path(tempfile.mkdtemp(prefix="proxybot-d6j-"))
     replacements = {
@@ -305,7 +313,8 @@ def main() -> int:
         artifact_dir = work / "artifact"
         pkg_proc = run([
             sys.executable, str(PACKAGE), "package",
-            "--binary", str(binary), "--tag", tag, "--version", version,
+            "--binary", str(binary), "--gateway-host-program", str(gateway_host),
+            "--tag", tag, "--version", version,
             "--commit", commit, "--channel", "preview",
             "--output-dir", str(artifact_dir), "--inventory-dir", str(inv_dir),
         ], env=clean_env(), timeout=300)

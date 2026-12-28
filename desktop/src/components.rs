@@ -836,19 +836,9 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
         content = content.child(guide_prompt_card(state, tokens));
     }
     content = content.child(banner).child(filters);
-    if state.traffic.export_error.is_some()
-        || state.traffic.export.is_some()
-        || state.traffic.export_loading
-    {
-        content = content.child(traffic_export_card(state, tokens));
-    }
-    if state.traffic.selected_id.is_some() {
-        content = content.child(traffic_detail_card(state, tokens));
-    }
-    if !narrow {
-        content = content.child(input_card_view(state, tokens));
-    }
-    content = content.child(traffic_list(state, tokens));
+    // Pagination is a fixed toolbar above optional detail/export panels and the
+    // scrollable virtual list. Keeping it after the growable list made it fall
+    // below the actual window in narrow layouts, where the page cannot scroll.
     let controls = row()
         .key("traffic-list-controls")
         .w_full()
@@ -880,7 +870,24 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
             .font(tokens.font_caption)
             .color(tokens.base.text_secondary),
         );
+    if state.traffic.export_error.is_some()
+        || state.traffic.export.is_some()
+        || state.traffic.export_loading
+    {
+        content = content.child(traffic_export_card(state, tokens));
+    }
+    if state.traffic.selected_id.is_some() {
+        content = content.child(traffic_detail_card(state, tokens));
+    }
+    if !narrow {
+        content = content.child(input_card_view(state, tokens));
+    }
+    // Keep pagination ahead of the growable virtual list so it remains
+    // reachable in narrow windows and when the list has only its minimum
+    // height. Optional detail/export panels still render above it in their
+    // established order.
     content = content.child(controls);
+    content = content.child(traffic_list(state, tokens));
     content
 }
 

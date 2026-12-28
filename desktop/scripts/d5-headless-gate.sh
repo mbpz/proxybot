@@ -25,6 +25,12 @@ def free_port():
 
 base = ["--size", "920x720", "--scale", "1", "--theme", "light"]
 
+# A packaged Preview resolves its bundled Gateway sidecar next to the app
+# executable. Raw cargo/release binaries do not have that sidecar and exercise
+# the explicit host-program-not-configured provider error instead.
+bundled_sidecar = pathlib.Path(bin_path).parent.parent / "Resources/bin/proxybot"
+has_bundled_sidecar = bundled_sidecar.is_file() and os.access(bundled_sidecar, os.X_OK)
+
 def profile_env(profile):
     env = dict(os.environ)
     env.update({
@@ -109,8 +115,14 @@ with tempfile.TemporaryDirectory(prefix="proxybot-d5-gate-") as tmp:
     for key in ["gateway-page", "gateway-ready", "d5-gateway-summary", "d5-gateway-counters",
                 "d5-gateway-recovery", "d5-gateway-start-wireguard", "d5-gateway-stop-wireguard"]:
         assert key in gateway_text, f"gateway tree missing {key}"
-    assert "gateway host program is not configured" in gateway_text, \
-        "real Gateway start did not surface the typed provider error"
+    if has_bundled_sidecar:
+        assert "WireGuard peer state not initialized" in gateway_text, \
+            "packaged Gateway start did not invoke the bundled sidecar and surface its typed error"
+        assert "gateway host program is not configured" not in gateway_text, \
+            "packaged Gateway start ignored its bundled sidecar"
+    else:
+        assert "gateway host program is not configured" in gateway_text, \
+            "real Gateway start did not surface the typed provider error"
     assert "health=running" not in gateway_text, "Gateway status fabricated running state"
     assert gateway_status.get("phase") == "stopped"
 

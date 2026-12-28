@@ -599,7 +599,7 @@ def main() -> int:
         def launch(
             name: str,
             events: list[dict],
-            at: str = "7.0",
+            at: str = "9.0",
             profile_dir: Path | None = None,
         ) -> dict:
             active_profile = profile_dir or profile
@@ -751,12 +751,12 @@ def main() -> int:
         start_run = launch(
             "wireguard-start",
             [
-                nav_click("nav-gateway", 0.8),
-                reveal_gateway_results(1.0, -180),
-                nav_click("d5-gateway-start-wireguard", 1.25),
-                nav_click("confirm-confirm", 1.4),
-                *[reveal_gateway_results(t, -300) for t in (1.8, 2.2, 2.6, 3.0)],
-                await_mark("wireguard-started", "d5-gateway-last-outcome", 3.4, 40),
+                nav_click("nav-gateway", 1.2),
+                reveal_gateway_results(1.7, -180),
+                nav_click("d5-gateway-start-wireguard", 2.3),
+                nav_click("confirm-confirm", 2.9),
+                *[reveal_gateway_results(t, -300) for t in (3.4, 4.0, 4.6, 5.2)],
+                await_mark("wireguard-started", "d5-gateway-last-outcome", 5.6, 40),
             ],
         )
         start_text = start_run["outcome"]
@@ -791,12 +791,12 @@ def main() -> int:
         stop_run = launch(
             "wireguard-stop",
             [
-                nav_click("nav-gateway", 0.8),
-                reveal_gateway_results(1.0, -180),
-                nav_click("d5-gateway-stop-wireguard", 1.25),
-                nav_click("confirm-confirm", 1.4),
-                *[reveal_gateway_results(t, -300) for t in (1.8, 2.2, 2.6, 3.0)],
-                await_mark("wireguard-stopped", "d5-gateway-last-outcome", 3.4, 40),
+                nav_click("nav-gateway", 1.2),
+                reveal_gateway_results(1.7, -180),
+                nav_click("d5-gateway-stop-wireguard", 2.3),
+                nav_click("confirm-confirm", 2.9),
+                *[reveal_gateway_results(t, -300) for t in (3.4, 4.0, 4.6, 5.2)],
+                await_mark("wireguard-stopped", "d5-gateway-last-outcome", 5.6, 40),
             ],
         )
         stop_text = stop_run["outcome"]
@@ -838,11 +838,11 @@ def main() -> int:
         singbox_run = launch(
             "singbox-start-error",
             [
-                nav_click("nav-gateway", 0.8),
-                reveal_gateway_results(1.0, -180),
-                nav_click("d5-gateway-start-singbox", 1.25),
-                nav_click("confirm-confirm", 1.4),
-                await_mark("singbox-error", "toast-dismiss-1", 1.6, 30),
+                nav_click("nav-gateway", 1.2),
+                reveal_gateway_results(1.7, -180),
+                nav_click("d5-gateway-start-singbox", 2.3),
+                nav_click("confirm-confirm", 2.9),
+                await_mark("singbox-error", "toast-dismiss-1", 3.3, 30),
             ],
         )
         singbox_error = singbox_run["error"]
@@ -871,11 +871,11 @@ def main() -> int:
         no_peer_run = launch(
             "wireguard-no-peer-error",
             [
-                nav_click("nav-gateway", 0.8),
-                reveal_gateway_results(1.0, -180),
-                nav_click("d5-gateway-start-wireguard", 1.25),
-                nav_click("confirm-confirm", 1.4),
-                await_mark("wireguard-peer-error", "toast-dismiss-1", 1.6, 30),
+                nav_click("nav-gateway", 1.2),
+                reveal_gateway_results(1.7, -180),
+                nav_click("d5-gateway-start-wireguard", 2.3),
+                nav_click("confirm-confirm", 2.9),
+                await_mark("wireguard-peer-error", "toast-dismiss-1", 3.3, 30),
             ],
             profile_dir=no_peer_profile,
         )
