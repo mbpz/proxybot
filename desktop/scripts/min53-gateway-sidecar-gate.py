@@ -760,6 +760,10 @@ def main() -> int:
                 nav_click("d5-gateway-start-wireguard", 2.3),
                 nav_click("confirm-confirm", 2.9),
                 *[reveal_gateway_results(t, -300) for t in (3.4, 4.0, 4.6, 5.2)],
+                # The full-height doctor cards pushed the WireGuard controls
+                # to the bottom of the page; the typed outcome renders above
+                # them, so scroll back up before marking it visible.
+                reveal_gateway_results(5.4, 5000),
                 await_mark("wireguard-started", "d5-gateway-last-outcome", 5.6, 40),
             ],
         )
@@ -801,6 +805,7 @@ def main() -> int:
                 nav_click("d5-gateway-stop-wireguard", 2.3),
                 nav_click("confirm-confirm", 2.9),
                 *[reveal_gateway_results(t, -300) for t in (3.4, 4.0, 4.6, 5.2)],
+                reveal_gateway_results(5.4, 5000),
                 await_mark("wireguard-stopped", "d5-gateway-last-outcome", 5.6, 40),
             ],
         )
