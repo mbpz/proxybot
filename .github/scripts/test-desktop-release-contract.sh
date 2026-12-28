@@ -1993,8 +1993,11 @@ if "desktop-stable-dry-run-not-published" not in stable_text:
     raise SystemExit("stable workflow must stop at gated dry-run artifact, not publication")
 if "--community-release-policy" in stable_text:
     raise SystemExit("stable workflow must retain strict --require-clear without community policy")
-if "secrets." in paths["contract"].read_text():
+contract_workflow_text = paths["contract"].read_text()
+if "secrets." in contract_workflow_text:
     raise SystemExit("contract test workflow must not reference secrets")
+if "cargo fetch --locked --manifest-path desktop/Cargo.toml" not in contract_workflow_text:
+    raise SystemExit("contract test workflow must fetch locked Desktop inputs before offline metadata gates")
 for path in paths.values():
     text = path.read_text()
     if "BEGIN PRIVATE KEY" in text or "BEGIN CERTIFICATE" in text:
