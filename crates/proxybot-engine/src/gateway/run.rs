@@ -1504,12 +1504,64 @@ impl Default for StopTimings {
     }
 }
 
-pub fn stop() -> Result<GatewayStopOutcome> {
-    if !is_root() {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StopGate {
+    NotRunning,
+    Proceed,
+}
+
+/// Decide whether this `stop()` call needs root. Root callers keep the full
+/// stop/recovery path unchanged. Non-root callers are a no-op only when no
+/// SingBox state needs stopping/recovery; active/pending/unreadable state keeps
+/// the real root error and recovery semantics.
+fn stop_gate(is_root: bool, pending_singbox_state: bool) -> Result<StopGate> {
+    if is_root {
+        return Ok(StopGate::Proceed);
+    }
+    if pending_singbox_state {
         bail!("gateway stop requires root: sudo proxybot gateway stop");
     }
-    let mut system = RealStopSystem;
-    stop_with_system(&mut system, StopTimings::default())
+    Ok(StopGate::NotRunning)
+}
+
+/// True when a parsed supervisor state still needs stop/recovery, or when a
+/// state file exists but cannot be parsed (conservative: root recovery owns it).
+fn state_requires_stop(state: &State, supervisor_alive: bool, child_alive: bool) -> bool {
+    if state.state == "stopped" && state.recovery_status == "success" {
+        supervisor_alive || child_alive
+    } else {
+        true
+    }
+}
+
+/// Read-only probe for pending SingBox supervisor state. Missing state is a
+/// clean no-op; malformed/existing unreadable files are treated as pending so
+/// non-root stop never hides a real recovery path.
+pub fn singbox_state_pending() -> bool {
+    match read_state() {
+        Some(state) => state_requires_stop(
+            &state,
+            alive(state.supervisor_pid),
+            state.singbox_pid.map(alive).unwrap_or(false),
+        ),
+        None => std::fs::symlink_metadata(state_path()).is_ok(),
+    }
+}
+
+pub fn stop() -> Result<GatewayStopOutcome> {
+    let root = is_root();
+    let gate = if root {
+        StopGate::Proceed
+    } else {
+        stop_gate(false, singbox_state_pending())?
+    };
+    match gate {
+        StopGate::NotRunning => Ok(GatewayStopOutcome::NotRunning),
+        StopGate::Proceed => {
+            let mut system = RealStopSystem;
+            stop_with_system(&mut system, StopTimings::default())
+        }
+    }
 }
 
 enum SupervisorWait {
@@ -2581,6 +2633,49 @@ mod tests {
             poll: Duration::from_millis(1),
             kill_grace: Duration::from_millis(5),
         }
+    }
+
+    #[test]
+    fn non_root_repeated_stop_without_pending_singbox_state_is_idempotent_noop() {
+        // Repeated calls with no pending state never require root and never
+        // enter the real stop system.
+        for _ in 0..2 {
+            let gate = stop_gate(false, false).expect("non-root stop without state is a no-op");
+            assert_eq!(gate, StopGate::NotRunning);
+        }
+        // A cleanly stopped state with no live supervisor/child is not pending.
+        let clean = test_state("stopped");
+        assert!(!state_requires_stop(&clean, false, false));
+        assert!(!state_requires_stop(&clean, false, false));
+        // Running, stale/partial, recovery_failed, or live process states remain
+        // pending so root error/recovery semantics are preserved.
+        for state_name in [
+            "running",
+            "starting",
+            "stopping",
+            "recovery_failed",
+            "exited",
+        ] {
+            assert!(
+                state_requires_stop(&test_state(state_name), false, false),
+                "{state_name} must remain pending"
+            );
+        }
+        assert!(state_requires_stop(&clean, true, false));
+        assert!(state_requires_stop(&clean, false, true));
+    }
+
+    #[test]
+    fn non_root_stop_with_active_or_unreadable_singbox_state_keeps_root_error() {
+        let error = stop_gate(false, true).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "gateway stop requires root: sudo proxybot gateway stop"
+        );
+        // Root always proceeds to the existing stop/recovery implementation,
+        // including when state is absent or pending.
+        assert_eq!(stop_gate(true, false).unwrap(), StopGate::Proceed);
+        assert_eq!(stop_gate(true, true).unwrap(), StopGate::Proceed);
     }
 
     #[test]
