@@ -220,7 +220,7 @@ RUNE_A11Y_CHROMIUM_NOTICE = (
 )
 COMMUNITY_POLICY_REL = ".github/scripts/desktop_community_release_policy.json"
 COMMUNITY_POLICY_PATH = REPO / COMMUNITY_POLICY_REL
-COMMUNITY_POLICY_SHA256 = "d7bb701782bcc1eabf3d6221772cc6b6cb0c861bb7ff4f3d527e5d43f218ce72"
+COMMUNITY_POLICY_SHA256 = "3bde957c8cec636411f2536b378c8e6325009873c28d61ffb4d9d6fc87d4f46f"
 COMMUNITY_ALLOWED_UNKNOWNS = [
     {
         "id": "license:rune-a11y@0.0.1",
@@ -232,7 +232,7 @@ COMMUNITY_ALLOWED_UNKNOWNS = [
     }
 ]
 COMMUNITY_PINNED = {
-    "lockfileSha256": "d564d837f67269c3441fa715d3c9be9b9555a9ff4951a5151ae86ac1541b3ead",
+    "lockfileSha256": "d04db546ddcf7cfee706ec2b0acbc4ef3cf1f9e7c9191be3b934b689a52f22d9",
     "runeRev": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
     "desktopVersion": "0.0.1",
 }

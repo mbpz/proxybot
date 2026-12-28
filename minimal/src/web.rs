@@ -161,13 +161,19 @@ async fn ca_page(State(state): State<WebState>) -> Html<String> {
     } else {
         String::new()
     };
+    let gateway_cleanup = if setup.gateway_supported {
+        " If you used Wi-Fi-only Gateway, restore the Wi-Fi Router/Gateway to Automatic/DHCP and keep HTTP proxy Off."
+    } else {
+        ""
+    };
     let body = CA_PAGE_HTML
         .replace(
             "{{PROXY}}",
             &format!("{}:{}", setup.lan_ip, setup.proxy_port),
         )
         .replace("{{CA_URL}}", &setup.ca_url)
-        .replace("{{GATEWAY_SECTION}}", &gateway_section);
+        .replace("{{GATEWAY_SECTION}}", &gateway_section)
+        .replace("{{GATEWAY_CLEANUP}}", gateway_cleanup);
     Html(body)
 }
 
@@ -1628,6 +1634,7 @@ mod core_parity_tests {
         assert!(!body.contains("{{PROXY}}"));
         assert!(!body.contains("{{CA_URL}}"));
         assert!(!body.contains("{{GATEWAY_SECTION}}"));
+        assert!(!body.contains("{{GATEWAY_CLEANUP}}"));
         assert!(body.contains("http://192.0.2.1:8090/ca.crt"));
         assert!(body.contains("192.0.2.1:8088"));
         assert!(body.contains("Download CA certificate"));

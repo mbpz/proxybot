@@ -174,7 +174,7 @@ assert len(inv["unknowns"]) == summary["unknown_license_packages"] == 1
 assert all(x["status"] == "UNKNOWN" for x in inv["unknowns"])
 assert summary["traceable_packages"] == len(packages) - 1 == 306
 assert summary["clear_for_release"] is False
-assert summary["direct_packages"] == 4
+assert summary["direct_packages"] == 5
 assert summary["release_graph_packages"] == len(packages)
 assert summary["unique_license_texts"] > 150
 assert summary["license_text_files_collected"] > 500
