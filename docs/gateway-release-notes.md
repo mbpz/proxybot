@@ -1,27 +1,24 @@
 # Gateway Release (Rust WireGuard-first) — community release notes
 
-- **Status:** **PREPARED FOR THE UPCOMING `minimal-v2.2.0` UNSIGNED COMMUNITY
-  RELEASE (source version 2.2.0; tag/CI publication by supervisor).**
-  Baseline audit: `main@549ef70` (2026-12-27). This branch creates no tag or
-  GitHub Release and claims no Apple signing/notarization/Gatekeeper.
-- **Important published-asset boundary:** the currently latest published GitHub
-  Release `ProxyBot CLI v2.1.1` (`minimal-v2.1.1` -> commit `5eba36e`) is an
-  **unsigned community CLI** usable for explicit HTTP proxy capture on
-  macOS/Windows, but that tag predates the Rust WireGuard Gateway implementation
-  (`wireguard_runtime.rs`, `wireguard_daemon.rs`, device registry, gateway
-  handoff, doctor, Web UI panel). It does **not** contain the Gateway feature
-  described here. Source version **2.2.0** — the upcoming `minimal-v2.2.0`
-  release — includes the Rust WireGuard Gateway RC; until the tag is published,
-  use a current source/local unsigned community build below.
+- **Status:** **PUBLISHED AS `minimal-v2.2.0` (unsigned open-source community
+  release, source version 2.2.0; GitHub Release published 2026-12-27T13:31:49Z).**
+  No Apple signing/notarization/Gatekeeper claim is made.
+- **Important published-asset boundary:** the latest published GitHub Release
+  `ProxyBot CLI v2.2.0` (`minimal-v2.2.0` -> tag `5dfe93c`, 2026-12-27) is an
+  **unsigned community CLI** that includes the Rust WireGuard Gateway RC opt-in
+  and Gateway Beta capability described here. Historical `ProxyBot CLI v2.1.1`
+  (`minimal-v2.1.1` -> commit `5eba36e`) predates the Rust WireGuard Gateway
+  implementation and does **not** contain Gateway; it remains immutable
+  history.
 - **Distribution decision:** open-source community edition; not distributed via
   the Apple App Store. See
   [ADR-0020](adr/0020-open-source-community-and-gateway-beta.md) and
   [ADR-0014](adr/0014-distribution-licensing-and-macos-signing.md) (GPL-3.0
   boundary retained; Apple signing gate superseded by ADR-0020).
-- **Version/tag:** **2.2.0** is prepared for the upcoming `minimal-v2.2.0`
-  annotated tag through `.github/workflows/minimal-release.yml`; the supervisor
-  creates the tag and CI publishes. Existing tags/releases (including
-  `minimal-v2.1.1`) are immutable history and are not moved/rewritten here.
+- **Version/tag:** **2.2.0** is published via the annotated tag
+  `minimal-v2.2.0` through `.github/workflows/minimal-release.yml` (GitHub
+  Release published 2026-12-27T13:31:49Z). Existing historical tags/releases
+  (including `minimal-v2.1.1`) remain immutable and are not moved/rewritten.
 - **Source mapping:** at publish time `release-manifest.json` records source
   tag/version/full commit, license/SBOM hashes, every artifact checksum and
   unsigned-community macOS status reports. The manifest rejects tampered
@@ -69,11 +66,11 @@
 
 ## Install, start, connect, stop and rollback (macOS community edition)
 
-### A. Latest published 2.1.1 assets (explicit HTTP proxy only; no Gateway code)
+### A. Latest published 2.2.0 assets (unsigned community; includes Gateway RC)
 
 ```bash
 curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot --version                  # currently published: 2.1.1
+proxybot --version                  # currently published: 2.2.0
 proxybot start                      # HTTP proxy :8088, web UI :8899, CA page :8090
 # on device: Wi-Fi HTTP proxy = <Mac LAN IP>:8088; install CA from http://<Mac LAN IP>:8090/
 proxybot stop                       # or Ctrl+C in foreground
@@ -81,10 +78,10 @@ proxybot uninstall                  # prompts; data/trusted CA removal only with
 ```
 
 The installer verifies the archive SHA-256 and installs to `~/.local/bin` by
-default (`PROXYBOT_PREFIX` overrides). Existing 2.1.1 assets are unsigned/
-unnotarized history and do not contain the Rust WireGuard Gateway code. Once
-the supervisor publishes `minimal-v2.2.0`, the same installer will install
-2.2.0 (or pin `PROXYBOT_VERSION=2.2.0`).
+default (`PROXYBOT_PREFIX` overrides). The same installer can pin
+`PROXYBOT_VERSION=2.2.0`. Historical 2.1.1 assets are unsigned/unnotarized
+history and do not contain the Rust WireGuard Gateway code (they remain
+unchanged and predate Gateway).
 
 ### B. Current source version 2.2.0 / local unsigned community build (includes Gateway RC)
 
@@ -196,13 +193,13 @@ PY
   [docs/legal/sing-box.md](legal/sing-box.md) and
   [dependency audit](legal/gateway-dependency-audit.md).
 
-## Boundaries before any future publication
+## Publication boundaries (2.2.0 live release)
 
-- The supervisor must create the annotated `minimal-v2.2.0` tag and let CI
-  publish via `minimal-release.yml`; this branch creates no tag/Release.
-  Hosted CI, version/lock consistency, release manifest, checksums, archive
-  contents/no-sing-box and unsigned community reports must pass; the tag job
-  records 2.2.0. Historical `minimal-v2.1.1` assets remain unchanged.
+- `minimal-v2.2.0` is published via annotated tag and `minimal-release.yml`
+  (GitHub Release published 2026-12-27T13:31:49Z). Version/lock consistency,
+  release manifest, checksums, archive contents/no-sing-box and unsigned
+  community reports remain the release gates. Historical `minimal-v2.1.1`
+  assets remain unchanged and predate Gateway.
 - Physical iPhone/Android/desktop WireGuard matrix (MIN-24) remains
   uncovered/BLOCKED; no physical acceptance is claimed. Under the community
   scope it is recommended Canceled/non-blocking for Beta/Preview; any future GA

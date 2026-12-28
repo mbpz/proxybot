@@ -118,14 +118,16 @@ impl EngineResources {
             }
             drop(runtime);
         }
+        // Drop any unconsumed event receiver first so a forwarder blocked on
+        // sending an event can observe the closed channel and exit.
+        drop(self.event_rx.take());
         if let Some(engine) = self.engine.take() {
             let _ = engine.shutdown();
             let _ = engine.join();
+            // Dropping the last Arc<Engine> closes its broadcast event sender,
+            // which wakes the event forwarder blocked in events_rx.recv().
             drop(engine);
         }
-        // Drop any unconsumed event receiver so a forwarder blocked on send
-        // can exit, then join it before the profile lease is released.
-        drop(self.event_rx.take());
         if let Some(thread) = self.event_thread.take() {
             let _ = thread.join();
         }
@@ -320,7 +322,10 @@ impl EngineBackend {
                 return Err(map_profile_error(&error));
             }
         };
-        resources.engine = Some(engine.clone());
+        resources.engine = Some(engine);
+        // Do not retain a second local Arc<Engine>: startup-failure shutdown
+        // must be able to drop the engine's broadcast sender so the event
+        // forwarder exits before `EngineResources::shutdown` joins it.
 
         // 3. Rules/passthrough files are inside the leased profile directory.
         let rules_path = data_dir.join("rules").join("rules.yaml");
@@ -344,7 +349,11 @@ impl EngineBackend {
 
         // 4. Subscribe before starting capture listeners so worker events are
         // captured from the first request.
-        let mut events_rx = engine.subscribe();
+        let mut events_rx = resources
+            .engine
+            .as_ref()
+            .expect("engine inserted immediately above")
+            .subscribe();
         let (event_tx, event_rx) = mpsc::channel(EVENT_CHANNEL_CAPACITY);
         let event_thread = match std::thread::Builder::new()
             .name("pb2-engine-events".into())
@@ -390,8 +399,16 @@ impl EngineBackend {
         // 5. CaptureRuntime holds the same profile lease and owns CA/derived
         // certs + explicit proxy/transparent listeners. It is created on the
         // backend worker thread, never the Rune UI thread.
-        let sink: Arc<dyn CaptureSink> = engine.clone();
-        let control: Arc<dyn EngineControl> = engine.clone();
+        let sink: Arc<dyn CaptureSink> = resources
+            .engine
+            .as_ref()
+            .expect("engine inserted immediately above")
+            .clone();
+        let control: Arc<dyn EngineControl> = resources
+            .engine
+            .as_ref()
+            .expect("engine inserted immediately above")
+            .clone();
         let runtime_config = RuntimeConfig::new(
             options.proxy_listen,
             options.transparent_listen,

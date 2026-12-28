@@ -5,11 +5,11 @@ The prepared 2.0.1 candidate was never tagged or published and is superseded by
 The pushed `minimal-v2.1.0` tag is preserved but produced no GitHub Release:
 release run `51887485377` passed validate/Windows x64/macOS x64, while the arm64
 `macos-14` build was cancelled twice before runner allocation and publish was
-skipped. This checklist covers the published 2.1.1 release history (the pushed 2.1.0 tag remains
-unreleased), and adds the **2.2.0 release-preparation section below**. 2.1.1 remains the latest
-published release until the supervisor creates the `minimal-v2.2.0` tag and CI publishes; 2.0.0
-remains previously published. Source version is now **2.2.0** and includes the Rust WireGuard
-Gateway RC; historical 2.1.1 assets/notes are unchanged.
+skipped. This checklist covers historical 2.1.1 release evidence (the pushed 2.1.0 tag remains
+unreleased) and the **published 2.2.0 section below**. Latest published release is **2.2.0**
+(`minimal-v2.2.0`, 2026-12-27T13:31:49Z); 2.1.1 and 2.0.0 historic releases remain unchanged.
+Source version is **2.2.0** and includes the Rust WireGuard Gateway RC; historical 2.1.1
+assets/notes are unchanged.
 
 Gateway is Beta. The items below are the evidence/release gates, not a wish
 list; normally every blocking gate must pass before a general-availability
@@ -31,11 +31,11 @@ items below are historical/scoped release evidence; the current closure policy
 and MIN-23/MIN-24/MIN-26/MIN-15 decisions are recorded in ADR-0020 and
 `docs/status/2026-12-27-gateway-opensource-closure.md`.
 
-## 2.2.0 release preparation — upcoming `minimal-v2.2.0` (2026-12-27, not yet published)
+## 2.2.0 release — published `minimal-v2.2.0` (2026-12-27T13:31:49Z)
 
 This section is the authoritative checklist for the **unsigned open-source community
-2.2.0 release**; tag creation, CI publication and Linear updates are supervisor actions.
-Historical 2.1.1 sections below remain unchanged.
+2.2.0 release**, now published at GitHub Release `ProxyBot CLI v2.2.0` / tag
+`minimal-v2.2.0`. Historical 2.1.1 sections below remain unchanged.
 
 - [x] **Version/lock consistency:** `minimal/Cargo.toml` and `minimal/Cargo.lock`
   (`proxybot-min`) are **2.2.0**; version-sensitive tests and CHANGELOG updated;
@@ -54,13 +54,14 @@ Historical 2.1.1 sections below remain unchanged.
   disclosed, no sing-box/GPL archive entry); local Rust/CLI tests pass.
 - [x] **Docs:** README/README.zh-CN, `minimal/README.md`, `docs/releasing.md`,
   `docs/gateway-release-notes.md`, `docs/status.md`, getting-started/index
-  (EN/ZH) describe 2.2.0 as upcoming/prepared and keep 2.1.1 published history
-  accurate.
-- [ ] **Supervisor/CI only:** create annotated tag `minimal-v2.2.0` at the
-  reviewed commit, run tag CI/publish, verify manifest/checksums/unsigned
-  reports/archive contents/no-sing-box, then update Linear and published
-  release references. Not done by this branch.
-- [ ] **Non-claims:** no Apple Developer ID/notarization/stapling/Gatekeeper
+  (EN/ZH) now describe live 2.2.0 / `minimal-v2.2.0` and keep historical 2.1.1
+  evidence clearly labeled.
+- [x] **Release published:** annotated tag `minimal-v2.2.0` and GitHub Release
+  `ProxyBot CLI v2.2.0` exist (published 2026-12-27T13:31:49Z; 14 assets
+  including macOS arm64/x64, Windows x64 ZIP, checksums, install/uninstall,
+  manifest and unsigned reports verified via `gh release view`). Linear updates
+  are handled by supervisor.
+- [x] **Non-claims:** no Apple Developer ID/notarization/stapling/Gatekeeper
   acceptance, no App Store listing, no physical iPhone/Android/desktop
   WireGuard acceptance, no qualified GPL legal clearance; Gatekeeper may
   warn/block unsigned downloads.

@@ -2,24 +2,23 @@
 
 **A lightweight MITM traffic debugger for mobile developers.**
 
-The latest **published** CLI is **2.1.1** as **`minimal-v2.1.1`** (GitHub Release
-`ProxyBot CLI v2.1.1`, published 2026-12-26T03:49:54Z) for macOS arm64/x64 and
-Windows x64 with verified SHA-256 checksums. **Source version 2.2.0 is prepared
-for the upcoming `minimal-v2.2.0` unsigned community release** (includes Rust
-WireGuard Gateway RC; Gateway remains Beta/legacy SingBox Beta default; physical
-matrix incomplete; no Apple signing/notarization/Gatekeeper claim); tag/CI
-publication is a supervisor action and has not occurred. All 10 release assets matched
-`.sha256` files and GitHub API digests. Hosted CI run `51889312128` passed
-macOS/Windows tests; Pages run `51889312113` succeeded. The previous
-`minimal-v2.0.0` release remains published and unchanged. The earlier 2.0.1
-candidate was never published; the pushed `minimal-v2.1.0` tag is preserved
-but produced no GitHub Release (release run `51887485377`: arm64 `macos-14`
-cancelled twice before runner allocation, publish skipped). 2.1.1 supersedes
-it and fixes the arm64 runner label. See
-`docs/status/2026-12-26-release-2.1.1.md`.
+The latest **published** CLI is **2.2.0** as **`minimal-v2.2.0`** (GitHub Release
+`ProxyBot CLI v2.2.0`, published 2026-12-27T13:31:49Z; annotated tag
+`minimal-v2.2.0` -> `5dfe93c`) for macOS arm64/x64 and Windows x64 with unsigned
+community artifacts, checksums, install/uninstall, release manifest and unsigned
+status reports. It includes the Rust WireGuard Gateway Release Candidate opt-in;
+Gateway remains Beta/legacy SingBox Beta default; physical matrix is incomplete;
+no Apple signing/notarization/Gatekeeper claim is made. Historical **2.1.1**
+(`minimal-v2.1.1` -> `5eba36e`, published 2026-12-26T03:49:54Z) predates the
+Gateway code and remains unchanged; its 10 assets matched `.sha256` and GitHub
+API digests, hosted CI run `51889312128` passed macOS/Windows tests, Pages run
+`51889312113` succeeded. `minimal-v2.0.0` remains published/unchanged; the
+pushed `minimal-v2.1.0` tag has no GitHub Release (release run `51887485377`:
+arm64 `macos-14` cancelled before allocation). See
+`docs/status/2026-12-26-release-2.1.1.md` for historical 2.1.1 evidence.
 
-Hosted CI and tag verification are not physical-device acceptance. 2.1.1
-evidence: isolated local 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32 (temp
+Hosted CI and tag verification are not physical-device acceptance. Historical
+2.1.1 evidence: isolated local 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32 (temp
 HOME/CA, non-root; not external clean Mac/system keychain); real Mi 10 same-LAN
 explicit proxy HTTP/HTTPS with Android user CA/Chrome (MIUI HTTPS limitation;
 not Gateway phone path); GitHub-hosted ephemeral macOS 26.7.3 ARM64 VM root
@@ -33,9 +32,9 @@ policy (ADR-0020): Apple Developer ID signing/notarization/Gatekeeper are no
 longer release blockers or claimed; published and future community macOS
 archives are checksum-verified **unsigned / not Developer ID signed / not
 notarized** (arm64 linker ad-hoc signature may exist; not Apple signing).
-Published 2.1.1 predates the Rust WireGuard Gateway code; source version 2.2.0
-(prepared for upcoming `minimal-v2.2.0`) and a current source/local unsigned
-build are the Gateway RC path.
+Historical 2.1.1 predates the Rust WireGuard Gateway code; published
+`minimal-v2.2.0` (source version 2.2.0) and current source/local unsigned builds
+are the Gateway RC path.
 
 ProxyBot is one Rust CLI plus a local web UI. It starts an explicit HTTP proxy,
 terminates TLS with a local CA, records HTTP/HTTPS/WebSocket traffic, and can

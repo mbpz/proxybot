@@ -275,7 +275,7 @@ impl GuideModel {
     pub fn ca_install_step(&self) -> String {
         if self.public_ca.available {
             format!(
-                "③ 安装公开 CA：在应用内 Setup 或本使用指南查看【公开 CA 二维码】，用手机相机/浏览器扫码先打开公开 CA 页面（也可在设备浏览器打开 {}），在页面点击下载公开 CA 证书（ca.crt）→ 在手机上手动安装并信任（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android：设置 → 安全/加密与凭据 → 安装证书 → CA 证书，作为用户 CA）。二维码只编码后端真实绑定的公开 CA 页面地址，不包含也不要求分享 ca.key/私钥。",
+                "③ 安装公开 CA：在应用内 Setup 或本使用指南查看【公开 CA 二维码】，用手机相机/浏览器扫码先打开公开 CA 页面（也可在设备浏览器打开 {}），在页面点击下载公开 CA 证书（ca.crt）→ 在手机上手动安装并信任（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android（Xiaomi/MIUI Android 13 实测路径：设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书；其他厂商菜单可能不同），作为用户 CA）。二维码只编码后端真实绑定的公开 CA 页面地址，不包含也不要求分享 ca.key/私钥。",
                 self.public_ca.ca_page_url
             )
         } else if !self.snapshot_ready {
@@ -345,7 +345,7 @@ impl GuideModel {
     /// Android HTTPS / user-CA guidance. Kept separate from the compact
     /// first-open prompt so core steps stay visible.
     pub fn android_ca_note(&self) -> String {
-        "Android HTTPS / 用户 CA 说明：在应用内 Setup/使用指南查看【公开 CA 二维码】，手机扫码先打开公开 CA 页面并点击下载 ca.crt，再手动安装。ProxyBot CA 以“用户 CA”安装（无需 root；当前 Preview 不会自动安装为系统根 CA）。在 设置 → 安全/加密与凭据 → 信任的凭据 → 用户 中确认可见“ProxyBot Local CA”。用户 CA 只对愿意信任它的客户端生效：支持用户 CA 的应用（如 Chrome）可正常完成 HTTPS 抓包；小米/MIUI 自带浏览器、部分 OEM 浏览器、系统工具或无参数 curl、以及证书固定（pinning）App 仍可能提示“并非来自可信的授权中心”、告警、失败，或只在 Traffic 留下 TLS 尝试；这不等同于 CA 未安装。`curl --cacert <ca.crt>` 仅用于排查单个请求的 TLS 验证（例如 http=200、ssl_verify=0），不代表浏览器/系统信任库已信任；系统 curl 无参数退出 60 是常见现象。不要关闭或忽略安全警告，也不要 root 手机；应用仍告警时请改用支持用户 CA 的客户端或 passthrough。清理：在 信任的凭据 → 用户 中移除 “ProxyBot Local CA”，并在设备 Wi-Fi 将 HTTP 代理恢复为“关闭/自动”，再停止/退出 Mac 上的 ProxyBot。".into()
+        "Android HTTPS / 用户 CA 说明：在应用内 Setup/使用指南查看【公开 CA 二维码】，手机扫码先打开公开 CA 页面并点击下载 ca.crt，再手动安装。ProxyBot CA 以“用户 CA”安装（无需 root；当前 Preview 不会自动安装为系统根 CA）。Xiaomi/MIUI Android 13 实测安装路径：设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书（其他厂商菜单可能不同）；在 受信任的凭据 → 用户 中确认可见“ProxyBot Local CA”。用户 CA 只对愿意信任它的客户端生效：支持用户 CA 的应用（如 Chrome）可正常完成 HTTPS 抓包；小米/MIUI 自带浏览器、部分 OEM 浏览器、系统工具或无参数 curl、以及证书固定（pinning）App 仍可能提示“并非来自可信的授权中心”、告警、失败，或只在 Traffic 留下 TLS 尝试；这不等同于 CA 未安装。`curl --cacert <ca.crt>` 仅用于排查单个请求的 TLS 验证（例如 http=200、ssl_verify=0），不代表浏览器/系统信任库已信任；系统 curl 无参数退出 60 是常见现象。不要关闭或忽略安全警告，也不要 root 手机；应用仍告警时请改用支持用户 CA 的客户端或 passthrough。清理：在 信任的凭据 → 用户 中移除 “ProxyBot Local CA”，并在设备 Wi-Fi 将 HTTP 代理恢复为“关闭/自动”，再停止/退出 Mac 上的 ProxyBot。MIUI 旧代理缓存：若设回“无/关闭”后系统仍走旧代理（仅切换 Wi-Fi 可能无效），请重启手机清除缓存代理并确认网络恢复。".into()
     }
 }
 
@@ -635,6 +635,9 @@ mod tests {
         let state = state();
         let note = GuideModel::from_state(&state).android_ca_note();
         for expected in [
+            "更多安全设置",
+            "MIUI 旧代理缓存",
+            "重启手机",
             "用户 CA",
             "无需 root",
             "不会自动安装为系统根 CA",

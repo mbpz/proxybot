@@ -113,8 +113,9 @@ CA page         http://<LAN IP>:8090/
    **手动安装并信任** `ca.crt`：
    - iOS：设置 → 通用 → VPN 与设备管理 → 安装描述文件；再进入 设置 → 通用 → 关于本机
      → 证书信任设置，对 “ProxyBot Local CA” 开启完全信任。
-   - Android：设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书；在 受信任的凭据 → 用户
-     中确认 `ProxyBot Local CA`。
+   - Android（Xiaomi/MIUI Android 13 实测路径）：设置 → 安全 → 更多安全设置 →
+     加密与凭据 → 安装证书 → CA 证书；在 受信任的凭据 → 用户 中确认 `ProxyBot Local CA`
+     （其他厂商菜单名称可能不同）。
 2. 手机只修改 Wi‑Fi 设置：默认显式代理在 Wi‑Fi → 配置代理 → 手动 填
    `<LAN IP>:8088`，保持路由器/网关与 DNS 不变。（可选 macOS Beta **Wi‑Fi-only 网关**：
    手机 Wi‑Fi 网关 = Mac 局域网 IP，HTTP 代理关闭；需要 Mac root/TUN/pf 与单独安装的
@@ -127,8 +128,9 @@ CA page         http://<LAN IP>:8090/
 ### Android HTTPS / 用户 CA 说明
 
 ProxyBot CA 在 Android 上以**用户 CA**安装；不需要 root，当前 Preview/CLI
-不会自动把它安装为系统根 CA。请在 **设置 → 安全 / 加密与凭据 → 信任的凭据
-→ 用户** 中确认出现 `ProxyBot Local CA`。
+不会自动把它安装为系统根 CA。Xiaomi/MIUI Android 13 实测安装路径：**设置 →
+安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书**；在 **受信任的凭据 →
+用户** 中确认出现 `ProxyBot Local CA`（其他厂商菜单名称可能不同）。
 
 - **用户 CA 只对愿意信任它的客户端生效。** 支持用户 CA 的应用（如 Chrome）
   可以正常完成 HTTPS 抓包；小米/MIUI 自带浏览器、部分 OEM 浏览器、系统工具
@@ -144,7 +146,9 @@ ProxyBot CA 在 Android 上以**用户 CA**安装；不需要 root，当前 Prev
   passthrough；仅在自己拥有或获准测试的设备/网络上使用。
 - **清理：** 在 **信任的凭据 → 用户** 中移除 `ProxyBot Local CA`，将设备 Wi-Fi
   的 HTTP 代理恢复为 **关闭/自动**，然后停止/退出 Mac 上的 ProxyBot（并停止
-  任何 Gateway 会话）。
+  任何 Gateway 会话）。**MIUI 旧代理缓存：** 若已在 Wi-Fi 将代理设为“无/关闭”，
+  但 Xiaomi/MIUI 仍把网络验证或流量发往旧代理（仅切换 Wi-Fi 可能无效），请重启
+  手机清除缓存代理，再确认正常浏览恢复。
 - **Xiaomi 10 / Android 13 实测记录：** `ProxyBot Local CA` 在 信任的凭据 → 用户
   可见；`curl --cacert` 返回 `http=200`、`ssl_verify=0`；Desktop Traffic 记录到
   `protocol=https status=200`；小米自带浏览器仍告警“并非来自可信的授权中心”，

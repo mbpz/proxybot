@@ -10,21 +10,22 @@ builds workflow artifacts without any tag, release, or write permission.
 `minimal/Cargo.toml` is the single CLI version source. Keep
 `minimal/Cargo.lock` (`proxybot-min`) and `minimal/CHANGELOG.md` in sync. The
 annotated tag `minimal-v<version>` must point at a commit whose Cargo.toml and
-Cargo.lock carry that same version. **Current source version is 2.2.0**
-(prepared for the upcoming `minimal-v2.2.0` unsigned community release; the
-latest published release remains 2.1.1 until the supervisor creates the tag and
-CI publishes).
+Cargo.lock carry that same version. **Current source and latest published version is 2.2.0** (`minimal-v2.2.0`
+published 2026-12-27T13:31:49Z as an unsigned community release; tag
+`minimal-v2.2.0`).
 
 Existing release tags and releases are immutable history. In particular, do not
-move, delete, or rewrite `minimal-v2.0.0`, `minimal-v2.1.0`, or the currently
-published **`minimal-v2.1.1`** (tag commit `5eba36e`; release run `51890630390`).
+move, delete, or rewrite `minimal-v2.0.0`, `minimal-v2.1.0`, **`minimal-v2.1.1`**
+(tag commit `5eba36e`; release run `51890630390`), or the published
+**`minimal-v2.2.0`** (published 2026-12-27T13:31:49Z).
 The earlier 2.0.1 candidate was never published and is superseded by 2.1.1; do
 not create a `minimal-v2.0.1` tag. The pushed `minimal-v2.1.0` tag is preserved
 and must not be moved or deleted; its release run `51887485377` failed in the
 arm64 `macos-14` build before runner allocation, so it has no GitHub Release
-and is superseded by 2.1.1. For the upcoming **2.2.0** release, use a new
-annotated tag `minimal-v2.2.0` at the final CI-tested version commit; do not
-reuse 2.1.1 or move any existing tag.
+and is superseded by 2.1.1. For the published **2.2.0** release, the
+annotated tag `minimal-v2.2.0` points at the final CI-tested version commit; do
+not reuse 2.1.1 or move any existing tag. For any future release, create a new
+annotated tag `minimal-v<version>`; never rewrite existing tags.
 
 ```bash
 # after editing Cargo.toml
