@@ -22,6 +22,7 @@ use proxybot_engine::gateway::peer_admin::{GatewayPeerAdmin, PeerAdminError};
 use proxybot_engine::gateway::wireguard_peer::{PeerStatus, WireGuardServerConfig};
 use proxybot_engine::{PeerAdminCommand, PeerAdminResponse};
 use rune::{Env, Runtime, TextEdit};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -736,10 +737,7 @@ fn d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls() 
         state.d5_gateway.model().health_label == "stopped"
             && state.connection == crate::bridge::ConnectionState::Connected
     });
-    let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
-    rt.pointer_move(gx, gy);
-    rt.wheel(gx, gy, -180.0);
-    rt.frame(1.0 / 60.0);
+    scroll_gateway_until_visible(&mut rt, "d5-gateway-start-wireguard");
     rt.click("d5-gateway-start-wireguard");
     rt.frame(1.0 / 60.0);
     assert!(rt.find("confirm-modal").is_some());
@@ -750,10 +748,7 @@ fn d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls() 
     assert_eq!(rt.state.d5_gateway.model().health, GatewayHealth::Stopped);
     assert!(tree(&rt).contains("permission denied: headless fixture provider"));
 
-    let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
-    rt.pointer_move(gx, gy);
-    rt.wheel(gx, gy, -300.0);
-    rt.frame(1.0 / 60.0);
+    scroll_gateway_until_visible(&mut rt, "d5-gateway-stop-wireguard");
     rt.click("d5-gateway-stop-wireguard");
     rt.frame(1.0 / 60.0);
     rt.click("confirm-confirm");
@@ -768,6 +763,350 @@ fn d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls() 
             .unwrap()
             .contains("stopped")
     );
+}
+
+const SINGBOX_DOCTOR_IDS: &[&str] = &[
+    "backend_selection",
+    "backend_lease",
+    "legacy_backend_state",
+    "policy_toggle",
+    "local_capture_proxy",
+    "launchd_service",
+    "privileges",
+    "network_detection",
+    "tun_interface",
+    "pf_rules",
+    "external_singbox_binary",
+    "singbox_version_compatibility",
+    "wireguard_rc_optin",
+    "migration_and_rollback",
+];
+
+const WIREGUARD_DOCTOR_IDS: &[&str] = &[
+    "backend_selection",
+    "backend_lease",
+    "legacy_backend_state",
+    "policy_toggle",
+    "local_capture_proxy",
+    "launchd_service",
+    "privileges",
+    "wireguard_prerequisites",
+    "singbox_compat_optin",
+    "migration_and_rollback",
+];
+
+fn long_doctor_report(transport: TransportId, ids: &[&str]) -> GatewayDoctorReport {
+    let checks: Vec<(&str, GatewayDoctorStatus)> = ids
+        .iter()
+        .enumerate()
+        .map(|(index, id)| {
+            let status = match index % 3 {
+                0 => GatewayDoctorStatus::Blocked,
+                1 => GatewayDoctorStatus::Warning,
+                _ => GatewayDoctorStatus::Unknown,
+            };
+            (*id, status)
+        })
+        .collect();
+    let mut report = test_report(transport, GatewayDoctorStatus::Blocked, &checks);
+    for check in &mut report.checks {
+        check.detail = format!(
+            "detail {} — long compatibility doctor feedback that wraps across lines and must remain reachable",
+            check.id
+        );
+        check.hint = Some(format!(
+            "hint {} — repair the prerequisite or fall back to HTTP proxy + public CA QR",
+            check.id
+        ));
+    }
+    report
+}
+
+fn key_rect(rt: &Runtime<AppState>, key: &str) -> [f32; 4] {
+    rt.elements()
+        .into_iter()
+        .find(|element| element.key.as_deref() == Some(key))
+        .unwrap_or_else(|| panic!("missing keyed element {key}"))
+        .rect
+}
+
+fn record_visible_keys(
+    rt: &Runtime<AppState>,
+    required: &HashSet<String>,
+    seen: &mut HashSet<String>,
+) {
+    for element in rt.elements() {
+        if let Some(key) = element.key.as_deref()
+            && required.contains(key)
+            && element.visible[2] > 1.0
+            && element.visible[3] > 1.0
+        {
+            seen.insert(key.to_string());
+        }
+    }
+}
+
+fn scroll_gateway_until_visible(rt: &mut Runtime<AppState>, key: &str) {
+    let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
+    rt.pointer_move(gx, gy);
+    for _ in 0..80 {
+        let visible = rt.elements().into_iter().any(|element| {
+            element.key.as_deref() == Some(key)
+                && element.visible[2] > 1.0
+                && element.visible[3] > 1.0
+        });
+        if visible {
+            return;
+        }
+        rt.wheel(gx, gy, -400.0);
+        rt.settle_all();
+        rt.frame(1.0 / 60.0);
+    }
+    panic!("{key} not visible after scrolling gateway-scroll");
+}
+
+#[test]
+fn gateway_doctor_scroll_reaches_all_checks_and_controls_at_regular_and_narrow_viewports() {
+    for viewport in [(920.0, 720.0), (620.0, 720.0)] {
+        let root = TempDir::new("gateway-doctor-scroll");
+        let mut backend = D5TestBackend::new(&root.0);
+        backend.gateway = gateway_status_fixture(running_status(), "stopped");
+        backend.gateway_doctor_singbox =
+            Ok(long_doctor_report(TransportId::SingBox, SINGBOX_DOCTOR_IDS));
+        backend.gateway_doctor_wireguard = Ok(long_doctor_report(
+            TransportId::WireGuard,
+            WIREGUARD_DOCTOR_IDS,
+        ));
+        let mut rt = runtime_for(backend, NavRoute::Gateway, viewport, &root.0);
+        wait_until(&mut rt, Duration::from_secs(3), |state| {
+            state.d5_gateway.doctor(TransportId::SingBox).is_some()
+                && state.d5_gateway.doctor(TransportId::WireGuard).is_some()
+                && state.connection == crate::bridge::ConnectionState::Connected
+        });
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+
+        let elements = rt.elements();
+        for box_key in [
+            "gateway-wifi-doctor-check-box",
+            "gateway-wireguard-doctor-check-box",
+        ] {
+            let el = elements
+                .iter()
+                .find(|element| element.key.as_deref() == Some(box_key))
+                .unwrap_or_else(|| panic!("{viewport:?} missing {box_key}"));
+            assert!(
+                !el.clips,
+                "{viewport:?} {box_key} must not clip doctor feedback"
+            );
+            assert_eq!(
+                el.scroll_axes,
+                [false, false],
+                "{viewport:?} {box_key} must not create a nested scroll trap"
+            );
+        }
+        for (card_key, last_check_key) in [
+            (
+                "gateway-wifi-card",
+                "gateway-wifi-doctor-check-migration_and_rollback",
+            ),
+            (
+                "gateway-wireguard-advanced-card",
+                "gateway-wireguard-doctor-check-migration_and_rollback",
+            ),
+        ] {
+            let card = key_rect(&rt, card_key);
+            let last_check = key_rect(&rt, last_check_key);
+            assert!(
+                card[1] + card[3] >= last_check[1] + last_check[3] - 0.5,
+                "{viewport:?} {card_key} height {} does not include {last_check_key} bottom {}",
+                card[1] + card[3],
+                last_check[1] + last_check[3]
+            );
+        }
+
+        let mut required = HashSet::new();
+        for id in SINGBOX_DOCTOR_IDS {
+            required.insert(format!("gateway-wifi-doctor-check-{id}"));
+        }
+        for id in WIREGUARD_DOCTOR_IDS {
+            required.insert(format!("gateway-wireguard-doctor-check-{id}"));
+        }
+        for button in [
+            "d5-gateway-refresh",
+            "d5-gateway-start-singbox",
+            "d5-gateway-stop-singbox",
+            "d5-gateway-start-wireguard",
+            "d5-gateway-stop-wireguard",
+        ] {
+            required.insert(button.to_string());
+        }
+        let mut seen = HashSet::new();
+        record_visible_keys(&rt, &required, &mut seen);
+
+        let (gx, gy) = rt.find("gateway-scroll").expect("gateway-scroll geometry");
+        let max_y = rt
+            .scroll_max_f64("gateway-scroll")
+            .expect("gateway-scroll max")
+            .1;
+        assert!(
+            max_y > 1.0,
+            "{viewport:?} gateway-scroll must include full doctor content"
+        );
+        rt.pointer_move(gx, gy);
+        for _ in 0..120 {
+            let offset = rt
+                .scroll_offset_f64("gateway-scroll")
+                .expect("gateway-scroll offset")
+                .1;
+            if offset >= max_y - 1.0 || rt.scroll_at_bottom("gateway-scroll") == Some(true) {
+                break;
+            }
+            rt.wheel(gx, gy, -240.0);
+            let mut last = offset;
+            let mut stable = 0;
+            for _ in 0..24 {
+                rt.frame(1.0 / 60.0);
+                record_visible_keys(&rt, &required, &mut seen);
+                let now = rt
+                    .scroll_offset_f64("gateway-scroll")
+                    .expect("gateway-scroll offset")
+                    .1;
+                if (now - last).abs() < 0.01 {
+                    stable += 1;
+                    if stable >= 2 {
+                        break;
+                    }
+                } else {
+                    stable = 0;
+                }
+                last = now;
+            }
+        }
+        let bottom_offset = rt
+            .scroll_offset_f64("gateway-scroll")
+            .expect("gateway-scroll offset")
+            .1;
+        assert!(
+            bottom_offset >= max_y - 1.0 || rt.scroll_at_bottom("gateway-scroll") == Some(true),
+            "{viewport:?} gateway-scroll did not reach bottom: offset={bottom_offset} max={max_y}"
+        );
+        let missing: Vec<&String> = required.difference(&seen).collect();
+        assert!(
+            missing.is_empty(),
+            "{viewport:?} unreachable Gateway doctor checks/controls: {missing:?}"
+        );
+        for key in [
+            "gateway-wireguard-doctor-check-wireguard_prerequisites",
+            "gateway-wireguard-doctor-check-migration_and_rollback",
+            "gateway-wireguard-doctor-fallback",
+        ] {
+            let visible = rt
+                .elements()
+                .into_iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .map(|element| element.visible)
+                .unwrap_or_else(|| panic!("{viewport:?} missing {key} at bottom"));
+            assert!(
+                visible[2] > 1.0 && visible[3] > 1.0,
+                "{viewport:?} {key} is not visible at scroll bottom: {visible:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn confirm_modal_buttons_stay_within_regular_and_narrow_viewports() {
+    for viewport in [(920.0, 720.0), (640.0, 900.0), (620.0, 720.0)] {
+        let root = TempDir::new("confirm-modal-bounds");
+        let mut backend = D5TestBackend::new(&root.0);
+        backend.gateway = gateway_status_fixture(running_status(), "stopped");
+        backend.deny_gateway_start = false;
+        let mut rt = runtime_for(backend, NavRoute::Gateway, viewport, &root.0);
+        wait_until(&mut rt, Duration::from_secs(3), |state| {
+            state.d5_gateway.model().health_label == "stopped"
+                && state.connection == crate::bridge::ConnectionState::Connected
+        });
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        scroll_gateway_until_visible(&mut rt, "d5-gateway-start-wireguard");
+        rt.click("d5-gateway-start-wireguard");
+        rt.frame(1.0 / 60.0);
+        assert!(
+            rt.find("confirm-modal").is_some(),
+            "{viewport:?} modal missing"
+        );
+
+        let modal = key_rect(&rt, "confirm-modal");
+        let cancel = key_rect(&rt, "confirm-cancel");
+        let confirm = key_rect(&rt, "confirm-confirm");
+        let within = |rect: [f32; 4]| {
+            rect[0] >= -0.01
+                && rect[1] >= -0.01
+                && rect[0] + rect[2] <= viewport.0 + 0.01
+                && rect[1] + rect[3] <= viewport.1 + 0.01
+        };
+        assert!(
+            within(modal),
+            "{viewport:?} modal outside viewport: {modal:?}"
+        );
+        for (name, rect) in [("cancel", cancel), ("confirm", confirm)] {
+            assert!(
+                within(rect),
+                "{viewport:?} {name} outside viewport: {rect:?}"
+            );
+            assert!(
+                rect[0] >= modal[0] - 0.01
+                    && rect[0] + rect[2] <= modal[0] + modal[2] + 0.01
+                    && rect[1] >= modal[1] - 0.01
+                    && rect[1] + rect[3] <= modal[1] + modal[3] + 0.01,
+                "{viewport:?} {name} outside modal: {rect:?} modal={modal:?}"
+            );
+        }
+        for key in ["confirm-modal", "confirm-cancel", "confirm-confirm"] {
+            let visible = rt
+                .elements()
+                .into_iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .expect("modal element")
+                .visible;
+            assert!(
+                visible[2] > 1.0 && visible[3] > 1.0,
+                "{viewport:?} {key} clipped: {visible:?}"
+            );
+        }
+
+        // Cancel must be reachable without confirming.
+        rt.click("confirm-cancel");
+        rt.frame(1.0 / 60.0);
+        assert!(
+            rt.state.dialog.is_none(),
+            "{viewport:?} cancel did not close"
+        );
+        assert!(
+            rt.state.d5_gateway.last_error().is_none()
+                && rt.state.d5_gateway.last_control_outcome().is_none(),
+            "{viewport:?} cancel must not execute the action"
+        );
+
+        // Reopen and confirm: the dangerous action still requires the explicit
+        // second step, and the persistent typed outcome proves it executed.
+        rt.click("d5-gateway-start-wireguard");
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find("confirm-modal").is_some());
+        rt.click("confirm-confirm");
+        wait_until(&mut rt, Duration::from_secs(3), |state| {
+            state.d5_gateway.last_control_outcome().is_some()
+        });
+        assert!(
+            rt.state
+                .d5_gateway
+                .last_control_outcome()
+                .unwrap()
+                .contains("started")
+        );
+        assert!(rt.state.dialog.is_none());
+    }
 }
 
 #[test]
@@ -1141,14 +1480,11 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
             && state.d5_gateway.model().health_label != "unknown"
             && state.d5_gateway.last_error().is_none()
     });
-    let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
-    rt.pointer_move(gx, gy);
-    rt.wheel(gx, gy, -180.0);
-    rt.frame(1.0 / 60.0);
     let host_configured = std::env::var_os("PROXYBOT_GATEWAY_HOST_PROGRAM")
         .map(PathBuf::from)
         .is_some_and(|path| path.is_file());
     if !host_configured && cfg!(target_os = "macos") {
+        scroll_gateway_until_visible(&mut rt, "d5-gateway-start-wireguard");
         rt.click("d5-gateway-start-wireguard");
         rt.frame(1.0 / 60.0);
         assert!(rt.find("confirm-modal").is_some());

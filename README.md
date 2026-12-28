@@ -140,8 +140,10 @@ CA page         http://<LAN IP>:8090/
    - iOS: Settings → General → VPN & Device Management → install the profile,
      then Settings → General → About → Certificate Trust Settings → full trust
      for “ProxyBot Local CA”.
-   - Android: Settings → Security → Encryption & credentials → Install a
-     certificate → CA certificate; confirm under Trusted credentials → User.
+   - Android (tested Xiaomi/MIUI Android 13 path): Settings → Security → More
+     security settings → Encryption & credentials → Install a certificate → CA
+     certificate; confirm “ProxyBot Local CA” under Trusted credentials → User
+     (other OEM menus may differ).
 2. Change only the phone's Wi-Fi settings: for the default explicit proxy set
    Wi-Fi → Configure proxy → Manual → `<LAN IP>:8088`, leaving Router/Gateway
    and DNS unchanged. (Optional macOS Beta Wi-Fi-only Gateway: Router/Gateway =
@@ -157,8 +159,10 @@ ProxyBot only affects applications configured to use it.
 
 ProxyBot installs its CA on Android as a **user CA**; no root is required, and
 the current Preview/CLI does not automatically install it as a system root CA.
-Confirm it under **Settings → Security / Encryption & credentials → Trusted
-credentials → User**; it appears as `ProxyBot Local CA`.
+Install path tested on Xiaomi/MIUI Android 13: **Settings → Security → More
+security settings → Encryption & credentials → Install a certificate → CA
+certificate**; confirm `ProxyBot Local CA` under **Trusted credentials → User**
+(other OEM menus may differ).
 
 - **User CAs are client-specific.** Only clients that choose to trust user CAs
   honor it. Apps such as Chrome that honor user CAs can complete HTTPS
@@ -178,7 +182,10 @@ credentials → User**; it appears as `ProxyBot Local CA`.
   devices/networks you own or are authorized to test.
 - **Cleanup:** remove `ProxyBot Local CA` from **Trusted credentials → User**,
   restore the device Wi-Fi HTTP proxy to **Off/Automatic**, then stop/exit
-  ProxyBot on the Mac (and stop any Gateway session).
+  ProxyBot on the Mac (and stop any Gateway session). **MIUI stale-proxy cache:**
+  if Xiaomi/MIUI still routes validation/traffic to an old proxy after the Wi-Fi
+  proxy is set to Off/None (toggling Wi-Fi may not clear it), reboot the phone
+  to clear the cached proxy, then confirm normal browsing.
 - **Observed validation (Xiaomi 10, Android 13):** `ProxyBot Local CA` was
   visible under Trusted credentials → User; `curl --cacert` returned `http=200`
   with `ssl_verify=0`; Desktop Traffic recorded `protocol=https status=200`;

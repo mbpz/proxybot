@@ -1,7 +1,8 @@
 # Getting started
 
-This guide uses the supported explicit HTTP proxy path. It needs no admin rights
-and does not change the computer's routing.
+This guide covers the supported explicit HTTP proxy path (default) and the
+optional macOS Gateway Beta paths. The default explicit proxy needs no admin
+rights and does not change the computer's routing.
 
 ## Requirements
 
@@ -11,40 +12,23 @@ and does not change the computer's routing.
 
 ## Platform status
 
-| Platform | Published release | Hosted CI | Physical-device acceptance |
+| Platform | Latest published release | Release verification | Physical-device acceptance |
 | --- | --- | --- | --- |
-| macOS arm64/x64 | 2.1.1 archives in `minimal-v2.1.1` | Passed (`51889312128`; release run `51890630390`) | Hosted clean ARM64 VM published-install/System-keychain trust **PASS=87/0** (not physical Mac); local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32; real Mi 10 explicit-proxy with MIUI limitation; physical-Mac interactive Gateway open; unsigned community artifacts (no Apple signing/Gatekeeper claim); Intel physical lane Canceled (MIN-10, not passed) |
-| Windows x64 | 2.1.1 ZIP in `minimal-v2.1.1` | Passed (`51889312128`): tests, package, web UI/CA/HTTP smoke | Canceled — hardware unavailable (MIN-9, not passed); no physical device proxy/CA/firewall checks |
+| macOS arm64/x64 | **2.2.0** archives in `minimal-v2.2.0` | `minimal-v2.2.0` published 2026-12-27T13:31:49Z (GitHub Release `ProxyBot CLI v2.2.0`; macOS arm64/x64, Windows x64 ZIP, checksums, install/uninstall, manifest and unsigned reports present). Historical 2.1.1 CI run `51889312128` / release run `51890630390` remains recorded below. | Historical 2.1.1 evidence: hosted clean ARM64 VM install/System-keychain trust **PASS=87/0** (not a physical Mac); local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32; real Mi 10 explicit-proxy with user CA/Chrome and MIUI limitation. 2.2.0 physical-device matrix was not re-run; physical-Mac interactive Gateway remains open; unsigned community artifacts (no Apple signing/Gatekeeper claim); Intel physical lane Canceled (MIN-10, not passed). |
+| Windows x64 | **2.2.0** ZIP in `minimal-v2.2.0` | `minimal-v2.2.0` includes `proxybot-min-x86_64-pc-windows-msvc.zip` and `.sha256` (unsigned community, no Authenticode claim). Historical 2.1.1 CI run `51889312128` passed tests, package, web UI/CA/HTTP smoke. | Canceled — hardware unavailable (MIN-9, not passed); no physical Windows device proxy/CA/firewall checks, and 2.2.0 was not physically tested on Windows. |
 
-**2.1.1 is the latest published release** as `minimal-v2.1.1` (GitHub Release
-`ProxyBot CLI v2.1.1`, published 2026-12-26T03:49:54Z) for macOS arm64/x64 and
-Windows x64. **Source version 2.2.0 is prepared for the upcoming
-`minimal-v2.2.0` unsigned community release** (includes Rust WireGuard Gateway
-RC opt-in; Gateway remains Beta with SingBox Beta default/fallback; physical
-iPhone/Android/desktop WireGuard matrix incomplete; no Apple Developer ID/
-notarization/Gatekeeper claim). Tag/CI publication is a supervisor action and
-has not occurred yet.
-Hosted CI run `51889312128`, Pages run `51889312113` and tag release run
-`51890630390` succeeded (the arm64 job was cancelled once while queued for 15
-minutes due to macOS capacity; the same job rerun succeeded); all 10 assets
-matched `.sha256` files and GitHub API digests. It supersedes the unpublished
-2.0.1 candidate and the preserved `minimal-v2.1.0` tag, which has no GitHub
-Release (release run `51887485377` was cancelled twice on arm64 `macos-14`
-before runner allocation, publish skipped). Evidence for 2.1.1: isolated local
-0.1.13→2.1.1 upgrade PASS=100/100 plus fresh 2.1.1+purge PASS=32/32 (temp
-HOME/CA, non-root; not external clean Mac/system keychain); real Mi 10 same-LAN
-explicit-proxy HTTP/HTTPS with Android user CA/Chrome (MIUI HTTPS limitation;
-not Gateway phone path); GitHub-hosted ephemeral macOS 26.7.3 ARM64 VM root
-Gateway subset PASS=54/0 (not physical Mac; interactive sleep/wake/Wi-Fi/CIDR/
-phone Gateway uncovered). Windows physical (MIN-9) and Intel physical (MIN-10)
-lanes were canceled due unavailable hardware — not passed and not pending.
-Hosted clean ARM64 VM run `51904935024` additionally passed published install,
-System-keychain CA trust, captured HTTPS and product uninstall cleanup
-(**PASS=87/0**, not a physical Mac). Interactive physical-Mac Gateway remains
-uncovered; Apple Developer ID signing/notarization/Gatekeeper is no longer a
-release blocker or claim (unsigned open-source community policy, ADR-0020). See
-`docs/status/2026-12-26-min11-clean-host-validation.md` and
-`docs/status/2026-12-26-release-2.1.1.md`.
+**2.2.0 is the latest published release** as `minimal-v2.2.0` (GitHub Release
+`ProxyBot CLI v2.2.0`, published 2026-12-27T13:31:49Z; annotated tag
+`minimal-v2.2.0` -> `5dfe93c`) for macOS arm64/x64 and Windows x64. It is an
+unsigned open-source community build that includes the Rust WireGuard Gateway
+Release Candidate opt-in; Gateway remains Beta with SingBox Beta
+default/fallback; the physical iPhone/Android/desktop WireGuard matrix is
+incomplete; no Apple Developer ID/notarization/Gatekeeper claim is made.
+Historical **2.1.1** (`minimal-v2.1.1` -> `5eba36e`) predates the Rust WireGuard
+Gateway code and remains immutable; its release notes are
+`docs/status/2026-12-26-release-2.1.1.md`. Hosted CI and physical acceptance of
+2.1.1 are historical evidence, not a claim that the 2.2.0 physical matrix was
+re-run.
 
 Hosted CI runs on hosted runners; it does not replace physical-device acceptance.
 
@@ -52,7 +36,7 @@ Hosted CI runs on hosted runners; it does not replace physical-device acceptance
 
 ```bash
 curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot --version
+proxybot --version                     # expected: proxybot 2.2.0
 ```
 
 The installer verifies the release archive checksum and installs to
@@ -63,8 +47,13 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-From a checkout (source version 2.2.0 includes the Rust WireGuard Gateway RC;
-the published 2.1.1 tag predates it):
+Pin `PROXYBOT_VERSION=2.2.0` if a reproducible version is preferred:
+
+```bash
+PROXYBOT_VERSION=2.2.0 sh minimal/install.sh
+```
+
+From a checkout (source version 2.2.0 includes the Rust WireGuard Gateway RC):
 
 ```bash
 sh minimal/package.sh
@@ -84,13 +73,11 @@ Gatekeeper may warn or block depending on download path/policy. See
 
 ## Install on Windows x64
 
-The published 2.1.1 CLI release includes
-`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file; the upcoming
-`minimal-v2.2.0` release will publish the version 2.2.0 Windows x64 ZIP
-(unsigned community, no Authenticode claim). Hosted CI
-passed tests, archive/checksum checks, web UI/CA startup and explicit HTTP proxy
-capture; the physical Windows x64 lane (MIN-9) was canceled because hardware is
-unavailable — not passed and not pending. In PowerShell:
+The published **2.2.0** CLI release (`minimal-v2.2.0`) includes
+`proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file (unsigned
+community, no Authenticode claim). The physical Windows x64 lane (MIN-9) was
+canceled because hardware is unavailable — not passed and not pending; 2.2.0
+was not physically tested on Windows. In PowerShell:
 
 ```powershell
 $zip = 'proxybot-min-x86_64-pc-windows-msvc.zip'
@@ -102,10 +89,9 @@ Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs\ProxyBot" -Forc
 
 Allow access on private networks when Windows Firewall asks. The Windows build
 implements the explicit HTTP proxy mode only. Hosted CI is not physical-device
-acceptance: the Windows physical lane was canceled due unavailable hardware, not
-passed. Do not treat Windows as device-accepted; the device proxy, CA page
-trust, HTTPS capture, firewall prompt and uninstall path were not verified on a
-real Windows machine. Data is stored in `%LOCALAPPDATA%\ProxyBot`.
+acceptance: the device proxy, CA page trust, HTTPS capture, firewall prompt and
+uninstall path were not verified on a real Windows machine. Data is stored in
+`%LOCALAPPDATA%\ProxyBot`.
 
 ## Start capture
 
@@ -139,11 +125,13 @@ and never contains `ca.key`, peer configs or secrets.
    - iOS: Settings → General → VPN & Device Management → install the profile,
      then Settings → General → About → Certificate Trust Settings → enable full
      trust for “ProxyBot Local CA”.
-   - Android: Settings → Security → Encryption & credentials → Install a
+   - Android (tested path on Xiaomi/MIUI Android 13): Settings → Security →
+     **More security settings** → Encryption & credentials → Install a
      certificate → CA certificate; confirm “ProxyBot Local CA” under Trusted
-     credentials → User. Android 7+ user CAs only affect clients that honor
-     them; MIUI/OEM browsers, system tools and certificate-pinned apps may warn
-     or fail. Do not disable security warnings or root the phone.
+     credentials → User. Other OEM menus may differ. Android 7+ user CAs only
+     affect clients that honor them; MIUI/OEM browsers, system tools and
+     certificate-pinned apps may warn or fail. Do not disable security warnings
+     or root the phone.
    - Only transfer public `ca.crt`; never share `ca.key`, private keys or peer
      configs/QRs. No host OS trust is needed for the device proxy.
 4. Choose one Wi-Fi-only capture option:
@@ -181,10 +169,14 @@ If the CA page is unreachable from the device:
 1. On the phone, restore Wi-Fi HTTP proxy to Off/Automatic. If you used the
    Wi-Fi-only Gateway, restore Wi-Fi Router/Gateway to Automatic/DHCP and keep
    HTTP proxy Off.
-2. Stop Gateway if it is running (`sudo proxybot gateway stop` on the Mac) and
+2. **MIUI stale-proxy cache:** if Xiaomi/MIUI still sends network validation or
+   traffic to an old proxy after the Wi-Fi proxy is set to Off/None (toggling
+   Wi-Fi may not clear it), reboot the phone to clear the cached proxy, then
+   confirm normal browsing.
+3. Stop Gateway if it is running (`sudo proxybot gateway stop` on the Mac) and
    stop ProxyBot with Ctrl+C.
-3. Confirm normal browsing still works.
-4. Remove “ProxyBot Local CA” from the phone trust store (iOS profile/trust
+4. Confirm normal browsing still works.
+5. Remove “ProxyBot Local CA” from the phone trust store (iOS profile/trust
    settings; Android Trusted credentials → User) when it is no longer needed.
 
 ## Gateway Beta
@@ -205,9 +197,9 @@ kept only as an explicit advanced/developer opt-in outside ordinary onboarding;
 it does not require root/TUN/pf/sing-box. The default `gateway start` remains
 the transparent SingBox path (Beta), and WireGuard is selected only with
 `--transport wireguard`. No GA, default switch, or physical-device acceptance
-is claimed. Source version 2.2.0 (prepared for upcoming `minimal-v2.2.0`)
-includes the Gateway code; published 2.1.1 predates it. See
-[Gateway Beta](gateway-beta.md) and [Gateway release notes](gateway-release-notes.md).
+is claimed. Published `minimal-v2.2.0` includes the Gateway code; historical
+2.1.1 predates it. See [Gateway Beta](gateway-beta.md) and
+[Gateway release notes](gateway-release-notes.md).
 
 ## Uninstall / update
 

@@ -110,10 +110,9 @@ if you override it; stopping the Gateway restores device networking and
 releases the backend lease. If a WireGuard start fails, run `proxybot gateway
 stop`, check `proxybot gateway status` / `gateway doctor`, and fall back to
 explicit HTTP proxy or the Wi-Fi-only transparent gateway. Published
-`minimal-v2.1.1` assets predate this Rust WireGuard Gateway code; source
-version **2.2.0** includes it and is prepared for the upcoming unsigned
-community `minimal-v2.2.0` release. Until the supervisor/CI publishes it, use a
-current source/local unsigned community build (see release notes).
+`minimal-v2.2.0` assets (unsigned community build, 2026-12-27) include this
+Rust WireGuard Gateway RC code; historical `minimal-v2.1.1` predates it and
+remains unchanged (see release notes).
 
 ## Compatibility doctor
 

@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory(prefix="proxybot-d5-gate-") as tmp:
     assert devices_status.get("tasks_stopped") is True
 
     # Gateway page with real typed provider error and no fabricated running state.
-    gateway, gateway_status = run_case("gateway", "3.0")
+    gateway, gateway_status = run_case("gateway", "3.4")
     assert not gateway.get("warnings"), f"gateway tree warnings: {gateway.get('warnings')}"
     gateway_text = json.dumps(gateway, ensure_ascii=False)
     for key in ["gateway-page", "gateway-ready", "d5-gateway-summary", "d5-gateway-counters",
