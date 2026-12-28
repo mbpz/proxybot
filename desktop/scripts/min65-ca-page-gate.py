@@ -320,8 +320,8 @@ def main() -> int:
             ca_text = element_text(tree, "d5-ca-summary")
             if expect_available:
                 require(f"ca={target_port}" in ports_text, f"{name}: Setup does not report ca port: {ports_text}")
-                require(f"url=http://{lan_ip}:{target_port}/ca.crt" in ca_text, f"{name}: Setup does not report real ca URL: {ca_text}")
                 require(f"page=http://{lan_ip}:{target_port}/" in ca_text, f"{name}: Setup does not report real ca page URL: {ca_text}")
+                require("certificate_visible=false" in ca_text, f"{name}: Setup CA summary missing visibility state: {ca_text}")
                 if ca_port_env is None:
                     require(target_port == DEFAULT_CA_PORT and f"ca={DEFAULT_CA_PORT}" in ports_text, f"{name}: default CA port not 8090")
                 release_addr = (lan_ip, target_port)
