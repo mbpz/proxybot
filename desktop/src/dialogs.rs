@@ -109,18 +109,41 @@ pub fn confirm_dialog_view(state: &AppState, tokens: &Tokens) -> Option<El> {
                 .font(tokens.font_label)
                 .color(tokens.accent_text),
         );
+    let win_w = if state.lifecycle.window_size.0 > 0.0 {
+        state.lifecycle.window_size.0
+    } else {
+        920.0
+    };
+    let win_h = if state.lifecycle.window_size.1 > 0.0 {
+        state.lifecycle.window_size.1
+    } else {
+        720.0
+    };
+    let narrow = win_w < 760.0;
+    let modal_w = if narrow {
+        (win_w - 24.0).max(280.0)
+    } else {
+        (win_w - 80.0).clamp(480.0, 520.0)
+    };
+    let left = ((win_w - modal_w) / 2.0).max(0.0);
+    let top = if narrow {
+        170.0_f32.min((win_h - 140.0).max(12.0))
+    } else {
+        170.0
+    };
     let modal = col()
         .key("confirm-modal")
         .role("dialog")
         .label(dialog.title.clone())
-        .w(520.0)
+        .w(modal_w)
+        .min_w(0.0)
         .px(tokens.gap_lg)
         .py(tokens.gap_md)
         .gap(tokens.gap_sm)
         .radius(tokens.radius_lg)
         .fill(tokens.base.card)
         .border(2.0, tokens.danger)
-        .pin(Some(200.0), Some(170.0), None, None)
+        .pin(Some(left), Some(top), None, None)
         .on_key(
             |s: &mut AppState, event: &rune::KeyEvent, _tx: &mut rune::Tx| {
                 if event.key == rune::Key::Escape {
@@ -134,7 +157,8 @@ pub fn confirm_dialog_view(state: &AppState, tokens: &Tokens) -> Option<El> {
         .child(
             text(dialog.title.clone())
                 .font(tokens.font_heading)
-                .color(tokens.danger),
+                .color(tokens.danger)
+                .wrap(),
         )
         .child(
             text(dialog.detail.as_str().to_string())
@@ -145,8 +169,10 @@ pub fn confirm_dialog_view(state: &AppState, tokens: &Tokens) -> Option<El> {
         .child(
             row()
                 .w_full()
+                .min_w(0.0)
                 .justify_end()
                 .gap(tokens.gap_sm)
+                .flex_wrap()
                 .child(cancel)
                 .child(confirm),
         );

@@ -663,9 +663,10 @@ def main() -> int:
         def start_events(wait_running: bool = True) -> list[dict]:
             events = [
                 tap("nav-gateway", 0.8),
-                reveal_gateway_results(1.0, -180),
-                tap("d5-gateway-start-wireguard", 1.25),
-                tap("confirm-confirm", 1.4),
+                reveal_gateway_results(1.0, -5000),
+                reveal_gateway_results(1.12, -5000),
+                tap("d5-gateway-start-wireguard", 1.35),
+                tap("confirm-confirm", 1.55),
                 *[reveal_gateway_results(t, -300) for t in (1.8, 2.2, 2.6, 3.0)],
                 await_mark("d5-gateway-last-outcome", 3.4),
             ]
@@ -676,9 +677,10 @@ def main() -> int:
         def stop_events() -> list[dict]:
             return [
                 tap("nav-gateway", 0.8),
-                reveal_gateway_results(1.0, -180),
-                tap("d5-gateway-stop-wireguard", 1.25),
-                tap("confirm-confirm", 1.4),
+                reveal_gateway_results(1.0, -5000),
+                reveal_gateway_results(1.12, -5000),
+                tap("d5-gateway-stop-wireguard", 1.35),
+                tap("confirm-confirm", 1.55),
                 *[reveal_gateway_results(t, -300) for t in (1.8, 2.2, 2.6, 3.0)],
                 await_mark("d5-gateway-last-outcome", 3.4),
             ]
@@ -780,9 +782,11 @@ def main() -> int:
             profile_b,
             [
                 tap("nav-gateway", 0.8),
-                tap("d5-gateway-start-wireguard", 1.2),
-                tap("confirm-confirm", 1.4),
-                await_mark("toast-1", 1.6, 30),
+                reveal_gateway_results(0.95, -5000),
+                reveal_gateway_results(1.08, -5000),
+                tap("d5-gateway-start-wireguard", 1.3),
+                tap("confirm-confirm", 1.5),
+                await_mark("toast-1", 1.7, 30),
             ],
             at="2.2",
         )

@@ -1567,15 +1567,14 @@ fn doctor_check_box(
     if report.checks.is_empty() {
         return None;
     }
+    // Doctor feedback belongs to the card's measured height so the outer
+    // `gateway-scroll` reaches every check; nested fixed-height scroll boxes
+    // clipped long feedback and left the outer scroll range too short.
     let mut box_el = col()
         .key(format!("{prefix}-box"))
         .w_full()
-        .h(84.0)
-        .min_h(0.0)
-        .gap(2.0)
-        .scroll(ScrollSpec {
-            stick_bottom: false,
-        });
+        .min_w(0.0)
+        .gap(2.0);
     for child in doctor_check_elements(prefix, Some(report), tokens) {
         box_el = box_el.child(child);
     }
