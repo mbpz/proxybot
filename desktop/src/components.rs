@@ -1862,14 +1862,17 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
             .color(tokens.base.text_secondary)
             .wrap(),
     );
-    content = content.child(
-        col()
-            .key("d5-gateway-controls")
-            .w_full()
-            .gap(tokens.gap_sm)
-            .child(wifi_card)
-            .child(wireguard_advanced_card),
-    );
+    if let Some(outcome) = state.d5_gateway.last_control_outcome() {
+        content = content.child(
+            text(format!(
+                "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：{outcome}"
+            ))
+            .key("d5-gateway-last-outcome")
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap(),
+        );
+    }
     for (index, error) in model.recovery.errors.iter().enumerate() {
         content = content.child(
             text(format!("recovery error：{error}"))
@@ -1911,18 +1914,23 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
             .wrap(),
         );
     }
-    if let Some(outcome) = state.d5_gateway.last_control_outcome() {
-        content = content.child(
-            text(format!(
-                "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：{outcome}"
-            ))
-            .key("d5-gateway-last-outcome")
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap(),
-        );
-    }
-    content
+    content = content.child(
+        col()
+            .key("d5-gateway-controls")
+            .w_full()
+            .gap(tokens.gap_sm)
+            .child(wifi_card)
+            .child(wireguard_advanced_card),
+    );
+    col()
+        .key("gateway-scroll")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(content)
 }
 
 fn setup_page(state: &AppState, tokens: &Tokens) -> El {

@@ -736,6 +736,10 @@ fn d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls() 
         state.d5_gateway.model().health_label == "stopped"
             && state.connection == crate::bridge::ConnectionState::Connected
     });
+    let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
+    rt.pointer_move(gx, gy);
+    rt.wheel(gx, gy, -180.0);
+    rt.frame(1.0 / 60.0);
     rt.click("d5-gateway-start-wireguard");
     rt.frame(1.0 / 60.0);
     assert!(rt.find("confirm-modal").is_some());
@@ -746,6 +750,10 @@ fn d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls() 
     assert_eq!(rt.state.d5_gateway.model().health, GatewayHealth::Stopped);
     assert!(tree(&rt).contains("permission denied: headless fixture provider"));
 
+    let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
+    rt.pointer_move(gx, gy);
+    rt.wheel(gx, gy, -300.0);
+    rt.frame(1.0 / 60.0);
     rt.click("d5-gateway-stop-wireguard");
     rt.frame(1.0 / 60.0);
     rt.click("confirm-confirm");
@@ -1133,6 +1141,10 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
             && state.d5_gateway.model().health_label != "unknown"
             && state.d5_gateway.last_error().is_none()
     });
+    let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
+    rt.pointer_move(gx, gy);
+    rt.wheel(gx, gy, -180.0);
+    rt.frame(1.0 / 60.0);
     let host_configured = std::env::var_os("PROXYBOT_GATEWAY_HOST_PROGRAM")
         .map(PathBuf::from)
         .is_some_and(|path| path.is_file());

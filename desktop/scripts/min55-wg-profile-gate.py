@@ -515,7 +515,7 @@ def main() -> int:
             name: str,
             profile: Path,
             events: list[dict],
-            at: str = "2.4",
+            at: str = "7.0",
             *,
             extra_env: dict[str, str] | None = None,
         ) -> dict:
@@ -657,23 +657,30 @@ def main() -> int:
         def await_mark(key: str, t: float, wait_s: int = 40) -> dict:
             return {"t": t, "type": "mark", "name": key, "key": key, "wait_s": wait_s}
 
+        def reveal_gateway_results(t: float, dy: int = -620) -> dict:
+            return {"t": t, "type": "wheel", "key": "gateway-scroll", "dy": dy}
+
         def start_events(wait_running: bool = True) -> list[dict]:
             events = [
                 tap("nav-gateway", 0.8),
-                tap("d5-gateway-start-wireguard", 1.2),
+                reveal_gateway_results(1.0, -180),
+                tap("d5-gateway-start-wireguard", 1.25),
                 tap("confirm-confirm", 1.4),
-                await_mark("d5-gateway-last-outcome", 1.6),
+                *[reveal_gateway_results(t, -300) for t in (1.8, 2.2, 2.6, 3.0)],
+                await_mark("d5-gateway-last-outcome", 3.4),
             ]
             if wait_running:
-                events.append({"t": 1.7, "type": "mark", "name": "await-peer-row", "key": "d5-gateway-peer-0", "wait_s": 40})
+                events.append({"t": 3.5, "type": "mark", "name": "await-peer-row", "key": "d5-gateway-peer-0", "wait_s": 40})
             return events
 
         def stop_events() -> list[dict]:
             return [
                 tap("nav-gateway", 0.8),
-                tap("d5-gateway-stop-wireguard", 1.2),
+                reveal_gateway_results(1.0, -180),
+                tap("d5-gateway-stop-wireguard", 1.25),
                 tap("confirm-confirm", 1.4),
-                await_mark("d5-gateway-last-outcome", 1.6),
+                *[reveal_gateway_results(t, -300) for t in (1.8, 2.2, 2.6, 3.0)],
+                await_mark("d5-gateway-last-outcome", 3.4),
             ]
 
         results: dict[str, dict] = {}
@@ -748,7 +755,7 @@ def main() -> int:
         }
 
         # 3. B stop while A runs: idempotent, must not signal/remove A.
-        b_stop = launch("b-stop-while-a-running", profile_b, stop_events(), at="2.2")
+        b_stop = launch("b-stop-while-a-running", profile_b, stop_events())
         require("stopped:" in b_stop["outcome"], f"B stop outcome: {b_stop['outcome']!r}")
         require("already_stopped=true" in b_stop["outcome"], f"B stop was not idempotent: {b_stop['outcome']!r}")
         require(not b_stop["error"], f"B stop returned error: {b_stop['error']}")
@@ -798,7 +805,7 @@ def main() -> int:
         }
 
         # 5. Stop A only PB2_DATA_DIR=A -> real stop/cleanup.
-        a_stop = launch("a-stop", profile_a, stop_events(), at="2.2")
+        a_stop = launch("a-stop", profile_a, stop_events())
         require("stopped:" in a_stop["outcome"], f"A stop outcome: {a_stop['outcome']!r}")
         require("already_stopped=false" in a_stop["outcome"], f"A stop was not real: {a_stop['outcome']!r}")
         require(not a_stop["error"], f"A stop error: {a_stop['error']}")
@@ -831,7 +838,7 @@ def main() -> int:
         results["aObserveStopped"] = {**a_observe["record"], "daemonPidAlive": pid_alive(daemon_pid), "statePresent": read_state(profile_a) is not None}
 
         # 7. Repeated stop is idempotent.
-        a_stop_again = launch("a-stop-idempotent", profile_a, stop_events(), at="2.2")
+        a_stop_again = launch("a-stop-idempotent", profile_a, stop_events())
         require("stopped:" in a_stop_again["outcome"], f"A second stop outcome: {a_stop_again['outcome']!r}")
         require("already_stopped=true" in a_stop_again["outcome"], f"A second stop not idempotent: {a_stop_again['outcome']!r}")
         require(not a_stop_again["error"], f"A second stop error: {a_stop_again['error']}")
@@ -841,7 +848,7 @@ def main() -> int:
         # 8. Dual env: PB2_DATA_DIR=A (higher priority) and PROXYBOT_DATA_DIR=B.
         b_before_dual = wireguard_meta(profile_b)
         default_before_dual = default_profile_meta()
-        dual_start = launch("dual-env-priority-start", profile_a, start_events(), at="2.4", extra_env={"PROXYBOT_DATA_DIR": str(profile_b)})
+        dual_start = launch("dual-env-priority-start", profile_a, start_events(), extra_env={"PROXYBOT_DATA_DIR": str(profile_b)})
         require("started:" in dual_start["outcome"], f"dual-env start outcome: {dual_start['outcome']!r}")
         require(not dual_start["error"], f"dual-env start error: {dual_start['error']}")
         require("health=running" in dual_start["summary"] and "source=wireguard_daemon" in dual_start["summary"], f"dual-env UI not running: {dual_start['summary']!r}")
@@ -870,7 +877,7 @@ def main() -> int:
             "bWireguardMetadataUnchanged": True,
             "defaultWireguardMetadataUnchanged": True,
         }
-        dual_stop = launch("dual-env-priority-stop", profile_a, stop_events(), at="2.2", extra_env={"PROXYBOT_DATA_DIR": str(profile_b)})
+        dual_stop = launch("dual-env-priority-stop", profile_a, stop_events(), extra_env={"PROXYBOT_DATA_DIR": str(profile_b)})
         require("stopped:" in dual_stop["outcome"], f"dual-env stop outcome: {dual_stop['outcome']!r}")
         require("already_stopped=false" in dual_stop["outcome"], f"dual-env stop not real: {dual_stop['outcome']!r}")
         require(not dual_stop["error"], f"dual-env stop error: {dual_stop['error']}")
