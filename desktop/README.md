@@ -106,8 +106,9 @@ Wi-Fi/有线/其他物理、接口名与 IP 确定性排序）。在同时存在
 
 - 在应用内 Setup/使用指南查看**公开 CA 二维码**，手机扫码先打开公开 CA 页面 →
   点击下载 `ca.crt` → 手动安装。ProxyBot CA 以 Android **用户 CA**安装：无需
-  root，当前 Preview 不会自动安装为系统根 CA；在 **设置 → 安全/加密与凭据 →
-  信任的凭据 → 用户** 中确认出现 `ProxyBot Local CA`。
+  root，当前 Preview 不会自动安装为系统根 CA；Xiaomi/MIUI Android 13 实测路径：
+  **设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书**，在
+  **受信任的凭据 → 用户** 中确认出现 `ProxyBot Local CA`（其他厂商菜单名称可能不同）。
 - **用户 CA 只对愿意信任它的客户端生效：** 支持用户 CA 的应用（如 Chrome）可
   完成 HTTPS 抓包；小米/MIUI 自带浏览器、部分 OEM 浏览器、系统工具（包括无参数
   的 `curl`）与证书固定 App 可能仍提示“并非来自可信的授权中心”、告警、失败，
@@ -119,6 +120,8 @@ Wi-Fi/有线/其他物理、接口名与 IP 确定性排序）。在同时存在
   支持用户 CA 的客户端或为固定证书应用配置 passthrough。
 - **清理：** 在 信任的凭据 → 用户 中移除 `ProxyBot Local CA`，把设备 Wi-Fi HTTP
   代理恢复为“关闭/自动”，再停止/退出 Mac 上的 ProxyBot（及 Gateway 会话）。
+  **MIUI 旧代理缓存：** 若已恢复 Wi-Fi 代理为“无/关闭”但 Xiaomi/MIUI 仍把网络验证
+  或流量发往旧代理（仅切换 Wi-Fi 可能无效），请重启手机清除缓存代理后再确认恢复。
 - **Xiaomi 10 / Android 13 实测：** `ProxyBot Local CA` 在 信任的凭据 → 用户
   可见；`curl --cacert` 返回 `http=200`、`ssl_verify=0`；Desktop Traffic 记录到
   `protocol=https status=200`；小米自带浏览器仍告警“并非来自可信的授权中心”，

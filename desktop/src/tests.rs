@@ -3312,3 +3312,44 @@ fn headless_setup_marks_wireguard_peers_as_advanced_opt_in() {
     assert!(tree.contains("不属于普通 Wi‑Fi-only 网关主流程"));
     assert!(tree.contains("WireGuard peers"));
 }
+
+#[test]
+fn real_engine_proxy_port_conflict_reports_error_cleanup_and_retry() {
+    let profile = TempProfile::new("real-proxy-conflict");
+    let status_path = temp_status_path("real-proxy-conflict-status");
+    let mut config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    config.status_file = Some(status_path.clone());
+    let blocker = TcpListener::bind(("127.0.0.1", proxy_port)).expect("occupy proxy port");
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    let (kind, message) = wait_for_error(&mut rt, Duration::from_secs(5));
+    assert_eq!(kind, BackendErrorKind::Runtime);
+    assert!(
+        message.contains("capture runtime start failed")
+            && message.contains("already in use")
+            && message.contains("explicit proxy"),
+        "proxy bind error not typed/readable: {message}"
+    );
+    assert!(matches!(rt.state.snapshot, SnapshotState::Error(_)));
+    assert_eq!(rt.state.connection, ConnectionState::Disconnected);
+    assert_eq!(rt.state.error_kind, Some(BackendErrorKind::Runtime));
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("traffic-error").is_some());
+    let status_json = std::fs::read_to_string(&status_path).expect("proxy conflict status");
+    assert!(status_json.contains("\"backend_error_kind\":\"runtime_error\""));
+    // No lingering startup resources/listeners; blocker still owns the port.
+    assert!(
+        ProfileLease::acquire(&profile.dir).is_ok(),
+        "profile lease must be released after startup failure"
+    );
+    drop(blocker);
+    rt.click("reconnect-button");
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    assert_eq!(rt.state.connection, ConnectionState::Connected);
+    assert_eq!(rt.state.error_kind, None);
+    TcpStream::connect(("127.0.0.1", proxy_port))
+        .expect("real proxy listener after retry with free port");
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
+    let _ = std::fs::remove_file(&status_path);
+}

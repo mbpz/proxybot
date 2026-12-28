@@ -30,7 +30,7 @@
     <a class="button" href="{{CA_URL}}">Download CA certificate</a>
     <p class="muted">
       <strong>iPhone / iPad (iOS, manual):</strong> after downloading, open Settings → General → VPN &amp; Device Management → install the downloaded profile, then go to Settings → General → About → Certificate Trust Settings and enable full trust for “ProxyBot Local CA”.<br />
-      <strong>Android (manual user CA, no root):</strong> open Settings → Security → Encryption &amp; credentials → Install a certificate → CA certificate → select the downloaded file. Confirm “ProxyBot Local CA” appears under Trusted credentials → User. Android 7+ apps choose whether to trust user CAs, so some browsers, OEM browsers, system tools and certificate-pinning apps may still warn or fail; do not disable security warnings or root the phone. Use a client that honors user CAs, or configure passthrough for an app that rejects the CA.
+      <strong>Android (manual user CA, no root):</strong> open Settings → Security → More security settings → Encryption &amp; credentials → Install a certificate → CA certificate → select the downloaded file (tested path on Xiaomi/MIUI Android 13; other OEM menus may differ). Confirm “ProxyBot Local CA” appears under Trusted credentials → User. Android 7+ apps choose whether to trust user CAs, so some browsers, OEM browsers, system tools and certificate-pinning apps may still warn or fail; do not disable security warnings or root the phone. Use a client that honors user CAs, or configure passthrough for an app that rejects the CA.
     </p>
     <p class="muted">Never share <code>ca.key</code>, private keys or peer configs/QRs. The public <code>ca.crt</code> is the only file needed on the phone.</p>
   </div>
@@ -50,7 +50,7 @@
 
   <h2>4. Clean up and restore</h2>
   <div class="box">
-    <p>On the phone: restore Wi-Fi HTTP proxy to Off/Automatic.{{GATEWAY_CLEANUP}} On the Mac: stop Gateway if it was running and stop ProxyBot capture. Remove “ProxyBot Local CA” from the phone’s trust store (iOS profile/trust settings; Android Trusted credentials → User) when it is no longer needed.</p>
+    <p>On the phone: restore Wi-Fi HTTP proxy to Off/Automatic.{{GATEWAY_CLEANUP}} On the Mac: stop Gateway if it was running and stop ProxyBot capture. Remove “ProxyBot Local CA” from the phone’s trust store (iOS profile/trust settings; Android Trusted credentials → User) when it is no longer needed. MIUI stale-proxy cache: if Xiaomi/MIUI still sends traffic to an old proxy after restoring the Wi-Fi proxy to Off/None (toggling Wi-Fi may not clear it), reboot the phone to clear the cached proxy and confirm normal browsing.</p>
   </div>
 </main>
 </body>

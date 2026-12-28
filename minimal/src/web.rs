@@ -1642,6 +1642,9 @@ mod core_parity_tests {
         assert!(body.contains("install manually"));
         assert!(body.contains("iOS") && body.contains("Android"));
         assert!(body.contains("Trusted credentials") && body.contains("user CA"));
+        assert!(body.contains("More security settings"));
+        assert!(body.contains("MIUI stale-proxy cache"));
+        assert!(body.contains("reboot the phone"));
         assert!(body.contains("Wi-Fi") && body.contains("HTTP proxy"));
         assert!(body.contains("Router/Gateway"));
         assert!(body.contains("ca.key"));

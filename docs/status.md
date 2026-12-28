@@ -1,17 +1,17 @@
 # ProxyBot status
 
-Last updated: 2026-12-27 (latest published version **2.1.1**, tag
-`minimal-v2.1.1`; current source version **2.2.0** prepared for upcoming
-`minimal-v2.2.0` unsigned community release including Rust WireGuard Gateway
-RC opt-in; tag/CI publication by supervisor not yet performed; **Gateway
+Last updated: 2026-12-28 (latest published version **2.2.0**, tag
+`minimal-v2.2.0`, GitHub Release published 2026-12-27T13:31:49Z, unsigned
+community release including Rust WireGuard Gateway RC opt-in; historical
+2.1.1 (`minimal-v2.1.1`) predates Gateway and remains unchanged; **Gateway
 open-source closure / ADR-0020**: open-source
 community distribution is unsigned / not Developer ID signed / not notarized,
 Apple signing is no longer a release blocker; MIN-26 decision keeps Gateway
 Beta + WireGuard RC opt-in + SingBox Beta default/fallback; MIN-24 physical
 matrix remains BLOCKED/UNEXECUTED and is recommended Canceled/non-blocking for
-community Preview; no new tag/release was published by closure; the published 2.1.1 tag
-predates the Rust WireGuard Gateway code, while source 2.2.0/upcoming
-`minimal-v2.2.0` will include it. The 2.0.1 candidate was never
+community Preview; Gateway open-source closure itself created no tag/release; the published
+2.1.1 tag predates the Rust WireGuard Gateway code, while published
+`minimal-v2.2.0` (source version 2.2.0) includes it. The 2.0.1 candidate was never
 published, and the pushed `minimal-v2.1.0` tag produced no GitHub Release; both
 are superseded by 2.1.1)
 
@@ -20,22 +20,24 @@ Evidence levels stay separate: published assets, hosted CI results, local
 verification, and physical-device/root-isolated acceptance. Hosted CI is not
 physical-device evidence.
 
-**Current 2.2.0 preparation (2026-12-27):** `minimal/Cargo.toml`/`Cargo.lock`
-and CHANGELOG are bumped to **2.2.0** for the upcoming unsigned community
-`minimal-v2.2.0` release, which includes the Rust WireGuard Gateway RC opt-in
+**Published 2.2.0 (2026-12-27):** `minimal-v2.2.0` is live as an unsigned
+community release (GitHub Release `ProxyBot CLI v2.2.0`, published
+2026-12-27T13:31:49Z; tag `minimal-v2.2.0`), with `minimal/Cargo.toml`/
+`Cargo.lock`/CHANGELOG at **2.2.0** and the Rust WireGuard Gateway RC opt-in
 (`--transport wireguard`); Gateway remains Beta with legacy SingBox Beta
 compatibility default/fallback; physical iPhone/Android/desktop matrix is not
 complete; no Apple Developer ID/notarization/stapling/Gatekeeper claim is made.
-Latest published assets remain 2.1.1 (which predates Gateway) until supervisor
-tag/CI publication; historical 2.1.1 records remain unchanged.
+Historical 2.1.1 assets/records remain unchanged and predate Gateway.
 
 ## Status vocabulary
 
 - **Published release** — current assets attached to GitHub release
-  `minimal-v2.1.1` (2026-12-26; release run `51890630390`): macOS arm64/x64
-  archives, Windows x64 ZIP, SHA-256 files, `install.sh` and `uninstall.sh`.
-  The previous `minimal-v2.0.0` release remains published/unchanged; the pushed
-  `minimal-v2.1.0` tag has no GitHub Release.
+  `minimal-v2.2.0` (2026-12-27T13:31:49Z; annotated tag `minimal-v2.2.0`):
+  macOS arm64/x64 archives, Windows x64 ZIP, SHA-256 files, `install.sh`,
+  `uninstall.sh`, `release-manifest.json` and unsigned community signing
+  reports. Historical `minimal-v2.1.1` (2026-12-26; release run `51890630390`)
+  remains published/unchanged and predates Gateway; `minimal-v2.0.0` remains
+  published; the pushed `minimal-v2.1.0` tag has no GitHub Release.
 - **Hosted CI passed** — GitHub Actions on hosted runners: 2.1.1 run
   `51889312128` on `5eba36e` passed macOS and Windows jobs; Pages run
   `51889312113` succeeded. Historical 2.0.0 run `41450530110` passed
