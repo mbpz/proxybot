@@ -12,7 +12,7 @@ python3 -I - "$BIN" "$OUT" "$ROOT" <<'PY'
 import json, os, pathlib, socket, sqlite3, subprocess, sys, tempfile
 bin_path, out, root = sys.argv[1:4]
 out = pathlib.Path(out)
-script = pathlib.Path(root) / "desktop/scripts/d4-traffic-script.json"
+narrow_script = pathlib.Path(root) / "desktop/scripts/d4-traffic-narrow-script.json"
 
 def free_port():
     s = socket.socket()
@@ -63,6 +63,7 @@ with tempfile.TemporaryDirectory(prefix="proxybot-d4-gate-") as tmp:
     conn.close()
 
     def run_case(label, size):
+        script = narrow_script if label == "narrow" else pathlib.Path(root) / "desktop/scripts/d4-traffic-script.json"
         status = out / f"{label}-status.json"
         env_case = dict(env)
         env_case["PB2_SPIKE_STATUS_FILE"] = str(status)

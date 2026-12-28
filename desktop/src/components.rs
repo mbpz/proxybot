@@ -827,11 +827,12 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
     let mut content = col()
         .key("page-traffic")
         .w_full()
-        .grow(1.0)
         .min_w(0.0)
-        .min_h(0.0)
         .gap(tokens.gap_xs)
         .child(heading);
+    if !narrow {
+        content = content.grow(1.0).min_h(0.0);
+    }
     if state.guide_prompt_visible() {
         content = content.child(guide_prompt_card(state, tokens));
     }
@@ -887,7 +888,23 @@ fn traffic_page(state: &AppState, tokens: &Tokens) -> El {
     // height. Optional detail/export panels still render above it in their
     // established order.
     content = content.child(controls);
-    content = content.child(traffic_list(state, tokens));
+    content = content.child(traffic_list(state, tokens, narrow));
+    if narrow {
+        // Narrow windows do not have room for prompt, filters, detail/export
+        // panels, pagination and the virtual list at once. Make the whole page
+        // vertically scrollable instead of letting the growable list collapse
+        // to a zero-height clip rect.
+        return col()
+            .key("traffic-page-scroll")
+            .w_full()
+            .grow(1.0)
+            .min_w(0.0)
+            .min_h(0.0)
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(content);
+    }
     content
 }
 
@@ -1195,7 +1212,7 @@ fn traffic_detail_card(state: &AppState, tokens: &Tokens) -> El {
     )
 }
 
-fn traffic_list(state: &AppState, tokens: &Tokens) -> El {
+fn traffic_list(state: &AppState, tokens: &Tokens, narrow_with_fixed_height: bool) -> El {
     let count = state.traffic_row_count();
     if count == 0 {
         return col()
@@ -1207,63 +1224,65 @@ fn traffic_list(state: &AppState, tokens: &Tokens) -> El {
     let row_color = tokens.base.text;
     let secondary_color = tokens.base.text_secondary;
     let row_style = TextStyle::new(12.0, 400.0);
-    col()
-        .key("rows-scroll")
-        .w_full()
-        .grow(1.0)
-        .min_w(0.0)
-        .min_h(120.0)
-        .scroll(ScrollSpec {
-            stick_bottom: false,
-        })
-        .fill(tokens.base.card)
-        .radius(tokens.radius_md)
-        .border(1.0, tokens.base.card_border)
-        .child(
-            col()
-                .key("rows")
-                .w_full()
-                .px(tokens.gap_sm)
-                .growth(GrowthSpec::default())
-                .virtual_rows(
-                    count,
-                    30.0,
-                    move |_s: &AppState, index| format!("row-{index}").into(),
-                    move |s: &AppState, index| {
-                        if let Some(traffic_row) = s.traffic.rows.get(index) {
-                            let id = traffic_row.id;
-                            let label = traffic_row.display_label();
-                            row()
-                                .key(format!("row-{index}"))
-                                .role("button")
-                                .label(label.clone())
-                                .focusable(true)
-                                .w_full()
-                                .h(30.0)
-                                .items_center()
-                                .px(6.0)
-                                .on_press(move |s: &mut AppState, tx: &mut Tx| {
-                                    s.note_input_event(tx.input_time());
-                                    s.select_traffic_row(id);
-                                })
-                                .child(text(label).font(row_style).color(row_color).truncate_fade())
-                        } else {
-                            row()
-                                .key(format!("row-{index}"))
-                                .w_full()
-                                .h(30.0)
-                                .items_center()
-                                .px(6.0)
-                                .child(
-                                    text(format!("{index:05} · 加载中 · Traffic 虚拟列表"))
-                                        .font(row_style)
-                                        .color(secondary_color)
-                                        .truncate_fade(),
-                                )
-                        }
-                    },
-                ),
-        )
+    let mut list = col().key("rows-scroll").w_full().min_w(0.0).min_h(120.0);
+    if narrow_with_fixed_height {
+        // In the narrow outer-scroll layout this list has an explicit height
+        // and owns only its own row scrolling; it can no longer be flexed to 0.
+        list = list.h(240.0);
+    } else {
+        list = list.grow(1.0);
+    }
+    list.scroll(ScrollSpec {
+        stick_bottom: false,
+    })
+    .fill(tokens.base.card)
+    .radius(tokens.radius_md)
+    .border(1.0, tokens.base.card_border)
+    .child(
+        col()
+            .key("rows")
+            .w_full()
+            .px(tokens.gap_sm)
+            .growth(GrowthSpec::default())
+            .virtual_rows(
+                count,
+                30.0,
+                move |_s: &AppState, index| format!("row-{index}").into(),
+                move |s: &AppState, index| {
+                    if let Some(traffic_row) = s.traffic.rows.get(index) {
+                        let id = traffic_row.id;
+                        let label = traffic_row.display_label();
+                        row()
+                            .key(format!("row-{index}"))
+                            .role("button")
+                            .label(label.clone())
+                            .focusable(true)
+                            .w_full()
+                            .h(30.0)
+                            .items_center()
+                            .px(6.0)
+                            .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                                s.note_input_event(tx.input_time());
+                                s.select_traffic_row(id);
+                            })
+                            .child(text(label).font(row_style).color(row_color).truncate_fade())
+                    } else {
+                        row()
+                            .key(format!("row-{index}"))
+                            .w_full()
+                            .h(30.0)
+                            .items_center()
+                            .px(6.0)
+                            .child(
+                                text(format!("{index:05} · 加载中 · Traffic 虚拟列表"))
+                                    .font(row_style)
+                                    .color(secondary_color)
+                                    .truncate_fade(),
+                            )
+                    }
+                },
+            ),
+    )
 }
 
 fn devices_page(state: &AppState, tokens: &Tokens) -> El {

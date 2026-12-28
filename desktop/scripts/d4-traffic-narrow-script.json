@@ -1,0 +1,18 @@
+{
+  "events": [
+    {"t": 0.25, "type": "tap", "key": "traffic-filter-q"},
+    {"t": 0.32, "type": "type", "text": "api.example", "every": 0.02},
+    {"t": 0.75, "type": "tap", "key": "traffic-apply-filter"},
+    {"t": 0.95, "type": "wheel", "key": "traffic-page-scroll", "dy": -500},
+    {"t": 1.20, "type": "tap", "key": "row-0"},
+    {"t": 1.65, "type": "tap", "key": "detail-close-button"},
+    {"t": 1.85, "type": "wheel", "key": "traffic-page-scroll", "dy": 5000},
+    {"t": 2.05, "type": "tap", "key": "traffic-pause-toggle"},
+    {"t": 2.35, "type": "tap", "key": "traffic-pause-toggle"},
+    {"t": 2.55, "type": "wheel", "key": "traffic-page-scroll", "dy": -500},
+    {"t": 2.75, "type": "tap", "key": "traffic-load-older-button"},
+    {"t": 2.95, "type": "wheel", "key": "traffic-page-scroll", "dy": 5000},
+    {"t": 3.15, "type": "tap", "key": "traffic-export-har-button"},
+    {"t": 3.80, "type": "mark", "name": "done"}
+  ]
+}

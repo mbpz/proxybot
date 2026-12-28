@@ -1919,12 +1919,38 @@ fn d4_traffic_filter_pagination_parity_with_core_fixture_and_narrow_window() {
         "traffic-apply-filter",
         "traffic-refresh-button",
         "traffic-load-older-button",
+        "traffic-page-scroll",
         "rows-scroll",
         "row-0",
     ] {
         assert!(rt.find(key).is_some(), "narrow window missing {key}");
     }
+    // Narrow Traffic is an outer scroll document with an explicit-height row
+    // viewport. Scroll the outer page instead of assuming every section fits
+    // at once (toasts can temporarily shrink the visible region further).
+    let (scroll_x, scroll_y) = rt
+        .find("traffic-page-scroll")
+        .expect("outer traffic scroll geometry");
+    rt.pointer_move(scroll_x, scroll_y);
+    let before = rt
+        .scroll_offset_f64("traffic-page-scroll")
+        .expect("outer scroll metrics")
+        .1;
+    rt.wheel(scroll_x, scroll_y, -170.0);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let after_query_scroll = rt
+        .scroll_offset_f64("traffic-page-scroll")
+        .expect("outer scroll metrics")
+        .1;
+    assert!(
+        after_query_scroll > before,
+        "narrow outer page did not scroll: {before} -> {after_query_scroll}"
+    );
     rt.click("traffic-filter-q");
+    rt.frame(1.0 / 60.0);
+    rt.wheel(scroll_x, scroll_y, -120.0);
+    rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
     rt.click("traffic-reset-filter");
     wait_traffic_idle(&mut rt, Duration::from_secs(10));
