@@ -1,0 +1,242 @@
+{
+  "label": "github-hosted-macOS-ARM64",
+  "binary_sha256": "4efff655fb4f6e7605cc8e91424ad0cebdfd92a60efc2a09e347863827168f3c",
+  "os": "Darwin",
+  "arch": "arm64",
+  "elapsed_secs": 1.725,
+  "result": "PASS",
+  "checks": [
+    {
+      "name": "binary",
+      "status": "PASS",
+      "detail": "sha256=4efff655fb4f6e7605cc8e91424ad0cebdfd92a60efc2a09e347863827168f3c os=Darwin arch=arm64 label=github-hosted-macOS-ARM64"
+    },
+    {
+      "name": "list-missing-state",
+      "status": "PASS",
+      "detail": "missing state rejected without panic"
+    },
+    {
+      "name": "no-panic-missing-state",
+      "status": "PASS",
+      "detail": "no panic text"
+    },
+    {
+      "name": "no-delete-command",
+      "status": "PASS",
+      "detail": "peer delete is not a command"
+    },
+    {
+      "name": "no-bare-rotate-command",
+      "status": "PASS",
+      "detail": "bare rotate is not a command"
+    },
+    {
+      "name": "add-one-time-delivery",
+      "status": "PASS",
+      "detail": "add delivered private key/config/terminal QR only on stdout with warning"
+    },
+    {
+      "name": "add-config-consistent",
+      "status": "PASS",
+      "detail": "delivery config embeds the same one-time device private key"
+    },
+    {
+      "name": "add-secret-not-persisted",
+      "status": "PASS",
+      "detail": "device private key/config absent from state.json"
+    },
+    {
+      "name": "state-permissions-add",
+      "status": "PASS",
+      "detail": "state=0600 parent=0700"
+    },
+    {
+      "name": "list-no-device-secret",
+      "status": "PASS",
+      "detail": "list omits device private key/config"
+    },
+    {
+      "name": "list-public-metadata",
+      "status": "PASS",
+      "detail": "list shows peer id/name/status/public metadata"
+    },
+    {
+      "name": "list-public-key",
+      "status": "PASS",
+      "detail": "public key fingerprint=cb8cb0f6e00f"
+    },
+    {
+      "name": "add-svg-qr",
+      "status": "PASS",
+      "detail": "SVG QR one-time delivery present"
+    },
+    {
+      "name": "add-qr-none",
+      "status": "PASS",
+      "detail": "qr=none omits QR sections"
+    },
+    {
+      "name": "add-multiple-secrets-not-persisted",
+      "status": "PASS",
+      "detail": "all device private keys absent from state.json"
+    },
+    {
+      "name": "rename-only-display-name",
+      "status": "PASS",
+      "detail": "rename changed name and preserved public key/generation"
+    },
+    {
+      "name": "rename-list-no-secret",
+      "status": "PASS",
+      "detail": "post-rename list omits all device private keys"
+    },
+    {
+      "name": "revoke-removes-public-key",
+      "status": "PASS",
+      "detail": "revoked peer has no public key/status revoked"
+    },
+    {
+      "name": "revoke-no-device-secret",
+      "status": "PASS",
+      "detail": "revoke output omits device private key"
+    },
+    {
+      "name": "repeat-revoke-idempotent",
+      "status": "PASS",
+      "detail": "second revoke succeeded"
+    },
+    {
+      "name": "reissue-revoked-rejected",
+      "status": "PASS",
+      "detail": "reissue of revoked peer rejected without secret/panic"
+    },
+    {
+      "name": "unknown-id-error",
+      "status": "PASS",
+      "detail": "unknown peer id rejected clearly"
+    },
+    {
+      "name": "unknown-rename-error",
+      "status": "PASS",
+      "detail": "unknown rename id rejected clearly"
+    },
+    {
+      "name": "reissue-new-delivery",
+      "status": "PASS",
+      "detail": "reissue minted a different device keypair and one-time config"
+    },
+    {
+      "name": "reissue-secret-not-persisted",
+      "status": "PASS",
+      "detail": "old/new device private keys absent from state.json"
+    },
+    {
+      "name": "reissue-old-public-key-invalidated",
+      "status": "PASS",
+      "detail": "old device public key removed from active state"
+    },
+    {
+      "name": "reissue-generation-increments",
+      "status": "PASS",
+      "detail": "peer generation incremented"
+    },
+    {
+      "name": "rotate-key-new-pair",
+      "status": "PASS",
+      "detail": "rotate-key minted a new keypair and invalidated prior public key"
+    },
+    {
+      "name": "rotate-server-new-key",
+      "status": "PASS",
+      "detail": "server public key/generation rotated"
+    },
+    {
+      "name": "rotate-server-lists-active-peers",
+      "status": "PASS",
+      "detail": "rotate-server listed exactly the two active peers for reissue"
+    },
+    {
+      "name": "rotate-server-no-private-key",
+      "status": "PASS",
+      "detail": "rotate-server output omits server private key"
+    },
+    {
+      "name": "rotate-server-requires-device-reissue",
+      "status": "PASS",
+      "detail": "previous device config embeds old server public key"
+    },
+    {
+      "name": "reissue-after-server-rotation",
+      "status": "PASS",
+      "detail": "reissued device config embeds rotated server public key"
+    },
+    {
+      "name": "reissue-no-server-private",
+      "status": "PASS",
+      "detail": "peer reissue output omits server private key"
+    },
+    {
+      "name": "endpoint-hints-current",
+      "status": "PASS",
+      "detail": "matching LAN IP yields no stale endpoints"
+    },
+    {
+      "name": "endpoint-hints-stale",
+      "status": "PASS",
+      "detail": "changed LAN IP reported as hints without rotating keys or leaking secrets"
+    },
+    {
+      "name": "endpoint-hints-read-only",
+      "status": "PASS",
+      "detail": "endpoint-hints did not mutate state"
+    },
+    {
+      "name": "endpoint-port-conflict",
+      "status": "PASS",
+      "detail": "existing-state endpoint port override rejected"
+    },
+    {
+      "name": "listen-port-conflict",
+      "status": "PASS",
+      "detail": "existing-state listen port override rejected"
+    },
+    {
+      "name": "server-config-explicit-secret",
+      "status": "PASS",
+      "detail": "server-config printed server private key to stdout with warning and no device secrets"
+    },
+    {
+      "name": "server-private-key-not-in-other-commands",
+      "status": "PASS",
+      "detail": "server private key absent from all other command stdout/stderr"
+    },
+    {
+      "name": "state-permissions-server-config",
+      "status": "PASS",
+      "detail": "state=0600 parent=0700"
+    },
+    {
+      "name": "profile-b-isolated",
+      "status": "PASS",
+      "detail": "separate profile has no peer state"
+    },
+    {
+      "name": "cross-profile-peer-isolation",
+      "status": "PASS",
+      "detail": "profile A and profile B peer states stay isolated"
+    },
+    {
+      "name": "profile-state-paths",
+      "status": "PASS",
+      "detail": "separate state files persist in their own WireGuard directories"
+    },
+    {
+      "name": "final-assertions",
+      "status": "PASS",
+      "detail": "all 45 checks passed; one_time_secret_values_tracked=15"
+    }
+  ],
+  "secret_values_recorded": false,
+  "device_private_keys_in_evidence": false
+}

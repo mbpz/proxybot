@@ -1,0 +1,46 @@
+PASS: binary - sha256=4efff655fb4f6e7605cc8e91424ad0cebdfd92a60efc2a09e347863827168f3c os=Darwin arch=arm64 label=github-hosted-macOS-ARM64
+PASS: list-missing-state - missing state rejected without panic
+PASS: no-panic-missing-state - no panic text
+PASS: no-delete-command - peer delete is not a command
+PASS: no-bare-rotate-command - bare rotate is not a command
+PASS: add-one-time-delivery - add delivered private key/config/terminal QR only on stdout with warning
+PASS: add-config-consistent - delivery config embeds the same one-time device private key
+PASS: add-secret-not-persisted - device private key/config absent from state.json
+PASS: state-permissions-add - state=0600 parent=0700
+PASS: list-no-device-secret - list omits device private key/config
+PASS: list-public-metadata - list shows peer id/name/status/public metadata
+PASS: list-public-key - public key fingerprint=cb8cb0f6e00f
+PASS: add-svg-qr - SVG QR one-time delivery present
+PASS: add-qr-none - qr=none omits QR sections
+PASS: add-multiple-secrets-not-persisted - all device private keys absent from state.json
+PASS: rename-only-display-name - rename changed name and preserved public key/generation
+PASS: rename-list-no-secret - post-rename list omits all device private keys
+PASS: revoke-removes-public-key - revoked peer has no public key/status revoked
+PASS: revoke-no-device-secret - revoke output omits device private key
+PASS: repeat-revoke-idempotent - second revoke succeeded
+PASS: reissue-revoked-rejected - reissue of revoked peer rejected without secret/panic
+PASS: unknown-id-error - unknown peer id rejected clearly
+PASS: unknown-rename-error - unknown rename id rejected clearly
+PASS: reissue-new-delivery - reissue minted a different device keypair and one-time config
+PASS: reissue-secret-not-persisted - old/new device private keys absent from state.json
+PASS: reissue-old-public-key-invalidated - old device public key removed from active state
+PASS: reissue-generation-increments - peer generation incremented
+PASS: rotate-key-new-pair - rotate-key minted a new keypair and invalidated prior public key
+PASS: rotate-server-new-key - server public key/generation rotated
+PASS: rotate-server-lists-active-peers - rotate-server listed exactly the two active peers for reissue
+PASS: rotate-server-no-private-key - rotate-server output omits server private key
+PASS: rotate-server-requires-device-reissue - previous device config embeds old server public key
+PASS: reissue-after-server-rotation - reissued device config embeds rotated server public key
+PASS: reissue-no-server-private - peer reissue output omits server private key
+PASS: endpoint-hints-current - matching LAN IP yields no stale endpoints
+PASS: endpoint-hints-stale - changed LAN IP reported as hints without rotating keys or leaking secrets
+PASS: endpoint-hints-read-only - endpoint-hints did not mutate state
+PASS: endpoint-port-conflict - existing-state endpoint port override rejected
+PASS: listen-port-conflict - existing-state listen port override rejected
+PASS: server-config-explicit-secret - server-config printed server private key to stdout with warning and no device secrets
+PASS: server-private-key-not-in-other-commands - server private key absent from all other command stdout/stderr
+PASS: state-permissions-server-config - state=0600 parent=0700
+PASS: profile-b-isolated - separate profile has no peer state
+PASS: cross-profile-peer-isolation - profile A and profile B peer states stay isolated
+PASS: profile-state-paths - separate state files persist in their own WireGuard directories
+PASS: final-assertions - all 45 checks passed; one_time_secret_values_tracked=15

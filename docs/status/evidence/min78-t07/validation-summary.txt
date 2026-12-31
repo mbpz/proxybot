@@ -1,0 +1,17 @@
+root Gateway validation sanitized evidence
+source_log_dir: present
+exported_files: 80
+redaction_matches: 1
+recorded_pass_lines: 229
+recorded_fail_lines: 0
+
+key validation markers (from redacted run.log):
+  CAPABILITY_RESULT: PASS
+  CLEANUP_OWNED: 1 (marker written; only this validation's state may be cleaned)
+  TEST COMPLETE PASS=22 FAIL=0
+  PASS=204 FAIL=0
+  VALIDATION_RESULT: PASS
+  cleanup finished (owned=1); logs: /Users/runner/work/_temp/proxybot-gateway-root
+
+raw_gateway_state_included: no
+notes: only allowlisted, redacted diagnostic files are exported
