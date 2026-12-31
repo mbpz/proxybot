@@ -1,0 +1,48 @@
+{
+  "schema": "t14-owner-attestation/v1",
+  "_instructions": "PLACEHOLDER TEMPLATE. Owner performs every step personally through standard Android/MIUI UI (including PIN/biometric prompt). The agent must not automate BiometricPrompt or enter PIN. Fill real counts, booleans and absolute screenshot paths (sanitized screenshots only: ProxyBot entries/counts, no unrelated cert details, no PIN, no secrets). Compute sha256 locally and store this file outside the repository if it contains local paths.",
+  "serial": "f1a524f0",
+  "attested_by": "<owner name>",
+  "attested_at": "2026-12-31T00:00:00+08:00",
+  "owner_confirmed": false,
+  "evidence_sanitized": false,
+  "no_secrets_included": false,
+  "user_ca": {
+    "_path": "设置 → 密码与安全/更多安全设置 → 加密与凭据 → 信任的凭据 → 用户（以实际 MIUI 路径为准）",
+    "proxybot_local_ca_before": -1,
+    "proxybot_local_ca_after": -1,
+    "unrelated_user_ca_before": -1,
+    "unrelated_user_ca_after": -1,
+    "screenshot_before": {
+      "path": "<absolute path to sanitized before screenshot>",
+      "sha256": "<64 lowercase hex>"
+    },
+    "screenshot_after": {
+      "path": "<absolute path to sanitized after screenshot>",
+      "sha256": "<64 lowercase hex>"
+    }
+  },
+  "wifi_ui": {
+    "network": "<SSID>",
+    "proxy": "none",
+    "ip_settings": "DHCP",
+    "normal_reboot_performed": false,
+    "screenshot": {
+      "path": "<absolute path to sanitized Wi-Fi details screenshot>",
+      "sha256": "<64 lowercase hex>"
+    }
+  },
+  "browser": {
+    "opened_url": "https://example.com/",
+    "loaded_ok": false,
+    "no_proxy_password_or_warning": false
+  },
+  "downloads": {
+    "proxybot_files_removed": false,
+    "screenshot": {
+      "path": "<absolute path to sanitized Download list screenshot>",
+      "sha256": "<64 lowercase hex>"
+    }
+  },
+  "notes": "<owner explanation of normal reboot if used, and confirmation that only ProxyBot Local CA entries were removed>"
+}

@@ -1,0 +1,122 @@
+{
+  "schema": "t14-dependency-ledger/v1",
+  "linear_snapshot_at": "2026-12-31T08:14:00Z",
+  "linear_snapshot_source": "Linear RetrieveEntities read-only snapshot by DSH session D15; Linear remains authoritative and this file is not a signoff.",
+  "updated_at": "2026-12-31T16:20:00+08:00",
+  "updated_by": "DSH D15 read-only snapshot; Codex main agent owns final ledger maintenance",
+  "all_required_done": false,
+  "issues": {
+    "MIN-68": {
+      "title": "Device matrix (Lite/Desktop × proxy/gateway, CA QR/manual)",
+      "status": "In Progress",
+      "linear_updated_at": "2026-12-31T08:14:54.968Z",
+      "evidence": "",
+      "blocks_t14": true
+    },
+    "MIN-71": {
+      "title": "FULLTEST master ledger (Wi-Fi-only phone transparent Gateway)",
+      "status": "In Progress",
+      "linear_updated_at": "2026-12-31T07:06:33.943Z",
+      "evidence": "",
+      "blocks_t14": true
+    },
+    "MIN-72": {
+      "title": "T01 final tree build/static/release-contract/CI green",
+      "status": "Done",
+      "linear_updated_at": "2026-12-31T04:36:07.087Z",
+      "evidence": "Linear status Done as of snapshot; Codex must link final evidence before T14 signoff.",
+      "blocks_t14": false
+    },
+    "MIN-73": {
+      "title": "T02 Desktop automation and real arm64 binary gates",
+      "status": "Done",
+      "linear_updated_at": "2026-12-31T04:37:27.021Z",
+      "evidence": "Linear status Done as of snapshot; Codex must link final evidence before T14 signoff.",
+      "blocks_t14": false
+    },
+    "MIN-74": {
+      "title": "T03 Lite CLI/Web UI regression and CI artifact smoke",
+      "status": "Done",
+      "linear_updated_at": "2026-12-29T13:49:47.624Z",
+      "evidence": "Linear status Done as of snapshot; Codex must link final evidence before T14 signoff.",
+      "blocks_t14": false
+    },
+    "MIN-75": {
+      "title": "T04 Core/Engine parity and legacy data compatibility",
+      "status": "Done",
+      "linear_updated_at": "2026-12-28T13:31:56.121Z",
+      "evidence": "Linear status Done as of snapshot; Codex must link final evidence before T14 signoff.",
+      "blocks_t14": false
+    },
+    "MIN-76": {
+      "title": "T05 Xiaomi 9 explicit HTTP proxy + user CA end-to-end",
+      "status": "Done",
+      "linear_updated_at": "2026-12-31T07:09:18.886Z",
+      "evidence": "Linear status Done as of snapshot; final CI-artifact revalidation evidence must be linked by Codex before T14 signoff.",
+      "blocks_t14": false
+    },
+    "MIN-77": {
+      "title": "T06 Xiaomi 9 Wi-Fi-only transparent Gateway IPv4 TCP 80/443",
+      "status": "In Progress",
+      "linear_updated_at": "2026-12-31T08:14:03.511Z",
+      "evidence": "",
+      "blocks_t14": true
+    },
+    "MIN-78": {
+      "title": "T07 Gateway control/policy/recovery + advanced WireGuard matrix",
+      "status": "In Progress",
+      "linear_updated_at": "2026-12-31T08:14:04.141Z",
+      "evidence": "",
+      "blocks_t14": true
+    },
+    "MIN-79": {
+      "title": "T08 Desktop unsigned arm64 Preview packaging/install/upgrade/uninstall",
+      "status": "Done",
+      "linear_updated_at": "2026-12-31T07:39:07.397Z",
+      "evidence": "Linear status Done as of snapshot; Codex must link final evidence before T14 signoff.",
+      "blocks_t14": false
+    },
+    "MIN-80": {
+      "title": "T09 Lite 2.2.0 release packages install/upgrade/uninstall/assets",
+      "status": "Done",
+      "linear_updated_at": "2026-12-28T14:15:52.160Z",
+      "evidence": "Linear status Done as of snapshot; Codex must link final evidence before T14 signoff.",
+      "blocks_t14": false
+    },
+    "MIN-81": {
+      "title": "T10 platform and browser coverage matrix",
+      "status": "In Progress",
+      "linear_updated_at": "2026-12-31T08:14:05.988Z",
+      "evidence": "",
+      "blocks_t14": true
+    },
+    "MIN-82": {
+      "title": "T11 performance/concurrency/soak/resource limits",
+      "status": "In Progress",
+      "linear_updated_at": "2026-12-31T08:14:51.832Z",
+      "evidence": "",
+      "blocks_t14": true
+    },
+    "MIN-83": {
+      "title": "T12 security/privacy/redaction/license regression",
+      "status": "Done",
+      "linear_updated_at": "2026-12-31T04:36:04.993Z",
+      "evidence": "Linear status Done as of snapshot; Codex must link final evidence before T14 signoff.",
+      "blocks_t14": false
+    },
+    "MIN-84": {
+      "title": "T13 error/recovery/a11y/narrow window/docs consistency",
+      "status": "In Progress",
+      "linear_updated_at": "2026-12-31T08:14:54.321Z",
+      "evidence": "",
+      "blocks_t14": true
+    },
+    "MIN-86": {
+      "title": "T15 full-traffic scope gap and bypass acceptance",
+      "status": "In Progress",
+      "linear_updated_at": "2026-12-31T08:14:50.977Z",
+      "evidence": "",
+      "blocks_t14": true
+    }
+  }
+}

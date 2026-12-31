@@ -1,0 +1,48 @@
+{
+  "schema": "t14-formal-profile-baseline/v1",
+  "_warning": "PLACEHOLDER TEMPLATE. Generate a real baseline with `python3 t14_final_gate.py --capture-baseline OUT` from the trusted pre-test formal profile. Store OUT outside the repository and never commit actual ca.key/history hashes or secrets.",
+  "captured_at": "2026-12-31T00:00:00+08:00",
+  "captured_by": "operator before final tests (or trusted earlier baseline)",
+  "profile_dir": "/Users/<user>/Library/Application Support/ProxyBot",
+  "host_lan_ip": "<Mac LAN IPv4, e.g. 192.168.3.207>",
+  "required_files": {
+    "ca.key": {
+      "bytes": 0,
+      "sha256": "<64 lowercase hex>",
+      "mode": "0600"
+    },
+    "ca.pem": {
+      "bytes": 0,
+      "sha256": "<64 lowercase hex>",
+      "mode": "0644"
+    },
+    "history.sqlite": {
+      "bytes": 0,
+      "sha256": "<64 lowercase hex>",
+      "mode": "0644"
+    },
+    "rules/rules.yaml": {
+      "bytes": 0,
+      "sha256": "<64 lowercase hex>",
+      "mode": "0644"
+    },
+    "rules/passthrough.txt": {
+      "bytes": 0,
+      "sha256": "<64 lowercase hex>",
+      "mode": "0644"
+    }
+  },
+  "empty_files": ["history.sqlite-wal", "profile.lock"],
+  "ephemeral_files": ["history.sqlite-shm"],
+  "absent_paths": ["gateway-handoff.json", "profile.json", "quic-policy", "captures"],
+  "required_issue_ids": [
+    "MIN-68",
+    "MIN-71",
+    "MIN-77",
+    "MIN-78",
+    "MIN-81",
+    "MIN-82",
+    "MIN-84",
+    "MIN-86"
+  ]
+}
