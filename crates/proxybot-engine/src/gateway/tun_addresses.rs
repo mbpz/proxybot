@@ -15,14 +15,15 @@ pub const TUN_IPV6_PEER: &str = "fd50:726f:7879::2";
 pub const TUN_IPV6_PREFIX_LEN: u8 = 126;
 pub const TUN_IPV6_LOCAL_CIDR: &str = "fd50:726f:7879::1/126";
 
-/// `ifconfig <tun> inet6 <local> <peer> up` arguments for the isolated TUN
-/// IPv6 point-to-point pair.
+/// `ifconfig <tun> inet6 <local>/126 up` arguments for the isolated TUN IPv6
+/// prefix. macOS utun rejects the IPv4-style `inet6 <local> <peer>` peer form
+/// with `SIOCAIFADDR: Invalid argument`; the `/126` prefix makes the peer
+/// address on-link for pf route-to instead.
 pub fn ifconfig_ipv6_args(tun: &str) -> Vec<String> {
     vec![
         tun.to_string(),
         "inet6".to_string(),
-        TUN_IPV6_LOCAL.to_string(),
-        TUN_IPV6_PEER.to_string(),
+        TUN_IPV6_LOCAL_CIDR.to_string(),
         "up".to_string(),
     ]
 }
@@ -64,7 +65,7 @@ mod tests {
         );
         assert_eq!(
             ifconfig_ipv6_args("utun6"),
-            vec!["utun6", "inet6", TUN_IPV6_LOCAL, TUN_IPV6_PEER, "up"]
+            vec!["utun6", "inet6", TUN_IPV6_LOCAL_CIDR, "up"]
         );
     }
 
