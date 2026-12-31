@@ -290,23 +290,56 @@ struct DeviceBinding {
     range: Ipv4Range,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct Ipv6Range {
+    start: u128,
+    end: u128,
+}
+
+impl Ipv6Range {
+    fn parse(value: &str) -> Option<Self> {
+        let (address, prefix) = value.split_once('/')?;
+        let address: Ipv6Addr = address.parse().ok()?;
+        let prefix: u8 = prefix.parse().ok()?;
+        if prefix > 128 {
+            return None;
+        }
+        let mask = if prefix == 0 {
+            0
+        } else {
+            u128::MAX << (128 - prefix)
+        };
+        let raw = u128::from(address);
+        let start = raw & mask;
+        let end = start | !mask;
+        Some(Self { start, end })
+    }
+
+    fn contains(&self, ip: Ipv6Addr) -> bool {
+        let raw = u128::from(ip);
+        raw >= self.start && raw <= self.end
+    }
+}
+
 /// Trusted context supplied by the existing supervisor configuration: the
-/// detected LAN CIDR, optional legacy `--client-ip`, and the validated device
-/// registry (`source_ip_cidr` -> `device_key`). Direction is only inferred from
-/// these scopes; a source address with no registry match keeps identity
-/// missing, and IPv6 keeps direction/identity unknown until an inet6 data
-/// plane exists.
+/// detected LAN IPv4/IPv6 CIDRs, optional legacy `--client-ip`, and the
+/// validated device registry (`source_ip_cidr` -> `device_key`, IPv4-only).
+/// Direction is only inferred from these scopes. The device registry has no
+/// IPv6 source mapping yet, so IPv6 identity is only the operator-supplied
+/// inferred client IP when it matches; otherwise identity stays missing.
+/// Without a detected LAN IPv6 prefix, IPv6 direction/identity stay unknown.
 #[derive(Debug, Clone)]
 pub struct TunContextResolver {
     lan: Option<Ipv4Range>,
-    client_ip: Option<Ipv4Addr>,
+    lan6: Option<Ipv6Range>,
+    client_ip: Option<IpAddr>,
     devices: Vec<DeviceBinding>,
 }
 
 impl TunContextResolver {
     pub fn new(lan_cidr: &str, client_ip: Option<&str>, devices: Option<&[Device]>) -> Self {
         let lan = Ipv4Range::parse(lan_cidr);
-        let client_ip = client_ip.and_then(|value| value.parse::<Ipv4Addr>().ok());
+        let client_ip = client_ip.and_then(|value| value.parse::<IpAddr>().ok());
         let devices = devices
             .map(|devices| {
                 devices
@@ -323,19 +356,31 @@ impl TunContextResolver {
             .unwrap_or_default();
         Self {
             lan,
+            lan6: None,
             client_ip,
             devices,
         }
+    }
+
+    /// Add the trusted LAN IPv6 prefix detected from the LAN interface. Only
+    /// packets from this prefix can be classified as device-to-remote; no
+    /// IPv6 device-registry identity is invented.
+    pub fn with_ipv6_lan(mut self, lan_cidr6: &str) -> Self {
+        self.lan6 = Ipv6Range::parse(lan_cidr6);
+        self
     }
 
     fn is_lan(&self, ip: IpAddr) -> bool {
         match ip {
             IpAddr::V4(ip) => {
                 self.lan.is_some_and(|range| range.contains(ip))
-                    || self.client_ip == Some(ip)
+                    || self.client_ip == Some(IpAddr::V4(ip))
                     || self.devices.iter().any(|device| device.range.contains(ip))
             }
-            IpAddr::V6(_) => false,
+            IpAddr::V6(ip) => {
+                self.lan6.is_some_and(|range| range.contains(ip))
+                    || self.client_ip == Some(IpAddr::V6(ip))
+            }
         }
     }
 
@@ -369,7 +414,7 @@ impl TunContextResolver {
                 context.device_id = Some(device_key.to_string());
                 context.identity_source = Some(IdentitySource::TunSourceIp);
                 context.confidence = Some(Confidence::Inferred);
-            } else if matches!(device_ip, IpAddr::V4(ip) if self.client_ip == Some(ip)) {
+            } else if self.client_ip == Some(device_ip) {
                 // The legacy single-device flag is operator-supplied and has
                 // no registry key; keep identity unconfirmed like the signed
                 // TUN source-IP handoff does.
@@ -714,6 +759,13 @@ mod tests {
         packet
     }
 
+    fn ipv6_udp_packet_with(source: Ipv6Addr, destination: Ipv6Addr) -> Vec<u8> {
+        let mut packet = ipv6_udp_packet();
+        packet[8..24].copy_from_slice(&source.octets());
+        packet[24..40].copy_from_slice(&destination.octets());
+        packet
+    }
+
     #[test]
     fn strip_null_loop_raw_ethernet_and_reject_unknown_or_malformed() {
         let tcp = ipv4_tcp_packet([192, 0, 2, 10], [198, 51, 100, 10], 44);
@@ -815,6 +867,41 @@ mod tests {
         let context = resolver.context_for(&v6, 106);
         assert_eq!(context.direction, FlowDirection::Unknown);
         assert_eq!(context.device_id, None);
+    }
+
+    #[test]
+    fn context_resolver_ipv6_lan_direction_and_client_identity() {
+        let source: Ipv6Addr = "2001:db8:1::2".parse().unwrap();
+        let remote: Ipv6Addr = "2001:db8:9::1".parse().unwrap();
+        let resolver = TunContextResolver::new("192.0.2.0/24", Some(&source.to_string()), None)
+            .with_ipv6_lan("2001:db8:1::/64");
+        let outbound = ipv6_udp_packet_with(source, remote);
+        let context = resolver.context_for(&outbound, 200);
+        assert_eq!(context.direction, FlowDirection::DeviceToRemote);
+        assert_eq!(context.device_id, None);
+        assert_eq!(context.identity_source, Some(IdentitySource::TunSourceIp));
+        assert_eq!(context.confidence, Some(Confidence::Inferred));
+
+        let inbound = ipv6_udp_packet_with(remote, source);
+        let context = resolver.context_for(&inbound, 201);
+        assert_eq!(context.direction, FlowDirection::RemoteToDevice);
+        assert_eq!(context.identity_source, Some(IdentitySource::TunSourceIp));
+
+        // Without a trusted IPv6 LAN/client scope, IPv6 stays unknown rather
+        // than guessing direction from addresses.
+        let unscoped = TunContextResolver::new("192.0.2.0/24", None, None);
+        let context = unscoped.context_for(&outbound, 202);
+        assert_eq!(context.direction, FlowDirection::Unknown);
+        assert_eq!(context.device_id, None);
+        assert_eq!(context.identity_source, None);
+
+        // An arbitrary IPv6 peer in the LAN prefix with no client-ip/device
+        // match keeps identity missing.
+        let peer: Ipv6Addr = "2001:db8:1::99".parse().unwrap();
+        let context = resolver.context_for(&ipv6_udp_packet_with(peer, remote), 203);
+        assert_eq!(context.direction, FlowDirection::DeviceToRemote);
+        assert_eq!(context.identity_source, None);
+        assert_eq!(context.confidence, None);
     }
 
     struct FakeSource {

@@ -34,6 +34,9 @@ ALLOWED_SOURCE_FILES = frozenset(
         "final-status.log",
         "gateway-launchd-test.out",
         "initial-forwarding",
+        "initial-forwarding6",
+        "ipv6-gateway-inject.log",
+        "ipv6-probe.log",
         "launchctl-probe.log",
         "os-probe.txt",
         "pf-anchor-probe.log",
@@ -53,6 +56,7 @@ ALLOWED_SOURCE_FILES = frozenset(
         "sudo-probe.txt",
         "tun-probe.log",
         "tun-pcap-smoke.log",
+        "tun-ipv6-smoke.log",
         "wireguard-peer-matrix.json",
         "wireguard-peer-matrix.log",
     }
@@ -191,6 +195,7 @@ def _summary_lines(run_text: str) -> list[str]:
         "CLEANUP_SKIPPED:",
         "TEST COMPLETE PASS=",
         "TUN_PCAP_SMOKE_RESULT:",
+        "TUN_IPV6_SMOKE_RESULT:",
         "VALIDATION_RESULT:",
         "cleanup finished",
     )

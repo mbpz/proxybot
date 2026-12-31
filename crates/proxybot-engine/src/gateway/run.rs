@@ -8,6 +8,9 @@ use crate::gateway::transport::{
     GatewayHealth, GatewayLifecycleSnapshot, GatewayRecoverySnapshot, GatewaySnapshot,
     GatewayStatus, TrafficObservability, TrafficPolicy, TransportCapabilities, TransportId,
 };
+use crate::gateway::tun_addresses::{
+    ifconfig_ipv6_args, ipv6_pf_rules, TUN_IPV4_LOCAL, TUN_IPV4_PEER, TUN_IPV6_LOCAL, TUN_IPV6_PEER,
+};
 use crate::gateway::tun_capture::{
     unavailable_snapshot as unavailable_flow_snapshot, TunContextResolver, TunFlowHandle,
 };
@@ -55,6 +58,18 @@ struct State {
     peer: String,
     local: String,
     previous_forwarding: String,
+    #[serde(default)]
+    previous_forwarding6: String,
+    #[serde(default)]
+    cidr6: String,
+    #[serde(default)]
+    local6: String,
+    #[serde(default)]
+    peer6: String,
+    #[serde(default)]
+    ipv6_tun_active: bool,
+    #[serde(default)]
+    ipv6_routing_active: bool,
     /// Reference token returned by our `pfctl -E`. Releasing this exact token
     /// restores the pre-start PF reference count without disabling a PF that
     /// was already enabled by another owner.
@@ -734,29 +749,35 @@ fn pf_anchor_has_rules(output: &str) -> bool {
 /// Check both parts of the routing contract: PF must be evaluating rules and
 /// our anchor must still contain the route-to rules. TUN/sing-box alone is not
 /// healthy because traffic otherwise bypasses interception.
-fn pf_runtime_active() -> bool {
+fn pf_anchor_has_ipv6_route() -> bool {
+    output("pfctl", &["-a", ANCHOR, "-sr"])
+        .map(|rules| anchor_rules_have_ipv6_route(&rules))
+        .unwrap_or(false)
+}
+
+fn anchor_rules_have_ipv6_route(rules: &str) -> bool {
+    rules.lines().any(|line| {
+        let line = line.trim_start();
+        line.starts_with("pass ") && line.contains(" inet6 ") && line.contains("route-to")
+    })
+}
+
+fn pf_runtime_active_for(expect_ipv6_route: bool) -> bool {
     let enabled = output_combined("pfctl", &["-s", "info"])
         .map(|text| pf_status_enabled(&text))
         .unwrap_or(false);
     if !enabled {
         return false;
     }
-    output("pfctl", &["-a", ANCHOR, "-sr"])
+    let anchor_active = output("pfctl", &["-a", ANCHOR, "-sr"])
         .map(|rules| pf_anchor_has_rules(&rules))
-        .unwrap_or(false)
+        .unwrap_or(false);
+    anchor_active && (!expect_ipv6_route || pf_anchor_has_ipv6_route())
 }
 
 fn install_pf(state: &mut State, dir: &Path) -> Result<()> {
     let pf_conf = dir.join("pf.conf");
-    let rules = format!(
-        "pass in quick on {iface} inet from {cidr} to 224.0.0.0/4 keep state\n\
-         pass in quick on {iface} inet from {cidr} to 255.255.255.255/32 keep state\n\
-         pass in quick on {iface} route-to ({tun} {peer}) inet from {cidr} to ! {cidr} keep state\n",
-        iface = state.iface,
-        cidr = state.cidr,
-        tun = state.tun,
-        peer = state.peer
-    );
+    let (rules, ipv6_routing_active) = gateway_pf_rules(state);
     fs::write(&pf_conf, rules)?;
     run("pfctl", &["-n", "-f", pf_conf.to_str().unwrap_or_default()])?;
     for anchor in [
@@ -780,14 +801,44 @@ fn install_pf(state: &mut State, dir: &Path) -> Result<()> {
         output_combined("pfctl", &["-E"]).context("enable PF for Gateway routing")?;
     state.pf_enable_token = Some(parse_pf_enable_token(&enable_output)?);
     state.pf_active = true;
+    state.ipv6_routing_active = ipv6_routing_active;
     // Persist the token before changing forwarding so stale-supervisor
     // recovery can release the reference even if the next command fails.
     write_state(state)?;
     run("sysctl", &["-w", "net.inet.ip.forwarding=1"])?;
-    if !pf_runtime_active() {
+    if ipv6_routing_active {
+        run("sysctl", &["-w", "net.inet6.ip6.forwarding=1"])
+            .context("enable IPv6 forwarding for Gateway routing")?;
+    }
+    if !pf_runtime_active_for(state.ipv6_routing_active) {
         bail!("PF did not become active with the Gateway anchor after pfctl -E");
     }
     Ok(())
+}
+
+/// Build the Gateway anchor rules. IPv6 route-to is only emitted when the TUN
+/// has the isolated IPv6 pair and a trusted LAN IPv6 source prefix exists.
+fn gateway_pf_rules(state: &State) -> (String, bool) {
+    let mut rules = format!(
+        "pass in quick on {iface} inet from {cidr} to 224.0.0.0/4 keep state\n\
+         pass in quick on {iface} inet from {cidr} to 255.255.255.255/32 keep state\n\
+         pass in quick on {iface} route-to ({tun} {peer}) inet from {cidr} to ! {cidr} keep state\n",
+        iface = state.iface,
+        cidr = state.cidr,
+        tun = state.tun,
+        peer = state.peer
+    );
+    let ipv6_routing_active =
+        state.ipv6_tun_active && !state.cidr6.is_empty() && !state.peer6.is_empty();
+    if ipv6_routing_active {
+        rules.push_str(&ipv6_pf_rules(
+            &state.iface,
+            &state.cidr6,
+            &state.tun,
+            &state.peer6,
+        ));
+    }
+    (rules, ipv6_routing_active)
 }
 
 /// Operations used by network recovery. The trait keeps fault-injection tests
@@ -796,6 +847,12 @@ trait RecoveryOps {
     fn flush_anchor(&mut self, anchor: &str) -> Result<()>;
     fn read_forwarding(&mut self) -> Result<String>;
     fn write_forwarding(&mut self, value: &str) -> Result<()>;
+    fn read_forwarding6(&mut self) -> Result<String> {
+        Ok("0".into())
+    }
+    fn write_forwarding6(&mut self, _value: &str) -> Result<()> {
+        Ok(())
+    }
     fn release_pf(&mut self, token: &str) -> Result<()>;
 }
 
@@ -816,6 +873,19 @@ impl RecoveryOps for RealRecoveryOps {
             &["-w", &format!("net.inet.ip.forwarding={value}")],
         )
         .with_context(|| format!("restore forwarding to {value}"))
+    }
+
+    fn read_forwarding6(&mut self) -> Result<String> {
+        output("sysctl", &["-n", "net.inet6.ip6.forwarding"])
+            .context("read net.inet6.ip6.forwarding")
+    }
+
+    fn write_forwarding6(&mut self, value: &str) -> Result<()> {
+        run(
+            "sysctl",
+            &["-w", &format!("net.inet6.ip6.forwarding={value}")],
+        )
+        .with_context(|| format!("restore IPv6 forwarding to {value}"))
     }
 
     fn release_pf(&mut self, token: &str) -> Result<()> {
@@ -865,6 +935,19 @@ fn restore_network_using(
         }
         Ok(_) => {}
         Err(error) => failures.push(format!("read forwarding: {error:#}")),
+    }
+    if state.ipv6_routing_active {
+        match ops.read_forwarding6() {
+            Ok(current) if current.trim() == "1" => {
+                if state.previous_forwarding6.is_empty() {
+                    failures.push("restore IPv6 forwarding: previous value missing".into());
+                } else if let Err(error) = ops.write_forwarding6(&state.previous_forwarding6) {
+                    failures.push(format!("restore IPv6 forwarding: {error:#}"));
+                }
+            }
+            Ok(_) => {}
+            Err(error) => failures.push(format!("read IPv6 forwarding: {error:#}")),
+        }
     }
     // Only release our own PF reference. `pfctl -X <token>` decrements the
     // reference count created by our matching `pfctl -E`, so a PF that was
@@ -1356,6 +1439,8 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
     set_private_file(&config_path)?;
     let previous_forwarding =
         output("sysctl", &["-n", "net.inet.ip.forwarding"]).unwrap_or_else(|_| "0".into());
+    let previous_forwarding6 =
+        output("sysctl", &["-n", "net.inet6.ip6.forwarding"]).unwrap_or_else(|_| "0".into());
     let supervisor_pid = std::process::id();
     let supervisor_command = ps_field(supervisor_pid, "command=")?
         .context("read supervisor command for ownership verification")?;
@@ -1379,9 +1464,15 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         iface: detected.interface,
         lan_ip: detected.lan_ip,
         cidr: detected.lan_cidr,
-        peer: "10.255.0.2".into(),
-        local: "10.255.0.1".into(),
+        peer: TUN_IPV4_PEER.into(),
+        local: TUN_IPV4_LOCAL.into(),
         previous_forwarding,
+        previous_forwarding6,
+        cidr6: detected.lan_cidr6,
+        local6: TUN_IPV6_LOCAL.into(),
+        peer6: TUN_IPV6_PEER.into(),
+        ipv6_tun_active: false,
+        ipv6_routing_active: false,
         pf_enable_token: None,
         pf_active: false,
         config: config_path.display().to_string(),
@@ -1503,12 +1594,50 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         log_line(&dir, "supervisor.log", &format!("ifconfig failed: {error}"));
         return finish_supervisor_recovery(&mut state, &dir, errors);
     }
+    let ipv6_args = ifconfig_ipv6_args(&state.tun);
+    let ipv6_args_ref: Vec<&str> = ipv6_args.iter().map(String::as_str).collect();
+    if let Err(error) = run("ifconfig", &ipv6_args_ref) {
+        if !state.cidr6.is_empty() {
+            let mut errors = Vec::new();
+            if let Err(error) = child.kill() {
+                errors.push(format!("kill sing-box: {error:#}"));
+            }
+            if let Err(error) = child.wait() {
+                errors.push(format!("wait for sing-box: {error:#}"));
+            }
+            state.exit_reason = Some("startup_failed".into());
+            log_line(
+                &dir,
+                "supervisor.log",
+                &format!("IPv6 TUN address configuration failed: {error}"),
+            );
+            return finish_supervisor_recovery(&mut state, &dir, errors);
+        }
+        log_line(
+            &dir,
+            "supervisor.log",
+            &format!("IPv6 TUN address unavailable; IPv6 routing stays inactive: {error}"),
+        );
+    } else {
+        state.ipv6_tun_active = true;
+        log_line(
+            &dir,
+            "supervisor.log",
+            &format!(
+                "IPv6 TUN configured local={} peer={} prefix=/{}",
+                state.local6,
+                state.peer6,
+                crate::gateway::tun_addresses::TUN_IPV6_PREFIX_LEN
+            ),
+        );
+    }
     // Open the payload-free TUN observer after the TUN exists and has its
     // address, but before pf route-to starts steering phone traffic into it.
     // An unavailable observer is recorded honestly and does not prevent the
     // existing routing lifecycle from continuing.
     let flow_resolver =
-        TunContextResolver::new(&state.cidr, args.client_ip.as_deref(), devices.as_deref());
+        TunContextResolver::new(&state.cidr, args.client_ip.as_deref(), devices.as_deref())
+            .with_ipv6_lan(&state.cidr6);
     let mut flow_capture = TunFlowHandle::open_pcap(&args.tun, flow_resolver);
     sync_flow_observation(&mut state, &flow_capture, &dir);
     if let Err(error) = write_state(&state) {
@@ -1543,7 +1672,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
     sync_flow_observation(&mut state, &flow_capture, &dir);
     state.state = "running".into();
     state.last_heartbeat_at = now_ms();
-    state.pf_active = pf_runtime_active();
+    state.pf_active = pf_runtime_active_for(state.ipv6_routing_active);
     write_state(&state)?;
     log_line(&dir, "supervisor.log", "gateway running");
 
@@ -1583,7 +1712,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         }
         if last_heartbeat.elapsed() >= Duration::from_secs(2) {
             state.last_heartbeat_at = now_ms();
-            state.pf_active = pf_runtime_active();
+            state.pf_active = pf_runtime_active_for(state.ipv6_routing_active);
             sync_flow_observation(&mut state, &flow_capture, &dir);
             if !state.pf_active {
                 flow_capture.request_stop();
@@ -2726,6 +2855,12 @@ mod tests {
             peer: "10.255.0.2".into(),
             local: "10.255.0.1".into(),
             previous_forwarding: "0".into(),
+            previous_forwarding6: "0".into(),
+            cidr6: String::new(),
+            local6: TUN_IPV6_LOCAL.into(),
+            peer6: TUN_IPV6_PEER.into(),
+            ipv6_tun_active: false,
+            ipv6_routing_active: false,
             pf_enable_token: Some("123456789".into()),
             pf_active: state == "running",
             config: "/tmp/proxybot-test/singbox.json".into(),
@@ -2823,7 +2958,7 @@ mod tests {
         );
         assert_eq!(
             snapshot.traffic.policy.ipv6.handling,
-            TrafficHandling::Unsupported
+            TrafficHandling::Unknown
         );
         assert_eq!(snapshot.traffic.counters, TrafficCounters::default());
         assert_eq!(
@@ -2854,6 +2989,18 @@ mod tests {
         legacy.as_object_mut().unwrap().remove("pf_active");
         legacy.as_object_mut().unwrap().remove("flow_evidence");
         legacy.as_object_mut().unwrap().remove("flow_capture_error");
+        legacy
+            .as_object_mut()
+            .unwrap()
+            .remove("previous_forwarding6");
+        legacy.as_object_mut().unwrap().remove("cidr6");
+        legacy.as_object_mut().unwrap().remove("local6");
+        legacy.as_object_mut().unwrap().remove("peer6");
+        legacy.as_object_mut().unwrap().remove("ipv6_tun_active");
+        legacy
+            .as_object_mut()
+            .unwrap()
+            .remove("ipv6_routing_active");
         let parsed: State = serde_json::from_value(legacy).unwrap();
         assert!(!parsed.block_quic);
         assert_eq!(parsed.handoff_generation, None);
@@ -2862,6 +3009,12 @@ mod tests {
         assert!(!parsed.pf_active);
         assert_eq!(parsed.flow_evidence, FlowEvidenceSnapshot::unavailable());
         assert_eq!(parsed.flow_capture_error, None);
+        assert!(parsed.previous_forwarding6.is_empty());
+        assert!(parsed.cidr6.is_empty());
+        assert!(parsed.local6.is_empty());
+        assert!(parsed.peer6.is_empty());
+        assert!(!parsed.ipv6_tun_active);
+        assert!(!parsed.ipv6_routing_active);
         let legacy_snapshot = snapshot_from_state(&parsed);
         // A legacy running state cannot prove PF is active, so health fails
         // closed instead of preserving the old false-positive Running view.
@@ -4081,5 +4234,134 @@ mod tests {
             signals,
             vec![("-TERM".to_string(), 42), ("-KILL".to_string(), 42)]
         );
+    }
+
+    struct Ipv6RecoveryOps {
+        forwarding6: Result<String, String>,
+        write6_failure: bool,
+        written6: Vec<String>,
+    }
+
+    impl RecoveryOps for Ipv6RecoveryOps {
+        fn flush_anchor(&mut self, _anchor: &str) -> Result<()> {
+            Ok(())
+        }
+
+        fn read_forwarding(&mut self) -> Result<String> {
+            Ok("0".into())
+        }
+
+        fn write_forwarding(&mut self, _value: &str) -> Result<()> {
+            Ok(())
+        }
+
+        fn read_forwarding6(&mut self) -> Result<String> {
+            self.forwarding6.clone().map_err(|error| anyhow!(error))
+        }
+
+        fn write_forwarding6(&mut self, value: &str) -> Result<()> {
+            self.written6.push(value.to_string());
+            if self.write6_failure {
+                bail!("IPv6 forwarding write failed")
+            } else {
+                Ok(())
+            }
+        }
+
+        fn release_pf(&mut self, _token: &str) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn gateway_pf_rules_gate_ipv6_on_tun_and_lan_prefix() {
+        let mut state = test_state("running");
+        state.cidr6 = "2001:db8:1::/64".into();
+        state.ipv6_tun_active = true;
+        let (rules, active) = gateway_pf_rules(&state);
+        assert!(active);
+        assert!(rules.contains("route-to (utun6 fd50:726f:7879::2) inet6 from 2001:db8:1::/64"));
+        assert!(rules.contains("inet from 192.0.2.0/24"));
+
+        state.ipv6_tun_active = false;
+        let (rules, active) = gateway_pf_rules(&state);
+        assert!(!active);
+        assert!(!rules.contains("inet6"));
+
+        state.ipv6_tun_active = true;
+        state.cidr6.clear();
+        let (_, active) = gateway_pf_rules(&state);
+        assert!(
+            !active,
+            "no trusted LAN IPv6 prefix means no inet6 route-to"
+        );
+    }
+
+    #[test]
+    fn ipv6_anchor_route_detection_requires_inet6_route_to() {
+        assert!(!anchor_rules_have_ipv6_route(
+            "pass in quick on en0 inet from 192.0.2.0/24 to ! 192.0.2.0/24 keep state\n\
+             pass in quick on en0 route-to (utun6 10.255.0.2) inet from 192.0.2.0/24 to ! 192.0.2.0/24 keep state\n"
+        ));
+        assert!(!anchor_rules_have_ipv6_route(
+            "pass in quick on en0 inet6 from 2001:db8:1::/64 to ff00::/8 keep state\n"
+        ));
+        assert!(anchor_rules_have_ipv6_route(
+            "pass in quick on en0 route-to (utun6 fd50:726f:7879::2) inet6 from 2001:db8:1::/64 to ! 2001:db8:1::/64 keep state\n"
+        ));
+    }
+
+    #[test]
+    fn recovery_restores_ipv6_forwarding_only_when_routing_was_active() {
+        let dir = std::env::temp_dir().join(format!(
+            "proxybot-ipv6-recovery-{}-{}",
+            std::process::id(),
+            now_ms()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let mut state = test_state("running");
+        state.ipv6_routing_active = true;
+        state.previous_forwarding6 = "0".into();
+
+        let mut ops = Ipv6RecoveryOps {
+            forwarding6: Ok("1".into()),
+            write6_failure: false,
+            written6: Vec::new(),
+        };
+        let errors = restore_network_using(&state, &dir, &mut ops, None);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(ops.written6, vec!["0"]);
+
+        let mut failed = Ipv6RecoveryOps {
+            forwarding6: Ok("1".into()),
+            write6_failure: true,
+            written6: Vec::new(),
+        };
+        let errors = restore_network_using(&state, &dir, &mut failed, None);
+        assert!(errors
+            .iter()
+            .any(|error| error.contains("restore IPv6 forwarding")));
+
+        // Already zero is a later/user state and must not be overwritten.
+        let mut zero = Ipv6RecoveryOps {
+            forwarding6: Ok("0".into()),
+            write6_failure: false,
+            written6: Vec::new(),
+        };
+        let errors = restore_network_using(&state, &dir, &mut zero, None);
+        assert!(errors.is_empty());
+        assert!(zero.written6.is_empty());
+
+        let mut inactive = test_state("running");
+        inactive.ipv6_routing_active = false;
+        let mut untouched = Ipv6RecoveryOps {
+            forwarding6: Ok("1".into()),
+            write6_failure: false,
+            written6: Vec::new(),
+        };
+        let errors = restore_network_using(&inactive, &dir, &mut untouched, None);
+        assert!(errors.is_empty());
+        assert!(untouched.written6.is_empty());
+        let _ = fs::remove_dir_all(&dir);
     }
 }

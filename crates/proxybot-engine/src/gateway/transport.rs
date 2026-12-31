@@ -1124,7 +1124,7 @@ mod tests {
             direct.policy.quic.inspection,
             TrafficInspection::Uninspected
         );
-        assert_eq!(direct.policy.ipv6.handling, TrafficHandling::Unsupported);
+        assert_eq!(direct.policy.ipv6.handling, TrafficHandling::Unknown);
         assert_eq!(direct.counters, TrafficCounters::default());
         assert_eq!(direct.counters.http_captured, None);
         assert_eq!(direct.counters.udp_blocked, None);

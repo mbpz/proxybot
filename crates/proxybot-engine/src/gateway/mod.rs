@@ -21,6 +21,7 @@ pub mod flow_collector;
 pub mod handoff;
 pub mod peer_admin;
 pub mod singbox_config;
+pub mod tun_addresses;
 pub mod ui;
 pub mod wireguard_peer;
 

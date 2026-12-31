@@ -34,6 +34,11 @@ pub struct GatewayConfig {
     pub interface: String,
     pub lan_ip: String,
     pub lan_cidr: String,
+    /// First usable non-link-local IPv6 prefix detected on the LAN interface.
+    /// Empty when the LAN has no usable IPv6 prefix; IPv6 routing must then
+    /// remain inactive rather than inventing a source scope.
+    #[serde(default)]
+    pub lan_cidr6: String,
     pub transparent_port: u16,
     /// Drop QUIC/UDP 443 so apps that would otherwise bypass the TCP proxy fall
     /// back to TCP/TLS. This is opt-in because it changes app behaviour.
@@ -51,10 +56,12 @@ pub fn detect(transparent_port: u16) -> Result<GatewayConfig> {
     let interface = default_interface()?;
     let lan_ip = interface_ip(&interface)?;
     let lan_cidr = interface_cidr(&interface, &lan_ip)?;
+    let lan_cidr6 = interface_ipv6_cidr(&interface).unwrap_or_default();
     Ok(GatewayConfig {
         interface,
         lan_ip,
         lan_cidr,
+        lan_cidr6,
         transparent_port,
         block_quic: false,
     })
@@ -242,6 +249,72 @@ fn interface_cidr(interface: &str, ip: &str) -> Result<String> {
     Ok(format!("{network}/{prefix}"))
 }
 
+fn interface_ipv6_cidr(interface: &str) -> Option<String> {
+    let output = Command::new("ifconfig").arg(interface).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse_ipv6_lan_cidr(&String::from_utf8_lossy(&output.stdout))
+}
+
+fn parse_ipv6_lan_cidr(text: &str) -> Option<String> {
+    for line in text.lines() {
+        let line = line.trim();
+        let Some(rest) = line.strip_prefix("inet6 ") else {
+            continue;
+        };
+        let Some((address, prefix)) = parse_ifconfig_ipv6_line(rest) else {
+            continue;
+        };
+        let segments = address.segments();
+        if address.is_loopback()
+            || address.is_unspecified()
+            || address.is_multicast()
+            || (segments[0] & 0xffc0) == 0xfe80
+        {
+            continue;
+        }
+        let mask = if prefix == 0 {
+            0
+        } else {
+            u128::MAX << (128 - prefix)
+        };
+        let network = std::net::Ipv6Addr::from(u128::from(address) & mask);
+        return Some(format!("{network}/{prefix}"));
+    }
+    None
+}
+
+fn parse_ifconfig_ipv6_line(rest: &str) -> Option<(std::net::Ipv6Addr, u8)> {
+    let mut tokens = rest.split_whitespace();
+    let token = tokens.next()?;
+    let (address_token, slash_prefix) = match token.split_once('/') {
+        Some((address, prefix)) => (address, Some(prefix.parse::<u8>().ok()?)),
+        None => (token, None),
+    };
+    let address_token = address_token.split('%').next()?;
+    let address: std::net::Ipv6Addr = address_token.parse().ok()?;
+    let prefix = match slash_prefix {
+        Some(prefix) => prefix,
+        None => {
+            let mut previous = None;
+            let mut found = None;
+            for token in tokens {
+                if previous == Some("prefixlen") {
+                    found = token.parse::<u8>().ok();
+                    break;
+                }
+                previous = Some(token);
+            }
+            found?
+        }
+    };
+    if prefix > 128 {
+        return None;
+    }
+    Some((address, prefix))
+}
+
 fn prefix_from_netmask(netmask: &str) -> Option<u32> {
     if let Some(hex) = netmask.strip_prefix("0x") {
         let value = u32::from_str_radix(hex, 16).ok()?;
@@ -304,4 +377,36 @@ fn now_ms() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_first_usable_ipv6_lan_cidr_and_skips_link_local_or_malformed() {
+        let text = "\
+en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+\tinet6 fe80::1234:5678:9abc:def0%en0 prefixlen 64 secured scopeid 0x4
+\tinet6 2001:db8:1234:5678::abcd prefixlen 64 autoconf secured
+\tinet6 fd12:3456:789a::1/64 autoconf
+";
+        assert_eq!(
+            parse_ipv6_lan_cidr(text).as_deref(),
+            Some("2001:db8:1234:5678::/64")
+        );
+        assert_eq!(
+            parse_ipv6_lan_cidr("\tinet6 fe80::1%en0 prefixlen 64 secured scopeid 0x4\n"),
+            None
+        );
+        assert_eq!(
+            parse_ipv6_lan_cidr("\tinet6 fd00:1234::1/64 autoconf\n").as_deref(),
+            Some("fd00:1234::/64")
+        );
+        assert_eq!(parse_ipv6_lan_cidr("\tinet6 2001:db8::1/129\n"), None);
+        assert_eq!(
+            parse_ipv6_lan_cidr("\tinet6 not-an-address prefixlen 64\n"),
+            None
+        );
+    }
 }

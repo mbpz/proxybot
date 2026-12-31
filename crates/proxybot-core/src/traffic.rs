@@ -177,7 +177,10 @@ impl TransportTrafficPolicy {
     /// Sing-box compatibility policy: HTTP/HTTPS captured; other IPv4 TCP,
     /// DNS and other UDP forwarded directly+uninspected; QUIC direct unless
     /// blocked (never reported direct when blocked); IPv4 protocols outside
-    /// TCP/UDP unknown; IPv6 unsupported.
+    /// TCP/UDP unknown. IPv6 is routed into the TUN when a LAN IPv6 prefix is
+    /// available, but phone-level IPv6 gateway/RA reachability and complete
+    /// bypass coverage are not yet proven, so IPv6 is reported unknown rather
+    /// than unsupported, direct or captured.
     pub fn singbox(block_quic: bool) -> Self {
         Self {
             http: TrafficPathPolicy::captured(),
@@ -191,7 +194,7 @@ impl TransportTrafficPolicy {
                 TrafficPathPolicy::direct()
             },
             ipv4_other: TrafficPathPolicy::unknown(),
-            ipv6: TrafficPathPolicy::unsupported(),
+            ipv6: TrafficPathPolicy::unknown(),
         }
     }
 

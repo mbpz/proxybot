@@ -408,7 +408,7 @@ fn gateway_policy_and_counters_are_truthful() {
     assert!(sb.counters.http_captured.is_none());
     assert_eq!(sb.policy.http, TrafficPathPolicy::captured());
     assert_eq!(sb.policy.quic, TrafficPathPolicy::direct());
-    assert_eq!(sb.policy.ipv6, TrafficPathPolicy::unsupported());
+    assert_eq!(sb.policy.ipv6, TrafficPathPolicy::unknown());
     let sb_blocked = TrafficObservability::singbox(true);
     assert_eq!(sb_blocked.policy.quic, TrafficPathPolicy::blocked());
     assert_eq!(

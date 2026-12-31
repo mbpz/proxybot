@@ -25,12 +25,13 @@ STATE_DIR="/tmp/proxybot-gateway"
 STATE_FILE="$STATE_DIR/state.json"
 PLIST="/Library/LaunchDaemons/com.proxybot.gateway.plist"
 LABEL="com.proxybot.gateway"
-ANCHORS="com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr"
+ANCHORS="com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple/proxybot-ipv6-smoke"
 PROBE_ANCHOR="com.apple.proxybot-validation-probe"
 PASS=0
 FAIL=0
 CAPABILITY_OK=1
 INITIAL_FORWARDING=""
+INITIAL_FORWARDING6=""
 INITIAL_PF_ENABLED=""
 EXTERNAL_PF_TOKEN=""
 PROBE_PF_TOKEN=""
@@ -47,7 +48,8 @@ sing-box: ${SINGBOX:-<unset PROXYBOT_SINGBOX_BIN>}
 Would:
   - refuse to run unless uid=0 (root) and an isolated fresh host preconditions hold
   - probe launchd system domain, pfctl query/anchor load, root tun-probe,
-    sing-box version, default route, ProxyBot 127.0.0.1:8899 API and utun6 availability
+    sing-box version, default route, LAN IPv6 prefix summary, ProxyBot
+    127.0.0.1:8899 API and utun6 availability
   - run minimal/gateway-launchd-test.sh with a bounded timeout
   - exercise PROXYBOT_RECOVERY_FAIL=1 start -> non-zero stop -> recovery_failed
     diagnostics -> successful retry -> idempotent repeated stop
@@ -57,7 +59,8 @@ Would:
     forwarding=0/Mac HTTPS reachable
   - verify enforced PF (Status Enabled + anchor), profile-bound handoff identity,
     heartbeat fail-closed, supervisor crash/stale stop recovery, repeated
-    stop/restart and PF enable-reference ownership, with lease/process cleanup
+    stop/restart, IPv6 TUN/pf/observer state checks and PF enable-reference
+    ownership, with lease/process cleanup
   - only after capability/precondition success acquire cleanup ownership, then
     clean up only gateway/pf/service state owned by this validation and write
     logs under the log directory
@@ -279,6 +282,111 @@ PY
   fi
 }
 
+ipv6_state_check() {
+  local phase="$1"
+  if python3 - "$STATE_FILE" "$phase" <<'PY'
+import json, sys
+
+path, phase = sys.argv[1], sys.argv[2]
+try:
+    with open(path, encoding="utf-8") as handle:
+        state = json.load(handle)
+except Exception as error:
+    print(f"ipv6_state phase={phase} state_unreadable={error}")
+    sys.exit(1)
+local6 = str(state.get("local6") or "")
+peer6 = str(state.get("peer6") or "")
+cidr6 = str(state.get("cidr6") or "")
+tun_active = bool(state.get("ipv6_tun_active"))
+routing = bool(state.get("ipv6_routing_active"))
+ok = bool(local6) and bool(peer6) and tun_active and local6.startswith("fd50:")
+if cidr6:
+    ok = ok and routing
+else:
+    ok = ok and not routing
+print(
+    f"ipv6_state phase={phase} tun_active={tun_active} "
+    f"routing_active={routing} lan_ipv6_present={bool(cidr6)}"
+)
+sys.exit(0 if ok else 1)
+PY
+  then
+    pass "$phase: IPv6 TUN active; routing flag matches LAN IPv6 availability"
+  else
+    fail "$phase: IPv6 TUN/routing state is not honest"
+  fi
+  if ifconfig utun6 2>/dev/null | grep -q "inet6 fd50:726f:7879::1"; then
+    pass "$phase: utun6 has isolated IPv6 pair address"
+  else
+    fail "$phase: utun6 missing isolated IPv6 address"
+  fi
+  local rules lan6
+  rules="$(pfctl -a com.apple/proxybot-tun -sr 2>/dev/null || true)"
+  lan6="$(state_field cidr6 2>/dev/null || true)"
+  if [ -n "$lan6" ]; then
+    if echo "$rules" | grep -E 'route-to.*inet6|inet6.*route-to' | grep -q .; then
+      pass "$phase: PF anchor has inet6 route-to rule"
+    else
+      fail "$phase: PF anchor missing inet6 route-to rule"
+    fi
+  else
+    if echo "$rules" | grep -E 'route-to.*inet6|inet6.*route-to' | grep -q .; then
+      fail "$phase: PF anchor has IPv6 route-to despite no LAN IPv6 prefix"
+    else
+      pass "$phase: PF anchor has no IPv6 route-to (no LAN IPv6 prefix)"
+    fi
+  fi
+}
+
+ipv6_gateway_inject_check() {
+  local phase="$1"
+  local before after i
+  before="$(python3 - "$STATE_FILE" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+c = (d.get("flow_evidence") or {}).get("counters") or {}
+print(int(c.get("l3_packets") or 0), int(c.get("l4_flows") or 0), int(c.get("l3_bytes") or 0))
+PY
+)"
+  if run_timeout 30 "$BIN" tun-ipv6-smoke --target-tun utun6 --target-peer fd50:726f:7879::2 --timeout-ms 2000 \
+    >"$LOG_DIR/ipv6-gateway-inject.log" 2>&1; then
+    pass "$phase: IPv6 inject helper completed"
+  else
+    fail "$phase: IPv6 inject helper failed"
+  fi
+  sleep 0.5
+  for i in $(seq 1 24); do
+    after="$(python3 - "$STATE_FILE" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+c = (d.get("flow_evidence") or {}).get("counters") or {}
+print(int(c.get("l3_packets") or 0), int(c.get("l4_flows") or 0), int(c.get("l3_bytes") or 0))
+PY
+)"
+    if [ "$after" != "$before" ]; then
+      break
+    fi
+    sleep 0.25
+  done
+  if python3 - "$before" "$after" "$phase" <<'PY'
+import sys
+before = list(map(int, sys.argv[1].split()))
+after = list(map(int, sys.argv[2].split()))
+ok = after[0] > before[0] and after[1] > before[1] and after[2] > before[2]
+print(
+    f"ipv6_gateway_inject phase={sys.argv[3]} before_l3_packets={before[0]} "
+    f"after_l3_packets={after[0]} before_l4_flows={before[1]} "
+    f"after_l4_flows={after[1]} before_l3_bytes={before[2]} after_l3_bytes={after[2]}"
+)
+sys.exit(0 if ok else 1)
+PY
+  then
+    pass "$phase: injected IPv6 packet increased aggregate flow evidence on production utun6"
+  else
+    fail "$phase: injected IPv6 packet did not increase production flow evidence"
+  fi
+}
+
 start_singbox_profile() {
   local phase="$1"
   run_timeout 120 env PROXYBOT_DATA_DIR="$PROFILE_DIR" PROXYBOT_SINGBOX_BIN="$SINGBOX" \
@@ -355,6 +463,7 @@ assert_running_healthy() {
     fail "$phase: supervisor or sing-box process missing"
   fi
   flow_state_check "$phase" live
+  ipv6_state_check "$phase"
 }
 
 assert_clean_stopped() {
@@ -417,6 +526,9 @@ cleanup() {
     if [ -n "$INITIAL_FORWARDING" ]; then
       sysctl -w "net.inet.ip.forwarding=$INITIAL_FORWARDING" >>"$LOG_DIR/cleanup.log" 2>&1
     fi
+    if [ -n "$INITIAL_FORWARDING6" ]; then
+      sysctl -w "net.inet6.ip6.forwarding=$INITIAL_FORWARDING6" >>"$LOG_DIR/cleanup.log" 2>&1
+    fi
   else
     echo "CLEANUP_SKIPPED: validation never acquired ownership of gateway/service/pf/forwarding state"
     if [ "$PROBE_ANCHOR_CREATED" = "1" ]; then
@@ -437,12 +549,49 @@ uname -a 2>&1 || true
 INITIAL_FORWARDING="$(sysctl -n net.inet.ip.forwarding 2>/dev/null || true)"
 printf '%s\n' "$INITIAL_FORWARDING" >"$LOG_DIR/initial-forwarding"
 echo "initial net.inet.ip.forwarding=$INITIAL_FORWARDING"
+INITIAL_FORWARDING6="$(sysctl -n net.inet6.ip6.forwarding 2>/dev/null || true)"
+printf '%s\n' "$INITIAL_FORWARDING6" >"$LOG_DIR/initial-forwarding6"
+echo "initial net.inet6.ip6.forwarding=$INITIAL_FORWARDING6"
 if [ "$INITIAL_FORWARDING" = "0" ]; then
   pass "initial net.inet.ip.forwarding is 0"
 else
   fail "initial net.inet.ip.forwarding is not 0; isolated host must start with forwarding 0"
   CAPABILITY_OK=0
 fi
+
+DEFAULT_IFACE="$(route -n get default 2>/dev/null | awk '/^[[:space:]]*interface:/ {print $2; exit}')"
+if [ -n "$DEFAULT_IFACE" ] && ifconfig "$DEFAULT_IFACE" >"$LOG_DIR/ipv6-ifconfig.tmp" 2>/dev/null \
+  && python3 - "$DEFAULT_IFACE" "$LOG_DIR/ipv6-probe.log" "$LOG_DIR/ipv6-ifconfig.tmp" <<'PY'
+import sys
+
+iface = sys.argv[1]
+with open(sys.argv[3], encoding="utf-8") as handle:
+    lines = [line.strip() for line in handle if line.strip().startswith("inet6 ")]
+usable = []
+link_local = 0
+for line in lines:
+    token = line.split()[1].split("/")[0].split("%")[0]
+    if token.lower().startswith("fe80:"):
+        link_local += 1
+    else:
+        usable.append(token)
+summary = [
+    f"iface={iface}",
+    f"inet6_lines={len(lines)}",
+    f"link_local={link_local}",
+    f"usable_global_or_ula={len(usable)}",
+]
+with open(sys.argv[2], "w", encoding="utf-8") as handle:
+    handle.write("\n".join(summary) + "\n")
+print(" ".join(summary))
+PY
+then
+  pass "LAN IPv6 probe recorded (addresses not emitted to artifact)"
+else
+  echo "LAN IPv6 probe unavailable (no default interface/IPv6)" >"$LOG_DIR/ipv6-probe.log"
+  pass "LAN IPv6 probe recorded as unavailable"
+fi
+rm -f "$LOG_DIR/ipv6-ifconfig.tmp"
 
 [ -x "$BIN" ] || { fail "proxybot binary missing: $BIN"; exit 2; }
 if [ -z "$SINGBOX" ] || [ ! -x "$SINGBOX" ]; then
@@ -834,6 +983,15 @@ check_clean_network() {
   else
     fail "$phase: forwarding is not 0"
   fi
+  if [ -n "$INITIAL_FORWARDING6" ]; then
+    if [ "$(sysctl -n net.inet6.ip6.forwarding 2>/dev/null)" = "$INITIAL_FORWARDING6" ]; then
+      pass "$phase: IPv6 forwarding restored to initial ($INITIAL_FORWARDING6)"
+    else
+      fail "$phase: IPv6 forwarding differs from initial ($INITIAL_FORWARDING6)"
+    fi
+  else
+    fail "$phase: initial IPv6 forwarding evidence missing"
+  fi
   local code
   code="$(curl -sS -m 10 -o /dev/null -w '%{http_code}' https://example.com 2>/dev/null || true)"
   if [ "$code" = "200" ]; then
@@ -954,6 +1112,7 @@ fi
 
 start_singbox_profile "pf-heartbeat"
 assert_running_healthy "pf-heartbeat"
+ipv6_gateway_inject_check "pf-heartbeat"
 
 run_timeout 60 python3 "$ROOT/.github/scripts/gateway_root_handoff_identity_probe.py" \
   --state-file "$STATE_FILE" \
