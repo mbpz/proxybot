@@ -63,3 +63,9 @@
 ## 证据
 
 `/private/tmp/proxybot-r14-t02-readonly-gates`：`gates/`（min53-readonly、min53-readonly-tar、min55-readonly、min65-readonly-fullaccess；首次沙箱失败的 min65-readonly 也保留）、`logs/`（各 gate 日志、12 项单测日志、contract 日志、env-sandbox-note）、报告副本与 `MANIFEST.sha256`。未 commit/push，diff 保留待监督复核。
+
+## Post-merge 修复（2026-12-31；origin/main 已含 #50/#51/#52）
+
+- 将 `origin/main` 合入本分支后，contract 最初在 `FAIL: valid preview tag rejected` 退出。复现确认**不是** #51 的新 release-metadata 校验与 #53 fixture 字段语义冲突：本机 PATH 将 `python3` 解析为 macOS 系统 Python 3.9（无 `tomllib`），`validate-desktop-release-tag.sh` 的 `import tomllib` 失败，测试在到达 #51 新增负例前退出。以系统 Python 3.9 的 PATH 可稳定复现同一日志；使用 Python 3.12 时 #51 的 manifest release.version/tag/previewNumber 正负例全部通过。
+- 修复仅限 contract 编排：`.github/scripts/test-desktop-release-contract.sh` 优先使用显式 `PYTHON`，否则选择具备 `tomllib`+`yaml` 的 Python ≥3.11（含常见 Homebrew/pyenv 路径），通过临时 PATH shim 让 validators、helpers 和 subprocess 共用同一 `python3`；找不到时明确失败。
+- 未放宽 #51 生产校验、未改 fixture 的 Preview.5 RELEASE-STATUS/Info.plist/manifest 字段、未改发布流程。Post-merge 验证：完整 contract 默认 PATH 与模拟系统 Python 3.9 PATH 均 **PASS=36**；`desktop/scripts/test_desktop_gate_artifact.py` **12 tests OK**；`bash -n`、`git diff --check` 通过。

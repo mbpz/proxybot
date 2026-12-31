@@ -15,24 +15,48 @@ export PYTHONDONTWRITEBYTECODE=1
 # correctly refuses. Real arm64 binaries are signed/verified by release runs.
 export D6H_ALLOW_FAKE_ADHOC=1
 
-# The contract's production validators use Python's stdlib tomllib (3.11+).
-# Select a compatible interpreter and put a `python3` shim first on PATH so
-# validators, helpers and subprocesses agree even when the caller's PATH
-# resolves `python3` to macOS system Python 3.9 (no tomllib). Explicitly
-# requesting PYTHON=/path/to/python3.12 still takes precedence.
+# The contract's production validators use Python's stdlib tomllib (3.11+)
+# and the workflow assertions require PyYAML. Select a compatible interpreter
+# and put a `python3` shim first on PATH so validators, helpers and
+# subprocesses agree even when the caller's PATH resolves `python3` to macOS
+# system Python 3.9 (no tomllib). Explicitly requesting PYTHON=/path/to/python3.12
+# still takes precedence; otherwise prefer an interpreter that also has yaml.
 CONTRACT_PYTHON=""
-for candidate in "${PYTHON:-}" python3.12 python3.11 python3 \
-  /opt/homebrew/bin/python3.12 /opt/homebrew/bin/python3.11 \
-  /usr/local/bin/python3.12 /usr/local/bin/python3.11 /usr/local/bin/python3; do
-  [[ -n "$candidate" ]] || continue
-  if command -v "$candidate" >/dev/null 2>&1 \
-    && "$candidate" -c 'import tomllib' >/dev/null 2>&1; then
-    CONTRACT_PYTHON="$(command -v "$candidate")"
-    break
+FALLBACK_PYTHON=""
+python_candidates=(
+  python3.12 python3.11 python3
+  /opt/homebrew/bin/python3.12 /opt/homebrew/bin/python3.11
+  /usr/local/bin/python3.12 /usr/local/bin/python3.11 /usr/local/bin/python3
+  "$HOME/.pyenv/shims/python3.12" "$HOME/.pyenv/shims/python3.11" "$HOME/.pyenv/shims/python3"
+  "$HOME"/.pyenv/versions/*/bin/python3.12 "$HOME"/.pyenv/versions/*/bin/python3.11
+)
+if [[ -n "${PYTHON:-}" ]]; then
+  if command -v "$PYTHON" >/dev/null 2>&1 \
+    && "$PYTHON" -c 'import tomllib' >/dev/null 2>&1; then
+    CONTRACT_PYTHON="$(command -v "$PYTHON")"
   fi
-done
+fi
 if [[ -z "$CONTRACT_PYTHON" ]]; then
-  echo "FAIL: Desktop release contract requires Python 3.11+ (tomllib); set PYTHON=/path/to/python3.12" >&2
+  for candidate in "${python_candidates[@]}"; do
+    [[ -n "$candidate" ]] || continue
+    if command -v "$candidate" >/dev/null 2>&1 \
+      && "$candidate" -c 'import tomllib' >/dev/null 2>&1; then
+      resolved="$(command -v "$candidate")"
+      if [[ -z "$FALLBACK_PYTHON" ]]; then
+        FALLBACK_PYTHON="$resolved"
+      fi
+      if "$candidate" -c 'import yaml' >/dev/null 2>&1; then
+        CONTRACT_PYTHON="$resolved"
+        break
+      fi
+    fi
+  done
+fi
+if [[ -z "$CONTRACT_PYTHON" ]]; then
+  CONTRACT_PYTHON="$FALLBACK_PYTHON"
+fi
+if [[ -z "$CONTRACT_PYTHON" ]]; then
+  echo "FAIL: Desktop release contract requires Python 3.11+ (tomllib/yaml); set PYTHON=/path/to/python3.12" >&2
   exit 1
 fi
 PYTHON_SHIM="$TMP/python-bin"
