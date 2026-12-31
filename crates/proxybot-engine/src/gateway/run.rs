@@ -51,6 +51,15 @@ struct State {
     peer: String,
     local: String,
     previous_forwarding: String,
+    /// Reference token returned by our `pfctl -E`. Releasing this exact token
+    /// restores the pre-start PF reference count without disabling a PF that
+    /// was already enabled by another owner.
+    #[serde(default)]
+    pf_enable_token: Option<String>,
+    /// Last supervisor-observed PF state. Persisted without token material in
+    /// health output; old state files default to false and therefore fail safe.
+    #[serde(default)]
+    pf_active: bool,
     config: String,
     log_dir: String,
     #[serde(default)]
@@ -610,7 +619,37 @@ fn wait_tun(tun: &str) -> Result<()> {
     bail!("{tun} did not appear")
 }
 
-fn install_pf(state: &State, dir: &Path) -> Result<()> {
+fn parse_pf_enable_token(text: &str) -> Result<String> {
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix("Token :"))
+        .map(str::trim)
+        .filter(|token| !token.is_empty() && token.chars().all(|c| c.is_ascii_digit()))
+        .map(str::to_string)
+        .ok_or_else(|| anyhow!("pfctl -E did not return a numeric enable token"))
+}
+
+fn pf_status_enabled(text: &str) -> bool {
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix("Status:"))
+        .is_some_and(|status| status.trim_start().starts_with("Enabled"))
+}
+
+/// Check both parts of the routing contract: PF must be evaluating rules and
+/// our anchor must still contain the route-to rules. TUN/sing-box alone is not
+/// healthy because traffic otherwise bypasses interception.
+fn pf_runtime_active() -> bool {
+    let enabled = output("pfctl", &["-s", "info"])
+        .map(|text| pf_status_enabled(&text))
+        .unwrap_or(false);
+    if !enabled {
+        return false;
+    }
+    output("pfctl", &["-a", ANCHOR, "-sr"])
+        .map(|rules| rules.lines().any(|line| !line.trim().is_empty()))
+        .unwrap_or(false)
+}
+
+fn install_pf(state: &mut State, dir: &Path) -> Result<()> {
     let pf_conf = dir.join("pf.conf");
     let rules = format!(
         "pass in quick on {iface} inet from {cidr} to 224.0.0.0/4 keep state\n\
@@ -637,7 +676,19 @@ fn install_pf(state: &State, dir: &Path) -> Result<()> {
         "pfctl",
         &["-a", ANCHOR, "-f", pf_conf.to_str().unwrap_or_default()],
     )?;
+    // `-E` is reference-counted. Always take our own reference even if PF was
+    // already enabled, then release exactly this token during recovery. This
+    // makes Stop symmetrical without turning off another owner's firewall.
+    let enable_output = output("pfctl", &["-E"]).context("enable PF for Gateway routing")?;
+    state.pf_enable_token = Some(parse_pf_enable_token(&enable_output)?);
+    state.pf_active = true;
+    // Persist the token before changing forwarding so stale-supervisor
+    // recovery can release the reference even if the next command fails.
+    write_state(state)?;
     run("sysctl", &["-w", "net.inet.ip.forwarding=1"])?;
+    if !pf_runtime_active() {
+        bail!("PF did not become active with the Gateway anchor after pfctl -E");
+    }
     Ok(())
 }
 
@@ -647,6 +698,7 @@ trait RecoveryOps {
     fn flush_anchor(&mut self, anchor: &str) -> Result<()>;
     fn read_forwarding(&mut self) -> Result<String>;
     fn write_forwarding(&mut self, value: &str) -> Result<()>;
+    fn release_pf(&mut self, token: &str) -> Result<()>;
 }
 
 struct RealRecoveryOps;
@@ -666,6 +718,10 @@ impl RecoveryOps for RealRecoveryOps {
             &["-w", &format!("net.inet.ip.forwarding={value}")],
         )
         .with_context(|| format!("restore forwarding to {value}"))
+    }
+
+    fn release_pf(&mut self, token: &str) -> Result<()> {
+        run("pfctl", &["-X", token]).with_context(|| format!("release PF token {token}"))
     }
 }
 
@@ -696,6 +752,14 @@ fn restore_network_using(
         }
         Ok(_) => {}
         Err(error) => failures.push(format!("read forwarding: {error:#}")),
+    }
+    // Only release our own PF reference. `pfctl -X <token>` decrements the
+    // reference count created by our matching `pfctl -E`, so a PF that was
+    // already enabled before Gateway stays enabled.
+    if let Some(token) = state.pf_enable_token.as_deref() {
+        if let Err(error) = ops.release_pf(token) {
+            failures.push(format!("release PF enable reference: {error:#}"));
+        }
     }
     if let Some(error) = injected_failure {
         failures.push(error);
@@ -1201,6 +1265,8 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         peer: "10.255.0.2".into(),
         local: "10.255.0.1".into(),
         previous_forwarding,
+        pf_enable_token: None,
+        pf_active: false,
         config: config_path.display().to_string(),
         log_dir: dir.display().to_string(),
         block_quic: args.block_quic,
@@ -1318,7 +1384,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         log_line(&dir, "supervisor.log", &format!("ifconfig failed: {error}"));
         return finish_supervisor_recovery(&mut state, &dir, errors);
     }
-    if let Err(error) = install_pf(&state, &dir) {
+    if let Err(error) = install_pf(&mut state, &dir) {
         let mut errors = Vec::new();
         if let Err(error) = child.kill() {
             errors.push(format!("kill sing-box: {error:#}"));
@@ -1338,6 +1404,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
 
     state.state = "running".into();
     state.last_heartbeat_at = now_ms();
+    state.pf_active = pf_runtime_active();
     write_state(&state)?;
     log_line(&dir, "supervisor.log", "gateway running");
 
@@ -1372,6 +1439,18 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         }
         if last_heartbeat.elapsed() >= Duration::from_secs(2) {
             state.last_heartbeat_at = now_ms();
+            state.pf_active = pf_runtime_active();
+            if !state.pf_active {
+                state.exit_reason = Some("pf_unhealthy".into());
+                state.state = "recovering".into();
+                log_line(
+                    &dir,
+                    "supervisor.log",
+                    "PF routing became inactive; recovering Gateway network state",
+                );
+                let _ = write_state(&state);
+                break;
+            }
             if let Err(error) = write_state(&state) {
                 log_line(
                     &dir,
@@ -1946,10 +2025,15 @@ fn tun_inet(tun: &str) -> Option<String> {
 }
 
 fn snapshot_from_state(state: &State) -> GatewaySnapshot {
+    let health = if state.state == "running" && !state.pf_active {
+        GatewayHealth::Stale
+    } else {
+        GatewayHealth::from_persisted_state(&state.state)
+    };
     GatewaySnapshot {
         transport: TransportId::SingBox,
         capabilities: TransportCapabilities::for_transport(TransportId::SingBox),
-        health: GatewayHealth::from_persisted_state(&state.state),
+        health,
         policy: TrafficPolicy::new(state.block_quic),
         traffic: TrafficObservability::singbox(state.block_quic),
         peers: Vec::new(),
@@ -1990,7 +2074,13 @@ fn live_health(state: &State) -> GatewayHealth {
         }
         None => true,
     };
-    if !supervisor_alive || !child_alive || !tun_present || heartbeat_age > 10 || network_changed {
+    if !supervisor_alive
+        || !child_alive
+        || !tun_present
+        || !state.pf_active
+        || heartbeat_age > 10
+        || network_changed
+    {
         GatewayHealth::Stale
     } else {
         GatewayHealth::Running
@@ -2404,6 +2494,8 @@ mod tests {
             peer: "10.255.0.2".into(),
             local: "10.255.0.1".into(),
             previous_forwarding: "0".into(),
+            pf_enable_token: Some("123456789".into()),
+            pf_active: state == "running",
             config: "/tmp/proxybot-test/singbox.json".into(),
             log_dir: "/tmp/proxybot-test".into(),
             block_quic: false,
@@ -2524,11 +2616,18 @@ mod tests {
         legacy.as_object_mut().unwrap().remove("block_quic");
         legacy.as_object_mut().unwrap().remove("handoff_generation");
         legacy.as_object_mut().unwrap().remove("handoff_file");
+        legacy.as_object_mut().unwrap().remove("pf_enable_token");
+        legacy.as_object_mut().unwrap().remove("pf_active");
         let parsed: State = serde_json::from_value(legacy).unwrap();
         assert!(!parsed.block_quic);
         assert_eq!(parsed.handoff_generation, None);
         assert!(parsed.handoff_file.is_empty());
+        assert_eq!(parsed.pf_enable_token, None);
+        assert!(!parsed.pf_active);
         let legacy_snapshot = snapshot_from_state(&parsed);
+        // A legacy running state cannot prove PF is active, so health fails
+        // closed instead of preserving the old false-positive Running view.
+        assert_eq!(legacy_snapshot.health, GatewayHealth::Stale);
         assert!(!legacy_snapshot.policy.block_quic);
         assert_eq!(
             legacy_snapshot.traffic.policy.quic.handling,
@@ -2908,8 +3007,10 @@ mod tests {
         flush_failures: Vec<&'static str>,
         forwarding: Result<String, String>,
         write_failure: bool,
+        release_failure: bool,
         flushed: Vec<String>,
         written: Vec<String>,
+        released: Vec<String>,
     }
 
     impl RecoveryOps for FakeRecoveryOps {
@@ -2934,6 +3035,15 @@ mod tests {
                 Ok(())
             }
         }
+
+        fn release_pf(&mut self, token: &str) -> Result<()> {
+            self.released.push(token.to_string());
+            if self.release_failure {
+                bail!("PF release failed")
+            } else {
+                Ok(())
+            }
+        }
     }
 
     #[test]
@@ -2950,8 +3060,10 @@ mod tests {
             flush_failures: vec!["com.apple/proxybot-rdr"],
             forwarding: Ok("1".into()),
             write_failure: true,
+            release_failure: false,
             flushed: Vec::new(),
             written: Vec::new(),
+            released: Vec::new(),
         };
         let errors = restore_network_using(
             &state,
@@ -2969,6 +3081,7 @@ mod tests {
             ]
         );
         assert_eq!(ops.written, vec!["0"]);
+        assert_eq!(ops.released, vec!["123456789"]);
         assert_eq!(errors.len(), 3);
         assert!(errors
             .iter()
@@ -2984,16 +3097,56 @@ mod tests {
             flush_failures: Vec::new(),
             forwarding: Ok("0".into()),
             write_failure: false,
+            release_failure: false,
             flushed: Vec::new(),
             written: Vec::new(),
+            released: Vec::new(),
         };
         let errors = restore_network_using(&state, &dir, &mut already_restored, None);
         assert!(errors.is_empty());
         assert_eq!(already_restored.flushed.len(), 4);
+        assert_eq!(already_restored.released, vec!["123456789"]);
         assert!(
             already_restored.written.is_empty(),
             "forwarding change by user is not overwritten"
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pf_enable_token_and_status_are_parsed_fail_closed() {
+        let out = "No ALTQ support in kernel\npf enabled\nToken : 14048389287748108828\n";
+        assert_eq!(parse_pf_enable_token(out).unwrap(), "14048389287748108828");
+        assert!(parse_pf_enable_token("pf enabled\n").is_err());
+        assert!(parse_pf_enable_token("Token : not-a-number\n").is_err());
+        assert!(pf_status_enabled("Status: Enabled for 0 days\n"));
+        assert!(!pf_status_enabled("Status: Disabled\n"));
+        assert!(!pf_status_enabled("unexpected output\n"));
+    }
+
+    #[test]
+    fn recovery_reports_pf_release_failure_but_still_flushes_anchor() {
+        let state = test_state("running");
+        let dir = std::env::temp_dir().join(format!(
+            "proxybot-recovery-pf-{}-{}",
+            std::process::id(),
+            now_ms()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let mut ops = FakeRecoveryOps {
+            flush_failures: Vec::new(),
+            forwarding: Ok("1".into()),
+            write_failure: false,
+            release_failure: true,
+            flushed: Vec::new(),
+            written: Vec::new(),
+            released: Vec::new(),
+        };
+        let errors = restore_network_using(&state, &dir, &mut ops, None);
+        assert_eq!(ops.released, vec!["123456789"]);
+        assert_eq!(ops.flushed.len(), 4);
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].contains("PF release failed"));
         let _ = fs::remove_dir_all(&dir);
     }
 

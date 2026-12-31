@@ -644,9 +644,16 @@ async fn run_start(args: StartArgs) -> Result<()> {
     let rules = Arc::new(RwLock::new(rules::Rules::load_or_default(&rules_path)));
     let passthrough = Arc::new(RwLock::new(load_passthrough(&passthrough_path)));
 
-    let handoff_runtime = gateway_handoff::HandoffRuntime::with_key_file(
-        gateway_handoff::default_handoff_file_path(),
-    );
+    // `--data-dir` must bind the handoff verifier to the same private profile
+    // that the root supervisor writes. Falling back to the environment-derived
+    // default here makes isolated/custom profiles silently reject every signed
+    // header and downgrade Gateway captures to local_proxy/unknown.
+    let handoff_file = if std::env::var_os("PROXYBOT_HANDOFF_KEY_FILE").is_some() {
+        gateway_handoff::default_handoff_file_path()
+    } else {
+        gateway_handoff::handoff_file_path(&data_dir)
+    };
+    let handoff_runtime = gateway_handoff::HandoffRuntime::with_key_file(handoff_file);
 
     // Engine runtime owns CA lifecycle, the explicit MITM proxy/capture
     // handler, the transparent adapter and their shutdown/join/port cleanup.

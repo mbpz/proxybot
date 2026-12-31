@@ -162,7 +162,15 @@ pub fn default_handoff_file_path() -> PathBuf {
     }
     // Keep the HMAC key inside the user-private application data directory
     // rather than a predictable path under world-writable /tmp.
-    crate::platform::data_dir().join(DEFAULT_HANDOFF_KEY_FILE_NAME)
+    handoff_file_path(crate::platform::data_dir())
+}
+
+/// Canonical handoff key path for an explicit ProxyBot data directory. Lite's
+/// `start --data-dir` and the root Gateway supervisor must resolve the same
+/// file even when `PROXYBOT_DATA_DIR` is not exported in the unprivileged
+/// process.
+pub fn handoff_file_path(data_dir: impl AsRef<Path>) -> PathBuf {
+    data_dir.as_ref().join(DEFAULT_HANDOFF_KEY_FILE_NAME)
 }
 
 /// Transport family for a handoff. `SingBox` is the current TUN gateway;
@@ -1933,6 +1941,12 @@ mod tests {
         assert!(redacted.contains("x-proxybot-handoff: [redacted]"));
         assert!(!redacted.contains("v1.bad.bad"));
         assert!(redacted.contains("[redacted-handoff-token]"));
+    }
+
+    #[test]
+    fn explicit_handoff_path_is_bound_to_the_supplied_data_directory() {
+        let root = Path::new("/tmp/proxybot-explicit-profile");
+        assert_eq!(handoff_file_path(root), root.join("gateway-handoff.json"));
     }
 
     #[test]
