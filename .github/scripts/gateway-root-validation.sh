@@ -98,7 +98,6 @@ cleanup() {
     if [ -n "$INITIAL_FORWARDING" ]; then
       sysctl -w "net.inet.ip.forwarding=$INITIAL_FORWARDING" >>"$LOG_DIR/cleanup.log" 2>&1
     fi
-    cp -R /tmp/proxybot-gateway "$LOG_DIR/gateway-state-cleanup" 2>/dev/null || true
   else
     echo "CLEANUP_SKIPPED: validation never acquired ownership of gateway/service/pf/forwarding state"
     if [ "$PROBE_ANCHOR_CREATED" = "1" ]; then
@@ -235,10 +234,10 @@ if [ "$LAUNCHD_RC" -eq 0 ]; then
 else
   fail "gateway-launchd-test.sh rc=$LAUNCHD_RC"
 fi
-cp -R /tmp/proxybot-gateway "$LOG_DIR/gateway-state-after-launchd" 2>/dev/null || true
 LATEST_LAUNCHD="$(ls -dt /tmp/proxybot-launchd-test-* 2>/dev/null | head -1 || true)"
-if [ -n "$LATEST_LAUNCHD" ]; then
-  cp -R "$LATEST_LAUNCHD" "$LOG_DIR/launchd-test-logs" 2>/dev/null || true
+if [ -n "$LATEST_LAUNCHD" ] && [ -f "$LATEST_LAUNCHD/run.log" ]; then
+  mkdir -p "$LOG_DIR/launchd-test-logs"
+  cp "$LATEST_LAUNCHD/run.log" "$LOG_DIR/launchd-test-logs/run.log" 2>/dev/null || true
 fi
 if [ -e "$PLIST" ] || launchctl print "system/$LABEL" >/dev/null 2>&1; then
   fail "launchd test left a plist or loaded job"
@@ -301,11 +300,6 @@ if pgrep -f 'proxybot gateway supervise' >/dev/null 2>&1 \
 fi
 pass "B reset: no gateway/supervisor/sing-box process remains"
 if [ -d "$STATE_DIR" ]; then
-  rm -rf "$LOG_DIR/gateway-state-before-injection"
-  if ! cp -R "$STATE_DIR" "$LOG_DIR/gateway-state-before-injection"; then
-    fail "B reset: could not archive $STATE_DIR"
-    exit 1
-  fi
   if ! rm -rf "$STATE_DIR"; then
     fail "B reset: could not remove $STATE_DIR"
     exit 1
@@ -315,7 +309,7 @@ if [ -e "$STATE_DIR" ]; then
   fail "B reset: $STATE_DIR still exists after removal"
   exit 1
 fi
-pass "B reset: archived and removed owned stopped state before injected start"
+pass "B reset: verified idle and removed owned stopped state before injected start"
 
 run_timeout 90 env PROXYBOT_RECOVERY_FAIL=1 PROXYBOT_SINGBOX_BIN="$SINGBOX" \
   "$BIN" gateway start --singbox "$SINGBOX" >"$LOG_DIR/recovery-start.log" 2>&1
@@ -373,7 +367,14 @@ then
   pass "state retained recovery_failed + injected error"
 else
   fail "recovery_failed diagnostic missing"
-  [ -f "$STATE_FILE" ] && cat "$STATE_FILE"
+  if [ -f "$STATE_FILE" ]; then
+    python3 - "$STATE_FILE" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+for key in ("state", "recovery_status", "recovery_errors", "exit_code", "exit_signal", "exit_reason"):
+    print(f"{key}: {d.get(key)}")
+PY
+  fi
 fi
 run_timeout 30 "$BIN" gateway status >"$LOG_DIR/recovery-status-first.log" 2>&1 || true
 if grep -q "recovery_failed" "$LOG_DIR/recovery-status-first.log" \
