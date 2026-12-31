@@ -49,6 +49,15 @@ POLICY = ROOT / ".github/scripts/desktop_community_release_policy.json"
 VERSION_FILE = ROOT / "desktop/Cargo.toml"
 SIDECAR_REL = "ProxyBot.app/Contents/Resources/bin/proxybot"
 APP_REL = "ProxyBot.app"
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from desktop_gate_artifact import (  # noqa: E402
+    ReadOnlyArtifactError,
+    add_artifact_args,
+    prepare_readonly_artifact,
+    resolve_gate_mode,
+)
 
 
 class GateError(Exception):
@@ -344,25 +353,21 @@ def stop_daemon_best_effort(sidecar: Path, profile: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--desktop-binary", required=True, type=Path)
-    parser.add_argument("--gateway-host-program", required=True, type=Path)
+    parser.add_argument("--desktop-binary", type=Path)
+    parser.add_argument("--gateway-host-program", type=Path)
     parser.add_argument("--base-commit", required=True)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--tag", default="desktop-v0.0.1-preview.4")
     parser.add_argument("--version", default="")
+    add_artifact_args(parser)
     args = parser.parse_args()
+    mode = resolve_gate_mode(parser, args)
 
     version = args.version or desktop_version()
     require(
         re.fullmatch(r"[0-9a-f]{40}", args.base_commit) is not None,
         "base commit must be a full 40-char SHA",
     )
-    desktop_binary = args.desktop_binary.resolve()
-    sidecar_source = args.gateway_host_program.resolve()
-    desktop_info = check_macho(desktop_binary, "desktop arm64 binary")
-    sidecar_info = check_macho(sidecar_source, "bundled sidecar source")
-    require(desktop_binary != sidecar_source, "desktop binary and Gateway sidecar must be distinct")
-    require(desktop_info["sha256"] != sidecar_info["sha256"], "desktop/sidecar binaries must be distinct")
 
     out_dir = args.output_dir.resolve()
     require(not out_dir.exists() or not any(out_dir.iterdir()), "evidence output directory must be new/empty")
@@ -386,104 +391,151 @@ def main() -> int:
             "real packaging must not run in contract-test fake mode",
         )
 
-        artifact = work / "artifact"
-        inventory = work / "inventory"
-        inv_proc = run(
-            [
-                sys.executable,
-                str(INVENTORY),
-                "--output-dir",
-                str(inventory),
-                "--require-clear",
-                "--community-release-policy",
-                str(POLICY),
-            ],
-            env=clean_env_base,
-        )
-        require(inv_proc.returncode == 0, f"inventory failed: {output(inv_proc)}")
-        require("COMMUNITY_RELEASE_POLICY: PASS" in output(inv_proc), "community policy marker missing")
+        if mode == "readonly":
+            try:
+                readonly = prepare_readonly_artifact(
+                    artifact_dir=args.artifact_dir,
+                    artifact_tar=args.artifact_tar,
+                    expected_tag=args.tag,
+                    expected_commit=args.base_commit,
+                    expected_version=version,
+                    out_dir=out_dir,
+                    work_dir=work,
+                )
+            except ReadOnlyArtifactError as error:
+                raise GateError(str(error)) from error
+            artifact = readonly.artifact_dir
+            manifest = readonly.manifest
+            archive_name = readonly.archive_path.name
+            archive_path = readonly.archive_path
+            host_meta = manifest["bundle"]["gatewayHostProgram"]
+            require(host_meta["kind"] == "bundled-lite-cli-sidecar", "external artifact did not use bundled CLI kind")
+            require(host_meta["path"] == SIDECAR_REL, "manifest sidecar path mismatch")
+            extracted = readonly.extracted
+            host_member_mode = readonly.host_member_mode
+            desktop_info = readonly.desktop_info
+            sidecar_info = readonly.sidecar_info
+            sidecar_info_packaged = readonly.sidecar_info
+            policy_proc = run(
+                [
+                    sys.executable,
+                    str(COMMUNITY_POLICY),
+                    "verify-artifact",
+                    "--artifact-dir",
+                    str(artifact),
+                    "--policy",
+                    str(POLICY),
+                ],
+                env=clean_env_base,
+            )
+            require(policy_proc.returncode == 0, f"community artifact policy failed: {output(policy_proc)}")
+            require("COMMUNITY_ARTIFACT_VERIFY: PASS" in output(policy_proc), "community artifact marker missing")
+        else:
+            desktop_binary = args.desktop_binary.resolve()
+            sidecar_source = args.gateway_host_program.resolve()
+            desktop_info = check_macho(desktop_binary, "desktop arm64 binary")
+            sidecar_info = check_macho(sidecar_source, "bundled sidecar source")
+            require(desktop_binary != sidecar_source, "desktop binary and Gateway sidecar must be distinct")
+            require(desktop_info["sha256"] != sidecar_info["sha256"], "desktop/sidecar binaries must be distinct")
+            artifact = work / "artifact"
+            inventory = work / "inventory"
+            inv_proc = run(
+                [
+                    sys.executable,
+                    str(INVENTORY),
+                    "--output-dir",
+                    str(inventory),
+                    "--require-clear",
+                    "--community-release-policy",
+                    str(POLICY),
+                ],
+                env=clean_env_base,
+            )
+            require(inv_proc.returncode == 0, f"inventory failed: {output(inv_proc)}")
+            require("COMMUNITY_RELEASE_POLICY: PASS" in output(inv_proc), "community policy marker missing")
 
-        pkg_proc = run(
-            [
-                sys.executable,
-                str(PACKAGE),
-                "package",
-                "--binary",
-                str(desktop_binary),
-                "--gateway-host-program",
-                str(sidecar_source),
-                "--tag",
-                args.tag,
-                "--version",
-                version,
-                "--commit",
-                args.base_commit,
-                "--channel",
-                "preview",
-                "--output-dir",
-                str(artifact),
-                "--inventory-dir",
-                str(inventory),
-            ],
-            env=clean_env_base,
-        )
-        require(pkg_proc.returncode == 0, f"real package failed: {output(pkg_proc)}")
-        require("DESKTOP_PACKAGE_OK" in output(pkg_proc), "package success marker missing")
+            pkg_proc = run(
+                [
+                    sys.executable,
+                    str(PACKAGE),
+                    "package",
+                    "--binary",
+                    str(desktop_binary),
+                    "--gateway-host-program",
+                    str(sidecar_source),
+                    "--tag",
+                    args.tag,
+                    "--version",
+                    version,
+                    "--commit",
+                    args.base_commit,
+                    "--channel",
+                    "preview",
+                    "--output-dir",
+                    str(artifact),
+                    "--inventory-dir",
+                    str(inventory),
+                ],
+                env=clean_env_base,
+            )
+            require(pkg_proc.returncode == 0, f"real package failed: {output(pkg_proc)}")
+            require("DESKTOP_PACKAGE_OK" in output(pkg_proc), "package success marker missing")
 
-        verify_proc = run(
-            [
-                sys.executable,
-                str(PACKAGE),
-                "verify",
-                "--artifact-dir",
-                str(artifact),
-                "--channel",
-                "preview",
-                "--expected-tag",
-                args.tag,
-                "--expected-commit",
-                args.base_commit,
-            ],
-            env=clean_env_base,
-        )
-        require(verify_proc.returncode == 0, f"real verify failed: {output(verify_proc)}")
-        require("DESKTOP_PREVIEW_VERIFY: PASS" in output(verify_proc), "preview verify marker missing")
+            verify_proc = run(
+                [
+                    sys.executable,
+                    str(PACKAGE),
+                    "verify",
+                    "--artifact-dir",
+                    str(artifact),
+                    "--channel",
+                    "preview",
+                    "--expected-tag",
+                    args.tag,
+                    "--expected-commit",
+                    args.base_commit,
+                ],
+                env=clean_env_base,
+            )
+            require(verify_proc.returncode == 0, f"real verify failed: {output(verify_proc)}")
+            require("DESKTOP_PREVIEW_VERIFY: PASS" in output(verify_proc), "preview verify marker missing")
 
-        policy_proc = run(
-            [
-                sys.executable,
-                str(COMMUNITY_POLICY),
-                "verify-artifact",
-                "--artifact-dir",
-                str(artifact),
-                "--policy",
-                str(POLICY),
-            ],
-            env=clean_env_base,
-        )
-        require(policy_proc.returncode == 0, f"community artifact policy failed: {output(policy_proc)}")
-        require("COMMUNITY_ARTIFACT_VERIFY: PASS" in output(policy_proc), "community artifact marker missing")
+            policy_proc = run(
+                [
+                    sys.executable,
+                    str(COMMUNITY_POLICY),
+                    "verify-artifact",
+                    "--artifact-dir",
+                    str(artifact),
+                    "--policy",
+                    str(POLICY),
+                ],
+                env=clean_env_base,
+            )
+            require(policy_proc.returncode == 0, f"community artifact policy failed: {output(policy_proc)}")
+            require("COMMUNITY_ARTIFACT_VERIFY: PASS" in output(policy_proc), "community artifact marker missing")
 
-        manifest = json.loads((artifact / "release-manifest.json").read_text(encoding="utf-8"))
-        archive_name = manifest["archive"]["name"]
-        archive_path = artifact / archive_name
-        host_meta = manifest["bundle"]["gatewayHostProgram"]
-        require(host_meta["kind"] == "bundled-lite-cli-sidecar", "real package did not use bundled CLI kind")
-        require(host_meta["path"] == SIDECAR_REL, "manifest sidecar path mismatch")
+            manifest = json.loads((artifact / "release-manifest.json").read_text(encoding="utf-8"))
+            archive_name = manifest["archive"]["name"]
+            archive_path = artifact / archive_name
+            host_meta = manifest["bundle"]["gatewayHostProgram"]
+            require(host_meta["kind"] == "bundled-lite-cli-sidecar", "real package did not use bundled CLI kind")
+            require(host_meta["path"] == SIDECAR_REL, "manifest sidecar path mismatch")
 
-        extracted = work / "extracted"
-        extracted.mkdir()
-        with tarfile.open(archive_path, "r:gz") as handle:
-            members = {member.name: member for member in handle.getmembers()}
-            host_member = members[SIDECAR_REL]
-            sidecar_bytes = handle.extractfile(host_member).read()
-            handle.extractall(extracted, filter="data")
-        require(host_member.mode & 0o111, "tar sidecar mode lost executable bit")
-        require(sha256_bytes(sidecar_bytes) == host_meta["sha256"], "packaged sidecar sha mismatch")
-        require(len(sidecar_bytes) == host_meta["bytes"], "packaged sidecar bytes mismatch")
-        extracted_sidecar = extracted / SIDECAR_REL
-        sidecar_info_packaged = check_macho(extracted_sidecar, "packaged bundled sidecar")
-        require(sidecar_info_packaged["sha256"] == host_meta["sha256"], "packaged sidecar Mach-O hash mismatch")
+            extracted = work / "extracted"
+            extracted.mkdir()
+            with tarfile.open(archive_path, "r:gz") as handle:
+                members = {member.name: member for member in handle.getmembers()}
+                host_member = members[SIDECAR_REL]
+                sidecar_bytes = handle.extractfile(host_member).read()
+                handle.extractall(extracted, filter="data")
+            require(host_member.mode & 0o111, "tar sidecar mode lost executable bit")
+            require(sha256_bytes(sidecar_bytes) == host_meta["sha256"], "packaged sidecar sha mismatch")
+            require(len(sidecar_bytes) == host_meta["bytes"], "packaged sidecar bytes mismatch")
+            host_member_mode = host_member.mode
+            extracted_sidecar = extracted / SIDECAR_REL
+            sidecar_info_packaged = check_macho(extracted_sidecar, "packaged bundled sidecar")
+            require(sidecar_info_packaged["sha256"] == host_meta["sha256"], "packaged sidecar Mach-O hash mismatch")
 
         source_app = extracted / APP_REL
         apps_app = apps / APP_REL
@@ -500,6 +552,8 @@ def main() -> int:
                 str(Path.home()): "<home>",
             }
         )
+        if mode == "readonly":
+            replacements[str(readonly.archive_path)] = "<artifact-tar>"
 
         codesign_verify = run(
             ["/usr/bin/codesign", "--verify", "--deep", "--strict", "--verbose=2", str(apps_app)],
@@ -971,6 +1025,7 @@ def main() -> int:
         record = {
             "schemaVersion": 1,
             "task": "MIN-53",
+            "artifactMode": "readonly-external" if mode == "readonly" else "local-package",
             "baseCommit": args.base_commit,
             "worktree": "<repo>/.agents/worktrees/dsh-min53-gateway-host",
             "tagString": args.tag,
@@ -987,7 +1042,7 @@ def main() -> int:
                 "desktop": desktop_info,
                 "sidecarSource": sidecar_info,
                 "packagedSidecar": sidecar_info_packaged,
-                "packagedSidecarTarMode": oct(host_member.mode & 0o777),
+                "packagedSidecarTarMode": oct(host_member_mode & 0o777),
                 "desktopFile": sanitize(output(file_desktop), replacements).strip(),
                 "sidecarFile": sanitize(output(file_sidecar), replacements).strip(),
             },
@@ -1007,12 +1062,23 @@ def main() -> int:
                 ).strip(),
                 "claim": "ad-hoc credential-free bundle integrity only; not Developer ID/notarized/Gatekeeper",
             },
-            "packagingCommands": {
-                "inventory": "desktop_release_inventory.py --require-clear --community-release-policy <policy> (community mode PASS)",
-                "packageVerify": "desktop_release_package.py verify --channel preview ... PASS",
-                "communityPolicy": "desktop_community_release_policy.py verify-artifact ... PASS",
-                "fakeMode": False,
-            },
+            "packagingCommands": (
+                {
+                    "mode": "readonly-external",
+                    "inventory": "NOT CALLED",
+                    "package": "NOT CALLED (read-only published artifact mode)",
+                    "packageVerify": "NOT CALLED (independent read-only verification in desktop_gate_artifact.py)",
+                    "communityPolicy": "desktop_community_release_policy.py verify-artifact ... PASS (read-only)",
+                    "fakeMode": False,
+                }
+                if mode == "readonly"
+                else {
+                    "inventory": "desktop_release_inventory.py --require-clear --community-release-policy <policy> (community mode PASS)",
+                    "packageVerify": "desktop_release_package.py verify --channel preview ... PASS",
+                    "communityPolicy": "desktop_community_release_policy.py verify-artifact ... PASS",
+                    "fakeMode": False,
+                }
+            ),
             "environment": {
                 "hostArch": os.uname().machine,
                 "os": os.uname().sysname + " " + os.uname().release,
@@ -1043,8 +1109,13 @@ def main() -> int:
             f"sidecar manifest kind: {host_meta['kind']}",
             f"sidecar manifest sha256: {host_meta['sha256']}",
             f"sidecar manifest bytes: {host_meta['bytes']}",
-            f"sidecar tar mode: {oct(host_member.mode & 0o777)}",
-            f"packager verify: PASS; community policy verify-artifact: PASS; no fake ad-hoc mode",
+            f"sidecar tar mode: {oct(host_member_mode & 0o777)}",
+            (
+                "read-only external published artifact mode (no package.py/inventory call); "
+                "community policy verify-artifact: PASS; no fake ad-hoc mode"
+                if mode == "readonly"
+                else "packager verify: PASS; community policy verify-artifact: PASS; no fake ad-hoc mode"
+            ),
             f"codesign --verify --deep --strict: PASS rc={codesign_verify.returncode}",
             f"codesign tampered sidecar reject: rc={tampered_verify.returncode}",
             "App launch env: PROXYBOT_GATEWAY_HOST_PROGRAM ABSENT (no host env); LaunchServices used",

@@ -15,6 +15,56 @@ export PYTHONDONTWRITEBYTECODE=1
 # correctly refuses. Real arm64 binaries are signed/verified by release runs.
 export D6H_ALLOW_FAKE_ADHOC=1
 
+# The contract's production validators use Python's stdlib tomllib (3.11+)
+# and the workflow assertions require PyYAML. Select a compatible interpreter
+# and put a `python3` shim first on PATH so validators, helpers and
+# subprocesses agree even when the caller's PATH resolves `python3` to macOS
+# system Python 3.9 (no tomllib). Explicitly requesting PYTHON=/path/to/python3.12
+# still takes precedence; otherwise prefer an interpreter that also has yaml.
+CONTRACT_PYTHON=""
+FALLBACK_PYTHON=""
+python_candidates=(
+  python3.12 python3.11 python3
+  /opt/homebrew/bin/python3.12 /opt/homebrew/bin/python3.11
+  /usr/local/bin/python3.12 /usr/local/bin/python3.11 /usr/local/bin/python3
+  "$HOME/.pyenv/shims/python3.12" "$HOME/.pyenv/shims/python3.11" "$HOME/.pyenv/shims/python3"
+  "$HOME"/.pyenv/versions/*/bin/python3.12 "$HOME"/.pyenv/versions/*/bin/python3.11
+)
+if [[ -n "${PYTHON:-}" ]]; then
+  if command -v "$PYTHON" >/dev/null 2>&1 \
+    && "$PYTHON" -c 'import tomllib' >/dev/null 2>&1; then
+    CONTRACT_PYTHON="$(command -v "$PYTHON")"
+  fi
+fi
+if [[ -z "$CONTRACT_PYTHON" ]]; then
+  for candidate in "${python_candidates[@]}"; do
+    [[ -n "$candidate" ]] || continue
+    if command -v "$candidate" >/dev/null 2>&1 \
+      && "$candidate" -c 'import tomllib' >/dev/null 2>&1; then
+      resolved="$(command -v "$candidate")"
+      if [[ -z "$FALLBACK_PYTHON" ]]; then
+        FALLBACK_PYTHON="$resolved"
+      fi
+      if "$candidate" -c 'import yaml' >/dev/null 2>&1; then
+        CONTRACT_PYTHON="$resolved"
+        break
+      fi
+    fi
+  done
+fi
+if [[ -z "$CONTRACT_PYTHON" ]]; then
+  CONTRACT_PYTHON="$FALLBACK_PYTHON"
+fi
+if [[ -z "$CONTRACT_PYTHON" ]]; then
+  echo "FAIL: Desktop release contract requires Python 3.11+ (tomllib/yaml); set PYTHON=/path/to/python3.12" >&2
+  exit 1
+fi
+PYTHON_SHIM="$TMP/python-bin"
+mkdir -p "$PYTHON_SHIM"
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$CONTRACT_PYTHON" > "$PYTHON_SHIM/python3"
+chmod +x "$PYTHON_SHIM/python3"
+export PATH="$PYTHON_SHIM:$PATH"
+
 VALIDATOR="$ROOT/.github/scripts/validate-desktop-release-tag.sh"
 INVENTORY="$ROOT/.github/scripts/desktop_release_inventory.py"
 PACKAGE="$ROOT/.github/scripts/desktop_release_package.py"
@@ -1832,7 +1882,16 @@ for secret in FAKE_SECRET_P12_VALUE FAKE_SECRET_P12_PASSWORD FAKE_SECRET_KEYCHAI
 done
 pass "signing preflight: preview unsigned, stable BLOCKED without secrets, READY only with names+tools, no secret output"
 
-# 6. Workflow YAML parse + security/semantic assertions (PyYAML).
+# 6. T02 gate read-only published-artifact verification/CLI regression
+# (synthetic fixtures + subprocess spy only; no packaging or App launch).
+PYTHONDONTWRITEBYTECODE=1 python3 -I "$ROOT/desktop/scripts/test_desktop_gate_artifact.py" \
+  > "$TMP/t02-readonly-gates.out" 2>&1 \
+  || { cat "$TMP/t02-readonly-gates.out" >&2; fail "T02 read-only gate regression failed"; }
+grep -q '^OK' "$TMP/t02-readonly-gates.out" \
+  || fail "T02 read-only gate regression did not report OK"
+pass "T02 gate read-only artifact CLI/verification regression"
+
+# 7. Workflow YAML parse + security/semantic assertions (PyYAML).
 python3 - "$ROOT" <<'PY'
 from pathlib import Path
 import sys
