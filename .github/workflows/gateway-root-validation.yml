@@ -58,6 +58,19 @@ jobs:
           cargo build --release --locked --manifest-path minimal/Cargo.toml
           ./minimal/target/release/proxybot --version | tee "$RUNNER_TEMP/proxybot-gateway-root/proxybot-version.txt"
 
+      - name: Test root validation artifact sanitizer
+        shell: bash
+        timeout-minutes: 3
+        run: python3 .github/scripts/gateway_root_validation_artifact_test.py
+
+      - name: Run workspace crate tests
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/proxybot-gateway-root"
+          cargo test --locked --manifest-path crates/Cargo.toml 2>&1 | tee "$LOG/crates-test.log"
+
       - name: Build isolated test sing-box (GPL-3.0, test-only, never bundled)
         shell: bash
         timeout-minutes: 20
@@ -87,7 +100,10 @@ jobs:
           set -euo pipefail
           LOG="$RUNNER_TEMP/proxybot-gateway-root"
           BIN="$PWD/minimal/target/release/proxybot"
-          "$BIN" start --no-open --lan-ip 127.0.0.1 >"$LOG/proxybot-server.log" 2>&1 &
+          PROFILE="$RUNNER_TEMP/proxybot-gateway-root-profile"
+          rm -rf "$PROFILE"
+          mkdir -p "$PROFILE"
+          "$BIN" start --no-open --lan-ip 127.0.0.1 --data-dir "$PROFILE" >"$LOG/proxybot-server.log" 2>&1 &
           PID=$!
           echo "$PID" >"$LOG/proxybot-server.pid"
           ready=0
@@ -131,12 +147,34 @@ jobs:
           LOG="$RUNNER_TEMP/proxybot-gateway-root"
           BIN="$PWD/minimal/target/release/proxybot"
           SINGBOX="$RUNNER_TEMP/singbox-src/sing-box"
+          PROFILE="$RUNNER_TEMP/proxybot-gateway-root-profile"
           sudo -n env \
             PATH="$PATH" \
             PROXYBOT_BIN="$BIN" \
             PROXYBOT_SINGBOX_BIN="$SINGBOX" \
+            PROXYBOT_DATA_DIR="$PROFILE" \
+            GATEWAY_ROOT_PROFILE_DIR="$PROFILE" \
             GATEWAY_ROOT_LOG_DIR="$LOG" \
             bash .github/scripts/gateway-root-validation.sh
+
+      - name: Run isolated WireGuard peer CLI matrix
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/proxybot-gateway-root"
+          BIN="$PWD/minimal/target/release/proxybot"
+          WORK="$RUNNER_TEMP/proxybot-peer-matrix"
+          rm -rf "$WORK"
+          mkdir -p "$WORK"
+          python3 .github/scripts/t07_wireguard_peer_matrix.py \
+            --bin "$BIN" \
+            --work-dir "$WORK" \
+            --log "$LOG/wireguard-peer-matrix.log" \
+            --report "$LOG/wireguard-peer-matrix.json" \
+            --label "github-hosted-${{ runner.os }}-${{ runner.arch }}"
+          cat "$LOG/wireguard-peer-matrix.log"
+          rm -rf "$WORK"
 
       - name: Cleanup runner gateway state
         if: always()
@@ -249,16 +287,22 @@ jobs:
         run: |
           set -euo pipefail
           LOG="$RUNNER_TEMP/proxybot-gateway-root"
+          PROFILE="$RUNNER_TEMP/proxybot-gateway-root-profile"
           OWNED=0
           if [ -f "$LOG/cleanup-owned" ]; then
             OWNED=1
           fi
           sudo -n rm -rf "$LOG"
+          sudo -n rm -rf "$PROFILE"
           if [ "$OWNED" -eq 1 ]; then
             sudo -n rm -rf /tmp/proxybot-gateway
           fi
           if [ -e "$LOG" ]; then
             echo "raw validation log directory still exists" >&2
+            exit 1
+          fi
+          if [ -e "$PROFILE" ]; then
+            echo "raw validation profile directory still exists" >&2
             exit 1
           fi
           if [ "$OWNED" -eq 1 ] && [ -e /tmp/proxybot-gateway ]; then
