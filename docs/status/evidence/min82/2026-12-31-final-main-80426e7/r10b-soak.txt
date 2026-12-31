@@ -1,0 +1,70 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (crates/target/debug/build/proxybot-engine/90011689bf61a628/out/proxybot_engine-90011689bf61a628)
+
+running 4 tests
+test gateway::wireguard_runtime::tests::r10b_detached_daemon_key_lifecycle_process_e2e ... ok
+test gateway::wireguard_runtime::tests::r10b_detached_daemon_soak_with_resource_sampling ... R10B-SOAK baseline daemon=R10bSample { rss_kb: 5904, cpu_percent: 7.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 9648, cpu_percent: 8.7, fds: 22, threads: 23 }
+R10B-SOAK round=1 daemon=R10bSample { rss_kb: 6256, cpu_percent: 4.7, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10512, cpu_percent: 3.3, fds: 25, threads: 23 }
+R10B-SOAK round=16 daemon=R10bSample { rss_kb: 6816, cpu_percent: 0.9, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10960, cpu_percent: 0.1, fds: 25, threads: 23 }
+R10B-SOAK final rounds=16 elapsed_ms=32142 daemon=R10bSample { rss_kb: 6816, cpu_percent: 0.6, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10960, cpu_percent: 0.0, fds: 25, threads: 23 } daemon_cpu=0.6% proxy_cpu=0.0% state_counters=http_captured=16 tcp_accepted=16 tcp_active=0 tcp_dropped=0 dns_queries=16 dns_relayed=16 dns_failures=0
+ok
+test gateway::wireguard_runtime::tests::r10b_slow_sink_rounds_soak ... R10B-SLOW-SOAK rounds=3 sent_bytes=[400732, 400732, 400732] baseline=R10bSample { rss_kb: 14176, cpu_percent: 0.0, fds: 8, threads: 2 } final=R10bSample { rss_kb: 15584, cpu_percent: 2.0, fds: 8, threads: 2 }
+ok
+test gateway::wireguard_runtime::tests::r10b_tls_mitm_soak_with_resource_sampling ... R10B-TLS-SOAK rounds=12 elapsed_ms=11221 baseline=R10bSample { rss_kb: 21136, cpu_percent: 13.7, fds: 26, threads: 8 } final=R10bSample { rss_kb: 21312, cpu_percent: 2.0, fds: 25, threads: 8 } captured_rows=12 session_count=12 https_captured=12 tcp_active=0 tcp_dropped=0
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 192 filtered out; finished in 52.01s
+
+     Running tests/engine_contract.rs (crates/target/debug/build/proxybot-engine/08e5e8a213e99020/out/engine_contract-08e5e8a213e99020)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/gateway_compat_contract.rs (crates/target/debug/build/proxybot-engine/d8c8d5d432267630/out/gateway_compat_contract-d8c8d5d432267630)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/gateway_lease_contract.rs (crates/target/debug/build/proxybot-engine/f24aa91ecdee0cfe/out/gateway_lease_contract-f24aa91ecdee0cfe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/gateway_runtime_contract.rs (crates/target/debug/build/proxybot-engine/f869c37521b5e11b/out/gateway_runtime_contract-f869c37521b5e11b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/min39_profile.rs (crates/target/debug/build/proxybot-engine/e6c51c81dc181e66/out/min39_profile-e6c51c81dc181e66)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/min50_review.rs (crates/target/debug/build/proxybot-engine/af919e0b852c5362/out/min50_review-af919e0b852c5362)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/min51_review.rs (crates/target/debug/build/proxybot-engine/25680f7d994b4fec/out/min51_review-25680f7d994b4fec)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests/min65_ca_page.rs (crates/target/debug/build/proxybot-engine/449c632088ab3101/out/min65_ca_page-449c632088ab3101)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/runtime_contract.rs (crates/target/debug/build/proxybot-engine/0f0e27bb8f8878a8/out/runtime_contract-0f0e27bb8f8878a8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s

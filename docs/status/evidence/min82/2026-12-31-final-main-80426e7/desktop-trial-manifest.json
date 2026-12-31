@@ -1,0 +1,16 @@
+{
+  "kind": "desktop-trial-ci-only",
+  "binary": "proxybot-desktop-trial-macos-arm64",
+  "sha256": "26851d788d1d01947792ed9e9eac9f1aa8b9ff060d1cd3f99010c0139d888e92",
+  "bytes": 58974080,
+  "commit": "80426e776c7446ffa24f21be6239e359fe9238e5",
+  "event": "workflow_dispatch",
+  "run_id": "52916815283",
+  "run_attempt": "1",
+  "repository": "mbpz/proxybot",
+  "run_url": "https://github.com/mbpz/proxybot/actions/runs/52916815283",
+  "github_sha": "80426e776c7446ffa24f21be6239e359fe9238e5",
+  "pr_head_sha": "",
+  "desktop_version": "0.0.1",
+  "note": "CI-only trial GUI binary for T11 performance recheck. No tag/release/publish/signing; not Preview or stable."
+}
