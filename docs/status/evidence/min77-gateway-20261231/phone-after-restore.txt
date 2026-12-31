@@ -12,4 +12,5 @@ Proxy settings: NONE
  validatedInternetAccess trusted
 downloaded_ca_present=
 owner_standard_ui: ProxyBot Local CA removed from Trusted credentials -> User; user list empty; Chrome https://example.com/?post_restore_min77=1 opened with no warning.
-known_MIUI_boundary: a pre-existing saved-network config field may still print HTTP proxy: [192.168.3.207] 18788; effective settings above show proxy NONE/null and DHCP; normal reboot clears the cached field.
+before_normal_reboot: a pre-existing saved-network config field could still print HTTP proxy: [192.168.3.207] 18788 while effective settings showed proxy NONE/null and DHCP.
+normal_reboot: performed by owner/supervisor (adb reboot); sys.boot_completed=1, device unlocked by owner; dumpsys wifi after reboot shows validatedInternetAccess trusted, IP assignment DHCP, Proxy settings NONE, and the old saved HTTP proxy cache field no longer appears; global http_proxy=null, always_on_vpn_app=null.
