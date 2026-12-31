@@ -39,6 +39,8 @@ mod singbox_config;
 #[cfg(target_os = "macos")]
 mod tun_probe;
 #[cfg(target_os = "macos")]
+mod tun_ipv6_smoke;
+#[cfg(target_os = "macos")]
 mod tun_pcap_smoke;
 mod web;
 #[cfg(test)]
@@ -107,6 +109,10 @@ enum Command {
     #[cfg(target_os = "macos")]
     #[command(hide = true)]
     TunPcapSmoke(tun_pcap_smoke::TunPcapSmokeArgs),
+    /// Experimental IPv6 TUN/pf/observer smoke (root).
+    #[cfg(target_os = "macos")]
+    #[command(hide = true)]
+    TunIpv6Smoke(tun_ipv6_smoke::TunIpv6SmokeArgs),
 }
 
 #[derive(Args)]
@@ -294,6 +300,8 @@ async fn main() -> Result<()> {
         Command::TunProbe(args) => tun_probe::run(args),
         #[cfg(target_os = "macos")]
         Command::TunPcapSmoke(args) => tun_pcap_smoke::run(args),
+        #[cfg(target_os = "macos")]
+        Command::TunIpv6Smoke(args) => tun_ipv6_smoke::run(args),
     }
 }
 

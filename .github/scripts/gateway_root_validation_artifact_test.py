@@ -70,6 +70,17 @@ class ArtifactExportTests(unittest.TestCase):
                 "TUN_PCAP_SMOKE_RESULT: PASS\n",
                 encoding="utf-8",
             )
+            (source / "tun-ipv6-smoke.log").write_text(
+                "TUN_IPV6_SMOKE: PASS\nTUN_IPV6_SMOKE_RESULT: PASS\n",
+                encoding="utf-8",
+            )
+            (source / "ipv6-probe.log").write_text(
+                "iface=en0\nusable_global_or_ula=1\n", encoding="utf-8"
+            )
+            (source / "ipv6-gateway-inject.log").write_text(
+                "TUN_IPV6_SMOKE: PASS\n", encoding="utf-8"
+            )
+            (source / "initial-forwarding6").write_text("0\n", encoding="utf-8")
             (source / "recovery-stop-first.log").write_text(
                 "injected stop failed as expected\n", encoding="utf-8"
             )
@@ -116,11 +127,15 @@ class ArtifactExportTests(unittest.TestCase):
                 [
                     "cleanup.log",
                     "gateway-launchd-test.out",
+                    "initial-forwarding6",
+                    "ipv6-gateway-inject.log",
+                    "ipv6-probe.log",
                     "launchd-test-logs/run.log",
                     "recovery-stop-first.log",
                     "run.log",
                     "sanitized-manifest.sha256",
                     "singbox-version.txt",
+                    "tun-ipv6-smoke.log",
                     "tun-pcap-smoke.log",
                     "validation-summary.txt",
                 ],

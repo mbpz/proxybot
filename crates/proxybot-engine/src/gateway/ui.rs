@@ -441,7 +441,7 @@ mod tests {
         assert_eq!(traffic.policy.quic.inspection, "uninspected");
         assert_eq!(traffic.policy.ipv4_other.handling, "unknown");
         assert_eq!(traffic.policy.ipv4_other.inspection, "unknown");
-        assert_eq!(traffic.policy.ipv6.handling, "unsupported");
+        assert_eq!(traffic.policy.ipv6.handling, "unknown");
         assert_eq!(traffic.counters, GatewayCountersView::default());
         assert_eq!(traffic.counters.http_captured, None);
         assert_eq!(traffic.counters.dns_relayed, None);
