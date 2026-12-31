@@ -1,10 +1,11 @@
 # MIN-85 / T14 final evidence slot
 
-- **State:** OPEN — awaiting final evidence
-- **Affects:** `xiaomi9-t14`
+- **State:** OPEN — final mandatory cleanup gate, BLOCKED
+- **Affects:** `xiaomi9-t14` (BLOCKED, acceptanceClass=release-blocking)
 - **Current status:** Todo/BLOCKED. A supplemental Mi 9 cleanup record
   (proxy off/DHCP/WIFI VALIDATED/user CA=0) is not the final gate; T14 must
-  run after T05/T06/T07/T15 complete.
+  run after T05/T06/T07/T15 physical/privileged tests complete. 当前
+  验收分类为当前承诺·阻塞发布（MIN-85 open），不写 PASS。
 
 ## Required final evidence
 

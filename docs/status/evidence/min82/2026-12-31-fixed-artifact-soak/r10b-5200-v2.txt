@@ -1,0 +1,77 @@
+   Compiling memchr v2.8.4
+   Compiling regex-syntax v0.8.12
+   Compiling libloading v0.8.9
+   Compiling bitflags v1.3.2
+   Compiling errno v0.2.8
+   Compiling proxybot-core v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/min82-fixed-artifact-soak/crates/proxybot-core)
+   Compiling smoltcp v0.14.0
+   Compiling aho-corasick v1.1.5
+   Compiling regex-automata v0.4.19
+   Compiling regex v1.13.2
+   Compiling pcap v2.5.0
+   Compiling proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/min82-fixed-artifact-soak/crates/proxybot-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.63s
+     Running unittests src/lib.rs (/Users/doug/ai/system/proxybot/crates/target/debug/build/proxybot-engine/8f87e2183dd749f9/out/proxybot_engine-8f87e2183dd749f9)
+
+running 1 test
+R10B-SOAK binary=/private/tmp/proxybot-min82-fixed-artifact-954b49d/extract/proxybot source=PROXYBOT_BIN min_rounds=5200 min_wall_ms=0
+R10B-SOAK baseline daemon=R10bSample { rss_kb: 5968, cpu_percent: 7.4, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 9520, cpu_percent: 5.7, fds: 22, threads: 23 }
+R10B-SOAK round=1 daemon=R10bSample { rss_kb: 6320, cpu_percent: 4.8, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10432, cpu_percent: 2.3, fds: 25, threads: 23 }
+R10B-SOAK progress round=100 daemon=R10bSample { rss_kb: 8416, cpu_percent: 1.1, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10960, cpu_percent: 0.9, fds: 25, threads: 23 }
+R10B-SOAK progress round=200 daemon=R10bSample { rss_kb: 8512, cpu_percent: 1.7, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11008, cpu_percent: 0.8, fds: 25, threads: 23 }
+R10B-SOAK progress round=300 daemon=R10bSample { rss_kb: 8544, cpu_percent: 1.4, fds: 16, threads: 12 } proxy=R10bSample { rss_kb: 11104, cpu_percent: 1.2, fds: 25, threads: 23 }
+R10B-SOAK progress round=400 daemon=R10bSample { rss_kb: 8576, cpu_percent: 1.7, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11168, cpu_percent: 1.3, fds: 25, threads: 23 }
+test gateway::wireguard_runtime::tests::r10b_detached_daemon_soak_with_resource_sampling has been running for over 60 seconds
+R10B-SOAK progress round=500 daemon=R10bSample { rss_kb: 8576, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11216, cpu_percent: 1.0, fds: 25, threads: 23 }
+R10B-SOAK progress round=600 daemon=R10bSample { rss_kb: 8576, cpu_percent: 1.6, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11296, cpu_percent: 1.4, fds: 25, threads: 23 }
+R10B-SOAK progress round=700 daemon=R10bSample { rss_kb: 8672, cpu_percent: 1.6, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11376, cpu_percent: 1.3, fds: 25, threads: 23 }
+R10B-SOAK progress round=800 daemon=R10bSample { rss_kb: 8672, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11440, cpu_percent: 1.2, fds: 25, threads: 23 }
+R10B-SOAK progress round=900 daemon=R10bSample { rss_kb: 8672, cpu_percent: 1.3, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11504, cpu_percent: 0.9, fds: 25, threads: 23 }
+R10B-SOAK progress round=1000 daemon=R10bSample { rss_kb: 8672, cpu_percent: 1.9, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11568, cpu_percent: 1.6, fds: 25, threads: 23 }
+R10B-SOAK progress round=1100 daemon=R10bSample { rss_kb: 8672, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11648, cpu_percent: 1.4, fds: 25, threads: 23 }
+R10B-SOAK progress round=1200 daemon=R10bSample { rss_kb: 8688, cpu_percent: 1.8, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11712, cpu_percent: 1.8, fds: 25, threads: 23 }
+R10B-SOAK progress round=1300 daemon=R10bSample { rss_kb: 8688, cpu_percent: 1.7, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11808, cpu_percent: 1.3, fds: 25, threads: 23 }
+R10B-SOAK progress round=1400 daemon=R10bSample { rss_kb: 8688, cpu_percent: 1.4, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11872, cpu_percent: 1.2, fds: 25, threads: 23 }
+R10B-SOAK progress round=1500 daemon=R10bSample { rss_kb: 8688, cpu_percent: 1.6, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11920, cpu_percent: 1.2, fds: 25, threads: 23 }
+R10B-SOAK progress round=1600 daemon=R10bSample { rss_kb: 6768, cpu_percent: 1.0, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10528, cpu_percent: 0.8, fds: 25, threads: 23 }
+R10B-SOAK progress round=1700 daemon=R10bSample { rss_kb: 6512, cpu_percent: 1.1, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10608, cpu_percent: 1.0, fds: 25, threads: 23 }
+R10B-SOAK progress round=1800 daemon=R10bSample { rss_kb: 6512, cpu_percent: 1.7, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10688, cpu_percent: 1.8, fds: 25, threads: 23 }
+R10B-SOAK progress round=1900 daemon=R10bSample { rss_kb: 6544, cpu_percent: 1.6, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10736, cpu_percent: 1.7, fds: 25, threads: 23 }
+R10B-SOAK progress round=2000 daemon=R10bSample { rss_kb: 6544, cpu_percent: 1.6, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10864, cpu_percent: 1.8, fds: 25, threads: 23 }
+R10B-SOAK progress round=2100 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.9, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10928, cpu_percent: 2.1, fds: 25, threads: 23 }
+R10B-SOAK progress round=2200 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 10992, cpu_percent: 1.6, fds: 25, threads: 23 }
+R10B-SOAK progress round=2300 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11056, cpu_percent: 1.9, fds: 25, threads: 23 }
+R10B-SOAK progress round=2400 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11120, cpu_percent: 2.0, fds: 25, threads: 23 }
+R10B-SOAK progress round=2500 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.4, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11184, cpu_percent: 1.8, fds: 25, threads: 23 }
+R10B-SOAK progress round=2600 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.4, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11248, cpu_percent: 1.7, fds: 25, threads: 23 }
+R10B-SOAK progress round=2700 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.4, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11312, cpu_percent: 2.4, fds: 25, threads: 23 }
+R10B-SOAK progress round=2800 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11376, cpu_percent: 1.8, fds: 25, threads: 23 }
+R10B-SOAK progress round=2900 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.9, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11440, cpu_percent: 2.4, fds: 25, threads: 23 }
+R10B-SOAK progress round=3000 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.6, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11488, cpu_percent: 2.3, fds: 25, threads: 23 }
+R10B-SOAK progress round=3100 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.3, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11568, cpu_percent: 2.1, fds: 25, threads: 23 }
+R10B-SOAK progress round=3200 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.9, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11632, cpu_percent: 2.1, fds: 25, threads: 23 }
+R10B-SOAK progress round=3300 daemon=R10bSample { rss_kb: 6592, cpu_percent: 1.4, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11696, cpu_percent: 2.4, fds: 25, threads: 23 }
+R10B-SOAK progress round=3400 daemon=R10bSample { rss_kb: 6592, cpu_percent: 1.7, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11760, cpu_percent: 2.4, fds: 25, threads: 23 }
+R10B-SOAK progress round=3500 daemon=R10bSample { rss_kb: 6592, cpu_percent: 1.7, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11824, cpu_percent: 2.1, fds: 25, threads: 23 }
+R10B-SOAK progress round=3600 daemon=R10bSample { rss_kb: 6592, cpu_percent: 1.3, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11872, cpu_percent: 2.2, fds: 25, threads: 23 }
+R10B-SOAK progress round=3700 daemon=R10bSample { rss_kb: 6592, cpu_percent: 1.6, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11952, cpu_percent: 2.1, fds: 25, threads: 23 }
+R10B-SOAK progress round=3800 daemon=R10bSample { rss_kb: 6592, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12000, cpu_percent: 1.7, fds: 25, threads: 23 }
+R10B-SOAK progress round=3900 daemon=R10bSample { rss_kb: 6592, cpu_percent: 1.9, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12080, cpu_percent: 2.3, fds: 25, threads: 23 }
+R10B-SOAK progress round=4000 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.8, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12064, cpu_percent: 2.0, fds: 25, threads: 23 }
+R10B-SOAK progress round=4100 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12064, cpu_percent: 1.9, fds: 25, threads: 23 }
+R10B-SOAK progress round=4200 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.8, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12064, cpu_percent: 1.7, fds: 25, threads: 23 }
+R10B-SOAK progress round=4300 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.7, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12064, cpu_percent: 2.0, fds: 25, threads: 23 }
+R10B-SOAK progress round=4400 daemon=R10bSample { rss_kb: 6560, cpu_percent: 1.1, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12064, cpu_percent: 2.0, fds: 25, threads: 23 }
+R10B-SOAK progress round=4500 daemon=R10bSample { rss_kb: 6544, cpu_percent: 1.5, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12064, cpu_percent: 2.6, fds: 25, threads: 23 }
+R10B-SOAK progress round=4600 daemon=R10bSample { rss_kb: 6544, cpu_percent: 1.1, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12064, cpu_percent: 1.8, fds: 25, threads: 23 }
+R10B-SOAK progress round=4700 daemon=R10bSample { rss_kb: 6544, cpu_percent: 1.0, fds: 16, threads: 12 } proxy=R10bSample { rss_kb: 12064, cpu_percent: 1.7, fds: 25, threads: 23 }
+R10B-SOAK progress round=4800 daemon=R10bSample { rss_kb: 6592, cpu_percent: 1.0, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 12064, cpu_percent: 2.5, fds: 25, threads: 23 }
+R10B-SOAK progress round=4900 daemon=R10bSample { rss_kb: 6368, cpu_percent: 1.4, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11728, cpu_percent: 1.9, fds: 25, threads: 23 }
+R10B-SOAK progress round=5000 daemon=R10bSample { rss_kb: 6384, cpu_percent: 1.4, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11728, cpu_percent: 3.2, fds: 25, threads: 23 }
+R10B-SOAK progress round=5100 daemon=R10bSample { rss_kb: 6384, cpu_percent: 1.7, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11840, cpu_percent: 2.8, fds: 25, threads: 23 }
+R10B-SOAK round=5200 daemon=R10bSample { rss_kb: 6384, cpu_percent: 1.3, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11840, cpu_percent: 2.5, fds: 25, threads: 23 }
+R10B-SOAK progress round=5200 daemon=R10bSample { rss_kb: 6384, cpu_percent: 1.2, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11840, cpu_percent: 2.5, fds: 25, threads: 23 }
+R10B-SOAK final rounds=5200 elapsed_ms=620112 daemon=R10bSample { rss_kb: 6384, cpu_percent: 0.8, fds: 15, threads: 12 } proxy=R10bSample { rss_kb: 11840, cpu_percent: 0.2, fds: 25, threads: 23 } daemon_cpu=0.8% proxy_cpu=0.2% state_counters=http_captured=5200 tcp_accepted=5200 tcp_active=0 tcp_dropped=0 dns_queries=5200 dns_relayed=5200 dns_failures=0
+test gateway::wireguard_runtime::tests::r10b_detached_daemon_soak_with_resource_sampling ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 237 filtered out; finished in 621.57s

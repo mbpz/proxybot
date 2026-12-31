@@ -40,6 +40,35 @@ STATUS_LABELS = {
     "CANCELED": "用户因硬件不可用取消（不是通过，不再待办）",
     "UNEXECUTED": "未执行（无设备/无负载窗口/无测试入口等）",
 }
+ACCEPTANCE_CLASSES = (
+    (
+        "release-blocking",
+        "当前承诺·阻塞发布",
+        "当前支持承诺·仍阻塞发布",
+        "当前支持/已声明承诺范围（物理 Mac 与 Xiaomi 9 真机透明数据面、T07 高级 "
+        "WireGuard 物理互通、T15/M1 全流量验收、T14 最终清理门禁）尚缺最终证据；"
+        "这些格保持 BLOCKED/UNEXECUTED，禁止标 PASS，继续阻塞发布。",
+    ),
+    (
+        "auto-covered",
+        "自动覆盖",
+        "自动覆盖",
+        "由托管 CI、自动回归/门禁或已归档的可复现证据覆盖，无追加人工动作；"
+        "PASS 仅覆盖该行写明的工件/环境/范围，不代表其他平台或最终候选。",
+    ),
+    (
+        "outside-acceptance",
+        "范围外/BLOCKED",
+        "不在当前验收范围 / BLOCKED",
+        "按监督 2026-12-31 20:12 指示：不要求长时人工 GUI/浏览器遍历（人工键盘/"
+        "IME/读屏、桌面/其他浏览器、其他客户端）、无硬件的 iOS/Windows/OEM、已取消的 "
+        "Intel/Windows 物理 lane、非支持平台/客户端限制（MIUI HTTPS、pinned/E2E）"
+        "不纳入当前验收；保持 UNEXECUTED/CANCELED/NOT_APPLICABLE/BLOCKED 原状态与"
+        "原因，不得改写为 PASS。历史 PASS 行仅作历史对照，不属于当前验收。",
+    ),
+)
+ACCEPTANCE_IDS = tuple(c[0] for c in ACCEPTANCE_CLASSES)
+ACCEPTANCE_BY_ID = {c[0]: c for c in ACCEPTANCE_CLASSES}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
@@ -107,6 +136,9 @@ def validate(ledger: dict) -> list[str]:
             status = row.get("status")
             if status not in ALLOWED_STATUSES:
                 errors.append(f"{rid}: invalid status {status!r}")
+            acceptance = row.get("acceptanceClass")
+            if acceptance not in ACCEPTANCE_IDS:
+                errors.append(f"{rid}: invalid acceptanceClass {acceptance!r}")
             evidence = row.get("evidence")
             if not isinstance(evidence, list) or not evidence:
                 errors.append(f"{rid}: evidence must be a non-empty list")
@@ -121,6 +153,8 @@ def validate(ledger: dict) -> list[str]:
                     errors.append(f"{rid}: unknown dependency {issue}")
             if status == "PASS" and blocking:
                 errors.append(f"{rid}: PASS row cannot have blockingIssues {blocking}")
+            if status == "PASS" and acceptance == "release-blocking":
+                errors.append(f"{rid}: PASS row cannot be release-blocking")
             if status != "PASS" and not row.get("limitations", "").strip():
                 errors.append(f"{rid}: non-PASS row requires limitations/reason")
 
@@ -149,6 +183,16 @@ def validate(ledger: dict) -> list[str]:
         errors.append("sync.steps must be non-empty")
     if not ledger.get("nonClaims"):
         errors.append("nonClaims must be non-empty")
+    policy = ledger.get("acceptancePolicy") or {}
+    if not isinstance(policy.get("summary"), str) or not policy["summary"].strip():
+        errors.append("acceptancePolicy.summary must be non-empty")
+    if not isinstance(policy.get("decidedAt"), str) or not policy["decidedAt"].strip():
+        errors.append("acceptancePolicy.decidedAt must be non-empty")
+    recommended = ledger.get("recommendedMin81Status")
+    if not isinstance(recommended, str) or not recommended.strip():
+        errors.append("recommendedMin81Status must be non-empty")
+    if "Done" not in str(recommended):
+        errors.append("recommendedMin81Status must recommend Done for the classification ledger")
     return errors
 
 
@@ -161,6 +205,30 @@ def status_counts(ledger: dict) -> dict:
             total += 1
     counts["TOTAL"] = total
     return counts
+
+
+def acceptance_counts(ledger: dict) -> dict:
+    counts = {cid: 0 for cid in ACCEPTANCE_IDS}
+    for section in ledger.get("sections", []):
+        for row in section.get("rows", []):
+            counts[row["acceptanceClass"]] = counts.get(row["acceptanceClass"], 0) + 1
+    return counts
+
+
+def acceptance_status_counts(ledger: dict) -> dict:
+    result = {cid: {s: 0 for s in ALLOWED_STATUSES} for cid in ACCEPTANCE_IDS}
+    for section in ledger.get("sections", []):
+        for row in section.get("rows", []):
+            result[row["acceptanceClass"]][row["status"]] += 1
+    return result
+
+
+def acceptance_row_ids(ledger: dict) -> dict:
+    result = {cid: [] for cid in ACCEPTANCE_IDS}
+    for section in ledger.get("sections", []):
+        for row in section.get("rows", []):
+            result[row["acceptanceClass"]].append(row["id"])
+    return result
 
 
 def fmt_cell(text: str) -> str:
@@ -210,8 +278,7 @@ def render(ledger: dict) -> str:
         f"（`{base['t01AcceptanceMain']}`，MIN-72 Done 记录）"
     )
     lines.append(f"- **最终候选（FINAL_COMMIT/tag）：** {base['finalCandidate']}")
-    lines.append("- **当前建议 MIN-81 状态：** Backlog（保留；本矩阵为账本，"
-                 "非 PASS 签收；待依赖项补最终证据并按本文件回填）")
+    lines.append(f"- **当前建议 MIN-81 状态：** {ledger['recommendedMin81Status']}")
     lines.append("")
 
     lines.append("## 最终 commit / 工件口径")
@@ -244,6 +311,36 @@ def render(ledger: dict) -> str:
     )
     lines.append("")
 
+    policy = ledger.get("acceptancePolicy", {})
+    lines.append("## 验收分类")
+    lines.append("")
+    lines.append(f"- **分类依据：** {policy.get('decidedAt', '')}")
+    lines.append(f"- **分类口径：** {policy.get('summary', '')}")
+    lines.append("")
+    lines.append("| 验收分类 | 含义 | 格数 | 状态分布 |")
+    lines.append("| --- | --- | ---: | --- |")
+    acc_counts = acceptance_counts(ledger)
+    acc_status = acceptance_status_counts(ledger)
+    acc_rows = acceptance_row_ids(ledger)
+    for cid, short, label, desc in ACCEPTANCE_CLASSES:
+        status_text = " / ".join(
+            f"`{s}`×{acc_status[cid][s]}" for s in ALLOWED_STATUSES if acc_status[cid][s]
+        )
+        lines.append(
+            f"| **{label}**（`{cid}`） | {fmt_cell(desc)} | {acc_counts[cid]} | "
+            f"{status_text or '—'} |"
+        )
+    lines.append(
+        f"| **合计** | 分类口径由账本计算 | {sum(acc_counts.values())} | — |"
+    )
+    lines.append("")
+    lines.append("**分类明细（格 ID）：**")
+    lines.append("")
+    for cid, short, label, _ in ACCEPTANCE_CLASSES:
+        ids = "、".join(f"`{rid}`" for rid in acc_rows[cid])
+        lines.append(f"- **{label}**（{acc_counts[cid]}）：{ids}")
+    lines.append("")
+
     lines.append("## 阅读方式与证据分层")
     lines.append("")
     for note in ledger.get("readingNotes", []):
@@ -257,16 +354,17 @@ def render(ledger: dict) -> str:
             lines.append(section["intro"])
             lines.append("")
         lines.append(
-            "| ID | 产品面 / 客户端 | 状态 | 最终 commit / 工件 | OS / 版本 / 架构 · 物理 vs CI/VM/headless | 对应 issue | 证据（仓库路径 / URL） | 限制 / 依赖 |"
+            "| ID | 产品面 / 客户端 | 状态 | 验收分类 | 最终 commit / 工件 | OS / 版本 / 架构 · 物理 vs CI/VM/headless | 对应 issue | 证据（仓库路径 / URL） | 限制 / 依赖 |"
         )
-        lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
+        lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
         for row in section["rows"]:
             evidence = "；".join(evidence_link(x) for x in row["evidence"])
             lines.append(
-                "| `{}` | {} | **{}** | {} | {} | {} | {} | {} |".format(
+                "| `{}` | {} | **{}** | {} | {} | {} | {} | {} | {} |".format(
                     row["id"],
                     fmt_cell(row["surface"]),
                     row["status"],
+                    ACCEPTANCE_BY_ID[row["acceptanceClass"]][1],
                     fmt_cell(row["artifact"]),
                     fmt_cell(row["environment"]),
                     fmt_cell(row["issue"]),
@@ -280,8 +378,9 @@ def render(ledger: dict) -> str:
     lines.append("")
     lines.append(
         "以下依赖来自账本 `dependencies`；每项列出受影响行、当前状态、"
-        "待回填的最小证据与证据槽。依赖标记为 `open` 时，"
-        "校验脚本禁止任何受影响行标为 PASS。"
+        "待回填的最小证据与证据槽。依赖标记为 `open` 时，PASS 行"
+        "不得把该依赖列入 `blockingIssues`（仅可作 `relatedIssues` 关联，"
+        "例如已全绿的 root CI 子集行）；仍受该依赖阻塞的受影响行保持非 PASS。"
     )
     lines.append("")
     rows_by_id: dict[str, dict] = {}
@@ -367,6 +466,38 @@ def self_test() -> None:
     errs = validate(bad)
     assert any("invalid status" in e for e in errs), errs
 
+    # missing/invalid acceptanceClass must fail
+    bad = copy.deepcopy(ledger)
+    del bad["sections"][0]["rows"][0]["acceptanceClass"]
+    errs = validate(bad)
+    assert any("invalid acceptanceClass" in e for e in errs), errs
+
+    # PASS row classified as release-blocking must fail
+    bad = copy.deepcopy(ledger)
+    bad["sections"][0]["rows"][0]["acceptanceClass"] = "release-blocking"
+    errs = validate(bad)
+    assert any("PASS row cannot be release-blocking" in e for e in errs), errs
+
+    # non-PASS row classified as auto-covered must not be rewritten to PASS
+    bad = copy.deepcopy(ledger)
+    for sec in bad["sections"]:
+        for row in sec["rows"]:
+            if row["id"] == "xiaomi9-t15":
+                row["acceptanceClass"] = "auto-covered"
+                row["status"] = "PASS"
+    errs = validate(bad)
+    assert any("PASS row cannot have blockingIssues" in e for e in errs), errs
+
+    # missing/non-Done recommended MIN-81 status must fail
+    bad = copy.deepcopy(ledger)
+    del bad["recommendedMin81Status"]
+    errs = validate(bad)
+    assert any("recommendedMin81Status" in e for e in errs), errs
+    bad = copy.deepcopy(ledger)
+    bad["recommendedMin81Status"] = "Backlog（pending）"
+    errs = validate(bad)
+    assert any("must recommend Done" in e for e in errs), errs
+
     # missing evidence path must fail
     bad = copy.deepcopy(ledger)
     bad["sections"][0]["rows"][0]["evidence"] = ["docs/status/does-not-exist.md"]
@@ -392,6 +523,17 @@ def self_test() -> None:
     # rendering is deterministic and includes every row id
     text = render(ledger)
     assert text == render(ledger)
+    assert "**当前建议 MIN-81 状态：** Done" in text
+    assert "## 验收分类" in text
+    acc = acceptance_counts(ledger)
+    assert sum(acc.values()) == status_counts(ledger)["TOTAL"]
+    for cid, short, label, _ in ACCEPTANCE_CLASSES:
+        assert label in text
+        assert f"**{label}**（`{cid}`）" in text
+        for sec in ledger["sections"]:
+            for row in sec["rows"]:
+                if row["acceptanceClass"] == cid:
+                    assert f"`{row['id']}`" in text
     for sec in ledger["sections"]:
         for row in sec["rows"]:
             assert f"`{row['id']}`" in text, row["id"]
