@@ -90,18 +90,33 @@ proxybot start
   traffic to an old proxy after the Wi-Fi proxy is restored to Off/None
   (toggling Wi-Fi may not clear it), reboot the phone to clear the cached proxy,
   then confirm normal browsing.
-- The data directory is a single-writer profile: `profile.lock` is held via an
-  OS advisory lock and `profile.json` is atomically published non-sensitive
-  discovery metadata (version, PID/start identity, profile hash, capabilities,
-  schema generation, loopback UI URL/ports; never keys/tokens). A second
-  `proxybot start` on the same profile fails non-zero before DB/CA/listener
-  side effects, shows the occupied profile/UI URL and suggests a different
-  `--data-dir`. Crash/SIGKILL recovery is automatic because the kernel releases
-  the lock and stale discovery is safely replaced. Schema generation
-  (`proxybot_schema_meta`, `generation`/`min_reader`/`max_writer`) is
-  negotiated before any database write; newer incompatible or malformed schemas
-  are rejected and failed migrations roll back. Published older binaries cannot
-  retroactively enforce the negotiation. See
+- The default data directory is the shared Lite/Desktop product profile
+  (`~/Library/Application Support/ProxyBot` on macOS,
+  `%LOCALAPPDATA%\ProxyBot` on Windows): one CA, history, canonical
+  `rules/apps.yaml`, passthrough and Gateway/WireGuard state. Desktop uses the
+  same directory. Switch clients sequentially; `proxybot start` reports the
+  profile path and public CA `CA SHA-256` fingerprint. `--data-dir` /
+  `PROXYBOT_DATA_DIR` remain explicit isolated test/development profiles.
+- The profile is single-writer: `profile.lock` is held via an OS advisory lock
+  and `profile.json` (discovery v2: client, PID/start identity, profile hash,
+  public CA SHA-256 fingerprint, capabilities, schema generation, listener
+  ports, loopback UI URL for Lite; never keys/tokens) is atomically published
+  after CA/listeners are ready and removed on clean shutdown. A concurrent
+  `proxybot start` or Desktop start fails non-zero before DB/CA/listener side
+  effects, reports the owning client (`ProxyBot Lite`/`ProxyBot Desktop`) and
+  Lite UI URL when available, and suggests an isolated profile directory. No
+  read-only attach or automatic takeover. Crash/SIGKILL recovery is automatic
+  because the kernel releases the lock and stale discovery is safely replaced.
+  Schema generation (`proxybot_schema_meta`,
+  `generation`/`min_reader`/`max_writer`) is negotiated before any database
+  write; newer incompatible or malformed schemas are rejected and failed
+  migrations roll back. Published older binaries cannot retroactively enforce
+  the negotiation. Old isolated profiles (including retired directories) are
+  never auto-imported/merged or trusted, and `ca.key` is never copied; legacy
+  Desktop `rules/rules.yaml` is renamed to `apps.yaml` only when `apps.yaml` is
+  absent. `proxybot uninstall` keeps data by default; `--purge` is explicit and
+  refuses while a Lite/Desktop owner holds the profile. See
+  [`docs/profile-sharing.md`](../docs/profile-sharing.md) and
   [`docs/profile-lease-protocol.md`](../docs/profile-lease-protocol.md).
 
 ## Wi-Fi-only Gateway Beta (macOS, transparent SingBox/TUN/pf)
@@ -423,5 +438,6 @@ distribution. See [`docs/legal/sing-box.md`](../docs/legal/sing-box.md),
 
 - [`docs/status.md`](../docs/status.md) — verified/unsupported behavior.
 - [`docs/profile-lease-protocol.md`](../docs/profile-lease-protocol.md) — profile single-writer lease, discovery and schema negotiation.
+- [`docs/profile-sharing.md`](../docs/profile-sharing.md) — shared Lite/Desktop profile/CA, migration, uninstall retention and isolation policy.
 - [`docs/release-checklist.md`](../docs/release-checklist.md) — release gates.
 - [`docs/adr/`](../docs/adr/README.md) — binding decisions.

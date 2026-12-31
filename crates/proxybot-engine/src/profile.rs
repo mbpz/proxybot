@@ -1,4 +1,4 @@
-//! MIN-39 single-writer profile lease and secure instance discovery.
+//! MIN-39 / MIN-92 single-writer profile lease and secure instance discovery.
 //!
 //! A profile is a Lite/engine data directory. Only one live runtime may own a
 //! profile at a time. Ownership is enforced with an OS advisory exclusive file
@@ -10,9 +10,10 @@
 //! ownership authority.
 //!
 //! `profile.json` is a strictly validated, non-sensitive, atomically published
-//! discovery document. It contains version, PID + process-start hint, a unique
-//! startup instance id, profile hash, capabilities, negotiated schema
-//! generation and loopback UI URL/ports. It never contains API tokens, CA
+//! discovery document. It contains version, owning client (Lite or Desktop),
+//! PID + process-start hint, a unique startup instance id, profile hash, an
+//! optional public CA SHA-256 fingerprint, capabilities, negotiated schema
+//! generation and listener/loopback UI ports. It never contains API tokens, CA
 //! private keys, WireGuard peer configuration or other secrets. Discovery is
 //! replaced on a clean start and removed when the owning lease drops; a crash
 //! may leave a stale document, which the next lock holder recovers safely.
@@ -34,7 +35,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const PROFILE_LOCK_FILE: &str = "profile.lock";
 pub const PROFILE_DISCOVERY_FILE: &str = "profile.json";
-pub const PROFILE_DISCOVERY_VERSION: u32 = 1;
+/// Version written by this binary. Version 1 metadata from older Lite owners
+/// is still accepted for busy-owner diagnostics (never as ownership proof).
+pub const PROFILE_DISCOVERY_VERSION: u32 = 2;
+const PROFILE_DISCOVERY_VERSION_V1: u32 = 1;
 /// Maximum accepted/published discovery JSON size.
 pub const MAX_DISCOVERY_BYTES: usize = 16 * 1024;
 
@@ -125,10 +129,13 @@ impl fmt::Display for ProfileError {
                 if let Some(meta) = occupant {
                     write!(
                         f,
-                        " by ProxyBot {} (pid {}, instance {})",
-                        meta.app_version, meta.pid, meta.instance_id
+                        " by {} {} (pid {}, instance {})",
+                        meta.client.display_name(),
+                        meta.app_version,
+                        meta.pid,
+                        meta.instance_id
                     )?;
-                    if !meta.ui_url.is_empty() {
+                    if meta.client == ProfileClient::Lite && !meta.ui_url.is_empty() {
                         write!(f, "\n  Existing Lite UI: {}", meta.ui_url)?;
                     }
                 } else {
@@ -139,7 +146,7 @@ impl fmt::Display for ProfileError {
                 }
                 write!(
                     f,
-                    "\n  Use the existing Lite UI, stop the running ProxyBot process, or start with a different --data-dir (current profile: {}).",
+                    "\n  Lite and Desktop share one profile but only one client may own it at a time. Stop the running owner or start with an isolated profile directory (Lite: --data-dir/PROXYBOT_DATA_DIR; Desktop: PB2_DATA_DIR/PROXYBOT_DATA_DIR). Current profile: {}.",
                     profile_dir.display()
                 )
             }
@@ -204,6 +211,32 @@ pub enum ProfileCapability {
     GatewayBeta,
 }
 
+/// Which product front-end owns the profile. Both clients use the same
+/// profile directory and CA; only one may hold the OS lease at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileClient {
+    #[default]
+    Lite,
+    Desktop,
+}
+
+impl ProfileClient {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Lite => "lite",
+            Self::Desktop => "desktop",
+        }
+    }
+
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Self::Lite => "ProxyBot Lite",
+            Self::Desktop => "ProxyBot Desktop",
+        }
+    }
+}
+
 /// Public listener ports advertised for the existing instance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -235,6 +268,15 @@ pub struct ProfileMetadata {
     pub capabilities: Vec<ProfileCapability>,
     pub ui_url: String,
     pub ports: ProfilePorts,
+    /// Owning client. Version 1 metadata omitted this field and was always
+    /// published by Lite, so it defaults to `lite` for old-reader fallback.
+    #[serde(default)]
+    pub client: ProfileClient,
+    /// Lowercase SHA-256 of the DER-encoded public `ca.pem` certificate. This
+    /// is public material only (never the private key) and lets Lite/Desktop
+    /// prove they use the same CA without copying or exposing `ca.key`.
+    #[serde(default)]
+    pub ca_fingerprint_sha256: Option<String>,
 }
 
 impl ProfileMetadata {
@@ -261,15 +303,29 @@ impl ProfileMetadata {
             capabilities,
             ui_url: ui_url.into(),
             ports,
+            client: ProfileClient::Lite,
+            ca_fingerprint_sha256: None,
         }
+    }
+
+    pub fn with_client(mut self, client: ProfileClient) -> Self {
+        self.client = client;
+        self
+    }
+
+    pub fn with_ca_fingerprint(mut self, fingerprint_sha256: impl Into<String>) -> Self {
+        self.ca_fingerprint_sha256 = Some(fingerprint_sha256.into());
+        self
     }
 
     /// Strict untrusted-input validation against the expected profile hash.
     pub fn validate(&self, expected_profile_hash: &str) -> Result<(), String> {
-        if self.discovery_version != PROFILE_DISCOVERY_VERSION {
+        if self.discovery_version != PROFILE_DISCOVERY_VERSION
+            && self.discovery_version != PROFILE_DISCOVERY_VERSION_V1
+        {
             return Err(format!(
-                "unsupported discovery_version {} (expected {})",
-                self.discovery_version, PROFILE_DISCOVERY_VERSION
+                "unsupported discovery_version {} (supported: {}, {})",
+                self.discovery_version, PROFILE_DISCOVERY_VERSION_V1, PROFILE_DISCOVERY_VERSION
             ));
         }
         if !is_lower_hex(&self.profile_hash, 64) || self.profile_hash != expected_profile_hash {
@@ -300,14 +356,33 @@ impl ProfileMetadata {
             }
             seen.push(*capability);
         }
-        if self.ports.proxy == 0
-            || self.ports.transparent == 0
-            || self.ports.web == 0
-            || self.ports.ca == 0
-        {
-            return Err("ports must be non-zero".into());
+        if self.ports.proxy == 0 || self.ports.transparent == 0 {
+            return Err("proxy and transparent ports must be non-zero".into());
         }
-        validate_ui_url(&self.ui_url, self.ports.web)?;
+        if self.discovery_version == PROFILE_DISCOVERY_VERSION_V1 {
+            if self.ports.web == 0 || self.ports.ca == 0 {
+                return Err("v1 discovery requires non-zero web and ca ports".into());
+            }
+            if self.client != ProfileClient::Lite || self.ca_fingerprint_sha256.is_some() {
+                return Err(
+                    "v1 discovery only supports Lite owners without a CA fingerprint".into(),
+                );
+            }
+            validate_ui_url(&self.ui_url, self.ports.web)?;
+        } else {
+            if self.ports.web == 0 {
+                if !self.ui_url.is_empty() {
+                    return Err("ui_url must be empty when ports.web is 0".into());
+                }
+            } else {
+                validate_ui_url(&self.ui_url, self.ports.web)?;
+            }
+            if let Some(fingerprint) = &self.ca_fingerprint_sha256 {
+                if !is_lower_hex(fingerprint, 64) {
+                    return Err("ca_fingerprint_sha256 must be 64 lowercase hex characters".into());
+                }
+            }
+        }
         Ok(())
     }
 }
@@ -1108,7 +1183,7 @@ mod tests {
         }
         // Display includes occupant/version/UI and actionable hints but no secrets.
         let text = ProfileLease::acquire(&temp.dir).unwrap_err().to_string();
-        assert!(text.contains("ProxyBot 2.1.1"), "{text}");
+        assert!(text.contains("ProxyBot Lite 2.1.1"), "{text}");
         assert!(text.contains("http://127.0.0.1:8899"), "{text}");
         assert!(text.contains("--data-dir"), "{text}");
         assert!(!text.contains("PRIVATE KEY"));
@@ -1245,7 +1320,7 @@ mod tests {
         assert!(wrong_hash.validate(&hash).is_err());
 
         let mut newer_version = base.clone();
-        newer_version.discovery_version = 2;
+        newer_version.discovery_version = 3;
         assert!(newer_version.validate(&hash).is_err());
 
         let mut external_url = base.clone();
@@ -1292,6 +1367,76 @@ mod tests {
             ProfileError::Busy { occupant, .. } => assert!(occupant.is_none()),
             other => panic!("expected Busy, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn discovery_v2_supports_desktop_owner_and_ca_fingerprint() {
+        let temp = TempProfile::new("v2-desktop");
+        let lease = ProfileLease::acquire(&temp.dir).unwrap();
+        let hash = lease.profile_hash().to_string();
+        let fingerprint = "ab".repeat(32);
+        let mut desktop = metadata_for(&lease)
+            .with_client(ProfileClient::Desktop)
+            .with_ca_fingerprint(fingerprint.clone());
+        desktop.ports.web = 0;
+        desktop.ports.ca = 0;
+        desktop.ui_url.clear();
+        assert_eq!(desktop.discovery_version, PROFILE_DISCOVERY_VERSION);
+        assert_eq!(desktop.discovery_version, 2);
+        assert!(desktop.validate(&hash).is_ok());
+        lease.publish(desktop.clone()).unwrap();
+        assert_eq!(
+            read_profile_discovery(&temp.dir).unwrap(),
+            Some(desktop.clone())
+        );
+
+        let mut bad_fingerprint = desktop.clone();
+        bad_fingerprint
+            .ca_fingerprint_sha256
+            .replace("NOT-HEX".into());
+        assert!(bad_fingerprint.validate(&hash).is_err());
+
+        let mut bad_ui_url = desktop.clone();
+        bad_ui_url.ui_url = "http://127.0.0.1:8899".into();
+        assert!(bad_ui_url.validate(&hash).is_err());
+
+        // Legacy v1 metadata (no client/fingerprint fields, all ports set) is
+        // still accepted for busy-owner diagnostics.
+        let mut v1 = metadata_for(&lease);
+        v1.discovery_version = 1;
+        assert!(v1.validate(&hash).is_ok());
+        v1.client = ProfileClient::Desktop;
+        assert!(v1.validate(&hash).is_err());
+        let _ = fs::remove_file(lease.discovery_path());
+        lease.clear_discovery().ok();
+    }
+
+    #[test]
+    fn busy_display_names_the_owning_client_and_guidance() {
+        let temp = TempProfile::new("busy-display");
+        let lease = ProfileLease::acquire(&temp.dir).unwrap();
+        let desktop = metadata_for(&lease)
+            .with_client(ProfileClient::Desktop)
+            .with_ca_fingerprint("cd".repeat(32));
+        lease.publish(desktop).unwrap();
+        let busy = ProfileLease::acquire(&temp.dir).unwrap_err();
+        let text = busy.to_string();
+        assert!(text.contains("ProxyBot Desktop"), "{text}");
+        assert!(!text.contains("Existing Lite UI"), "{text}");
+        assert!(text.contains("PROXYBOT_DATA_DIR"), "{text}");
+        assert!(text.contains("PB2_DATA_DIR"), "{text}");
+        drop(lease);
+
+        let lease = ProfileLease::acquire(&temp.dir).unwrap();
+        let lite = metadata_for(&lease);
+        lease.publish(lite).unwrap();
+        let busy = ProfileLease::acquire(&temp.dir).unwrap_err();
+        let text = busy.to_string();
+        assert!(text.contains("ProxyBot Lite"), "{text}");
+        assert!(
+            text.contains("Existing Lite UI: http://127.0.0.1:8899"),
+            "{text}"
+        );
     }
 
     #[test]

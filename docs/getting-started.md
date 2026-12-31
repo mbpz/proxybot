@@ -96,7 +96,30 @@ Allow access on private networks when Windows Firewall asks. The Windows build
 implements the explicit HTTP proxy mode only. Hosted CI is not physical-device
 acceptance: the device proxy, CA page trust, HTTPS capture, firewall prompt and
 uninstall path were not verified on a real Windows machine. Data is stored in
-`%LOCALAPPDATA%\ProxyBot`.
+`%LOCALAPPDATA%\ProxyBot`, the same shared product profile used by Desktop.
+
+## Shared Lite / Desktop profile and CA
+
+Lite and Desktop use the same default product profile: on macOS
+`~/Library/Application Support/ProxyBot`, on Windows `%LOCALAPPDATA%\ProxyBot`.
+The profile holds one CA (`ca.pem`/`ca.key`), history SQLite, canonical shared
+rules `rules/apps.yaml`, passthrough and Gateway/WireGuard state. Install the
+phone CA once; stopping one client and starting the other reuses the same CA,
+history and rules without reinstalling the phone certificate. Both clients
+report the active profile path and public CA SHA-256 fingerprint (Lite prints
+`CA SHA-256` on `start`; Desktop Setup shows `profile path=... · CA SHA-256=...`).
+
+Only one client may own the profile at a time. A concurrent Lite/Desktop start
+fails with a busy message naming the owning client (and Lite's UI URL when
+applicable) and leaves the profile untouched; stop the owner before starting
+the other client. There is no simultaneous read-only attach or automatic
+takeover. Use Lite `--data-dir`/`PROXYBOT_DATA_DIR` or Desktop
+`PB2_DATA_DIR`/`PROXYBOT_DATA_DIR` only for explicitly isolated test/development
+profiles. Old isolated profiles and retired directories are not imported/merged
+or trusted automatically; `ca.key` is never copied. `proxybot uninstall` keeps
+profile data by default; `--purge` is explicit and refuses while the profile is
+owned by Lite or Desktop. Desktop uninstall removes only `ProxyBot.app`.
+See [profile-sharing.md](profile-sharing.md).
 
 ## Start capture
 
@@ -219,7 +242,8 @@ is claimed. Published `minimal-v2.2.0` includes the Gateway code; historical
 
 The commands below are macOS only. On Windows, stop ProxyBot, then remove its
 extracted folder; remove `%LOCALAPPDATA%\ProxyBot` only if you want to delete
-the history, rules and local CA. Remove the device CA separately.
+the shared history, rules and local CA (Desktop uses the same profile). Remove
+the device CA separately.
 
 ```bash
 proxybot update
@@ -228,4 +252,7 @@ proxybot uninstall --purge --yes
 ```
 
 The system-trusted CA is not removed by uninstalling the binary; remove it in
-Keychain/iOS Settings separately.
+Keychain/iOS Settings separately. `proxybot uninstall` keeps the shared profile
+by default; `--purge`/`--yes` is the explicit product-data deletion choice and
+refuses if Lite or Desktop still owns the profile. Desktop Preview uninstall
+removes only `ProxyBot.app` and never the shared profile.

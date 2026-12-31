@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (crates/target/debug/build/proxybot-engine/6c6636daf0fcd603/out/proxybot_engine-6c6636daf0fcd603)
+
+running 3 tests
+test runtime::ca::tests::certificate_fingerprint_rejects_malformed_pem ... ok
+test runtime::ca::tests::corrupt_stored_pair_fails_validation ... ok
+test runtime::ca::tests::creates_validates_and_reloads_a_persistent_ca ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 202 filtered out; finished in 0.01s
+

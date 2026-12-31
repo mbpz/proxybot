@@ -1,0 +1,7 @@
+$ cargo fmt --manifest-path crates/Cargo.toml --check
+CRATES_FMT_OK (no diff)
+$ cargo fmt --manifest-path desktop/Cargo.toml --check
+DESKTOP_FMT_OK (no diff)
+$ rustfmt --edition 2021 --check minimal/src/maintenance.rs minimal/src/platform.rs minimal/tests/min39_profile.rs minimal/tests/min92_shared_profile.rs
+MINIMAL_TOUCHED_FMT_OK (no diff)
+# minimal/src/main.rs has pre-existing rustfmt drift unrelated to MIN-92 (module order / port helper / gateway status wrapping); new MIN-92 hunks were checked manually and are formatted.

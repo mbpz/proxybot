@@ -1,0 +1,15 @@
+   Compiling proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-46344350-cfab/crates/proxybot-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.66s
+     Running tests/min39_profile.rs (crates/target/debug/build/proxybot-engine/67614bb990f7998f/out/min39_profile-67614bb990f7998f)
+
+running 7 tests
+test legacy_engine_open_also_rejects_incompatible_schema ... ok
+test new_database_publishes_schema_metadata_without_changing_min46_baseline ... ok
+test legacy_database_forward_migrates_transactionally_and_keeps_rows ... ok
+test failed_migration_rolls_back_schema_and_preserves_data ... ok
+test runtime_start_requires_lease_coverage_and_holds_lock_through_shutdown ... ok
+test newer_or_malformed_schema_is_rejected_before_any_write ... ok
+test cancel_safety::cancelled_runtime_start_keeps_lease_until_supervisor_teardown ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+

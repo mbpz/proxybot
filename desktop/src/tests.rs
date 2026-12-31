@@ -3622,3 +3622,256 @@ fn real_engine_proxy_port_conflict_reports_error_cleanup_and_retry() {
     assert_profile_released_and_listeners_closed(&profile, proxy_port);
     let _ = std::fs::remove_file(&status_path);
 }
+
+#[test]
+fn real_engine_publishes_desktop_profile_and_shares_ca_history_rules_with_lite() {
+    let profile = TempProfile::new("shared-profile");
+    // Simulate a profile first created by Lite (or any previous owner): CA,
+    // history row and canonical shared rules already exist.
+    seed_request(&profile.db_path(), "shared.test", "/shared/history");
+    let ca = proxybot_engine::runtime::ca::load_or_create(&profile.dir).unwrap();
+    let fingerprint = ca.fingerprint_sha256().unwrap();
+    let custom_rules = "apps:\n  - app: Shared\n    domains:\n      - shared.test\n";
+    std::fs::create_dir_all(profile.dir.join("rules")).unwrap();
+    std::fs::write(profile.dir.join("rules/apps.yaml"), custom_rules).unwrap();
+    let ca_pem_before = std::fs::read(profile.dir.join("ca.pem")).unwrap();
+    let ca_key_before = std::fs::read(profile.dir.join("ca.key")).unwrap();
+
+    let mut config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    config.initial_route = NavRoute::Setup;
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+
+    let snapshot = match &rt.state.snapshot {
+        SnapshotState::Ready(snapshot) => snapshot,
+        other => panic!("expected ready snapshot, got {other:?}"),
+    };
+    assert_eq!(
+        snapshot.profile.path,
+        std::fs::canonicalize(&profile.dir)
+            .unwrap()
+            .display()
+            .to_string()
+    );
+    assert_eq!(snapshot.profile.ca_fingerprint_sha256, fingerprint);
+    assert_eq!(snapshot.setup.proxy_port, proxy_port);
+    let tree = format!("{:?}", rt.elements());
+    assert!(
+        tree.contains(&fingerprint),
+        "Setup must report CA fingerprint"
+    );
+    assert!(
+        tree.contains("profile path="),
+        "Setup must report profile path"
+    );
+    assert!(rt.find("setup-profile-identity").is_some());
+
+    // Desktop publishes v2 discovery without a fake web UI URL.
+    let discovery =
+        std::fs::read_to_string(profile.dir.join("profile.json")).expect("profile.json");
+    assert!(discovery.contains("\"discovery_version\":2"), "{discovery}");
+    assert!(discovery.contains("\"client\":\"desktop\""), "{discovery}");
+    assert!(
+        discovery.contains(&format!("\"ca_fingerprint_sha256\":\"{fingerprint}\"")),
+        "{discovery}"
+    );
+    assert!(discovery.contains("\"ui_url\":\"\""), "{discovery}");
+    assert!(
+        discovery.contains(&format!(
+            "\"ports\":{{\"proxy\":{proxy_port},\"transparent\":"
+        )),
+        "{discovery}"
+    );
+    assert!(discovery.contains("\"web\":0"), "{discovery}");
+    assert!(discovery.contains("\"ca\":0"), "{discovery}");
+    assert!(
+        discovery.contains("\"capabilities\":[\"proxy\""),
+        "{discovery}"
+    );
+    assert!(!discovery.contains("\"web_ui\""), "{discovery}");
+
+    // Third-party concurrent owner sees Desktop and the same public CA.
+    let busy = ProfileLease::acquire(&profile.dir).unwrap_err();
+    match &busy {
+        ProfileError::Busy {
+            occupant: Some(meta),
+            ..
+        } => {
+            assert_eq!(meta.client, proxybot_engine::ProfileClient::Desktop);
+            assert_eq!(
+                meta.ca_fingerprint_sha256.as_deref(),
+                Some(fingerprint.as_str())
+            );
+        }
+        other => panic!("expected validated Desktop occupant, got {other:?}"),
+    }
+    let busy_text = busy.to_string();
+    assert!(busy_text.contains("ProxyBot Desktop"), "{busy_text}");
+    assert!(!busy_text.contains("Existing Lite UI"), "{busy_text}");
+
+    // Desktop reads the shared history and leaves shared rules/CA untouched.
+    wait_until(&mut rt, Duration::from_secs(5), |state| {
+        state
+            .traffic
+            .rows
+            .iter()
+            .any(|row| row.path == "/shared/history")
+    });
+    assert_eq!(
+        std::fs::read_to_string(profile.dir.join("rules/apps.yaml")).unwrap(),
+        custom_rules
+    );
+    assert!(!profile.dir.join("rules/rules.yaml").exists());
+    assert_eq!(
+        std::fs::read(profile.dir.join("ca.pem")).unwrap(),
+        ca_pem_before
+    );
+    assert_eq!(
+        std::fs::read(profile.dir.join("ca.key")).unwrap(),
+        ca_key_before
+    );
+
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
+    assert!(
+        !profile.dir.join("profile.json").exists(),
+        "clean Desktop shutdown removes its discovery metadata"
+    );
+    drop(rt);
+
+    // Sequential switch back to Lite: same CA/history/rules, no key copy.
+    let lease = Arc::new(ProfileLease::acquire(&profile.dir).unwrap());
+    let engine = Engine::open_with_profile(
+        &profile.db_path(),
+        proxybot_engine::EngineConfig::new("min92-lite-after-desktop"),
+        lease.clone(),
+    )
+    .unwrap();
+    let proxybot_core::QueryResponse::Requests(page) = engine
+        .query(proxybot_core::Query::ListRequests {
+            filter: proxybot_core::ListFilter::default(),
+            limit: 200,
+            cursor: None,
+        })
+        .unwrap()
+    else {
+        panic!("expected requests page");
+    };
+    assert!(page.items.iter().any(|item| item.path == "/shared/history"));
+    assert_eq!(
+        proxybot_engine::runtime::ca::load_or_create(&profile.dir)
+            .unwrap()
+            .fingerprint_sha256()
+            .unwrap(),
+        fingerprint
+    );
+    assert_eq!(
+        std::fs::read(profile.dir.join("ca.key")).unwrap(),
+        ca_key_before
+    );
+    assert_eq!(
+        proxybot_engine::Rules::load_or_default(&proxybot_engine::profile_rules_path(&profile.dir))
+            .classify("api.shared.test"),
+        Some(("Shared".into(), "rule"))
+    );
+    let _ = engine.shutdown();
+    let _ = engine.join();
+    drop(engine);
+    drop(lease);
+}
+
+#[test]
+fn real_engine_busy_on_lite_owner_reports_client_and_ui_url() {
+    let profile = TempProfile::new("busy-lite-owner");
+    let ca = proxybot_engine::runtime::ca::load_or_create(&profile.dir).unwrap();
+    let fingerprint = ca.fingerprint_sha256().unwrap();
+    let lease = ProfileLease::acquire(&profile.dir).unwrap();
+    let metadata = proxybot_engine::ProfileMetadata::for_lease(
+        &lease,
+        "min92-lite-owner",
+        proxybot_engine::CURRENT_SCHEMA,
+        [
+            proxybot_engine::ProfileCapability::Proxy,
+            proxybot_engine::ProfileCapability::Transparent,
+            proxybot_engine::ProfileCapability::TlsMitm,
+            proxybot_engine::ProfileCapability::WebUi,
+            proxybot_engine::ProfileCapability::DeviceCaPage,
+        ],
+        proxybot_engine::ProfilePorts {
+            proxy: 8088,
+            transparent: 8089,
+            web: 8899,
+            ca: 8090,
+        },
+        "http://127.0.0.1:8899",
+    )
+    .with_client(proxybot_engine::ProfileClient::Lite)
+    .with_ca_fingerprint(fingerprint.clone());
+    lease.publish(metadata).unwrap();
+    let discovery_before = std::fs::read(profile.dir.join("profile.json")).unwrap();
+
+    let config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    let (kind, message) = wait_for_error(&mut rt, Duration::from_secs(5));
+    assert_eq!(kind, BackendErrorKind::ProfileBusy);
+    assert!(message.contains("ProxyBot Lite"), "{message}");
+    assert!(message.contains("http://127.0.0.1:8899"), "{message}");
+    assert!(message.contains("--data-dir"), "{message}");
+    assert!(!profile.dir.join("history.sqlite").exists());
+    assert!(!profile.dir.join("rules/apps.yaml").exists());
+    assert_eq!(
+        std::fs::read(profile.dir.join("profile.json")).unwrap(),
+        discovery_before
+    );
+
+    // After the Lite owner stops, Desktop reconnects to the same profile and
+    // reuses the same CA without regenerating it.
+    drop(lease);
+    rt.click("reconnect-button");
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    let snapshot = match &rt.state.snapshot {
+        SnapshotState::Ready(snapshot) => snapshot,
+        other => panic!("expected ready snapshot, got {other:?}"),
+    };
+    assert_eq!(snapshot.profile.ca_fingerprint_sha256, fingerprint);
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
+    let _ = std::fs::remove_file(profile.dir.join("profile.json"));
+}
+
+#[test]
+fn real_engine_migrates_legacy_desktop_rules_and_shows_profile_notice() {
+    let profile = TempProfile::new("rules-migration");
+    std::fs::create_dir_all(profile.dir.join("rules")).unwrap();
+    let custom = "apps:\n  - app: OldDesktop\n    domains:\n      - old-desktop.test\n";
+    std::fs::write(profile.dir.join("rules/rules.yaml"), custom).unwrap();
+    let mut config = profile.config(64);
+    let proxy_port = config.proxy_port;
+    config.initial_route = NavRoute::Setup;
+    let mut rt = RuneUi::headless_with_state(AppState::new(config));
+    wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(
+        std::fs::read_to_string(profile.dir.join("rules/apps.yaml")).unwrap(),
+        custom
+    );
+    assert!(!profile.dir.join("rules/rules.yaml").exists());
+    let snapshot = match &rt.state.snapshot {
+        SnapshotState::Ready(snapshot) => snapshot,
+        other => panic!("expected ready snapshot, got {other:?}"),
+    };
+    assert!(
+        snapshot
+            .profile
+            .notices
+            .iter()
+            .any(|notice| notice.contains("legacy Desktop rules migrated"))
+    );
+    assert!(rt.find("setup-profile-notice-0").is_some());
+    assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
+    assert_profile_released_and_listeners_closed(&profile, proxy_port);
+    let _ = std::fs::remove_file(profile.dir.join("profile.json"));
+}

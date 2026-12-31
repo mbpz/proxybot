@@ -1,0 +1,12 @@
+   Compiling proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-46344350-cfab/crates/proxybot-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.01s
+     Running tests/min92_shared_profile.rs (crates/target/debug/build/proxybot-engine/eee30e671d78a35a/out/min92_shared_profile-eee30e671d78a35a)
+
+running 4 tests
+test legacy_desktop_rules_filename_is_migrated_for_shared_profile ... ok
+test incompatible_newer_schema_is_rejected_before_any_shared_profile_write ... ok
+test legacy_unmarked_database_migrates_once_and_is_shared_across_owners ... ok
+test sequential_lite_and_desktop_owners_share_ca_history_and_rules ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+

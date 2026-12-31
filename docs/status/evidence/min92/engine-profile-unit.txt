@@ -1,0 +1,17 @@
+   Compiling proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-46344350-cfab/crates/proxybot-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.22s
+     Running unittests src/lib.rs (crates/target/debug/build/proxybot-engine/6c6636daf0fcd603/out/proxybot_engine-6c6636daf0fcd603)
+
+running 9 tests
+test profile::tests::lock_contention_between_two_handles_is_exclusive ... ok
+test profile::tests::lease_checks_profile_coverage ... ok
+test profile::tests::publish_rejects_metadata_for_another_profile_and_inactive_lease ... ok
+test profile::tests::discovery_validation_rejects_forged_unknown_secret_and_bad_url_fields ... ok
+test profile::tests::discovery_v2_supports_desktop_owner_and_ca_fingerprint ... ok
+test profile::tests::stale_and_corrupt_discovery_is_recovered_but_unsafe_is_rejected ... ok
+test profile::tests::exclusive_lock_busy_reports_validated_occupant_and_releases_on_drop ... ok
+test profile::tests::busy_display_names_the_owning_client_and_guidance ... ok
+test profile::tests::publish_is_atomic_private_and_contains_no_secrets ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 196 filtered out; finished in 0.09s
+

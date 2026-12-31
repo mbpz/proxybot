@@ -235,9 +235,35 @@ dry-run; no stable/GA claim is made here.
    Apple trusts it. If you are not comfortable with that, build from source
    below.
 6. To remove it, move `ProxyBot.app` to the Trash and remove the Desktop
-   profile/data directory you configured (the default is the platform
-   `ProxyBot` Desktop data directory; see the app's Setup page for the active
-   path).
+   profile/data directory you configured only if you explicitly want to delete
+   product data: the default is the shared Lite/Desktop product profile
+   (`~/Library/Application Support/ProxyBot` on macOS,
+   `%LOCALAPPDATA%\ProxyBot` on Windows), not a Desktop-only directory. Moving
+   the app to the Trash / uninstalling removes only `ProxyBot.app` and keeps the
+   shared profile, CA, history and rules for Lite and Desktop. See
+   [shared profile policy](../docs/profile-sharing.md).
+
+### Shared profile and CA with Lite (MIN-92)
+
+Desktop defaults to the same platform product profile as Lite and therefore
+shares one CA (`ca.pem`/`ca.key`), history SQLite, canonical `rules/apps.yaml`,
+passthrough and Gateway/WireGuard state. Stop one client, start the other: the
+same CA fingerprint/history/rules are reused and a phone that trusted the CA
+does not reinstall it. Desktop publishes non-sensitive `profile.json` discovery
+v2 (`client: desktop`, `web: 0`, empty `ui_url`, public CA SHA-256 fingerprint,
+schema and ports) after CA/listeners are ready and removes it on clean shutdown.
+Concurrent startup is exclusive single-writer: if Lite owns the profile,
+Desktop surfaces typed `profile_busy` with the Lite client/UI URL and makes no
+DB/CA/listener writes; if Desktop owns it, Lite names `ProxyBot Desktop`.
+Desktop's Reconnect retries the same configured profile after the owner stops;
+there is no read-only attach or automatic takeover. Setup shows
+`profile path=... · CA SHA-256=...` and profile notices. Legacy Desktop
+`rules/rules.yaml` is renamed to the canonical `rules/apps.yaml` only when the
+canonical file is absent; if both exist Desktop uses `apps.yaml`, leaves the
+legacy file untouched and shows a notice. Old isolated/retired profiles are
+never imported/merged or trusted automatically and `ca.key` is never copied.
+`PB2_DATA_DIR` / `PROXYBOT_DATA_DIR` remain explicit isolated test overrides.
+See [shared profile, migration and uninstall policy](../docs/profile-sharing.md).
 
 ### Gateway control and bundled CLI sidecar (MIN-53)
 
@@ -371,8 +397,9 @@ recorded in the contract without editing crates/core/engine or D5 files.
 - Engine idle poll fallback was raised 50 ms→500 ms
   (`crates/proxybot-engine/src/api.rs`) after the real-engine idle CPU gate
   showed 20 Hz worker wakeups; engine/minimal regression suites pass.
-  Desktop does not publish D2 `profile.json` discovery because D3 exposes no
-  local Web/CA HTTP UI listener; Busy is still enforced by OS lease.
+  Desktop publishes `profile.json` discovery v2 (MIN-92) even though it exposes
+  no local Web UI listener (`web: 0`, empty `ui_url`); Busy is enforced by the
+  OS lease and discovery identifies the owning client/CA fingerprint.
 
 ## D3 entry gate — release performance on macOS arm64
 
@@ -435,8 +462,8 @@ The former 821-line `desktop/src/main.rs` is now a 28-line entry point over:
   exit tests retained).
 
 Rune types remain in desktop UI modules; core/engine/minimal remain Rune-free.
-No D7 external control port or D2 discovery publication added (no Web/CA HTTP UI
-listener in D3).
+No D7 external control port added; MIN-92 adds Desktop discovery v2 publication
+without a fake Web UI listener.
 
 ## Build, test and gates
 
