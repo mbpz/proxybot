@@ -541,10 +541,10 @@ pub fn compatibility_doctor(request: &CompatibilityDoctorRequest) -> Compatibili
                     "TUN interface",
                     DoctorStatus::Warning,
                     format!(
-                        "TUN interface {} already exists; sing-box may fail to create or reuse it",
+                        "TUN interface {} already exists; Gateway will not reuse it (omitting --tun auto-selects a free interface)",
                         request.tun
                     ),
-                    Some("Pass a free `--tun <NAME>` (default utun6) or stop the process using it.".into()),
+                    Some("Pass a free `--tun <NAME>`, omit `--tun` to auto-select one (prefers utun6), or stop the process using it.".into()),
                 ),
                 Some(false) | None => push_check(
                     &mut checks,
