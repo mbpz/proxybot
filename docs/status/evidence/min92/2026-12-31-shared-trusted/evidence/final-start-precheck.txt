@@ -1,0 +1,7 @@
+== 2026-12-31 18:47:22 CST ==
+{ 3.72 3.43 3.19 }
+{"backend":"wireguard","owner":"wireguard-transport","pid":8558,"instance_id":null,"acquired_at_ms":1798710926397}
+port 18788:
+port 18789:
+port 18790:
+port 19899:

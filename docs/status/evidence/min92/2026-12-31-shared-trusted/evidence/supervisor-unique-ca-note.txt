@@ -1,0 +1,7 @@
+== supervisor correction (received, no ADB sent) ==
+2026-12-31 18:10:28 CST
+Supervisor read-only pull verified /sdcard/Download/proxybot-ca (2).crt SHA-256 5742dd97... equals shared profile ca.pem and serial 1A36A5A545E782B6D9CF4E0F92FD37CF2564BAEC.
+Supervisor copied same shared CA to unique filename /sdcard/Download/pb-shared.crt (660 B).
+D1 stopped all ADB input immediately; no further ADB commands after this notice.
+
+Update (supervisor, 18:43 CST): the same shared CA (660 B, SHA-256 5742dd97be46d71593e62de7be993fe0a9dbf37a77f004d314919932511db73a) was renamed on the phone to /sdcard/Download/pb-shared.crt; the long filename no longer exists. User has not yet confirmed new serial 1A36...; continue waiting. D1 sent no ADB commands.

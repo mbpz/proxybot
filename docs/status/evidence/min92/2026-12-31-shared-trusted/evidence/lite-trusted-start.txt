@@ -1,0 +1,30 @@
+== date ==
+2026-12-31 18:07:31 CST
+== load/lease ==
+{ 4.37 4.32 3.95 }
+{"backend":"wireguard","owner":"wireguard-transport","pid":8558,"instance_id":null,"acquired_at_ms":1798710926397}
+== listeners ==
+proxybot 23970 doug   17u  IPv4 0xe9d77a112b8036bc      0t0  TCP *:18788 (LISTEN)
+proxybot 23970 doug   18u  IPv4 0xd8fce3517f9122e2      0t0  TCP 127.0.0.1:18789 (LISTEN)
+proxybot 23970 doug   19u  IPv4 0xccac9a5e7cd898d7      0t0  TCP *:18790 (LISTEN)
+proxybot 23970 doug   20u  IPv4 0xc885dfbfa401632d      0t0  TCP 127.0.0.1:19899 (LISTEN)
+== log ==
+2026-12-31T10:07:28.683549Z  INFO proxybot_engine::runtime::transparent: transparent adapter listening listen=127.0.0.1:18789 proxy=127.0.0.1:18788
+
+ProxyBot is running
+  Web UI          http://127.0.0.1:19899
+  Explicit proxy  192.168.3.207:18788  (device Wi-Fi HTTP proxy)
+  Gateway Beta    sudo proxybot gateway start --transport singbox  (Wi-Fi-only transparent gateway; root + external sing-box)
+  CA page         http://192.168.3.207:18790/  (open on the test device)
+  Data            /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile
+  CA SHA-256      59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635
+  Passthrough     /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/passthrough.txt
+Press Ctrl+C to stop.
+
+2026-12-31T10:07:28.691708Z  INFO proxybot::web: device CA page listening addr=0.0.0.0:18790
+2026-12-31T10:07:28.691808Z  INFO proxybot::web: web UI listening addr=127.0.0.1:19899
+== profile ==
+{"discovery_version":2,"app_version":"2.2.0","pid":23970,"process_started_at_ms":1798711648667,"instance_id":"82580c16a7d79562d5aa801a41585636","profile_hash":"e73ff4caec0ccc69a458b060973aac9733b2e7b8cba3636b9798414a33f06dcf","schema":{"generation":1,"min_reader":1,"max_writer":1},"capabilities":["proxy","transparent","tls_mitm","web_ui","device_ca_page","gateway_beta"],"ui_url":"http://127.0.0.1:19899","ports":{"proxy":18788,"transparent":18789,"web":19899,"ca":18790},"client":"lite","ca_fingerprint_sha256":"59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635"}
+
+5742dd97be46d71593e62de7be993fe0a9dbf37a77f004d314919932511db73a  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.pem
+c05a5cab5aefc9ae86245fdd8b16657902408997d254b63f7d43df4c0d79c283  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/apps.yaml

@@ -1,0 +1,90 @@
+== 2026-12-31 18:59:12 CST final shared-profile DB snapshot (Lite stopped) ==
+-- profile.json --
+{"discovery_version":2,"app_version":"2.2.0","pid":48872,"process_started_at_ms":1798714632375,"instance_id":"231daa3da21eaea25e8c9747295807a3","profile_hash":"e73ff4caec0ccc69a458b060973aac9733b2e7b8cba3636b9798414a33f06dcf","schema":{"generation":1,"min_reader":1,"max_writer":1},"capabilities":["proxy","transparent","tls_mitm","web_ui","device_ca_page","gateway_beta"],"ui_url":"http://127.0.0.1:19899","ports":{"proxy":18788,"transparent":18789,"web":19899,"ca":18790},"client":"lite","ca_fingerprint_sha256":"59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635"}
+
+-- file hashes --
+5742dd97be46d71593e62de7be993fe0a9dbf37a77f004d314919932511db73a  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.pem
+de6787a120fb76dcda40182849850e2e8e380a009229ce9aecf6dbd3d5e807e2  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.key
+c05a5cab5aefc9ae86245fdd8b16657902408997d254b63f7d43df4c0d79c283  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/apps.yaml
+21c43bd22aecf0ae9809b45db86b7ba98744d617f03099e6e39104f7f8bf8628  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/profile.json
+-- public CA --
+serial=1A36A5A545E782B6D9CF4E0F92FD37CF2564BAEC
+sha256 Fingerprint=59:C9:FD:53:4D:0F:53:FE:45:37:C8:97:94:D9:85:80:25:F1:A4:66:7B:65:23:A8:56:A5:65:8C:AC:8B:96:35
+subject=CN=ProxyBot Local CA
+issuer=CN=ProxyBot Local CA
+-- requests --
+1|http|GET|clientservices.googleapis.com|/chrome-variations/seed?osname=android&channel=stable&milestone=151|304|192.168.3.235|local_proxy|0|0|
+2|http|GET|example.com|/|200|192.168.3.235|local_proxy|577|0|
+3|http|GET|clients2.google.com|/time/1/current?cup2key=[REDACTED]&cup2hreq=[REDACTED]
+4|https|POST|accounts.google.com|/ListAccounts?gpsia=1&source=ChromiumBrowser&json=standard&laf=b64bin|200|192.168.3.235|local_proxy|0|0|
+5|https|GET|www.google.com|/async/folae?async=_fmt:pb&udm=50&client_locale=zh-CN&client_country=cn|200|192.168.3.235|local_proxy|596|0|
+6|https|GET|www.google.com|/async/folae?async=_fmt:pb&udm=50&client_locale=zh-CN&client_country=cn|200|192.168.3.235|local_proxy|596|0|
+7|https|GET|example.com|/?trusted=6|200|192.168.3.235|local_proxy|577|0|
+8|https|POST|optimizationguide-pa.googleapis.com|/v1:GetModels?key=[REDACTED]
+9|https|GET|example.com|/s.js?trusted=7|200|192.168.3.235|local_proxy|1963|0|
+10|https|GET|example.com|/favicon.ico|404|192.168.3.235|local_proxy|577|0|
+11|https|POST|update.googleapis.com|/service/update2/json?cup2key=[REDACTED]&cup2hreq=[REDACTED]
+12|https|GET|translate.googleapis.com|/translate_a/l?client=chrome&hl=zh-CN&key=[REDACTED]
+13|http|GET|192.168.3.207|/?wss=1|200|192.168.3.235|local_proxy|637|0|
+14|http|GET|192.168.3.207|/favicon.ico|404|192.168.3.235|local_proxy|335|0|
+15|https|GET|example.com|/?trusted=8|200|192.168.3.235|local_proxy|577|0|
+16|https|POST|update.googleapis.com|/service/update2/json?cup2key=[REDACTED]&cup2hreq=[REDACTED]
+17|http|GET|edgedl.me.gvt1.com|/edgedl/diffgen-puffin/gcmjkmgdlgnkkcocmoeiminaijmmjnii/a6e9575c5e7f088beab6d591b3d12d74dd41188d08404c11e63229baa5ccccbf|200|192.168.3.235|local_proxy|58540|0|
+18|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|252|0|
+19|http|GET|192.168.3.207|/?wss=2|200|192.168.3.235|local_proxy|637|0|
+20|https|POST|beacons.gcp.gvt2.com|/domainreliability/upload|200|192.168.3.235|local_proxy|0|0|
+21|http|GET|edgedl.me.gvt1.com|/edgedl/release2/chrome_component/acpeapixpwuzscfa5h5j5m7c4xaa_2025.6.16.0/niikhdgajlphfehepabhhblakbdgeefj_2025.06.16.00_all_acgsomx5qtwgffxcrxwhoksfom7q.crx3|200|192.168.3.235|local_proxy|12271|0|
+22|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|236|0|
+23|http|GET|edgedl.me.gvt1.com|/edgedl/release2/chrome_component/ad3ozaqdvr7sb3rbd5rp2xsuxkvq_805/lmelglejhemejginpboagddgdfbepgmp_805_all_ZZ_acl7yep365dey4f2ma4flxkhesvq.crx3|200|192.168.3.235|local_proxy|558402|0|
+24|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|236|0|
+25|http|GET|edgedl.me.gvt1.com|/edgedl/release2/chrome_component/adhr77yzjz2qlqkv6thtqq2efneq_2026.10.12.1/kiabhabjdbkjdpjbpigfodbdjmbglcoo_2026.10.12.01_all_lsi7smbwpj4ae6vfevv2lbxwhe.crx3|200|192.168.3.235|local_proxy|9470|0|
+26|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|236|0|
+27|http|GET|edgedl.me.gvt1.com|/edgedl/release2/chrome_component/V3P1l2hLvLw_7/7_all_sslErrorAssistant.crx3|200|192.168.3.235|local_proxy|5407|0|
+28|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|236|0|
+29|http|GET|edgedl.me.gvt1.com|/edgedl/diffgen-puffin/khaoiebndkojlmppeemjhbpbandiljpe/4a290832bbbd088f16489599b58325299c46edcb0dcbf5cc3ac312b0f4434e51|200|192.168.3.235|local_proxy|4952|0|
+30|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|252|0|
+31|http|GET|edgedl.me.gvt1.com|/edgedl/release2/chrome_component/kpguvg7sbbek4ctzlt5gg7z3bq_11034/hfnkpimlhhgieaddgfemjhofmfblmnib_11034_all_actgbgqupjyhy5clnrso7wren36q.crx3|200|192.168.3.235|local_proxy||0|
+32|http|GET|edgedl.me.gvt1.com|/edgedl/release2/chrome_component/ac55zopqc7vere3bm2pinwvz3d6q_4/hajigopbbjhghbfimgkfmpenfkclmohk_4_all_gjbna5ieot3u4sywv4o74naely.crx3|200|192.168.3.235|local_proxy|4817|0|
+33|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|236|0|
+34|http|GET|edgedl.me.gvt1.com|/edgedl/release2/chrome_component/l5vix5qkshcvl7bpliorcru2xm_8.5419.4434/pficcddpglkpaaihklmahepgjmefdnom_8.5419.4434_all_hi3zzp46veqwuwjivvcwsbhcne.crx3|200|192.168.3.235|local_proxy|4596|0|
+35|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|236|0|
+36|https|GET|example.com|/?trusted=9|200|192.168.3.235|local_proxy|577|0|
+37|http|GET|edgedl.me.gvt1.com|/edgedl/release2/chrome_component/ad4mma3hmtz77utrt6y37pmqdg2q_158.0.8106.0/aagaghndoahmfdbmfnajfklaomcanlnh_158.0.8106.0_android_mbm3i5434bn7rtuks74pmgcrq4.crx3|200|192.168.3.235|local_proxy|35117|0|
+38|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|236|0|
+39|http|GET|192.168.3.207|/?wss=3|200|192.168.3.235|local_proxy|637|0|
+40|http|GET|edgedl.me.gvt1.com|/edgedl/release2/chrome_component/af5e7gndpipvjfca7x3cj66vwm_2025.7.24.0/gonpemdgkjcecdgbnaabipppbmgfggbe_2025.07.24.00_all_hou4jz7zmeg5zedchpigdjxhve.crx3|200|192.168.3.235|local_proxy|16701|0|
+41|https|POST|update.googleapis.com|/service/update2/json|200|192.168.3.235|local_proxy|236|0|
+42|https|GET|example.com|/?trusted=10|200|192.168.3.235|local_proxy|577|0|
+43|https|POST|beacons.gcp.gvt2.com|/domainreliability/upload|200|192.168.3.235|local_proxy|0|0|
+44|http|GET|192.168.3.207|/?wss=4|200|192.168.3.235|local_proxy|637|0|
+-- scheme counts --
+http|19
+https|25
+-- ws_frames --
+1|1798714530116|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+2|1798714530594|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+3|1798714568286|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+4|1798714568734|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+5|1798714581382|ws.postman-echo.com|192.168.3.235|c2s|8|0|utf8||0
+6|1798714582287|ws.postman-echo.com|192.168.3.235|s2c|8|0|utf8||0
+7|1798714609986|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+8|1798714610498|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+9|1798714651115|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+10|1798714651582|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+11|1798714671575|ws.postman-echo.com|192.168.3.235|s2c|9|0|hex||0
+12|1798714671646|ws.postman-echo.com|192.168.3.235|c2s|10|0|hex||0
+13|1798714692106|ws.postman-echo.com|192.168.3.235|s2c|9|0|hex||0
+14|1798714692217|ws.postman-echo.com|192.168.3.235|c2s|10|0|hex||0
+15|1798714704976|ws.postman-echo.com|192.168.3.235|s2c|8|0|utf8||0
+-- tls_attempts --
+accounts.google.com|192.168.3.235|0|2
+beacons.gcp.gvt2.com|192.168.3.235|0|2
+clientservices.googleapis.com|192.168.3.235|0|1
+example.com|192.168.3.235|0|6
+optimizationguide-pa.googleapis.com|192.168.3.235|0|1
+translate.googleapis.com|192.168.3.235|0|1
+update.googleapis.com|192.168.3.235|0|3
+ws.postman-echo.com|192.168.3.235|0|4
+www.google.com|192.168.3.235|0|5
+-- totals --
+44 requests, 15 ws_frames, 25 tls_attempts

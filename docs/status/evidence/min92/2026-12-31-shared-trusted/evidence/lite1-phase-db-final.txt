@@ -1,0 +1,34 @@
+== 2026-12-31 18:55:42 CST Lite phase1 (final main 6b66f95 Lite, shared profile) ==
+-- requests --
+1|http|GET|clientservices.googleapis.com|/chrome-variations/seed?osname=android&channel=stable&milestone=151|304|192.168.3.235|local_proxy|0|0|
+2|http|GET|example.com|/|200|192.168.3.235|local_proxy|577|0|
+3|http|GET|clients2.google.com|/time/1/current?cup2key=[REDACTED]&cup2hreq=[REDACTED]
+4|https|POST|accounts.google.com|/ListAccounts?gpsia=1&source=ChromiumBrowser&json=standard&laf=b64bin|200|192.168.3.235|local_proxy|0|0|
+5|https|GET|www.google.com|/async/folae?async=_fmt:pb&udm=50&client_locale=zh-CN&client_country=cn|200|192.168.3.235|local_proxy|596|0|
+6|https|GET|www.google.com|/async/folae?async=_fmt:pb&udm=50&client_locale=zh-CN&client_country=cn|200|192.168.3.235|local_proxy|596|0|
+7|https|GET|example.com|/?trusted=6|200|192.168.3.235|local_proxy|577|0|
+8|https|POST|optimizationguide-pa.googleapis.com|/v1:GetModels?key=[REDACTED]
+9|https|GET|example.com|/s.js?trusted=7|200|192.168.3.235|local_proxy|1963|0|
+10|https|GET|example.com|/favicon.ico|404|192.168.3.235|local_proxy|577|0|
+11|https|POST|update.googleapis.com|/service/update2/json?cup2key=[REDACTED]&cup2hreq=[REDACTED]
+12|https|GET|translate.googleapis.com|/translate_a/l?client=chrome&hl=zh-CN&key=[REDACTED]
+13|http|GET|192.168.3.207|/?wss=1|200|192.168.3.235|local_proxy|637|0|
+14|http|GET|192.168.3.207|/favicon.ico|404|192.168.3.235|local_proxy|335|0|
+-- scheme counts --
+http|5
+https|9
+-- tls_attempts --
+accounts.google.com|192.168.3.235|0|2
+clientservices.googleapis.com|192.168.3.235|0|1
+example.com|192.168.3.235|0|3
+optimizationguide-pa.googleapis.com|192.168.3.235|0|1
+translate.googleapis.com|192.168.3.235|0|1
+update.googleapis.com|192.168.3.235|0|1
+ws.postman-echo.com|192.168.3.235|0|1
+www.google.com|192.168.3.235|0|2
+-- ws_frames --
+Parse error in 2nd command line argument: no such column: payload_len
+  select id,ts,host,client_ip,direction,opcode,payload_len,encoding,payload,trun
+                                 error here ---^
+-- row counts --
+14 requests, 2 ws_frames, 12 tls_attempts

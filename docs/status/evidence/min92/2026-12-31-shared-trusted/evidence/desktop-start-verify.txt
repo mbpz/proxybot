@@ -1,0 +1,35 @@
+== 2026-12-31 18:56:37 CST Desktop final main 6b66f95 started ==
+-- process --
+bash: /bin/ps: Operation not permitted
+-- listeners --
+port 18788:
+proxybot- 48686 doug   17u  IPv4 0xa67c2c224b81befe      0t0  TCP *:18788 (LISTEN)
+port 18789:
+proxybot- 48686 doug   18u  IPv4 0x670c1b7f9e8fd9ec      0t0  TCP 127.0.0.1:18789 (LISTEN)
+port 18790:
+proxybot- 48686 doug   19u  IPv4 0xb0a4407560b1386a      0t0  TCP 192.168.3.207:18790 (LISTEN)
+port 19899:
+-- log --
+-- profile.json --
+{"discovery_version":2,"app_version":"0.0.2","pid":48686,"process_started_at_ms":1798714591326,"instance_id":"b93bbe01f6f7de759636d2677d67b63c","profile_hash":"e73ff4caec0ccc69a458b060973aac9733b2e7b8cba3636b9798414a33f06dcf","schema":{"generation":1,"min_reader":1,"max_writer":1},"capabilities":["proxy","transparent","tls_mitm","device_ca_page"],"ui_url":"","ports":{"proxy":18788,"transparent":18789,"web":0,"ca":18790},"client":"desktop","ca_fingerprint_sha256":"59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635"}
+
+-- CA/rules hashes --
+5742dd97be46d71593e62de7be993fe0a9dbf37a77f004d314919932511db73a  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.pem
+de6787a120fb76dcda40182849850e2e8e380a009229ce9aecf6dbd3d5e807e2  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.key
+c05a5cab5aefc9ae86245fdd8b16657902408997d254b63f7d43df4c0d79c283  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/apps.yaml
+serial=1A36A5A545E782B6D9CF4E0F92FD37CF2564BAEC
+sha256 Fingerprint=59:C9:FD:53:4D:0F:53:FE:45:37:C8:97:94:D9:85:80:25:F1:A4:66:7B:65:23:A8:56:A5:65:8C:AC:8B:96:35
+-- history after Desktop --
+33 requests, 6 ws_frames, 18 tls_attempts
+-- example/ws rows retained --
+2|http|example.com|/|200|577|0
+7|https|example.com|/?trusted=6|200|577|0
+9|https|example.com|/s.js?trusted=7|200|1963|0
+10|https|example.com|/favicon.ico|404|577|0
+15|https|example.com|/?trusted=8|200|577|0
+1|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+2|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+3|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+4|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+5|ws.postman-echo.com|192.168.3.235|c2s|8|0|utf8||0
+6|ws.postman-echo.com|192.168.3.235|s2c|8|0|utf8||0

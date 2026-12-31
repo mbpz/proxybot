@@ -1,0 +1,32 @@
+== 2026-12-31 18:56:26 CST before Desktop switch ==
+-- listeners after Lite stop --
+port 18788:
+port 18789:
+port 18790:
+port 19899:
+-- shared profile state (before Desktop) --
+pid 48523 instance 419ac08f49e231303f045072c27b6fb2 client lite ca 59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635
+5742dd97be46d71593e62de7be993fe0a9dbf37a77f004d314919932511db73a  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.pem
+de6787a120fb76dcda40182849850e2e8e380a009229ce9aecf6dbd3d5e807e2  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.key
+c05a5cab5aefc9ae86245fdd8b16657902408997d254b63f7d43df4c0d79c283  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/apps.yaml
+-- history counts before Desktop --
+31 requests, 6 ws_frames, 17 tls_attempts
+-- desktop artifact verify --
+-rwxr-xr-x@ 1 doug  wheel  59022656 Dec 31 17:52 /private/tmp/proxybot-dsh-d1-850eba2-ca/artifact/desktop-6b66f95/proxybot-desktop-trial-macos-arm64
+203f210e8ed239dfbbc1331fe7d96a7432be48283be11de9c7abb231892f7fa9  /private/tmp/proxybot-dsh-d1-850eba2-ca/artifact/desktop-6b66f95/proxybot-desktop-trial-macos-arm64
+{
+  "kind": "desktop-trial-ci-only",
+  "binary": "proxybot-desktop-trial-macos-arm64",
+  "sha256": "203f210e8ed239dfbbc1331fe7d96a7432be48283be11de9c7abb231892f7fa9",
+  "bytes": 59022656,
+  "commit": "6b66f9530d65b913596dcf7375a9976b8bb53564",
+  "event": "workflow_dispatch",
+  "run_id": "52941921018",
+  "run_attempt": "1",
+  "repository": "mbpz/proxybot",
+  "run_url": "https://github.com/mbpz/proxybot/actions/runs/52941921018",
+  "github_sha": "6b66f9530d65b913596dcf7375a9976b8bb53564",
+  "pr_head_sha": "",
+  "desktop_version": "0.0.2",
+  "note": "CI-only trial GUI binary for T11 performance recheck. No tag/release/publish/signing; not Preview or stable."
+}

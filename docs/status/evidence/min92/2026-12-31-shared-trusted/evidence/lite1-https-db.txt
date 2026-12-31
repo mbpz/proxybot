@@ -1,0 +1,13 @@
+== 2026-12-31 18:49:14 CST ==
+-rw-r--r--@ 1 doug  wheel  90112 Dec 31 17:36 /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/history.sqlite
+-rw-r--r--@ 1 doug  wheel  32768 Dec 31 18:47 /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/history.sqlite-shm
+-rw-r--r--@ 1 doug  wheel  61832 Dec 31 18:08 /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/history.sqlite-wal
+== requests ==
+1|http|GET|clientservices.googleapis.com|/chrome-variations/seed?osname=android&channel=stable&milestone=151|304|192.168.3.235|local_proxy|0|0|
+== scheme counts ==
+http|1
+== tls_attempts ==
+clientservices.googleapis.com|192.168.3.235|0|1
+example.com|192.168.3.235|0|1
+== ws_frames ==
+0
