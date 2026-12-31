@@ -30,11 +30,13 @@ pub use gateway::peer_admin::{
     GatewayPeerAdmin, PeerAdminCommand, PeerAdminError, PeerAdminResponse,
 };
 pub use profile::{
-    profile_hash_for_dir, read_profile_discovery, ProfileCapability, ProfileError, ProfileLease,
-    ProfileMetadata, ProfilePorts, MAX_DISCOVERY_BYTES, PROFILE_DISCOVERY_FILE,
+    profile_hash_for_dir, read_profile_discovery, ProfileCapability, ProfileClient, ProfileError,
+    ProfileLease, ProfileMetadata, ProfilePorts, MAX_DISCOVERY_BYTES, PROFILE_DISCOVERY_FILE,
     PROFILE_DISCOVERY_VERSION, PROFILE_LOCK_FILE,
 };
-pub use rules::{Rules, DEFAULT_RULES_YAML};
+pub use rules::{
+    ensure_profile_rules, profile_rules_path, ProfileRulesMigration, Rules, DEFAULT_RULES_YAML,
+};
 pub use runtime::capture::{CaptureHandler, CaptureSink, CaptureState};
 pub use runtime::handoff::{HandoffProvider, NoHandoff};
 pub use runtime::server::{CaptureRuntime, EngineControl, RuntimeConfig};

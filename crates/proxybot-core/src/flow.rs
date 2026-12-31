@@ -363,6 +363,24 @@ impl FlowEvidenceBuffer {
         self.records.iter_mut()
     }
 
+    /// Move an existing record to the newest end of the bounded retention
+    /// order without cloning or rebuilding the buffer. Returns `false` when
+    /// `index` is out of range.
+    pub fn promote(&mut self, index: usize) -> bool {
+        let Some(record) = self.records.remove(index) else {
+            return false;
+        };
+        self.records.push_back(record);
+        true
+    }
+
+    /// Remove and return the oldest retained record. Collectors use this
+    /// before inserting a new record at capacity so they can account for the
+    /// exact eviction without rebuilding the buffer.
+    pub fn pop_oldest(&mut self) -> Option<FlowRecord> {
+        self.records.pop_front()
+    }
+
     pub fn records(&self) -> Vec<FlowRecord> {
         self.records.iter().cloned().collect()
     }
@@ -531,6 +549,36 @@ mod tests {
         });
         assert!(!retained);
         assert!(disabled.is_empty());
+    }
+
+    #[test]
+    fn bounded_buffer_updates_and_promotes_records_in_place() {
+        let mut buffer = FlowEvidenceBuffer::new(2);
+        for port in [1001u16, 1002] {
+            assert!(buffer.push(FlowRecord {
+                layer: EvidenceLayer::L4Flow,
+                tuple: tcp_tuple(Some(40000), Some(port)),
+                ..FlowRecord::default()
+            }));
+        }
+
+        let mut updated = 0;
+        for record in buffer.iter_mut() {
+            if record.tuple.destination_port == Some(1001) {
+                record.packets = Some(3);
+                updated += 1;
+            }
+        }
+        assert_eq!(updated, 1);
+        assert!(buffer.promote(0));
+        assert!(!buffer.promote(99));
+
+        let oldest = buffer.pop_oldest().expect("oldest record");
+        assert_eq!(oldest.tuple.destination_port, Some(1002));
+        let remaining = buffer.pop_oldest().expect("promoted record");
+        assert_eq!(remaining.tuple.destination_port, Some(1001));
+        assert_eq!(remaining.packets, Some(3));
+        assert!(buffer.is_empty());
     }
 
     #[test]

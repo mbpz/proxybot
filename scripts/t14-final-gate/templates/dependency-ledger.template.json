@@ -1,0 +1,25 @@
+{
+  "schema": "t14-dependency-ledger/v1",
+  "_instructions": "PLACEHOLDER TEMPLATE. Codex main agent maintains this ledger for MIN-71/T14. Set status=Done and link real evidence only when the upstream issue is actually Done and its physical/privileged tests have ended. Never pre-fill Done. Gate requires every required issue and every entry with blocks_t14=true to be Done with evidence, and all_required_done=true only when that is true.",
+  "updated_at": "2026-12-31T00:00:00+08:00",
+  "updated_by": "Codex main agent",
+  "all_required_done": false,
+  "issues": {
+    "MIN-68": {"title": "Device matrix (Lite/Desktop × proxy/gateway, CA QR/manual)", "status": "<TODO>", "evidence": "", "blocks_t14": true},
+    "MIN-71": {"title": "FULLTEST master ledger", "status": "<TODO>", "evidence": "", "blocks_t14": true},
+    "MIN-72": {"title": "T01 final tree CI/static gates", "status": "<TODO>", "evidence": "", "blocks_t14": false},
+    "MIN-73": {"title": "T02 Desktop automation/arm64 gates", "status": "<TODO>", "evidence": "", "blocks_t14": false},
+    "MIN-74": {"title": "T03 Lite CLI/Web/package smoke", "status": "<TODO>", "evidence": "", "blocks_t14": false},
+    "MIN-75": {"title": "T04 Core/Engine parity", "status": "<TODO>", "evidence": "", "blocks_t14": false},
+    "MIN-76": {"title": "T05 Xiaomi 9 explicit HTTP proxy + user CA", "status": "<TODO>", "evidence": "", "blocks_t14": false},
+    "MIN-77": {"title": "T06 Xiaomi 9 Wi-Fi-only transparent Gateway", "status": "<TODO>", "evidence": "", "blocks_t14": true},
+    "MIN-78": {"title": "T07 Gateway control/policy/recovery + WireGuard", "status": "<TODO>", "evidence": "", "blocks_t14": true},
+    "MIN-79": {"title": "T08 Desktop unsigned Preview packaging/upgrade", "status": "<TODO>", "evidence": "", "blocks_t14": false},
+    "MIN-80": {"title": "T09 Lite release packages cross-platform", "status": "<TODO>", "evidence": "", "blocks_t14": false},
+    "MIN-81": {"title": "T10 platform/browser matrix", "status": "<TODO>", "evidence": "", "blocks_t14": true},
+    "MIN-82": {"title": "T11 performance/concurrency/soak", "status": "<TODO>", "evidence": "", "blocks_t14": true},
+    "MIN-83": {"title": "T12 security/privacy/redaction/license", "status": "<TODO>", "evidence": "", "blocks_t14": false},
+    "MIN-84": {"title": "T13 error/recovery/a11y/narrow window/docs", "status": "<TODO>", "evidence": "", "blocks_t14": true},
+    "MIN-86": {"title": "T15 full-traffic scope gap/collector acceptance", "status": "<TODO>", "evidence": "", "blocks_t14": true}
+  }
+}

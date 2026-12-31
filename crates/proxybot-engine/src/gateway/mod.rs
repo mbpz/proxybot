@@ -17,6 +17,7 @@
 //! made here. `lease` is the engine-owned host-wide exclusivity arbiter and
 //! `doctor` is the non-printing typed compatibility/preflight report.
 
+pub mod flow_collector;
 pub mod handoff;
 pub mod peer_admin;
 pub mod singbox_config;
@@ -35,6 +36,8 @@ pub mod pf;
 pub mod run;
 #[cfg(target_os = "macos")]
 pub mod transport;
+#[cfg(target_os = "macos")]
+pub(crate) mod tun_capture;
 #[cfg(target_os = "macos")]
 pub mod wireguard_daemon;
 #[cfg(target_os = "macos")]

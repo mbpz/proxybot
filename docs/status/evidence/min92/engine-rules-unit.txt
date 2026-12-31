@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (crates/target/debug/build/proxybot-engine/6c6636daf0fcd603/out/proxybot_engine-6c6636daf0fcd603)
+
+running 3 tests
+test rules::tests::invalid_yaml_maps_to_stable_invalid_rules_error ... ok
+test rules::tests::parses_classifies_and_preserves_yaml_document_shape ... ok
+test rules::tests::shared_profile_rules_migrate_legacy_desktop_filename_without_overwrite ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 202 filtered out; finished in 0.00s
+

@@ -124,7 +124,6 @@ fn remove_keychain_hashes(path: &Path, hashes: &[String], sudo: bool) -> Result<
     Ok(())
 }
 
-
 #[derive(clap::Args)]
 pub struct UpdateArgs {
     /// Version to install, without the v prefix (default: latest release).
@@ -150,6 +149,36 @@ fn user_data_dir() -> PathBuf {
         }
     }
     crate::default_data_dir()
+}
+
+/// Refuse to purge a shared profile that another client (or an existing Lite
+/// process) currently owns. The OS lease is authoritative; dropping the probe
+/// lease immediately does not publish discovery or modify profile data.
+fn ensure_profile_not_in_use(data: &Path) -> Result<()> {
+    match proxybot_engine::ProfileLease::acquire(data) {
+        Ok(lease) => {
+            drop(lease);
+            Ok(())
+        }
+        Err(proxybot_engine::ProfileError::Busy {
+            profile_dir,
+            occupant,
+            ..
+        }) => {
+            let owner = occupant
+                .as_ref()
+                .map(|meta| format!("{} (pid {})", meta.client.display_name(), meta.pid))
+                .unwrap_or_else(|| "another ProxyBot client".to_string());
+            bail!(
+                "profile {} is in use by {owner}; stop both Lite and Desktop before purging the shared profile (profile data was not removed)",
+                profile_dir.display()
+            )
+        }
+        Err(error) => bail!(
+            "cannot verify shared profile {} is unused before purge: {error}",
+            data.display()
+        ),
+    }
 }
 
 fn user_home() -> PathBuf {
@@ -198,7 +227,10 @@ fn gateway_state_running() -> bool {
 
 pub fn uninstall(args: UninstallArgs) -> Result<()> {
     let exe = std::env::current_exe().context("resolve current executable")?;
-    let prefix = exe.parent().context("executable has no parent")?.to_path_buf();
+    let prefix = exe
+        .parent()
+        .context("executable has no parent")?
+        .to_path_buf();
     let share = prefix.join("share/proxybot");
 
     if crate::launchd::service_installed() {
@@ -211,7 +243,10 @@ pub fn uninstall(args: UninstallArgs) -> Result<()> {
         crate::launchd::uninstall()?;
     }
     if gateway_state_running() {
-        bail!("Gateway is running; stop it first with: sudo {} gateway stop", exe.display());
+        bail!(
+            "Gateway is running; stop it first with: sudo {} gateway stop",
+            exe.display()
+        );
     }
     if listener_matches_exe(8088, &exe) {
         bail!("This ProxyBot is still listening on 127.0.0.1:8088; stop it (Ctrl+C) before uninstalling");
@@ -219,8 +254,7 @@ pub fn uninstall(args: UninstallArgs) -> Result<()> {
 
     let data = user_data_dir();
     let fingerprints = data_ca_fingerprints(&data);
-    let login_keychain = user_home()
-        .join("Library/Keychains/login.keychain-db");
+    let login_keychain = user_home().join("Library/Keychains/login.keychain-db");
     let system_keychain = PathBuf::from("/Library/Keychains/System.keychain");
     let login_matches = matching_fingerprints(&login_keychain, &fingerprints);
     let system_matches = matching_fingerprints(&system_keychain, &fingerprints);
@@ -231,7 +265,10 @@ pub fn uninstall(args: UninstallArgs) -> Result<()> {
         true
     } else {
         prompt_yes(
-            &format!("Remove user data (database, rules, CA file) at\n  {}?", data.display()),
+            &format!(
+                "Remove user data (database, rules, CA file) at\n  {}?",
+                data.display()
+            ),
             false,
         )
     };
@@ -270,6 +307,7 @@ pub fn uninstall(args: UninstallArgs) -> Result<()> {
     }
 
     if remove_data {
+        ensure_profile_not_in_use(&data)?;
         fs::remove_dir_all(&data)
             .with_context(|| format!("remove data directory {}", data.display()))?;
         println!("removed user data {}", data.display());
@@ -292,7 +330,10 @@ fn target_asset() -> Result<&'static str> {
     match Command::new("uname").arg("-m").output()?.stdout.as_slice() {
         b"arm64\n" => Ok("aarch64-apple-darwin"),
         b"x86_64\n" => Ok("x86_64-apple-darwin"),
-        other => bail!("unsupported architecture: {}", String::from_utf8_lossy(other).trim()),
+        other => bail!(
+            "unsupported architecture: {}",
+            String::from_utf8_lossy(other).trim()
+        ),
     }
 }
 
@@ -301,13 +342,21 @@ pub fn update(args: UpdateArgs) -> Result<()> {
         bail!("self-update currently supports macOS only");
     }
     let exe = std::env::current_exe().context("resolve current executable")?;
-    let prefix = exe.parent().context("executable has no parent")?.to_path_buf();
+    let prefix = exe
+        .parent()
+        .context("executable has no parent")?
+        .to_path_buf();
     let target = target_asset()?;
     let version = args.version.as_deref().map(|value| {
-        value.trim_start_matches("minimal-v").trim_start_matches('v').to_string()
+        value
+            .trim_start_matches("minimal-v")
+            .trim_start_matches('v')
+            .to_string()
     });
     let base = match &version {
-        Some(version) => format!("https://github.com/mbpz/proxybot/releases/download/minimal-v{version}"),
+        Some(version) => {
+            format!("https://github.com/mbpz/proxybot/releases/download/minimal-v{version}")
+        }
         None => "https://github.com/mbpz/proxybot/releases/latest/download".to_string(),
     };
     let asset = format!("proxybot-min-{target}.tar.gz");
@@ -316,7 +365,15 @@ pub fn update(args: UpdateArgs) -> Result<()> {
 
     println!("downloading {base}/{asset}");
     let status = Command::new("curl")
-        .args(["--http1.1", "--fail", "--location", "--silent", "--show-error", "--retry", "3"])
+        .args([
+            "--http1.1",
+            "--fail",
+            "--location",
+            "--silent",
+            "--show-error",
+            "--retry",
+            "3",
+        ])
         .arg(format!("{base}/{asset}"))
         .arg("--output")
         .arg(tmp.join(&asset))
@@ -325,7 +382,15 @@ pub fn update(args: UpdateArgs) -> Result<()> {
         bail!("download failed");
     }
     let status = Command::new("curl")
-        .args(["--http1.1", "--fail", "--location", "--silent", "--show-error", "--retry", "3"])
+        .args([
+            "--http1.1",
+            "--fail",
+            "--location",
+            "--silent",
+            "--show-error",
+            "--retry",
+            "3",
+        ])
         .arg(format!("{base}/{asset}.sha256"))
         .arg("--output")
         .arg(tmp.join(format!("{asset}.sha256")))
@@ -382,9 +447,39 @@ pub fn update(args: UpdateArgs) -> Result<()> {
     }
     let _ = fs::remove_dir_all(&tmp);
     let version = Command::new(&exe).arg("--version").output()?;
-    println!("updated: {}", String::from_utf8_lossy(&version.stdout).trim());
+    println!(
+        "updated: {}",
+        String::from_utf8_lossy(&version.stdout).trim()
+    );
     if crate::launchd::service_installed() {
         println!("Gateway launchd service is installed; restart it explicitly if needed.");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn purge_refuses_a_shared_profile_owned_by_another_client() {
+        let dir = std::env::temp_dir().join(format!(
+            "proxybot-maintenance-purge-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("ca.pem"), "kept").unwrap();
+        let held = proxybot_engine::ProfileLease::acquire(&dir).unwrap();
+        let error = ensure_profile_not_in_use(&dir).unwrap_err().to_string();
+        assert!(error.contains("in use by"), "{error}");
+        assert!(error.contains("not removed"), "{error}");
+        assert!(dir.join("ca.pem").exists());
+        drop(held);
+        ensure_profile_not_in_use(&dir).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

@@ -8,6 +8,7 @@ on:
       - 'docs/**'
       - 'mkdocs.yml'
       - 'requirements-docs.txt'
+      - 'scripts/t10_platform_matrix.py'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -29,6 +30,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Validate T10 platform coverage matrix
+        run: python3 scripts/t10_platform_matrix.py check
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

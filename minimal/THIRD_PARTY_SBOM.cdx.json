@@ -7187,7 +7187,7 @@
     "properties": [
       {
         "name": "proxybot:lockfile_sha256",
-        "value": "e205ecdbf79ab36e24fcd8c344e4b64e8d4e8ecec622af7790f79ea7bfdbf3e8"
+        "value": "fb5c0c7feb0555bd219116d0894e6791d2aac4d74e1c969ba8afd5d1fa4abd92"
       },
       {
         "name": "proxybot:release_targets",

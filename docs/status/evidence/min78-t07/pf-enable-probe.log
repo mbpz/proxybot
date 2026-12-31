@@ -1,0 +1,8 @@
+command: pfctl -E
+exit_code: 0
+--- stdout ---
+--- stderr ---
+No ALTQ support in kernel
+ALTQ related functions disabled
+pf enabled
+Token : [REDACTED]

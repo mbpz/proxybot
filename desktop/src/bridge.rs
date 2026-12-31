@@ -229,6 +229,9 @@ pub struct ProfileSummary {
     pub schema_generation: u32,
     pub schema_min_reader: u32,
     pub schema_max_writer: u32,
+    pub path: String,
+    pub ca_fingerprint_sha256: String,
+    pub notices: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -268,6 +271,9 @@ impl AppSnapshot {
                 schema_generation: 1,
                 schema_min_reader: 1,
                 schema_max_writer: 1,
+                path: String::new(),
+                ca_fingerprint_sha256: String::new(),
+                notices: Vec::new(),
             },
             traffic: Vec::new(),
             sources: Vec::new(),
@@ -1291,6 +1297,9 @@ impl MockEngineBackend {
                 schema_generation: 1,
                 schema_min_reader: 1,
                 schema_max_writer: 1,
+                path: String::new(),
+                ca_fingerprint_sha256: String::new(),
+                notices: Vec::new(),
             },
             traffic,
             sources: vec![SourceRow {

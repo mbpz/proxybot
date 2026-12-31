@@ -1,0 +1,15 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (crates/target/debug/build/proxybot-engine/6c6636daf0fcd603/out/proxybot_engine-6c6636daf0fcd603)
+
+running 8 tests
+test platform::tests::runtime_data_dirs_and_passthrough_paths_are_platform_specific ... ok
+test platform::tests::excludes_virtual_tun_loopback_linklocal_public_and_benchmark_candidates ... ok
+test platform::tests::mixed_tun_and_wifi_prefers_reachable_private_wifi_not_tun ... ok
+test platform::tests::explicit_override_wins_but_invalid_or_unsafe_override_falls_back ... ok
+test platform::tests::multiple_candidates_are_deterministic_independent_of_input_order ... ok
+test platform::macos::tests::parses_mixed_tun_and_wifi_and_selects_wifi_private_address ... ok
+test platform::tests::legacy_profile_detection_is_non_destructive_and_platform_specific ... ok
+test platform::tests::lan_ip_is_ipv4_or_honest_empty ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 197 filtered out; finished in 0.02s
+

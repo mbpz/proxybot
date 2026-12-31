@@ -2085,6 +2085,21 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
     if let SnapshotState::Ready(snapshot) = &state.snapshot {
         setup_card = setup_card
             .child(
+                text(format!(
+                    "profile path={} · CA SHA-256={}",
+                    snapshot.profile.path,
+                    if snapshot.profile.ca_fingerprint_sha256.is_empty() {
+                        "unavailable"
+                    } else {
+                        snapshot.profile.ca_fingerprint_sha256.as_str()
+                    }
+                ))
+                .key("setup-profile-identity")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+            )
+            .child(
                 text(snapshot.profile.ownership.clone())
                     .key("profile-ownership")
                     .font(tokens.font_caption)
@@ -2101,6 +2116,15 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                 .color(tokens.base.text_secondary)
                 .wrap(),
             );
+        for (index, notice) in snapshot.profile.notices.iter().enumerate() {
+            setup_card = setup_card.child(
+                text(format!("profile notice: {notice}"))
+                    .key(format!("setup-profile-notice-{index}"))
+                    .font(tokens.font_caption)
+                    .color(tokens.warning)
+                    .wrap_anywhere(),
+            );
+        }
     }
     content = content.child(setup_card);
     let ca_visible = state.d5_setup.copy_ca_certificate().is_some();

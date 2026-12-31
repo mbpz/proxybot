@@ -32,6 +32,70 @@ pub fn data_dir() -> PathBuf {
     )
 }
 
+fn legacy_profile_dirs_for(
+    platform: &str,
+    home: Option<&OsStr>,
+    app_data: Option<&OsStr>,
+) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(home) = home {
+        dirs.push(PathBuf::from(home).join(".proxybot"));
+    }
+    match platform {
+        "macos" => {
+            if let Some(home) = home {
+                dirs.push(PathBuf::from(home).join("Library/Application Support/com.proxybot.app"));
+            }
+        }
+        "windows" => {
+            if let Some(app_data) = app_data {
+                dirs.push(PathBuf::from(app_data).join("com.proxybot.app"));
+            }
+        }
+        _ => {}
+    }
+    dirs
+}
+
+/// Historical/retired ProxyBot profile locations. They are never imported,
+/// merged or trusted automatically by the shared Lite/Desktop profile; they
+/// are only inspected to emit an honest warning when they still contain data.
+pub fn legacy_profile_dirs() -> Vec<PathBuf> {
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+    let app_data = std::env::var_os("APPDATA");
+    legacy_profile_dirs_for(std::env::consts::OS, home.as_deref(), app_data.as_deref())
+}
+
+fn profile_dir_has_data(dir: &Path) -> bool {
+    ["ca.pem", "ca.key", "history.sqlite", "rules"]
+        .iter()
+        .any(|entry| dir.join(entry).exists())
+}
+
+/// Non-destructive warnings for retired/legacy profiles that still contain
+/// ProxyBot data. The active shared profile is never overwritten and old CA
+/// private keys are never copied or trusted silently.
+pub fn legacy_profile_warnings(current_profile: &Path) -> Vec<String> {
+    legacy_profile_warnings_for(current_profile, &legacy_profile_dirs())
+}
+
+fn legacy_profile_warnings_for(current_profile: &Path, legacy_dirs: &[PathBuf]) -> Vec<String> {
+    let active = std::fs::canonicalize(current_profile).unwrap_or_else(|_| current_profile.into());
+    let mut warnings = Vec::new();
+    for legacy in legacy_dirs {
+        let legacy_canonical = std::fs::canonicalize(legacy).unwrap_or_else(|_| legacy.clone());
+        if legacy_canonical == active || !profile_dir_has_data(legacy) {
+            continue;
+        }
+        warnings.push(format!(
+            "legacy ProxyBot profile data found at {}; it is not imported, merged or trusted automatically (CA private keys are never copied). Active profile remains {}. To use the old data explicitly, start with an isolated profile directory (Lite: --data-dir/PROXYBOT_DATA_DIR; Desktop: PB2_DATA_DIR/PROXYBOT_DATA_DIR); see docs/profile-sharing.md.",
+            legacy.display(),
+            active.display()
+        ));
+    }
+    warnings
+}
+
 fn data_dir_for(
     platform: &str,
     local_app_data: Option<&OsStr>,
@@ -784,5 +848,57 @@ mod tests {
             super::passthrough_path(custom),
             std::path::PathBuf::from("/custom/data/rules/passthrough.txt")
         );
+    }
+
+    #[test]
+    fn legacy_profile_detection_is_non_destructive_and_platform_specific() {
+        let home = std::ffi::OsStr::new("/Users/tester");
+        let mac = super::legacy_profile_dirs_for("macos", Some(home), None);
+        assert_eq!(
+            mac,
+            vec![
+                std::path::PathBuf::from("/Users/tester/.proxybot"),
+                std::path::PathBuf::from(
+                    "/Users/tester/Library/Application Support/com.proxybot.app"
+                ),
+            ]
+        );
+        let app_data = std::ffi::OsStr::new(r"C:\Users\tester\AppData\Roaming");
+        let windows = super::legacy_profile_dirs_for("windows", Some(home), Some(app_data));
+        assert!(windows
+            .iter()
+            .any(|path| path.ends_with("com.proxybot.app")));
+        assert!(windows.iter().any(|path| path.ends_with(".proxybot")));
+
+        let root = std::env::temp_dir().join(format!(
+            "proxybot-engine-legacy-warning-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let active = root.join("active");
+        std::fs::create_dir_all(&active).unwrap();
+        // The active profile itself is never reported even when it contains data.
+        std::fs::write(active.join("ca.pem"), "active-ca").unwrap();
+        assert!(super::profile_dir_has_data(&active));
+        assert!(
+            super::legacy_profile_warnings_for(&active, std::slice::from_ref(&active)).is_empty()
+        );
+        let legacy = root.join("legacy");
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(legacy.join("ca.key"), "legacy-key").unwrap();
+        let warnings =
+            super::legacy_profile_warnings_for(&active, &[active.clone(), legacy.clone()]);
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains(&legacy.display().to_string()));
+        assert!(warnings[0].contains("not imported"));
+        // Detection never modifies either directory.
+        assert_eq!(
+            std::fs::read_to_string(legacy.join("ca.key")).unwrap(),
+            "legacy-key"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

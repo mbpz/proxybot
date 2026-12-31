@@ -238,13 +238,25 @@ macOS:   ~/Library/Application Support/ProxyBot/
 Windows: %LOCALAPPDATA%\ProxyBot\
 ```
 
-数据目录是一个单写者 **profile**，包含 `ca.key`、`ca.pem`、`history.sqlite`、
-`rules/`，以及运行时控制文件 `profile.lock` 和 `profile.json`。可使用
-`--data-dir <dir>` 或 `PROXYBOT_DATA_DIR` 覆盖。对同一 profile 再次执行
-`proxybot start` 会明确失败（显示占用者版本/现有 UI URL 和切换 `--data-dir`
-提示），不会共享或抢占 profile；需要在同一主机并行运行多个实例时请为每个实例
-指定不同的 `--data-dir`。所有权以操作系统文件锁为准，正常退出或崩溃后自动释放；
-数据库写入前会先协商 schema 代际与读写兼容性。详见
+该数据目录是 **Lite 与 Desktop 共用的正式产品 profile**。它是单写者 profile，
+包含 `ca.key`、`ca.pem`、`history.sqlite`、两端共用的规则 `rules/apps.yaml`、
+`rules/passthrough.txt`、共享 Gateway/WireGuard 状态，以及运行时控制文件
+`profile.lock` 和 `profile.json`。Desktop 使用同一个默认目录，没有单独的产品
+profile。切换客户端请停止一端再启动另一端：两端复用同一 CA、历史和规则，手机
+无需重新安装 CA。两端都报告当前 profile 路径和公开 CA SHA-256 指纹（Lite CLI
+`start` 打印 `CA SHA-256`；Desktop Setup 显示 `profile path=... · CA SHA-256=...`）。
+
+Lite 仍可用 `--data-dir <dir>` 或 `PROXYBOT_DATA_DIR`，Desktop 可用
+`PB2_DATA_DIR` 或 `PROXYBOT_DATA_DIR` 显式指定隔离测试/开发 profile。操作系统
+文件锁保证独占单写者所有权：Lite 与 Desktop 并发启动时只有一个成功，另一个
+明确失败并显示占用客户端/版本（Lite 还会显示现有 UI URL），不会打开
+SQLite/CA/监听器。同一时刻不支持只读附着或自动迁移所有权；需要并行多个实例时
+请为每个实例指定不同的隔离目录。所有权以 OS 文件锁为准，正常退出或崩溃后自动
+释放；数据库写入前会先协商 schema 代际与读写兼容性。旧独立 profile 不会被自动
+导入、合并或信任，`ca.key` 也绝不会被复制。Lite 默认 `uninstall` 保留 profile
+数据；`--purge` 是显式删除，且当 Lite/Desktop 仍占用 profile 时拒绝执行。
+Desktop 卸载只移除 `ProxyBot.app`。详见
+[共享 profile、CA、迁移与卸载策略](docs/profile-sharing.md)与
 [profile 租约、发现与 schema 协议](docs/profile-lease-protocol.md)。
 切勿分享 `ca.key`、抓取到的负载或访问令牌。
 
@@ -301,7 +313,7 @@ Roadmap 用于说明已交付范围和后续可能推进的工作，不构成带
 | Core CLI 与 Web UI | 已具备 Rust MITM 代理、实时 UI、SQLite 历史、WebSocket/TLS 诊断、规则以及 HAR/cURL 导出。`minimal-v2.2.0` 已作为未签名社区版发布。 | 维护与发布反馈修复；没有计划中的不兼容协议变更。 |
 | Gateway（macOS Beta） | Rust 原生 WireGuard Release Candidate 为 opt-in；SingBox Beta 兼容保持默认和显式回退。两者共用全主机后端 lease；2.2.0 包含 `gateway doctor` 及迁移/回滚指引。 | Gateway GA 或默认切换仅是未来候选：仍需物理 iPhone/Android/桌面 WireGuard 证据、长稳/安全结果和特权环境验证。不承诺 GA 日期。 |
 | 原生桌面（Rune） | macOS arm64 未签名社区 [`desktop-v0.0.2-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.1) 已发布，带 ad-hoc 完整性签名、内置 Gateway CLI sidecar 和应用内使用指南：共享 engine 上的 Traffic、Devices、Gateway 和 Setup。Windows x64 仅完成编译验证。 | 根据用户反馈硬化 Preview；Windows 运行时/打包，以及物理 OS 输入与无障碍验证留待后续。 |
-| 共享引擎与本地服务 | Lite 与 Desktop 共享 `proxybot-core`/`proxybot-engine`；每个 profile 由操作系统锁保证单 engine 写者。Preview 使用进程内嵌 engine。 | 探索带认证的本地 engine 服务，让 Lite 与 Desktop 同时附着。该能力属于后续 v0.2 候选，尚未排期。 |
+| 共享引擎与本地服务 | Lite 与 Desktop 共用同一默认产品 profile/CA/历史/规则（`~/Library/Application Support/ProxyBot`、`%LOCALAPPDATA%\ProxyBot`）及 `proxybot-core`/`proxybot-engine`；同一时刻由操作系统锁保证单客户端写者，支持 v2 发现（客户端与公开 CA 指纹）、顺序切换和显式隔离 `data-dir`。Preview 使用进程内嵌 engine。 | 探索带认证的本地 engine 服务，让 Lite 与 Desktop 同时附着。该能力属于后续 v0.2 候选，尚未排期。 |
 | 抓包扩展能力 | 当前支持抓包、规则、直通、导出和诊断工具。 | 规则动作、rewrite、mock、replay 和 addon hooks 仍是 Gateway 之后的 backlog 候选。 |
 
 ## 开发

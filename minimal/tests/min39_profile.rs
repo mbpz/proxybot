@@ -391,7 +391,7 @@ fn double_start_same_profile_fails_before_side_effects_and_different_profiles_ru
         run_to_exit(&first_dir.path, ignored_ports, Duration::from_secs(15));
     assert!(!status.success(), "second instance must fail: {stderr}");
     assert!(stderr.contains("already in use"), "{stderr}");
-    assert!(stderr.contains("ProxyBot 2.2.0"), "{stderr}");
+    assert!(stderr.contains("ProxyBot Lite 2.2.0"), "{stderr}");
     assert!(
         stderr.contains(&format!("http://127.0.0.1:{}", first_ports.web)),
         "{stderr}"
