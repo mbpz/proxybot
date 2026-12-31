@@ -909,7 +909,7 @@ impl RecoveryOps for RealRecoveryOps {
 }
 
 fn restore_network_using(
-    state: &State,
+    state: &mut State,
     dir: &Path,
     ops: &mut dyn RecoveryOps,
     injected_failure: Option<String>,
@@ -952,9 +952,18 @@ fn restore_network_using(
     // Only release our own PF reference. `pfctl -X <token>` decrements the
     // reference count created by our matching `pfctl -E`, so a PF that was
     // already enabled before Gateway stays enabled.
-    if let Some(token) = state.pf_enable_token.as_deref() {
-        if let Err(error) = ops.release_pf(token) {
-            failures.push(format!("release PF enable reference: {error:#}"));
+    if let Some(token) = state.pf_enable_token.clone() {
+        match ops.release_pf(&token) {
+            Ok(()) => {
+                // The reference is gone; never persist a stale token. Kernel
+                // token values can be reused by a later unrelated -E owner.
+                state.pf_enable_token = None;
+                state.pf_active = false;
+            }
+            Err(error) => {
+                // Keep the token for a retry: the reference may still exist.
+                failures.push(format!("release PF enable reference: {error:#}"));
+            }
         }
     }
     if let Some(error) = injected_failure {
@@ -973,7 +982,7 @@ fn restore_network_using(
 
 /// Restore only what this instance changed. Idempotent; returns all failures so
 /// callers can continue independent cleanup and report every error.
-fn restore_network(state: &State, dir: &Path) -> Vec<String> {
+fn restore_network(state: &mut State, dir: &Path) -> Vec<String> {
     let injected = if std::env::var("PROXYBOT_RECOVERY_FAIL").ok().as_deref() == Some("1") {
         Some("injected recovery failure (PROXYBOT_RECOVERY_FAIL=1)".to_string())
     } else {
@@ -981,6 +990,16 @@ fn restore_network(state: &State, dir: &Path) -> Vec<String> {
     };
     let mut ops = RealRecoveryOps;
     restore_network_using(state, dir, &mut ops, injected)
+}
+
+/// Legacy cleanly-stopped state may still carry a token that was already
+/// released. Releasing it again during a later start could collide with a
+/// reused kernel token belonging to another PF owner, so clear it first.
+fn clear_stale_pf_token_for_clean_stopped_state(state: &mut State) {
+    if state.state == "stopped" && state.recovery_status == "success" {
+        state.pf_enable_token = None;
+        state.pf_active = false;
+    }
 }
 
 fn terminate_child(child: &mut Child, dir: &Path) -> Result<()> {
@@ -1214,7 +1233,7 @@ pub fn start(options: StartOptions) -> Result<GatewayStartOutcome> {
             warnings,
         });
     }
-    if let Some(old) = read_state() {
+    if let Some(mut old) = read_state() {
         match check_supervisor_ownership(&old)
             .with_context(|| format!("verify recorded supervisor pid {}", old.supervisor_pid))?
         {
@@ -1234,11 +1253,13 @@ pub fn start(options: StartOptions) -> Result<GatewayStartOutcome> {
             ProcessOwnership::Gone => {}
         }
         let instance_id = old.instance_id.clone();
+        clear_stale_pf_token_for_clean_stopped_state(&mut old);
         let mut errors = Vec::new();
         if let Err(error) = terminate_state_child(&old) {
             errors.push(format!("terminate sing-box: {error:#}"));
         }
-        errors.extend(restore_network(&old, Path::new(&old.log_dir)));
+        let old_log_dir = old.log_dir.clone();
+        errors.extend(restore_network(&mut old, Path::new(&old_log_dir)));
         if !errors.is_empty() {
             let mut failed = old;
             failed.state = "recovery_failed".into();
@@ -1656,7 +1677,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         if let Err(error) = child.wait() {
             errors.push(format!("wait for sing-box: {error:#}"));
         }
-        errors.extend(restore_network(&state, &dir));
+        errors.extend(restore_network(&mut state, &dir));
         // PF has been removed; close the observer afterwards so traffic
         // leaving the route-to path is still observed until that point.
         stop_flow_observation(&mut state, &mut flow_capture, &dir);
@@ -1753,7 +1774,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
     }
 
     log_line(&dir, "recovery.log", "network recovery start");
-    recovery_errors.extend(restore_network(&state, &dir));
+    recovery_errors.extend(restore_network(&mut state, &dir));
     stop_flow_observation(&mut state, &mut flow_capture, &dir);
     finish_supervisor_recovery(&mut state, &dir, recovery_errors)
 }
@@ -1815,7 +1836,7 @@ trait StopSystem {
     fn child_ownership(&mut self, state: &State) -> Result<ProcessOwnership>;
     fn terminate_child(&mut self, state: &State) -> Result<()>;
     fn signal_supervisor(&mut self, state: &State, force: bool) -> Result<()>;
-    fn restore_network(&mut self, state: &State) -> Vec<String>;
+    fn restore_network(&mut self, state: &mut State) -> Vec<String>;
     fn sleep(&mut self, duration: Duration);
 }
 
@@ -1847,8 +1868,9 @@ impl StopSystem for RealStopSystem {
         signal_owned_process(state, state.supervisor_pid, signal, false)
     }
 
-    fn restore_network(&mut self, state: &State) -> Vec<String> {
-        restore_network(state, Path::new(&state.log_dir))
+    fn restore_network(&mut self, state: &mut State) -> Vec<String> {
+        let log_dir = state.log_dir.clone();
+        restore_network(state, Path::new(&log_dir))
     }
 
     fn sleep(&mut self, duration: Duration) {
@@ -2151,7 +2173,7 @@ fn stop_with_system(
                                 "verify sing-box pid {:?} identity: {error:#}",
                                 current.singbox_pid
                             ));
-                            cleanup_errors.extend(system.restore_network(&current));
+                            cleanup_errors.extend(system.restore_network(&mut current));
                             return apply_stop_outcome(system, &mut current, cleanup_errors);
                         }
                     }
@@ -2823,7 +2845,7 @@ mod tests {
             Ok(())
         }
 
-        fn restore_network(&mut self, _state: &State) -> Vec<String> {
+        fn restore_network(&mut self, _state: &mut State) -> Vec<String> {
             self.restore_calls += 1;
             self.restore_failures.pop_front().unwrap_or_default()
         }
@@ -3717,7 +3739,7 @@ mod tests {
 
     #[test]
     fn recovery_ops_continue_after_individual_failures() {
-        let state = test_state("running");
+        let mut state = test_state("running");
         let dir = std::env::temp_dir().join(format!(
             "proxybot-recovery-{}-{}",
             std::process::id(),
@@ -3735,7 +3757,7 @@ mod tests {
             released: Vec::new(),
         };
         let errors = restore_network_using(
-            &state,
+            &mut state,
             &dir,
             &mut ops,
             Some("injected recovery failure".into()),
@@ -3761,6 +3783,8 @@ mod tests {
         assert!(errors
             .iter()
             .any(|error| error.contains("injected recovery failure")));
+        assert_eq!(state.pf_enable_token, None);
+        assert!(!state.pf_active);
 
         let mut already_restored = FakeRecoveryOps {
             flush_failures: Vec::new(),
@@ -3771,10 +3795,13 @@ mod tests {
             written: Vec::new(),
             released: Vec::new(),
         };
-        let errors = restore_network_using(&state, &dir, &mut already_restored, None);
+        let errors = restore_network_using(&mut state, &dir, &mut already_restored, None);
         assert!(errors.is_empty());
         assert_eq!(already_restored.flushed.len(), 4);
-        assert_eq!(already_restored.released, vec!["123456789"]);
+        assert!(
+            already_restored.released.is_empty(),
+            "a successfully released token must be cleared and never released again"
+        );
         assert!(
             already_restored.written.is_empty(),
             "forwarding change by user is not overwritten"
@@ -3808,6 +3835,32 @@ mod tests {
     }
 
     #[test]
+    fn start_clears_only_clean_stopped_legacy_pf_tokens() {
+        let mut clean = test_state("stopped");
+        clean.pf_active = true;
+        assert!(clean.pf_enable_token.is_some());
+        assert!(clean.pf_active);
+        clear_stale_pf_token_for_clean_stopped_state(&mut clean);
+        assert_eq!(clean.pf_enable_token, None);
+        assert!(!clean.pf_active);
+
+        let mut failed = test_state("recovery_failed");
+        failed.recovery_status = "failed".into();
+        failed.pf_active = true;
+        clear_stale_pf_token_for_clean_stopped_state(&mut failed);
+        assert_eq!(
+            failed.pf_enable_token.as_deref(),
+            Some("123456789"),
+            "failed recovery must retain its token for an owned retry"
+        );
+        assert!(failed.pf_active);
+
+        let mut running = test_state("running");
+        clear_stale_pf_token_for_clean_stopped_state(&mut running);
+        assert_eq!(running.pf_enable_token.as_deref(), Some("123456789"));
+    }
+
+    #[test]
     fn pf_anchor_requires_real_rules_not_stderr_warnings() {
         assert!(!pf_anchor_has_rules(""));
         assert!(!pf_anchor_has_rules(
@@ -3833,7 +3886,7 @@ mod tests {
 
     #[test]
     fn recovery_reports_pf_release_failure_but_still_flushes_anchor() {
-        let state = test_state("running");
+        let mut state = test_state("running");
         let dir = std::env::temp_dir().join(format!(
             "proxybot-recovery-pf-{}-{}",
             std::process::id(),
@@ -3849,8 +3902,14 @@ mod tests {
             written: Vec::new(),
             released: Vec::new(),
         };
-        let errors = restore_network_using(&state, &dir, &mut ops, None);
+        let errors = restore_network_using(&mut state, &dir, &mut ops, None);
         assert_eq!(ops.released, vec!["123456789"]);
+        assert_eq!(
+            state.pf_enable_token.as_deref(),
+            Some("123456789"),
+            "a failed release keeps the token for a retry"
+        );
+        assert!(state.pf_active);
         assert_eq!(ops.flushed.len(), 4);
         assert_eq!(errors.len(), 1);
         assert!(errors[0].contains("PF release failed"));
@@ -4328,7 +4387,7 @@ mod tests {
             write6_failure: false,
             written6: Vec::new(),
         };
-        let errors = restore_network_using(&state, &dir, &mut ops, None);
+        let errors = restore_network_using(&mut state, &dir, &mut ops, None);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(ops.written6, vec!["0"]);
 
@@ -4337,7 +4396,7 @@ mod tests {
             write6_failure: true,
             written6: Vec::new(),
         };
-        let errors = restore_network_using(&state, &dir, &mut failed, None);
+        let errors = restore_network_using(&mut state, &dir, &mut failed, None);
         assert!(errors
             .iter()
             .any(|error| error.contains("restore IPv6 forwarding")));
@@ -4348,7 +4407,7 @@ mod tests {
             write6_failure: false,
             written6: Vec::new(),
         };
-        let errors = restore_network_using(&state, &dir, &mut zero, None);
+        let errors = restore_network_using(&mut state, &dir, &mut zero, None);
         assert!(errors.is_empty());
         assert!(zero.written6.is_empty());
 
@@ -4359,7 +4418,7 @@ mod tests {
             write6_failure: false,
             written6: Vec::new(),
         };
-        let errors = restore_network_using(&inactive, &dir, &mut untouched, None);
+        let errors = restore_network_using(&mut inactive, &dir, &mut untouched, None);
         assert!(errors.is_empty());
         assert!(untouched.written6.is_empty());
         let _ = fs::remove_dir_all(&dir);
