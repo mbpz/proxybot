@@ -1,0 +1,35 @@
+name: T10 platform matrix ledger
+
+on:
+  pull_request:
+    paths:
+      - 'docs/status/2026-12-31-t10-platform-browser-coverage-matrix.md'
+      - 'docs/status/evidence/t10/**'
+      - 'scripts/t10_platform_matrix.py'
+      - '.github/workflows/t10-platform-matrix.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/status/2026-12-31-t10-platform-browser-coverage-matrix.md'
+      - 'docs/status/evidence/t10/**'
+      - 'scripts/t10_platform_matrix.py'
+      - '.github/workflows/t10-platform-matrix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check MIN-81 coverage matrix ledger and generated document
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate ledger and generated markdown
+        run: python3 scripts/t10_platform_matrix.py check
+
+      - name: Run ledger rule self-tests
+        run: python3 scripts/t10_platform_matrix.py self-test

@@ -1,6 +1,6 @@
 # ProxyBot status
 
-Last updated: 2026-12-28 (latest published version **2.2.0**, tag
+Last updated: 2026-12-31 (latest published version **2.2.0**, tag
 `minimal-v2.2.0`, GitHub Release published 2026-12-27T13:31:49Z, unsigned
 community release including Rust WireGuard Gateway RC opt-in; historical
 2.1.1 (`minimal-v2.1.1`) predates Gateway and remains unchanged; **Gateway
@@ -19,6 +19,16 @@ This is the single status overview. Phase records live under `docs/status/`.
 Evidence levels stay separate: published assets, hosted CI results, local
 verification, and physical-device/root-isolated acceptance. Hosted CI is not
 physical-device evidence.
+
+**FULLTEST-T10 / MIN-81 platform and browser coverage matrix (2026-12-31,
+audit baseline `main@954b49d`, T01 acceptance baseline `main@7e74494`):**
+`docs/status/2026-12-31-t10-platform-browser-coverage-matrix.md`
+(machine-readable ledger `docs/status/evidence/t10/platform-coverage-matrix.json`,
+generated/checked by `scripts/t10_platform_matrix.py`; 50 cells:
+23 PASS / 3 FAIL / 6 BLOCKED / 4 NOT_APPLICABLE / 3 CANCELED /
+11 UNEXECUTED). Non-PASS cells keep their reasons and the cells still
+depending on MIN-77 / 78 / 82 / 84 / 85 / 86 are listed with their final
+evidence slots.
 
 **Published 2.2.0 (2026-12-27):** `minimal-v2.2.0` is live as an unsigned
 community release (GitHub Release `ProxyBot CLI v2.2.0`, published
