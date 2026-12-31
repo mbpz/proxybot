@@ -1,0 +1,3 @@
+PASS: handoff identity baseline without token stays local_proxy/unknown
+PASS: handoff identity forged token is rejected
+PASS: handoff identity verified source_type=gateway client_ip=192.168.3.235 identity_source=tun_source_ip confidence=inferred
