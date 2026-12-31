@@ -67,8 +67,9 @@ forwarded/relayed，也不证明 HTTP/HTTPS 解密。
   聚合计数）。逐流明细只保留在 root supervisor 的有界内存中，本切片未
   新增逐流 IPC/UI/SQLite 暴露。
 - **数据边界**：pcap 配置 `snaplen=256`、`buffer_size=256 KiB`、
-  `timeout=100ms`、`immediate_mode`、非 promiscuous、过滤 `ip or ip6`；
-  剥离链路层后仅将网络层前缀与已验证的声明长度送入
+  `timeout=100ms`、非 promiscuous、过滤 `ip or ip6`（不启用 immediate
+  mode，以便空闲关闭时读超时能让 worker 复查 stop 标志并在约一个读取周期
+  内退出）；剥离链路层后仅将网络层前缀与已验证的声明长度送入
   `TunFlowCollector::ingest_captured`。`flow_collector.rs` 新增
   `ingest_captured(packet, wire_len, context)`：当 snaplen 截断 payload 时，
   仍用 IP 声明长度与抓取线长验证并产出诚实的 L3/L4 元数据；不把截断的
@@ -109,6 +110,7 @@ forwarded/relayed，也不证明 HTTP/HTTPS 解密。
 - `cargo clippy --locked --manifest-path crates/Cargo.toml -p proxybot-engine --lib --no-deps -- -D warnings`：通过。
 - `cargo fmt --manifest-path crates/Cargo.toml --all -- --check` 与 `rustfmt --edition 2021 --check minimal/src/gateway_run.rs`：通过。
 - `cargo test --locked --manifest-path minimal/Cargo.toml`：**45 passed + min39_profile 8 passed**（含 `gateway_transport_policies_counters_and_snapshot_match_lite`）。
+- `python3 minimal/tools/generate_license_inventory.py --check`（使用临时可写 `CARGO_HOME` 的 locked fetch）：`LICENSE_INVENTORY_CHECK: OK`；`cargo deny --manifest-path minimal/Cargo.toml --config deny.toml check advisories licenses sources`（pinned cargo-deny 0.22.3）：`advisories ok, licenses ok, sources ok`；`.github/scripts/test-release-assets-and-signing.sh`：`PASS=7`。新增 engine 的 macOS `pcap` 依赖后按生成器重建了 `THIRD_PARTY_INVENTORY.json`/`THIRD_PARTY_SBOM.cdx.json`/`THIRD_PARTY_LICENSES.md`（仅 lockfile SHA 更新），未手改哈希。
 - 未运行：release build/package、root/TUN/pf、真实 BPF 抓包、手机/ADB、Xiaomi 9 矩阵；未修改 Linear，未合并。
 
 ## 下一步最小切片

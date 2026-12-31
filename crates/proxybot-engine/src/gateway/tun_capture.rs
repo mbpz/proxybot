@@ -21,6 +21,11 @@
 //!   no frame bytes, payload, endpoint snapshot or device state is persisted.
 //!   The only published form is [`TunFlowHandle::aggregate_snapshot`], whose
 //!   record list is empty.
+//! * Capture intentionally does not use pcap immediate mode: that mode makes
+//!   the configured read timeout ineffective, which would leave the worker
+//!   blocked in `next_packet()` during an idle shutdown. The bounded timeout
+//!   lets the worker re-check its stop flag and join within roughly one read
+//!   interval.
 //! * Tests use a scriptable [`TunPacketSource`] (and may use a local datagram
 //!   channel in their own harness) so the worker, panic/unwind cleanup, read
 //!   failures and stop ordering run without root, BPF or a real TUN.
@@ -177,7 +182,6 @@ impl PcapTunSource {
             .promisc(false)
             .snaplen(TUN_CAPTURE_SNAPLEN)
             .timeout(TUN_CAPTURE_TIMEOUT_MS)
-            .immediate_mode(true)
             .buffer_size(TUN_CAPTURE_BUFFER_BYTES)
             .open()
             .with_context(|| {
