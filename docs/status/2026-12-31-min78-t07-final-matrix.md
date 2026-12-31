@@ -2,6 +2,8 @@
 
 日期：2026-12-31。执行：DeepSeek Harness D14。
 
+> **2026-12-31 收口更新：** 本文件保留 `850eba2` 基线的 24 项详细矩阵与历史失败/修复记录；按监督 20:12 更新门禁的收口 gap table、main `236fb43` root run `52964317326` 的 Section E 两项失败（外部 PF 启用引用所有权）与归因、以及最终状态建议见 [2026-12-31-min78-t07-closeout.md](2026-12-31-min78-t07-closeout.md)（该文件更新本矩阵末尾“保持 In Progress”的建议：main 最新 root run 失败，T07 当前保持 BLOCKED，修复并重新取得 main 绿色 root run 后再评估 Done）。
+
 ## 基线与产物
 
 - 分支基线 main：`9408678`（已合并 PR #75 `701c4f5` 与 PR #74 `e6abdf2`；PR #75 head `2433fc6`）
