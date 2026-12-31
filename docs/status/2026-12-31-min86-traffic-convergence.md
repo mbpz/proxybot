@@ -2,8 +2,8 @@
 
 日期：2026-12-31
 分支：`feat/min86-m1-wp2-flow-evidence-schema`
-提交：本分支提交（以 GitHub Draft PR 为准）
-Draft PR：`feat/min86-m1-wp2-flow-evidence-schema` → `main`（创建后回填编号）
+提交：`ac1cabb` 及本报告 PR 编号回填提交
+Draft PR：<https://github.com/mbpz/proxybot/pull/61>
 主设计：[ADR-0022](../adr/0022-full-device-traffic-coverage-and-capture-layers.md)
 
 ## 结论
