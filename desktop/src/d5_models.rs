@@ -1558,6 +1558,7 @@ mod tests {
                 l4_flows: Some(2),
                 l4_packets: Some(4),
                 l4_bytes: Some(800),
+                per_class: Default::default(),
             },
             updated_at_ms: Some(9_500),
             capture_error: None,

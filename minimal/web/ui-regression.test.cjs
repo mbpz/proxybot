@@ -300,6 +300,10 @@ check("Gateway flow evidence renderer is aggregate-only and distinct from plaint
         l4_flows: 1,
         l4_packets: 2,
         l4_bytes: 160,
+        per_class: {
+          ipv4_tcp_80: { packets: 2, bytes: 120 },
+          ipv4_udp_443: { packets: 1, bytes: 60 },
+        },
       },
     },
     6_000
@@ -317,6 +321,19 @@ check("Gateway flow evidence renderer is aggregate-only and distinct from plaint
   assert.equal(live.rows.find((row) => row.key === "l4_packets").value, "2");
   assert.equal(live.rows.find((row) => row.key === "l4_bytes").value, "160");
   assert.ok(live.rows.every((row) => !row.unknown));
+  assert.equal(live.class_rows.length, 15);
+  assert.equal(
+    live.class_rows.find((row) => row.key === "ipv4_tcp_80").value,
+    "2 / 120 B"
+  );
+  assert.equal(
+    live.class_rows.find((row) => row.key === "ipv4_udp_443").value,
+    "1 / 60 B"
+  );
+  assert.equal(
+    live.class_rows.find((row) => row.key === "ipv6_other").value,
+    "unknown"
+  );
 
   const unknown = gatewayUi.flowEvidenceView(null, 6_000);
   assert.equal(unknown.freshness, "unknown");
@@ -324,6 +341,7 @@ check("Gateway flow evidence renderer is aggregate-only and distinct from plaint
   assert.equal(unknown.application_plaintext, false);
   assert.ok(unknown.scope_text.includes("no application plaintext claim"));
   assert.ok(unknown.rows.every((row) => row.value === "unknown" && row.unknown));
+  assert.equal(unknown.class_rows.length, 0);
 
   const unavailable = gatewayUi.flowEvidenceView(
     {
@@ -343,6 +361,7 @@ check("Gateway flow evidence renderer is aggregate-only and distinct from plaint
   );
   assert.equal(unavailable.freshness_text, "unavailable · updated unknown");
   assert.ok(unavailable.rows.every((row) => row.value === "unknown" && row.unknown));
+  assert.equal(unavailable.class_rows.length, 0);
   assert.equal(unavailable.capture_error, "open BPF failed");
 
   const plaintext = gatewayUi.flowEvidenceView(
@@ -356,6 +375,7 @@ check("Gateway flow evidence renderer is aggregate-only and distinct from plaint
 check("Gateway page renders L3/L4 flow evidence without claiming plaintext", () => {
   assert.ok(html.includes("gateway-flow-evidence"));
   assert.ok(html.includes("L3/L4 flow observation"));
+  assert.ok(html.includes("flow.class_rows"));
   assert.ok(html.includes("flowEvidenceView(status.flow_evidence, now)"));
   assert.ok(
     gatewayUi

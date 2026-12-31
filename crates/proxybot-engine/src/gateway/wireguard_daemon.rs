@@ -1289,6 +1289,7 @@ mod tests {
                 l4_flows: Some(2),
                 l4_packets: Some(6),
                 l4_bytes: Some(640),
+                per_class: Default::default(),
             },
             freshness: proxybot_core::EvidenceFreshness::Live,
             updated_at_ms: Some(1_234),

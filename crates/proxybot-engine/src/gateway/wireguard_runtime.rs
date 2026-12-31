@@ -431,6 +431,7 @@ impl WireGuardFlowCollector {
                 l4_flows: Some(retained_l4_flows as u64),
                 l4_packets: Some(self.l4_packets),
                 l4_bytes: Some(self.l4_bytes),
+                ..FlowEvidenceCounters::default()
             },
             freshness,
             updated_at_ms: Some(self.updated_at_ms.max(self.started_at_ms)),

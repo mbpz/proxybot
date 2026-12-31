@@ -727,7 +727,10 @@ function renderGatewayStatus() {
   sections.push(`<div class="gateway-block"><h3>Counters and freshness</h3><p class="muted" style="font-size:12px">${esc(trafficFresh)} · state updated ${esc(GWUI.formatTimestamp(updated))} (${esc(GWUI.formatAge(updated, now))})</p><div class="counter-grid">${counterRows.map((row) => `<div class="counter-item"><span class="counter-value ${row.unknown ? "unknown" : ""}">${esc(row.value)}</span><span class="counter-label">${esc(row.label)}</span></div>`).join("")}</div></div>`);
   const flow = GWUI.flowEvidenceView(status.flow_evidence, now);
   const flowError = flow.capture_error ? `<div class="notice-line error">flow capture error: ${esc(flow.capture_error)}</div>` : "";
-  sections.push(`<div class="gateway-block" id="gateway-flow-evidence"><h3>L3/L4 flow observation</h3><p class="muted" style="font-size:12px">${esc(flow.freshness_text)} · ${esc(flow.scope_text)}</p>${flowError}<div class="counter-grid">${flow.rows.map((row) => `<div class="counter-item"><span class="counter-value ${row.unknown ? "unknown" : ""}">${esc(row.value)}</span><span class="counter-label">${esc(row.label)}</span></div>`).join("")}</div></div>`);
+  const flowClassHtml = flow.class_rows.length
+    ? `<p class="muted" style="font-size:12px;margin-top:8px">Observed L3 packets / bytes by class (entering the TUN; not forwarding or drop proof)</p><div class="counter-grid">${flow.class_rows.map((row) => `<div class="counter-item"><span class="counter-value ${row.unknown ? "unknown" : ""}">${esc(row.value)}</span><span class="counter-label">${esc(row.label)}</span></div>`).join("")}</div>`
+    : "";
+  sections.push(`<div class="gateway-block" id="gateway-flow-evidence"><h3>L3/L4 flow observation</h3><p class="muted" style="font-size:12px">${esc(flow.freshness_text)} · ${esc(flow.scope_text)}</p>${flowError}<div class="counter-grid">${flow.rows.map((row) => `<div class="counter-item"><span class="counter-value ${row.unknown ? "unknown" : ""}">${esc(row.value)}</span><span class="counter-label">${esc(row.label)}</span></div>`).join("")}</div>${flowClassHtml}</div>`);
   const peers = status.peers || [];
   let peerHtml;
   if (!peers.length) {

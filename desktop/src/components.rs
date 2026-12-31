@@ -16,7 +16,7 @@ use crate::lan::{NO_LAN_HINT, usable_lan_ip};
 use crate::navigation::NavRoute;
 use crate::redaction::RedactedText;
 use crate::theme::{ThemeMode, Tokens};
-use proxybot_core::TransportId;
+use proxybot_core::{GatewayFlowCountersView, TransportId};
 use rune::{Color, Cx, El, GrowthSpec, ScrollSpec, TextStyle, Tx, col, el, row, text, text_input};
 
 pub fn view(state: &AppState, _cx: &mut Cx<AppState>) -> El {
@@ -1738,6 +1738,16 @@ fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> E
             )
             .child(
                 text(format!(
+                    "flow classes (observed L3 packets/bytes by class; not forwarding/drop proof): {}",
+                    flow_classes_text(&model.flow_evidence.counters)
+                ))
+                .key("d5-gateway-flow-classes")
+                .font(tokens.font_mono)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+            )
+            .child(
+                text(format!(
                     "recovery: status={} errors={} timeline_events={}",
                     model.recovery.status,
                     model.recovery.errors.len(),
@@ -2013,6 +2023,25 @@ fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> E
             stick_bottom: false,
         })
         .child(content)
+}
+
+fn flow_classes_text(counters: &GatewayFlowCountersView) -> String {
+    if counters.per_class.is_empty() {
+        return "unknown".into();
+    }
+    counters
+        .per_class
+        .iter()
+        .map(|(class, counter)| {
+            format!(
+                "{}={}/{}",
+                class.as_str(),
+                GatewayTrafficModel::counter_text(counter.packets),
+                GatewayTrafficModel::counter_text(counter.bytes)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn setup_page(state: &AppState, tokens: &Tokens) -> El {
