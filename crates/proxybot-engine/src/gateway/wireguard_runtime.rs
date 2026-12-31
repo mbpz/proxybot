@@ -1068,6 +1068,11 @@ impl Worker {
     fn run(mut self, stop: Arc<AtomicBool>) {
         let mut last_reload = Instant::now();
         while !stop.load(Ordering::Relaxed) {
+            // boringtun deliberately delegates the shared handshake rate-limit
+            // window reset to its device loop. This runtime owns the loop, so
+            // without this call the count never rolls over and every peer is
+            // treated as under load after the initial handshake allowance.
+            self.rate_limiter.reset_count();
             let now = SmolInstant::from_millis(monotonic_ms(self.start));
             let _ = self.iface.poll(now, &mut self.device, &mut self.sockets);
             self.drain_device_tx();
@@ -2456,6 +2461,54 @@ mod tests {
             .iter()
             .any(|record| record.direction == FlowDirection::RemoteToDevice
                 && record.outcome == FlowOutcome::Relayed));
+        drop(runtime);
+        drop(dir);
+    }
+
+    #[test]
+    fn wireguard_handshake_rate_limiter_rolls_over() {
+        let (dir, path, mut manager) = peer_state();
+        let delivery = manager.add_peer("burst-client", Some("127.0.0.1")).unwrap();
+        let handoff = Arc::new(RecordingHandoff {
+            target: SocketAddr::from(([127, 0, 0, 1], 1)),
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let runtime = WireGuardRuntime::start(
+            runtime_config(&path, SocketAddr::from(([127, 0, 0, 1], 1)), None),
+            handoff,
+        )
+        .unwrap();
+        let server_addr = runtime.status().listen_addr.unwrap();
+
+        let handshake_reply_type = |index: u32| {
+            let mut tunn = client_tunn(&delivery, index);
+            let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+            udp.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+            let mut buffer = vec![0u8; MAX_UDP_PACKET];
+            let initiation = match tunn.format_handshake_initiation(&mut buffer, false) {
+                TunnResult::WriteToNetwork(packet) => packet.to_vec(),
+                other => panic!("unexpected initiation result: {other:?}"),
+            };
+            udp.send_to(&initiation, server_addr).unwrap();
+            let mut reply = [0u8; MAX_UDP_PACKET];
+            let (length, _) = udp.recv_from(&mut reply).unwrap();
+            assert!(length >= 4);
+            reply[0]
+        };
+
+        // boringtun allows ten handshakes in a one-second window, then issues
+        // a cookie reply for additional handshake initiations.
+        for index in 0..10 {
+            assert_eq!(handshake_reply_type(400 + index), 2);
+        }
+        assert_eq!(handshake_reply_type(410), 3);
+
+        // The runtime loop must roll the counter over just as boringtun's
+        // device loop does. Without this reset the peer remains permanently
+        // "under load" and every later handshake gets another cookie reply.
+        thread::sleep(Duration::from_millis(1_100));
+        assert_eq!(handshake_reply_type(411), 2);
+
         drop(runtime);
         drop(dir);
     }
@@ -4126,6 +4179,15 @@ mod tests {
             .and_then(|value| value.parse().ok())
             .unwrap_or(60);
         let binary = r10b_binary();
+        let binary_source = if std::env::var_os("PROXYBOT_BIN").is_some() {
+            "PROXYBOT_BIN"
+        } else {
+            "repo-fallback"
+        };
+        eprintln!(
+            "R10B-SOAK binary={} source={binary_source}",
+            binary.display()
+        );
         let dir = TestDir::new();
         let data_dir = dir.path.join("data");
         fs::create_dir_all(&data_dir).unwrap();
@@ -4244,9 +4306,21 @@ mod tests {
             let mut client = TestClient::new(&delivery, udp_addr, 200 + round as u32);
             let tcp_handle =
                 client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, 44_000 + round as u16);
-            client.pump_until(Duration::from_secs(6), |client| {
-                client.sockets.get_mut::<tcp::Socket>(tcp_handle).state() == tcp::State::Established
-            });
+            let establish_deadline = Instant::now() + Duration::from_secs(6);
+            loop {
+                client.pump();
+                let state = client.sockets.get_mut::<tcp::Socket>(tcp_handle).state();
+                if state == tcp::State::Established {
+                    break;
+                }
+                if Instant::now() >= establish_deadline {
+                    let daemon_state = fs::read_to_string(&state_path).unwrap_or_default();
+                    panic!(
+                        "soak TCP establish timeout round {round} (completed rounds={round}) state={state:?} daemon_state={daemon_state}"
+                    );
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
             let path = format!("/r10b-soak-{round}");
             client
                 .sockets
@@ -4318,12 +4392,23 @@ mod tests {
                 thread::sleep(Duration::from_millis(2));
             }
             drop(client);
-            if pause_ms > 0 {
+            // Space successive rounds without adding an unused delay after the
+            // final round (which made large spacing values double the runtime
+            // of a two-round diagnostic).
+            if pause_ms > 0 && round + 1 < rounds {
                 thread::sleep(Duration::from_millis(pause_ms));
             }
             if round == 0 || round + 1 == rounds {
                 eprintln!(
                     "R10B-SOAK round={} daemon={:?} proxy={:?}",
+                    round + 1,
+                    r10b_sample_process(daemon_pid),
+                    r10b_sample_process(proxy_pid)
+                );
+            }
+            if (round + 1) % 100 == 0 {
+                eprintln!(
+                    "R10B-SOAK progress round={} daemon={:?} proxy={:?}",
                     round + 1,
                     r10b_sample_process(daemon_pid),
                     r10b_sample_process(proxy_pid)
