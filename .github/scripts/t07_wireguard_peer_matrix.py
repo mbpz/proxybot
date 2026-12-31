@@ -73,11 +73,14 @@ class Matrix:
         extra_env: dict[str, str] | None = None,
         secret_output: bool = False,
         qr: str = "none",
+        lan_ip: str | None = "192.168.3.207",
     ) -> tuple[int, str, str]:
         command = [str(self.binary), "gateway", "peer"]
         if state is not None:
             command += ["--state", str(state)]
         command += ["--qr", qr]
+        if lan_ip is not None:
+            command += ["--lan-ip", lan_ip]
         command += args
         env = os.environ.copy()
         env.update(
@@ -229,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
 
         # Initialize state A with an automatic-endpoint peer, terminal QR.
         _, out, err = matrix.run(
-            ["--lan-ip", "192.168.3.207", "--listen-port", "51821", "--endpoint-port", "51821", "add", "alice"],
+            ["--listen-port", "51821", "--endpoint-port", "51821", "add", "alice"],
             state=state_a,
             qr="terminal",
         )
@@ -281,14 +284,14 @@ def main(argv: list[str] | None = None) -> int:
 
         # Add two more peers; SVG QR for bob, no QR for carol.
         _, out, err = matrix.run(
-            ["--lan-ip", "192.168.3.207", "add", "bob"], state=state_a, qr="svg"
+            ["add", "bob"], state=state_a, qr="svg"
         )
         bob = _extract_one_time(out)
         for key in ("device_private_key", "config", "config_private_key"):
             matrix.add_secret(bob[key])
         matrix.expect("----- QR (SVG) -----" in out, "add-svg-qr", "SVG QR one-time delivery present")
         _, out, err = matrix.run(
-            ["--lan-ip", "192.168.3.207", "add", "carol"], state=state_a, qr="none"
+            ["add", "carol"], state=state_a, qr="none"
         )
         carol = _extract_one_time(out)
         for key in ("device_private_key", "config", "config_private_key"):
@@ -452,7 +455,7 @@ def main(argv: list[str] | None = None) -> int:
         # Endpoint hints: only hints, no key rotation.
         before_hints_state = state_a.read_text(encoding="utf-8")
         _, out, err = matrix.run(
-            ["endpoint-hints", "--lan-ip", "192.168.3.207"], state=state_a
+            ["endpoint-hints"], state=state_a, lan_ip="192.168.3.207"
         )
         matrix.expect(
             "No stale peer endpoints detected." in out,
@@ -460,7 +463,7 @@ def main(argv: list[str] | None = None) -> int:
             "matching LAN IP yields no stale endpoints",
         )
         _, out, err = matrix.run(
-            ["endpoint-hints", "--lan-ip", "192.168.3.208"], state=state_a
+            ["endpoint-hints"], state=state_a, lan_ip="192.168.3.208"
         )
         matrix.expect(
             "Endpoint change hints:" in out
@@ -528,7 +531,7 @@ def main(argv: list[str] | None = None) -> int:
             "separate profile has no peer state",
         )
         _, out, err = matrix.run(
-            ["--lan-ip", "192.168.3.207", "add", "dave"], state=state_b, qr="none"
+            ["add", "dave"], state=state_b, qr="none"
         )
         dave = _extract_one_time(out)
         for key in ("device_private_key", "config", "config_private_key"):
