@@ -1785,7 +1785,16 @@ for secret in FAKE_SECRET_P12_VALUE FAKE_SECRET_P12_PASSWORD FAKE_SECRET_KEYCHAI
 done
 pass "signing preflight: preview unsigned, stable BLOCKED without secrets, READY only with names+tools, no secret output"
 
-# 6. Workflow YAML parse + security/semantic assertions (PyYAML).
+# 6. T02 gate read-only published-artifact verification/CLI regression
+# (synthetic fixtures + subprocess spy only; no packaging or App launch).
+PYTHONDONTWRITEBYTECODE=1 python3 -I "$ROOT/desktop/scripts/test_desktop_gate_artifact.py" \
+  > "$TMP/t02-readonly-gates.out" 2>&1 \
+  || { cat "$TMP/t02-readonly-gates.out" >&2; fail "T02 read-only gate regression failed"; }
+grep -q '^OK' "$TMP/t02-readonly-gates.out" \
+  || fail "T02 read-only gate regression did not report OK"
+pass "T02 gate read-only artifact CLI/verification regression"
+
+# 7. Workflow YAML parse + security/semantic assertions (PyYAML).
 python3 - "$ROOT" <<'PY'
 from pathlib import Path
 import sys

@@ -42,6 +42,15 @@ COMMUNITY_POLICY = ROOT / ".github/scripts/desktop_community_release_policy.py"
 POLICY = ROOT / ".github/scripts/desktop_community_release_policy.json"
 DEFAULT_CA_PORT = 8090
 SIDECAR_REL = "ProxyBot.app/Contents/Resources/bin/proxybot"
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from desktop_gate_artifact import (  # noqa: E402
+    ReadOnlyArtifactError,
+    add_artifact_args,
+    prepare_readonly_artifact,
+    resolve_gate_mode,
+)
 
 
 class GateError(Exception):
@@ -166,17 +175,16 @@ def wait_for(predicate, timeout: float = 15.0) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--desktop-binary", required=True, type=Path)
-    parser.add_argument("--gateway-host-program", required=True, type=Path)
+    parser.add_argument("--desktop-binary", type=Path)
+    parser.add_argument("--gateway-host-program", type=Path)
     parser.add_argument("--base-commit", required=True)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--tag", default="desktop-v0.0.1-preview.6")
     parser.add_argument("--version", default="0.0.1")
+    add_artifact_args(parser)
     args = parser.parse_args()
+    mode = resolve_gate_mode(parser, args)
     require(re.fullmatch(r"[0-9a-f]{40}", args.base_commit) is not None, "base commit must be 40-char SHA")
-    desktop = args.desktop_binary.resolve()
-    sidecar = args.gateway_host_program.resolve()
-    require(desktop.is_file() and sidecar.is_file(), "release binaries missing")
     out_dir = args.output_dir.resolve()
     require(not out_dir.exists() or not any(out_dir.iterdir()), "evidence output dir must be new/empty")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -187,32 +195,58 @@ def main() -> int:
     try:
         base_env = clean_env()
         require("D6H_ALLOW_FAKE_ADHOC" not in base_env, "gate must not run in fake adhoc mode")
-        artifact = work / "artifact"
-        inventory = work / "inventory"
-        inv = run([sys.executable, str(INVENTORY), "--output-dir", str(inventory), "--require-clear", "--community-release-policy", str(POLICY)], env=base_env)
-        require(inv.returncode == 0 and "COMMUNITY_RELEASE_POLICY: PASS" in output(inv), f"inventory/community policy failed: {output(inv)}")
-        pkg = run([
-            sys.executable, str(PACKAGE), "package", "--binary", str(desktop),
-            "--gateway-host-program", str(sidecar), "--tag", args.tag, "--version", args.version,
-            "--commit", args.base_commit, "--channel", "preview", "--output-dir", str(artifact),
-            "--inventory-dir", str(inventory),
-        ], env=base_env)
-        require(pkg.returncode == 0 and "DESKTOP_PACKAGE_OK" in output(pkg), f"package failed: {output(pkg)}")
-        verify = run([
-            sys.executable, str(PACKAGE), "verify", "--artifact-dir", str(artifact),
-            "--channel", "preview", "--expected-tag", args.tag, "--expected-commit", args.base_commit,
-        ], env=base_env)
-        require(verify.returncode == 0 and "DESKTOP_PREVIEW_VERIFY: PASS" in output(verify), f"verify failed: {output(verify)}")
-        policy = run([
-            sys.executable, str(COMMUNITY_POLICY), "verify-artifact", "--artifact-dir", str(artifact), "--policy", str(POLICY),
-        ], env=base_env)
-        require(policy.returncode == 0 and "COMMUNITY_ARTIFACT_VERIFY: PASS" in output(policy), f"community policy failed: {output(policy)}")
-        manifest = json.loads((artifact / "release-manifest.json").read_text(encoding="utf-8"))
-        archive = artifact / manifest["archive"]["name"]
-        extracted = work / "extracted"
-        extracted.mkdir()
-        with tarfile.open(archive, "r:gz") as handle:
-            handle.extractall(extracted, filter="data")
+        if mode == "readonly":
+            try:
+                readonly = prepare_readonly_artifact(
+                    artifact_dir=args.artifact_dir,
+                    artifact_tar=args.artifact_tar,
+                    expected_tag=args.tag,
+                    expected_commit=args.base_commit,
+                    expected_version=args.version,
+                    out_dir=out_dir,
+                    work_dir=work,
+                )
+            except ReadOnlyArtifactError as error:
+                raise GateError(str(error)) from error
+            artifact = readonly.artifact_dir
+            manifest = readonly.manifest
+            archive = readonly.archive_path
+            extracted = readonly.extracted
+            policy = run([
+                sys.executable, str(COMMUNITY_POLICY), "verify-artifact",
+                "--artifact-dir", str(artifact), "--policy", str(POLICY),
+            ], env=base_env)
+            require(policy.returncode == 0 and "COMMUNITY_ARTIFACT_VERIFY: PASS" in output(policy), f"community policy failed: {output(policy)}")
+        else:
+            desktop = args.desktop_binary.resolve()
+            sidecar = args.gateway_host_program.resolve()
+            require(desktop.is_file() and sidecar.is_file(), "release binaries missing")
+            artifact = work / "artifact"
+            inventory = work / "inventory"
+            inv = run([sys.executable, str(INVENTORY), "--output-dir", str(inventory), "--require-clear", "--community-release-policy", str(POLICY)], env=base_env)
+            require(inv.returncode == 0 and "COMMUNITY_RELEASE_POLICY: PASS" in output(inv), f"inventory/community policy failed: {output(inv)}")
+            pkg = run([
+                sys.executable, str(PACKAGE), "package", "--binary", str(desktop),
+                "--gateway-host-program", str(sidecar), "--tag", args.tag, "--version", args.version,
+                "--commit", args.base_commit, "--channel", "preview", "--output-dir", str(artifact),
+                "--inventory-dir", str(inventory),
+            ], env=base_env)
+            require(pkg.returncode == 0 and "DESKTOP_PACKAGE_OK" in output(pkg), f"package failed: {output(pkg)}")
+            verify = run([
+                sys.executable, str(PACKAGE), "verify", "--artifact-dir", str(artifact),
+                "--channel", "preview", "--expected-tag", args.tag, "--expected-commit", args.base_commit,
+            ], env=base_env)
+            require(verify.returncode == 0 and "DESKTOP_PREVIEW_VERIFY: PASS" in output(verify), f"verify failed: {output(verify)}")
+            policy = run([
+                sys.executable, str(COMMUNITY_POLICY), "verify-artifact", "--artifact-dir", str(artifact), "--policy", str(POLICY),
+            ], env=base_env)
+            require(policy.returncode == 0 and "COMMUNITY_ARTIFACT_VERIFY: PASS" in output(policy), f"community policy failed: {output(policy)}")
+            manifest = json.loads((artifact / "release-manifest.json").read_text(encoding="utf-8"))
+            archive = artifact / manifest["archive"]["name"]
+            extracted = work / "extracted"
+            extracted.mkdir()
+            with tarfile.open(archive, "r:gz") as handle:
+                handle.extractall(extracted, filter="data")
         source_app = extracted / "ProxyBot.app"
         installed = apps / "ProxyBot.app"
         shutil.copytree(source_app, installed, symlinks=False)
@@ -228,6 +262,8 @@ def main() -> int:
             str(ROOT): "<worktree>",
             str(Path.home()): "<home>",
         })
+        if mode == "readonly":
+            replacements[str(readonly.archive_path)] = "<artifact-tar>"
         lan_ip = reachable_lan_ip()
         require(bindable(lan_ip, DEFAULT_CA_PORT), f"default CA port {DEFAULT_CA_PORT} is not free for the success evidence")
         replacements[lan_ip] = "<lan-ip>"
@@ -384,6 +420,7 @@ def main() -> int:
         record = {
             "schemaVersion": 1,
             "task": "MIN-65",
+            "artifactMode": "readonly-external" if mode == "readonly" else "local-package",
             "baseCommit": args.base_commit,
             "worktree": "<repo>/.agents/worktrees/dsh-min65-ca-http",
             "tagString": args.tag,
@@ -421,7 +458,12 @@ def main() -> int:
             f"archive: {manifest['archive']['name']}",
             f"archive sha256: {record['artifact']['archiveSha256']}",
             f"sidecar sha256: {record['artifact']['sidecarSha256']}",
-            "packager verify/community policy/codesign: PASS; no fake ad-hoc mode",
+            (
+                "read-only external published artifact mode (no package.py/inventory call); "
+                "community policy/codesign: PASS; no fake ad-hoc mode"
+                if mode == "readonly"
+                else "packager verify/community policy/codesign: PASS; no fake ad-hoc mode"
+            ),
             f"default CA port (no PB2_CA_PORT env): {DEFAULT_CA_PORT}; GET / and /ca.crt succeeded on <lan-ip>:{DEFAULT_CA_PORT}; Setup reported real url/page; secret paths 404; port released after exit",
             f"PB2_CA_PORT override: {override_port}; served and Setup reported it; port released",
             f"8090 conflict: App stayed alive/clean, Setup reported ca=未监听 and no CA URL; blocker held port; released after blocker close",
