@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'minimal/**'
+      - 'crates/**'
       - 'deny.toml'
       - '.github/scripts/**'
       - '.github/workflows/minimal-ci.yml'
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - 'minimal/**'
+      - 'crates/**'
       - 'deny.toml'
       - '.github/scripts/**'
       - '.github/workflows/minimal-ci.yml'

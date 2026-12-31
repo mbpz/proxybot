@@ -2,7 +2,7 @@
 
 日期：2026-12-31
 分支：`feat/min86-m1-wp2-flow-evidence-schema`
-提交：`ac1cabb` 及本报告 PR 编号回填提交
+提交：`ac1cabb`、`824a334` 及本分支 CI paths 修复提交
 Draft PR：<https://github.com/mbpz/proxybot/pull/61>
 主设计：[ADR-0022](../adr/0022-full-device-traffic-coverage-and-capture-layers.md)
 
@@ -99,10 +99,17 @@ P 在普通用户约束下仍技术不可行，不能被静默替代。
 - `docs/adr/0022-full-device-traffic-coverage-and-capture-layers.md`、
   `docs/adr/README.md`、`docs/gateway-beta.md`、本报告：记录 owner M1、
   WP0 已解决、WP2 仅 schema slice 且无真实采集器。
+- `.github/workflows/minimal-ci.yml`：将 `crates/**` 加入 `push` 与
+  `pull_request` 的 `paths`。minimal 依赖 `proxybot-core`/`proxybot-engine`，
+  此前仅改 crates/docs 的分支不会触发托管检查；本次不改任何测试断言。
+  推送后由本 PR head 触发 Minimal CLI CI。
 - 测试：`cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-core`
   通过 13 unit + 18 contract；`proxybot-engine` 的 `gateway::ui` 7 项、
   `engine_contract` 5 项、`gateway_compat_contract` 1 项全部通过；
-  `rustfmt --check` 通过改动 core 文件。
+  `rustfmt --check` 通过改动 core 文件；`bash .github/scripts/test-validate-release-tag.sh`
+  通过 11 项（PASS=11）。
+- 托管检查：本 PR head 将触发 `Minimal CLI CI`（macOS/Windows），结果以
+  PR #61 的 checks 为准；本地不执行 release build/package 或打包。
 - 未运行且未声称：release build/package、root/TUN/pf、WireGuard socket、
   真实 sing-box 采集、真机 Mi 10 验收。
 - 未修改 Linear，未合并，未发布。
