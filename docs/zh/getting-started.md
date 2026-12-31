@@ -27,7 +27,7 @@ WireGuard Gateway 代码并保持不变；发布说明见
 证据，不代表 2.2.0 物理矩阵已重新执行。
 
 上述已发布 **2.2.0** 产物是 Lite CLI。Desktop
-`desktop-v0.0.1-preview.5` 是独立的 **unsigned Preview** GitHub prerelease（只有
+`desktop-v0.0.2-preview.1` 是独立的 **unsigned Preview** GitHub prerelease（只有
 ad-hoc 完整性签名；未 Developer ID 签名、未公证，不是 stable/GA，也不声称 Apple
 信任）。
 

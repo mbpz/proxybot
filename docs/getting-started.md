@@ -31,7 +31,7 @@ Gateway code and remains immutable; its release notes are
 re-run.
 
 The published **2.2.0** artifacts above are the Lite CLI. The Desktop
-`desktop-v0.0.1-preview.5` is a separate **unsigned Preview** GitHub prerelease
+`desktop-v0.0.2-preview.1` is a separate **unsigned Preview** GitHub prerelease
 (ad-hoc integrity signature only; not Developer ID signed, not notarized, not
 stable/GA and not Apple-trusted).
 
