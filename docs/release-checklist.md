@@ -488,13 +488,15 @@ community-edition close prerequisites and are not claimed. The strict/commercial
 `--require-clear` mode and the optional D6-K stable signed dry-run remain
 separate and unchanged.
 
-- [ ] **Tag/version/commit:** annotated `desktop-vX.Y.Z-preview.N` tag points at
+- [x] **Tag/version/commit:** annotated `desktop-vX.Y.Z-preview.N` tag points at
   the validated commit; version matches `desktop/Cargo.toml`/`Cargo.lock`;
   publish re-checks the tag/commit. No stable/GA tag, no Release move.
-  The MIN-79 upgrade candidate is `0.0.2`; no `desktop-v0.0.2-preview.1` tag or
-  Release exists until the reviewed commit is merged and the CI-only Preview
-  workflow succeeds. The published `desktop-v0.0.1-preview.5` remains
-  immutable and is the baseline for the real update test.
+  `desktop-v0.0.2-preview.1` was approved by the owner, annotated on commit
+  `3cb4e40`, accepted by GitHub Actions run `52921276279`, and published only
+  by the CI-only workflow as an unsigned prerelease. Its archive SHA-256 is
+  `f41eacd3…87cb`; all 437 manifest files matched. The published
+  `desktop-v0.0.1-preview.5` remains immutable as the real `0.0.1` → `0.0.2`
+  upgrade baseline.
 - [ ] **Mode selection:** strict/commercial invocation uses
   `desktop_release_inventory.py --require-clear` with no community policy and
   still fails closed while `rune-a11y` is UNKNOWN. Community Preview uses
