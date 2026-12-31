@@ -25,7 +25,7 @@ STATE_DIR="/tmp/proxybot-gateway"
 STATE_FILE="$STATE_DIR/state.json"
 PLIST="/Library/LaunchDaemons/com.proxybot.gateway.plist"
 LABEL="com.proxybot.gateway"
-ANCHORS="com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple/proxybot-ipv6-smoke"
+ANCHORS="com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple/proxybot-ipv6-smoke com.apple/proxybot-forward-smoke"
 PROBE_ANCHOR="com.apple.proxybot-validation-probe"
 PASS=0
 FAIL=0
@@ -408,6 +408,28 @@ PY
     pass "$phase: injected IPv6 packet increased aggregate flow evidence on production utun6"
   else
     fail "$phase: injected IPv6 packet did not increase production flow evidence"
+  fi
+}
+
+forward_gateway_inject_check() {
+  local phase="$1"
+  local listen_ip
+  listen_ip="$(state_field lan_ip 2>/dev/null || true)"
+  if [ -z "$listen_ip" ]; then
+    fail "$phase: LAN IPv4 address unavailable for IPv4 forward probe"
+    return
+  fi
+  if run_timeout 30 "$BIN" tun-forward-smoke \
+    --target-tun utun6 --target-peer 10.255.0.2 \
+    --listen-ip "$listen_ip" --state-file "$STATE_FILE" --timeout-ms 8000 \
+    >"$LOG_DIR/forward-gateway-inject.log" 2>&1 \
+    && grep -q '^TUN_FORWARD_SMOKE_RESULT: PASS$' "$LOG_DIR/forward-gateway-inject.log"; then
+    pass "$phase: IPv4 UDP datagram forwarded through production sing-box and observed on utun6"
+  else
+    fail "$phase: IPv4 UDP forward probe failed (see forward-gateway-inject.log)"
+    if [ -f "$LOG_DIR/forward-gateway-inject.log" ]; then
+      tail -n 40 "$LOG_DIR/forward-gateway-inject.log"
+    fi
   fi
 }
 
@@ -1137,6 +1159,7 @@ fi
 start_singbox_profile "pf-heartbeat"
 assert_running_healthy "pf-heartbeat"
 ipv6_gateway_inject_check "pf-heartbeat"
+forward_gateway_inject_check "pf-heartbeat"
 
 run_timeout 60 python3 "$ROOT/.github/scripts/gateway_root_handoff_identity_probe.py" \
   --state-file "$STATE_FILE" \
