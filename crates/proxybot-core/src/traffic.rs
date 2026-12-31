@@ -135,12 +135,21 @@ pub struct TransportTrafficPolicy {
     pub http: TrafficPathPolicy,
     #[serde(default)]
     pub https: TrafficPathPolicy,
+    /// IPv4 TCP ports other than 80/443. This is not HTTP or HTTPS capture:
+    /// the current sing-box backend forwards these directly and WireGuard
+    /// drops them. A later capture implementation must change this explicitly.
+    #[serde(default)]
+    pub tcp_other: TrafficPathPolicy,
     #[serde(default)]
     pub dns: TrafficPathPolicy,
     #[serde(default)]
     pub udp: TrafficPathPolicy,
     #[serde(default)]
     pub quic: TrafficPathPolicy,
+    /// IPv4 protocols other than TCP and UDP (for example ICMP). No current
+    /// backend exposes a supported inspection path for these packets.
+    #[serde(default)]
+    pub ipv4_other: TrafficPathPolicy,
     #[serde(default)]
     pub ipv6: TrafficPathPolicy,
 }
@@ -156,20 +165,24 @@ impl TransportTrafficPolicy {
         Self {
             http: TrafficPathPolicy::unknown(),
             https: TrafficPathPolicy::unknown(),
+            tcp_other: TrafficPathPolicy::unknown(),
             dns: TrafficPathPolicy::unknown(),
             udp: TrafficPathPolicy::unknown(),
             quic: TrafficPathPolicy::unknown(),
+            ipv4_other: TrafficPathPolicy::unknown(),
             ipv6: TrafficPathPolicy::unknown(),
         }
     }
 
-    /// Sing-box compatibility policy: HTTP/HTTPS captured; DNS/other UDP
-    /// direct+uninspected; QUIC direct unless blocked (never reported direct
-    /// when blocked); IPv6 unsupported.
+    /// Sing-box compatibility policy: HTTP/HTTPS captured; other IPv4 TCP,
+    /// DNS and other UDP forwarded directly+uninspected; QUIC direct unless
+    /// blocked (never reported direct when blocked); IPv4 protocols outside
+    /// TCP/UDP unknown; IPv6 unsupported.
     pub fn singbox(block_quic: bool) -> Self {
         Self {
             http: TrafficPathPolicy::captured(),
             https: TrafficPathPolicy::captured(),
+            tcp_other: TrafficPathPolicy::direct(),
             dns: TrafficPathPolicy::direct(),
             udp: TrafficPathPolicy::direct(),
             quic: if block_quic {
@@ -177,32 +190,37 @@ impl TransportTrafficPolicy {
             } else {
                 TrafficPathPolicy::direct()
             },
+            ipv4_other: TrafficPathPolicy::unknown(),
             ipv6: TrafficPathPolicy::unsupported(),
         }
     }
 
     /// Native WireGuard policy: IPv4 TCP/80+443 captured; DNS relayed to the
-    /// configured upstream; all other UDP (incl. QUIC) and IPv6 fail-closed
-    /// blocked; never inspected.
+    /// configured upstream; other IPv4 TCP, all other UDP (incl. QUIC),
+    /// non-TCP/UDP IPv4 and IPv6 fail-closed blocked; never inspected.
     pub fn wireguard() -> Self {
         Self {
             http: TrafficPathPolicy::captured(),
             https: TrafficPathPolicy::captured(),
+            tcp_other: TrafficPathPolicy::blocked(),
             dns: TrafficPathPolicy::relay(),
             udp: TrafficPathPolicy::blocked(),
             quic: TrafficPathPolicy::blocked(),
+            ipv4_other: TrafficPathPolicy::blocked(),
             ipv6: TrafficPathPolicy::blocked(),
         }
     }
 
     pub fn summary(&self) -> String {
         format!(
-            "http={} https={} dns={} udp={} quic={} ipv6={}",
+            "http={} https={} tcp_other={} dns={} udp={} quic={} ipv4_other={} ipv6={}",
             self.http.summary(),
             self.https.summary(),
+            self.tcp_other.summary(),
             self.dns.summary(),
             self.udp.summary(),
             self.quic.summary(),
+            self.ipv4_other.summary(),
             self.ipv6.summary()
         )
     }
@@ -376,5 +394,54 @@ impl TrafficObservability {
                 .unwrap_or_else(|| "unknown".into()),
             self.counters.summary()
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn singbox_reports_other_ipv4_classes_without_claiming_capture() {
+        let policy = TransportTrafficPolicy::singbox(false);
+        assert_eq!(policy.http, TrafficPathPolicy::captured());
+        assert_eq!(policy.https, TrafficPathPolicy::captured());
+        assert_eq!(policy.tcp_other, TrafficPathPolicy::direct());
+        assert_eq!(policy.ipv4_other, TrafficPathPolicy::unknown());
+        assert_ne!(policy.tcp_other.handling, TrafficHandling::Captured);
+        assert_ne!(policy.ipv4_other.inspection, TrafficInspection::Inspected);
+    }
+
+    #[test]
+    fn wireguard_reports_other_ipv4_classes_blocked() {
+        let policy = TransportTrafficPolicy::wireguard();
+        assert_eq!(policy.tcp_other, TrafficPathPolicy::blocked());
+        assert_eq!(policy.ipv4_other, TrafficPathPolicy::blocked());
+        assert_eq!(policy.tcp_other.inspection, TrafficInspection::Uninspected);
+        assert_eq!(policy.ipv4_other.inspection, TrafficInspection::Uninspected);
+    }
+
+    #[test]
+    fn legacy_policy_json_defaults_new_classes_to_unknown() {
+        let legacy = r#"{
+            "http": {"handling": "captured", "inspection": "inspected"}
+        }"#;
+        let policy: TransportTrafficPolicy = serde_json::from_str(legacy).unwrap();
+        assert_eq!(policy.http, TrafficPathPolicy::captured());
+        assert_eq!(policy.tcp_other, TrafficPathPolicy::unknown());
+        assert_eq!(policy.ipv4_other, TrafficPathPolicy::unknown());
+        assert_eq!(policy.https, TrafficPathPolicy::unknown());
+    }
+
+    #[test]
+    fn policy_summary_names_the_other_ipv4_classes() {
+        let singbox = TransportTrafficPolicy::singbox(false).summary();
+        assert!(singbox.contains("tcp_other=direct/uninspected"));
+        assert!(singbox.contains("ipv4_other=unknown/unknown"));
+
+        let wireguard = TransportTrafficPolicy::wireguard().summary();
+        assert!(wireguard.contains("tcp_other=blocked/uninspected"));
+        assert!(wireguard.contains("ipv4_other=blocked/uninspected"));
+        assert!(!wireguard.contains("tcp_other=captured"));
     }
 }

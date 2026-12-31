@@ -193,7 +193,7 @@ mod tests {
         let lines = status_lines(&state, true).join("\n");
         assert!(lines.contains("transport wireguard"));
         assert!(lines.contains(
-            "policy block_quic=false http=captured/inspected https=captured/inspected dns=relay/uninspected udp=blocked/uninspected quic=blocked/uninspected ipv6=blocked/uninspected"
+            "policy block_quic=false http=captured/inspected https=captured/inspected tcp_other=blocked/uninspected dns=relay/uninspected udp=blocked/uninspected quic=blocked/uninspected ipv4_other=blocked/uninspected ipv6=blocked/uninspected"
         ));
         assert!(lines.contains("traffic status=live updated_at_ms=1234"));
         assert!(lines.contains("http_captured=2"));
