@@ -6,7 +6,7 @@ there are two explicitly separated paths:
 
 | Backend | Label | How to select | Phone setup | Requirements |
 | --- | --- | --- | --- | --- |
-| Transparent SingBox/TUN/pf | **Wi-Fi-only Gateway Beta** (ordinary path) | `proxybot gateway start --transport singbox` or the unchanged default `proxybot gateway start` | Phone Wi-Fi: Router/Gateway = Mac LAN IPv4, HTTP proxy = Off; DNS may stay on router | macOS root/TUN/pf + separately installed, unmodified GPL-3.0 sing-box built with `-tags with_gvisor` (not bundled) |
+| Transparent SingBox/TUN/pf | **Wi-Fi-only Gateway Beta** (ordinary path) | `proxybot gateway start --transport singbox` or the unchanged default `proxybot gateway start` | Tested Xiaomi/MIUI Android 13: Wi-Fi details → IP settings → Static, same-subnet phone IP, Router/Gateway = Mac LAN IPv4, DNS = router/DHCP value, HTTP proxy = Off, VPN = Off; restore DHCP/Automatic after testing | macOS root/TUN/pf + separately installed, unmodified GPL-3.0 sing-box built with `-tags with_gvisor` (not bundled) |
 | Rust-native WireGuard | **Advanced/developer VPN opt-in — NOT Wi-Fi-only** | `proxybot gateway start --transport wireguard` (explicit only) | Phone must run a WireGuard client, import a peer config/QR, and enable a VPN tunnel | None of root/TUN/pf/launchd/external sing-box |
 
 **WireGuard is a VPN protocol, not a Wi-Fi-only gateway.** Setting only phone
@@ -32,9 +32,10 @@ The phone scans the QR with its camera → opens the public CA page → taps
 - iOS: Settings → General → VPN & Device Management → install the profile;
   then Settings → General → About → Certificate Trust Settings → full trust for
   “ProxyBot Local CA”.
-- Android: Settings → Security → Encryption & credentials → Install a
-  certificate → CA certificate; confirm “ProxyBot Local CA” under Trusted
-  credentials → User. Android 7+ user CAs only apply to clients that honor
+- Android (tested path on Xiaomi/MIUI Android 13; other OEM menus may differ):
+  Settings → Security → More security settings → Encryption & credentials →
+  Install a certificate → CA certificate; confirm “ProxyBot Local CA” under
+  Trusted credentials → User. Android 7+ user CAs only apply to clients that honor
   them; MIUI/OEM browsers, system tools and certificate-pinned apps may still
   warn or fail. Do not disable security warnings or root the phone.
 - Transfer only public `ca.crt`. Never share `ca.key`, private keys, WireGuard
@@ -76,9 +77,15 @@ sudo proxybot gateway start --block-quic
 sudo proxybot gateway start --devices minimal/examples/devices.json
 ```
 
-On the phone set Wi-Fi **Router/Gateway** to the Mac's reachable LAN IPv4 and
-set **HTTP proxy = Off**; DNS can stay on the router. Leave Wi-Fi on automatic
-when the gateway is not running. `gateway start` waits for a real `running`
+On the tested Xiaomi/MIUI Android 13 phone, open Wi-Fi details → **IP settings →
+Static**, enter an unused same-subnet phone IP, set **Router/Gateway** to the
+Mac's reachable LAN IPv4, set **DNS** to the value previously issued by the
+router/DHCP, and set **HTTP proxy = Off** and **VPN = Off** (other Android menus
+may differ). Phone-side setup needs no root/ADB and no router change. After
+testing, restore IP settings to **DHCP/Automatic** and confirm networking
+recovers. The explicit HTTP proxy needs only a manual HTTP proxy and keeps
+DHCP/Automatic. Leave Wi-Fi on automatic when the gateway is not running.
+`gateway start` waits for a real `running`
 state, writes `/tmp/proxybot-gateway/state.json`, and logs under
 `/tmp/proxybot-gateway/instances/<instance>/`.
 
@@ -155,6 +162,14 @@ claimed by the UI.
 `stop` signals the supervisor and restores pf/forwarding. Repeated stop is
 idempotent. If the supervisor was killed, stop recovers stale state and only
 kills an orphan sing-box whose command still references this instance's config.
+
+On the phone, restore Wi-Fi HTTP proxy to Off/Automatic and, if Gateway was
+used, IP settings to DHCP/Automatic and Router/Gateway to Automatic. **MIUI
+stale-proxy cache:** if Xiaomi/MIUI still sends network validation or traffic
+to an old proxy after the Wi-Fi proxy is set to Off/None (toggling Wi-Fi may not
+clear it), reboot the phone to clear the cached proxy, then confirm normal
+browsing before treating cleanup as complete. Do not disable or bypass TLS
+security warnings.
 
 ## Observability
 
@@ -242,7 +257,7 @@ checksums, license hashes and unsigned-community status reports.
 Under the owner's open-source community decision (ADR-0020, 2026-12-27) the
 App Store is not used and Apple Developer ID signing, notarization, stapling and
 Gatekeeper verification are **no longer release blockers or claimed**. Published
-2.0.0/2.1.1 and upcoming 2.2.0 macOS assets and the unsigned community release workflow are
+2.0.0/2.1.1/2.2.0 macOS assets and the unsigned community release workflow are
 explicitly **unsigned / not Developer ID signed / not notarized**; the release
 workflow performs no Apple signing or ad-hoc signing step. On arm64 macOS the
 Rust linker may embed an ad-hoc linker signature (`adhoc,linker-signed`), which

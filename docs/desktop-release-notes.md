@@ -1,13 +1,16 @@
 # ProxyBot Desktop — open-source community Preview release notes
 
-- **Date:** 2026-12-27
+- **Date:** 2026-12-29 (current Preview.5 update)
 - **Status:** **OPEN-SOURCE COMMUNITY PREVIEW — UNSIGNED, NOT DEVELOPER ID
   SIGNED, NOT NOTARIZED, NOT STAPLED.** This is not a stable/GA release and is
   not submitted to the App Store. No Apple trust, Gatekeeper acceptance,
   signing, notarization, clean-external-Mac or Windows runtime claim is made.
 - **Current published Preview:**
-  [`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4)
-  (unsigned GitHub prerelease with an ad-hoc integrity signature, 2026-12-27).
+  [`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5)
+  (unsigned GitHub prerelease with an ad-hoc integrity signature only, 2026-12-29,
+  commit `acb8f2b`). It is not Developer ID signed, not notarized, not stapled,
+  not Gatekeeper accepted and not stable/GA/Apple-trusted. `preview.4` (2026-12-27)
+  is the prior published Preview.
   `preview.1` produced no Release because its macOS metadata-fetch gate failed;
   `preview.2` is superseded because its `.app` lacked a valid bundle signature.
 - **Channel / tag:** `desktop-vX.Y.Z-preview.N` (Preview prerelease only).
@@ -64,9 +67,11 @@ without a sidecar and without that override.
   configuration (`PROXYBOT_SINGBOX_PROGRAM`). This is not a claim that SingBox
   Beta works without root or an external sing-box.
 
-`desktop-v0.0.1-preview.4` is the current published Preview and includes both
-the bundled Gateway CLI sidecar (MIN-53) and the in-app usage guide (MIN-54).
-Older `preview.3` predates these fixes and should not be used for Gateway
+`desktop-v0.0.1-preview.5` is the current published Preview and includes both
+the bundled Gateway CLI sidecar (MIN-53) and the in-app usage guide (MIN-54),
+plus subsequent fixes; the release manifest records its exact tag, commit and
+artifact hashes. Older `preview.4` is the prior published Preview, and
+`preview.3` predates the sidecar/guide fixes and should not be used for Gateway
 control or first-time usage guidance.
 
 ## Download, verify and install

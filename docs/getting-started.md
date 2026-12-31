@@ -30,6 +30,11 @@ Gateway code and remains immutable; its release notes are
 2.1.1 are historical evidence, not a claim that the 2.2.0 physical matrix was
 re-run.
 
+The published **2.2.0** artifacts above are the Lite CLI. The Desktop
+`desktop-v0.0.1-preview.5` is a separate **unsigned Preview** GitHub prerelease
+(ad-hoc integrity signature only; not Developer ID signed, not notarized, not
+stable/GA and not Apple-trusted).
+
 Hosted CI runs on hosted runners; it does not replace physical-device acceptance.
 
 ## Install on macOS
@@ -137,10 +142,15 @@ and never contains `ca.key`, peer configs or secrets.
 4. Choose one Wi-Fi-only capture option:
    - **Explicit HTTP proxy (default, no admin):** on the phone set Wi-Fi →
      Configure proxy → Manual → Server `<computer LAN IP>:8088`. Leave
-     Router/Gateway and DNS unchanged.
+     Router/Gateway and DNS unchanged and keep IP settings on DHCP/Automatic.
    - **Optional Wi-Fi-only Gateway (macOS Beta, transparent SingBox/TUN/pf):**
-     on the phone set Wi-Fi **Router/Gateway** to `<computer LAN IP>` and
-     **HTTP proxy = Off**; DNS can stay on the router. This is the only ordinary
+     on the tested Xiaomi/MIUI Android 13 phone, open Wi-Fi details → **IP
+     settings → Static**, enter an unused same-subnet phone IP, set
+     **Router/Gateway** to `<computer LAN IP>`, **DNS** to the value previously
+     issued by the router/DHCP, and **HTTP proxy = Off** and **VPN = Off** (other
+     Android menus may differ); phone-side setup needs no root/ADB and no router
+     change. After testing, switch IP settings back to **DHCP/Automatic** and
+     confirm networking recovers. This is the only ordinary
      Wi-Fi-only gateway path and does not use WireGuard. It requires macOS
      root/TUN/pf plus a separately installed, unmodified GPL-3.0 sing-box built
      with `-tags with_gvisor` (ProxyBot does not bundle it and does not
@@ -167,8 +177,8 @@ If the CA page is unreachable from the device:
 ## Stop and restore
 
 1. On the phone, restore Wi-Fi HTTP proxy to Off/Automatic. If you used the
-   Wi-Fi-only Gateway, restore Wi-Fi Router/Gateway to Automatic/DHCP and keep
-   HTTP proxy Off.
+   Wi-Fi-only Gateway, restore IP settings to DHCP/Automatic and the Wi-Fi
+   Router/Gateway to Automatic, and keep HTTP proxy Off.
 2. **MIUI stale-proxy cache:** if Xiaomi/MIUI still sends network validation or
    traffic to an old proxy after the Wi-Fi proxy is set to Off/None (toggling
    Wi-Fi may not clear it), reboot the phone to clear the cached proxy, then
@@ -184,8 +194,12 @@ If the CA page is unreachable from the device:
 Gateway is macOS only and a separate **Beta** path. Per
 [ADR-0021](adr/0021-wifi-only-gateway-and-ca-onboarding.md), the ordinary
 Wi-Fi-only gateway is **only** the transparent SingBox/TUN/pf path: on the
-phone set Wi-Fi Router/Gateway = the Mac's reachable LAN IP and HTTP proxy =
-Off (DNS may stay on the router). It requires macOS root/TUN/pf and a separately
+tested Xiaomi/MIUI Android 13 phone open Wi-Fi details → IP settings → Static
+with an unused same-subnet phone IP, Router/Gateway = the Mac's reachable LAN
+IPv4, DNS = the router/DHCP value, HTTP proxy = Off and VPN = Off (other Android
+menus may differ); after testing restore DHCP/Automatic and confirm networking
+recovers. The explicit HTTP proxy needs only a manual HTTP proxy and keeps
+DHCP/Automatic. It requires macOS root/TUN/pf and a separately
 installed, unmodified GPL-3.0 sing-box built with `-tags with_gvisor`; ProxyBot
 does not bundle or redistribute it, and does not self-elevate. Run
 `proxybot gateway doctor` first and treat blocked/warning/unknown checks as not

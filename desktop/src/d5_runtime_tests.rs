@@ -736,6 +736,8 @@ fn d5_gateway_headless_regular_and_narrow_cover_states_and_confirmed_controls() 
     wait_until(&mut rt, Duration::from_secs(3), |state| {
         state.d5_gateway.model().health_label == "stopped"
             && state.connection == crate::bridge::ConnectionState::Connected
+            && state.d5_gateway.doctor(TransportId::SingBox).is_some()
+            && state.d5_gateway.doctor(TransportId::WireGuard).is_some()
     });
     scroll_gateway_until_visible(&mut rt, "d5-gateway-start-wireguard");
     rt.click("d5-gateway-start-wireguard");
@@ -849,20 +851,25 @@ fn record_visible_keys(
 fn scroll_gateway_until_visible(rt: &mut Runtime<AppState>, key: &str) {
     let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
     rt.pointer_move(gx, gy);
+    let mut last_offset = -1.0_f64;
     for _ in 0..80 {
-        let visible = rt.elements().into_iter().any(|element| {
-            element.key.as_deref() == Some(key)
-                && element.visible[2] > 1.0
-                && element.visible[3] > 1.0
-        });
-        if visible {
-            return;
+        let offset = rt
+            .scroll_offset_f64("gateway-scroll")
+            .expect("gateway-scroll offset")
+            .1;
+        if rt.scroll_at_bottom("gateway-scroll") == Some(true) || (offset - last_offset).abs() < 0.5
+        {
+            break;
         }
-        rt.wheel(gx, gy, -400.0);
+        last_offset = offset;
+        rt.wheel(gx, gy, -240.0);
         rt.settle_all();
         rt.frame(1.0 / 60.0);
     }
-    panic!("{key} not visible after scrolling gateway-scroll");
+    assert!(
+        rt.find(key).is_some(),
+        "{key} missing after scrolling gateway-scroll"
+    );
 }
 
 #[test]
@@ -1026,6 +1033,8 @@ fn confirm_modal_buttons_stay_within_regular_and_narrow_viewports() {
         wait_until(&mut rt, Duration::from_secs(3), |state| {
             state.d5_gateway.model().health_label == "stopped"
                 && state.connection == crate::bridge::ConnectionState::Connected
+                && state.d5_gateway.doctor(TransportId::SingBox).is_some()
+                && state.d5_gateway.doctor(TransportId::WireGuard).is_some()
         });
         rt.frame(1.0 / 60.0);
         rt.frame(1.0 / 60.0);

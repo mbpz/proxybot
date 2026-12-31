@@ -8,8 +8,8 @@ proxybot start
 ```
 
 - HTTP Proxy 是默认支持模式，无需管理员权限；macOS 与真实 Mi 10 显式代理有实机证据；Windows 实机线（MIN-9）与 Intel 实机线（MIN-10）因硬件不可用取消，未通过；托管 CI 不等同实机验收；
-- Gateway 保持 Beta（MIN-26 决策 / ADR-0020）：WireGuard 为 Release Candidate opt-in（`--transport wireguard`，无需 root/TUN/pf/sing-box），旧默认仍为 SingBox Beta 兼容（root + 用户自行提供的 sing-box），显式 `--transport singbox` 为回退；无 GA/默认切换；物理设备矩阵未覆盖（MIN-24 建议 Canceled/非阻塞）；已发布 `minimal-v2.2.0`（源码版本 2.2.0）和当前源码/本地未签名社区包包含 Gateway RC；历史 2.1.1 早于该代码；
-- 许可与分发：ProxyBot 为 MIT 许可；Gateway Beta 使用用户自行安装、未被 ProxyBot 捆绑或修改的 GPL-3.0 sing-box，操作者需自行遵守其 GPL 要求；开源社区版（ADR-0020）不上架 App Store，不要求也不声称 Developer ID 签名/公证/Gatekeeper；已发布及即将发布的 2.2.0 社区 macOS 包均为 unsigned / 未 Developer ID 签名 / 未公证（arm64 链接器 ad-hoc 签名不是 Apple 签名）；6 个许可文本 UNKNOWN 保留，非法律 clearance；商业/捆绑/修改 GPL 分发前建议合格专业人士复核（详见英文分发文档）；
+- Gateway 保持 Beta（MIN-26 决策 / ADR-0020）：WireGuard 为 Release Candidate opt-in（`--transport wireguard`，无需 root/TUN/pf/sing-box），旧默认仍为 SingBox Beta 兼容（root + 用户自行提供的 sing-box），显式 `--transport singbox` 为回退；无 GA/默认切换；物理设备矩阵未覆盖（MIN-24 建议 Canceled/非阻塞）；已发布 `minimal-v2.2.0`（源码版本 2.2.0）和当前源码/本地未签名社区包包含 Gateway RC；历史 2.1.1 早于该代码；普通 Wi‑Fi-only 网关在 Xiaomi/MIUI Android 13 实测需进入 Wi‑Fi 详情 → IP 设置 → 静态，填同网段且未被占用的手机 IP、路由器/网关 = Mac 局域网 IP、DNS = 原路由器/DHCP 下发值，HTTP 代理关闭、VPN 关闭，测试后改回 DHCP/自动；手机侧无需 root/ADB 或改路由器；显式 HTTP 代理只需手动代理并保持 DHCP；
+- 许可与分发：ProxyBot 为 MIT 许可；Gateway Beta 使用用户自行安装、未被 ProxyBot 捆绑或修改的 GPL-3.0 sing-box，操作者需自行遵守其 GPL 要求；开源社区版（ADR-0020）不上架 App Store，不要求也不声称 Developer ID 签名/公证/Gatekeeper；已发布的 2.0.0/2.1.1/2.2.0 社区 macOS 包均为 unsigned / 未 Developer ID 签名 / 未公证（arm64 链接器 ad-hoc 签名不是 Apple 签名）；6 个许可文本 UNKNOWN 保留，非法律 clearance；商业/捆绑/修改 GPL 分发前建议合格专业人士复核（详见英文分发文档）；
 - UDP/QUIC/DNS 当前不解密；
 - 详细说明请优先参考英文页面，中文页面仍在补充中。
 

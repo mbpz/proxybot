@@ -20,9 +20,9 @@ Developer ID signed and not notarized (ADR-0020).
 
 **Release status:** **ProxyBot CLI 2.2.0** is published at
 [`minimal-v2.2.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.2.0)
-with the Rust WireGuard Gateway RC opt-in. **ProxyBot Desktop 0.0.1 Preview 2**
+with the Rust WireGuard Gateway RC opt-in. **ProxyBot Desktop 0.0.1 Preview 5**
 is published as an unsigned prerelease at
-[`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4).
+[`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5).
 Both are open-source community builds outside the App Store; no Apple
 Developer ID signing, notarization or Gatekeeper acceptance is claimed. The
 historical 2.1.1 CLI predates Gateway and remains unchanged.
@@ -42,9 +42,11 @@ sensitive.
 - **Rules** — editable YAML app classification by domain suffix and a
   passthrough list for pinned apps.
 - **Gateway Beta** — macOS-only transparent Gateway. Ordinary Wi-Fi-only gateway
-  mode is the transparent SingBox/TUN/pf path (phone Wi-Fi Router/Gateway = Mac
-  LAN IP, HTTP proxy = Off); it requires root/TUN/pf and a separately installed
-  GPL-3.0 sing-box (not bundled). WireGuard is an explicit advanced/developer VPN
+  mode is the transparent SingBox/TUN/pf path (on tested Xiaomi/MIUI Android 13:
+  Wi-Fi details → IP settings → Static with an unused same-subnet phone IP,
+  Router/Gateway = Mac LAN IP, DNS = the router/DHCP value, HTTP proxy = Off and
+  VPN = Off; restore DHCP/Automatic after testing). It requires root/TUN/pf and
+  a separately installed GPL-3.0 sing-box (not bundled). WireGuard is an explicit advanced/developer VPN
   opt-in (not Wi-Fi-only): the phone must run a WireGuard client with imported
   config/QR and an active VPN tunnel. See [Gateway Beta](docs/gateway-beta.md).
 - **Native desktop Preview** — a Rune-based pure Rust macOS arm64 client with
@@ -93,9 +95,9 @@ checksum, extract it, and run `proxybot.exe start`. See the
 commands.
 
 **Desktop Preview (macOS arm64)** — the unsigned
-[`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4)
+[`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5)
 community Preview is published as a GitHub prerelease. It is not Developer ID
-signed or notarized; see the
+signed or notarized (it has only an ad-hoc integrity signature); see the
 [Desktop release notes](docs/desktop-release-notes.md) and
 [desktop/README.md](desktop/README.md) for verification, installation and
 current platform limits.
@@ -146,9 +148,12 @@ CA page         http://<LAN IP>:8090/
      (other OEM menus may differ).
 2. Change only the phone's Wi-Fi settings: for the default explicit proxy set
    Wi-Fi → Configure proxy → Manual → `<LAN IP>:8088`, leaving Router/Gateway
-   and DNS unchanged. (Optional macOS Beta Wi-Fi-only Gateway: Router/Gateway =
-   Mac LAN IP, HTTP proxy = Off; requires root/TUN/pf and separately installed
-   GPL-3.0 sing-box — see [Gateway Beta](docs/gateway-beta.md).)
+   and DNS unchanged and keeping IP settings on DHCP/Automatic. (Optional macOS
+   Beta Wi-Fi-only Gateway: on tested Xiaomi/MIUI Android 13 enter Wi-Fi details
+   → IP settings → Static, fill an unused same-subnet phone IP, Router/Gateway =
+   Mac LAN IP, DNS = the router/DHCP value, HTTP proxy = Off and VPN = Off;
+   restore DHCP/Automatic after testing. It requires root/TUN/pf and separately
+   installed GPL-3.0 sing-box — see [Gateway Beta](docs/gateway-beta.md).)
 3. Browse to `https://example.com`; traffic appears in the **Live** tab. Only
    transfer public `ca.crt`; never share `ca.key`, private keys or peer configs.
 
@@ -208,9 +213,15 @@ certificate**; confirm `ProxyBot Local CA` under **Trusted credentials → User*
 Gateway is the macOS Beta feature for devices that cannot use an HTTP proxy.
 Per [ADR-0021](docs/adr/0021-wifi-only-gateway-and-ca-onboarding.md), ordinary
 **Wi-Fi-only** gateway mode is **only** the transparent SingBox/TUN/pf path:
-on the phone set Wi-Fi **Router/Gateway** to the Mac's reachable LAN IPv4 and
-**HTTP proxy = Off** (DNS may stay on the router); restore Wi-Fi to automatic
-when the Gateway is not running. It requires macOS **root/TUN/pf** and a
+on tested Xiaomi/MIUI Android 13, open Wi-Fi details → **IP settings → Static**,
+enter an unused same-subnet phone IP, set **Router/Gateway** to the Mac's
+reachable LAN IPv4, set **DNS** to the value previously issued by the
+router/DHCP, and set **HTTP proxy = Off** and **VPN = Off** (other Android menus
+may differ). Phone-side setup needs no root/ADB and no router change. After
+testing, switch IP settings back to **DHCP/Automatic**, restore Wi-Fi to
+automatic when the Gateway is not running, and confirm networking recovers.
+The explicit HTTP proxy needs only a manual HTTP proxy and keeps
+DHCP/Automatic. It requires macOS **root/TUN/pf** and a
 separately installed, unmodified **GPL-3.0 sing-box** built with
 `-tags with_gvisor` (ProxyBot does not bundle or redistribute it and does not
 self-elevate). Run `proxybot gateway doctor` first; blocked/warning/unknown
@@ -335,7 +346,9 @@ may require `sudo`.
   `proxybot-engine`/`proxybot-core`, with Traffic, Devices, Gateway and Setup
   pages, typed Tokio bridge, and bounded caching. Rune stays out of
   `minimal/`, core and engine. An unsigned open-source community Preview for
-  macOS arm64 is being built from `desktop-v0.0.1-preview.1`; Windows x64 is
+  macOS arm64 is published as
+  [`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5);
+  Windows x64 is
   compile-only. Signed/notarized stable distribution, physical OS
   input/accessibility validation and privileged Gateway validation are not
   claimed. See [desktop/README.md](desktop/README.md),
@@ -356,7 +369,7 @@ release commitment; support and evidence boundaries remain authoritative in
 | --- | --- | --- |
 | Core CLI and Web UI | Rust MITM proxy, live UI, SQLite history, WebSocket/TLS diagnostics, rules, HAR export, and Copy as cURL on macOS. `minimal-v2.2.0` is published as an unsigned community release. | Maintenance and fixes from release feedback. No incompatible protocol change is planned. |
 | Gateway (macOS Beta) | Rust-native WireGuard Release Candidate is opt-in; SingBox Beta compatibility remains the default and explicit fallback. Both share one host-wide backend lease; `gateway doctor` and migration/rollback guidance are included in 2.2.0. | Gateway GA or a default switch is only a future candidate: physical iPhone/Android/desktop WireGuard evidence, long-running soak/security results and privileged validation are still required. No GA date is committed. |
-| Native desktop (Rune) | macOS arm64 unsigned community [`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4) is published with an ad-hoc integrity signature, bundled Gateway CLI sidecar and in-app usage guide: Traffic, Devices, Gateway and Setup on the shared engine. Windows x64 is compile-only. | Harden the Preview from user feedback; Windows runtime/packaging and physical OS input/accessibility validation remain future work. |
+| Native desktop (Rune) | macOS arm64 unsigned community [`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5) is published with an ad-hoc integrity signature, bundled Gateway CLI sidecar and in-app usage guide: Traffic, Devices, Gateway and Setup on the shared engine. Windows x64 is compile-only. | Harden the Preview from user feedback; Windows runtime/packaging and physical OS input/accessibility validation remain future work. |
 | Shared engine and local service | Lite and Desktop share `proxybot-core`/`proxybot-engine`; one engine owns each profile through an OS lock. The Preview embeds the engine in-process. | Explore an authenticated local engine service so Lite and Desktop can attach simultaneously. This is a later v0.2 candidate and is not scheduled. |
 | Capture extensibility | Current capture, rules, passthrough, export and diagnostics are the supported toolset. | Rule actions, rewrite, mock, replay and addon hooks remain backlog candidates after Gateway work. |
 

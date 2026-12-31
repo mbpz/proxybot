@@ -288,14 +288,15 @@ This evidence does not cover physical Macs/phones or promote Gateway Beta.
 
 ## macOS distribution and signing (open-source community, ADR-0020)
 
-Published 2.0.0 and 2.1.1 macOS assets and the open-source community release
+Published 2.0.0, 2.1.1 and 2.2.0 macOS assets and the open-source community release
 workflow are **unsigned community artifacts**:
 
 - [x] Release workflow builds checksum-verified macOS arm64/x64 archives:
-  current 2.1.1 hosted CI `51889312128` and release run `51890630390`; historical
-  2.0.0 CI `41450530110` / release run `41451429010`; current branch local
+  published 2.2.0 (`minimal-v2.2.0`, 2026-12-27T13:31:49Z); historical 2.1.1
+  hosted CI `51889312128` and release run `51890630390`; historical
+  2.0.0 CI `41450530110` / release run `41451429010`; local
   package/checksum/rc-smoke and unsigned release-manifest 7-test regression pass.
-- [x] Current support/docs label published 2.0.0/2.1.1 and future community
+- [x] Current support/docs label published 2.0.0/2.1.1/2.2.0 and future community
   artifacts as **unsigned / not Developer ID signed / not notarized** (ADR-0020;
   ADR-0014 GPL boundary retained).
 - [x] Apple Developer ID credentials, notarization, stapling and Gatekeeper
@@ -600,7 +601,9 @@ Policy and evidence: ADR-0020, `docs/status/2026-12-27-gateway-opensource-closur
   remove the "must switch to GA" umbrella expectation; no open parent requiring
   GA remains. Recommended Linear state: **Done** for community-release closure
   (or Canceled as retired GA-umbrella tracking) by supervisor.
-- [ ] Future owner/supervisor action only: publish a new unsigned community
-  tag/Release from current code (existing 2.1.1 predates Rust WireGuard
-  Gateway); complete physical matrix before any GA claim; qualified legal review
+- [x] Published `minimal-v2.2.0` (2026-12-27) now provides unsigned community
+  assets including the Rust WireGuard Gateway RC; historical 2.1.1 predates it.
+  Future owner/supervisor action only: publish a new unsigned community
+  tag/Release for future code changes; complete physical matrix before any GA
+  claim; qualified legal review
   before bundling/modifying/commercial GPL distribution.

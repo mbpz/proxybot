@@ -8,7 +8,7 @@ use crate::app::{AppState, SnapshotState};
 use crate::ca_qr::{PHONE_WIFI_ONLY_NOTE, PublicCaQrModel};
 use crate::lan::usable_lan_ip;
 
-pub const WIFI_ONLY_GATEWAY_NOTE: &str = "普通网关只支持 Wi‑Fi-only 的 SingBox 透明网关：手机只在 Wi‑Fi 设置里把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭；需要 macOS root/TUN/pf 与用户自行安装的 GPL-3.0 sing-box（with_gvisor，ProxyBot 不捆绑/不分发）；Desktop 不自提权。条件未知/不满足时必须回退 HTTP 代理，不能声称网关已就绪。";
+pub const WIFI_ONLY_GATEWAY_NOTE: &str = "普通网关只支持 Wi‑Fi-only 的 SingBox 透明网关：Xiaomi/MIUI Android 13 实测需进入 Wi‑Fi 详情 → IP 设置 → 静态，填同网段且未被占用的手机 IP、路由器/网关设为 Mac 的 LAN IP、DNS=原路由器/DHCP 下发的值，HTTP 代理设为关闭、VPN=关闭；测试后改回 DHCP/自动并确认联网恢复。手机侧无需 root/ADB 或改路由器。需要 macOS root/TUN/pf 与用户自行安装的 GPL-3.0 sing-box（with_gvisor，ProxyBot 不捆绑/不分发）；Desktop 不自提权。条件未知/不满足时必须回退 HTTP 代理，不能声称网关已就绪。";
 pub const WIREGUARD_ADVANCED_NOTE: &str = "WireGuard 仅作为明确的高级/开发者 opt-in：需要手机安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN；不能仅靠手机 Wi‑Fi 网关或 HTTP 代理设置完成，不属于普通 Wi‑Fi-only 网关主流程。";
 
 /// Everything the guide renders dynamically. Pure data so it can be unit-tested
@@ -322,13 +322,13 @@ impl GuideModel {
         };
         vec![
             format!(
-                "① 手机接入（只通过 Wi‑Fi 设置）：手机 Wi‑Fi → 当前网络 → 把“路由器/网关”设为 {}，把 HTTP 代理设为“关闭”；不需要 WireGuard 客户端，也不需要手机 VPN。",
+                "① 手机接入（只通过 Wi‑Fi 设置）：Xiaomi/MIUI Android 13 实测进入 Wi‑Fi 详情 → IP 设置 → 静态，填写同网段且未被占用的手机 IP、把“路由器/网关”设为 {}、DNS 填原路由器/DHCP 下发的值，HTTP 代理设为“关闭”，VPN 也关闭（其他 Android 菜单可能不同）；手机侧无需 root/ADB，也不需要改路由器；不需要 WireGuard 客户端，也不需要手机 VPN。",
                 mac_lan
             ),
             "② 公开 CA：使用应用内 Setup 或本使用指南显示的【公开 CA 二维码】，手机扫码先打开公开 CA 页面 → 点击下载 ca.crt → 在手机上手动安装并信任；证书流程与普通 HTTP 代理完全相同。".into(),
             "③ 前提（必须如实满足）：仅 macOS；需要 root/管理员权限、TUN/pf，以及用户自行安装且未修改的外部 GPL-3.0 sing-box（with_gvisor 基线）；ProxyBot 不下载、不捆绑、不分发 sing-box；Desktop 不自提权。".into(),
             "④ 启动前检查与回退：在 Gateway 页的普通 Wi‑Fi-only 网关卡片确认前提与可用性状态；使用“启动 SingBox Beta（确认）”/“停止 SingBox Beta（确认）”；只有后端明确报告可用且前置检查通过才视为就绪；缺少 root、外部 sing-box、TUN/pf、host-wide lease、本地 capture proxy 或状态未知/错误时不要继续，改用第 1 节 HTTP 代理 + 公开 CA 二维码（无需 root/sing-box）。".into(),
-            "⑤ 停止/恢复：停止 Gateway 或退出应用后，在手机 Wi‑Fi 设置把“路由器/网关”恢复自动、HTTP 代理保持关闭/自动，并检查 Traffic/Gateway 真实状态；Gateway 仍为 Beta。".into(),
+            "⑤ 停止/恢复：停止 Gateway 或退出应用后，在手机 Wi‑Fi 设置把 IP 设置改回 DHCP/自动，把“路由器/网关”恢复自动、HTTP 代理保持关闭/自动，并确认联网恢复；若 Xiaomi/MIUI 仍走旧代理（仅切换 Wi‑Fi 可能无效），重启手机清除缓存代理后再确认，并检查 Traffic/Gateway 真实状态；Gateway 仍为 Beta。".into(),
         ]
     }
 
@@ -604,6 +604,11 @@ mod tests {
         assert!(WIFI_ONLY_GATEWAY_NOTE.contains("SingBox 透明网关"));
         assert!(WIFI_ONLY_GATEWAY_NOTE.contains("路由器/网关"));
         assert!(WIFI_ONLY_GATEWAY_NOTE.contains("HTTP 代理设为关闭"));
+        assert!(WIFI_ONLY_GATEWAY_NOTE.contains("IP 设置 → 静态"));
+        assert!(WIFI_ONLY_GATEWAY_NOTE.contains("DNS=原路由器/DHCP 下发的值"));
+        assert!(WIFI_ONLY_GATEWAY_NOTE.contains("VPN=关闭"));
+        assert!(WIFI_ONLY_GATEWAY_NOTE.contains("手机侧无需 root/ADB 或改路由器"));
+        assert!(WIFI_ONLY_GATEWAY_NOTE.contains("改回 DHCP/自动"));
         assert!(WIFI_ONLY_GATEWAY_NOTE.contains("root/TUN/pf"));
         assert!(WIFI_ONLY_GATEWAY_NOTE.contains("GPL-3.0 sing-box"));
         assert!(WIFI_ONLY_GATEWAY_NOTE.contains("不捆绑"));
@@ -617,6 +622,12 @@ mod tests {
         assert!(gateway.contains("只通过 Wi‑Fi 设置"));
         assert!(gateway.contains("路由器/网关"));
         assert!(gateway.contains("HTTP 代理设为“关闭”"));
+        assert!(gateway.contains("IP 设置 → 静态"));
+        assert!(gateway.contains("同网段且未被占用的手机 IP"));
+        assert!(gateway.contains("DNS 填原路由器/DHCP 下发的值"));
+        assert!(gateway.contains("VPN 也关闭"));
+        assert!(gateway.contains("手机侧无需 root/ADB"));
+        assert!(gateway.contains("改回 DHCP/自动"));
         assert!(gateway.contains("不需要 WireGuard 客户端"));
         assert!(gateway.contains("root/管理员权限"));
         assert!(gateway.contains("GPL-3.0 sing-box"));

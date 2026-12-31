@@ -36,8 +36,12 @@ physical-device checks remain pending.
 ## Gateway Beta
 
 Ordinary Wi-Fi-only gateway mode is only the transparent SingBox/TUN/pf path
-(phone Wi-Fi Router/Gateway = Mac LAN IP, HTTP proxy = Off; macOS root/TUN/pf +
-operator-supplied GPL-3.0 sing-box not bundled). WireGuard is a separate
+(on tested Xiaomi/MIUI Android 13: Wi-Fi details → IP settings → Static with an
+unused same-subnet phone IP, Router/Gateway = Mac LAN IP, DNS = router/DHCP
+value, HTTP proxy = Off and VPN = Off; restore DHCP/Automatic after testing;
+macOS root/TUN/pf + operator-supplied GPL-3.0 sing-box not bundled). The
+explicit HTTP proxy needs only a manual HTTP proxy and keeps DHCP/Automatic.
+WireGuard is a separate
 advanced/developer VPN opt-in: it requires a WireGuard client/config/VPN tunnel
 on the phone and is not a Wi-Fi-only gateway (ADR-0021).
 

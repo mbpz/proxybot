@@ -322,7 +322,10 @@ fn print_command_list() {
     println!("        proxybot start --no-open --proxy-port 9090");
     println!();
     println!("WI-FI-ONLY GATEWAY (macOS Beta; transparent SingBox/TUN/pf; root + external sing-box, not bundled)");
-    println!("  Phone: Wi-Fi Router/Gateway = Mac LAN IP, HTTP proxy = Off (DNS may stay on router).");
+    println!("  Phone (Xiaomi/MIUI Android 13 tested): Wi-Fi details -> IP settings -> Static;");
+    println!("         same-subnet phone IP, Router/Gateway = Mac LAN IP, DNS = router/DHCP value,");
+    println!("         HTTP proxy = Off, VPN = Off; no phone root/ADB or router changes needed.");
+    println!("         After testing restore IP settings to DHCP/Automatic and confirm networking.");
     println!("  Prerequisites: macOS root/TUN/pf and a separately installed GPL-3.0 sing-box");
     println!("  built with -tags with_gvisor; ProxyBot does not bundle it or self-elevate.");
     println!("  gateway start [--transport singbox] [--block-quic] [--singbox <PATH>] [--tun <NAME>]");

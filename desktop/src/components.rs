@@ -2804,7 +2804,7 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
             guide_text(
                 tokens,
                 "guide-troubleshooting",
-                "最低排障：① 看不到流量→确认同一 Wi‑Fi、手机只在 Wi‑Fi 设置填上面的 HTTP 代理地址/端口、通过公开 CA 二维码安装并信任 CA、未暂停/筛选/清空；② 公开 CA 二维码打不开→确认 Setup/指南显示后端真实绑定的公开 CA 页面 URL、无防火墙/AP 隔离，或临时改用 Setup 的显示/复制 CA 证书；③ TLS 失败→确认信任 CA，部分 pinning 应用/非 HTTP 流量不支持；④ 普通 Wi‑Fi-only 网关异常→检查是否 macOS、root/TUN/pf + 外部 GPL-3.0 sing-box 是否满足、Gateway 可用性状态/错误；未知或失败时回退 HTTP 代理，不要把高级 WireGuard opt-in 当作普通网关；⑤ profile busy→关闭占用同一数据目录的另一个实例。",
+                "最低排障：① 看不到流量→确认同一 Wi‑Fi、手机只在 Wi‑Fi 设置填上面的 HTTP 代理地址/端口、通过公开 CA 二维码安装并信任 CA、未暂停/筛选/清空；② 公开 CA 二维码打不开→确认 Setup/指南显示后端真实绑定的公开 CA 页面 URL、无防火墙/AP 隔离，或临时改用 Setup 的显示/复制 CA 证书；③ TLS 失败→确认信任 CA，部分 pinning 应用/非 HTTP 流量不支持；④ 普通 Wi‑Fi-only 网关异常→检查是否 macOS、root/TUN/pf + 外部 GPL-3.0 sing-box 是否满足、Gateway 可用性状态/错误（Xiaomi/MIUI 需在 Wi‑Fi 详情 → IP 设置 → 静态 填同网段手机 IP/网关/DNS）；未知或失败时回退 HTTP 代理，不要把高级 WireGuard opt-in 当作普通网关；⑤ profile busy→关闭占用同一数据目录的另一个实例；⑥ 显式代理清理→把 Wi‑Fi HTTP 代理恢复“关闭/自动”后，若 Xiaomi/MIUI 仍把网络验证/流量发往旧代理（仅切换 Wi‑Fi 可能无效），重启手机清除缓存代理并确认联网恢复，再判定清理成功（不要关闭或绕过 TLS 安全警告）。",
                 false,
             ),
             guide_text(
