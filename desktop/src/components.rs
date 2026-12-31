@@ -2709,14 +2709,7 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
         "guide-section-http",
         "1. 推荐：通过 Wi‑Fi 设置接入（HTTP 代理 + 公开 CA 二维码）",
         vec![
-            guide_text(
-                tokens,
-                "guide-http-step-1",
-                "① 同一 Wi‑Fi：让手机/测试设备与这台 Mac 连接同一个 Wi‑Fi（AP/访客网络隔离时互相访问不到）；手机只通过 Wi‑Fi 设置接入，不需要安装 WireGuard 客户端，也不需要手机 VPN。",
-                false,
-            ),
-            guide_text(tokens, "guide-http-step-2", guide.proxy_step(), false),
-            guide_text(tokens, "guide-http-step-3", guide.ca_install_step(), false),
+            guide_text(tokens, "guide-http-step-1", guide.ca_install_step(), false),
             public_ca_qr_panel("guide", &guide.public_ca, tokens),
             guide_text(
                 tokens,
@@ -2724,18 +2717,9 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
                 guide.android_ca_note(),
                 false,
             ),
-            guide_text(
-                tokens,
-                "guide-http-step-4",
-                "④ 查看流量：回到本应用 Traffic · 流量，在设备上访问网页/应用；请求出现后点一行查看请求/响应详情与 TLS。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-http-step-5",
-                "⑤ 停止并恢复：在手机 Wi‑Fi 设置把 HTTP 代理改回“关闭/自动”，然后退出 ProxyBot 或停止捕获；不需要卸载 VPN 或 WireGuard 客户端。",
-                false,
-            ),
+            guide_text(tokens, "guide-http-step-2", guide.proxy_step(), false),
+            guide_text(tokens, "guide-http-step-3", guide.verify_step(), false),
+            guide_text(tokens, "guide-http-step-4", guide.cleanup_step(), false),
             guide_text(
                 tokens,
                 "guide-http-note",
