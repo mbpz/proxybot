@@ -121,6 +121,28 @@ def run(cmd: list[str], *, env: dict[str, str] | None = None, timeout: int = 180
     )
 
 
+def consume_preflight_output(
+    proc: subprocess.CompletedProcess[str], stdout_log: Path, stderr_log: Path,
+) -> str:
+    """Read the raw DYLD environment proof in memory, then remove its capture files.
+
+    DYLD_PRINT_ENV prints the complete process environment, which can include
+    unrelated credentials as well as host paths. The caller needs the raw
+    values only to prove that the requested isolation variables reached the
+    App. Never leave those captures in the evidence directory (or in any other
+    persistent directory).
+    """
+    chunks = [proc.stdout or "", proc.stderr or ""]
+    try:
+        for path in (stdout_log, stderr_log):
+            if path.is_file():
+                chunks.append(path.read_text(encoding="utf-8", errors="replace"))
+    finally:
+        for path in (stdout_log, stderr_log):
+            path.unlink(missing_ok=True)
+    return "".join(chunks)
+
+
 def clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env = {
         key: value for key, value in os.environ.items()
@@ -703,8 +725,11 @@ def main() -> int:
         profile_before_preflight = sorted(p.name for p in profile.iterdir()) if profile.is_dir() else []
         preflight_env = dict(launch_env)
         preflight_env["DYLD_PRINT_ENV"] = "1"
-        preflight_stdout = launch_dir / "preflight-stdout.log"
-        preflight_stderr = launch_dir / "preflight-stderr.log"
+        # Keep the raw DYLD_PRINT_ENV capture outside the final evidence tree
+        # and consume it in memory below. It contains the complete inherited
+        # environment, not only the isolation keys this gate needs to verify.
+        preflight_stdout = work / "preflight-stdout.raw"
+        preflight_stderr = work / "preflight-stderr.raw"
         preflight_cmd = build_open_command(
             app=target,
             env_extra=preflight_env,
@@ -713,10 +738,9 @@ def main() -> int:
             extra_args=("--help",),
         )
         preflight_proc = run(preflight_cmd, env=clean_env(), timeout=120)
-        preflight_text = (preflight_proc.stdout or "") + (preflight_proc.stderr or "")
-        for path in (preflight_stdout, preflight_stderr):
-            if path.is_file():
-                preflight_text += path.read_text(encoding="utf-8", errors="replace")
+        preflight_text = consume_preflight_output(
+            preflight_proc, preflight_stdout, preflight_stderr,
+        )
         require(preflight_proc.returncode == 0,
                 f"LaunchServices env preflight failed rc={preflight_proc.returncode}")
         require("usage:" in preflight_text.lower(), "LaunchServices env preflight did not show app --help usage")
@@ -1161,7 +1185,7 @@ def main() -> int:
             "installer_invokes_subprocess=false",
             "installer_never_touches_profile_or_ca_by_default=true",
             "local_verification_only=true",
-            "release_published=false",
+            "release_publication_performed_by_gate=false",
             "signing_notarization_gatekeeper_claimed=false",
             "clean_external_mac_install=false (BLOCKED/not claimed)",
         ]) + "\n")
@@ -1178,20 +1202,20 @@ def main() -> int:
                 if mode == "readonly"
                 else "current inventory/packager into temp dirs; normal-window LaunchServices env auto-exit with --help/DYLD_PRINT_ENV preflight"
             ),
-            "evidence_policy=temp applications/profile dirs cleaned; no profile/CA/capture contents copied; no binary/archive/signing receipt committed; no host absolute paths; synthetic local tag only",
-            "real_upgrade_untested=true (published Desktop Previews are all 0.0.1; no strictly newer CI artifact exists and no fabricated second version used)",
+            "evidence_policy=temp applications/profile dirs cleaned; no profile/CA/capture contents copied; no binary/archive/signing receipt committed; no host absolute paths; evidence covers only the supplied artifact",
+            "cross_version_upgrade_tested_by_this_gate=false (same-version artifact gate; real upgrade proof must come from a separate baseline-to-target run)",
             "status=phase implementation/evidence complete pending supervisor review",
         ]) + "\n")
         write_text(out_dir / "blockers.txt", "\n".join([
             "MIN-38 D6-J BLOCKED / NOT CLAIMED",
-            "- Real cross-version upgrade: BLOCKED/UNTESTED (all published Desktop Previews are 0.0.1; no strictly newer CI artifact exists and no fake second version was used)",
+            "- Cross-version upgrade: not exercised by this same-version artifact gate; use separate baseline-to-target upgrade evidence",
             "- Developer ID signing, hardened runtime, notarization, stapling, Gatekeeper: BLOCKED / not claimed",
             "- Clean external Mac install/launch/upgrade/uninstall: BLOCKED (temp applications dir + LaunchServices local launch only)",
             "- Windows runtime/Preview artifact/signing: BLOCKED (compile-boundary only)",
             "- Physical iPhone/Android/desktop WireGuard onboarding/handshake: BLOCKED (MIN-24)",
             "- Real privileged root/TUN/pf/launchd/WireGuard Gateway start/stop: NOT RUN",
-            "- License closure: local package/verify only; UNKNOWN packages remain and --require-clear/Preview publication stay blocked",
-            "- Release tag/Release/GA/publication: NOT DONE; synthetic local tag only",
+            "- License closure: UNKNOWN packages remain; strict --require-clear and stable/commercial distribution stay blocked, while the hash-pinned community Preview policy is verified separately",
+            "- Release tag/Release/GA: this gate does not create, move or publish a tag/Release and makes no stable/GA claim",
             "- Profile/CA/capture data: preserved by uninstall test; no deletion option or default data deletion exists",
         ]) + "\n")
 

@@ -530,6 +530,36 @@ class ReadOnlyArtifactTests(unittest.TestCase):
         self.assertEqual(preflight[-2:], ["--args", "--help"])
         self.assertIn("DYLD_PRINT_ENV=1", preflight)
 
+    def test_d6j_preflight_raw_environment_is_consumed_then_deleted(self) -> None:
+        module = self._load_gate("d6j-preview-install-gate.py")
+        raw_stdout = self.tmp / "preflight-stdout.raw"
+        raw_stderr = self.tmp / "preflight-stderr.raw"
+        stdout_proof = "usage: <app> [window]\nDYLD_PRINT_ENV=1\nPB2_BIND_LOOPBACK=1\n"
+        stderr_proof = (
+            "dyld[1]: HOME=/var/folders/aa/T/proxybot-d6j-fixture/launch-home\n"
+            "dyld[1]: TOKEN=do-not-persist\n"
+            "dyld[1]: PB2_SPIKE_STATUS_FILE=/private/tmp/proxybot-d6j-fixture/status.json\n"
+        )
+        raw_stdout.write_text(stdout_proof, encoding="utf-8")
+        raw_stderr.write_text(stderr_proof, encoding="utf-8")
+        proc = SimpleNamespace(stdout="open stdout\n", stderr="open stderr\n")
+
+        consumed = module.consume_preflight_output(proc, raw_stdout, raw_stderr)
+
+        self.assertIn("usage: <app>", consumed)
+        self.assertIn("PB2_BIND_LOOPBACK=1", consumed)
+        self.assertIn("HOME=/var/folders/aa/T/proxybot-d6j-fixture/launch-home", consumed)
+        self.assertIn("TOKEN=do-not-persist", consumed)
+        self.assertFalse(raw_stdout.exists())
+        self.assertFalse(raw_stderr.exists())
+
+    def test_d6j_preflight_capture_is_outside_evidence_tree(self) -> None:
+        source = (SCRIPT_DIR / "d6j-preview-install-gate.py").read_text(encoding="utf-8")
+        self.assertIn('preflight_stdout = work / "preflight-stdout.raw"', source)
+        self.assertIn('preflight_stderr = work / "preflight-stderr.raw"', source)
+        self.assertNotIn('launch_dir / "preflight-stdout.log"', source)
+        self.assertNotIn('launch_dir / "preflight-stderr.log"', source)
+
     def test_d6j_gate_source_has_no_rune_launch_args(self) -> None:
         source = (SCRIPT_DIR / "d6j-preview-install-gate.py").read_text(encoding="utf-8")
         self.assertIn("PB2_SPIKE_EXIT_AFTER_MS", source)
