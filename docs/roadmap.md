@@ -1,20 +1,25 @@
 # Roadmap and status
 
-Current CLI release: **2.1.1**, published as `minimal-v2.1.1` on 2026-12-26
-(release run `51890630390`) for macOS arm64/x64 and Windows x64 with verified
-checksums. Hosted CI run `51889312128` passed macOS/Windows tests and Pages run
-`51889312113` succeeded; hosted CI is not physical-device acceptance. The
-previous `minimal-v2.0.0` release remains published/unchanged. Explicit HTTP
+Current CLI release: **2.2.0**, published as `minimal-v2.2.0` on 2026-12-27
+(GitHub Release `ProxyBot CLI v2.2.0`; annotated tag `minimal-v2.2.0` ->
+`5dfe93c`) for macOS arm64/x64 and Windows x64 with verified checksums; it is
+an unsigned open-source community build including the Rust WireGuard Gateway
+Release Candidate opt-in. The Desktop `desktop-v0.0.1-preview.5` is a separate
+unsigned Preview GitHub prerelease (ad-hoc integrity signature only; not
+Developer ID signed/notarized, not stable/GA/Apple-trusted). Historical
+**2.1.1** (`minimal-v2.1.1`, 2026-12-26) and `minimal-v2.0.0` remain published
+and unchanged; hosted CI is not physical-device acceptance. Explicit HTTP
 proxy is the supported Core mode on macOS; Windows x64 physical-device (MIN-9)
 and macOS Intel physical-device (MIN-10) lanes were canceled by the user because
 hardware is unavailable — not passed and not pending. Gateway is macOS Beta.
 
-**2.1.1** combines the 2.1 quality work with the P1 stability/hardening batch
-and fixes the macOS arm64 runner label; the earlier 2.0.1 candidate was never
-published. The pushed `minimal-v2.1.0` tag is preserved but produced no GitHub
+Historical **2.1.1** combined the 2.1 quality work with the P1
+stability/hardening batch and fixed the macOS arm64 runner label; the earlier
+2.0.1 candidate was never published. The pushed `minimal-v2.1.0` tag is
+preserved but produced no GitHub
 Release: release run `51887485377` passed validate/Windows x64/macOS x64, while
 the arm64 `macos-14` build was cancelled twice before runner allocation and
-publish was skipped. 2.1.1 supersedes it as the actual published release; its
+publish was skipped. 2.1.1 superseded it; its
 release run `51890630390` completed successfully after one arm64 queue
 cancellation and same-job rerun, and all 10 downloaded assets matched `.sha256`
 and GitHub API digests. See `docs/status/2026-12-26-release-2.1.1.md` and
@@ -80,7 +85,7 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
   explicit proxy only, not Gateway.
 - Open-source community distribution (ADR-0020, 2026-12-27): Apple App Store,
   Developer ID signing, notarization, stapling and Gatekeeper acceptance are
-  **no longer release blockers or claimed**. Published 2.0.0/2.1.1 and future
+  **no longer release blockers or claimed**. Published 2.0.0/2.1.1/2.2.0 and future
   community macOS artifacts are checksum-verified **unsigned / not Developer ID
   signed / not notarized**; the release workflow has no Apple secrets/signing
   gate, rejects forged signed claims, and emits unsigned-community status
@@ -122,9 +127,9 @@ local; they are not a 2.1.1 sign-off (see the 2.1.1 pending gates above).
 
 ## Next
 
-1. Community release owner action: publish a new **unsigned community** tag/
-   Release from current code so downloadable assets include the Rust WireGuard
-   Gateway RC; existing 2.1.1 predates it. No tag/Release is created by closure.
+1. Published `minimal-v2.2.0` now provides downloadable **unsigned community**
+   assets including the Rust WireGuard Gateway RC; historical 2.1.1 predates it.
+   Future code changes still need a new tag/Release owned by the maintainer.
 2. Optional future GA/physical work (not a community Preview blocker): complete
    physical iPhone/Android/desktop WireGuard matrix (MIN-24), interactive
    sleep/wake/Wi-Fi/CIDR/real-phone Gateway checks, signing/notarization only if

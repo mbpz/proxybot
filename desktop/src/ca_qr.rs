@@ -12,7 +12,7 @@ use qrcode::{Color as QrColor, QrCode};
 
 pub const PUBLIC_CA_QR_TITLE: &str = "公开 CA 二维码";
 pub const PUBLIC_CA_QR_FLOW: &str =
-    "手机扫码先打开公开 CA 页面 → 在页面点击下载公开 CA 证书（ca.crt）→ 在手机上手动安装并信任";
+    "扫码先打开公开 CA 页面 → 下载公开 CA 证书（ca.crt）→ 手动安装并信任";
 pub const PHONE_WIFI_ONLY_NOTE: &str =
     "手机主路径只通过 Wi‑Fi 设置接入；普通流程与网关主路径都不要求安装 WireGuard 客户端或 VPN。";
 pub const QR_MODULE_SCALE: u32 = 3;
@@ -104,8 +104,8 @@ impl PublicCaQrModel {
     pub fn instructions(&self) -> String {
         if self.available {
             format!(
-                "{}：{}（公开 CA 页面：{}）。iOS：设置 → 通用 → 关于本机 → 证书信任设置开启完全信任；Android：设置 → 安全/加密与凭据 → 安装证书 → CA 证书，作为用户 CA 手动安装。二维码只编码后端真实绑定的公开 CA 页面地址，不包含也不要求分享 ca.key/私钥。",
-                PUBLIC_CA_QR_TITLE, PUBLIC_CA_QR_FLOW, self.ca_page_url
+                "{}：{}。iOS：设置 → 通用 → 关于本机 → 证书信任设置完全信任；Android：设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书（Xiaomi/MIUI Android 13 实测；其他厂商可能不同），作为用户 CA。仅编码后端真实绑定的公开 CA 页面地址；不含/不分享 ca.key/私钥。",
+                PUBLIC_CA_QR_TITLE, PUBLIC_CA_QR_FLOW
             )
         } else {
             format!(
@@ -201,6 +201,9 @@ mod tests {
         assert!(text.contains("扫码先打开公开 CA 页面"));
         assert!(text.contains("下载公开 CA 证书（ca.crt）"));
         assert!(text.contains("手动安装"));
+        assert!(text.contains("用户 CA"));
+        assert!(text.contains("更多安全设置"));
+        assert!(text.contains("其他厂商可能不同"));
         assert!(text.contains("用户 CA"));
         assert!(text.contains("公开 CA 页面地址"));
         assert!(text.contains("ca.key"));

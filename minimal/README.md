@@ -47,7 +47,7 @@ phone --WireGuard VPN-----> Rust WG  --> WireGuard VPN (requires WireGuard clien
 | Mode | Status | Device setting | Admin |
 | --- | --- | --- | --- |
 | Explicit HTTP proxy | **Supported / default on macOS; Windows release + CI passed, physical-device lane Canceled (hardware unavailable; not passed)** | Wi-Fi HTTP proxy `<computer>:8088` | No |
-| Wi-Fi-only Gateway (transparent SingBox/TUN/pf) | **Beta / macOS only** | Wi-Fi Router/Gateway = Mac LAN IP; HTTP proxy = Off; DNS can stay on router | Yes: macOS root/TUN/pf + separately installed GPL-3.0 sing-box (not bundled) |
+| Wi-Fi-only Gateway (transparent SingBox/TUN/pf) | **Beta / macOS only** | Tested Xiaomi/MIUI Android 13: Wi-Fi details → IP settings → Static, same-subnet phone IP, Router/Gateway = Mac LAN IP, DNS = router/DHCP value, HTTP proxy = Off, VPN = Off; restore DHCP/Automatic after testing | Yes: macOS root/TUN/pf + separately installed GPL-3.0 sing-box (not bundled) |
 | Advanced/developer WireGuard VPN opt-in | **RC opt-in / macOS only; NOT Wi-Fi-only** | Phone must run a WireGuard client, import peer config/QR, and enable VPN tunnel | No root/TUN/pf/sing-box |
 | Passive sniff | Experimental / macOS only | none (same interface) | Yes (BPF) |
 | Legacy pf `rdr` gateway | **Legacy / unsupported** | do not use | — |
@@ -69,7 +69,7 @@ proxybot start
 ```
 
 - Set the phone Wi-Fi HTTP proxy to `<computer LAN IP>:8088` (leave Router/Gateway
-  and DNS unchanged).
+  and DNS unchanged, and keep IP settings on DHCP/Automatic).
 - In the Web UI **Setup** tab, show the public CA QR code. On the phone scan it
   with the camera → open the public CA page (`http://<computer LAN IP>:8090/`) →
   tap **Download CA certificate** → manually install and trust it:
@@ -115,9 +115,15 @@ a Wi-Fi-only gateway path (it requires a WireGuard client, peer config/QR and
 VPN tunnel on the phone). No GA, default switch, stable Gateway Release or
 physical-device acceptance is claimed.
 
-Phone-side steps (Wi-Fi only): set the phone Wi-Fi **Router/Gateway** to the
-Mac's reachable LAN IPv4 and set **HTTP proxy = Off**; DNS can stay on the
-router. Leave Wi-Fi on automatic when Gateway is not running.
+Phone-side steps (Wi-Fi only): on the tested Xiaomi/MIUI Android 13 phone,
+open Wi-Fi details → **IP settings → Static**, enter an unused same-subnet
+phone IP, set **Router/Gateway** to the Mac's reachable LAN IPv4, set **DNS** to
+the value previously issued by the router/DHCP, and set **HTTP proxy = Off**
+and **VPN = Off** (other Android menus may differ). Phone-side setup needs no
+root/ADB and no router change. After testing, restore IP settings to
+**DHCP/Automatic**, leave Wi-Fi on automatic when Gateway is not running, and
+confirm networking recovers. The explicit HTTP proxy needs only a manual HTTP
+proxy and keeps DHCP/Automatic.
 
 Prerequisites are explicit:
 
@@ -394,7 +400,7 @@ baseline v1.14.4; exact version/revision/build tags are documented, not enforced
 at runtime—gateway startup checks the binary path and runs `sing-box check`).
 
 ProxyBot is an open-source community edition distributed outside the Apple App
-Store (ADR-0020, 2026-12-27). Published 2.0.0/2.1.1 and the upcoming 2.2.0
+Store (ADR-0020, 2026-12-27). Published 2.0.0/2.1.1 and 2.2.0
 community macOS archives are checksum-verified **unsigned community artifacts** — no Developer
 ID signing, no notarization, no stapling and no Gatekeeper verification is
 required or claimed. On arm64 the Rust linker may attach an ad-hoc linker

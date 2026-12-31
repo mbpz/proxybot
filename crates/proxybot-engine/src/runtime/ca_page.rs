@@ -53,6 +53,7 @@ const CA_PAGE_HTML: &str = r#"<!doctype html>
     <p><strong>iPhone / iPad：</strong>下载后打开 设置 → 通用 → VPN 与设备管理，安装描述文件；再到 设置 → 通用 → 关于本机 → 证书信任设置，为 “ProxyBot Local CA” 打开完全信任。</p>
     <p><strong>Android：</strong>下载后打开 设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书（Xiaomi/MIUI Android 13 实测路径；其他厂商菜单名称可能不同），选择下载的 <code>proxybot-ca.crt</code>；再在 信任的凭据 → 用户 中确认 “ProxyBot Local CA”。用户 CA 只对愿意信任它的客户端生效，部分浏览器/证书固定应用可能仍拒绝 HTTPS。</p>
     <p class="muted">安装/信任只影响该手机对 ProxyBot CA 的信任；完成后可在 ProxyBot 的 Setup 页面核对当前 CA 证书。抓包结束后可在系统设置中移除 “ProxyBot Local CA”。MIUI 旧代理缓存：若在 Wi-Fi 把代理恢复为“无/关闭”后系统仍走旧代理（仅切换 Wi-Fi 可能无效），请重启手机清除缓存代理并确认网络恢复。</p>
+    <p class="muted"><strong>Wi‑Fi-only Gateway（仅 macOS Beta，透明 SingBox/TUN/pf）：</strong>Xiaomi/MIUI Android 13 实测需进入 Wi‑Fi 详情 → IP 设置 → 静态，填写同网段且未被占用的手机 IP、路由器/网关 = Mac 的局域网 IPv4、DNS = 原路由器/DHCP 下发的值，并保持 HTTP 代理=关闭、VPN=关闭（其他 Android 菜单可能不同）。手机侧无需 root/ADB，也不需要改路由器；该路径仍需要 Mac 的 macOS root/TUN/pf 与单独安装的 GPL-3.0 sing-box（ProxyBot 不捆绑、不自提权）。不可用/未知时回退显式 HTTP 代理（只手动设置 HTTP 代理并保持 DHCP/自动）。测试后把 IP 设置改回 DHCP/自动并确认联网恢复。</p>
   </div>
 </main>
 </body>
@@ -351,6 +352,12 @@ mod tests {
         assert!(page.contains("手动安装"));
         assert!(page.contains("更多安全设置"));
         assert!(page.contains("MIUI 旧代理缓存"));
+        assert!(page.contains("IP 设置 → 静态"));
+        assert!(page.contains("DNS = 原路由器/DHCP 下发的值"));
+        assert!(page.contains("HTTP 代理=关闭、VPN=关闭"));
+        assert!(page.contains("手机侧无需 root/ADB，也不需要改路由器"));
+        assert!(page.contains("DHCP/自动"));
+        assert!(page.contains("确认联网恢复"));
         assert!(page.contains("绝不会提供 ca.key"));
         assert!(!page.contains("-----BEGIN PRIVATE KEY-----"));
 

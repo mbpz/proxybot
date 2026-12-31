@@ -41,7 +41,11 @@ Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
      要求分享 `ca.key`/私钥。Android 用户 CA 差异、`--cacert` 排查边界与清理见下方
      “Android HTTPS / 用户 CA 说明”。
   2. **普通网关（Wi‑Fi-only）：只支持 SingBox 透明网关（macOS Beta）：** 手机同样
-     只在 Wi‑Fi 设置里接入——把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭；
+     只在 Wi‑Fi 设置里接入——Xiaomi/MIUI Android 13 实测进入 Wi‑Fi 详情 → IP 设置 →
+     静态，填同网段且未被占用的手机 IP、把“路由器/网关”设为 Mac 的 LAN IP、DNS 填原
+     路由器/DHCP 下发的值、HTTP 代理设为关闭、VPN 关闭（其他 Android 菜单可能不同；
+     手机侧无需 root/ADB，也不需要改路由器）；测试后把 IP 设置改回 DHCP/自动并确认
+     联网恢复；显式 HTTP 代理只需手动代理并保持 DHCP/自动；
      需要 macOS root/管理员权限、TUN/pf，以及用户自行安装且未修改的外部 GPL-3.0
      sing-box（`with_gvisor` 基线；ProxyBot 不下载、不捆绑、不分发）；Desktop
      **不自提权**。Gateway 页普通 Wi‑Fi-only 卡片显示前提与可用性状态（缺 root、
@@ -143,7 +147,9 @@ Wi-Fi/有线/其他物理、接口名与 IP 确定性排序）。在同时存在
   时显示明确原因与 Setup 显示/复制证书 fallback；首次打开紧凑“开始使用”卡片保持
   核心步骤可见。
 - **Gateway UI 分级：** Gateway 页将普通 Wi‑Fi-only 网关（SingBox 透明网关）放在
-  前面，明确列出手机仅设 Wi‑Fi 路由器/网关为 Mac LAN IP、HTTP 代理关闭，以及
+  前面，明确列出手机仅设 Wi‑Fi（Xiaomi/MIUI Android 13 实测：Wi‑Fi 详情 → IP 设置 →
+  静态，填同网段手机 IP、路由器/网关 = Mac LAN IP、DNS = 原路由器/DHCP 下发值，
+  HTTP 代理关闭、VPN 关闭，测后恢复 DHCP/自动），以及
   macOS root/TUN/pf + 外部 GPL-3.0 sing-box、不捆绑、Desktop 不自提权的前提和
   UNKNOWN/BLOCKED/available 状态，并提供回退 HTTP 代理；WireGuard 移入独立的
   “高级/开发者 opt-in” 卡片并明确需要 WireGuard 客户端/配置/VPN，不能只靠 Wi‑Fi

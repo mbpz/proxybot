@@ -43,9 +43,13 @@ optionally run a Gateway Beta for full-device TCP testing.
 !!! warning "Gateway Beta"
 
     Explicit HTTP proxy is the supported default. Ordinary **Wi-Fi-only** gateway
-    mode is only the transparent SingBox/TUN/pf path (phone Wi-Fi Router/Gateway =
-    Mac LAN IP, HTTP proxy = Off), requiring macOS root/TUN/pf and a separately
-    installed GPL-3.0 sing-box (not bundled; ProxyBot does not self-elevate).
+    mode is only the transparent SingBox/TUN/pf path (on tested Xiaomi/MIUI
+    Android 13: Wi-Fi details → IP settings → Static with an unused same-subnet
+    phone IP, Router/Gateway = Mac LAN IP, DNS = router/DHCP value, HTTP proxy =
+    Off and VPN = Off; restore DHCP/Automatic after testing), requiring macOS
+    root/TUN/pf and a separately installed GPL-3.0 sing-box (not bundled;
+    ProxyBot does not self-elevate). Explicit HTTP proxy needs only a manual
+    HTTP proxy and keeps DHCP/Automatic.
     WireGuard is a VPN protocol and an explicit advanced/developer opt-in — **not**
     a Wi-Fi-only gateway; it requires a WireGuard client/config/VPN on the phone.
     Ordinary onboarding never requires a WireGuard client or VPN app. Physical
@@ -56,7 +60,7 @@ optionally run a Gateway Beta for full-device TCP testing.
 
     ProxyBot is MIT-licensed. Gateway Beta uses a separately installed, unmodified GPL-3.0
     sing-box that ProxyBot does not bundle or modify; the operator supplies it and is responsible
-    for GPL compliance. Published 2.0.0/2.1.1 and upcoming 2.2.0 community macOS
+    for GPL compliance. Published 2.0.0/2.1.1/2.2.0 community macOS
     archives are checksum-verified **unsigned / not Developer ID signed / not
     notarized**; no Apple signing/Gatekeeper acceptance is claimed (arm64 linker
     ad-hoc signature is not Apple signing). Gatekeeper behavior depends on download
@@ -75,15 +79,27 @@ Then:
 1. In the local Web UI **Setup** tab, scan the **public CA QR code** with the
    phone camera to open the public CA page (`http://<computer LAN IP>:8090/`),
    tap **Download CA certificate**, then manually install/trust `ca.crt` (iOS:
-   profile + Certificate Trust Settings; Android: user CA under Trusted
-   credentials → User). Only transfer public `ca.crt`; never `ca.key`/keys.
+   profile + Certificate Trust Settings; Android tested path on Xiaomi/MIUI
+   Android 13: Settings → Security → More security settings → Encryption &
+   credentials → Install a certificate → CA certificate, then user CA under
+   Trusted credentials → User; other OEM menus may differ). Only transfer
+   public `ca.crt`; never `ca.key`/keys.
 2. Change only the phone's Wi-Fi settings: set the phone Wi-Fi HTTP proxy to
-   `<computer LAN IP>:8088` (leave Router/Gateway and DNS unchanged), or use the
-   optional macOS Beta Wi-Fi-only transparent Gateway with Router/Gateway = Mac
-   LAN IP and HTTP proxy = Off (root/TUN/pf + external GPL-3.0 sing-box required;
-   see [Gateway Beta](gateway-beta.md)).
+   `<computer LAN IP>:8088` (leave Router/Gateway and DNS unchanged and keep IP
+   settings on DHCP/Automatic), or use the optional macOS Beta Wi-Fi-only
+   transparent Gateway: on tested Xiaomi/MIUI Android 13 open Wi-Fi details → IP
+   settings → Static, enter an unused same-subnet phone IP, set Router/Gateway =
+   Mac LAN IP, DNS = the router/DHCP value, HTTP proxy = Off and VPN = Off;
+   restore DHCP/Automatic after testing (root/TUN/pf + external GPL-3.0
+   sing-box required; see [Gateway Beta](gateway-beta.md)).
 3. Open `https://example.com`; the request appears in the local UI. A TLS-only
    row does not prove HTTPS decryption.
+4. Clean up by restoring the phone Wi-Fi HTTP proxy to Off/Automatic (and DHCP
+   plus automatic Router/Gateway after Gateway). If Xiaomi/MIUI still sends
+   network validation/traffic to an old proxy after the proxy is set to
+   Off/None (toggling Wi-Fi may not clear it), reboot the phone and confirm
+   normal browsing before treating cleanup as complete; do not disable TLS
+   security warnings.
 
 [Get started](getting-started.md){ .md-button .md-button--primary }
 [Gateway Beta](gateway-beta.md){ .md-button }
@@ -94,7 +110,7 @@ Then:
 | Mode | Status | Device setup | Admin |
 | --- | --- | --- | --- |
 | HTTP proxy | **Supported / default** (macOS + real Mi 10 explicit-proxy evidence; Windows release + CI passed, physical-device lane Canceled — not passed) | Wi-Fi HTTP proxy `<computer>:8088` | No |
-| Wi-Fi-only Gateway (transparent SingBox/TUN/pf) | macOS Beta; ordinary Wi-Fi-only gateway path | Phone Wi-Fi Router/Gateway = Mac LAN IP; HTTP proxy = Off | Yes: macOS root/TUN/pf + separately installed GPL-3.0 sing-box (not bundled) |
+| Wi-Fi-only Gateway (transparent SingBox/TUN/pf) | macOS Beta; ordinary Wi-Fi-only gateway path | Tested Xiaomi/MIUI Android 13: Wi-Fi details → IP settings → Static, same-subnet phone IP, Router/Gateway = Mac LAN IP, DNS = router/DHCP value, HTTP proxy = Off, VPN = Off; restore DHCP/Automatic after testing | Yes: macOS root/TUN/pf + separately installed GPL-3.0 sing-box (not bundled) |
 | Advanced/developer WireGuard VPN opt-in | macOS; **NOT Wi-Fi-only** (requires WireGuard client/config/VPN) | Phone WireGuard client + imported config/QR + VPN tunnel | No root/TUN/pf/sing-box |
 
 The HTTP proxy does not change host routing. Ordinary Wi-Fi-only gateway mode is

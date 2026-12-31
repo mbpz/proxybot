@@ -235,15 +235,15 @@
             <p>Scan the public CA QR code with the phone camera → open the public CA page → tap <strong>Download CA certificate</strong> → install and trust it manually on the phone. The certificate is never installed automatically, and the QR contains only the public CA page URL.</p>
             <p>Public CA page: <code id="ca-page">…</code><br />Certificate download: <code id="ca-url">…</code></p>
             <p class="muted"><strong>iOS:</strong> after downloading, Settings → General → VPN &amp; Device Management → install the profile; then Settings → General → About → Certificate Trust Settings → enable full trust for “ProxyBot Local CA”.<br />
-              <strong>Android:</strong> Settings → Security → Encryption &amp; credentials → Install a certificate → CA certificate; confirm “ProxyBot Local CA” under Trusted credentials → User. Android 7+ apps choose whether to trust user CAs (MIUI/OEM browsers, system tools and pinned apps may warn or fail); do not disable security warnings or root the phone. Transfer only public <code>ca.crt</code>; never share <code>ca.key</code>, private keys or WireGuard configs.</p>
+              <strong>Android:</strong> Settings → Security → More security settings → Encryption &amp; credentials → Install a certificate → CA certificate (tested path on Xiaomi/MIUI Android 13; other OEM menus may differ); confirm “ProxyBot Local CA” under Trusted credentials → User. Android 7+ apps choose whether to trust user CAs (MIUI/OEM browsers, system tools and pinned apps may warn or fail); do not disable security warnings or root the phone. Transfer only public <code>ca.crt</code>; never share <code>ca.key</code>, private keys or WireGuard configs.</p>
           </div>
           <div class="gateway-block" id="wifi-only-capture">
             <h3>2. Set the phone Wi-Fi only</h3>
             <p><strong>Option A — Explicit HTTP proxy (supported, no admin)</strong><br />
-              On the phone: Wi-Fi → Configure proxy → Manual → Server <code id="proxy-addr">…</code>. Leave Router/Gateway and DNS unchanged.</p>
+              On the phone: Wi-Fi → Configure proxy → Manual → Server <code id="proxy-addr">…</code>. Leave Router/Gateway and DNS unchanged, and keep IP settings on DHCP/Automatic.</p>
             <details id="gateway-setup" open class="compat">
               <summary><strong>Option B — Wi-Fi-only Gateway (macOS Beta; transparent SingBox/TUN/pf)</strong></summary>
-              <p class="muted">This is the only ordinary Wi-Fi-only gateway path and it does not use WireGuard. On the phone: Wi-Fi → Router/Gateway = <code id="gateway-addr">…</code>, HTTP proxy = Off; DNS can stay on the router. Leave Wi-Fi automatic when the gateway is not running.</p>
+              <p class="muted">This is the only ordinary Wi-Fi-only gateway path and it does not use WireGuard. On the tested Xiaomi/MIUI Android 13 phone: Wi-Fi details → IP settings → Static, enter an unused same-subnet phone IP, Router/Gateway = <code id="gateway-addr">…</code>, DNS = the value previously issued by the router/DHCP, HTTP proxy = Off and VPN = Off (other Android menus may differ). No phone-side root/ADB or router changes are needed. After testing, switch IP settings back to DHCP/Automatic and confirm networking recovers. Leave Wi-Fi automatic when the gateway is not running.</p>
               <p class="muted">Prerequisites: macOS root/admin privileges for TUN/pf/sing-box supervision; a separately installed, unmodified GPL-3.0 <code>sing-box</code> built with <code>-tags with_gvisor</code> (ProxyBot does not bundle, link or redistribute it; operator GPL compliance is the operator's responsibility); ProxyBot does not self-elevate. Treat blocked, warning or unknown doctor checks as not ready.</p>
               <pre style="margin:8px 0;padding:10px;background:#111;border-radius:6px;overflow:auto"><code>proxybot start
 proxybot gateway doctor
@@ -264,7 +264,7 @@ sudo proxybot gateway stop</code></pre>
           </div>
           <div class="gateway-block" id="cleanup">
             <h3>4. Clean up and restore</h3>
-            <p>On the phone: restore Wi-Fi HTTP proxy to Off/Automatic. If you used Wi-Fi-only Gateway, restore the Wi-Fi Router/Gateway to Automatic/DHCP and keep HTTP proxy Off. On the Mac: stop Gateway if it was running and stop ProxyBot capture. Remove “ProxyBot Local CA” from the phone trust store (iOS profile/trust settings; Android Trusted credentials → User). Never share <code>ca.key</code>.</p>
+            <p>On the phone: restore Wi-Fi HTTP proxy to Off/Automatic. If you used Wi-Fi-only Gateway, restore IP settings to DHCP/Automatic and the Wi-Fi Router/Gateway to Automatic, and keep HTTP proxy Off. On the Mac: stop Gateway if it was running and stop ProxyBot capture. Remove “ProxyBot Local CA” from the phone trust store (iOS profile/trust settings; Android Trusted credentials → User). MIUI stale-proxy cache: if Xiaomi/MIUI still sends network validation/traffic to an old proxy after the Wi-Fi proxy is set to Off/None (toggling Wi-Fi may not clear it), reboot the phone to clear the cached proxy, then confirm normal browsing before treating cleanup as complete. Never share <code>ca.key</code>.</p>
           </div>
           <div class="gateway-block" id="wireguard-advanced">
             <details id="wireguard-advanced-details" class="compat">

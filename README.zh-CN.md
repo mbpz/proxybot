@@ -18,9 +18,9 @@ ProxyBot 是不上架 Apple App Store 的开源社区版；macOS 社区产物均
 
 **发布状态：** **ProxyBot CLI 2.2.0** 已发布到
 [`minimal-v2.2.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.2.0)，
-包含 Rust WireGuard Gateway RC opt-in。**ProxyBot Desktop 0.0.1 Preview 2** 已作为
+包含 Rust WireGuard Gateway RC opt-in。**ProxyBot Desktop 0.0.1 Preview 5** 已作为
 未签名 prerelease 发布到
-[`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4)。
+[`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5)。
 两者均为不上架 App Store 的开源社区构建，不声称 Apple Developer ID 签名、公证或
 Gatekeeper 通过；历史 2.1.1 早于 Gateway 且保持不变。
 
@@ -36,7 +36,9 @@ Gatekeeper 通过；历史 2.1.1 早于 Gateway 且保持不变。
   上复制为 `sh`/`zsh` 可用的 cURL 命令。
 - **规则** — 通过可编辑的 YAML 按域名后缀归类应用，并提供固定证书应用的直通列表。
 - **Gateway Beta** — 仅支持 macOS 的透明 Gateway。普通 **Wi-Fi-only** 网关只使用
-  透明 SingBox/TUN/pf 路径（手机 Wi-Fi 网关设为 Mac 局域网 IP、HTTP 代理关闭）；
+  透明 SingBox/TUN/pf 路径（Xiaomi/MIUI Android 13 实测：Wi‑Fi 详情 → IP 设置 → 静态，
+  填同网段且未被占用的手机 IP、路由器/网关 = Mac 局域网 IP、DNS = 原路由器/DHCP 下发值，
+  HTTP 代理关闭、VPN 关闭；测试后改回 DHCP/自动）；
   需要 root/TUN/pf 及单独安装的 GPL-3.0 sing-box（不捆绑）。WireGuard 是显式的
   高级/开发者 VPN opt-in（**不是 Wi-Fi-only**）：手机必须运行 WireGuard 客户端、导入
   配置/QR 并开启 VPN 隧道。
@@ -77,8 +79,9 @@ ZIP 和 `.sha256`，校验后解压，并运行 `proxybot.exe start`。完整 Po
 命令见 [Windows 安装说明](minimal/README.md#windows-x64)。
 
 **Desktop Preview（macOS arm64）** — 未签名的
-[`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4)
+[`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5)
 社区 Preview 已作为 GitHub prerelease 发布。它不是 Developer ID 签名或公证产物；
+仅有 ad-hoc 完整性签名；
 校验、安装与当前平台限制见
 [Desktop 发布说明](docs/desktop-release-notes.md) 和
 [desktop/README.md](desktop/README.md)。
@@ -117,8 +120,10 @@ CA page         http://<LAN IP>:8090/
      加密与凭据 → 安装证书 → CA 证书；在 受信任的凭据 → 用户 中确认 `ProxyBot Local CA`
      （其他厂商菜单名称可能不同）。
 2. 手机只修改 Wi‑Fi 设置：默认显式代理在 Wi‑Fi → 配置代理 → 手动 填
-   `<LAN IP>:8088`，保持路由器/网关与 DNS 不变。（可选 macOS Beta **Wi‑Fi-only 网关**：
-   手机 Wi‑Fi 网关 = Mac 局域网 IP，HTTP 代理关闭；需要 Mac root/TUN/pf 与单独安装的
+   `<LAN IP>:8088`，保持路由器/网关与 DNS 不变并保持 IP 设置为 DHCP/自动。（可选 macOS
+   Beta **Wi‑Fi-only 网关**：Xiaomi/MIUI Android 13 实测进入 Wi‑Fi 详情 → IP 设置 → 静态，
+   填同网段且未被占用的手机 IP、路由器/网关 = Mac 局域网 IP、DNS = 原路由器/DHCP 下发的值，
+   HTTP 代理关闭、VPN 关闭；测试后改回 DHCP/自动。需要 Mac root/TUN/pf 与单独安装的
    GPL-3.0 sing-box，ProxyBot 不捆绑且不自提权；详见 [Gateway 指南](docs/gateway-beta.md)。）
 3. 访问 `https://example.com`，请求会出现在 **Live** 标签页中。只传输公开 `ca.crt`；
    切勿分享 `ca.key`、私钥或 peer 配置。
@@ -166,9 +171,12 @@ ProxyBot CA 在 Android 上以**用户 CA**安装；不需要 root，当前 Prev
 ## Gateway Beta（macOS）
 
 Gateway 仅支持 macOS。按 [ADR-0021](docs/adr/0021-wifi-only-gateway-and-ca-onboarding.md)，
-普通 **Wi-Fi-only 网关**只指透明 SingBox/TUN/pf 路径：手机 Wi-Fi **路由器/网关**设为
-Mac 可达的局域网 IPv4，**HTTP 代理关闭**（DNS 可保持路由器默认）；Gateway 停止后请将
-Wi‑Fi 恢复为自动。它需要 macOS **root/TUN/pf** 及单独安装、未经修改的 **GPL-3.0
+普通 **Wi-Fi-only 网关**只指透明 SingBox/TUN/pf 路径：Xiaomi/MIUI Android 13 实测进入
+Wi‑Fi 详情 → **IP 设置 → 静态**，填同网段且未被占用的手机 IP，**路由器/网关**设为 Mac
+可达的局域网 IPv4，**DNS** 填原路由器/DHCP 下发的值，**HTTP 代理关闭**、**VPN 关闭**
+（其他 Android 菜单可能不同；手机侧无需 root/ADB，也不需要改路由器）。测试后把 IP
+设置改回 **DHCP/自动**，Gateway 停止后再将 Wi‑Fi 恢复自动，并确认联网恢复；显式 HTTP
+代理只需手动 HTTP 代理并保持 DHCP/自动。它需要 macOS **root/TUN/pf** 及单独安装、未经修改的 **GPL-3.0
 sing-box**（以 `-tags with_gvisor` 构建；ProxyBot 不捆绑、不分发、不自提权；运营者自行
 负责 GPL 合规）。先运行 `proxybot gateway doctor`；blocked/warning/unknown 都不能视为
 ready。手机无法设置 Wi‑Fi 网关或 Mac 条件不可用时，请使用显式 HTTP 代理。
@@ -271,8 +279,9 @@ CA，但手机上的描述文件和信任设置需要手动移除。从系统钥
 - **原生桌面（Rune）：** 纯 Rust 客户端使用共享的
   `proxybot-engine`/`proxybot-core`，提供 Traffic、Devices、Gateway 和 Setup
   页面，以及 typed Tokio bridge 和有界缓存。`minimal/`、core 与 engine 均不依赖
-  Rune。未签名的 macOS arm64 开源社区 Preview 正在从
-  `desktop-v0.0.1-preview.1` 构建；Windows x64 仅完成编译验证。签名/公证稳定版、
+  Rune。未签名的 macOS arm64 开源社区 Preview 已发布为
+  [`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5)；
+  Windows x64 仅完成编译验证。签名/公证稳定版、
   物理 OS 输入与无障碍验证、特权 Gateway 验证均不在已交付声明范围内。详见
   应用内提供醒目的中文 **使用指南/开始使用**（顶栏按钮、首次打开卡片、Setup/Gateway
   入口），动态显示真实局域网 IP/端口、CA 页面/证书状态与 Gateway 状态。详见
@@ -291,7 +300,7 @@ Roadmap 用于说明已交付范围和后续可能推进的工作，不构成带
 | --- | --- | --- |
 | Core CLI 与 Web UI | 已具备 Rust MITM 代理、实时 UI、SQLite 历史、WebSocket/TLS 诊断、规则以及 HAR/cURL 导出。`minimal-v2.2.0` 已作为未签名社区版发布。 | 维护与发布反馈修复；没有计划中的不兼容协议变更。 |
 | Gateway（macOS Beta） | Rust 原生 WireGuard Release Candidate 为 opt-in；SingBox Beta 兼容保持默认和显式回退。两者共用全主机后端 lease；2.2.0 包含 `gateway doctor` 及迁移/回滚指引。 | Gateway GA 或默认切换仅是未来候选：仍需物理 iPhone/Android/桌面 WireGuard 证据、长稳/安全结果和特权环境验证。不承诺 GA 日期。 |
-| 原生桌面（Rune） | macOS arm64 未签名社区 [`desktop-v0.0.1-preview.4`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.4) 已发布，带 ad-hoc 完整性签名、内置 Gateway CLI sidecar 和应用内使用指南：共享 engine 上的 Traffic、Devices、Gateway 和 Setup。Windows x64 仅完成编译验证。 | 根据用户反馈硬化 Preview；Windows 运行时/打包，以及物理 OS 输入与无障碍验证留待后续。 |
+| 原生桌面（Rune） | macOS arm64 未签名社区 [`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5) 已发布，带 ad-hoc 完整性签名、内置 Gateway CLI sidecar 和应用内使用指南：共享 engine 上的 Traffic、Devices、Gateway 和 Setup。Windows x64 仅完成编译验证。 | 根据用户反馈硬化 Preview；Windows 运行时/打包，以及物理 OS 输入与无障碍验证留待后续。 |
 | 共享引擎与本地服务 | Lite 与 Desktop 共享 `proxybot-core`/`proxybot-engine`；每个 profile 由操作系统锁保证单 engine 写者。Preview 使用进程内嵌 engine。 | 探索带认证的本地 engine 服务，让 Lite 与 Desktop 同时附着。该能力属于后续 v0.2 候选，尚未排期。 |
 | 抓包扩展能力 | 当前支持抓包、规则、直通、导出和诊断工具。 | 规则动作、rewrite、mock、replay 和 addon hooks 仍是 Gateway 之后的 backlog 候选。 |
 

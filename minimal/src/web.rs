@@ -155,14 +155,14 @@ async fn ca_page(State(state): State<WebState>) -> Html<String> {
     let gateway_section = if setup.gateway_supported {
         format!(
             "<h3>Option B — Wi-Fi-only Gateway (macOS Beta; transparent SingBox/TUN/pf)</h3>\
-             <p>Phone Wi-Fi → Router/Gateway → <code>{}</code>; HTTP proxy = Off; DNS can stay on the router. This is the only ordinary Wi-Fi-only gateway path. Requires macOS root/admin for TUN/pf/sing-box supervision and a separately installed, unmodified GPL-3.0 sing-box built with <code>-tags with_gvisor</code> (not bundled or redistributed); operator GPL compliance is the operator's responsibility. ProxyBot does not self-elevate. Check availability with <code>proxybot gateway doctor</code> before starting, and restore Wi-Fi to automatic after stopping.</p>",
+             <p>Xiaomi/MIUI Android 13 tested path: Wi-Fi details → IP settings → Static, enter an unused same-subnet phone IP, Router/Gateway = <code>{}</code>, DNS = the value previously issued by the router/DHCP, HTTP proxy = Off and VPN = Off (other Android menus may differ); no phone-side root/ADB or router changes are needed. This is the only ordinary Wi-Fi-only gateway path. Requires macOS root/admin for TUN/pf/sing-box supervision and a separately installed, unmodified GPL-3.0 sing-box built with <code>-tags with_gvisor</code> (not bundled or redistributed); operator GPL compliance is the operator's responsibility. ProxyBot does not self-elevate. Check availability with <code>proxybot gateway doctor</code> before starting; after testing switch IP settings back to DHCP/Automatic, restore Wi-Fi to automatic, and confirm networking recovers.</p>",
             setup.lan_ip
         )
     } else {
         String::new()
     };
     let gateway_cleanup = if setup.gateway_supported {
-        " If you used Wi-Fi-only Gateway, restore the Wi-Fi Router/Gateway to Automatic/DHCP and keep HTTP proxy Off."
+        " If you used Wi-Fi-only Gateway, restore IP settings to DHCP/Automatic and the Wi-Fi Router/Gateway to Automatic, and keep HTTP proxy Off."
     } else {
         ""
     };
@@ -1660,6 +1660,13 @@ mod core_parity_tests {
             assert!(body.contains("GPL-3.0"));
             assert!(body.contains("not bundled"));
             assert!(body.contains("proxybot gateway doctor"));
+            assert!(body.contains("IP settings → Static"));
+            assert!(body.contains("same-subnet phone IP"));
+            assert!(body.contains("DNS = the value previously issued by the router/DHCP"));
+            assert!(body.contains("HTTP proxy = Off and VPN = Off"));
+            assert!(body.contains("no phone-side root/ADB or router changes"));
+            assert!(body.contains("switch IP settings back to DHCP/Automatic"));
+            assert!(body.contains("restore IP settings to DHCP/Automatic"));
         } else {
             assert!(!body.contains("Wi-Fi-only Gateway"));
         }

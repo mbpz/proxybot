@@ -132,6 +132,10 @@ async fn public_ca_page_serves_only_public_cert_and_releases_port_across_restart
     let text = String::from_utf8_lossy(&body);
     assert!(text.contains("href=\"/ca.crt\""));
     assert!(text.contains("手动安装"));
+    assert!(text.contains("更多安全设置"));
+    assert!(text.contains("MIUI 旧代理缓存"));
+    assert!(text.contains("IP 设置 → 静态"));
+    assert!(text.contains("HTTP 代理=关闭、VPN=关闭"));
     assert!(text.contains("绝不会提供 ca.key"));
     assert!(!text.contains("PRIVATE KEY"));
 

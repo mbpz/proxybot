@@ -26,6 +26,11 @@ WireGuard Gateway 代码并保持不变；发布说明见
 `docs/status/2026-12-26-release-2.1.1.md`。2.1.1 的托管 CI 与实机验收属于历史
 证据，不代表 2.2.0 物理矩阵已重新执行。
 
+上述已发布 **2.2.0** 产物是 Lite CLI。Desktop
+`desktop-v0.0.1-preview.5` 是独立的 **unsigned Preview** GitHub prerelease（只有
+ad-hoc 完整性签名；未 Developer ID 签名、未公证，不是 stable/GA，也不声称 Apple
+信任）。
+
 托管 CI 运行在托管 runner 上，不等同于实机验收。
 
 ## macOS 安装
@@ -122,10 +127,14 @@ peer 配置或 secret。
      宿主机系统信任 CA。
 4. 选择一种仅通过 Wi‑Fi 设置的接入方式：
    - **显式 HTTP 代理（默认，无需管理员）：** 手机 Wi‑Fi → 配置代理 → 手动 →
-     服务器 `<电脑局域网 IP>:8088`，保持路由器/网关与 DNS 不变。
+     服务器 `<电脑局域网 IP>:8088`，保持路由器/网关与 DNS 不变，并保持 IP 设置为
+     DHCP/自动。
    - **可选 Wi‑Fi-only Gateway（macOS Beta，透明 SingBox/TUN/pf）：** 手机 Wi‑Fi
-     **路由器/网关**设为 `<电脑局域网 IP>`，**HTTP 代理设为关闭**；DNS 可保持路由器
-     设置。这是唯一的普通 Wi‑Fi-only 网关路径，不使用 WireGuard。它需要 macOS
+     在 Xiaomi/MIUI Android 13 实测进入 Wi‑Fi 详情 → **IP 设置 → 静态**，填写同网段
+     且未被占用的手机 IP，**路由器/网关**设为 `<电脑局域网 IP>`，**DNS** 填原路由器/
+     DHCP 下发的值，**HTTP 代理设为关闭**、**VPN 关闭**（其他 Android 菜单可能不同；
+     手机侧无需 root/ADB，也不需要改路由器）；测试后把 IP 设置改回 **DHCP/自动**并确认
+     联网恢复。这是唯一的普通 Wi‑Fi-only 网关路径，不使用 WireGuard。它需要 macOS
      root/TUN/pf，以及单独安装、未修改、以 `-tags with_gvisor` 构建的 GPL-3.0
      sing-box（ProxyBot 不捆绑且不自提权）。启动前先在本地 Web UI 运行
      `proxybot gateway doctor`；blocked/warning/unknown 均不视为 ready。若手机无法
@@ -149,7 +158,7 @@ peer 配置或 secret。
 ## 停止与恢复
 
 1. 手机 Wi‑Fi 的 HTTP 代理恢复为关闭/自动。若使用了 Wi‑Fi-only Gateway，把 Wi‑Fi
-   路由器/网关恢复自动/DHCP，并保持 HTTP 代理关闭。
+   IP 设置恢复 DHCP/自动、路由器/网关恢复自动，并保持 HTTP 代理关闭。
 2. **MIUI 旧代理缓存：** 若在 Xiaomi/MIUI 的 Wi‑Fi 把代理设为“无/关闭”后，系统仍把
    网络验证或流量发往旧代理（仅切换 Wi‑Fi 可能无效），请重启手机清除缓存代理，再
    确认正常浏览恢复。
@@ -163,8 +172,11 @@ peer 配置或 secret。
 
 Gateway 仅支持 macOS，是独立的 **Beta** 路径。按
 [ADR-0021](../adr/0021-wifi-only-gateway-and-ca-onboarding.md)，普通 Wi‑Fi-only
-网关**只支持**透明 SingBox/TUN/pf 路径：手机 Wi‑Fi 路由器/网关 = Mac 可达 LAN IP，
-HTTP 代理 = 关闭（DNS 可保持路由器设置）。它需要 macOS root/TUN/pf，以及单独安装、
+网关**只支持**透明 SingBox/TUN/pf 路径：Xiaomi/MIUI Android 13 实测进入 Wi‑Fi 详情
+→ IP 设置 → 静态，填同网段且未被占用的手机 IP，路由器/网关 = Mac 可达 LAN IP，
+DNS = 原路由器/DHCP 下发的值，HTTP 代理 = 关闭、VPN = 关闭（其他 Android 菜单可能
+不同）；测试后恢复 DHCP/自动并确认联网恢复；显式 HTTP 代理只需手动 HTTP 代理并保持
+DHCP/自动。它需要 macOS root/TUN/pf，以及单独安装、
 未修改、以 `-tags with_gvisor` 构建的 GPL-3.0 sing-box；ProxyBot 不捆绑或分发该
 sing-box，也不自提权。先运行 `proxybot gateway doctor`，blocked/warning/unknown
 不视为 ready；不可用时回退显式 HTTP 代理。

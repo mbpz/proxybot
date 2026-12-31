@@ -2871,6 +2871,11 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
     assert!(guide_tree.contains("不需要安装 WireGuard 客户端，也不需要手机 VPN"));
     assert!(guide_tree.contains("需要 root/管理员权限、TUN/pf"));
     assert!(guide_tree.contains("外部 GPL-3.0 sing-box"));
+    assert!(guide_tree.contains("IP 设置 → 静态"));
+    assert!(guide_tree.contains("DNS=原路由器/DHCP 下发的值"));
+    assert!(guide_tree.contains("VPN=关闭"));
+    assert!(guide_tree.contains("改回 DHCP/自动"));
+    assert!(guide_tree.contains("重启手机清除缓存代理"));
     assert!(guide_tree.contains("ProxyBot 不下载、不捆绑、不分发 sing-box"));
     assert!(guide_tree.contains("Desktop 不自提权"));
     assert!(guide_tree.contains("回退 HTTP 代理") || guide_tree.contains("改用第 1 节 HTTP 代理"));
@@ -3253,7 +3258,13 @@ fn headless_gateway_ui_separates_wifi_only_singbox_and_advanced_wireguard() {
     let tree = format!("{:?}", rt.elements());
     for text in [
         "普通网关（Wi‑Fi-only）：SingBox 透明网关",
-        "手机只在 Wi‑Fi 设置里把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭",
+        "Xiaomi/MIUI Android 13 实测需进入 Wi‑Fi 详情 → IP 设置 → 静态",
+        "路由器/网关设为 Mac 的 LAN IP",
+        "DNS=原路由器/DHCP 下发的值",
+        "HTTP 代理设为关闭",
+        "VPN=关闭",
+        "改回 DHCP/自动",
+        "手机侧无需 root/ADB 或改路由器",
         "root/TUN/pf",
         "外部 GPL-3.0 sing-box",
         "Desktop 不自提权",

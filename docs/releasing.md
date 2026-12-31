@@ -122,7 +122,7 @@ Each macOS build writes `signing-report-<target>.json` with
 `gatekeeperVerified=false`, `status=unsigned-community-not-notarized`. The
 manifest requires those reports and rejects forged signed/notarized claims.
 
-- **Truthful unsigned status:** published 2.0.0/2.1.1 and upcoming 2.2.0
+- **Truthful unsigned status:** published 2.0.0/2.1.1/2.2.0
   community artifacts are **unsigned / not Developer ID signed / not notarized**. On arm64
   macOS the Rust linker may embed an ad-hoc linker signature
   (`adhoc,linker-signed`); this is a toolchain artifact, not Apple signing, not
