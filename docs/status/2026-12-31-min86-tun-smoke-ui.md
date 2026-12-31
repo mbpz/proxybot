@@ -82,6 +82,11 @@ TUN_PCAP_SMOKE_RESULT: PASS
 - 同次 workflow 的 `crates-test.log`（workspace crate tests，含本次
   `gateway::tun_capture`、`gateway::run`、`gateway::ui`、`proxybot-core`
   contract）通过；`validation-summary.txt` 记录 `recorded_fail_lines: 0`。
+- 最终 head `96425fd`（含 stale status 降级修复与文档）再次运行 root
+  workflow：run **`52948001029`** 同样 **success**，工件
+  `gateway-root-validation-52948001029-1`；`tun-pcap-smoke.log` 仍为
+  `DLT_NULL`、`l3_packets=2 l3_bytes=2800 l4_flows=2`、`records=0`、
+  `TUN_PCAP_SMOKE_RESULT: PASS`，`run.log` 仍为 `PASS=215 FAIL=0`。
 
 ## UI 投影与数据边界
 
