@@ -14,9 +14,12 @@
 
 ## Context
 
-The owner kept the MIN-86/T15 product goal: the phone's traffic should go
-through ProxyBot and be observable. The current implementation does not meet
-that goal as an all-traffic capture product. In the Wi-Fi-only path, pf sends
+The owner's selected option A for MIN-86/T15 is to preserve the literal
+product goal: all phone traffic should go through ProxyBot and capture should
+complete. That selection keeps the goal; it does **not** authorize redefining
+“capture” as packet/flow metadata or as anything narrower than the owner
+intends. The current implementation does not meet that goal as an all-traffic
+capture product. In the Wi-Fi-only path, pf sends
 IPv4 traffic entering the Mac to the sing-box TUN, but only TCP/80 is
 redirected to the transparent adapter and TCP/443 to the HTTP MITM. WireGuard
 accepts only IPv4 TCP/80, IPv4 TCP/443 and UDP/53 addressed to the tunnel DNS
@@ -126,19 +129,27 @@ captured in plaintext is therefore logically incompatible with the
 ordinary-user constraint. It is not a missing parser or a tuning issue. The
 product owner must explicitly accept one of:
 
-- **Layer choice A (recommended):** routing plus L3/L4 metadata for all
+- **Option M1 (layered metadata + conditional plaintext):** routing plus L3/L4
+  metadata for all
   in-scope traffic; application plaintext only for client-trusted, unpinned
   HTTP/HTTPS; pinned/E2E traffic is explicitly metadata-only.
-- **Layer choice B:** routing plus L3/L4 metadata only. HTTP/TLS plaintext is a
+- **Option M2 (metadata only):** routing plus L3/L4 metadata only.
+  HTTP/TLS plaintext is a
   separate best-effort feature, not part of all-traffic acceptance.
-- **Layer choice C:** require plaintext for all traffic, including pinned/E2E.
-  This is infeasible under the ordinary-user constraint and must be recorded
-  as out of scope rather than silently implemented as “capture.”
+- **Option P (plaintext for all):** require plaintext for all traffic,
+  including pinned/E2E.
+  This is technically infeasible under the ordinary-user constraint. If the
+  owner maintains this requirement, the product scope or the technical
+  constraints must be renegotiated explicitly; it must not be silently
+  replaced with M1 or M2.
 
-No choice has been made in this ADR; the layer question was offered during
-this pass and left unanswered, so no default is inferred. The owner's answer
-is a prerequisite for WP2 and later; implementing a TCP/80+443-only acceptance
-as “all traffic” would violate this decision.
+No layer choice has been authorized. The layer question was offered during
+this pass and skipped; **skipping the question is not consent to any option,
+including any alternative**. None of M1, M2 or P is authorized by
+this ADR or by the original literal A decision. The owner must explicitly
+re-confirm which evidence layer is acceptable before WP2; implementing a
+TCP/80+443-only acceptance or L3/L4-only acceptance as “all traffic” would
+violate the literal goal.
 
 ## Decision
 
@@ -160,8 +171,10 @@ as “all traffic” would violate this decision.
    semantics remain. Old policy JSON without the new fields decodes as
    `unknown/unknown`, never as captured, direct or zero.
 5. Do not block on, or silently choose, a different capture layer. Until the
-   owner accepts A or B, work is limited to the truthful contract in WP0/WP1.
-   Layer C is not accepted as an implementation target.
+   owner explicitly reconfirms the evidence layer, work is limited to the
+   truthful contract in WP0/WP1. Do not treat the skipped question as
+   authorization for M1, M2 or P, and do not treat technical infeasibility as
+   permission to narrow the original A goal.
 6. Data-plane work must land in the order below, with each change proving both
    routing coverage and the selected observation layer. Blocking a protocol is
    a failure/fallback policy, not capture and not evidence of decryption.
@@ -174,17 +187,17 @@ WP0 (owner layer choice)
        ├─ WP3 (IPv4 routing/class completeness)
        │    └─ WP4 (DNS/QUIC policy and counters)
        ├─ WP5 (IPv6 data plane)
-       └─ WP6 (TLS/HTTP conditional plaintext, only for Layer A)
+       └─ WP6 (TLS/HTTP conditional plaintext, only for option M1)
             └─ WP7 (root/TUN/pf + physical-device acceptance)
 WP1 (truthful policy classes; no data-plane change) — current slice
 ```
 
 ### WP0 — Owner contract (blocking, no code)
 
-Choose Layer A or B and confirm the internet-bound scope above. Record the
+Choose option M1 or M2 and confirm the internet-bound scope above. Record the
 chosen layer, the excluded traffic, and the pass/fail metric for each matrix
 row. Criterion: a signed-off acceptance table exists before any new collector
-or route rule is merged; pinned/E2E rows say “metadata only” under A/B.
+or route rule is merged; pinned/E2E rows say “metadata only” under M1/M2.
 
 ### WP1 — Truthful policy taxonomy (unit-testable; this slice)
 
@@ -246,7 +259,7 @@ Acceptance: IPv6-only Wi-Fi/phone test, IPv4+IPv6 dual-stack test, counters for
 TCP/UDP/ICMPv6, and proof that no in-scope IPv6 bypasses ProxyBot. Root/TUN/pf
 and physical-device validation is mandatory.
 
-### WP6 — Conditional TLS/HTTP application coverage (only Layer A; depends WP2)
+### WP6 — Conditional TLS/HTTP application coverage (only option M1; depends WP2)
 
 Code entry points: transparent adapter TLS/SNI branch, Hudsucker handoff,
 CA onboarding/status and capture records. Classify TLS failures separately
@@ -295,9 +308,11 @@ selected layer, or is explicitly excluded/blocked with a reason.
   implicitly captured.
 - The all-traffic goal remains open and requires owner layer selection plus
   real data-plane work. Tests of HTTP/HTTPS alone cannot close MIN-86/T15.
-- Pinned and E2E traffic remains metadata-only under the recommended layer;
-  claiming otherwise would require root/ADB/system CA or app modification and
-  is outside ordinary-user support.
+- Pinned and E2E traffic cannot be promised as plaintext under the
+  ordinary-user constraint. Metadata-only coverage for those classes is one
+  possible product choice, not an authorized outcome; plaintext coverage would
+  require root/ADB/system CA or app modification and is outside ordinary-user
+  support. The owner must decide how the literal A goal is adjusted.
 - IPv6 and non-HTTP/non-TLS traffic are the highest-risk gaps because they can
   bypass or be dropped without application evidence; they must not be hidden
   with “unsupported” or an aggregate counter.
