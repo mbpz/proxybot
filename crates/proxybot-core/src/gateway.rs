@@ -450,9 +450,13 @@ pub struct GatewayPathPolicyView {
 pub struct GatewayTrafficPolicyView {
     pub http: GatewayPathPolicyView,
     pub https: GatewayPathPolicyView,
+    #[serde(default)]
+    pub tcp_other: GatewayPathPolicyView,
     pub dns: GatewayPathPolicyView,
     pub udp: GatewayPathPolicyView,
     pub quic: GatewayPathPolicyView,
+    #[serde(default)]
+    pub ipv4_other: GatewayPathPolicyView,
     pub ipv6: GatewayPathPolicyView,
 }
 
@@ -600,9 +604,11 @@ pub fn gateway_traffic_policy_view(
     GatewayTrafficPolicyView {
         http: gateway_path_policy_view(policy.http),
         https: gateway_path_policy_view(policy.https),
+        tcp_other: gateway_path_policy_view(policy.tcp_other),
         dns: gateway_path_policy_view(policy.dns),
         udp: gateway_path_policy_view(policy.udp),
         quic: gateway_path_policy_view(policy.quic),
+        ipv4_other: gateway_path_policy_view(policy.ipv4_other),
         ipv6: gateway_path_policy_view(policy.ipv6),
     }
 }

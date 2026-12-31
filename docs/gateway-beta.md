@@ -179,15 +179,20 @@ security warnings.
   represented as HTTP. `--block-quic` rejects UDP/443 at the sing-box route
   layer (reported as `quic=blocked/uninspected`, never direct) to test TCP
   fallback; it is not a promise that every app falls back. Sing-box per-class
-  counters are reported as `unknown` (no fabricated zeroes).
+  counters are reported as `unknown` (no fabricated zeroes). IPv4 TCP ports
+  other than 80/443 are `tcp_other=direct/uninspected`; IPv4 protocols other
+  than TCP/UDP are `ipv4_other=unknown/unknown` because no supported
+  inspection path is exposed for them.
 - Native WireGuard opt-in (`gateway start --transport wireguard`): IPv4 TCP/80
   and TCP/443 enter capture; UDP/53 to the WireGuard server tunnel address is
   relayed to the configured upstream DNS server (`dns=relay/uninspected`); all
-  other UDP including QUIC/UDP/443 is fail-closed dropped and counted
-  (`udp=blocked/uninspected`, `quic=blocked/uninspected`); IPv6 is blocked and
-  counted. No direct UDP NAT, QUIC decryption, or DNS decryption/inspection is
-  claimed. `--block-quic` is an unsupported toggle for WireGuard and is
-  rejected rather than reported as direct. See
+  other UDP including QUIC/UDP/443, IPv4 TCP ports other than 80/443, and IPv4
+  protocols other than TCP/UDP are fail-closed dropped and counted
+  (`tcp_other=blocked/uninspected`, `udp=blocked/uninspected`,
+  `quic=blocked/uninspected`, `ipv4_other=blocked/uninspected`); IPv6 is
+  blocked and counted. No direct UDP NAT, QUIC decryption, or DNS
+  decryption/inspection is claimed. `--block-quic` is an unsupported toggle
+  for WireGuard and is rejected rather than reported as direct. See
   `docs/status/2026-12-26-min20-gateway-policy.md`.
 - `confidence=inferred`: static per-device routing is association evidence, not
   a per-connection authenticated device identity.
