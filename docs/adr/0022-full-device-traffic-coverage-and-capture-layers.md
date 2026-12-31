@@ -264,10 +264,16 @@ as L4 flows; fragments, ICMP, other protocols and malformed packets remain
 honest L3/unknown evidence. Records carry verified peer identity, direction,
 packet/byte counts and timestamps, and never carry payload bytes. Known policy
 drops say `dropped`; accepted ingress and unconfirmed outcomes stay `unknown`
-until a later layer proves what happened. The snapshot is published through
-`WireGuardRuntimeStatus` and `DaemonState.flow_evidence`, with `live` while
-running and `stale` after a clean stop. Legacy daemon JSON defaults to the
-unavailable snapshot.
+until a later layer proves what happened; an encapsulated response says
+`relayed` only when every resulting UDP datagram was sent in full. TCP/UDP
+ports require declared IP lengths that agree with the packet and a complete
+valid transport header; fragments never invent ports. `l4_flows` counts L4
+records retained in the bounded table, keyed by direction and outcome. It is
+not a canonical bidirectional-flow or cumulative open-flow total. The full
+record snapshot is published only through in-memory `WireGuardRuntimeStatus`.
+`DaemonState.flow_evidence` strips `records` before its periodic disk write and
+persists aggregate counters/freshness/timestamp only; older daemon JSON
+defaults to the unavailable snapshot.
 
 The collector changes no pf/TUN/NAT/WireGuard policy and does not make blocked
 or dropped traffic into captured traffic. It is not yet projected through

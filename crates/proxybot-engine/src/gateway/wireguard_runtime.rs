@@ -156,6 +156,10 @@ fn ipv6_udp_destination_port(packet: &[u8]) -> Option<u16> {
     Some(u16::from_be_bytes([packet[42], packet[43]]))
 }
 
+fn udp_send_was_complete(result: &io::Result<usize>, expected_len: usize) -> bool {
+    matches!(result, Ok(sent) if *sent == expected_len)
+}
+
 fn parse_flow_tuple(packet: &[u8]) -> Option<FlowTuple> {
     let version = packet.first()? >> 4;
     match version {
@@ -173,20 +177,24 @@ fn parse_ipv4_flow_tuple(packet: &[u8]) -> Option<FlowTuple> {
     if header_len < 20 || packet.len() < header_len {
         return None;
     }
+    let total_len = usize::from(u16::from_be_bytes([packet[2], packet[3]]));
+    if total_len < header_len || total_len > packet.len() {
+        return None;
+    }
+    let packet = &packet[..total_len];
     let protocol = IpProtocol::from_number(packet[9]);
     let fragment_offset = (u16::from(packet[6] & 0x1f) << 8) | u16::from(packet[7]);
-    let has_l4_ports = matches!(protocol, IpProtocol::Tcp | IpProtocol::Udp)
-        && fragment_offset == 0
-        && packet.len() >= header_len + 4;
+    let fragmented = fragment_offset != 0 || packet[6] & 0x20 != 0;
+    let ports = (!fragmented)
+        .then(|| transport_ports(packet, header_len, protocol))
+        .flatten();
     Some(FlowTuple {
         ip_version: IpVersion::Ipv4,
         protocol,
         source_ip: Some(Ipv4Addr::new(packet[12], packet[13], packet[14], packet[15]).into()),
-        source_port: has_l4_ports
-            .then(|| u16::from_be_bytes([packet[header_len], packet[header_len + 1]])),
+        source_port: ports.map(|(source, _)| source),
         destination_ip: Some(Ipv4Addr::new(packet[16], packet[17], packet[18], packet[19]).into()),
-        destination_port: has_l4_ports
-            .then(|| u16::from_be_bytes([packet[header_len + 2], packet[header_len + 3]])),
+        destination_port: ports.map(|(_, destination)| destination),
     })
 }
 
@@ -196,9 +204,15 @@ fn parse_ipv6_flow_tuple(packet: &[u8]) -> Option<FlowTuple> {
     }
     let source = <[u8; 16]>::try_from(&packet[8..24]).ok()?;
     let destination = <[u8; 16]>::try_from(&packet[24..40]).ok()?;
+    let payload_len = usize::from(u16::from_be_bytes([packet[4], packet[5]]));
+    let total_len = 40usize.checked_add(payload_len)?;
+    if total_len > packet.len() {
+        return None;
+    }
+    let packet = &packet[..total_len];
     let mut next_header = packet[6];
     let mut offset = 40usize;
-    let mut non_initial_fragment = false;
+    let mut fragmented = false;
 
     // Walk the common unencrypted IPv6 extension headers only far enough to
     // recover the real transport protocol and ports. Unknown/encrypted tail
@@ -218,8 +232,9 @@ fn parse_ipv6_flow_tuple(packet: &[u8]) -> Option<FlowTuple> {
             44 => {
                 let header = packet.get(offset..offset + 8)?;
                 next_header = header[0];
-                let fragment = u16::from_be_bytes([header[2], header[3]]);
-                non_initial_fragment = fragment & 0xfff8 != 0;
+                // Ports on any fragment are withheld: only a complete
+                // unfragmented transport header proves the full tuple.
+                fragmented = true;
                 offset = offset.checked_add(8)?;
             }
             51 => {
@@ -237,18 +252,49 @@ fn parse_ipv6_flow_tuple(packet: &[u8]) -> Option<FlowTuple> {
     }
 
     let protocol = IpProtocol::from_number(next_header);
-    let has_l4_ports = matches!(protocol, IpProtocol::Tcp | IpProtocol::Udp)
-        && !non_initial_fragment
-        && packet.len() >= offset + 4;
+    let ports = (!fragmented)
+        .then(|| transport_ports(packet, offset, protocol))
+        .flatten();
     Some(FlowTuple {
         ip_version: IpVersion::Ipv6,
         protocol,
         source_ip: Some(std::net::Ipv6Addr::from(source).into()),
-        source_port: has_l4_ports.then(|| u16::from_be_bytes([packet[offset], packet[offset + 1]])),
+        source_port: ports.map(|(source, _)| source),
         destination_ip: Some(std::net::Ipv6Addr::from(destination).into()),
-        destination_port: has_l4_ports
-            .then(|| u16::from_be_bytes([packet[offset + 2], packet[offset + 3]])),
+        destination_port: ports.map(|(_, destination)| destination),
     })
+}
+
+/// Return transport ports only when the complete unfragmented TCP or UDP
+/// header is present and its own length/header fields agree with the IP
+/// payload. A four-byte port prefix alone is not enough evidence for L4.
+fn transport_ports(packet: &[u8], offset: usize, protocol: IpProtocol) -> Option<(u16, u16)> {
+    let payload = packet.get(offset..)?;
+    match protocol {
+        IpProtocol::Tcp => {
+            if payload.len() < 20 {
+                return None;
+            }
+            let data_offset = usize::from(payload[12] >> 4) * 4;
+            if data_offset < 20 || data_offset > payload.len() {
+                return None;
+            }
+        }
+        IpProtocol::Udp => {
+            if payload.len() < 8 {
+                return None;
+            }
+            let datagram_len = usize::from(u16::from_be_bytes([payload[4], payload[5]]));
+            if datagram_len < 8 || datagram_len > payload.len() {
+                return None;
+            }
+        }
+        _ => return None,
+    }
+    Some((
+        u16::from_be_bytes([payload[0], payload[1]]),
+        u16::from_be_bytes([payload[2], payload[3]]),
+    ))
 }
 
 /// Bounded, payload-free flow table fed only by packets actually observed on
@@ -1094,8 +1140,22 @@ impl Worker {
                     TunnResult::WriteToTunnelV4(_, _) | TunnResult::WriteToTunnelV6(_, _) => {}
                 }
                 if let Some(endpoint) = peer.endpoint {
+                    let mut all_sent = outcome == FlowOutcome::Relayed;
                     for datagram in network_packets {
-                        let _ = self.udp.send_to(&datagram, endpoint);
+                        let send_result = self.udp.send_to(&datagram, endpoint);
+                        if !udp_send_was_complete(&send_result, datagram.len()) {
+                            all_sent = false;
+                            peer.last_error = Some(match send_result {
+                                Ok(sent) => format!(
+                                    "wireguard UDP send incomplete: sent {sent} of {} bytes",
+                                    datagram.len()
+                                ),
+                                Err(error) => format!("wireguard UDP send: {error}"),
+                            });
+                        }
+                    }
+                    if outcome == FlowOutcome::Relayed && !all_sent {
+                        outcome = FlowOutcome::Dropped;
                     }
                 } else if outcome == FlowOutcome::Relayed {
                     outcome = FlowOutcome::Dropped;
@@ -5326,13 +5386,15 @@ mod tests {
 
     #[test]
     fn wireguard_flow_tuple_parser_handles_ipv4_ipv6_and_fragments() {
-        let mut ipv4 = vec![0u8; 24];
+        let mut ipv4 = vec![0u8; 40];
         ipv4[0] = 0x45;
+        ipv4[2..4].copy_from_slice(&40u16.to_be_bytes());
         ipv4[9] = 6;
         ipv4[12..16].copy_from_slice(&[10, 7, 0, 2]);
         ipv4[16..20].copy_from_slice(&[93, 184, 216, 34]);
         ipv4[20..22].copy_from_slice(&50_000u16.to_be_bytes());
         ipv4[22..24].copy_from_slice(&443u16.to_be_bytes());
+        ipv4[32] = 0x50; // TCP data offset: five 32-bit words / 20 bytes
         let tuple = parse_flow_tuple(&ipv4).unwrap();
         assert_eq!(tuple.ip_version, IpVersion::Ipv4);
         assert_eq!(tuple.protocol, IpProtocol::Tcp);
@@ -5349,9 +5411,22 @@ mod tests {
         assert_eq!(fragment.destination_port, None);
         assert_eq!(fragment.kind(), proxybot_core::TupleKind::Unknown);
 
+        // A port prefix or a declared length that does not contain a complete
+        // TCP header must not become an L4 five-tuple.
+        let mut short_tcp = ipv4.clone();
+        short_tcp[6] = 0;
+        short_tcp[7] = 0;
+        short_tcp[2..4].copy_from_slice(&24u16.to_be_bytes());
+        let short_tcp = parse_flow_tuple(&short_tcp[..24]).unwrap();
+        assert_eq!(short_tcp.protocol, IpProtocol::Tcp);
+        assert_eq!(short_tcp.source_port, None);
+        assert_eq!(short_tcp.destination_port, None);
+        assert!(parse_flow_tuple(&ipv4[..24]).is_none());
+
         // IPv6 Hop-by-Hop followed by UDP still exposes a real five-tuple.
         let mut ipv6 = vec![0u8; 56];
         ipv6[0] = 0x60;
+        ipv6[4..6].copy_from_slice(&16u16.to_be_bytes());
         ipv6[6] = 0; // Hop-by-Hop extension
         ipv6[7] = 64;
         ipv6[8..24].copy_from_slice(&[0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
@@ -5360,12 +5435,24 @@ mod tests {
         ipv6[41] = 0;
         ipv6[48..50].copy_from_slice(&53_000u16.to_be_bytes());
         ipv6[50..52].copy_from_slice(&53u16.to_be_bytes());
+        ipv6[52..54].copy_from_slice(&8u16.to_be_bytes());
         let tuple = parse_flow_tuple(&ipv6).unwrap();
         assert_eq!(tuple.ip_version, IpVersion::Ipv6);
         assert_eq!(tuple.protocol, IpProtocol::Udp);
         assert_eq!(tuple.source_port, Some(53_000));
         assert_eq!(tuple.destination_port, Some(53));
         assert_eq!(tuple.kind(), proxybot_core::TupleKind::FiveTuple);
+
+        let mut short_udp = ipv6.clone();
+        short_udp.truncate(52);
+        short_udp[4..6].copy_from_slice(&12u16.to_be_bytes());
+        let short_udp = parse_flow_tuple(&short_udp).unwrap();
+        assert_eq!(short_udp.protocol, IpProtocol::Udp);
+        assert_eq!(short_udp.source_port, None);
+        assert_eq!(short_udp.destination_port, None);
+        let mut wrong_payload_length = ipv6.clone();
+        wrong_payload_length[4..6].copy_from_slice(&17u16.to_be_bytes());
+        assert!(parse_flow_tuple(&wrong_payload_length).is_none());
 
         assert!(parse_flow_tuple(&[]).is_none());
         assert!(parse_flow_tuple(&[0u8; 40]).is_none());
@@ -5375,11 +5462,13 @@ mod tests {
     fn wireguard_flow_collector_aggregates_and_bounds_without_payload() {
         let mut first = vec![0u8; 30];
         first[0] = 0x45;
+        first[2..4].copy_from_slice(&30u16.to_be_bytes());
         first[9] = 17;
         first[12..16].copy_from_slice(&[10, 7, 0, 2]);
         first[16..20].copy_from_slice(&[198, 51, 100, 10]);
         first[20..22].copy_from_slice(&40_000u16.to_be_bytes());
         first[22..24].copy_from_slice(&443u16.to_be_bytes());
+        first[24..26].copy_from_slice(&10u16.to_be_bytes());
         let mut second = first.clone();
         second[22..24].copy_from_slice(&8443u16.to_be_bytes());
         let mut collector = WireGuardFlowCollector::new(1, 1_000);
@@ -5459,6 +5548,16 @@ mod tests {
     }
 
     #[test]
+    fn udp_send_outcome_requires_the_complete_datagram() {
+        assert!(udp_send_was_complete(&Ok(48), 48));
+        assert!(!udp_send_was_complete(&Ok(47), 48));
+        assert!(!udp_send_was_complete(
+            &Err(io::Error::new(io::ErrorKind::WouldBlock, "full send queue")),
+            48
+        ));
+    }
+
+    #[test]
     fn unsupported_udp_quic_and_ipv6_are_dropped_and_counted() {
         let (dir, path, mut manager) = peer_state();
         let delivery = manager.add_peer("drop-check", Some("127.0.0.1")).unwrap();
@@ -5500,6 +5599,7 @@ mod tests {
         ipv6[24..40].copy_from_slice(&[0xfd; 16]);
         ipv6[42] = 0x01;
         ipv6[43] = 0xbb; // UDP/443 (QUIC) over IPv6 is dropped too
+        ipv6[44..46].copy_from_slice(&8u16.to_be_bytes());
         let mut encrypted = vec![0u8; MAX_UDP_PACKET];
         if let TunnResult::WriteToNetwork(data) = client.tunn.encapsulate(&ipv6, &mut encrypted) {
             client.udp.send_to(data, server_addr).unwrap();

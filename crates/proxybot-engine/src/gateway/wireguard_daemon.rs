@@ -410,6 +410,11 @@ fn daemon_state_from_runtime(
     pid_command: &str,
     pid_started: &str,
 ) -> DaemonState {
+    // Daemon state is persisted every 250 ms for status polling. Keep only the
+    // aggregate evidence there; per-flow endpoint metadata remains in the
+    // runtime's bounded memory snapshot and is never serialized to disk.
+    let mut flow_evidence = status.flow_evidence.clone();
+    flow_evidence.records.clear();
     DaemonState {
         pid,
         pid_command: pid_command.to_string(),
@@ -427,7 +432,7 @@ fn daemon_state_from_runtime(
             .collect(),
         policy: status.policy,
         traffic: status.traffic_observability(),
-        flow_evidence: status.flow_evidence.clone(),
+        flow_evidence,
         tcp_active: status.tcp_active,
         tcp_accepted: status.tcp_accepted,
         tcp_completed: status.tcp_completed,
@@ -1331,6 +1336,26 @@ mod tests {
             policy: TrafficPolicy::new(false),
             traffic_updated_at_ms: 30,
             flow_evidence: FlowEvidenceSnapshot {
+                records: vec![proxybot_core::FlowRecord {
+                    layer: proxybot_core::EvidenceLayer::L4Flow,
+                    backend: Some(proxybot_core::DeviceTransport::WireGuard),
+                    device_id: Some("peer-public-key".into()),
+                    tuple: proxybot_core::FlowTuple {
+                        ip_version: proxybot_core::IpVersion::Ipv4,
+                        protocol: proxybot_core::IpProtocol::Tcp,
+                        source_ip: Some("10.7.0.2".parse().unwrap()),
+                        source_port: Some(40_000),
+                        destination_ip: Some("198.51.100.10".parse().unwrap()),
+                        destination_port: Some(443),
+                    },
+                    direction: proxybot_core::FlowDirection::DeviceToRemote,
+                    outcome: proxybot_core::FlowOutcome::Unknown,
+                    packets: Some(1),
+                    bytes: Some(40),
+                    started_at_ms: Some(25),
+                    last_seen_at_ms: Some(25),
+                    ..proxybot_core::FlowRecord::default()
+                }],
                 counters: proxybot_core::FlowEvidenceCounters {
                     l3_packets: Some(4),
                     ..proxybot_core::FlowEvidenceCounters::default()
@@ -1358,7 +1383,20 @@ mod tests {
         };
         let record = daemon_state_from_runtime(&status, 42, "cmd", "started");
         assert_eq!(record.policy, status.policy);
-        assert_eq!(record.flow_evidence, status.flow_evidence);
+        assert_eq!(record.flow_evidence.counters, status.flow_evidence.counters);
+        assert_eq!(
+            record.flow_evidence.freshness,
+            status.flow_evidence.freshness
+        );
+        assert_eq!(
+            record.flow_evidence.updated_at_ms,
+            status.flow_evidence.updated_at_ms
+        );
+        assert!(
+            record.flow_evidence.records.is_empty(),
+            "per-flow endpoint metadata must not be persisted in daemon state"
+        );
+        assert!(!status.flow_evidence.records.is_empty());
         assert_eq!(record.traffic.policy, TransportTrafficPolicy::wireguard());
         assert_eq!(
             record.traffic.policy.quic,

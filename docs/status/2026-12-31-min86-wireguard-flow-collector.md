@@ -17,33 +17,44 @@ implement WP3–WP7 or close MIN-86.
 The collector is a bounded 256-record `FlowEvidenceBuffer`. Repeated matching
 observations aggregate packet and byte counts. L3 packet/byte totals are
 cumulative for the runtime instance; `l4_flows` is the number of L4 records
-still retained by the bounded table. Every packet also records timestamps,
-direction, backend, verified WireGuard peer identity and confidence. No
-packet payload, header bytes, certificate, credential or secret is stored in
-the snapshot.
+still retained by the bounded table. Direction and outcome are part of the
+record key, so this is a retained unidirectional/outcome record count: one
+request/response exchange may contribute multiple records and the value is
+neither a canonical bidirectional-flow count nor a lifetime open-flow total.
+Every packet also records timestamps, direction, backend, verified WireGuard
+peer identity and confidence. No packet payload, header bytes, certificate,
+credential or secret is stored in the snapshot.
 
 Routing outcome remains truthful:
 
 - an observed policy drop records `dropped`;
 - accepted device-to-remote ingress records `unknown` because entering
   smoltcp or a handoff does not yet prove an eventual forwarded response;
-- a response actually emitted and encapsulated back to an endpoint records
-  `relayed`; encapsulation failure or a missing endpoint records `dropped`;
+- a response is `relayed` only after encapsulation and every resulting UDP
+  datagram was sent in full to an endpoint; encapsulation failure, missing
+  endpoint, partial send or send error records `dropped`;
 - route configuration, HTTP handoff counters and TLS/HTTP application records
   remain separate from this L3/L4 evidence.
 
-IPv4 TCP/UDP packets with a complete non-fragmented transport header record
-as L4 flows. IPv4 fragments retain the protocol and endpoints without invented
-ports. IPv6 parsing walks the common unencrypted extension headers far enough
-to recover TCP/UDP ports and leaves later fragments without ports. Malformed
-or unsupported packets remain unknown L3 observations rather than fabricated
-flows.
+IPv4 TCP/UDP packets record as L4 only when the declared IP length agrees with
+the available packet and the complete unfragmented transport header is sound:
+TCP includes a valid data offset of at least 20 bytes, and UDP includes a
+length of at least 8 bytes contained in the IP payload. IPv4 fragments retain
+the protocol and endpoints without invented ports. IPv6 validates its payload
+length and walks common unencrypted extension headers; TCP/UDP use the same
+complete-header checks, and any fragment withholds ports. Truncated,
+length-inconsistent or otherwise unsupported packets remain honest L3/unknown
+observations rather than fabricated flows.
 
-The snapshot is published on `WireGuardRuntimeStatus.flow_evidence` and
-`DaemonState.flow_evidence`. It is `live` while the collector is active and
-`stale` after clean runtime stop. Older daemon JSON without the field defaults
-to the unavailable snapshot. The field is not yet projected through
-`GatewayUiStatus` or SQLite; the external sing-box collector remains absent.
+The in-memory snapshot with bounded per-flow records is published on
+`WireGuardRuntimeStatus.flow_evidence`. `DaemonState.flow_evidence` persists
+only aggregate counters, freshness and timestamp with `records` deliberately
+empty: the daemon writes state about every 250 ms, so endpoint/peer flow
+metadata must not become a disk log. It is `live` while the collector is
+active and `stale` after clean runtime stop. Older daemon JSON without the
+field defaults to the unavailable snapshot. The field is not yet projected
+through `GatewayUiStatus` or SQLite; the external sing-box collector remains
+absent.
 
 ## Changed source
 
@@ -52,7 +63,8 @@ to the unavailable snapshot. The field is not yet projected through
 - `crates/proxybot-engine/src/gateway/wireguard_runtime.rs`: packet-tuple
   parser, bounded collector, bidirectional runtime hooks and snapshot publish.
 - `crates/proxybot-engine/src/gateway/wireguard_daemon.rs`: serialized
-  `flow_evidence` with legacy default and runtime propagation.
+  aggregate-only `flow_evidence` with legacy default and runtime propagation;
+  per-flow records are stripped before disk persistence.
 - `minimal/src/wireguard_daemon.rs`, `minimal/src/core_parity_tests.rs` and
   engine UI test fixtures: update explicit status constructors; no Lite UI or
   transport policy changed.
@@ -69,7 +81,7 @@ packaging policy.
 - `cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-engine --lib gateway::wireguard_runtime::tests::wireguard_flow`
   — parser, extension/fragment boundaries, aggregation, eviction and
   payload-free serialization pass.
-- The complete non-ignored native runtime module passes **18/18** tests; its
+- The complete non-ignored native runtime module passes **19/19** tests; its
   five release/manual concurrency and soak tests remain explicitly ignored by
   their existing annotations.
 - The real handshake/TCP loop proves an accepted IPv4 TCP flow is observed in
@@ -78,6 +90,9 @@ packaging policy.
 - The blocked UDP/QUIC/IPv6 test proves two real packets (IPv4 and IPv6) become
   two L4/dropped records with confirmed peer identity and no `quic-payload` in
   serialized evidence.
+- Parser negative cases keep truncated or inconsistent IPv4/IPv6 lengths and
+  incomplete TCP/UDP headers at L3/unknown. The UDP helper rejects partial and
+  failed sends, so `relayed` requires a complete datagram write.
 - `cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-engine --lib gateway::wireguard_daemon::tests::daemon_state`
   — runtime propagation, JSON round-trip and legacy missing-field default
   pass.
