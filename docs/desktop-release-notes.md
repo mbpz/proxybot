@@ -20,6 +20,20 @@
   and its `release-manifest.json` / checksum sidecar; never substitute another
   commit or artifact.
 
+## Next Preview candidate — prepared, not published
+
+The workspace is prepared for the next strictly higher Desktop version,
+`0.0.2`. The intended tag is `desktop-v0.0.2-preview.1`, but it has **not** been
+created and no `0.0.2` artifact or GitHub Release is claimed here. Publishing
+must use the tagged commit and the CI-only Desktop Preview workflow. Until that
+workflow succeeds, `desktop-v0.0.1-preview.5` remains the current published
+Preview and the download instructions below still describe that immutable
+release.
+
+This candidate exists to make a real update from the installed `0.0.1`
+Preview testable. Increasing only the preview number while keeping version
+`0.0.1` would exercise same-version repair, not an update.
+
 ## What this community Preview is
 
 The project owner has chosen an open-source community edition that users can

@@ -19,9 +19,9 @@
     }
   ],
   "pinned": {
-    "lockfileSha256": "d04db546ddcf7cfee706ec2b0acbc4ef3cf1f9e7c9191be3b934b689a52f22d9",
+    "lockfileSha256": "7028a066c2474ad95924f15a09d6f5fb9db4cfb59ba050ebf3d8446117ea2868",
     "runeRev": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
-    "desktopVersion": "0.0.1"
+    "desktopVersion": "0.0.2"
   },
   "requiredTexts": {
     "accesskit-LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",

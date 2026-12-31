@@ -1113,9 +1113,10 @@ Path(sys.argv[3]).write_text("#!/bin/sh\necho fake desktop binary\n")
 os.chmod(sys.argv[3], 0o755)
 PY
 # D6-H package icon source negatives: missing/wrong magic/truncated/empty refuse packaging.
-python3 - "$ROOT" "$TMP/inventory" "$TMP" <<'PY'
+python3 - "$ROOT" "$TMP/inventory" "$TMP" "$VERSION" <<'PY'
 import contextlib, importlib.util, io, pathlib, sys, tempfile, types
 root, inv_dir, tmp = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+version = sys.argv[4]
 sys.path.insert(0, str(root / ".github/scripts"))
 spec = importlib.util.spec_from_file_location("desktop_release_package", root / ".github/scripts/desktop_release_package.py")
 pkg = importlib.util.module_from_spec(spec)
@@ -1129,8 +1130,8 @@ def expect_package_icon_failure(label, icon_path, needle):
     try:
         args = types.SimpleNamespace(
             binary=str(tmp / "fake-desktop-binary"),
-            tag="desktop-v0.0.1-preview.1",
-            version="0.0.1",
+            tag=f"desktop-v{version}-preview.1",
+            version=version,
             commit="0123456789abcdef0123456789abcdef01234567",
             channel="preview",
             output_dir=str(work / label),
