@@ -37,7 +37,9 @@ def free_ports(count: int) -> list[int]:
 
 def process_sample(pid: int, monotonic_start: float) -> dict[str, float | int]:
     result = subprocess.run(
-        ["ps", "-p", str(pid), "-o", "rss=", "pcpu="],
+        # macOS ps accepts one comma-delimited -o specification here; separate
+        # rss= and pcpu= argv entries are rejected as an illegal argument.
+        ["ps", "-p", str(pid), "-o", "rss=,pcpu="],
         text=True,
         capture_output=True,
         check=False,
@@ -137,13 +139,28 @@ def main() -> int:
     keys = ("theme-toggle", "nav-devices", "nav-gateway", "nav-setup", "nav-traffic")
     timestamp = 1.0
     key_index = 0
-    while timestamp < args.duration_seconds - 1.0:
+    while timestamp < args.duration_seconds - 1.5:
         # The Rune script accepts single-key "key" as used by every existing
         # gate. Keep the fixture in that public format.
         events.append({"t": round(timestamp, 3), "type": "tap", "key": keys[key_index % len(keys)]})
         timestamp += args.event_interval
         key_index += 1
-    events.append({"t": round(args.duration_seconds - 0.2, 3), "type": "tap", "key": "quit-button"})
+    # Finish on the Traffic page and exercise the same cancel paths as the
+    # established window-perf script so quit cleanup is deterministic even
+    # after thousands of rapid route/theme changes.
+    for offset, key in (
+        (1.2, "nav-traffic"),
+        (1.0, "refresh-button"),
+        (0.85, "cancel-button"),
+        (0.65, "danger-clear-button"),
+        (0.45, "confirm-cancel"),
+        (0.2, "quit-button"),
+    ):
+        events.append({
+            "t": round(args.duration_seconds - offset, 3),
+            "type": "tap",
+            "key": key,
+        })
     (out / "events.json").write_text(json.dumps({"events": events}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     with tempfile.TemporaryDirectory(prefix="proxybot-gui-soak-") as temporary:
