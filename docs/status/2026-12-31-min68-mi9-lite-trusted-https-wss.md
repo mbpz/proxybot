@@ -47,6 +47,14 @@ Chrome 打开本地固定测试页并连接公网 `wss://ws.postman-echo.com/raw
 - `c2s` 与 `s2c` 两个 opcode 1、UTF-8、25 B、未截断帧；
 - payload 为固定测试字符串，与浏览器回显一致。
 
+## 物理相机 QR 实扫
+
+Lite 使用同一已安装 CA 的隔离 profile 重新监听 `18390`。主机从
+`/api/qr.svg` 生成二维码并离线解码为 `http://192.168.3.207:18390/`，仅将该解码
+结果作为自动交叉检查。用户随后用 Xiaomi 9 系统相机物理扫描主机屏幕上的二维码；
+手机自动选择 MIUI 浏览器，打开并显示标题 **ProxyBot device setup**，地址为
+`192.168.3.207:18390/`。该结果不是主机自解码冒充，也不是在手机地址栏手工输入 URL。
+
 ## 恢复
 
 - 标准 Wi-Fi 详情把代理改回“无”，保存后 `settings get global http_proxy` 为 `null`，
@@ -59,5 +67,4 @@ Chrome 打开本地固定测试页并连接公网 `wss://ws.postman-echo.com/raw
 
 ## 仍待完成
 
-- 物理相机 QR 实扫仍需用户在主机显示二维码时用 Xiaomi 9 摄像头扫描；主机解码二维码不算实扫。
 - 本报告只闭环普通显式代理行，不证明 Gateway、透明旁路由、WireGuard 或全流量覆盖。
