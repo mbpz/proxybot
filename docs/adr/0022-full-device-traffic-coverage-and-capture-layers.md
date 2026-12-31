@@ -367,10 +367,11 @@ and physical-device validation is mandatory.
 Current status (2026-12-31): the isolated IPv6 TUN (`fd50:726f:7879::/126`),
 LAN IPv6 prefix detection, `pf inet6 route-to` rule generation and
 forwarding/PF lifecycle/recovery are implemented, with unit/fault-injection
-tests and a real GitHub-hosted macOS root smoke (`52959761642`). That smoke
-proved a synthetic `inet6 route-to` rule hit and delivery into the target TUN
-pcap aggregate (L3/L4 metadata only), and production Gateway injection into
-`utun6` increased aggregate flow counters. It did not cover a real IPv6 LAN
+tests and a real GitHub-hosted macOS root smoke (`52961631111`, final code
+HEAD `fe703ae`; PR #87 merged as `236fb43`). That smoke proved a synthetic
+`inet6 route-to` rule hit and delivery into the target TUN pcap aggregate
+(L3/L4 metadata only), and production Gateway injection into `utun6` increased
+aggregate flow counters. It did not cover a real IPv6 LAN
 prefix on the Gateway `en0` path, IPv6-only/dual-stack phone tests, TCP/UDP/
 ICMPv6 class completeness, sing-box IPv6 outbound behavior, or Xiaomi 9
 device validation; the Sing-box policy remains `ipv6=unknown`.
