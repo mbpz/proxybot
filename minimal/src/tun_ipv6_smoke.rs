@@ -15,7 +15,7 @@ use proxybot_engine::gateway::tun_addresses::{
     ifconfig_ipv6_args, ipv6_pf_rules, TUN_IPV6_LOCAL, TUN_IPV6_PEER,
 };
 use proxybot_engine::gateway::tun_capture::{TunContextResolver, TunFlowHandle};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::{Ipv6Addr, UdpSocket};
 use std::path::PathBuf;
 use std::process::Command;
@@ -42,6 +42,12 @@ pub struct TunIpv6SmokeArgs {
     /// Synthetic IPv6 source address inside `--source-cidr6`.
     #[arg(long, default_value = "fd51:726f:7879::1")]
     pub source_address6: String,
+    /// Client-side IPv6 source used in the injected packet. It must be inside
+    /// `--source-cidr6` but must not be assigned to the source TUN interface:
+    /// a packet whose source is the receiving interface's own local address is
+    /// not representative of real LAN traffic.
+    #[arg(long, default_value = "fd51:726f:7879::2")]
+    pub inject_source6: String,
     /// Destination IPv6 address outside the source prefix.
     #[arg(long, default_value = "2001:db8:6::1")]
     pub destination6: String,
@@ -97,6 +103,10 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         .parse()
         .context("parse --source-address6")?;
     let source_cidr = parse_source_prefix(&args.source_cidr6, source_address)?;
+    let inject_source: Ipv6Addr = args
+        .inject_source6
+        .parse()
+        .context("parse --inject-source6")?;
     let destination: Ipv6Addr = args.destination6.parse().context("parse --destination6")?;
     let target_peer: Ipv6Addr = args.target_peer.parse().context("parse --target-peer")?;
     if source_address == destination {
@@ -107,6 +117,12 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     }
     if in_cidr(destination, source_cidr) {
         bail!("--destination6 must be outside --source-cidr6 for the route-to smoke");
+    }
+    if !in_cidr(inject_source, source_cidr) {
+        bail!("--inject-source6 is outside --source-cidr6");
+    }
+    if inject_source == source_address {
+        bail!("--inject-source6 must differ from the source TUN interface address");
     }
 
     let source_config = smoke_tun_config("198.19.0.1", "198.19.0.2")?;
@@ -242,8 +258,13 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         println!("TUN_IPV6_SMOKE: pf_rule {line}");
     }
     println!("TUN_IPV6_SMOKE: pf_anchor_loaded rule_has_inet6_route_to=true source={source_name} target={target_name} peer={target_peer}");
+    print_ifconfig("source", &source_name);
+    print_ifconfig("target", &target_name);
+    print_ipv6_routes("before_inject");
+    print_pf_info("before_inject");
+    print_pf_rules("before_inject");
 
-    let resolver = TunContextResolver::new("", Some(&args.source_address6), None)
+    let resolver = TunContextResolver::new("", Some(&args.inject_source6), None)
         .with_ipv6_lan(&args.source_cidr6);
     let mut source_handle = if args.target_tun.is_none() {
         let handle = TunFlowHandle::open_pcap(&source_name, resolver.clone());
@@ -255,7 +276,7 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         None
     };
     let mut handle = if args.target_tun.is_none() {
-        let context = resolver.context_for(&build_packet(source_address, destination)?, 1_000);
+        let context = resolver.context_for(&build_packet(inject_source, destination)?, 1_000);
         let direction_ok = context.direction == proxybot_core::FlowDirection::DeviceToRemote;
         let identity_ok = context.identity_source
             == Some(proxybot_core::IdentitySource::TunSourceIp)
@@ -280,7 +301,7 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     };
 
     // Build a 1400-byte IPv6/UDP packet with a recognizable payload marker.
-    let packet = build_packet(source_address, destination)?;
+    let packet = build_packet(inject_source, destination)?;
     let mut frame = 30u32.to_be_bytes().to_vec();
     frame.extend_from_slice(&packet);
     let write = source_device.write_all(&frame);
@@ -298,6 +319,9 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         }
     }
     println!("TUN_IPV6_SMOKE: inject udp6_socket={socket_result}");
+    if let Some(device) = target_device.as_mut() {
+        let _ = device.set_nonblock();
+    }
 
     if let Some(source_handle) = source_handle.as_mut() {
         let deadline = Instant::now() + Duration::from_millis(800);
@@ -320,8 +344,24 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     if let Some(handle) = handle.as_mut() {
         let deadline = Instant::now() + Duration::from_millis(args.timeout_ms);
         let mut live = handle.aggregate_snapshot();
+        let mut target_device_packets = 0u64;
+        let mut target_device_bytes = 0u64;
         while Instant::now() < deadline {
             live = handle.aggregate_snapshot();
+            if let Some(device) = target_device.as_mut() {
+                let mut buffer = [0u8; 65_536];
+                loop {
+                    match device.read(&mut buffer) {
+                        Ok(n) if n > 0 => {
+                            target_device_packets += 1;
+                            target_device_bytes += n as u64;
+                        }
+                        Ok(_) => break,
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => break,
+                        Err(_) => break,
+                    }
+                }
+            }
             if live.counters.l3_packets.unwrap_or(0) >= 1
                 && live.counters.l4_flows.unwrap_or(0) >= 1
                 && live.counters.l3_bytes.unwrap_or(0) >= PACKET_LEN as u64
@@ -330,6 +370,9 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
             }
             std::thread::sleep(Duration::from_millis(20));
         }
+        println!(
+            "TUN_IPV6_SMOKE: target_device_reads packets={target_device_packets} bytes={target_device_bytes}"
+        );
         if let Some(error) = handle.error() {
             bail!("IPv6 capture worker failed: {error}");
         }
@@ -343,58 +386,13 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
             live.counters.l4_bytes.unwrap_or(0),
             live.records.len()
         );
-        if (live.freshness != proxybot_core::EvidenceFreshness::Live
-            || live.counters.l3_packets.unwrap_or(0) < 1
-            || live.counters.l4_flows.unwrap_or(0) < 1
-            || live.counters.l3_bytes.unwrap_or(0) < PACKET_LEN as u64
-            || !live.records.is_empty())
-            && args.target_tun.is_none()
-        {
-            println!(
-                "TUN_IPV6_SMOKE: peer_route_to_observed=false; trying interface-only route-to"
-            );
-            let alt_rule = format!(
-                "pass in quick on {source_name} inet6 from {} to ff00::/8 keep state\n\
-                 pass in quick on {source_name} inet6 from {} to fe80::/10 keep state\n\
-                 pass in quick on {source_name} route-to ({target_name}) inet6 from {} to ! {} keep state\n",
-                args.source_cidr6, args.source_cidr6, args.source_cidr6, args.source_cidr6
-            );
-            std::fs::write(&cleanup.conf, &alt_rule)?;
-            let _ = Command::new("pfctl")
-                .args(["-a", ANCHOR, "-F", "all"])
-                .status();
-            let load_alt = Command::new("pfctl")
-                .args([
-                    "-a",
-                    ANCHOR,
-                    "-f",
-                    cleanup.conf.to_str().unwrap_or_default(),
-                ])
-                .output()
-                .context("load interface-only IPv6 anchor")?;
-            if load_alt.status.success() {
-                let _ = source_device.write_all(&frame);
-                let deadline = Instant::now() + Duration::from_millis(args.timeout_ms);
-                while Instant::now() < deadline {
-                    live = handle.aggregate_snapshot();
-                    if live.counters.l3_packets.unwrap_or(0) >= 1 {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                println!(
-                    "TUN_IPV6_SMOKE: interface_route_to l3_packets={} l3_bytes={} l4_flows={}",
-                    live.counters.l3_packets.unwrap_or(0),
-                    live.counters.l3_bytes.unwrap_or(0),
-                    live.counters.l4_flows.unwrap_or(0)
-                );
-            } else {
-                println!(
-                    "TUN_IPV6_SMOKE: interface_route_to load_failed={}",
-                    String::from_utf8_lossy(&load_alt.stderr)
-                );
-            }
-        }
+        print_pf_rules("after_inject");
+        print_pf_states("after_inject");
+        print_pf_info("after_inject");
+        print_ip6_stats("after_inject");
+        print_ipv6_routes("after_inject");
+        print_ifconfig("source", &source_name);
+        print_ifconfig("target", &target_name);
         if args.target_tun.is_none()
             && (live.freshness != proxybot_core::EvidenceFreshness::Live
                 || live.counters.l3_packets.unwrap_or(0) < 1
@@ -474,6 +472,89 @@ fn smoke_tun_config(address: &str, peer: &str) -> Result<tun::Configuration> {
         .mtu(1500)
         .up();
     Ok(config)
+}
+
+fn print_ifconfig(label: &str, interface: &str) {
+    match command_output("ifconfig", &["-v", interface]) {
+        Ok(text) => {
+            println!("TUN_IPV6_SMOKE: ifconfig_{label} interface={interface}");
+            for line in text.lines().take(40) {
+                println!("TUN_IPV6_SMOKE: ifconfig_{label}: {line}");
+            }
+        }
+        Err(error) => println!("TUN_IPV6_SMOKE: ifconfig_{label} unavailable: {error}"),
+    }
+}
+
+fn print_ipv6_routes(label: &str) {
+    match command_output("netstat", &["-rn", "-f", "inet6"]) {
+        Ok(text) => {
+            println!("TUN_IPV6_SMOKE: routes_{label} scope=fd50/fd51/2001:db8:6");
+            for line in text.lines().filter(|line| {
+                line.contains("fd50:") || line.contains("fd51:") || line.contains("2001:db8:6")
+            }) {
+                println!("TUN_IPV6_SMOKE: routes_{label}: {line}");
+            }
+        }
+        Err(error) => println!("TUN_IPV6_SMOKE: routes_{label} unavailable: {error}"),
+    }
+}
+
+fn print_pf_rules(label: &str) {
+    match command_output("pfctl", &["-a", ANCHOR, "-vs", "rules"]) {
+        Ok(text) => {
+            println!("TUN_IPV6_SMOKE: pf_rules_{label} anchor={ANCHOR}");
+            for line in text.lines().filter(|line| {
+                let line = line.trim();
+                !line.is_empty() && !line.contains("ALTQ")
+            }) {
+                println!("TUN_IPV6_SMOKE: pf_rules_{label}: {line}");
+            }
+        }
+        Err(error) => println!("TUN_IPV6_SMOKE: pf_rules_{label} unavailable: {error}"),
+    }
+}
+
+fn print_pf_states(label: &str) {
+    match command_output("pfctl", &["-vs", "states"]) {
+        Ok(text) => {
+            println!("TUN_IPV6_SMOKE: pf_states_{label} scope=fd50/fd51/2001:db8:6");
+            for line in text
+                .lines()
+                .filter(|line| {
+                    line.contains("fd51:") || line.contains("fd50:") || line.contains("2001:db8:6")
+                })
+                .take(20)
+            {
+                println!("TUN_IPV6_SMOKE: pf_states_{label}: {line}");
+            }
+        }
+        Err(error) => println!("TUN_IPV6_SMOKE: pf_states_{label} unavailable: {error}"),
+    }
+}
+
+fn print_pf_info(label: &str) {
+    match command_output("pfctl", &["-s", "info"]) {
+        Ok(text) => {
+            println!("TUN_IPV6_SMOKE: pf_info_{label}");
+            for line in text.lines().take(30) {
+                println!("TUN_IPV6_SMOKE: pf_info_{label}: {line}");
+            }
+        }
+        Err(error) => println!("TUN_IPV6_SMOKE: pf_info_{label} unavailable: {error}"),
+    }
+}
+
+fn print_ip6_stats(label: &str) {
+    match command_output("netstat", &["-s", "-p", "ip6"]) {
+        Ok(text) => {
+            println!("TUN_IPV6_SMOKE: ip6_stats_{label}");
+            for line in text.lines().take(80) {
+                println!("TUN_IPV6_SMOKE: ip6_stats_{label}: {line}");
+            }
+        }
+        Err(error) => println!("TUN_IPV6_SMOKE: ip6_stats_{label} unavailable: {error}"),
+    }
 }
 
 fn build_packet(source: Ipv6Addr, destination: Ipv6Addr) -> Result<Vec<u8>> {
