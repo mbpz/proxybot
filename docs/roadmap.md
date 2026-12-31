@@ -4,7 +4,7 @@ Current CLI release: **2.2.0**, published as `minimal-v2.2.0` on 2026-12-27
 (GitHub Release `ProxyBot CLI v2.2.0`; annotated tag `minimal-v2.2.0` ->
 `5dfe93c`) for macOS arm64/x64 and Windows x64 with verified checksums; it is
 an unsigned open-source community build including the Rust WireGuard Gateway
-Release Candidate opt-in. The Desktop `desktop-v0.0.1-preview.5` is a separate
+Release Candidate opt-in. The Desktop `desktop-v0.0.2-preview.1` is a separate
 unsigned Preview GitHub prerelease (ad-hoc integrity signature only; not
 Developer ID signed/notarized, not stable/GA/Apple-trusted). Historical
 **2.1.1** (`minimal-v2.1.1`, 2026-12-26) and `minimal-v2.0.0` remain published

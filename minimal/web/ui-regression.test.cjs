@@ -312,4 +312,27 @@ check("Embedded dashboard JavaScript and gateway-ui.js parse cleanly", () => {
   }
 });
 
+check("Quick-start and roadmap docs track the current Desktop Preview version", () => {
+  const repo = path.join(__dirname, "..", "..");
+  const desktopToml = fs.readFileSync(path.join(repo, "desktop", "Cargo.toml"), "utf8");
+  const version = (desktopToml.match(/^version\s*=\s*"([^"]+)"/m) || [])[1];
+  assert.ok(version, "desktop/Cargo.toml package version not found");
+  for (const rel of [
+    "README.md",
+    "docs/getting-started.md",
+    "docs/zh/getting-started.md",
+    "docs/roadmap.md",
+  ]) {
+    const text = fs.readFileSync(path.join(repo, rel), "utf8");
+    const versions = [...text.matchAll(/desktop-v(\d+\.\d+\.\d+)-preview\.\d+/g)].map(
+      (match) => match[1]
+    );
+    assert.ok(versions.length > 0, `${rel} missing Desktop Preview tag`);
+    assert.ok(versions.includes(version), `${rel} missing current Desktop Preview ${version}`);
+    for (const found of versions) {
+      assert.equal(found, version, `${rel} references stale Desktop Preview ${found}`);
+    }
+  }
+});
+
 console.log(`ui regression tests: ${checks} passed`);
