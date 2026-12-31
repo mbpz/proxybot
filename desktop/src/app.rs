@@ -403,6 +403,11 @@ pub struct AppState {
     pub last_rejection: Option<RedactedText>,
     pub event_count: u64,
     pub navigate_count: u64,
+    /// One-frame progressive page reveal: after a route change the first encoded frame
+    /// renders only the cheap shell (header/sidebar/title/summary); the heavy page body
+    /// is built in the immediate follow-up frame.
+    page_reveal_pending: bool,
+    page_reveal_advancing: bool,
     pub diagnostics_copy_count: u64,
     pub draft_copy_count: u64,
     pub draft_paste_count: u64,
@@ -421,6 +426,17 @@ pub struct AppState {
     pub guide_open: bool,
     /// First-open / Setup / Gateway guide prompt dismissal for this session.
     pub guide_prompt_dismissed: bool,
+}
+
+/// Result of advancing a pending one-frame page reveal (see [`AppState::advance_page_reveal`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageRevealStep {
+    /// No route-change reveal is pending.
+    Idle,
+    /// This frame draws only the lightweight shell; schedule the immediate follow-up frame.
+    ShellFrame,
+    /// The reveal completes: this frame draws the full page body.
+    FullFrame,
 }
 
 impl Default for AppState {
@@ -493,6 +509,8 @@ impl AppState {
             last_rejection: None,
             event_count: 0,
             navigate_count: 0,
+            page_reveal_pending: false,
+            page_reveal_advancing: false,
             diagnostics_copy_count: 0,
             draft_copy_count: 0,
             draft_paste_count: 0,
@@ -604,10 +622,11 @@ impl AppState {
             self.record_rejection("关闭中：导航请求已拒绝");
             return false;
         }
+        let route_changed = route != self.route;
         if route != NavRoute::Traffic {
             self.traffic.clear_sensitive();
         }
-        if route != self.route {
+        if route_changed {
             self.clear_d5_sensitive();
         }
         self.route = route;
@@ -616,7 +635,37 @@ impl AppState {
         self.last_event = text.clone();
         self.diagnostics.push(DiagLevel::Info, text.as_str());
         self.load_d5_for_route(route);
+        if route_changed {
+            // Only heavy destinations (Gateway/Setup) paint the cheap route shell on
+            // the input's encoded frame; Traffic/Devices keep their full page in that
+            // frame. Poll clears the deferral on the immediate follow-up frame, which
+            // builds the full body without any further input.
+            self.page_reveal_pending = route.defers_page_body();
+            self.page_reveal_advancing = false;
+        }
         true
+    }
+
+    /// Whether the page body is deferred for this frame (route-change shell frame).
+    pub fn page_body_deferred(&self) -> bool {
+        self.page_reveal_pending
+    }
+
+    /// Advances a pending one-frame page reveal. The first call marks the encoded
+    /// shell frame and keeps the heavy body deferred; the second clears the deferral
+    /// so the same frame builds the complete page.
+    pub fn advance_page_reveal(&mut self) -> PageRevealStep {
+        if !self.page_reveal_pending {
+            return PageRevealStep::Idle;
+        }
+        if !self.page_reveal_advancing {
+            self.page_reveal_advancing = true;
+            PageRevealStep::ShellFrame
+        } else {
+            self.page_reveal_pending = false;
+            self.page_reveal_advancing = false;
+            PageRevealStep::FullFrame
+        }
     }
 
     /// Drop one-time peer config/QR and CA display data on navigation,
