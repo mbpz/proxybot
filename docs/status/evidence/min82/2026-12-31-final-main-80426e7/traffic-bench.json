@@ -1,0 +1,43 @@
+{
+  "task": "MIN-37 / PB2-D4 traffic benchmark",
+  "device": {
+    "platform": "macOS-27.3.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "python": "3.9.6"
+  },
+  "history_rows_seeded": 100000,
+  "limits": {
+    "max_loaded_rows": 1000,
+    "max_cache_entries": 4,
+    "max_cache_bytes": 524288,
+    "max_mounted_rows": 64,
+    "max_rss_bytes": 536870912
+  },
+  "headless": {
+    "filter": "method=POST (d4-bench-script)",
+    "wall_s": 4.23,
+    "rss_bytes": 147046400,
+    "loaded_rows": 400,
+    "total_matching": 33333,
+    "mounted_rows": 10,
+    "cache_entries": 0,
+    "cache_bytes": 0,
+    "tree_warnings": []
+  },
+  "continuous_events": {
+    "requests_sent": 40,
+    "window_real_s": 6.11,
+    "rss_bytes": 210108416,
+    "live_received": 40,
+    "live_inserted": 37,
+    "live_filtered": 0,
+    "live_duplicates": 3,
+    "live_overflow": 0,
+    "loaded_rows": 236,
+    "cache_entries": 0,
+    "cache_bytes": 0,
+    "ports_freed": true,
+    "profile_lock_released": true
+  }
+}
