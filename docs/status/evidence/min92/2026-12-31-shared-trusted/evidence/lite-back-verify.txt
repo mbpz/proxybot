@@ -1,0 +1,39 @@
+== 2026-12-31 18:57:18 CST Lite back (final main 6b66f95, same shared profile) ==
+-- listeners --
+proxybot 48872 doug   17u  IPv4 0xb4b1ed5b9b5f9370      0t0  TCP *:18788 (LISTEN)
+proxybot 48872 doug   18u  IPv4 0x4c44baed65d440cf      0t0  TCP 127.0.0.1:18789 (LISTEN)
+proxybot 48872 doug   19u  IPv4 0x6940985b6243b57c      0t0  TCP *:18790 (LISTEN)
+proxybot 48872 doug   20u  IPv4 0x3250b74e072e33ee      0t0  TCP 127.0.0.1:19899 (LISTEN)
+-- log --
+2026-12-31T10:57:12.391445Z  INFO proxybot_engine::runtime::transparent: transparent adapter listening listen=127.0.0.1:18789 proxy=127.0.0.1:18788
+
+ProxyBot is running
+  Web UI          http://127.0.0.1:19899
+  Explicit proxy  192.168.3.207:18788  (device Wi-Fi HTTP proxy)
+  Gateway Beta    sudo proxybot gateway start --transport singbox  (Wi-Fi-only transparent gateway; root + external sing-box)
+  CA page         http://192.168.3.207:18790/  (open on the test device)
+  Data            /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile
+  CA SHA-256      59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635
+  Passthrough     /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/passthrough.txt
+Press Ctrl+C to stop.
+
+2026-12-31T10:57:12.399514Z  INFO proxybot::web: web UI listening addr=127.0.0.1:19899
+2026-12-31T10:57:12.399531Z  INFO proxybot::web: device CA page listening addr=0.0.0.0:18790
+-- profile.json --
+{"discovery_version":2,"app_version":"2.2.0","pid":48872,"process_started_at_ms":1798714632375,"instance_id":"231daa3da21eaea25e8c9747295807a3","profile_hash":"e73ff4caec0ccc69a458b060973aac9733b2e7b8cba3636b9798414a33f06dcf","schema":{"generation":1,"min_reader":1,"max_writer":1},"capabilities":["proxy","transparent","tls_mitm","web_ui","device_ca_page","gateway_beta"],"ui_url":"http://127.0.0.1:19899","ports":{"proxy":18788,"transparent":18789,"web":19899,"ca":18790},"client":"lite","ca_fingerprint_sha256":"59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635"}
+
+-- CA/rules hashes --
+5742dd97be46d71593e62de7be993fe0a9dbf37a77f004d314919932511db73a  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.pem
+de6787a120fb76dcda40182849850e2e8e380a009229ce9aecf6dbd3d5e807e2  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.key
+c05a5cab5aefc9ae86245fdd8b16657902408997d254b63f7d43df4c0d79c283  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/apps.yaml
+serial=1A36A5A545E782B6D9CF4E0F92FD37CF2564BAEC
+sha256 Fingerprint=59:C9:FD:53:4D:0F:53:FE:45:37:C8:97:94:D9:85:80:25:F1:A4:66:7B:65:23:A8:56:A5:65:8C:AC:8B:96:35
+-- history counts after back to Lite --
+41 requests, 8 ws_frames, 21 tls_attempts
+-- example rows retained --
+2|http|example.com|/|200|577|0
+7|https|example.com|/?trusted=6|200|577|0
+9|https|example.com|/s.js?trusted=7|200|1963|0
+10|https|example.com|/favicon.ico|404|577|0
+15|https|example.com|/?trusted=8|200|577|0
+36|https|example.com|/?trusted=9|200|577|0

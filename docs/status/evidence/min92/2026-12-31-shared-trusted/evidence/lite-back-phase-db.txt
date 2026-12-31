@@ -1,0 +1,29 @@
+== 2026-12-31 18:57:39 CST Lite-back phase ==
+-- profile --
+{"discovery_version":2,"app_version":"2.2.0","pid":48872,"process_started_at_ms":1798714632375,"instance_id":"231daa3da21eaea25e8c9747295807a3","profile_hash":"e73ff4caec0ccc69a458b060973aac9733b2e7b8cba3636b9798414a33f06dcf","schema":{"generation":1,"min_reader":1,"max_writer":1},"capabilities":["proxy","transparent","tls_mitm","web_ui","device_ca_page","gateway_beta"],"ui_url":"http://127.0.0.1:19899","ports":{"proxy":18788,"transparent":18789,"web":19899,"ca":18790},"client":"lite","ca_fingerprint_sha256":"59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635"}
+
+-- CA/rules hashes --
+5742dd97be46d71593e62de7be993fe0a9dbf37a77f004d314919932511db73a  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.pem
+de6787a120fb76dcda40182849850e2e8e380a009229ce9aecf6dbd3d5e807e2  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.key
+c05a5cab5aefc9ae86245fdd8b16657902408997d254b63f7d43df4c0d79c283  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/apps.yaml
+-- example.com rows --
+2|http|example.com|/|200|577|0
+7|https|example.com|/?trusted=6|200|577|0
+9|https|example.com|/s.js?trusted=7|200|1963|0
+10|https|example.com|/favicon.ico|404|577|0
+15|https|example.com|/?trusted=8|200|577|0
+36|https|example.com|/?trusted=9|200|577|0
+42|https|example.com|/?trusted=10|200|577|0
+-- ws_frames (opcode 1 text) --
+1|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+2|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+3|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+4|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+5|ws.postman-echo.com|192.168.3.235|c2s|8|0|utf8||0
+6|ws.postman-echo.com|192.168.3.235|s2c|8|0|utf8||0
+7|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+8|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+9|ws.postman-echo.com|192.168.3.235|c2s|1|25|utf8|proxybot-mi9-wss-20261231|0
+10|ws.postman-echo.com|192.168.3.235|s2c|1|25|utf8|proxybot-mi9-wss-20261231|0
+-- totals --
+44 requests, 10 ws_frames, 25 tls_attempts

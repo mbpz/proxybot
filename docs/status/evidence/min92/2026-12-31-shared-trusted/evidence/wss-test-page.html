@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ProxyBot WSS test</title></head>
+<body>
+<h1>ProxyBot MI9 WSS test</h1>
+<pre id="log">starting...</pre>
+<script>
+const log = (s) => { document.getElementById('log').textContent += '\n' + s; };
+const msg = 'proxybot-mi9-wss-20261231';
+try {
+  const ws = new WebSocket('wss://ws.postman-echo.com/raw');
+  ws.onopen = () => { log('OPEN'); ws.send(msg); log('SENT ' + msg); };
+  ws.onmessage = (e) => { log('ECHO ' + e.data); };
+  ws.onerror = () => { log('ERROR'); };
+  ws.onclose = (e) => { log('CLOSED ' + e.code); };
+} catch (e) { log('EXCEPTION ' + e); }
+</script>
+</body></html>

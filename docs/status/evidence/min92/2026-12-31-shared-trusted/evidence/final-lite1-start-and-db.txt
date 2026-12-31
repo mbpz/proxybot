@@ -1,0 +1,37 @@
+== 2026-12-31 18:47:26 CST ==
+port 18788:
+proxybot 44328 doug   17u  IPv4 0xa83bd051e505031c      0t0  TCP *:18788 (LISTEN)
+port 18789:
+proxybot 44328 doug   18u  IPv4 0xdcbde47cd580b856      0t0  TCP 127.0.0.1:18789 (LISTEN)
+port 18790:
+proxybot 44328 doug   19u  IPv4 0xff89cd57dcbb223e      0t0  TCP *:18790 (LISTEN)
+port 19899:
+proxybot 44328 doug   20u  IPv4 0x8d49fc170fd16462      0t0  TCP 127.0.0.1:19899 (LISTEN)
+== log ==
+2026-12-31T10:47:23.113880Z  INFO proxybot_engine::runtime::transparent: transparent adapter listening listen=127.0.0.1:18789 proxy=127.0.0.1:18788
+
+ProxyBot is running
+  Web UI          http://127.0.0.1:19899
+  Explicit proxy  192.168.3.207:18788  (device Wi-Fi HTTP proxy)
+  Gateway Beta    sudo proxybot gateway start --transport singbox  (Wi-Fi-only transparent gateway; root + external sing-box)
+  CA page         http://192.168.3.207:18790/  (open on the test device)
+  Data            /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile
+  CA SHA-256      59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635
+  Passthrough     /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/passthrough.txt
+Press Ctrl+C to stop.
+
+2026-12-31T10:47:23.121033Z  INFO proxybot::web: device CA page listening addr=0.0.0.0:18790
+2026-12-31T10:47:23.121034Z  INFO proxybot::web: web UI listening addr=127.0.0.1:19899
+== profile.json ==
+{"discovery_version":2,"app_version":"2.2.0","pid":44328,"process_started_at_ms":1798714043099,"instance_id":"b71f6d1a32c5c2fe98dcd71e9e5446c5","profile_hash":"e73ff4caec0ccc69a458b060973aac9733b2e7b8cba3636b9798414a33f06dcf","schema":{"generation":1,"min_reader":1,"max_writer":1},"capabilities":["proxy","transparent","tls_mitm","web_ui","device_ca_page","gateway_beta"],"ui_url":"http://127.0.0.1:19899","ports":{"proxy":18788,"transparent":18789,"web":19899,"ca":18790},"client":"lite","ca_fingerprint_sha256":"59c9fd534d0f53fe4537c89794d9858025f1a4667b6523a856a5658cac8b9635"}
+
+== CA ==
+serial=1A36A5A545E782B6D9CF4E0F92FD37CF2564BAEC
+sha256 Fingerprint=59:C9:FD:53:4D:0F:53:FE:45:37:C8:97:94:D9:85:80:25:F1:A4:66:7B:65:23:A8:56:A5:65:8C:AC:8B:96:35
+5742dd97be46d71593e62de7be993fe0a9dbf37a77f004d314919932511db73a  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.pem
+de6787a120fb76dcda40182849850e2e8e380a009229ce9aecf6dbd3d5e807e2  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/ca.key
+c05a5cab5aefc9ae86245fdd8b16657902408997d254b63f7d43df4c0d79c283  /private/tmp/proxybot-dsh-d1-850eba2-ca/run/shared-profile/rules/apps.yaml
+== DB before test ==
+1|http|clientservices.googleapis.com|/chrome-variations/seed?osname=android&channel=stable&milestone=151|304|192.168.3.235|local_proxy|0|0|
+-- ws_frames count:
+0

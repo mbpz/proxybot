@@ -1,0 +1,16 @@
+== 2026-12-31 18:58:18 CST phone restore ==
+-- global proxy --
+null
+null
+null
+-- wifi config --
+Failed to write while dumping service wifi: Broken pipe
+IP assignment: DHCP
+Proxy settings: NONE
+HTTP proxy: [192.168.3.207] 18788 xl=
+-- connectivity --
+Active default network: 112
+  NetworkAgentInfo{ ni{[type: MOBILE[LTE], state: CONNECTED/CONNECTED, reason: (unspecified), extra: ims, failover: false, available: true, roaming: false]}  network{109}  nethandle{471557132301}  lp{{InterfaceName: rmnet_data1 LinkAddresses: [ 240e:55d:c00:a9bf:9df4:7202:45ed:f283/64 ] DnsAddresses: [ /240e:d:0:100::6,/240e:d:1000:100::6 ] PcscfAddresses: [ /240e:67:3000:450::1,/240e:67:3000:610::1 ] Domains: null MTU: 1410 TcpBufferSizes: 2097152,4194304,8388608,262144,524288,1048576 Routes: [ ::/0 -> fe80::45c3:2e88:e5c1:f87f rmnet_data1 mtu 1410,240e:55d:c00:a9bf::/64 -> :: rmnet_data1 mtu 0 ]}}  nc{[ Transports: CELLULAR Capabilities: IMS&NOT_METERED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&TEMPORARILY_NOT_METERED LinkUpBandwidth>=15000Kbps LinkDnBandwidth>=30000Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 3]> AdministratorUids: [] RequestorUid: -1 RequestorPackageName: null]}  Score{45}  everValidated{true}  lastValidated{true}  created{true} lingering{false} explicitlySelected{false} acceptUnvalidated{false} everCaptivePortalDetected{false} lastCaptivePortalDetected{false} partialConnectivity{false} acceptPartialConnectivity{false} clat{mBaseIface: null, mIface: null, mState: IDLE} }
+  NetworkAgentInfo{ ni{[type: WIFI[], state: CONNECTED/CONNECTED, reason: (unspecified), extra: , failover: false, available: true, roaming: false]}  network{112}  nethandle{484442034189}  lp{{InterfaceName: wlan0 LinkAddresses: [ fe80::583e:a5e8:fe49:82f3/64,192.168.3.235/24 ] DnsAddresses: [ /192.168.3.1 ] Domains: null MTU: 0 ServerAddress: /192.168.3.1 TcpBufferSizes: 524288,1048576,8808040,262144,524288,6710886 Routes: [ fe80::/64 -> :: wlan0 mtu 0,192.168.3.0/24 -> 0.0.0.0 wlan0 mtu 0,0.0.0.0/0 -> 192.168.3.1 wlan0 mtu 0 ]}}  nc{[ Transports: WIFI Capabilities: NOT_METERED&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED LinkUpBandwidth>=672000Kbps LinkDnBandwidth>=672000Kbps SignalStrength: -29 OwnerUid: 1000 SSID: "HUWEI-G10Q0L" RequestorUid: -1 RequestorPackageName: null]}  Score{60}  everValidated{true}  lastValidated{true}  created{true} lingering{false} explicitlySelected{false} acceptUnvalidated{false} everCaptivePortalDetected{false} lastCaptivePortalDetected{false} partialConnectivity{false} acceptPartialConnectivity{true} clat{mBaseIface: null, mIface: null, mState: IDLE} }
+-- db count before direct test --
+44 requests, 14 ws_frames, 25 tls_attempts

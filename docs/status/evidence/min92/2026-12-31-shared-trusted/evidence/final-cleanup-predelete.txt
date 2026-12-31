@@ -1,0 +1,35 @@
+== 2026-12-31 18:58:57 CST final cleanup pre-delete ==
+-- listeners (18788/18789/18790/19899/18888) --
+port 18788:
+port 18789:
+port 18790:
+port 19899:
+port 18888:
+-- load/lease --
+{ 3.58 3.42 3.33 }
+-rw-rw-rw-@ 1 doug  wheel  0 Dec 31 18:55 /tmp/proxybot-gateway-backend.lease
+-- phone temp dumps ours --
+ls: /sdcard/d1_trust_dump.xml: No such file or directory
+ls: /sdcard/test_dump.xml: No such file or directory
+-- phone proxy ==
+null
+null
+null
+-- phone wifi --
+Failed to write while dumping service wifi: Broken pipe
+IP assignment: DHCP
+Proxy settings: NONE
+-- DB final counts (Lite stopped) --
+44 requests, 15 ws_frames, 25 tls_attempts
+-- shared profile files --
+total 8464
+drwx------@ 10 doug  wheel      320 Dec 31 18:57 .
+drwx------@  4 doug  wheel      128 Dec 31 17:36 ..
+-rw-------@  1 doug  wheel      306 Dec 31 17:36 ca.key
+-rw-r--r--@  1 doug  wheel      660 Dec 31 17:36 ca.pem
+-rw-r--r--@  1 doug  wheel    90112 Dec 31 17:36 history.sqlite
+-rw-r--r--@  1 doug  wheel    32768 Dec 31 18:58 history.sqlite-shm
+-rw-r--r--@  1 doug  wheel  3473192 Dec 31 18:58 history.sqlite-wal
+-rw-------@  1 doug  wheel      582 Dec 31 18:57 profile.json
+-rw-------@  1 doug  wheel        0 Dec 31 17:36 profile.lock
+drwxr-xr-x@  4 doug  wheel      128 Dec 31 17:36 rules
