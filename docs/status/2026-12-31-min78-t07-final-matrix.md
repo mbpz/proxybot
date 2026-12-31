@@ -2,6 +2,8 @@
 
 日期：2026-12-31。执行：DeepSeek Harness D14。
 
+> **2026-12-31 收口更新：** 本文件保留 `850eba2` 基线的 24 项详细矩阵与历史失败/修复记录；按监督 20:12 更新门禁的收口 gap table、PF 外部引用失败/修复（main `236fb43` run `52964317326` 失败历史；PR #90 `dbee407` 合入 main `c4e99c9`，修复后 root run `52966066778` `PASS=241 FAIL=0` 且 Section E 全 PASS）、以及最终状态建议见 [2026-12-31-min78-t07-closeout.md](2026-12-31-min78-t07-closeout.md)（该文件更新本矩阵末尾“保持 In Progress”的建议：修复后在更新门禁下建议 T07 Done；物理 Mac/Xiaomi 9/WireGuard 真机互通仍 BLOCKED/UNEXECUTED 并交接 MIN-68/77/86；main `c4e99c9` 的 root run `52968276365` 待完成后补直接 main 证据）。
+
 ## 基线与产物
 
 - 分支基线 main：`9408678`（已合并 PR #75 `701c4f5` 与 PR #74 `e6abdf2`；PR #75 head `2433fc6`）
