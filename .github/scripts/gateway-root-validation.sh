@@ -413,18 +413,23 @@ PY
 
 forward_gateway_inject_check() {
   local phase="$1"
-  local listen_ip
+  local listen_ip target_tun
   listen_ip="$(state_field lan_ip 2>/dev/null || true)"
   if [ -z "$listen_ip" ]; then
     fail "$phase: LAN IPv4 address unavailable for IPv4 forward probe"
     return
   fi
+  target_tun="$(state_field tun 2>/dev/null || true)"
+  if [ -z "$target_tun" ]; then
+    fail "$phase: production TUN name unavailable for IPv4 forward probe"
+    return
+  fi
   if run_timeout 30 "$BIN" tun-forward-smoke \
-    --target-tun utun6 --target-peer 10.255.0.2 \
+    --target-tun "$target_tun" --target-peer 10.255.0.2 \
     --listen-ip "$listen_ip" --state-file "$STATE_FILE" --timeout-ms 8000 \
     >"$LOG_DIR/forward-gateway-inject.log" 2>&1 \
     && grep -q '^TUN_FORWARD_SMOKE_RESULT: PASS$' "$LOG_DIR/forward-gateway-inject.log"; then
-    pass "$phase: IPv4 UDP datagram forwarded through production sing-box and observed on utun6"
+    pass "$phase: IPv4 UDP datagram forwarded through production sing-box and observed on $target_tun"
   else
     fail "$phase: IPv4 UDP forward probe failed (see forward-gateway-inject.log)"
     if [ -f "$LOG_DIR/forward-gateway-inject.log" ]; then

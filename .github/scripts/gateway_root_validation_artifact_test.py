@@ -315,7 +315,8 @@ class ArtifactExportTests(unittest.TestCase):
             REPO_ROOT / ".github/workflows/gateway-root-validation.yml"
         ).read_text(encoding="utf-8")
         self.assertIn("forward_gateway_inject_check()", script)
-        self.assertIn("--target-tun utun6 --target-peer 10.255.0.2", script)
+        self.assertIn('target_tun="$(state_field tun 2>/dev/null || true)"', script)
+        self.assertIn('--target-tun "$target_tun" --target-peer 10.255.0.2', script)
         self.assertIn("forward-gateway-inject.log", script)
         self.assertIn("com.apple/proxybot-forward-smoke", script)
         self.assertIn("com.apple/proxybot-forward-smoke", workflow)
