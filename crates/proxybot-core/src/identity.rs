@@ -24,6 +24,7 @@ pub const MAX_NOTES_CHARS: usize = 1024;
 pub enum IdentitySource {
     Unknown,
     TunSourceIp,
+    #[serde(rename = "wireguard_peer")]
     WireGuardPeer,
 }
 

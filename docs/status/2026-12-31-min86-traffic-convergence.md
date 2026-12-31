@@ -1,54 +1,50 @@
 # MIN-86 / FULLTEST-T15 全流量产品缺口收敛报告
 
 日期：2026-12-31
-分支：`feat/min86-traffic-policy-coverage`
-提交：`53e46e9` 及后续文档澄清提交
-Draft PR：<https://github.com/mbpz/proxybot/pull/60>
+分支：`feat/min86-m1-wp2-flow-evidence-schema`
+提交：`ac1cabb`、`824a334`、`4c2f5a3` 及本报告 CI 结果回填提交
+Draft PR：<https://github.com/mbpz/proxybot/pull/61>
 主设计：[ADR-0022](../adr/0022-full-device-traffic-coverage-and-capture-layers.md)
 
 ## 结论
 
-本轮完成了三项工作：建立流量类别 × 当前路径 × 可观测层级矩阵；把
-pinning/端到端加密的可捕获边界写成约束；把可实现缺口拆成按依赖排序的
-WP0–WP7 工作包。实际代码只落地 WP1：补齐策略模型中此前完全不存在的
-`tcp_other` 与 `ipv4_other`，没有修改 pf/TUN/MITM/WireGuard 数据面。
+产品负责人已对“抓包层级”明确回答“按照这个继续”，上下文是建议的分层验收。
+本轮据此记录 **owner decision = M1**：范围内所有流量至少具备 L3/L4 包/流
+元数据；仅信任用户 CA 且不 pinning 的 HTTP/HTTPS 提供应用层明文；
+pinned/E2E 仅元数据。范围边界沿用 ADR：只覆盖确实发往 ProxyBot
+Wi-Fi-only gateway 的互联网流量；蜂窝、同 LAN、组播/广播、发往 VPN 端点、
+未到网关流量明示排除，除非另行设备管理。
 
-本轮没有、也不会把任何抓包层级写成已获用户授权。
+WP0 因此已解决。WP1 策略分类已合入 main（PR #60）。本轮 WP2 只落地了
+**不接运行路径的 L3/L4 证据契约切片**：类型、兼容默认值、`Option<u64>`
+计数、未知/新鲜度状态、有界内存缓冲和假后端单元测试。真实采集器尚未实现，
+没有接入 `GatewayUiStatus`、`TrafficObservability`、引擎状态或 SQLite，
+没有修改 pf/TUN/NAT/WireGuard loop/sing-box 配置。因此当前产品仍不能宣称
+已经采集全部范围内流量，也不能把 status 中的路由策略当成采集证据。
 
-## 用户原裁决 A 与必须重新确认的冲突
+M1 不是全量明文授权，也不是“HTTP 443 成功即全流量通过”。M2 与 P 未被选择；
+P 在普通用户约束下仍技术不可行，不能被静默替代。
 
-用户对 MIN-86/T15 选择 A，字面目标是：保留“全部手机流量经 ProxyBot 并
-完成抓包”的目标。该裁决是目标/范围裁决，不是把“抓包”改写成 L3/L4
-元数据、也不是接受某个更窄验收层级的授权。
+## Owner 决策记录
 
-当前实现无法兑现“所有流量、所有应用均应用层明文”的字面目标：
-
-- 普通用户约束下，应用 pinning 会拒绝 ProxyBot CA；绕过需要 root/ADB、
-  系统 CA、修改/注入应用或关闭 TLS 校验。
-- 即使 TLS MITM 成功，也只能得到传输层外壳内的 HTTP 明文；应用层端到端
-  内容仍是密文，ProxyBot 没有端点密钥。
-- 因此“L3/L4 包/流元数据”与“全部流量应用层明文”是逻辑冲突的两个目标，
-  必须由产品负责人重新确认，不能由实现、监督者或跳过问题来替代。
-
-可讨论的边界（均未获授权）：
-
-- **M1（分层元数据 + 条件明文）：** 全部范围内流量做到 L3/L4 元数据；只有客户端信任用户 CA 且不
-  pinning 的 HTTP/HTTPS 才提供应用层明文；pinned/E2E 仅元数据。
-- **M2（仅元数据）：** 只承诺 L3/L4 元数据；HTTP/TLS 明文是独立可选能力，不计入全流量
-  验收。
-- **P（全量明文）：** 要求所有流量（含 pinned/E2E）明文。该要求在普通用户、不 root、
-  不修改应用的约束下技术不可行；若坚持该字面目标，必须重新协商产品范围
-  或技术约束，不能用 M1/M2 静默代替。
-
-本轮已向用户提出问题，但用户跳过了选择。**跳过不等于同意任何一个选项。**
-在用户明确重新确认前，M1、M2、P 均不构成授权；WP0 之后
-（WP2 及以后）保持阻塞。原字面目标 A 继续保留，不将它降级为“HTTP/443
-通过即全流量通过”。
+- **历史裁决 A：** 保留“全部手机流量经 ProxyBot 并完成抓包”的字面目标。
+  它不把“抓包”改写为 L3/L4 元数据，也不构成更窄验收层级的授权。
+- **本轮裁决 M1（分层元数据 + 条件明文）：**
+  - 范围内所有发往 ProxyBot Wi-Fi-only gateway 的互联网流量：至少 L3/L4
+    包/流元数据（routing + observation）。
+  - HTTP/HTTPS：仅客户端信任用户 CA 且不 pinning 时提供应用层明文；
+    pinned/E2E 仅元数据。
+  - 普通用户约束不变：不要求 root/ADB、系统 CA、修改应用或关闭 TLS 校验。
+- **明示排除：** 蜂窝、同 LAN、组播/广播、发往 VPN 端点、未到网关的流量；
+  除非另行设备管理。IPv6 绕过不是排除项，而是待补齐缺口。
+- **未选：** M2（仅元数据）与 P（全量明文）均未选择；P 仍不可行。
+- **未授权：** 全量明文、绕过 pinning、修改系统安全设置、改变未确认的
+  pf/TUN/NAT 路由；WP0 裁决本身不创建采集器，也不关闭 MIN-86/T15。
 
 ## 当前不可绕过的技术/产品缺口
 
 - 范围：Mac 只能观察手机发给 ProxyBot Wi-Fi 网关的互联网流量；蜂窝、
-  同 LAN、组播/广播、发往 VPN 端点的流量不受 Mac 控制，需用户明确排除
+  同 LAN、组播/广播、发往 VPN 端点的流量不受 Mac 控制，需明确排除
   或另做设备管理约束。
 - IPv4：SingBox 仅 TCP/80 进入透明抓包适配器、TCP/443 进入 HTTP MITM；
   其他 TCP/UDP 走 direct/未知，无应用记录；WireGuard 仅接受 IPv4 TCP
@@ -60,10 +56,13 @@ WP0–WP7 工作包。实际代码只落地 WP1：补齐策略模型中此前完
 - 状态语义：现有 `captured/inspected` 仅说明进入抓包/TLS 交接路径，不保证
   pinning、用户 CA、非 HTTP 协议下产生明文记录。SingBox 无可靠分类计数，
   只能 unknown，不能伪造零。
+- WP2 现状：`crates/proxybot-core/src/flow.rs` 只有契约和内存缓冲，没有任何
+  生产采集源调用；`FlowEvidenceSnapshot::unavailable()` 是当前唯一形态，
+  所有计数/时间均为 `None`、freshness 为 `unknown`。它没有进入任何 status DTO。
 
 完整矩阵见 ADR-0022；关键行如下：
 
-| 类别 | 当前 SingBox / WireGuard | 当前可观测 | 普通用户约束下可行 |
+| 类别 | 当前 SingBox / WireGuard | 当前生产可观测 | 普通用户约束下可行 |
 | --- | --- | --- | --- |
 | IPv4 TCP 80/443 HTTP(S) | 进入抓包 / 进入抓包 | HTTP 记录；HTTPS 受 CA/pinning 条件限制 | L3/L4；受信无 pinning 时 HTTP 明文 |
 | IPv4 其他 TCP | direct / blocked | SB 无；WG 聚合丢弃 | L3/L4；明文协议解析；TLS 受 CA/pinning 限制 |
@@ -75,52 +74,83 @@ WP0–WP7 工作包。实际代码只落地 WP1：补齐策略模型中此前完
 
 ## 可实现工作包（按依赖排序）
 
-| 包 | 依赖 | 内容与验收 |
+| 包 | 依赖 | 状态与内容 |
 | --- | --- | --- |
-| WP0 | 无 | 用户重新确认证据层级、范围与排除项；未确认不得开始 WP2 |
-| WP1 | 无 | 策略模型补 `tcp_other`/`ipv4_other`；旧 JSON 默认 unknown；不声称 captured/decrypted |
-| WP2 | WP0 | 流/包证据模型与采集器；计数为 `Option<u64>`；SB 需真实采集源；不存 payload |
-| WP3 | WP2 | 补全 IPv4 其他 TCP/UDP/非 TCP/UDP 路由与观测；root TUN/pf 与真机证明无绕过 |
-| WP4 | WP3 | DNS/QUIC 观测与策略；阻断报告回退/失败，不冒充抓包 |
-| WP5 | WP2 | IPv6 数据面：真实转发并观测，或明确 fail-closed；IPv6-only/双栈验收 |
-| WP6 | WP2（仅选择 M1 时） | 条件 TLS/HTTP 明文与 pinning 失败分类；禁止绕过 pinning |
-| WP7 | WP2–WP6 | CI 产物下的 root/TUN/pf 与 Mi 10 全矩阵验收 |
+| WP0 | 无 | **已解决**：owner 选择 M1，范围/排除/pinned/E2E 边界见 ADR-0022。 |
+| WP1 | 无 | **已合入 main**：策略模型补 `tcp_other`/`ipv4_other`；旧 JSON 默认 unknown；不声称 captured/decrypted。 |
+| WP2 | WP0 | **进行中（仅 schema slice）**：`flow.rs` 定义 L3/L4 证据类型、`Option<u64>` 计数、freshness、有界内存缓冲；真实 WireGuard/sing-box 采集器、持久化/privacy 决策、状态接线与引擎集成测试仍未实现。 |
+| WP3 | WP2 | 补全 IPv4 其他 TCP/UDP/非 TCP/UDP 路由与观测；root TUN/pf 与真机证明无绕过。 |
+| WP4 | WP3 | DNS/QUIC 观测与策略；阻断报告回退/失败，不冒充抓包。 |
+| WP5 | WP2 | IPv6 数据面：真实转发并观测，或明确 fail-closed；IPv6-only/双栈验收。 |
+| WP6 | WP2（仅选择 M1 时） | 条件 TLS/HTTP 明文与 pinning 失败分类；禁止绕过 pinning。 |
+| WP7 | WP2–WP6 | CI 产物下的 root/TUN/pf 与 Mi 10 全矩阵验收。 |
 
-## 实际提交与验证
+## 本轮实际提交与验证
 
-- `crates/proxybot-core/src/traffic.rs`：新增 `tcp_other`、`ipv4_other` 与
-  兼容测试。
-- `crates/proxybot-core/src/gateway.rs`、`crates/proxybot-engine/src/gateway/ui.rs`：
-  状态 DTO 映射与新字段断言。
-- `docs/gateway-beta.md`、`docs/adr/README.md`、ADR-0022。
-- 测试：core 7 unit + 18 contract；engine gateway UI 4；engine transport 1；
-  Lite WireGuard 状态行 1，全部通过。
+- `crates/proxybot-core/src/flow.rs`：新增 `EvidenceLayer`、`FlowTuple`、
+  `FlowRecord`、`FlowEvidenceCounters`、`FlowEvidenceSnapshot`、
+  `FlowEvidenceBuffer` 等纯契约类型；所有字段 `serde(default)`，未知
+  计数器保持 `None`，不存 payload；6 个单元测试覆盖默认值/部分 JSON、
+  tuple 分类、协议号、unknown 语义、有界保留和假后端 L3/L4 输出。
+- `crates/proxybot-core/src/lib.rs`：导出 flow 契约。
+- `crates/proxybot-core/src/identity.rs`：修正 `IdentitySource::WireGuardPeer`
+  的 serde 拼写为既有持久化值 `wireguard_peer`（原为 `wire_guard_peer`），
+  不改变 WP1/DTO 含义。
+- `docs/adr/0022-full-device-traffic-coverage-and-capture-layers.md`、
+  `docs/adr/README.md`、`docs/gateway-beta.md`、本报告：记录 owner M1、
+  WP0 已解决、WP2 仅 schema slice 且无真实采集器。
+- `.github/workflows/minimal-ci.yml`：将 `crates/**` 加入 `push` 与
+  `pull_request` 的 `paths`。minimal 依赖 `proxybot-core`/`proxybot-engine`，
+  此前仅改 crates/docs 的分支不会触发托管检查；本次不改任何测试断言。
+  推送后由本 PR head 触发 Minimal CLI CI。
+- 测试：`cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-core`
+  通过 13 unit + 18 contract；`proxybot-engine` 的 `gateway::ui` 7 项、
+  `engine_contract` 5 项、`gateway_compat_contract` 1 项全部通过；
+  `rustfmt --check` 通过改动 core 文件；`bash .github/scripts/test-validate-release-tag.sh`
+  通过 11 项（PASS=11）。
+- 托管检查：CI paths 修复提交 `4c2f5a3` 推送后，PR #61 head 已触发
+  `Minimal CLI CI`（run 52910591415），macOS `Minimal CLI tests and package`、
+  Windows `Windows CLI tests and package` 与
+  `Supply-chain advisories, licenses, and sources` 三个 job 全部通过；
+  本地不执行 release build/package 或打包。
 - 未运行且未声称：release build/package、root/TUN/pf、WireGuard socket、
-  真机 Mi 10 验收。
+  真实 sing-box 采集、真机 Mi 10 验收。
 - 未修改 Linear，未合并，未发布。
 
-## 建议 Linear 子 issue
+## 下一步实现入口
 
-1. **MIN-86: 重新确认全流量抓包证据层级与范围**
-   - 验收：明确用户重新裁决 M1、M2 或 P；若选 M1/M2 记录范围与排除项；
-     若坚持 P，记录技术不可行并重新协商约束；在裁决前 WP2+ 阻塞。
-2. **MIN-86: 展示完整 IPv4 策略分类（WP1）**
-   - 验收：合入 PR #60；SB/WG 的 `tcp_other`/`ipv4_other` 正确；旧状态
-     默认 unknown；无虚假 captured/decrypted。
-3. **MIN-86: 建立流/包证据模型与采集器（WP2）**
-   - 验收：有真实采集源、`None` 语义、假后端/边界测试；不存 payload。
-4. **MIN-86: 补全 IPv4 其他 TCP/UDP 路由与观测（WP3）**
-   - 验收：分类计数与实际转发一致；root/真机无绕过证据。
-5. **MIN-86: DNS/QUIC 观测与策略（WP4）**
-   - 验收：DNS 查询可见；QUIC 有流/丢弃证据；阻断不写成抓包或解密。
-6. **MIN-86: IPv6 不绕过数据面（WP5）**
-   - 验收：IPv6 route-to/TUN/netstack 或 fail-closed；IPv6-only 真机验收。
-7. **MIN-86: TLS/HTTP 条件明文与 pinning 失败分类（WP6）**
-   - 验收：仅选择 M1 时；未信任 CA/pinning 无明文记录但保留流证据；无绕过。
-8. **MIN-86: root/TUN/pf 与 Mi 10 全矩阵验收（WP7）**
-   - 验收：使用 CI 产物逐行记录 PASS/BLOCKED/UNEXECUTED；无本地发布。
+1. **WireGuard 真实采集器：** 在
+   `crates/proxybot-engine/src/gateway/wireguard_runtime.rs` 的解密包循环和
+   `classify_ipv4_packet` 旁路中维护有界流表，填充 `FlowRecord`（设备身份取
+   已验证 peer，协议/端点/端口取真实包，packets/bytes/时间仅在实际观察时填），
+   复用 `FlowEvidenceBuffer`；不要从聚合计数反推单流，不要把丢弃当抓包。
+2. **SingBox 真实采集源：** `crates/proxybot-engine/src/gateway/run.rs`、
+   `singbox_config.rs`、`transport.rs` 目前没有可信分类计数；需要评审并实现
+   宿主 TUN 观察器或 sing-box connection API，未接入前保持 `None/unknown`。
+3. **状态/UI 接线：** 只有真实采集源就绪后，才在
+   `crates/proxybot-core/src/gateway.rs` 与
+   `crates/proxybot-engine/src/gateway/ui.rs` 增加显式 flow evidence 字段，
+   并区分“路由已配置 / 观测到流 / TLS 握手完成 / HTTP 记录已存”；不得用
+   `TrafficInspection::inspected` 代替采集证据。
+4. **保留/隐私与持久化：** 先确定有界保留容量、脱敏与持久化政策，再决定
+   SQLite schema 迁移；本切片不写入任何 payload、凭据或证书。
+5. **验收：** 先补引擎级假后端集成测试（分类、上限、freshness、None、
+   重启/清理），再在 CI 产物下执行 root/TUN/pf 与 Mi 10 的真机矩阵。
+
+## 仍需 root/Mi 10 的验收边界
+
+- root/TUN/pf：WP3 其他 IPv4 TCP/UDP/非 TCP 路由与无绕过、WP4 DNS/QUIC
+  策略、WP5 IPv6 route-to/TUN/netstack；必须由授权 root macOS VM/TUN/pf
+  路径验证。
+- Mi 10 真机：Wi-Fi-only 配置、IPv4/IPv6/双栈、TCP 80/443/其他端口、UDP/53、
+  UDP/443、非 TCP/UDP、受信/未受信用户 CA、pinned 应用、重启/清理。必须
+  使用 CI 已发布产物，逐行记录 PASS/BLOCKED/UNEXECUTED；本地不跑
+  release build/package/tag/publish。
+- 当前本轮不访问手机/ADB，不启动 root Gateway，不申请系统权限；上述边界
+  全部保持未执行/未声称。
 
 ## 当前停止点
 
-WP1 与 ADR/报告已提交，draft PR 可审；由于用户尚未重新确认证据层级，
-不进入任何数据面修改。
+WP0 已由 owner M1 解决；WP2 已提交 L3/L4 schema slice 与兼容测试；
+真实采集器和运行路径接线仍是下一个独立 PR。没有数据面改动，也没有全流量
+抓包完成声明。
