@@ -220,7 +220,7 @@ RUNE_A11Y_CHROMIUM_NOTICE = (
 )
 COMMUNITY_POLICY_REL = ".github/scripts/desktop_community_release_policy.json"
 COMMUNITY_POLICY_PATH = REPO / COMMUNITY_POLICY_REL
-COMMUNITY_POLICY_SHA256 = "32d087082649ad88c1d7378f7aedbac7aa9064836766b09d1e7d5e30fa4f40c0"
+COMMUNITY_POLICY_SHA256 = "6d62c80b4720c42cdf4976697c1e12caa2eee65a61eaab0f5ad5fc354ddf01b5"
 COMMUNITY_ALLOWED_UNKNOWNS = [
     {
         "id": "license:rune-a11y@0.0.1",
@@ -229,10 +229,66 @@ COMMUNITY_ALLOWED_UNKNOWNS = [
         "kind": "rune",
         "license": "UNKNOWN",
         "licenseStatus": "unknown",
-    }
+    },
+    {
+        "id": "license:winapi-i686-pc-windows-gnu@0.4.0",
+        "name": "winapi-i686-pc-windows-gnu",
+        "version": "0.4.0",
+        "kind": "registry",
+        "license": "MIT OR Apache-2.0",
+        "licenseStatus": "unknown",
+    },
+    {
+        "id": "license:winapi-x86_64-pc-windows-gnu@0.4.0",
+        "name": "winapi-x86_64-pc-windows-gnu",
+        "version": "0.4.0",
+        "kind": "registry",
+        "license": "MIT OR Apache-2.0",
+        "licenseStatus": "unknown",
+    },
+    {
+        "id": "license:windows_aarch64_msvc@0.36.1",
+        "name": "windows_aarch64_msvc",
+        "version": "0.36.1",
+        "kind": "registry",
+        "license": "MIT OR Apache-2.0",
+        "licenseStatus": "unknown",
+    },
+    {
+        "id": "license:windows_i686_gnu@0.36.1",
+        "name": "windows_i686_gnu",
+        "version": "0.36.1",
+        "kind": "registry",
+        "license": "MIT OR Apache-2.0",
+        "licenseStatus": "unknown",
+    },
+    {
+        "id": "license:windows_i686_msvc@0.36.1",
+        "name": "windows_i686_msvc",
+        "version": "0.36.1",
+        "kind": "registry",
+        "license": "MIT OR Apache-2.0",
+        "licenseStatus": "unknown",
+    },
+    {
+        "id": "license:windows_x86_64_gnu@0.36.1",
+        "name": "windows_x86_64_gnu",
+        "version": "0.36.1",
+        "kind": "registry",
+        "license": "MIT OR Apache-2.0",
+        "licenseStatus": "unknown",
+    },
+    {
+        "id": "license:windows_x86_64_msvc@0.36.1",
+        "name": "windows_x86_64_msvc",
+        "version": "0.36.1",
+        "kind": "registry",
+        "license": "MIT OR Apache-2.0",
+        "licenseStatus": "unknown",
+    },
 ]
 COMMUNITY_PINNED = {
-    "lockfileSha256": "7028a066c2474ad95924f15a09d6f5fb9db4cfb59ba050ebf3d8446117ea2868",
+    "lockfileSha256": "818510a13905d435dc4ca6b1f233fc909af193b7e2e9c453e2b1c980d80a2f87",
     "runeRev": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
     "desktopVersion": "0.0.2",
 }
@@ -275,12 +331,15 @@ COMMUNITY_OWNER_APPROVAL = {
     "authority": "project-owner",
     "decision": "open-source-community-edition",
     "scope": "unsigned open-source community Preview distribution; not App Store; no Apple signing/notarization/Gatekeeper/trust claim",
-    "record": "Project-owner decision recorded for MIN-38 D6-L (Linear): community edition is open source and distributed as unsigned Preview; strict commercial mode retains --require-clear and D6-K; no Apple trust/signing claim.",
+    "record": "Project-owner decision recorded for MIN-38 D6-L (Linear): community edition is open source and distributed as unsigned Preview; strict commercial mode retains --require-clear and D6-K; no Apple trust/signing claim. The project owner authorized completion of all remaining issues on 2026-12-31; this pins the resulting pcap lock closure while retaining the seven Windows-only import libraries as UNKNOWN and excluded from the macOS arm64 artifact; strict/commercial mode remains unchanged and blocked.",
 }
 COMMUNITY_UNKNOWN_POLICY = (
-    "notice-preserved: keep rune-a11y UNKNOWN, do not reclassify as traceable "
-    "or invent SPDX; ship verified AccessKit/kurbo/Chromium texts, RUNE-A11Y "
-    "notice, registry notices and SBOM"
+    "notice-preserved: keep rune-a11y UNKNOWN and do not reclassify or invent "
+    "SPDX; keep the seven Windows-only import-library crates introduced by "
+    "the pcap lock closure UNKNOWN; they are target-specific to Windows and "
+    "are neither compiled nor shipped in the macOS arm64 Desktop Preview; "
+    "strict clear_for_release remains false and strict/commercial mode "
+    "remains blocked"
 )
 
 # Files reviewed for the pinned rune-a11y notice/derivation mapping. The review
@@ -2929,8 +2988,11 @@ def community_policy_failures(
 
     This is not a relaxation of --require-clear: strict invocation without an
     owner-approved policy still uses require_clear_failures and fails closed.
-    It allows exactly the pinned rune-a11y UNKNOWN only when all required
-    notice texts, registry notices and SBOM are present and hash-verified.
+    It allows the pinned UNKNOWN set only when all required notice texts,
+    registry notices and SBOM are present and hash-verified. Besides
+    rune-a11y, the policy records seven Windows-only import-library crates
+    from the pcap lock closure; they stay UNKNOWN and are neither compiled nor
+    shipped in the macOS arm64 Desktop Preview.
     """
     policy_state = load_community_release_policy(policy_path)
     failures = [f"community policy: {error}" for error in policy_state["errors"]]
@@ -2938,15 +3000,20 @@ def community_policy_failures(
         return failures
     policy = policy_state["policy"]
     summary = inventory.get("summary") or {}
-    if summary.get("unknown_license_packages") != 1:
-        failures.append("community policy: expected exactly 1 UNKNOWN (rune-a11y), got "
+    allowed_entries = policy["allowedUnknowns"]
+    allowed_ids = {entry["id"] for entry in allowed_entries}
+    allowed_registry = sum(1 for entry in allowed_entries if entry.get("kind") == "registry")
+    allowed_rune = sum(1 for entry in allowed_entries if entry.get("kind") == "rune")
+    if summary.get("unknown_license_packages") != len(allowed_entries):
+        failures.append("community policy: expected exactly "
+                        f"{len(allowed_entries)} policy-allowed UNKNOWN packages, got "
                         f"{summary.get('unknown_license_packages')}")
-    if summary.get("unknown_packages") != ["license:rune-a11y@0.0.1"]:
-        failures.append("community policy: allowed UNKNOWN set must be exactly rune-a11y@0.0.1")
-    if summary.get("unknown_registry_packages") != 0 or summary.get("unknown_workspace_packages") != 0:
-        failures.append("community policy: registry/workspace UNKNOWN packages are not allowed")
-    if summary.get("unknown_rune_packages") != 1:
-        failures.append("community policy: rune-a11y must remain the single Rune UNKNOWN")
+    if set(summary.get("unknown_packages") or []) != allowed_ids:
+        failures.append("community policy: UNKNOWN set must exactly match pinned allowedUnknowns")
+    if summary.get("unknown_registry_packages") != allowed_registry or summary.get("unknown_workspace_packages") != 0:
+        failures.append("community policy: registry/workspace UNKNOWN counts differ from pinned target-only allowlist")
+    if summary.get("unknown_rune_packages") != allowed_rune:
+        failures.append("community policy: Rune UNKNOWN count differs from pinned allowlist")
     if summary.get("clear_for_release") is not False:
         failures.append("community policy: strict clear_for_release must remain false")
     for key in ("provenance_manifest_errors", "rune_a11y_provenance_errors", "stale_provenance_entries"):
@@ -2955,9 +3022,9 @@ def community_policy_failures(
     if summary.get("license_files_verified") is not True:
         failures.append("community policy: pinned license files were not verified")
     packages = inventory.get("packages") or []
-    if summary.get("traceable_packages") != len(packages) - 1:
+    if summary.get("traceable_packages") != len(packages) - len(allowed_entries):
         failures.append("community policy: all non-allowed packages must remain traceable")
-    allowed = policy["allowedUnknowns"][0]
+    allowed = next(entry for entry in allowed_entries if entry.get("kind") == "rune")
     allowed_pkg = next(
         (p for p in packages if p.get("name") == allowed["name"] and p.get("version") == allowed["version"]),
         None,
@@ -2980,13 +3047,37 @@ def community_policy_failures(
         notice_paths = set(allowed_pkg.get("noticeFiles") or [])
         if "desktop/licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md" not in notice_paths:
             failures.append("community policy: rune-a11y pinned notice missing from noticeFiles")
-    if not any(
-        u.get("id") == allowed["id"] and u.get("status") == "UNKNOWN"
-        for u in inventory.get("unknowns") or []
-    ):
-        failures.append("community policy: rune-a11y UNKNOWN entry must be retained")
+    unknown_entries = inventory.get("unknowns") or []
+    for allowed_entry in allowed_entries:
+        if not any(
+            u.get("id") == allowed_entry["id"] and u.get("status") == "UNKNOWN"
+            for u in unknown_entries
+        ):
+            failures.append(
+                f"community policy: allowed UNKNOWN entry {allowed_entry['id']} must be retained"
+            )
+    allowed_packages = {
+        (entry["name"], entry["version"]): entry for entry in allowed_entries
+    }
     for entry in packages:
-        if entry is allowed_pkg:
+        key = (entry.get("name"), entry.get("version"))
+        allowed_entry = allowed_packages.get(key)
+        if allowed_entry is None:
+            continue
+        expected_kind = "rune-git" if allowed_entry.get("kind") == "rune" else "registry"
+        if (
+            entry.get("license") != allowed_entry.get("license")
+            or entry.get("licenseStatus") != "unknown"
+        ):
+            failures.append(
+                f"community policy: {allowed_entry['id']} must keep pinned license expression with unknown text status"
+            )
+        if entry.get("kind") != expected_kind:
+            failures.append(
+                f"community policy: {allowed_entry['id']} kind must remain {expected_kind}"
+            )
+    for entry in packages:
+        if (entry.get("name"), entry.get("version")) in allowed_packages:
             continue
         pkg_id = f"{entry.get('name')}@{entry.get('version')}"
         if entry.get("licenseStatus") != "traceable":

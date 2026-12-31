@@ -210,9 +210,9 @@ workspace_packages = [p for p in packages if not p.get("source")]
 root_count = sum(1 for p in packages if p.get("name") == package_name)
 summary = inv["summary"]
 assert inv["schemaVersion"] == 2
-assert summary["lock_packages"] == len(packages) == 307
+assert summary["lock_packages"] == len(packages) == 321
 assert summary["rune_git_packages"] == len(git_packages) == len(rune_names) == 50
-assert summary["registry_packages"] == len(registry_packages) == 254
+assert summary["registry_packages"] == len(registry_packages) == 268
 assert summary["workspace_packages"] == len(workspace_packages) == 3
 assert summary["recorded_license_files"] == len(pin["licenses"]) == 6
 assert summary["license_files_verified"] is True
@@ -220,16 +220,24 @@ assert summary["unknown_license_packages"] == len(inv["unknowns"])
 assert summary["unknown_registry_packages"] == sum(1 for x in inv["unknowns"] if x["kind"] == "registry")
 assert summary["unknown_rune_packages"] == sum(1 for x in inv["unknowns"] if x["kind"] == "rune")
 assert summary["notice_required_packages"] == sum(1 for e in inv["packages"] if e["noticeRequired"])
-assert len(inv["unknowns"]) == summary["unknown_license_packages"] == 1
+assert len(inv["unknowns"]) == summary["unknown_license_packages"] == 8
 assert all(x["status"] == "UNKNOWN" for x in inv["unknowns"])
-assert summary["traceable_packages"] == len(packages) - 1 == 306
+assert summary["traceable_packages"] == len(packages) - 8 == 313
 assert summary["clear_for_release"] is False
 assert summary["direct_packages"] == 5
 assert summary["release_graph_packages"] == len(packages)
 assert summary["unique_license_texts"] > 150
 assert summary["license_text_files_collected"] > 500
 unknown_ids = {x["id"] for x in inv["unknowns"]}
-assert {x["id"] for x in inv["unknowns"] if x["kind"] == "registry"} == set()
+assert {x["id"] for x in inv["unknowns"] if x["kind"] == "registry"} == {
+    "license:winapi-i686-pc-windows-gnu@0.4.0",
+    "license:winapi-x86_64-pc-windows-gnu@0.4.0",
+    "license:windows_aarch64_msvc@0.36.1",
+    "license:windows_i686_gnu@0.36.1",
+    "license:windows_i686_msvc@0.36.1",
+    "license:windows_x86_64_gnu@0.36.1",
+    "license:windows_x86_64_msvc@0.36.1",
+}
 assert {x["id"] for x in inv["unknowns"] if x["kind"] == "rune"} == {"license:rune-a11y@0.0.1"}
 assert sbom["bomFormat"] == "CycloneDX" and sbom["specVersion"] == "1.5"
 assert len(sbom["components"]) == len(packages) - root_count == summary["sbom_components"]
@@ -476,8 +484,8 @@ if python3 "$INVENTORY" --output-dir "$TMP/inventory-strict" --require-clear \
   > "$TMP/inventory-strict.out" 2>&1; then
   fail "inventory --require-clear accepted UNKNOWN license packages"
 fi
-grep -q '1 UNKNOWN license packages block stable' "$TMP/inventory-strict.out" || fail "UNKNOWN license stable block diagnostic missing"
-pass "inventory --require-clear blocks stable while UNKNOWN rune-a11y license/notice remains"
+grep -q '8 UNKNOWN license packages block stable' "$TMP/inventory-strict.out" || fail "UNKNOWN license stable block diagnostic missing"
+pass "inventory --require-clear blocks stable while UNKNOWN rune-a11y and seven target-only Windows import-library licenses remain"
 POLICY="$ROOT/.github/scripts/desktop_community_release_policy.json"
 COMMUNITY_SCRIPT="$ROOT/.github/scripts/desktop_community_release_policy.py"
 if python3 "$INVENTORY" --output-dir "$TMP/community-inventory" --require-clear \
@@ -497,10 +505,19 @@ from pathlib import Path
 out, root = Path(sys.argv[1]), Path(sys.argv[2])
 inv = json.loads((out / "THIRD_PARTY_INVENTORY.json").read_text())
 s = inv["summary"]
-assert s["unknown_license_packages"] == 1
-assert s["unknown_packages"] == ["license:rune-a11y@0.0.1"]
-assert s["unknown_registry_packages"] == 0 and s["unknown_rune_packages"] == 1
-assert s["traceable_packages"] == 307 - 1
+assert s["unknown_license_packages"] == 8
+assert s["unknown_packages"] == [
+    "license:rune-a11y@0.0.1",
+    "license:winapi-i686-pc-windows-gnu@0.4.0",
+    "license:winapi-x86_64-pc-windows-gnu@0.4.0",
+    "license:windows_aarch64_msvc@0.36.1",
+    "license:windows_i686_gnu@0.36.1",
+    "license:windows_i686_msvc@0.36.1",
+    "license:windows_x86_64_gnu@0.36.1",
+    "license:windows_x86_64_msvc@0.36.1",
+]
+assert s["unknown_registry_packages"] == 7 and s["unknown_rune_packages"] == 1
+assert s["traceable_packages"] == 321 - 8
 assert s["clear_for_release"] is False
 a11y = next(e for e in inv["packages"] if e["name"] == "rune-a11y" and e["version"] == "0.0.1")
 assert a11y["license"] == "UNKNOWN" and a11y["licenseStatus"] == "unknown"
@@ -1066,7 +1083,7 @@ cleared_inv = json.loads(json.dumps(base_inv))
 cleared_inv["summary"]["unknown_license_packages"] = 0
 cleared_inv["summary"]["unknown_packages"] = []
 failures = mod.community_policy_failures(cleared_inv, base_sbom, base_files, policy_path)
-assert any("expected exactly 1 UNKNOWN" in failure for failure in failures), failures
+assert any("expected exactly 8 policy-allowed UNKNOWN packages" in failure for failure in failures), failures
 rewritten_sbom = json.loads(json.dumps(base_sbom))
 sbom_a11y = next(c for c in rewritten_sbom["components"] if c["name"] == "rune-a11y")
 sbom_a11y["licenses"] = [{"license": {"id": "MIT"}}]

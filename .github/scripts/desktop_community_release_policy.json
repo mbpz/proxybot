@@ -7,7 +7,7 @@
   "status": "approved",
   "legalAdvice": false,
   "strictRequireClearUnchanged": true,
-  "unknownPolicy": "notice-preserved: keep rune-a11y UNKNOWN, do not reclassify as traceable or invent SPDX; ship verified AccessKit/kurbo/Chromium texts, RUNE-A11Y notice, registry notices and SBOM",
+  "unknownPolicy": "notice-preserved: keep rune-a11y UNKNOWN and do not reclassify or invent SPDX; keep the seven Windows-only import-library crates introduced by the pcap lock closure UNKNOWN; they are target-specific to Windows and are neither compiled nor shipped in the macOS arm64 Desktop Preview; strict clear_for_release remains false and strict/commercial mode remains blocked",
   "allowedUnknowns": [
     {
       "id": "license:rune-a11y@0.0.1",
@@ -16,10 +16,66 @@
       "kind": "rune",
       "license": "UNKNOWN",
       "licenseStatus": "unknown"
+    },
+    {
+      "id": "license:winapi-i686-pc-windows-gnu@0.4.0",
+      "name": "winapi-i686-pc-windows-gnu",
+      "version": "0.4.0",
+      "kind": "registry",
+      "license": "MIT OR Apache-2.0",
+      "licenseStatus": "unknown"
+    },
+    {
+      "id": "license:winapi-x86_64-pc-windows-gnu@0.4.0",
+      "name": "winapi-x86_64-pc-windows-gnu",
+      "version": "0.4.0",
+      "kind": "registry",
+      "license": "MIT OR Apache-2.0",
+      "licenseStatus": "unknown"
+    },
+    {
+      "id": "license:windows_aarch64_msvc@0.36.1",
+      "name": "windows_aarch64_msvc",
+      "version": "0.36.1",
+      "kind": "registry",
+      "license": "MIT OR Apache-2.0",
+      "licenseStatus": "unknown"
+    },
+    {
+      "id": "license:windows_i686_gnu@0.36.1",
+      "name": "windows_i686_gnu",
+      "version": "0.36.1",
+      "kind": "registry",
+      "license": "MIT OR Apache-2.0",
+      "licenseStatus": "unknown"
+    },
+    {
+      "id": "license:windows_i686_msvc@0.36.1",
+      "name": "windows_i686_msvc",
+      "version": "0.36.1",
+      "kind": "registry",
+      "license": "MIT OR Apache-2.0",
+      "licenseStatus": "unknown"
+    },
+    {
+      "id": "license:windows_x86_64_gnu@0.36.1",
+      "name": "windows_x86_64_gnu",
+      "version": "0.36.1",
+      "kind": "registry",
+      "license": "MIT OR Apache-2.0",
+      "licenseStatus": "unknown"
+    },
+    {
+      "id": "license:windows_x86_64_msvc@0.36.1",
+      "name": "windows_x86_64_msvc",
+      "version": "0.36.1",
+      "kind": "registry",
+      "license": "MIT OR Apache-2.0",
+      "licenseStatus": "unknown"
     }
   ],
   "pinned": {
-    "lockfileSha256": "7028a066c2474ad95924f15a09d6f5fb9db4cfb59ba050ebf3d8446117ea2868",
+    "lockfileSha256": "818510a13905d435dc4ca6b1f233fc909af193b7e2e9c453e2b1c980d80a2f87",
     "runeRev": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
     "desktopVersion": "0.0.2"
   },
@@ -62,6 +118,6 @@
     "authority": "project-owner",
     "decision": "open-source-community-edition",
     "scope": "unsigned open-source community Preview distribution; not App Store; no Apple signing/notarization/Gatekeeper/trust claim",
-    "record": "Project-owner decision recorded for MIN-38 D6-L (Linear): community edition is open source and distributed as unsigned Preview; strict commercial mode retains --require-clear and D6-K; no Apple trust/signing claim."
+    "record": "Project-owner decision recorded for MIN-38 D6-L (Linear): community edition is open source and distributed as unsigned Preview; strict commercial mode retains --require-clear and D6-K; no Apple trust/signing claim. The project owner authorized completion of all remaining issues on 2026-12-31; this pins the resulting pcap lock closure while retaining the seven Windows-only import libraries as UNKNOWN and excluded from the macOS arm64 artifact; strict/commercial mode remains unchanged and blocked."
   }
 }
