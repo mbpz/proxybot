@@ -1500,6 +1500,9 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
                     "supervisor.log",
                     "PF routing became inactive; recovering Gateway network state",
                 );
+                if let Err(error) = terminate_child(&mut child, &dir) {
+                    recovery_errors.push(format!("terminate sing-box: {error:#}"));
+                }
                 let _ = write_state(&state);
                 break;
             }
