@@ -1366,13 +1366,31 @@ pub fn start(options: StartOptions) -> Result<GatewayStartOutcome> {
     );
 }
 
+/// Resolve the policy-file path without touching the filesystem.
+///
+/// An explicit `PROXYBOT_DATA_DIR` always wins so an isolated test/profile
+/// run never writes into the user's formal profile. Without it, Gateway still
+/// runs under root with `SUDO_USER` pointing at the owning desktop user; that
+/// user's formal profile remains the fallback for the normal sudo invocation.
+fn policy_path_for(
+    data_dir_override: Option<&std::ffi::OsStr>,
+    sudo_user: Option<&str>,
+) -> Option<PathBuf> {
+    if let Some(dir) = data_dir_override.filter(|dir| !dir.is_empty()) {
+        return Some(PathBuf::from(dir).join("quic-policy"));
+    }
+    let user = sudo_user.filter(|user| !user.is_empty())?;
+    Some(PathBuf::from(format!(
+        "/Users/{user}/Library/Application Support/ProxyBot/quic-policy"
+    )))
+}
+
 fn write_policy(block_quic: bool) {
-    let Some(user) = std::env::var("SUDO_USER").ok() else {
+    let data_dir_override = std::env::var_os("PROXYBOT_DATA_DIR");
+    let sudo_user = std::env::var("SUDO_USER").ok();
+    let Some(path) = policy_path_for(data_dir_override.as_deref(), sudo_user.as_deref()) else {
         return;
     };
-    let path = PathBuf::from(format!(
-        "/Users/{user}/Library/Application Support/ProxyBot/quic-policy"
-    ));
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
@@ -2904,6 +2922,36 @@ mod tests {
             client_ip: None,
             devices: None,
         }
+    }
+
+    #[test]
+    fn policy_path_prefers_isolated_data_dir_over_sudo_user_profile() {
+        let isolated = std::ffi::OsStr::new("/private/tmp/proxybot-isolated/profile");
+        assert_eq!(
+            policy_path_for(Some(isolated), Some("doug")),
+            Some(PathBuf::from(
+                "/private/tmp/proxybot-isolated/profile/quic-policy"
+            ))
+        );
+    }
+
+    #[test]
+    fn policy_path_falls_back_to_sudo_user_formal_profile_without_override() {
+        assert_eq!(
+            policy_path_for(None, Some("doug")),
+            Some(PathBuf::from(
+                "/Users/doug/Library/Application Support/ProxyBot/quic-policy"
+            ))
+        );
+        assert_eq!(
+            policy_path_for(Some(std::ffi::OsStr::new("")), Some("doug")),
+            {
+                Some(PathBuf::from(
+                    "/Users/doug/Library/Application Support/ProxyBot/quic-policy",
+                ))
+            }
+        );
+        assert_eq!(policy_path_for(None, None), None);
     }
 
     #[test]
