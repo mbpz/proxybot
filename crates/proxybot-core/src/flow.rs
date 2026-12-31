@@ -16,7 +16,7 @@
 //! client-trusted CA without pinning. An L3/L4 record never implies TLS
 //! termination, HTTP capture, payload storage or decryption.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::net::IpAddr;
 
 use serde::{Deserialize, Serialize};
@@ -183,6 +183,161 @@ pub enum FlowOutcome {
     Unknown,
 }
 
+/// Stable, payload-free traffic classes for aggregate L3/L4 observation.
+/// Every valid packet is counted under exactly one class derived from proven
+/// IP version/protocol/port metadata. Missing or unproven transport metadata
+/// stays in the per-IP-version `*_other` bucket instead of guessing a port.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FlowClass {
+    #[serde(rename = "ipv4_tcp_80")]
+    Ipv4Tcp80,
+    #[serde(rename = "ipv4_tcp_443")]
+    Ipv4Tcp443,
+    #[serde(rename = "ipv4_tcp_other")]
+    Ipv4TcpOther,
+    #[serde(rename = "ipv4_udp_53")]
+    Ipv4Udp53,
+    #[serde(rename = "ipv4_udp_443")]
+    Ipv4Udp443,
+    #[serde(rename = "ipv4_udp_other")]
+    Ipv4UdpOther,
+    #[serde(rename = "ipv4_other")]
+    Ipv4Other,
+    #[serde(rename = "ipv6_tcp_80")]
+    Ipv6Tcp80,
+    #[serde(rename = "ipv6_tcp_443")]
+    Ipv6Tcp443,
+    #[serde(rename = "ipv6_tcp_other")]
+    Ipv6TcpOther,
+    #[serde(rename = "ipv6_udp_53")]
+    Ipv6Udp53,
+    #[serde(rename = "ipv6_udp_443")]
+    Ipv6Udp443,
+    #[serde(rename = "ipv6_udp_other")]
+    Ipv6UdpOther,
+    #[serde(rename = "ipv6_icmpv6")]
+    Ipv6Icmpv6,
+    #[serde(rename = "ipv6_other")]
+    Ipv6Other,
+}
+
+impl FlowClass {
+    pub const ALL: [Self; 15] = [
+        Self::Ipv4Tcp80,
+        Self::Ipv4Tcp443,
+        Self::Ipv4TcpOther,
+        Self::Ipv4Udp53,
+        Self::Ipv4Udp443,
+        Self::Ipv4UdpOther,
+        Self::Ipv4Other,
+        Self::Ipv6Tcp80,
+        Self::Ipv6Tcp443,
+        Self::Ipv6TcpOther,
+        Self::Ipv6Udp53,
+        Self::Ipv6Udp443,
+        Self::Ipv6UdpOther,
+        Self::Ipv6Icmpv6,
+        Self::Ipv6Other,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ipv4Tcp80 => "ipv4_tcp_80",
+            Self::Ipv4Tcp443 => "ipv4_tcp_443",
+            Self::Ipv4TcpOther => "ipv4_tcp_other",
+            Self::Ipv4Udp53 => "ipv4_udp_53",
+            Self::Ipv4Udp443 => "ipv4_udp_443",
+            Self::Ipv4UdpOther => "ipv4_udp_other",
+            Self::Ipv4Other => "ipv4_other",
+            Self::Ipv6Tcp80 => "ipv6_tcp_80",
+            Self::Ipv6Tcp443 => "ipv6_tcp_443",
+            Self::Ipv6TcpOther => "ipv6_tcp_other",
+            Self::Ipv6Udp53 => "ipv6_udp_53",
+            Self::Ipv6Udp443 => "ipv6_udp_443",
+            Self::Ipv6UdpOther => "ipv6_udp_other",
+            Self::Ipv6Icmpv6 => "ipv6_icmpv6",
+            Self::Ipv6Other => "ipv6_other",
+        }
+    }
+
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Ipv4Tcp80 => 0,
+            Self::Ipv4Tcp443 => 1,
+            Self::Ipv4TcpOther => 2,
+            Self::Ipv4Udp53 => 3,
+            Self::Ipv4Udp443 => 4,
+            Self::Ipv4UdpOther => 5,
+            Self::Ipv4Other => 6,
+            Self::Ipv6Tcp80 => 7,
+            Self::Ipv6Tcp443 => 8,
+            Self::Ipv6TcpOther => 9,
+            Self::Ipv6Udp53 => 10,
+            Self::Ipv6Udp443 => 11,
+            Self::Ipv6UdpOther => 12,
+            Self::Ipv6Icmpv6 => 13,
+            Self::Ipv6Other => 14,
+        }
+    }
+
+    /// Classify a tuple using only proven fields. TCP/UDP without a proven
+    /// destination port (for example fragments) and unknown protocols stay in
+    /// `*_other`; no port is invented.
+    pub fn from_tuple(tuple: &FlowTuple) -> Option<Self> {
+        let destination_port = tuple.destination_port;
+        match tuple.ip_version {
+            IpVersion::Ipv4 => Some(match tuple.protocol {
+                IpProtocol::Tcp => match destination_port {
+                    Some(80) => Self::Ipv4Tcp80,
+                    Some(443) => Self::Ipv4Tcp443,
+                    Some(_) => Self::Ipv4TcpOther,
+                    None => Self::Ipv4Other,
+                },
+                IpProtocol::Udp => match destination_port {
+                    Some(53) => Self::Ipv4Udp53,
+                    Some(443) => Self::Ipv4Udp443,
+                    Some(_) => Self::Ipv4UdpOther,
+                    None => Self::Ipv4Other,
+                },
+                IpProtocol::Icmp | IpProtocol::Icmpv6 | IpProtocol::Other { .. } => Self::Ipv4Other,
+                // A valid IPv4 packet with an unknown transport protocol is
+                // still L3 evidence; it belongs to the conservative other
+                // bucket rather than being dropped from per-class totals.
+                IpProtocol::Unknown => Self::Ipv4Other,
+            }),
+            IpVersion::Ipv6 => Some(match tuple.protocol {
+                IpProtocol::Tcp => match destination_port {
+                    Some(80) => Self::Ipv6Tcp80,
+                    Some(443) => Self::Ipv6Tcp443,
+                    Some(_) => Self::Ipv6TcpOther,
+                    None => Self::Ipv6Other,
+                },
+                IpProtocol::Udp => match destination_port {
+                    Some(53) => Self::Ipv6Udp53,
+                    Some(443) => Self::Ipv6Udp443,
+                    Some(_) => Self::Ipv6UdpOther,
+                    None => Self::Ipv6Other,
+                },
+                IpProtocol::Icmpv6 => Self::Ipv6Icmpv6,
+                IpProtocol::Icmp | IpProtocol::Other { .. } => Self::Ipv6Other,
+                IpProtocol::Unknown => Self::Ipv6Other,
+            }),
+            IpVersion::Unknown => None,
+        }
+    }
+}
+
+/// Cumulative observed packets/bytes for one [`FlowClass`]. Both fields are
+/// optional so unavailable collectors remain unknown instead of zero.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlowClassCounter {
+    #[serde(default)]
+    pub packets: Option<u64>,
+    #[serde(default)]
+    pub bytes: Option<u64>,
+}
+
 /// One bounded, payload-free L3/L4 evidence record. All count/timestamp fields
 /// are optional so an unavailable source remains unknown top-to-bottom.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -257,6 +412,11 @@ pub struct FlowEvidenceCounters {
     pub l4_packets: Option<u64>,
     #[serde(default)]
     pub l4_bytes: Option<u64>,
+    /// Per-class cumulative L3 packet/byte observations. Empty means the
+    /// collector does not publish per-class data (or legacy unknown state),
+    /// never a fabricated zero.
+    #[serde(default)]
+    pub per_class: BTreeMap<FlowClass, FlowClassCounter>,
 }
 
 fn count_text(value: Option<u64>) -> String {
@@ -701,5 +861,163 @@ mod tests {
         assert!(!raw.contains("decrypted"));
         assert!(!raw.contains("payload"));
         assert!(!raw.contains("\"http\""));
+    }
+
+    #[test]
+    fn flow_class_taxonomy_covers_all_protocol_port_buckets_without_guessing() {
+        let cases = [
+            (
+                IpVersion::Ipv4,
+                IpProtocol::Tcp,
+                Some(80),
+                FlowClass::Ipv4Tcp80,
+            ),
+            (
+                IpVersion::Ipv4,
+                IpProtocol::Tcp,
+                Some(443),
+                FlowClass::Ipv4Tcp443,
+            ),
+            (
+                IpVersion::Ipv4,
+                IpProtocol::Tcp,
+                Some(22),
+                FlowClass::Ipv4TcpOther,
+            ),
+            (
+                IpVersion::Ipv4,
+                IpProtocol::Udp,
+                Some(53),
+                FlowClass::Ipv4Udp53,
+            ),
+            (
+                IpVersion::Ipv4,
+                IpProtocol::Udp,
+                Some(443),
+                FlowClass::Ipv4Udp443,
+            ),
+            (
+                IpVersion::Ipv4,
+                IpProtocol::Udp,
+                Some(123),
+                FlowClass::Ipv4UdpOther,
+            ),
+            (
+                IpVersion::Ipv4,
+                IpProtocol::Icmp,
+                None,
+                FlowClass::Ipv4Other,
+            ),
+            (
+                IpVersion::Ipv6,
+                IpProtocol::Tcp,
+                Some(80),
+                FlowClass::Ipv6Tcp80,
+            ),
+            (
+                IpVersion::Ipv6,
+                IpProtocol::Tcp,
+                Some(443),
+                FlowClass::Ipv6Tcp443,
+            ),
+            (
+                IpVersion::Ipv6,
+                IpProtocol::Tcp,
+                Some(8443),
+                FlowClass::Ipv6TcpOther,
+            ),
+            (
+                IpVersion::Ipv6,
+                IpProtocol::Udp,
+                Some(53),
+                FlowClass::Ipv6Udp53,
+            ),
+            (
+                IpVersion::Ipv6,
+                IpProtocol::Udp,
+                Some(443),
+                FlowClass::Ipv6Udp443,
+            ),
+            (
+                IpVersion::Ipv6,
+                IpProtocol::Udp,
+                Some(5353),
+                FlowClass::Ipv6UdpOther,
+            ),
+            (
+                IpVersion::Ipv6,
+                IpProtocol::Icmpv6,
+                None,
+                FlowClass::Ipv6Icmpv6,
+            ),
+            (
+                IpVersion::Ipv6,
+                IpProtocol::Other { number: 47 },
+                None,
+                FlowClass::Ipv6Other,
+            ),
+        ];
+        for (ip_version, protocol, destination_port, expected) in cases {
+            let tuple = FlowTuple {
+                ip_version,
+                protocol,
+                destination_port,
+                ..FlowTuple::default()
+            };
+            assert_eq!(FlowClass::from_tuple(&tuple), Some(expected));
+        }
+        assert_eq!(FlowClass::ALL.len(), cases.len());
+        for (index, class) in FlowClass::ALL.into_iter().enumerate() {
+            assert_eq!(class.index(), index);
+            let json = serde_json::to_value(class).unwrap();
+            assert_eq!(json, class.as_str());
+        }
+        // Unproven port/version never invents a port-specific or family class.
+        assert_eq!(
+            FlowClass::from_tuple(&tcp_tuple(Some(50000), None)),
+            Some(FlowClass::Ipv4Other)
+        );
+        assert_eq!(FlowClass::from_tuple(&FlowTuple::default()), None);
+        assert_eq!(
+            FlowClass::from_tuple(&FlowTuple {
+                ip_version: IpVersion::Ipv4,
+                protocol: IpProtocol::Unknown,
+                ..FlowTuple::default()
+            }),
+            Some(FlowClass::Ipv4Other)
+        );
+        assert_eq!(
+            FlowClass::from_tuple(&FlowTuple {
+                ip_version: IpVersion::Ipv6,
+                protocol: IpProtocol::Unknown,
+                ..FlowTuple::default()
+            }),
+            Some(FlowClass::Ipv6Other)
+        );
+    }
+
+    #[test]
+    fn per_class_counters_default_to_unknown_and_serialize_as_aggregate_only() {
+        let legacy: FlowEvidenceCounters =
+            serde_json::from_value(serde_json::json!({"l3_packets": 3})).unwrap();
+        assert!(legacy.per_class.is_empty());
+        assert_eq!(legacy.l3_packets, Some(3));
+
+        let mut counters = FlowEvidenceCounters::default();
+        counters.per_class.insert(
+            FlowClass::Ipv4Tcp80,
+            FlowClassCounter {
+                packets: Some(2),
+                bytes: Some(120),
+            },
+        );
+        let json = serde_json::to_value(&counters).unwrap();
+        assert_eq!(json["per_class"]["ipv4_tcp_80"]["packets"], 2);
+        assert_eq!(json["per_class"]["ipv4_tcp_80"]["bytes"], 120);
+        assert_eq!(json["l3_packets"], Value::Null);
+        let raw = serde_json::to_string(&counters).unwrap();
+        assert!(!raw.contains("source_ip"));
+        assert!(!raw.contains("destination_port"));
+        assert!(!raw.contains("payload"));
     }
 }

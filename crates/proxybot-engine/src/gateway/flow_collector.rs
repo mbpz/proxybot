@@ -7,12 +7,13 @@
 //! proves only what it directly observed. It never records payload bytes and
 //! never turns an observation into a `Forwarded` or `Relayed` claim.
 
+use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use proxybot_core::{
-    Confidence, DeviceTransport, EvidenceFreshness, EvidenceLayer, FlowDirection,
-    FlowEvidenceBuffer, FlowEvidenceCounters, FlowEvidenceSnapshot, FlowOutcome, FlowRecord,
-    FlowTuple, IdentitySource, IpProtocol, IpVersion,
+    Confidence, DeviceTransport, EvidenceFreshness, EvidenceLayer, FlowClass, FlowClassCounter,
+    FlowDirection, FlowEvidenceBuffer, FlowEvidenceCounters, FlowEvidenceSnapshot, FlowOutcome,
+    FlowRecord, FlowTuple, IdentitySource, IpProtocol, IpVersion,
 };
 
 /// Hard upper bound for a supervisor-owned in-memory flow table. Callers may
@@ -113,6 +114,8 @@ pub struct TunFlowCollector {
     l3_bytes: u64,
     l4_packets: u64,
     l4_bytes: u64,
+    class_packets: [u64; FlowClass::ALL.len()],
+    class_bytes: [u64; FlowClass::ALL.len()],
     freshness: EvidenceFreshness,
     updated_at_ms: Option<i64>,
 }
@@ -129,6 +132,8 @@ impl TunFlowCollector {
             l3_bytes: 0,
             l4_packets: 0,
             l4_bytes: 0,
+            class_packets: [0; FlowClass::ALL.len()],
+            class_bytes: [0; FlowClass::ALL.len()],
             freshness: EvidenceFreshness::Unknown,
             updated_at_ms: None,
         }
@@ -214,6 +219,11 @@ impl TunFlowCollector {
         }
         self.l3_packets = self.l3_packets.saturating_add(1);
         self.l3_bytes = self.l3_bytes.saturating_add(parsed.wire_bytes);
+        if let Some(class) = FlowClass::from_tuple(&parsed.tuple) {
+            let index = class.index();
+            self.class_packets[index] = self.class_packets[index].saturating_add(1);
+            self.class_bytes[index] = self.class_bytes[index].saturating_add(parsed.wire_bytes);
+        }
         if parsed.layer == EvidenceLayer::L4Flow {
             self.l4_packets = self.l4_packets.saturating_add(1);
             self.l4_bytes = self.l4_bytes.saturating_add(parsed.wire_bytes);
@@ -281,6 +291,8 @@ impl TunFlowCollector {
         self.l3_bytes = 0;
         self.l4_packets = 0;
         self.l4_bytes = 0;
+        self.class_packets = [0; FlowClass::ALL.len()];
+        self.class_bytes = [0; FlowClass::ALL.len()];
         self.freshness = EvidenceFreshness::Unavailable;
         self.updated_at_ms = None;
     }
@@ -317,12 +329,26 @@ impl TunFlowCollector {
             .filter(|record| record.layer == EvidenceLayer::L4Flow)
             .count() as u64;
         if self.have_valid_packet {
+            let per_class: BTreeMap<FlowClass, FlowClassCounter> = FlowClass::ALL
+                .into_iter()
+                .map(|class| {
+                    let index = class.index();
+                    (
+                        class,
+                        FlowClassCounter {
+                            packets: Some(self.class_packets[index]),
+                            bytes: Some(self.class_bytes[index]),
+                        },
+                    )
+                })
+                .collect();
             FlowEvidenceCounters {
                 l3_packets: Some(self.l3_packets),
                 l3_bytes: Some(self.l3_bytes),
                 l4_flows: Some(l4_flows),
                 l4_packets: Some(self.l4_packets),
                 l4_bytes: Some(self.l4_bytes),
+                per_class,
             }
         } else {
             FlowEvidenceCounters::default()
@@ -675,6 +701,23 @@ mod tests {
         TunPacketContext::observed(ts, direction)
     }
 
+    fn assert_class_totals_match_l3(snapshot: &FlowEvidenceSnapshot) {
+        let packets: u64 = snapshot
+            .counters
+            .per_class
+            .values()
+            .map(|counter| counter.packets.unwrap_or(0))
+            .sum();
+        let bytes: u64 = snapshot
+            .counters
+            .per_class
+            .values()
+            .map(|counter| counter.bytes.unwrap_or(0))
+            .sum();
+        assert_eq!(Some(packets), snapshot.counters.l3_packets);
+        assert_eq!(Some(bytes), snapshot.counters.l3_bytes);
+    }
+
     #[test]
     fn observes_ipv4_tcp_other_ports_and_aggregates_both_directions() {
         let mut collector = TunFlowCollector::new(8);
@@ -800,6 +843,12 @@ mod tests {
         assert_eq!(collector.stats().malformed_transport_packets, 0);
         assert_eq!(snapshot.counters.l3_packets, Some(3));
         assert_eq!(snapshot.counters.l4_packets, Some(1));
+        assert_class_totals_match_l3(&snapshot);
+        assert_eq!(
+            snapshot.counters.per_class[&FlowClass::Ipv6Other].packets,
+            Some(2),
+            "fragment with unknown ports and malformed AH both count as ipv6_other"
+        );
     }
 
     #[test]
@@ -850,6 +899,12 @@ mod tests {
         assert_eq!(record.tuple.kind(), TupleKind::Unknown);
         assert_eq!(collector.stats().fragmented_packets, 1);
         assert_eq!(collector.stats().malformed_transport_packets, 0);
+        let snapshot = collector.snapshot();
+        assert_class_totals_match_l3(&snapshot);
+        assert_eq!(
+            snapshot.counters.per_class[&FlowClass::Ipv4Other].packets,
+            Some(1)
+        );
     }
 
     #[test]
@@ -1160,6 +1215,7 @@ mod tests {
         assert_eq!(gone.freshness, EvidenceFreshness::Unavailable);
         assert!(gone.records.is_empty());
         assert_eq!(gone.counters.l3_packets, None);
+        assert!(gone.counters.per_class.is_empty());
         assert_eq!(gone.updated_at_ms, None);
         assert_eq!(collector.stats().valid_l3_packets, 1);
     }
@@ -1198,5 +1254,84 @@ mod tests {
         assert!(!aggregate_raw.contains("10.255.0.2"));
         assert!(!aggregate_raw.contains("40_000"));
         assert!(!aggregate_raw.contains("TOP-SECRET"));
+    }
+
+    #[test]
+    fn per_class_counters_cover_observed_ipv4_ipv6_and_account_for_every_packet() {
+        let mut collector = TunFlowCollector::new(8);
+        let ipv4_tcp_80 = ipv4_tcp([10, 255, 0, 2], [198, 51, 100, 1], 40_000, 80);
+        let ipv4_tcp_443 = ipv4_tcp([10, 255, 0, 2], [198, 51, 100, 1], 40_001, 443);
+        let ipv4_tcp_other = ipv4_tcp([10, 255, 0, 2], [198, 51, 100, 1], 40_002, 8080);
+        let ipv4_udp_53 = ipv4_udp([10, 255, 0, 2], [198, 51, 100, 1], 40_003, 53);
+        let ipv4_udp_443 = ipv4_udp([10, 255, 0, 2], [198, 51, 100, 1], 40_004, 443);
+        let ipv4_udp_other = ipv4_udp([10, 255, 0, 2], [198, 51, 100, 1], 40_005, 123);
+        let mut ipv4_icmp = vec![0u8; 20];
+        ipv4_icmp[0] = 0x45;
+        ipv4_icmp[2..4].copy_from_slice(&20u16.to_be_bytes());
+        ipv4_icmp[8] = 64;
+        ipv4_icmp[9] = 1;
+        let ipv6_udp_53 = ipv6_udp(17, &[], 40_006, 53);
+        let ipv6_udp_443 = ipv6_udp(17, &[], 40_007, 443);
+        let ipv6_udp_other = ipv6_udp(17, &[], 40_008, 5353);
+        let ipv6_icmpv6 = ipv6_udp(58, &[], 0, 0);
+        let ipv6_other = ipv6_udp(47, &[], 0, 0);
+        let packets = [
+            (&ipv4_tcp_80[..], FlowClass::Ipv4Tcp80),
+            (&ipv4_tcp_443[..], FlowClass::Ipv4Tcp443),
+            (&ipv4_tcp_other[..], FlowClass::Ipv4TcpOther),
+            (&ipv4_udp_53[..], FlowClass::Ipv4Udp53),
+            (&ipv4_udp_443[..], FlowClass::Ipv4Udp443),
+            (&ipv4_udp_other[..], FlowClass::Ipv4UdpOther),
+            (&ipv4_icmp[..], FlowClass::Ipv4Other),
+            (&ipv6_udp_53[..], FlowClass::Ipv6Udp53),
+            (&ipv6_udp_443[..], FlowClass::Ipv6Udp443),
+            (&ipv6_udp_other[..], FlowClass::Ipv6UdpOther),
+            (&ipv6_icmpv6[..], FlowClass::Ipv6Icmpv6),
+            (&ipv6_other[..], FlowClass::Ipv6Other),
+        ];
+        for (packet, expected) in packets {
+            let _ = collector.ingest(packet, &context(1, FlowDirection::DeviceToRemote));
+            let snapshot = collector.aggregate_snapshot();
+            let counter = snapshot
+                .counters
+                .per_class
+                .get(&expected)
+                .unwrap_or_else(|| panic!("missing class {expected:?}"));
+            assert_eq!(counter.packets, Some(1), "{expected:?}");
+            assert_eq!(counter.bytes, Some(packet.len() as u64), "{expected:?}");
+        }
+        let aggregate = collector.aggregate_snapshot();
+        assert_eq!(aggregate.records.len(), 0);
+        let class_packets: u64 = aggregate
+            .counters
+            .per_class
+            .values()
+            .map(|counter| counter.packets.unwrap_or(0))
+            .sum();
+        let class_bytes: u64 = aggregate
+            .counters
+            .per_class
+            .values()
+            .map(|counter| counter.bytes.unwrap_or(0))
+            .sum();
+        assert_eq!(class_packets, aggregate.counters.l3_packets.unwrap());
+        assert_eq!(class_bytes, aggregate.counters.l3_bytes.unwrap());
+        assert_eq!(aggregate.counters.per_class.len(), FlowClass::ALL.len());
+        for missing in [
+            FlowClass::Ipv6Tcp80,
+            FlowClass::Ipv6Tcp443,
+            FlowClass::Ipv6TcpOther,
+        ] {
+            assert_eq!(
+                aggregate.counters.per_class[&missing].packets,
+                Some(0),
+                "{missing:?}"
+            );
+        }
+        let raw = serde_json::to_string(&aggregate).unwrap();
+        assert!(!raw.contains("10.255.0.2"));
+        assert!(!raw.contains("198.51.100.1"));
+        assert!(!raw.contains("payload"));
+        assert!(!raw.contains("source_port"));
     }
 }

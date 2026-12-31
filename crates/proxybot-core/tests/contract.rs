@@ -623,12 +623,23 @@ fn gateway_flow_evidence_view_is_aggregate_only_and_never_claims_plaintext() {
     let now = 200_000;
     let mut snapshot = running_wireguard_snapshot();
     snapshot.flow_evidence = FlowEvidenceSummary {
-        counters: FlowEvidenceCounters {
-            l3_packets: Some(3),
-            l3_bytes: Some(180),
-            l4_flows: Some(1),
-            l4_packets: Some(2),
-            l4_bytes: Some(160),
+        counters: {
+            let mut counters = FlowEvidenceCounters {
+                l3_packets: Some(3),
+                l3_bytes: Some(180),
+                l4_flows: Some(1),
+                l4_packets: Some(2),
+                l4_bytes: Some(160),
+                ..FlowEvidenceCounters::default()
+            };
+            counters.per_class.insert(
+                FlowClass::Ipv4Tcp443,
+                FlowClassCounter {
+                    packets: Some(2),
+                    bytes: Some(160),
+                },
+            );
+            counters
         },
         freshness: EvidenceFreshness::Live,
         updated_at_ms: Some(2_500),
@@ -677,6 +688,13 @@ fn gateway_flow_evidence_view_is_aggregate_only_and_never_claims_plaintext() {
     assert_eq!(flow.counters.l4_flows, Some(1));
     assert_eq!(flow.counters.l4_packets, Some(2));
     assert_eq!(flow.counters.l4_bytes, Some(160));
+    assert_eq!(
+        flow.counters
+            .per_class
+            .get(&FlowClass::Ipv4Tcp443)
+            .and_then(|counter| counter.packets),
+        Some(2)
+    );
     assert_eq!(flow.updated_at_ms, Some(2_500));
     assert_eq!(
         flow.capture_error.as_deref(),

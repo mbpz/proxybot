@@ -355,6 +355,7 @@ mod tests {
                 l4_flows: Some(1),
                 l4_packets: Some(1),
                 l4_bytes: Some(60),
+                ..proxybot_core::FlowEvidenceCounters::default()
             },
             freshness: proxybot_core::EvidenceFreshness::Live,
             updated_at_ms: Some(1_500),

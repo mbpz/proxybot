@@ -253,16 +253,40 @@ counters = flow.get("counters")
 if not isinstance(counters, dict):
     print(f"flow_evidence phase={phase} counters_missing")
     sys.exit(1)
-expected_keys = {"l3_packets", "l3_bytes", "l4_flows", "l4_packets", "l4_bytes"}
-if set(counters.keys()) != expected_keys:
+required_keys = {"l3_packets", "l3_bytes", "l4_flows", "l4_packets", "l4_bytes"}
+allowed_keys = required_keys | {"per_class"}
+if not required_keys.issubset(counters.keys()) or set(counters.keys()) - allowed_keys:
     print(f"flow_evidence phase={phase} counter_keys={sorted(counters.keys())}")
     sys.exit(1)
-for key, value in counters.items():
+for key in required_keys:
+    value = counters.get(key)
     if value is not None and (
         not isinstance(value, int) or isinstance(value, bool) or value < 0
     ):
         print(f"flow_evidence phase={phase} bad_counter={key}")
         sys.exit(1)
+per_class = counters.get("per_class", {})
+allowed_classes = {
+    "ipv4_tcp_80", "ipv4_tcp_443", "ipv4_tcp_other",
+    "ipv4_udp_53", "ipv4_udp_443", "ipv4_udp_other",
+    "ipv4_other",
+    "ipv6_tcp_80", "ipv6_tcp_443", "ipv6_tcp_other",
+    "ipv6_udp_53", "ipv6_udp_443", "ipv6_udp_other",
+    "ipv6_icmpv6", "ipv6_other",
+}
+if not isinstance(per_class, dict) or set(per_class) - allowed_classes:
+    print(f"flow_evidence phase={phase} bad_per_class={per_class!r}")
+    sys.exit(1)
+for class_name, entry in per_class.items():
+    if not isinstance(entry, dict) or set(entry.keys()) != {"packets", "bytes"}:
+        print(f"flow_evidence phase={phase} bad_per_class_entry={class_name}")
+        sys.exit(1)
+    for key, value in entry.items():
+        if value is not None and (
+            not isinstance(value, int) or isinstance(value, bool) or value < 0
+        ):
+            print(f"flow_evidence phase={phase} bad_per_class_counter={class_name}.{key}")
+            sys.exit(1)
 freshness = flow.get("freshness")
 capture_error = state.get("flow_capture_error")
 ok = freshness == expected and capture_error in (None, "")

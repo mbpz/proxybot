@@ -9,7 +9,9 @@ use std::net::IpAddr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::flow::{EvidenceFreshness, FlowEvidenceCounters, FlowEvidenceSummary};
+use crate::flow::{
+    EvidenceFreshness, FlowClass, FlowClassCounter, FlowEvidenceCounters, FlowEvidenceSummary,
+};
 use crate::identity::PeerIdentity;
 use crate::traffic::{TrafficObservability, TrafficPolicy};
 
@@ -508,6 +510,10 @@ pub struct GatewayFlowCountersView {
     pub l4_packets: Option<u64>,
     #[serde(default)]
     pub l4_bytes: Option<u64>,
+    /// Aggregate per-class observations only; never per-flow endpoints,
+    /// ports or payload. Empty means unknown/unavailable.
+    #[serde(default)]
+    pub per_class: std::collections::BTreeMap<FlowClass, FlowClassCounter>,
 }
 
 impl From<&FlowEvidenceCounters> for GatewayFlowCountersView {
@@ -518,6 +524,7 @@ impl From<&FlowEvidenceCounters> for GatewayFlowCountersView {
             l4_flows: counters.l4_flows,
             l4_packets: counters.l4_packets,
             l4_bytes: counters.l4_bytes,
+            per_class: counters.per_class.clone(),
         }
     }
 }

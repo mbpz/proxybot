@@ -42,6 +42,24 @@
     ["l4_bytes", "L4 bytes"],
   ];
 
+  const FLOW_CLASSES = [
+    ["ipv4_tcp_80", "IPv4 TCP 80"],
+    ["ipv4_tcp_443", "IPv4 TCP 443"],
+    ["ipv4_tcp_other", "IPv4 TCP other"],
+    ["ipv4_udp_53", "IPv4 UDP 53"],
+    ["ipv4_udp_443", "IPv4 UDP 443"],
+    ["ipv4_udp_other", "IPv4 UDP other"],
+    ["ipv4_other", "IPv4 other"],
+    ["ipv6_tcp_80", "IPv6 TCP 80"],
+    ["ipv6_tcp_443", "IPv6 TCP 443"],
+    ["ipv6_tcp_other", "IPv6 TCP other"],
+    ["ipv6_udp_53", "IPv6 UDP 53"],
+    ["ipv6_udp_443", "IPv6 UDP 443"],
+    ["ipv6_udp_other", "IPv6 UDP other"],
+    ["ipv6_icmpv6", "IPv6 ICMPv6"],
+    ["ipv6_other", "IPv6 other"],
+  ];
+
   function textOrUnknown(value) {
     if (value === null || value === undefined || value === "") return "unknown";
     return String(value);
@@ -134,6 +152,30 @@
     }));
   }
 
+  function flowClassRows(perClass) {
+    const source = perClass || {};
+    return FLOW_CLASSES.map(([key, label]) => {
+      const entry = source[key] || {};
+      const packets = entry.packets;
+      const bytes = entry.bytes;
+      const unknown =
+        packets === null ||
+        packets === undefined ||
+        bytes === null ||
+        bytes === undefined;
+      return {
+        key,
+        label,
+        packets,
+        bytes,
+        value: unknown
+          ? "unknown"
+          : `${formatCount(packets)} / ${formatBytes(bytes)}`,
+        unknown,
+      };
+    });
+  }
+
   function flowFreshnessText(flow, nowMs) {
     if (!flow) return "unknown (no L3/L4 observation)";
     const freshness = textOrUnknown(flow.freshness);
@@ -157,11 +199,17 @@
     const source = flow || {};
     const scope = textOrUnknown(source.scope);
     const applicationPlaintext = source.application_plaintext === true;
+    const perClass =
+      (source.counters && source.counters.per_class) || {};
+    const classRows = Object.keys(perClass).length
+      ? flowClassRows(perClass)
+      : [];
     return {
       freshness: textOrUnknown(source.freshness),
       freshness_text: flowFreshnessText(flow || null, nowMs),
       counters: source.counters || {},
       rows: flowCounterRows(source.counters),
+      class_rows: classRows,
       capture_error: source.capture_error || null,
       scope,
       scope_text: flowScopeText(scope, applicationPlaintext),
@@ -290,6 +338,7 @@
     counterRows,
     freshnessText,
     flowCounterRows,
+    flowClassRows,
     flowFreshnessText,
     flowScopeText,
     flowEvidenceView,
