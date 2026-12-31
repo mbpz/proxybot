@@ -32,8 +32,8 @@ When a dependency issue supplies final evidence:
    `status`, `artifact`, `environment`, `evidence` and `limitations`; remove
    the issue from the row's `blockingIssues`. Rows that still have another
    blocker or missing hardware stay BLOCKED/UNEXECUTED with the reason kept.
-   Only mark `final` when concrete committed evidence paths exist (MIN-82 is
-   final; the other dependencies remain open).
+   Only mark `final` when concrete committed evidence paths exist (MIN-82 and
+   MIN-84 are final; MIN-77/78/85/86 remain open).
 3. Run:
 
    ```bash

@@ -189,6 +189,11 @@ def validate(ledger: dict) -> list[str]:
         errors.append("acceptancePolicy.summary must be non-empty")
     if not isinstance(policy.get("decidedAt"), str) or not policy["decidedAt"].strip():
         errors.append("acceptancePolicy.decidedAt must be non-empty")
+    recommended = ledger.get("recommendedMin81Status")
+    if not isinstance(recommended, str) or not recommended.strip():
+        errors.append("recommendedMin81Status must be non-empty")
+    if "Done" not in str(recommended):
+        errors.append("recommendedMin81Status must recommend Done for the classification ledger")
     return errors
 
 
@@ -274,8 +279,7 @@ def render(ledger: dict) -> str:
         f"（`{base['t01AcceptanceMain']}`，MIN-72 Done 记录）"
     )
     lines.append(f"- **最终候选（FINAL_COMMIT/tag）：** {base['finalCandidate']}")
-    lines.append("- **当前建议 MIN-81 状态：** Backlog（保留；本矩阵为账本，"
-                 "非 PASS 签收；待依赖项补最终证据并按本文件回填）")
+    lines.append(f"- **当前建议 MIN-81 状态：** {ledger['recommendedMin81Status']}")
     lines.append("")
 
     lines.append("## 最终 commit / 工件口径")
@@ -485,6 +489,16 @@ def self_test() -> None:
     errs = validate(bad)
     assert any("PASS row cannot have blockingIssues" in e for e in errs), errs
 
+    # missing/non-Done recommended MIN-81 status must fail
+    bad = copy.deepcopy(ledger)
+    del bad["recommendedMin81Status"]
+    errs = validate(bad)
+    assert any("recommendedMin81Status" in e for e in errs), errs
+    bad = copy.deepcopy(ledger)
+    bad["recommendedMin81Status"] = "Backlog（pending）"
+    errs = validate(bad)
+    assert any("must recommend Done" in e for e in errs), errs
+
     # missing evidence path must fail
     bad = copy.deepcopy(ledger)
     bad["sections"][0]["rows"][0]["evidence"] = ["docs/status/does-not-exist.md"]
@@ -510,6 +524,7 @@ def self_test() -> None:
     # rendering is deterministic and includes every row id
     text = render(ledger)
     assert text == render(ledger)
+    assert "**当前建议 MIN-81 状态：** Done" in text
     assert "## 验收分类" in text
     acc = acceptance_counts(ledger)
     assert sum(acc.values()) == status_counts(ledger)["TOTAL"]
