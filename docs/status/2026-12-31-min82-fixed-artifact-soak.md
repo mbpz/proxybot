@@ -29,7 +29,7 @@
 - 最终 daemon RSS 5,728 KiB、FD 15、线程 12；proxy RSS 9,200 KiB、FD 25、线程 23。
 - 旧版默认 `Store.list()` 只返回前 200 行，首次运行末尾因此误报；改为 keyset
   分页读取完整本地保留窗口后复跑 PASS。该分页修正和测试结果见
-  `r10b-1800-pass.log`。
+  [`r10b-1800-pass.log`](evidence/min82/2026-12-31-fixed-artifact-soak/r10b-1800-pass.txt)。
 
 ## 单 daemon 60 分钟墙钟负载
 
@@ -44,12 +44,13 @@
 - **测试末尾的旧断言返回 FAIL**：它要求 29,646 条历史仍全部存在，但 SQLite
   按产品设计只保留最新 `MAX_ROWS=5,000` 行。实际查询得到恰好 5,000 行；daemon 的
   单调 counters 已证明 29,646 轮均实际观测。完整日志保留为
-  `r10b-wallclock-60m-v2.log`，不把这条旧断言伪写成 PASS。
+  [`r10b-wallclock-60m-v2.log`](evidence/min82/2026-12-31-fixed-artifact-soak/r10b-wallclock-60m-v2.txt)，
+  不把这条旧断言伪写成 PASS。
 - 测试已改为验证：保留行数恰为 `min(completed_rounds, MAX_ROWS)`，内容恰为最新
   有界窗口，且窗口内每条身份都是 gateway / wireguard_peer / confirmed。随后用
   **5,200 轮**（故意超过 5,000）在新 CI 工件上复跑：`621.57 s` PASS，HTTP/TCP/DNS
   各 5,200，active/dropped/failures 0，最终保留并逐 path 校验最新 5,000 条；
-  日志见 `r10b-5200-v2.log`。
+  日志见 [`r10b-5200-v2.log`](evidence/min82/2026-12-31-fixed-artifact-soak/r10b-5200-v2.txt)。
 
 ## 高负载真实窗口 GUI 60 分钟
 
@@ -72,7 +73,11 @@ theme-toggle、Traffic、Devices、Gateway、Setup 导航，尾段执行 refresh
 - 正常清理：`phase=stopped`、`tasks_stopped=true`、`bridge_closed=true`、
   `bridge_running=false`、`bridge_joined=true`、`quit_cleanup_count=1`，最后事件
   `quit cleanup complete`；随机端口已释放，无残留 GUI/daemon。
-- 原始结构化证据：`gui-60m/summary.json`、`resources.jsonl`、`status.json`、`gui.log`。
+- 原始结构化证据：
+  [`gui-60m/summary.json`](evidence/min82/2026-12-31-fixed-artifact-soak/gui-60m/summary.json)、
+  [`resources.jsonl`](evidence/min82/2026-12-31-fixed-artifact-soak/gui-60m/resources.jsonl)、
+  [`status.json`](evidence/min82/2026-12-31-fixed-artifact-soak/gui-60m/status.json)、
+  `gui.log`（该日志未归档到本目录）。
 
 ## 证据边界
 

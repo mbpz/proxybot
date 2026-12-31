@@ -21,14 +21,27 @@ verification, and physical-device/root-isolated acceptance. Hosted CI is not
 physical-device evidence.
 
 **FULLTEST-T10 / MIN-81 platform and browser coverage matrix (2026-12-31,
-audit baseline `main@e6abdf2`, T01 acceptance baseline `main@7e74494`):**
+audit baseline `main@236fb43`, T01 acceptance baseline `main@7e74494`):**
 `docs/status/2026-12-31-t10-platform-browser-coverage-matrix.md`
 (machine-readable ledger `docs/status/evidence/t10/platform-coverage-matrix.json`,
 generated/checked by `scripts/t10_platform_matrix.py`; 50 cells:
-22 PASS / 4 FAIL / 6 BLOCKED / 4 NOT_APPLICABLE / 3 CANCELED /
-11 UNEXECUTED). Non-PASS cells keep their reasons and the cells still
-depending on MIN-77 / 78 / 82 / 84 / 85 / 86 are listed with their final
-evidence slots.
+24 PASS / 1 FAIL / 8 BLOCKED / 4 NOT_APPLICABLE / 3 CANCELED /
+10 UNEXECUTED; acceptance classification for current closeout — 6
+`release-blocking` / 23 `auto-covered` / 21 `outside-acceptance`). Non-PASS
+cells keep their reasons; the per-row `acceptanceClass` column and `验收分类`
+summary record the supervisor's 2026-12-31 20:12 classification. M1 is active
+scope per ADR-0022 (Accepted, owner 2026-12-31), and MIN-86/T15 stays
+product-blocking because WP3–WP7 collection/routing-outcome/DNS/QUIC/IPv6/
+conditional-plaintext and real-device evidence are incomplete, not because
+scope is unresolved. MIN-82 is Done (`final` dependency); MIN-77 / 78 / 84 /
+85 / 86 remain `open` and their evidence slots list what is still missing.
+Root Gateway CI prior equivalent-code evidence is green on PR #87 feature
+HEAD `fe703ae` (run 52961631111, PASS=241 FAIL=0, TEST COMPLETE PASS=22
+FAIL=0), but main@236fb43 run 52964317326 FAILED (PASS=239 FAIL=2, only
+Section E external PF reference ownership; artifact
+gateway-root-validation-52964317326-1), so `mac-arm64-gateway-root-ci` is
+recorded as FAIL/retry-needed and is not claimed as main 236fb43 PASS; the
+e6abdf2 root failure is retained as history.
 
 **Published 2.2.0 (2026-12-27):** `minimal-v2.2.0` is live as an unsigned
 community release (GitHub Release `ProxyBot CLI v2.2.0`, published
