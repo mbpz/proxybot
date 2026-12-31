@@ -63,6 +63,49 @@ jobs:
         timeout-minutes: 3
         run: python3 .github/scripts/gateway_root_validation_artifact_test.py
 
+      - name: Probe passwordless sudo
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/proxybot-gateway-root"
+          { sw_vers; uname -a; id; } | tee "$LOG/os-probe.txt"
+          if ! sudo -n true >"$LOG/sudo-probe.txt" 2>&1; then
+            echo "CAPABILITY_RESULT: FAIL (passwordless sudo unavailable)" | tee -a "$LOG/sudo-probe.txt"
+            exit 1
+          fi
+          echo "CAPABILITY_RESULT: SUDO_OK" | tee -a "$LOG/sudo-probe.txt"
+
+      - name: Run real TUN pcap smoke (root)
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/proxybot-gateway-root"
+          BIN="$PWD/minimal/target/release/proxybot"
+          if ! sudo -n env PATH="$PATH" "$BIN" tun-pcap-smoke --timeout-ms 5000 \
+            >"$LOG/tun-pcap-smoke.log" 2>&1; then
+            echo "TUN_PCAP_SMOKE_RESULT: FAIL (see tun-pcap-smoke.log)" | tee -a "$LOG/tun-pcap-smoke.log"
+            cat "$LOG/tun-pcap-smoke.log"
+            exit 1
+          fi
+          cat "$LOG/tun-pcap-smoke.log"
+
+      - name: Run real IPv6 TUN/pf smoke (root)
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/proxybot-gateway-root"
+          BIN="$PWD/minimal/target/release/proxybot"
+          if ! sudo -n env PATH="$PATH" "$BIN" tun-ipv6-smoke --timeout-ms 5000 \
+            >"$LOG/tun-ipv6-smoke.log" 2>&1; then
+            echo "TUN_IPV6_SMOKE_RESULT: FAIL (see tun-ipv6-smoke.log)" | tee -a "$LOG/tun-ipv6-smoke.log"
+            cat "$LOG/tun-ipv6-smoke.log"
+            exit 1
+          fi
+          cat "$LOG/tun-ipv6-smoke.log"
+
       - name: Run workspace crate tests
         shell: bash
         timeout-minutes: 20
@@ -125,49 +168,6 @@ jobs:
             exit 1
           fi
           echo "ProxyBot server ready pid=$PID"
-
-      - name: Probe passwordless sudo
-        shell: bash
-        timeout-minutes: 2
-        run: |
-          set -euo pipefail
-          LOG="$RUNNER_TEMP/proxybot-gateway-root"
-          { sw_vers; uname -a; id; } | tee "$LOG/os-probe.txt"
-          if ! sudo -n true >"$LOG/sudo-probe.txt" 2>&1; then
-            echo "CAPABILITY_RESULT: FAIL (passwordless sudo unavailable)" | tee -a "$LOG/sudo-probe.txt"
-            exit 1
-          fi
-          echo "CAPABILITY_RESULT: SUDO_OK" | tee -a "$LOG/sudo-probe.txt"
-
-      - name: Run real TUN pcap smoke (root)
-        shell: bash
-        timeout-minutes: 3
-        run: |
-          set -euo pipefail
-          LOG="$RUNNER_TEMP/proxybot-gateway-root"
-          BIN="$PWD/minimal/target/release/proxybot"
-          if ! sudo -n env PATH="$PATH" "$BIN" tun-pcap-smoke --timeout-ms 5000 \
-            >"$LOG/tun-pcap-smoke.log" 2>&1; then
-            echo "TUN_PCAP_SMOKE_RESULT: FAIL (see tun-pcap-smoke.log)" | tee -a "$LOG/tun-pcap-smoke.log"
-            cat "$LOG/tun-pcap-smoke.log"
-            exit 1
-          fi
-          cat "$LOG/tun-pcap-smoke.log"
-
-      - name: Run real IPv6 TUN/pf smoke (root)
-        shell: bash
-        timeout-minutes: 3
-        run: |
-          set -euo pipefail
-          LOG="$RUNNER_TEMP/proxybot-gateway-root"
-          BIN="$PWD/minimal/target/release/proxybot"
-          if ! sudo -n env PATH="$PATH" "$BIN" tun-ipv6-smoke --timeout-ms 5000 \
-            >"$LOG/tun-ipv6-smoke.log" 2>&1; then
-            echo "TUN_IPV6_SMOKE_RESULT: FAIL (see tun-ipv6-smoke.log)" | tee -a "$LOG/tun-ipv6-smoke.log"
-            cat "$LOG/tun-ipv6-smoke.log"
-            exit 1
-          fi
-          cat "$LOG/tun-ipv6-smoke.log"
 
       - name: Run isolated root Gateway validation
         shell: bash
