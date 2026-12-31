@@ -195,6 +195,19 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         source_name: source_name.clone(),
         target_name: args.target_tun.as_ref().map(|_| target_name.clone()),
     };
+    if let Ok(main_rules) = command_output("pfctl", &["-sr"]) {
+        for line in main_rules.lines().take(8) {
+            println!("TUN_IPV6_SMOKE: main_pf_rule {line}");
+        }
+        println!(
+            "TUN_IPV6_SMOKE: main_anchor_reference={}",
+            if main_rules.contains("anchor \"com.apple/*\"") {
+                "present"
+            } else {
+                "absent"
+            }
+        );
+    }
     let pf_check = Command::new("pfctl")
         .args(["-n", "-f", conf.to_str().unwrap_or_default()])
         .output()
