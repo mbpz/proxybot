@@ -20,6 +20,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG_DIR="${GATEWAY_ROOT_LOG_DIR:-/tmp/proxybot-gateway-root-$(date +%Y%m%d-%H%M%S)}"
 BIN="${PROXYBOT_BIN:-$ROOT/minimal/target/release/proxybot}"
 SINGBOX="${PROXYBOT_SINGBOX_BIN:-}"
+PROFILE_DIR="${GATEWAY_ROOT_PROFILE_DIR:-${PROXYBOT_DATA_DIR:-}}"
 STATE_DIR="/tmp/proxybot-gateway"
 STATE_FILE="$STATE_DIR/state.json"
 PLIST="/Library/LaunchDaemons/com.proxybot.gateway.plist"
@@ -30,6 +31,9 @@ PASS=0
 FAIL=0
 CAPABILITY_OK=1
 INITIAL_FORWARDING=""
+INITIAL_PF_ENABLED=""
+EXTERNAL_PF_TOKEN=""
+PROBE_PF_TOKEN=""
 CLEANUP_OWNED=0
 PROBE_ANCHOR_CREATED=0
 
@@ -51,6 +55,9 @@ Would:
     injected recovery failure, verify retained recovery_failed/non-zero, retry
     uninstall-service without injection, and verify pf anchors empty/utun6 gone/
     forwarding=0/Mac HTTPS reachable
+  - verify enforced PF (Status Enabled + anchor), profile-bound handoff identity,
+    heartbeat fail-closed, supervisor crash/stale stop recovery, repeated
+    stop/restart and PF enable-reference ownership, with lease/process cleanup
   - only after capability/precondition success acquire cleanup ownership, then
     clean up only gateway/pf/service state owned by this validation and write
     logs under the log directory
@@ -80,11 +87,263 @@ run_timeout() {
   fi
 }
 
+pf_status_enabled_now() {
+  pfctl -s info 2>&1 | grep -q '^Status: Enabled'
+}
+
+pf_status_matches_initial() {
+  if [ "$INITIAL_PF_ENABLED" = "1" ]; then
+    pf_status_enabled_now
+  else
+    ! pf_status_enabled_now
+  fi
+}
+
+lease_probe() {
+  python3 - <<'PY'
+import fcntl
+import os
+import sys
+
+path = "/tmp/proxybot-gateway-backend.lease"
+if not os.path.exists(path):
+    print("free")
+    sys.exit(0)
+try:
+    fd = os.open(path, os.O_RDWR)
+except OSError:
+    print("unavailable")
+    sys.exit(2)
+try:
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    print("free")
+except BlockingIOError:
+    print("held")
+finally:
+    os.close(fd)
+PY
+}
+
+state_field() {
+  python3 - "$STATE_FILE" "$1" <<'PY'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        state = json.load(handle)
+except Exception:
+    sys.exit(1)
+value = state.get(sys.argv[2])
+if value is None:
+    sys.exit(1)
+if isinstance(value, bool):
+    print("true" if value else "false")
+else:
+    print(value)
+PY
+}
+
+wait_state_field() {
+  local field="$1" expected="$2" timeout="${3:-20}" i
+  for i in $(seq 1 $((timeout * 2))); do
+    if [ "$(state_field "$field" 2>/dev/null || true)" = "$expected" ]; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
+wait_pf_unhealthy_recovery() {
+  local i
+  for i in $(seq 1 30); do
+    case "$(state_field state 2>/dev/null || true)" in
+      exited|stopped|recovery_failed)
+        if [ "$(state_field exit_reason 2>/dev/null || true)" = "pf_unhealthy" ]; then
+          return 0
+        fi
+        ;;
+    esac
+    sleep 0.5
+  done
+  return 1
+}
+
+check_clean_processes_and_lease() {
+  local phase="$1"
+  if [ "$(lease_probe)" = "free" ]; then
+    pass "$phase: backend lease is free"
+  else
+    fail "$phase: backend lease is still held/unavailable"
+  fi
+  if pgrep -f 'proxybot gateway supervise' >/dev/null 2>&1 \
+    || pgrep -f 'proxybot gateway service' >/dev/null 2>&1 \
+    || pgrep -f 'sing-box run -c /tmp/proxybot-gateway' >/dev/null 2>&1; then
+    fail "$phase: gateway/supervisor/sing-box process remains"
+    pgrep -fl 'proxybot gateway|sing-box run -c /tmp/proxybot-gateway' 2>/dev/null || true
+  else
+    pass "$phase: no gateway/supervisor/sing-box process remains"
+  fi
+  if lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | grep -q 'sing-box'; then
+    fail "$phase: sing-box TCP listener remains"
+  else
+    pass "$phase: no sing-box TCP listener remains"
+  fi
+  if lsof -nP -iUDP 2>/dev/null | grep -q 'sing-box'; then
+    fail "$phase: sing-box UDP listener remains"
+  else
+    pass "$phase: no sing-box UDP listener remains"
+  fi
+  if curl -fsS -m 3 http://127.0.0.1:8899/api/setup >/dev/null 2>&1; then
+    pass "$phase: Lite server API remains reachable"
+  else
+    fail "$phase: Lite server API became unreachable"
+  fi
+}
+
+state_is_clean_stopped() {
+  python3 - "$STATE_FILE" <<'PY'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        state = json.load(handle)
+except Exception:
+    sys.exit(1)
+ok = (
+    state.get("state") == "stopped"
+    and state.get("recovery_status") == "success"
+    and not state.get("recovery_errors")
+)
+sys.exit(0 if ok else 1)
+PY
+}
+
+start_singbox_profile() {
+  local phase="$1"
+  run_timeout 120 env PROXYBOT_DATA_DIR="$PROFILE_DIR" PROXYBOT_SINGBOX_BIN="$SINGBOX" \
+    "$BIN" gateway start --singbox "$SINGBOX" --client-ip 192.168.3.235 \
+    >"$LOG_DIR/recovery-start-${phase}.log" 2>&1
+  local rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "start ($phase) returned 0"
+  else
+    fail "start ($phase) rc=$rc"
+  fi
+  return "$rc"
+}
+
+assert_running_healthy() {
+  local phase="$1"
+  if run_timeout 30 "$BIN" gateway status \
+    >"$LOG_DIR/recovery-status-${phase}.log" 2>&1 \
+    && grep -q '^gateway: running' "$LOG_DIR/recovery-status-${phase}.log"; then
+    pass "$phase: gateway status reports running"
+  else
+    fail "$phase: gateway status does not report running"
+  fi
+  if [ "$(state_field state 2>/dev/null || true)" = "running" ] \
+    && [ "$(state_field pf_active 2>/dev/null || true)" = "true" ]; then
+    pass "$phase: state=running with pf_active proof"
+  else
+    fail "$phase: state running/pf_active proof missing"
+  fi
+  if [ -n "$(state_field pf_enable_token 2>/dev/null || true)" ]; then
+    pass "$phase: state retains PF enable reference token"
+  else
+    fail "$phase: state missing PF enable token"
+  fi
+  if run_timeout 10 pfctl -s info >"$LOG_DIR/recovery-pf-info-${phase}.log" 2>&1 \
+    && grep -q '^Status: Enabled' "$LOG_DIR/recovery-pf-info-${phase}.log"; then
+    pass "$phase: PF Status Enabled"
+  else
+    fail "$phase: PF Status not Enabled"
+  fi
+  if run_timeout 10 pfctl -a com.apple/proxybot-tun -sr \
+    >"$LOG_DIR/recovery-pf-anchor-${phase}.log" 2>&1 \
+    && grep -Eq '^[[:space:]]*(pass|block) ' "$LOG_DIR/recovery-pf-anchor-${phase}.log"; then
+    pass "$phase: PF anchor has rules"
+  else
+    fail "$phase: PF anchor empty"
+  fi
+  if [ "$(sysctl -n net.inet.ip.forwarding 2>/dev/null)" = "1" ]; then
+    pass "$phase: forwarding=1"
+  else
+    fail "$phase: forwarding not 1"
+  fi
+  if ifconfig utun6 >/dev/null 2>&1; then
+    pass "$phase: utun6 present"
+  else
+    fail "$phase: utun6 missing"
+  fi
+  if [ "$(lease_probe)" = "held" ] \
+    && grep -q '"backend":"singbox"' /tmp/proxybot-gateway-backend.lease 2>/dev/null; then
+    pass "$phase: backend lease held by singbox"
+  else
+    fail "$phase: backend lease not visibly held by singbox"
+  fi
+  if [ -f "$PROFILE_DIR/gateway-handoff.json" ] \
+    && [ "$(stat -f '%Lp' "$PROFILE_DIR/gateway-handoff.json" 2>/dev/null)" = "600" ]; then
+    pass "$phase: profile handoff key exists with mode 600"
+  else
+    fail "$phase: profile handoff key missing or mode not 600"
+  fi
+  if pgrep -f 'proxybot gateway supervise' >/dev/null 2>&1 \
+    && pgrep -f 'sing-box run -c /tmp/proxybot-gateway' >/dev/null 2>&1; then
+    pass "$phase: supervisor and sing-box processes present"
+  else
+    fail "$phase: supervisor or sing-box process missing"
+  fi
+}
+
+assert_clean_stopped() {
+  local phase="$1"
+  local check_pf="${2:-yes}"
+  if run_timeout 30 "$BIN" gateway status \
+    >"$LOG_DIR/recovery-status-${phase}-stopped.log" 2>&1 \
+    && grep -q '^gateway: stopped' "$LOG_DIR/recovery-status-${phase}-stopped.log"; then
+    pass "$phase: gateway status reports stopped"
+  else
+    fail "$phase: gateway status does not report stopped"
+  fi
+  if state_is_clean_stopped; then
+    pass "$phase: state=stopped recovery=success errors=none"
+  else
+    fail "$phase: state did not converge to clean stopped"
+  fi
+  check_clean_network "$phase"
+  if [ "$check_pf" = "yes" ]; then
+    if pf_status_matches_initial; then
+      pass "$phase: PF status restored to initial"
+    else
+      fail "$phase: PF status differs from initial"
+    fi
+  else
+    pass "$phase: PF status intentionally owned by external reference"
+  fi
+  check_clean_processes_and_lease "$phase"
+  if [ ! -e "$PROFILE_DIR/gateway-handoff.json" ]; then
+    pass "$phase: profile handoff key removed"
+  else
+    fail "$phase: profile handoff key remains"
+  fi
+}
+
 cleanup() {
   local rc=$?
   trap - EXIT INT TERM
   set +e
   section "cleanup"
+  if [ -n "$EXTERNAL_PF_TOKEN" ]; then
+    pfctl -X "$EXTERNAL_PF_TOKEN" >>"$LOG_DIR/cleanup.log" 2>&1
+    EXTERNAL_PF_TOKEN=""
+  fi
+  if [ -n "$PROBE_PF_TOKEN" ]; then
+    pfctl -X "$PROBE_PF_TOKEN" >>"$LOG_DIR/cleanup.log" 2>&1
+    PROBE_PF_TOKEN=""
+  fi
   if [ "$CLEANUP_OWNED" = "1" ]; then
     if [ -n "${BIN:-}" ] && [ -x "$BIN" ]; then
       run_timeout 60 "$BIN" gateway stop >>"$LOG_DIR/cleanup.log" 2>&1
@@ -128,6 +387,10 @@ fi
 [ -x "$BIN" ] || { fail "proxybot binary missing: $BIN"; exit 2; }
 if [ -z "$SINGBOX" ] || [ ! -x "$SINGBOX" ]; then
   fail "sing-box binary missing; set PROXYBOT_SINGBOX_BIN"
+  exit 2
+fi
+if [ -z "$PROFILE_DIR" ] || [ ! -d "$PROFILE_DIR" ]; then
+  fail "isolated profile missing; set GATEWAY_ROOT_PROFILE_DIR (or PROXYBOT_DATA_DIR) to the profile started with --data-dir"
   exit 2
 fi
 for tool in pfctl launchctl sysctl ifconfig curl python3 route; do
@@ -175,6 +438,13 @@ fi
 
 if run_timeout 10 pfctl -s info >"$LOG_DIR/pf-info.log" 2>&1; then
   pass "pfctl query works"
+  if grep -q '^Status: Enabled' "$LOG_DIR/pf-info.log"; then
+    INITIAL_PF_ENABLED="1"
+    echo "initial PF status: Enabled"
+  else
+    INITIAL_PF_ENABLED="0"
+    echo "initial PF status: Disabled"
+  fi
 else
   fail "pfctl query failed"
   CAPABILITY_OK=0
@@ -224,6 +494,66 @@ echo "CAPABILITY_RESULT: PASS"
 CLEANUP_OWNED=1
 printf 'owned\n' >"$LOG_DIR/cleanup-owned"
 echo "CLEANUP_OWNED: 1 (marker written; only this validation's state may be cleaned)"
+
+section "PF command probe (real macOS pfctl output streams)"
+PF_ENABLE_OUT="$(mktemp "${TMPDIR:-/tmp}/proxybot-pf-enable-out.XXXXXX")"
+PF_ENABLE_ERR="$(mktemp "${TMPDIR:-/tmp}/proxybot-pf-enable-err.XXXXXX")"
+PF_INFO_OUT="$(mktemp "${TMPDIR:-/tmp}/proxybot-pf-info-out.XXXXXX")"
+PF_INFO_ERR="$(mktemp "${TMPDIR:-/tmp}/proxybot-pf-info-err.XXXXXX")"
+run_timeout 10 pfctl -E >"$PF_ENABLE_OUT" 2>"$PF_ENABLE_ERR"
+PF_ENABLE_RC=$?
+{
+  echo "command: pfctl -E"
+  echo "exit_code: $PF_ENABLE_RC"
+  echo "--- stdout ---"
+  sed -E 's/(Token : )[0-9]+/\1[REDACTED]/' "$PF_ENABLE_OUT"
+  echo "--- stderr ---"
+  sed -E 's/(Token : )[0-9]+/\1[REDACTED]/' "$PF_ENABLE_ERR"
+} >"$LOG_DIR/pf-enable-probe.log"
+if [ "$PF_ENABLE_RC" -eq 0 ]; then
+  PROBE_PF_TOKEN="$(awk '/Token :/ {print $3; exit}' "$PF_ENABLE_OUT" "$PF_ENABLE_ERR")"
+  case "$PROBE_PF_TOKEN" in
+    ''|*[!0-9]*)
+      fail "pfctl -E exit=0 but output has no numeric token"
+      PROBE_PF_TOKEN=""
+      ;;
+    *)
+      pass "pfctl -E exit=0 printed a numeric enable token"
+      ;;
+  esac
+  run_timeout 10 pfctl -s info >"$PF_INFO_OUT" 2>"$PF_INFO_ERR"
+  PF_INFO_RC=$?
+  {
+    echo "command: pfctl -s info"
+    echo "exit_code: $PF_INFO_RC"
+    echo "--- stdout ---"
+    cat "$PF_INFO_OUT"
+    echo "--- stderr ---"
+    cat "$PF_INFO_ERR"
+  } >"$LOG_DIR/pf-info-enabled-probe.log"
+  if [ "$PF_INFO_RC" -eq 0 ] \
+    && grep -q '^Status: Enabled' "$LOG_DIR/pf-info-enabled-probe.log"; then
+    pass "pfctl -s info after -E reports Status: Enabled"
+  else
+    fail "pfctl -s info after -E did not report Status: Enabled"
+  fi
+  if [ -n "$PROBE_PF_TOKEN" ]; then
+    if run_timeout 10 pfctl -X "$PROBE_PF_TOKEN" >"$LOG_DIR/pf-release-probe.log" 2>&1; then
+      pass "pfctl -X released the probe enable token"
+    else
+      fail "pfctl -X could not release the probe enable token"
+    fi
+    PROBE_PF_TOKEN=""
+  fi
+  if pf_status_matches_initial; then
+    pass "PF status restored to initial after probe release"
+  else
+    fail "PF status not restored to initial after probe release"
+  fi
+else
+  fail "pfctl -E probe failed (rc=$PF_ENABLE_RC)"
+fi
+rm -f "$PF_ENABLE_OUT" "$PF_ENABLE_ERR" "$PF_INFO_OUT" "$PF_INFO_ERR"
 
 section "A. non-interactive launchd lifecycle test"
 set +e
@@ -552,6 +882,178 @@ else
 fi
 check_clean_network "after crash/uninstall retry"
 run_timeout 30 "$BIN" gateway status >"$LOG_DIR/final-status.log" 2>&1 || true
+
+section "D. enforced PF, profile handoff identity, heartbeat, stop/restart and stale crash recovery"
+run_timeout 60 "$BIN" gateway stop >"$LOG_DIR/recovery-d-pre-stop.log" 2>&1 || true
+run_timeout 60 "$BIN" gateway uninstall-service >"$LOG_DIR/recovery-d-pre-uninstall.log" 2>&1 || true
+if [ -e "$PLIST" ] || launchctl print "system/$LABEL" >/dev/null 2>&1; then
+  fail "D pre-clean: launchd service still present"
+else
+  pass "D pre-clean: no launchd service present"
+fi
+
+start_singbox_profile "pf-heartbeat"
+assert_running_healthy "pf-heartbeat"
+
+run_timeout 60 python3 "$ROOT/.github/scripts/gateway_root_handoff_identity_probe.py" \
+  --state-file "$STATE_FILE" \
+  --profile "$PROFILE_DIR" \
+  --proxy-host 127.0.0.1 \
+  --proxy-port 8088 \
+  --client-ip 192.168.3.235 \
+  > >(tee -a "$LOG_DIR/recovery-handoff-identity.log") 2>&1
+IDENTITY_RC=$?
+if [ "$IDENTITY_RC" -eq 0 ]; then
+  pass "profile handoff identity probe passed (valid token verified, forged rejected)"
+else
+  fail "profile handoff identity probe rc=$IDENTITY_RC"
+fi
+
+# Heartbeat must fail closed when the routing anchor disappears.
+pfctl -a com.apple/proxybot-tun -F all >"$LOG_DIR/recovery-pf-anchor-flush.log" 2>&1
+if wait_pf_unhealthy_recovery; then
+  pass "PF anchor loss detected by heartbeat (exit_reason=pf_unhealthy)"
+else
+  fail "PF anchor loss was not detected by heartbeat"
+fi
+run_timeout 30 "$BIN" gateway status >"$LOG_DIR/recovery-status-pf-unhealthy.log" 2>&1 || true
+if grep -q '^gateway: running' "$LOG_DIR/recovery-status-pf-unhealthy.log"; then
+  fail "PF-unhealthy state still reported running"
+else
+  pass "PF-unhealthy state no longer reports running"
+fi
+if [ "$(state_field state 2>/dev/null || true)" != "running" ] \
+  && [ "$(state_field recovery_status 2>/dev/null || true)" = "success" ]; then
+  pass "heartbeat recovery converged without recovery_failed"
+else
+  fail "heartbeat recovery did not converge cleanly"
+fi
+check_clean_network "after PF heartbeat recovery"
+if [ "$(lease_probe)" = "free" ]; then
+  pass "after PF heartbeat recovery: backend lease is free"
+else
+  fail "after PF heartbeat recovery: backend lease still held"
+fi
+if [ ! -e "$PROFILE_DIR/gateway-handoff.json" ]; then
+  pass "after PF heartbeat recovery: profile handoff key removed"
+else
+  fail "after PF heartbeat recovery: profile handoff key remains"
+fi
+run_timeout 60 "$BIN" gateway stop >"$LOG_DIR/recovery-stop-pf-heartbeat.log" 2>&1
+if [ "$?" -eq 0 ]; then
+  pass "stop after PF-heartbeat exited state returned 0"
+else
+  fail "stop after PF-heartbeat exited state failed"
+fi
+assert_clean_stopped "after-pf-heartbeat-stop"
+
+# stop -> stop (idempotent) -> start -> stop.
+start_singbox_profile "restart-after-stop"
+assert_running_healthy "restart-after-stop"
+run_timeout 60 "$BIN" gateway stop >"$LOG_DIR/recovery-stop-first-normal.log" 2>&1
+if [ "$?" -eq 0 ]; then
+  pass "first normal stop returned 0"
+else
+  fail "first normal stop failed"
+fi
+assert_clean_stopped "after-first-normal-stop"
+run_timeout 60 "$BIN" gateway stop >"$LOG_DIR/recovery-stop-second-normal.log" 2>&1
+if [ "$?" -eq 0 ]; then
+  pass "second stop is idempotent (rc=0)"
+else
+  fail "second stop failed"
+fi
+start_singbox_profile "after-double-stop"
+assert_running_healthy "after-double-stop"
+
+# kill -9 supervisor: status must be stale, stop must recover only owned state.
+SUP_PID="$(state_field supervisor_pid 2>/dev/null || true)"
+if [ -n "$SUP_PID" ] && kill -9 "$SUP_PID" 2>/dev/null; then
+  pass "killed -9 supervisor pid $SUP_PID"
+else
+  fail "could not kill -9 supervisor pid"
+fi
+sleep 1
+if [ "$(state_field state 2>/dev/null || true)" = "running" ]; then
+  pass "supervisor crash left stale running state"
+else
+  fail "supervisor crash did not leave stale running state"
+fi
+run_timeout 30 "$BIN" gateway status >"$LOG_DIR/recovery-status-stale.log" 2>&1 || true
+if grep -q '^gateway: stale' "$LOG_DIR/recovery-status-stale.log"; then
+  pass "status reports stale after supervisor crash"
+else
+  fail "status did not report stale after supervisor crash"
+fi
+run_timeout 120 "$BIN" gateway stop >"$LOG_DIR/recovery-stop-stale.log" 2>&1
+if [ "$?" -eq 0 ]; then
+  pass "stale stop recovered supervisor crash state"
+else
+  fail "stale stop failed"
+fi
+assert_clean_stopped "after-stale-stop"
+run_timeout 60 "$BIN" gateway stop >"$LOG_DIR/recovery-stop-stale-repeat.log" 2>&1
+if [ "$?" -eq 0 ]; then
+  pass "repeated stop after stale recovery returned 0"
+else
+  fail "repeated stop after stale recovery failed"
+fi
+
+start_singbox_profile "after-stale-stop"
+assert_running_healthy "after-stale-stop"
+run_timeout 60 "$BIN" gateway stop >"$LOG_DIR/recovery-stop-final.log" 2>&1
+if [ "$?" -eq 0 ]; then
+  pass "final stop after stale recovery restart returned 0"
+else
+  fail "final stop after stale recovery restart failed"
+fi
+assert_clean_stopped "final-after-stale-recovery"
+
+section "E. PF enable reference ownership (preserve an external owner)"
+EXTERNAL_PF_TOKEN="$(run_timeout 15 pfctl -E 2>&1 | awk '/Token :/ {print $3; exit}')"
+case "$EXTERNAL_PF_TOKEN" in
+  ''|*[!0-9]*)
+    fail "external pfctl -E did not return a numeric token"
+    EXTERNAL_PF_TOKEN=""
+    ;;
+  *)
+    pass "external PF enable reference acquired"
+    ;;
+esac
+if [ -n "$EXTERNAL_PF_TOKEN" ]; then
+  if pf_status_enabled_now; then
+    pass "external PF reference made PF Status Enabled"
+  else
+    fail "external PF reference did not enable PF"
+  fi
+  start_singbox_profile "external-ref"
+  assert_running_healthy "external-ref"
+  run_timeout 60 "$BIN" gateway stop >"$LOG_DIR/recovery-stop-external-ref.log" 2>&1
+  if [ "$?" -eq 0 ]; then
+    pass "stop with external PF owner returned 0"
+  else
+    fail "stop with external PF owner failed"
+  fi
+  assert_clean_stopped "after-external-ref-stop" "skip-pf"
+  if pf_status_enabled_now; then
+    pass "stop preserved external PF enable reference (PF still Enabled)"
+  else
+    fail "stop disabled PF despite external enable reference"
+  fi
+  run_timeout 15 pfctl -X "$EXTERNAL_PF_TOKEN" >"$LOG_DIR/recovery-pf-external-release.log" 2>&1
+  EXT_RELEASE_RC=$?
+  EXTERNAL_PF_TOKEN=""
+  if [ "$EXT_RELEASE_RC" -eq 0 ]; then
+    pass "released external PF enable reference"
+  else
+    fail "external PF enable reference release rc=$EXT_RELEASE_RC"
+  fi
+  if pf_status_matches_initial; then
+    pass "PF status returned to initial after external reference release"
+  else
+    fail "PF status did not return to initial after external reference release"
+  fi
+fi
 
 section "summary"
 echo "PASS=$PASS FAIL=$FAIL"

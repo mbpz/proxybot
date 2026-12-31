@@ -129,13 +129,18 @@ fn format_status_report(report: &GatewayStatusReport) -> Vec<String> {
         lines.push("  retry: sudo proxybot gateway stop".into());
     }
     lines.push(format!(
-        "  health tun={} ({}) child={} proxy={}",
+        "  health tun={} ({}) child={} pf={} proxy={}",
         if details.tun_present { "up" } else { "absent" },
         details.tun_addr.as_deref().unwrap_or("no-ipv4"),
         if details.child_alive {
             "alive"
         } else {
             "missing"
+        },
+        if details.pf_active {
+            "active"
+        } else {
+            "inactive"
         },
         if details.proxy_open { "ok" } else { "down" }
     ));
@@ -175,6 +180,8 @@ fn format_status_report(report: &GatewayStatusReport) -> Vec<String> {
         lines.push("  stale state: sing-box is not running".into());
     } else if details.supervisor_alive && !details.tun_present && details.state == "running" {
         lines.push("  stale state: TUN interface is missing".into());
+    } else if details.state == "running" && !details.pf_active {
+        lines.push("  stale state: PF routing is not active".into());
     } else if details.network_changed && details.state == "running" {
         lines.push("  stale state: default network/CIDR changed or unavailable".into());
     } else if details.supervisor_alive && details.heartbeat_age_secs > 10 {

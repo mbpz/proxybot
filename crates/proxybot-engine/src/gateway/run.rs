@@ -608,6 +608,25 @@ fn output(cmd: &str, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
+/// Capture stdout and stderr for tools whose diagnostics moved between the two
+/// streams across OS versions (`pfctl -E` prints its enable token on stderr on
+/// current macOS, while older builds printed it on stdout).
+fn output_combined(cmd: &str, args: &[&str]) -> Result<String> {
+    let out = Command::new(cmd)
+        .args(args)
+        .output()
+        .with_context(|| format!("run {cmd}"))?;
+    if !out.status.success() {
+        bail!("{cmd} {} failed with {}", args.join(" "), out.status);
+    }
+    let combined = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    Ok(combined.trim().to_string())
+}
+
 pub(crate) fn proxyport_open() -> bool {
     TcpStream::connect_timeout(
         &"127.0.0.1:8088".parse().expect("addr"),
@@ -696,18 +715,34 @@ fn pf_status_enabled(text: &str) -> bool {
         .is_some_and(|status| status.trim_start().starts_with("Enabled"))
 }
 
+/// `pfctl -X <token>` is the only way to learn whether our enable reference
+/// still exists. Recovery is retried (and may run after the supervisor already
+/// released the same token), so "token invalid" / "pf not enabled" means the
+/// reference is already gone and must converge instead of failing Stop forever.
+fn pf_release_failure_is_already_released(output: &str) -> bool {
+    let lower = output.to_ascii_lowercase();
+    lower.contains("token invalid") || lower.contains("pf not enabled")
+}
+
+fn pf_anchor_has_rules(output: &str) -> bool {
+    output.lines().any(|line| {
+        let line = line.trim_start();
+        line.starts_with("pass ") || line.starts_with("block ")
+    })
+}
+
 /// Check both parts of the routing contract: PF must be evaluating rules and
 /// our anchor must still contain the route-to rules. TUN/sing-box alone is not
 /// healthy because traffic otherwise bypasses interception.
 fn pf_runtime_active() -> bool {
-    let enabled = output("pfctl", &["-s", "info"])
+    let enabled = output_combined("pfctl", &["-s", "info"])
         .map(|text| pf_status_enabled(&text))
         .unwrap_or(false);
     if !enabled {
         return false;
     }
     output("pfctl", &["-a", ANCHOR, "-sr"])
-        .map(|rules| rules.lines().any(|line| !line.trim().is_empty()))
+        .map(|rules| pf_anchor_has_rules(&rules))
         .unwrap_or(false)
 }
 
@@ -741,7 +776,8 @@ fn install_pf(state: &mut State, dir: &Path) -> Result<()> {
     // `-E` is reference-counted. Always take our own reference even if PF was
     // already enabled, then release exactly this token during recovery. This
     // makes Stop symmetrical without turning off another owner's firewall.
-    let enable_output = output("pfctl", &["-E"]).context("enable PF for Gateway routing")?;
+    let enable_output =
+        output_combined("pfctl", &["-E"]).context("enable PF for Gateway routing")?;
     state.pf_enable_token = Some(parse_pf_enable_token(&enable_output)?);
     state.pf_active = true;
     // Persist the token before changing forwarding so stale-supervisor
@@ -783,7 +819,22 @@ impl RecoveryOps for RealRecoveryOps {
     }
 
     fn release_pf(&mut self, token: &str) -> Result<()> {
-        run("pfctl", &["-X", token]).with_context(|| format!("release PF token {token}"))
+        let out = Command::new("pfctl")
+            .args(["-X", token])
+            .output()
+            .context("run pfctl -X")?;
+        if out.status.success() {
+            return Ok(());
+        }
+        let combined = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if pf_release_failure_is_already_released(&combined) {
+            return Ok(());
+        }
+        bail!("pfctl -X failed with {}: {}", out.status, combined.trim())
     }
 }
 
@@ -983,6 +1034,7 @@ pub struct GatewayStatusDetails {
     pub tun: String,
     pub tun_present: bool,
     pub tun_addr: Option<String>,
+    pub pf_active: bool,
     pub proxy_open: bool,
     pub expected_interface: String,
     pub expected_lan_ip: String,
@@ -1537,6 +1589,9 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
                     "supervisor.log",
                     "PF routing became inactive; recovering Gateway network state",
                 );
+                if let Err(error) = terminate_child(&mut child, &dir) {
+                    recovery_errors.push(format!("terminate sing-box: {error:#}"));
+                }
                 let _ = write_state(&state);
                 break;
             }
@@ -2175,17 +2230,37 @@ fn live_health(state: &State) -> GatewayHealth {
         }
         None => true,
     };
-    if !supervisor_alive
-        || !child_alive
-        || !tun_present
-        || !state.pf_active
-        || heartbeat_age > 10
-        || network_changed
-    {
+    if live_unhealthy(
+        supervisor_alive,
+        child_alive,
+        tun_present,
+        state.pf_active,
+        heartbeat_age,
+        network_changed,
+    ) {
         GatewayHealth::Stale
     } else {
         GatewayHealth::Running
     }
+}
+
+/// Single health predicate shared by the typed/Web status and the human
+/// `gateway status` command so a legacy or manually disabled PF cannot show
+/// Running in one surface while Stale in another.
+fn live_unhealthy(
+    supervisor_alive: bool,
+    child_alive: bool,
+    tun_present: bool,
+    pf_active: bool,
+    heartbeat_age_secs: i64,
+    network_changed: bool,
+) -> bool {
+    !supervisor_alive
+        || !child_alive
+        || !tun_present
+        || !pf_active
+        || heartbeat_age_secs > 10
+        || network_changed
 }
 
 /// Typed snapshot of the legacy state file. The file schema remains readable by
@@ -2283,8 +2358,14 @@ pub fn status() -> Result<GatewayStatusReport> {
         }
         None => true,
     };
-    let unhealthy =
-        !supervisor_alive || !child_alive || !tun_present || heartbeat_age > 10 || network_changed;
+    let unhealthy = live_unhealthy(
+        supervisor_alive,
+        child_alive,
+        tun_present,
+        state.pf_active,
+        heartbeat_age,
+        network_changed,
+    );
     let display = if state.state == "running" && unhealthy {
         "stale"
     } else if state.state == "running" {
@@ -2314,6 +2395,7 @@ pub fn status() -> Result<GatewayStatusReport> {
             tun: state.tun.clone(),
             tun_present,
             tun_addr,
+            pf_active: state.pf_active,
             proxy_open,
             expected_interface: state.iface.clone(),
             expected_lan_ip: state.lan_ip.clone(),
@@ -3414,6 +3496,44 @@ mod tests {
         assert!(pf_status_enabled("Status: Enabled for 0 days\n"));
         assert!(!pf_status_enabled("Status: Disabled\n"));
         assert!(!pf_status_enabled("unexpected output\n"));
+    }
+
+    #[test]
+    fn pf_release_is_idempotent_for_already_released_tokens() {
+        assert!(pf_release_failure_is_already_released(
+            "pf: token invalid\n"
+        ));
+        assert!(pf_release_failure_is_already_released(
+            "pfctl: pf not enabled\n"
+        ));
+        assert!(!pf_release_failure_is_already_released(
+            "pfctl: Permission denied\n"
+        ));
+        assert!(!pf_release_failure_is_already_released(""));
+    }
+
+    #[test]
+    fn pf_anchor_requires_real_rules_not_stderr_warnings() {
+        assert!(!pf_anchor_has_rules(""));
+        assert!(!pf_anchor_has_rules(
+            "No ALTQ support in kernel\nALTQ related functions disabled\n"
+        ));
+        assert!(pf_anchor_has_rules(
+            "pass in quick on en0 inet from 192.168.64.0/24 to ! 192.168.64.0/24 keep state\n"
+        ));
+        assert!(pf_anchor_has_rules("block drop in quick on en0 all\n"));
+        assert!(!pf_anchor_has_rules("# pass in quick on en0 all\n"));
+    }
+
+    #[test]
+    fn live_health_fails_closed_without_pf_proof() {
+        assert!(!live_unhealthy(true, true, true, true, 1, false));
+        assert!(live_unhealthy(true, true, true, false, 1, false));
+        assert!(live_unhealthy(false, true, true, true, 1, false));
+        assert!(live_unhealthy(true, false, true, true, 1, false));
+        assert!(live_unhealthy(true, true, false, true, 1, false));
+        assert!(live_unhealthy(true, true, true, true, 11, false));
+        assert!(live_unhealthy(true, true, true, true, 1, true));
     }
 
     #[test]

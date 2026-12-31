@@ -29,6 +29,7 @@ ALLOWED_SOURCE_FILES = frozenset(
     {
         "cleanup-owned",
         "cleanup.log",
+        "crates-test.log",
         "default-route.log",
         "final-status.log",
         "gateway-launchd-test.out",
@@ -36,8 +37,11 @@ ALLOWED_SOURCE_FILES = frozenset(
         "launchctl-probe.log",
         "os-probe.txt",
         "pf-anchor-probe.log",
+        "pf-enable-probe.log",
         "pf-info.log",
+        "pf-info-enabled-probe.log",
         "pf-probe.conf",
+        "pf-release-probe.log",
         "proxybot-server.log",
         "proxybot-server.pid",
         "proxybot-version.txt",
@@ -48,6 +52,8 @@ ALLOWED_SOURCE_FILES = frozenset(
         "singbox-version.txt",
         "sudo-probe.txt",
         "tun-probe.log",
+        "wireguard-peer-matrix.json",
+        "wireguard-peer-matrix.log",
     }
 )
 ALLOWED_NESTED_FILES = frozenset({"launchd-test-logs/run.log"})
