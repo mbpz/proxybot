@@ -1,6 +1,6 @@
 # MIN-77 / T06 真机最小闭环：Xiaomi 9 → 产品自启 PF → 生产 TUN/sing-box → 透明捕获 → 恢复（2026-12-31/2027-01-01）
 
-**结论（建议）：MIN-77 / T06 的最小闭环真机证据已取得，建议 Done。** 在真实 Xiaomi 9（`f1a524f0`）上，使用 GitHub Actions CI trial 工件在隔离 profile 启动产品 `gateway start`，由产品自身启用 PF 并建立生产 TUN/sing-box；手机以标准 Wi‑Fi 静态设置（无代理、无 VPN）经 Gateway 产生 HTTP/HTTPS/WSS 流量，进入隔离 `history.sqlite` 与 `flow_evidence`，来源身份为 `gateway`/`tun_source_ip`/`inferred`；随后由机主执行产品 `gateway stop`，PF 回到 Disabled、生产 anchor 清空、`utun7` 移除、系统原 `utun6` 保留、forwarding 0/0，手机恢复 DHCP/代理无/VPN 关并删除本轮用户 CA 与下载物。**本报告不是 MIN-85/T14 最终签收，也不关闭 MIN-86/T15：** M1 的路由 outcome 真值、DNS/QUIC/其他协议完整证据、真实 IPv6 LAN/手机 IPv6、条件明文/pinning 分类与逐类真机矩阵仍未完成。
+**结论（建议）：MIN-77 / T06 的最小闭环真机证据已取得，建议 Done。** 在真实 Xiaomi 9（`f1a524f0`）上，使用 GitHub Actions CI trial 工件在隔离 profile 启动产品 `gateway start`，由产品自身启用 PF 并建立生产 TUN/sing-box；手机以标准 Wi‑Fi 静态设置（无代理、无 VPN）经 Gateway 产生 HTTP/HTTPS/WSS 流量，进入隔离 `history.sqlite` 与 `flow_evidence`。其中 **Chrome HTTPS 请求**的来源身份为 `gateway`、`client_ip=192.168.3.235`、`identity_source=tun_source_ip`、`confidence=inferred`；**MIUI 系统浏览器纯 HTTP** 为 `gateway` 但 `client_ip=NULL`/`unknown`，**WSS 帧**的 `client_ip=127.0.0.1` 是 handoff 对端而非手机身份（详见 §3 已知身份缺口，不能把摘要单独引用为全部流量都有手机身份）。随后由机主执行产品 `gateway stop`，PF 回到 Disabled、生产 anchor 清空、`utun7` 移除、系统原 `utun6` 保留、forwarding 0/0，手机恢复 DHCP/代理无/VPN 关并删除本轮用户 CA 与下载物。**本报告不是 MIN-85/T14 最终签收，也不关闭 MIN-86/T15：** M1 的路由 outcome 真值、DNS/QUIC/其他协议完整证据、真实 IPv6 LAN/手机 IPv6、条件明文/pinning 分类与逐类真机矩阵仍未完成。
 
 ## 1. 工件与运行环境
 
