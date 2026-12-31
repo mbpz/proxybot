@@ -1,0 +1,15 @@
+{
+  "binary": "<ci-trial-desktop-arm64-artifact>",
+  "binary_sha256": "b5e4ca311ab549c7d9e56db80b55255df5273d2c3b3c1dbc07c58cfc2e18ef21",
+  "duration_requested_s": 3600.0,
+  "event_count": 14398,
+  "event_interval_s": 0.25,
+  "fixture_rows": 10000,
+  "elapsed_s": 3600.468,
+  "returncode": 0,
+  "cleanup_ok": true,
+  "ports_released": true,
+  "input_to_frame_samples": 512,
+  "navigate_count": 11512,
+  "last_event": "quit cleanup complete"
+}
