@@ -1,14 +1,17 @@
 # ADR-0022: Full-device traffic coverage, capture layers, and convergence
 
-- **Status:** Proposed — product-owner acceptance of the capture layer is still
-  required; no all-traffic data-plane claim is made.
+- **Status:** Accepted — product owner accepted option **M1** (layered
+  metadata + conditional plaintext) on 2026-12-31. WP0 is resolved. WP2 has
+  only its payload-free L3/L4 evidence schema slice; no real collector or
+  status wiring exists yet, and no all-traffic capture claim is made.
 - **Date:** 2026-12-31
 - **Issues:** MIN-86 (parent), FULLTEST-T15
 - **Related:** ADR-0002 (explicit proxy first), ADR-0010 (Gateway Beta),
   ADR-0013 (ingress identity), ADR-0015 (transport boundary), ADR-0016
   (WireGuard data plane), ADR-0020 (community/Beta decision), ADR-0021
   (Wi-Fi-only gateway and public CA onboarding)
-- **Baseline:** `main@7e74494d8de6d96845b159913a8520c9f4c80861`
+- **Baseline:** `main@7e74494d8de6d96845b159913a8520c9f4c80861`; current
+  documentation baseline `main@5dc8389` (includes WP1 policy DTO and PR #55–#60)
 - **Historical behavior references:** `docs/gateway-beta.md`,
   `docs/status/2026-12-26-min20-gateway-policy.md`
 
@@ -127,7 +130,8 @@ no endpoint keys. Therefore:
 A requirement that **all** phone traffic, including pinned and E2E content, be
 captured in plaintext is therefore logically incompatible with the
 ordinary-user constraint. It is not a missing parser or a tuning issue. The
-product owner must explicitly accept one of:
+product owner had to explicitly choose one of the following options; the
+selected outcome is recorded below.
 
 - **Option M1 (layered metadata + conditional plaintext):** routing plus L3/L4
   metadata for all
@@ -143,13 +147,29 @@ product owner must explicitly accept one of:
   constraints must be renegotiated explicitly; it must not be silently
   replaced with M1 or M2.
 
-No layer choice has been authorized. The layer question was offered during
-this pass and skipped; **skipping the question is not consent to any option,
-including any alternative**. None of M1, M2 or P is authorized by
-this ADR or by the original literal A decision. The owner must explicitly
-re-confirm which evidence layer is acceptable before WP2; implementing a
-TCP/80+443-only acceptance or L3/L4-only acceptance as “all traffic” would
-violate the literal goal.
+## Owner decision (2026-12-31): M1
+
+The product owner explicitly confirmed the capture layer with “按照这个继续”
+in response to the layered acceptance recommendation. The recorded decision is
+**option M1**:
+
+- all in-scope internet-bound traffic sent to the ProxyBot Wi-Fi-only gateway
+  must have at least L3/L4 packet/flow metadata;
+- application-layer plaintext for HTTP/HTTPS is provided only when the client
+  trusts the user CA and does not pin;
+- pinned/E2E traffic is explicitly metadata-only.
+
+The scope exclusions remain as stated in the effective matrix: cellular,
+same-LAN, multicast/broadcast, traffic sent to a VPN endpoint before reaching
+the gateway, and traffic that never reaches the gateway are excluded unless a
+separate device-management requirement is accepted. IPv6 bypass is still a
+gap to close, not an exclusion. M1 is **not** a full-plaintext authorization and
+**not** a claim that “HTTP 443 succeeded” means all traffic passed.
+
+M2 and P were not selected. P remains technically infeasible under the
+ordinary-user constraint and must not be silently substituted. This decision
+resolves WP0, but it does not authorize changes to pf/TUN/NAT routing, does
+not create a collector by itself, and does not close MIN-86/T15.
 
 ## Decision
 
@@ -170,11 +190,10 @@ violate the literal goal.
    other than TCP/UDP). Existing six-field meanings and `None=unknown` counter
    semantics remain. Old policy JSON without the new fields decodes as
    `unknown/unknown`, never as captured, direct or zero.
-5. Do not block on, or silently choose, a different capture layer. Until the
-   owner explicitly reconfirms the evidence layer, work is limited to the
-   truthful contract in WP0/WP1. Do not treat the skipped question as
-   authorization for M1, M2 or P, and do not treat technical infeasibility as
-   permission to narrow the original A goal.
+5. The owner selected M1. Implement data-plane work in the dependency order
+   below, but do not claim that the selected layer is implemented until real
+   collectors and routing evidence exist. Do not treat M1 as authorization for
+   full plaintext, pinning bypass, or changes outside the accepted scope.
 6. Data-plane work must land in the order below, with each change proving both
    routing coverage and the selected observation layer. Blocking a protocol is
    a failure/fallback policy, not capture and not evidence of decryption.
@@ -189,17 +208,18 @@ WP0 (owner layer choice)
        ├─ WP5 (IPv6 data plane)
        └─ WP6 (TLS/HTTP conditional plaintext, only for option M1)
             └─ WP7 (root/TUN/pf + physical-device acceptance)
-WP1 (truthful policy classes; no data-plane change) — current slice
+WP1 (truthful policy classes; no data-plane change) — landed
 ```
 
-### WP0 — Owner contract (blocking, no code)
+### WP0 — Owner contract (resolved 2026-12-31, no code)
 
-Choose option M1 or M2 and confirm the internet-bound scope above. Record the
-chosen layer, the excluded traffic, and the pass/fail metric for each matrix
-row. Criterion: a signed-off acceptance table exists before any new collector
-or route rule is merged; pinned/E2E rows say “metadata only” under M1/M2.
+The owner selected option **M1** and confirmed the internet-bound scope and
+exclusions above. The acceptance criterion is met by the M1 section and the
+effective traffic matrix; pinned/E2E rows are metadata-only under M1. This
+resolution starts WP2 but does not itself change runtime behavior or authorize
+pf/TUN/NAT route changes.
 
-### WP1 — Truthful policy taxonomy (unit-testable; this slice)
+### WP1 — Truthful policy taxonomy (landed)
 
 Code entry points: `crates/proxybot-core/src/traffic.rs`,
 `crates/proxybot-core/src/gateway.rs`, engine UI mapping and the Lite status
@@ -223,6 +243,30 @@ observer or the sing-box connection API; the external binary alone does not
 provide trustworthy counters. No payload storage in this package. Acceptance:
 fake-backend unit/integration tests prove classification, bounded retention,
 freshness and `None` for unavailable data; no counter is fabricated as zero.
+
+**Current status (2026-12-31): schema slice only, no collector.**
+`crates/proxybot-core/src/flow.rs` now defines the payload-free L3/L4 evidence
+schema: `EvidenceLayer` (`l3_packet`/`l4_flow`/`unknown`), `FlowTuple`
+(IP version, protocol, optional endpoints/ports and derived 3-/5-tuple class),
+`FlowRecord` (backend, optional device identity/confidence, direction,
+forwarding/relay/drop outcome, optional packets/bytes and timestamps),
+`FlowEvidenceCounters` (all `Option<u64>`), `FlowEvidenceSnapshot` with
+`EvidenceFreshness`, and a bounded in-memory `FlowEvidenceBuffer` that evicts
+the oldest record. It has no payload, header, certificate or credential field.
+Every serde field defaults to unknown/`None` when absent; `unavailable()` is
+the only production-shaped snapshot today. It is **not** wired into
+`GatewayUiStatus`, `TrafficObservability`, engine state or SQLite, and no
+pf/TUN/NAT/WireGuard loop or sing-box configuration was changed.
+
+Remaining WP2 work before acceptance: add a real collector in the native
+WireGuard loop (which currently keeps only aggregate counters and drops other
+IPv4 classes) and for the external sing-box path (a host-level TUN observer or
+the sing-box connection API; the binary alone has no trustworthy per-class
+counters), define the retention/privacy policy and bounded store, propagate
+freshness, and add engine-level fake-backend integration tests plus explicit
+UI/status separation of “route configured”, “flow observed”, “TLS handshake
+completed” and “HTTP record stored”. That runtime wiring needs a separate PR
+and review; this slice does not claim any of it.
 
 ### WP3 — IPv4 routing and classification completeness (depends WP2)
 
@@ -294,6 +338,17 @@ selected layer, or is explicitly excluded/blocked with a reason.
 - Counters stay `Option<u64>`; an unavailable collector is `None`, not zero.
   Overlapping counters (`udp_blocked`, `quic_blocked`, `ipv6_dropped`) must be
   documented or replaced by non-overlapping evidence before acceptance.
+- The WP2 flow schema keeps every counter/timestamp optional and labels the
+  evidence layer; partial/legacy JSON defaults to `unknown`/`None`, never
+  L3/L4, forwarded, captured or zero. `FlowOutcome` is a routing outcome, not
+  an application-inspection result. L3 and L4 counters describe different
+  layers and are not summed into one packet total. Flow records contain no
+  payloads; a separate retention/privacy decision is still required before
+  persistence.
+- `IdentitySource` serialization now emits the documented persisted
+  `wireguard_peer` spelling (instead of `wire_guard_peer`) so flow identity
+  labels stay compatible with the device registry; the WP1/DTO meanings are
+  unchanged.
 - No SQLite schema migration is required by WP1. Future flow/packet records
   need a separate bounded retention/privacy policy and must not silently store
   payloads, credentials or captured certificates.
@@ -306,13 +361,13 @@ selected layer, or is explicitly excluded/blocked with a reason.
 - The product stops hiding gaps behind six policy classes; other IPv4 TCP and
   non-TCP/UDP traffic are visible as direct/unknown/blocked rather than
   implicitly captured.
-- The all-traffic goal remains open and requires owner layer selection plus
-  real data-plane work. Tests of HTTP/HTTPS alone cannot close MIN-86/T15.
+- The all-traffic goal remains open: the owner selected the M1 layer, but real
+  data-plane and collector work is still required. Tests of HTTP/HTTPS alone
+  cannot close MIN-86/T15.
 - Pinned and E2E traffic cannot be promised as plaintext under the
-  ordinary-user constraint. Metadata-only coverage for those classes is one
-  possible product choice, not an authorized outcome; plaintext coverage would
-  require root/ADB/system CA or app modification and is outside ordinary-user
-  support. The owner must decide how the literal A goal is adjusted.
+  ordinary-user constraint. Under the owner’s M1 decision those classes are
+  explicitly metadata-only; plaintext coverage would require root/ADB/system
+  CA or app modification and remains outside ordinary-user support.
 - IPv6 and non-HTTP/non-TLS traffic are the highest-risk gaps because they can
   bypass or be dropped without application evidence; they must not be hidden
   with “unsupported” or an aggregate counter.
@@ -340,3 +395,12 @@ selected layer, or is explicitly excluded/blocked with a reason.
   are recorded in the accompanying pull-request description and commit. Root/
   TUN/pf, WireGuard sockets and physical Mi 10 validation are not run or
   claimed.
+- WP2 schema-slice verification (2026-12-31, no collector, no release build):
+  `cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-core`
+  passed 13 unit tests and 18 contract tests, including flow defaults,
+  partial-JSON compatibility, tuple classification, bounded retention,
+  freshness, `None` counters and a fake backend emitting L3/L4 records without
+  application/capture claims. Affected `proxybot-engine` tests also passed:
+  `gateway::ui` 7, `engine_contract` 5, `gateway_compat_contract` 1.
+  `rustfmt --check` passed on the changed core files. No engine/status wiring,
+  root/TUN/pf, WireGuard socket or Mi 10 validation is claimed.

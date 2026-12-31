@@ -12,6 +12,7 @@
 pub mod api;
 pub mod contract;
 pub mod error;
+pub mod flow;
 pub mod gateway;
 pub mod identity;
 pub mod observability;
@@ -25,6 +26,10 @@ pub use api::{
 };
 pub use contract::{Command, CommandResult, EventEnvelope, Query, QueryResponse};
 pub use error::{CoreError, CoreErrorKind};
+pub use flow::{
+    EvidenceFreshness, EvidenceLayer, FlowDirection, FlowEvidenceBuffer, FlowEvidenceCounters,
+    FlowEvidenceSnapshot, FlowOutcome, FlowRecord, FlowTuple, IpProtocol, IpVersion, TupleKind,
+};
 pub use gateway::{
     empty_gateway_status, gateway_counters_view, gateway_path_policy_view,
     gateway_traffic_policy_view, gateway_traffic_view, normalize_snapshot_freshness,

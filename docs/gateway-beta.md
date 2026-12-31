@@ -171,6 +171,27 @@ clear it), reboot the phone to clear the cached proxy, then confirm normal
 browsing before treating cleanup as complete. Do not disable or bypass TLS
 security warnings.
 
+## Traffic coverage contract (MIN-86 / ADR-0022)
+
+The product owner accepted **option M1** for the capture layer on 2026-12-31
+(WP0 resolved): in-scope internet-bound traffic sent to the ProxyBot Wi-Fi-only
+gateway must have at least L3/L4 packet/flow metadata; HTTP/HTTPS plaintext is
+available only when the client trusts the user CA and does not pin; pinned/E2E
+traffic is metadata-only. Cellular, same-LAN, multicast/broadcast, traffic to a
+VPN endpoint and traffic that never reaches the gateway are explicit scope
+exclusions unless separate device management is accepted. IPv6 bypass remains
+a gap to close, not an exclusion.
+
+M1 is not a full-plaintext authorization and “HTTP 443 succeeded” is not
+evidence that all traffic passed. **No real L3/L4 packet/flow collector is
+implemented yet.** `crates/proxybot-core/src/flow.rs` defines the payload-free
+WP2 evidence schema (unknown defaults, `Option<u64>` counters, freshness and a
+bounded in-memory buffer), but nothing in the running Gateway or UI status
+feeds it. The existing status policy and counters below still describe routes,
+handoff counters and known gaps only; they must not be read as proof that
+all-traffic capture is complete. Current SingBox/TUN/pf, WireGuard, MITM and
+status behavior is otherwise unchanged by this decision.
+
 ## Observability
 
 - HTTPS requests: MITM, `client_ip` only when trusted metadata exists.
