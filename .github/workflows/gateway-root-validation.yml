@@ -2,8 +2,8 @@ name: Gateway root validation (manual, no publish)
 
 # Dispatch-only, read-only validation on an ephemeral GitHub-hosted macOS
 # runner. It never publishes/tags/releases. Capability probes fail clearly if
-# the runner cannot provide passwordless sudo, launchd, pf or TUN; the final
-# artifact step always uploads logs for audit.
+# the runner cannot provide passwordless sudo, launchd, pf or TUN. The artifact
+# step uploads only allowlisted, redacted logs and never raw gateway state.
 on:
   workflow_dispatch:
 
@@ -52,7 +52,9 @@ jobs:
         timeout-minutes: 15
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/proxybot-gateway-root"
+          LOG="$RUNNER_TEMP/proxybot-gateway-root"
+          mkdir -p "$LOG"
+          : > "$LOG/cleanup.log"
           cargo build --release --locked --manifest-path minimal/Cargo.toml
           ./minimal/target/release/proxybot --version | tee "$RUNNER_TEMP/proxybot-gateway-root/proxybot-version.txt"
 
@@ -141,42 +143,135 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          set +e
+          set -u
           LOG="$RUNNER_TEMP/proxybot-gateway-root"
           BIN="$PWD/minimal/target/release/proxybot"
           mkdir -p "$LOG"
+          : >> "$LOG/cleanup.log"
+          cleanup_failed=0
+          note_failure() {
+            echo "CLEANUP_FAILED: $*" | tee -a "$LOG/cleanup.log" >&2
+            cleanup_failed=1
+          }
           if [ -f "$LOG/cleanup-owned" ]; then
             if [ -x "$BIN" ]; then
-              sudo -n env PATH="$PATH" PROXYBOT_SINGBOX_BIN="$RUNNER_TEMP/singbox-src/sing-box" "$BIN" gateway stop >>"$LOG/cleanup.log" 2>&1
-              sudo -n env PATH="$PATH" "$BIN" gateway uninstall-service >>"$LOG/cleanup.log" 2>&1
+              if ! sudo -n env PATH="$PATH" PROXYBOT_SINGBOX_BIN="$RUNNER_TEMP/singbox-src/sing-box" "$BIN" gateway stop >>"$LOG/cleanup.log" 2>&1; then
+                note_failure "gateway stop failed"
+              fi
+              if ! sudo -n env PATH="$PATH" "$BIN" gateway uninstall-service >>"$LOG/cleanup.log" 2>&1; then
+                note_failure "gateway uninstall-service failed"
+              fi
+            else
+              note_failure "proxybot binary missing during cleanup"
             fi
-            sudo -n launchctl bootout system/com.proxybot.gateway >>"$LOG/cleanup.log" 2>&1
-            sudo -n rm -f /Library/LaunchDaemons/com.proxybot.gateway.plist >>"$LOG/cleanup.log" 2>&1
+            sudo -n launchctl bootout system/com.proxybot.gateway >>"$LOG/cleanup.log" 2>&1 || true
+            if ! sudo -n rm -f /Library/LaunchDaemons/com.proxybot.gateway.plist >>"$LOG/cleanup.log" 2>&1; then
+              note_failure "remove plist failed"
+            fi
             for anchor in com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple.proxybot-validation-probe; do
-              sudo -n pfctl -a "$anchor" -F all >>"$LOG/cleanup.log" 2>&1
+              sudo -n pfctl -a "$anchor" -F all >>"$LOG/cleanup.log" 2>&1 || true
             done
             if [ -s "$LOG/initial-forwarding" ]; then
-              sudo -n sysctl -w "net.inet.ip.forwarding=$(cat "$LOG/initial-forwarding")" >>"$LOG/cleanup.log" 2>&1
+              initial="$(cat "$LOG/initial-forwarding")"
+              if ! sudo -n sysctl -w "net.inet.ip.forwarding=$initial" >>"$LOG/cleanup.log" 2>&1; then
+                note_failure "restore forwarding failed"
+              fi
+            else
+              note_failure "initial forwarding evidence missing"
+            fi
+            if [ -e /Library/LaunchDaemons/com.proxybot.gateway.plist ]; then
+              note_failure "gateway plist still exists"
+            fi
+            if sudo -n launchctl print system/com.proxybot.gateway >/dev/null 2>&1; then
+              note_failure "gateway launchd job still loaded"
+            fi
+            for anchor in com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple.proxybot-validation-probe; do
+              if ! anchor_out="$(sudo -n pfctl -a "$anchor" -sr 2>>"$LOG/cleanup.log")"; then
+                note_failure "pf anchor query failed: $anchor"
+              elif [ -n "$anchor_out" ]; then
+                note_failure "pf anchor remains populated: $anchor"
+              fi
+            done
+            if [ -s "$LOG/initial-forwarding" ]; then
+              expected="$(cat "$LOG/initial-forwarding")"
+              if ! actual="$(sysctl -n net.inet.ip.forwarding 2>>"$LOG/cleanup.log")"; then
+                note_failure "forwarding query failed"
+              elif [ "$actual" != "$expected" ]; then
+                note_failure "forwarding expected=$expected actual=$actual"
+              fi
+            fi
+            if ifconfig utun6 >/dev/null 2>&1; then
+              note_failure "utun6 remains"
             fi
           else
             echo "CLEANUP_SKIPPED: root validation never acquired ownership; leaving launchd/pf/forwarding untouched" >>"$LOG/cleanup.log"
           fi
           if [ -f "$LOG/proxybot-server.pid" ]; then
             PID="$(cat "$LOG/proxybot-server.pid")"
-            kill "$PID" 2>/dev/null
-            for i in $(seq 1 10); do
-              kill -0 "$PID" 2>/dev/null || break
-              sleep 1
-            done
-            kill -9 "$PID" 2>/dev/null
+            if kill -0 "$PID" 2>/dev/null; then
+              kill "$PID" 2>/dev/null || true
+              for i in $(seq 1 10); do
+                kill -0 "$PID" 2>/dev/null || break
+                sleep 1
+              done
+              if kill -0 "$PID" 2>/dev/null; then
+                kill -9 "$PID" 2>/dev/null || true
+                sleep 1
+              fi
+            fi
+            if kill -0 "$PID" 2>/dev/null && [ "$(ps -p "$PID" -o state= 2>/dev/null | tr -d ' ')" != "Z" ]; then
+              note_failure "ProxyBot server pid $PID remains"
+            fi
           fi
-          echo "cleanup attempted"
+          echo "cleanup attempted failed=$cleanup_failed" >>"$LOG/cleanup.log"
+          exit "$cleanup_failed"
 
-      - name: Upload root validation logs
+      - name: Export sanitized root validation evidence
+        id: sanitize
         if: always()
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/proxybot-gateway-root"
+          ARTIFACT="$RUNNER_TEMP/proxybot-gateway-root-artifact"
+          rm -rf "$ARTIFACT"
+          sudo -n env PATH="$PATH" \
+            python3 .github/scripts/gateway_root_validation_artifact.py \
+              --source "$LOG" \
+              --destination "$ARTIFACT" \
+              --owner "$(id -u):$(id -g)"
+
+      - name: Remove root-owned raw validation state
+        if: always()
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/proxybot-gateway-root"
+          OWNED=0
+          if [ -f "$LOG/cleanup-owned" ]; then
+            OWNED=1
+          fi
+          sudo -n rm -rf "$LOG"
+          if [ "$OWNED" -eq 1 ]; then
+            sudo -n rm -rf /tmp/proxybot-gateway
+          fi
+          if [ -e "$LOG" ]; then
+            echo "raw validation log directory still exists" >&2
+            exit 1
+          fi
+          if [ "$OWNED" -eq 1 ] && [ -e /tmp/proxybot-gateway ]; then
+            echo "owned gateway state directory still exists" >&2
+            exit 1
+          fi
+          echo "raw root validation state removed (owned=$OWNED)"
+
+      - name: Upload sanitized root validation logs
+        if: always() && steps.sanitize.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: gateway-root-validation-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/proxybot-gateway-root
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/proxybot-gateway-root-artifact
+          if-no-files-found: error
           retention-days: 14
