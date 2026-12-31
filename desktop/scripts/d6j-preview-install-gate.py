@@ -121,6 +121,28 @@ def run(cmd: list[str], *, env: dict[str, str] | None = None, timeout: int = 180
     )
 
 
+def consume_preflight_output(
+    proc: subprocess.CompletedProcess[str], stdout_log: Path, stderr_log: Path,
+) -> str:
+    """Read the raw DYLD environment proof in memory, then remove its capture files.
+
+    DYLD_PRINT_ENV prints the complete process environment, which can include
+    unrelated credentials as well as host paths. The caller needs the raw
+    values only to prove that the requested isolation variables reached the
+    App. Never leave those captures in the evidence directory (or in any other
+    persistent directory).
+    """
+    chunks = [proc.stdout or "", proc.stderr or ""]
+    try:
+        for path in (stdout_log, stderr_log):
+            if path.is_file():
+                chunks.append(path.read_text(encoding="utf-8", errors="replace"))
+    finally:
+        for path in (stdout_log, stderr_log):
+            path.unlink(missing_ok=True)
+    return "".join(chunks)
+
+
 def clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     env = {
         key: value for key, value in os.environ.items()
@@ -703,8 +725,11 @@ def main() -> int:
         profile_before_preflight = sorted(p.name for p in profile.iterdir()) if profile.is_dir() else []
         preflight_env = dict(launch_env)
         preflight_env["DYLD_PRINT_ENV"] = "1"
-        preflight_stdout = launch_dir / "preflight-stdout.log"
-        preflight_stderr = launch_dir / "preflight-stderr.log"
+        # Keep the raw DYLD_PRINT_ENV capture outside the final evidence tree
+        # and consume it in memory below. It contains the complete inherited
+        # environment, not only the isolation keys this gate needs to verify.
+        preflight_stdout = work / "preflight-stdout.raw"
+        preflight_stderr = work / "preflight-stderr.raw"
         preflight_cmd = build_open_command(
             app=target,
             env_extra=preflight_env,
@@ -713,10 +738,9 @@ def main() -> int:
             extra_args=("--help",),
         )
         preflight_proc = run(preflight_cmd, env=clean_env(), timeout=120)
-        preflight_text = (preflight_proc.stdout or "") + (preflight_proc.stderr or "")
-        for path in (preflight_stdout, preflight_stderr):
-            if path.is_file():
-                preflight_text += path.read_text(encoding="utf-8", errors="replace")
+        preflight_text = consume_preflight_output(
+            preflight_proc, preflight_stdout, preflight_stderr,
+        )
         require(preflight_proc.returncode == 0,
                 f"LaunchServices env preflight failed rc={preflight_proc.returncode}")
         require("usage:" in preflight_text.lower(), "LaunchServices env preflight did not show app --help usage")
