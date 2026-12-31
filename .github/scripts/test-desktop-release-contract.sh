@@ -15,6 +15,32 @@ export PYTHONDONTWRITEBYTECODE=1
 # correctly refuses. Real arm64 binaries are signed/verified by release runs.
 export D6H_ALLOW_FAKE_ADHOC=1
 
+# The contract's production validators use Python's stdlib tomllib (3.11+).
+# Select a compatible interpreter and put a `python3` shim first on PATH so
+# validators, helpers and subprocesses agree even when the caller's PATH
+# resolves `python3` to macOS system Python 3.9 (no tomllib). Explicitly
+# requesting PYTHON=/path/to/python3.12 still takes precedence.
+CONTRACT_PYTHON=""
+for candidate in "${PYTHON:-}" python3.12 python3.11 python3 \
+  /opt/homebrew/bin/python3.12 /opt/homebrew/bin/python3.11 \
+  /usr/local/bin/python3.12 /usr/local/bin/python3.11 /usr/local/bin/python3; do
+  [[ -n "$candidate" ]] || continue
+  if command -v "$candidate" >/dev/null 2>&1 \
+    && "$candidate" -c 'import tomllib' >/dev/null 2>&1; then
+    CONTRACT_PYTHON="$(command -v "$candidate")"
+    break
+  fi
+done
+if [[ -z "$CONTRACT_PYTHON" ]]; then
+  echo "FAIL: Desktop release contract requires Python 3.11+ (tomllib); set PYTHON=/path/to/python3.12" >&2
+  exit 1
+fi
+PYTHON_SHIM="$TMP/python-bin"
+mkdir -p "$PYTHON_SHIM"
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$CONTRACT_PYTHON" > "$PYTHON_SHIM/python3"
+chmod +x "$PYTHON_SHIM/python3"
+export PATH="$PYTHON_SHIM:$PATH"
+
 VALIDATOR="$ROOT/.github/scripts/validate-desktop-release-tag.sh"
 INVENTORY="$ROOT/.github/scripts/desktop_release_inventory.py"
 PACKAGE="$ROOT/.github/scripts/desktop_release_package.py"
