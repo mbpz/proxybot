@@ -704,6 +704,70 @@ fn headless_navigation_resize_theme_modal_keyboard_and_empty_state() {
 }
 
 #[test]
+fn route_change_reveals_cheap_shell_then_full_page_on_follow_up_frame() {
+    let profile = TempProfile::new("reveal");
+    let mut rt = real_headless(&profile, 64);
+    wait_for_snapshot(&mut rt, Duration::from_secs(3));
+
+    // Light routes were already within budget: they keep their full page in the
+    // input's own frame (no shell, no content flash).
+    rt.click("nav-devices");
+    assert_eq!(rt.state.route, NavRoute::Devices);
+    assert!(rt.find("devices-list").is_some());
+    assert!(rt.find("page-reveal-shell").is_none());
+    rt.click("nav-traffic");
+    assert_eq!(rt.state.route, NavRoute::Traffic);
+    assert!(rt.find("page-traffic").is_some());
+    assert!(rt.find("page-reveal-shell").is_none());
+
+    // Heavy destination: the encoded frame for the navigation input is the route
+    // shell with user-facing heading/summary (no internal placeholder text, no body).
+    rt.click("nav-gateway");
+    assert_eq!(rt.state.route, NavRoute::Gateway);
+    assert!(rt.find("page-reveal-shell").is_some());
+    assert!(rt.find("page-reveal-summary").is_some());
+    assert!(rt.find("gateway-page").is_none());
+    assert!(rt.find("gateway-wifi-doctor-overall").is_none());
+    let gateway_shell = format!("{:?}", rt.elements());
+    assert!(gateway_shell.contains("网关状态与兼容性检查"));
+    for internal in ["D4", "D5", "typed bridge", "留待"] {
+        assert!(
+            !gateway_shell.contains(internal),
+            "first frame leaked internal placeholder text: {internal}"
+        );
+    }
+
+    // `click` renders the handler's own frame (the reveal shell). The immediate
+    // follow-up frame builds the complete page body without any further input.
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("page-reveal-shell").is_none());
+    assert!(rt.find("gateway-page").is_some());
+    assert!(rt.find("gateway-wifi-doctor-overall").is_some());
+
+    // Setup is the other heavy destination; its shell is also user-facing.
+    rt.click("nav-setup");
+    assert!(rt.find("page-reveal-shell").is_some());
+    assert!(rt.find("setup-page").is_none());
+    let setup_shell = format!("{:?}", rt.elements());
+    assert!(setup_shell.contains("代理设置、公开 CA 与诊断信息"));
+    for internal in ["D4", "D5", "typed bridge", "留待"] {
+        assert!(
+            !setup_shell.contains(internal),
+            "first frame leaked internal placeholder text: {internal}"
+        );
+    }
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("page-reveal-shell").is_none());
+    assert!(rt.find("setup-page").is_some());
+    assert!(rt.find("diagnostics-card").is_some());
+
+    // Returning to Traffic is immediate and complete (no shell frame).
+    rt.click("nav-traffic");
+    assert!(rt.find("page-reveal-shell").is_none());
+    assert!(rt.find("page-traffic").is_some());
+}
+
+#[test]
 fn headless_ime_commit_focus_copy_and_paste_work() {
     let profile = TempProfile::new("ime");
     let mut rt = real_headless(&profile, 64);

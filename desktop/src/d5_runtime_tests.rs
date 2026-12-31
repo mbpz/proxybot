@@ -848,7 +848,36 @@ fn record_visible_keys(
     }
 }
 
+fn gateway_observations_settled(state: &AppState) -> bool {
+    state.connection == crate::bridge::ConnectionState::Connected
+        && state.d5_gateway.model().health_label != "unknown"
+        && [TransportId::SingBox, TransportId::WireGuard]
+            .into_iter()
+            .all(|transport| {
+                state.d5_gateway.doctor(transport).is_some()
+                    || state.d5_gateway.doctor_error(transport).is_some()
+            })
+}
+
+fn gateway_control_error(state: &AppState) -> Option<String> {
+    state
+        .d5_gateway
+        .last_error()
+        .map(str::to_owned)
+        .or_else(|| {
+            state
+                .last_error
+                .as_ref()
+                .map(|error| error.as_str().to_owned())
+        })
+}
+
 fn scroll_gateway_until_visible(rt: &mut Runtime<AppState>, key: &str) {
+    // Gateway status/doctor responses arrive asynchronously and change the page
+    // height. Wait for all three reads before scrolling so the button stays in
+    // the same layout the click will resolve against.
+    wait_until(rt, Duration::from_secs(8), gateway_observations_settled);
+    rt.frame(1.0 / 60.0);
     let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
     rt.pointer_move(gx, gy);
     let mut last_offset = -1.0_f64;
@@ -1489,6 +1518,9 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
             && state.d5_gateway.model().health_label != "unknown"
             && state.d5_gateway.last_error().is_none()
     });
+    // Route changes paint a one-frame input shell first; let the follow-up frame
+    // build and settle the full Gateway body before scrolling to its controls.
+    rt.frame(1.0 / 60.0);
     let host_configured = std::env::var_os("PROXYBOT_GATEWAY_HOST_PROGRAM")
         .map(PathBuf::from)
         .is_some_and(|path| path.is_file());
@@ -1499,9 +1531,10 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
         assert!(rt.find("confirm-modal").is_some());
         rt.click("confirm-confirm");
         wait_until(&mut rt, Duration::from_secs(8), |state| {
-            state.d5_gateway.last_error().is_some()
+            gateway_control_error(state)
+                .is_some_and(|error| error.contains("gateway host program is not configured"))
         });
-        let error = rt.state.d5_gateway.last_error().unwrap().to_string();
+        let error = gateway_control_error(&rt.state).expect("gateway control error");
         assert!(
             error.contains("gateway host program is not configured"),
             "unexpected gateway control error: {error}"

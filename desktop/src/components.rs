@@ -234,11 +234,15 @@ fn sidebar_view(state: &AppState, tokens: &Tokens) -> El {
 }
 
 fn main_view(state: &AppState, tokens: &Tokens) -> El {
-    let page = match state.route {
-        NavRoute::Traffic => traffic_page(state, tokens),
-        NavRoute::Devices => devices_page(state, tokens),
-        NavRoute::Gateway => gateway_page(state, tokens),
-        NavRoute::Setup => setup_page(state, tokens),
+    let page = if state.page_body_deferred() {
+        page_reveal_shell(state, tokens)
+    } else {
+        match state.route {
+            NavRoute::Traffic => traffic_page(state, tokens),
+            NavRoute::Devices => devices_page(state, tokens),
+            NavRoute::Gateway => gateway_page(state, tokens),
+            NavRoute::Setup => setup_page(state, tokens),
+        }
     };
     col()
         .key("main-content")
@@ -253,6 +257,25 @@ fn main_view(state: &AppState, tokens: &Tokens) -> El {
         .child(page)
 }
 
+/// Cheap first frame after navigating to a heavy page (Gateway/Setup): the destination
+/// heading and user-facing summary acknowledge the input immediately; the full page body
+/// is rendered automatically on the next frame.
+fn page_reveal_shell(state: &AppState, tokens: &Tokens) -> El {
+    col()
+        .key("page-reveal-shell")
+        .w_full()
+        .min_w(0.0)
+        .gap(tokens.gap_sm)
+        .child(page_heading(state.route.title(), tokens))
+        .child(
+            text(state.route.shell_summary())
+                .key("page-reveal-summary")
+                .font(tokens.font_body)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+        )
+}
+
 fn bridge_toolbar(state: &AppState, tokens: &Tokens) -> El {
     let connection_color = match state.connection {
         ConnectionState::Connected => tokens.success,
@@ -264,7 +287,7 @@ fn bridge_toolbar(state: &AppState, tokens: &Tokens) -> El {
         "{} · {} · {}",
         state.connection.label(),
         state.operation.label(),
-        state.route.placeholder_summary()
+        state.route.shell_summary()
     );
     let refresh = button_base("refresh-button", "刷新", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
