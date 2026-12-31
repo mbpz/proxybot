@@ -1,0 +1,15 @@
+phone_after_restore (read-only adb checks; owner performed standard UI changes):
+f1a524f0
+    inet 192.168.3.235/24 brd 192.168.3.255 scope global wlan0
+192.168.3.0/24 dev wlan0 proto kernel scope link src 192.168.3.235 
+http_proxy=null
+always_on_vpn_app=null
+ validatedInternetAccess trusted
+IP assignment: DHCP
+Proxy settings: NONE
+IP assignment: DHCP
+Proxy settings: NONE
+ validatedInternetAccess trusted
+downloaded_ca_present=
+owner_standard_ui: ProxyBot Local CA removed from Trusted credentials -> User; user list empty; Chrome https://example.com/?post_restore_min77=1 opened with no warning.
+known_MIUI_boundary: a pre-existing saved-network config field may still print HTTP proxy: [192.168.3.207] 18788; effective settings above show proxy NONE/null and DHCP; normal reboot clears the cached field.

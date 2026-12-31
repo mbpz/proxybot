@@ -1,0 +1,11 @@
+gateway: running
+  backend SingBox (Beta compatibility; legacy default until MIN-26)
+  instance 1798747605891-84054  supervisor 84271  sing-box Some(84505)
+  heartbeat 1s ago  recovery not_needed
+  policy http=captured/inspected https=captured/inspected tcp_other=direct/uninspected dns=direct/uninspected udp=direct/uninspected quic=direct/uninspected ipv4_other=unknown/unknown ipv6=unknown/unknown
+  traffic status=unknown updated_at_ms=unknown http_captured=unknown https_captured=unknown dns_queries=unknown dns_relayed=unknown dns_direct=unknown dns_failures=unknown udp_direct=unknown udp_blocked=unknown quic_direct=unknown quic_blocked=unknown ipv6_dropped=unknown other_dropped=unknown rejected_packets=unknown
+  flow freshness=live updated_at_ms=1798747802145 l3_packets=3867 l3_bytes=806331 l4_flows=497 l4_packets=3861 l4_bytes=805775
+  flow scope l3_l4_metadata_only (not application plaintext; no payload)
+  health tun=up (10.255.0.1) child=alive pf=active proxy=ok
+  network en1 192.168.3.207 192.168.3.0/24 (state expected en1 192.168.3.207 192.168.3.0/24)
+  logs /tmp/proxybot-gateway/instances/1798747605891-84054

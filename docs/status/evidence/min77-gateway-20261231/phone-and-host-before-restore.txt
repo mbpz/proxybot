@@ -1,0 +1,15 @@
+phone_before_restore:
+ip= inet 192.168.3.235/24 brd 192.168.3.255 scope global wlan0
+route=192.168.3.0/24 dev wlan0 proto kernel scope link src 192.168.3.235  
+http_proxy=null
+IP assignment: STATIC
+Static configuration: IP address 192.168.3.235/24 Gateway 192.168.3.207  DNS servers: [ 192.168.3.1 ] Domains 
+Proxy settings: NONE
+downloaded_ca_sha256=fe85d59aacd799f0cfe80f8ffcd56ead07f0d57e7acdc471126048e7ee89418a
+
+host_tuns: lo0 gif0 stf0 anpi3 anpi0 anpi1 en0 en5 en6 en7 en2 en3 en4 bridge0 ap1 en1 awdl0 llw0 utun0 nan0 utun1 utun2 utun3 utun4 utun5 utun6 en8 utun7
+utun6_owned_by_system_and_preserved:
+utun6: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1380
+proxybot_tun_utun7:
+utun7: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 65535
+	inet 10.255.0.1 --> 10.255.0.2 netmask 0xff000000

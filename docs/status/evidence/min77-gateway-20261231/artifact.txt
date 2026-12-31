@@ -1,0 +1,4 @@
+trial_run=52969319604 commit=618f5008caec706686877d935efc3254b81c5663
+artifact=trial-minimal-arm64 tar_sha256=eaebd684ce2e77082b4f97fc67ff969e64a8322cd99f6e810c5942d948de2cc4
+binary_version=proxybot 2.2.0
+binary_sha256=d42531adf4f992396b66265af5c78d622ddbeb168df595ef867956b612503621
