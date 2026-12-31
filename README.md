@@ -20,9 +20,9 @@ Developer ID signed and not notarized (ADR-0020).
 
 **Release status:** **ProxyBot CLI 2.2.0** is published at
 [`minimal-v2.2.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.2.0)
-with the Rust WireGuard Gateway RC opt-in. **ProxyBot Desktop 0.0.1 Preview 5**
+with the Rust WireGuard Gateway RC opt-in. **ProxyBot Desktop 0.0.2 Preview 1**
 is published as an unsigned prerelease at
-[`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5).
+[`desktop-v0.0.2-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.1).
 Both are open-source community builds outside the App Store; no Apple
 Developer ID signing, notarization or Gatekeeper acceptance is claimed. The
 historical 2.1.1 CLI predates Gateway and remains unchanged.
@@ -95,7 +95,7 @@ checksum, extract it, and run `proxybot.exe start`. See the
 commands.
 
 **Desktop Preview (macOS arm64)** — the unsigned
-[`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5)
+[`desktop-v0.0.2-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.1)
 community Preview is published as a GitHub prerelease. It is not Developer ID
 signed or notarized (it has only an ad-hoc integrity signature); see the
 [Desktop release notes](docs/desktop-release-notes.md) and
@@ -347,7 +347,7 @@ may require `sudo`.
   pages, typed Tokio bridge, and bounded caching. Rune stays out of
   `minimal/`, core and engine. An unsigned open-source community Preview for
   macOS arm64 is published as
-  [`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5);
+  [`desktop-v0.0.2-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.1);
   Windows x64 is
   compile-only. Signed/notarized stable distribution, physical OS
   input/accessibility validation and privileged Gateway validation are not
@@ -369,7 +369,7 @@ release commitment; support and evidence boundaries remain authoritative in
 | --- | --- | --- |
 | Core CLI and Web UI | Rust MITM proxy, live UI, SQLite history, WebSocket/TLS diagnostics, rules, HAR export, and Copy as cURL on macOS. `minimal-v2.2.0` is published as an unsigned community release. | Maintenance and fixes from release feedback. No incompatible protocol change is planned. |
 | Gateway (macOS Beta) | Rust-native WireGuard Release Candidate is opt-in; SingBox Beta compatibility remains the default and explicit fallback. Both share one host-wide backend lease; `gateway doctor` and migration/rollback guidance are included in 2.2.0. | Gateway GA or a default switch is only a future candidate: physical iPhone/Android/desktop WireGuard evidence, long-running soak/security results and privileged validation are still required. No GA date is committed. |
-| Native desktop (Rune) | macOS arm64 unsigned community [`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5) is published with an ad-hoc integrity signature, bundled Gateway CLI sidecar and in-app usage guide: Traffic, Devices, Gateway and Setup on the shared engine. Windows x64 is compile-only. | Harden the Preview from user feedback; Windows runtime/packaging and physical OS input/accessibility validation remain future work. |
+| Native desktop (Rune) | macOS arm64 unsigned community [`desktop-v0.0.2-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.1) is published with an ad-hoc integrity signature, bundled Gateway CLI sidecar and in-app usage guide: Traffic, Devices, Gateway and Setup on the shared engine. Windows x64 is compile-only. | Harden the Preview from user feedback; Windows runtime/packaging and physical OS input/accessibility validation remain future work. |
 | Shared engine and local service | Lite and Desktop share `proxybot-core`/`proxybot-engine`; one engine owns each profile through an OS lock. The Preview embeds the engine in-process. | Explore an authenticated local engine service so Lite and Desktop can attach simultaneously. This is a later v0.2 candidate and is not scheduled. |
 | Capture extensibility | Current capture, rules, passthrough, export and diagnostics are the supported toolset. | Rule actions, rewrite, mock, replay and addon hooks remain backlog candidates after Gateway work. |
 

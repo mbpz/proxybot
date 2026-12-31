@@ -1,16 +1,18 @@
 # ProxyBot Desktop — open-source community Preview release notes
 
-- **Date:** 2026-12-29 (current Preview.5 update)
+- **Date:** 2026-12-31 (current 0.0.2 Preview update)
 - **Status:** **OPEN-SOURCE COMMUNITY PREVIEW — UNSIGNED, NOT DEVELOPER ID
   SIGNED, NOT NOTARIZED, NOT STAPLED.** This is not a stable/GA release and is
   not submitted to the App Store. No Apple trust, Gatekeeper acceptance,
   signing, notarization, clean-external-Mac or Windows runtime claim is made.
 - **Current published Preview:**
-  [`desktop-v0.0.1-preview.5`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.1-preview.5)
-  (unsigned GitHub prerelease with an ad-hoc integrity signature only, 2026-12-29,
-  commit `acb8f2b`). It is not Developer ID signed, not notarized, not stapled,
-  not Gatekeeper accepted and not stable/GA/Apple-trusted. `preview.4` (2026-12-27)
-  is the prior published Preview.
+  [`desktop-v0.0.2-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.1)
+  (unsigned GitHub prerelease with an ad-hoc integrity signature only, 2026-12-31,
+  commit `3cb4e40`). It is not Developer ID signed, not notarized, not stapled,
+  not Gatekeeper accepted and not stable/GA/Apple-trusted.
+  `desktop-v0.0.1-preview.5` (2026-12-29, commit `acb8f2b`) is the prior published
+  Preview and remains the immutable baseline for the verified `0.0.1` → `0.0.2`
+  upgrade. `preview.4` (2026-12-27) is older still.
   `preview.1` produced no Release because its macOS metadata-fetch gate failed;
   `preview.2` is superseded because its `.app` lacked a valid bundle signature.
 - **Channel / tag:** `desktop-vX.Y.Z-preview.N` (Preview prerelease only).
@@ -20,19 +22,24 @@
   and its `release-manifest.json` / checksum sidecar; never substitute another
   commit or artifact.
 
-## Next Preview candidate — prepared, not published
+## 0.0.2 Preview update
 
-The workspace is prepared for the next strictly higher Desktop version,
-`0.0.2`. The intended tag is `desktop-v0.0.2-preview.1`, but it has **not** been
-created and no `0.0.2` artifact or GitHub Release is claimed here. Publishing
-must use the tagged commit and the CI-only Desktop Preview workflow. Until that
-workflow succeeds, `desktop-v0.0.1-preview.5` remains the current published
-Preview and the download instructions below still describe that immutable
-release.
+`desktop-v0.0.2-preview.1` was published by GitHub Actions run `52921276279`
+from the owner-approved annotated tag and commit `3cb4e40`. The workflow built,
+verified and published the arm64 archive; its SHA-256 is
+`f41eacd3d8a74607cc97f640a0ba461d3cbc63f167b0e6c96d76c71bc66087cb` and all
+437 manifest-listed files matched their recorded bytes and hashes. The GUI
+reports bundle version `0.0.2`; the bundled sidecar reports `proxybot 2.2.0`.
+The bundle remains an unsigned community Preview with an ad-hoc integrity
+signature only.
 
-This candidate exists to make a real update from the installed `0.0.1`
-Preview testable. Increasing only the preview number while keeping version
-`0.0.1` would exercise same-version repair, not an update.
+The published artifact was used for a real isolated upgrade from
+`desktop-v0.0.1-preview.5`: the installer returned `action=upgraded`, the
+new bundle launched on the same profile and exited cleanly, and the profile
+CA public/private files, `history.sqlite` and a user sentinel remained
+byte-for-byte identical before upgrade, after installation and after launch.
+This makes `0.0.2` the current upgrade target while Preview.5 remains the
+immutable `0.0.1` baseline.
 
 ## What this community Preview is
 
@@ -81,10 +88,11 @@ without a sidecar and without that override.
   configuration (`PROXYBOT_SINGBOX_PROGRAM`). This is not a claim that SingBox
   Beta works without root or an external sing-box.
 
-`desktop-v0.0.1-preview.5` is the current published Preview and includes both
+`desktop-v0.0.2-preview.1` is the current published Preview and builds on both
 the bundled Gateway CLI sidecar (MIN-53) and the in-app usage guide (MIN-54),
-plus subsequent fixes; the release manifest records its exact tag, commit and
-artifact hashes. Older `preview.4` is the prior published Preview, and
+plus subsequent fixes and the verified `0.0.1` → `0.0.2` upgrade. The release
+manifest records its exact tag, commit and artifact hashes. Preview.5 is the
+prior `0.0.1` Preview, and
 `preview.3` predates the sidecar/guide fixes and should not be used for Gateway
 control or first-time usage guidance.
 

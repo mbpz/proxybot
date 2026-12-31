@@ -1,15 +1,13 @@
 # Desktop release channel, artifact and signing contract (MIN-38 / PB2-D6)
 
-- **Status:** **SKELETON / NOT A RELEASE.** D6-A/B/C engineering skeleton plus
-  D6-D fake-tool regression were accepted and merged into `main` at `80d685c`;
-  **D6-E license/notice closure** was independently verified and accepted into
-  `main` at `738d15d` from branch `claude/pb2-d6e-license-closure` (worktree
-  `.agents/worktrees/claude-pb2-d6e-license-closure`, based on `main@37f28ea`).
-  No Desktop tag, GitHub Release, real
-  signing, notarization, Gatekeeper, clean-external-Mac, Windows runtime or
-  physical-device acceptance is claimed. MIN-38 remains In Progress until the
-  external gates below exist.
-- **Date:** 2026-12-27
+- **Status:** **OPEN-SOURCE COMMUNITY PREVIEW PUBLISHED; NOT STABLE/GA.**
+  The unsigned macOS arm64 community Preview is published and upgrade-tested;
+  this does not claim stable distribution, Apple Developer ID signing,
+  notarization, Gatekeeper acceptance, Windows runtime or physical-device
+  acceptance. The paragraphs and later sections that describe the original
+  D6 engineering skeleton remain historical records of how this contract was
+  built.
+- **Date:** 2026-12-31 (latest 0.0.2 Preview update)
 - **Baseline / worktree:** originally `main@02c2875a24a000de7d73465bea57f13af7d1c04a`;
   synced in this branch with `main@b498080ba06faa88ce727d4b744e80189de0e6cf`
   (MIN-34/D3 merge) for the final lock, then accepted into `main` by fast-forward
@@ -23,25 +21,26 @@
 - **Original baseline product state:** D3/MIN-34 was accepted and merged on
   `main@b498080`; at that baseline the locked package was
   `proxybot-desktop-spike` version `0.0.1`, not a ProxyBot 2.0 release. The
-  MIN-79 candidate section below records the later prepared `0.0.2` version.
+  MIN-79 section below records the later published `0.0.2` Preview.
   MIN-26 GA/default switch is not part of this work.
 
-## 0. MIN-79 strictly higher upgrade candidate
+## 0. MIN-79 published 0.0.2 upgrade
 
-On 2026-12-31 the MIN-79 upgrade work prepares the desktop package at
-`0.0.2`. `desktop-v0.0.2-preview.1` is only the intended next tag: it is not
-created until the reviewed commit is merged and tagged, and no `0.0.2` artifact
-or GitHub Release is claimed before the CI-only Preview workflow succeeds.
-The current published artifact remains the immutable
-`desktop-v0.0.1-preview.5` at version `0.0.1`.
+On 2026-12-31 the owner approved and the project published the annotated tag
+`desktop-v0.0.2-preview.1` at commit `3cb4e40`. GitHub Actions run
+`52921276279` built and published the unsigned arm64 community Preview only
+after validating the tag/version/commit, policy, licenses, unsigned state and
+manifest. The immutable `desktop-v0.0.1-preview.5` artifact at version `0.0.1`
+remains the upgrade baseline.
 
 The version change is bound through `desktop/Cargo.toml`,
 `desktop/Cargo.git.toml`, the root package in `desktop/Cargo.lock`, the Rune pin
 lock hash, and the hash-pinned open-source community Preview policy. These
-values must change together. Tests cover the tag validator and community policy
-with synthetic tags; only a real tagged GitHub Actions run can produce the
-artifact needed to prove Preview.5-to-new-version upgrade, data retention and
-rollback.
+values changed together. The published `0.0.2` artifact was verified and used
+for a real isolated Preview.5 → `0.0.2` upgrade returning `action=upgraded`;
+its profile CA/history/sentinel bytes were unchanged. Installer rollback
+injection remains an independent gate; passing it does not promote the
+community Preview to stable, signed or notarized distribution.
 
 ## 1. Channels, tags and ProxyBot 2.0 generational mapping (D6-A)
 
@@ -88,10 +87,10 @@ condition; do not substitute the generation name for a tag or version.
 
 | Planning generation | Intended tag universe | Commit mapping | Current status |
 | --- | --- | --- | --- |
-| ProxyBot 2.0 Preview generation | `desktop-v2.0.0-preview.N` | The annotated tag's peeled commit, recorded in the release issue/note before publication | **Not created.** The current locked Desktop package is `0.0.1`; no 2.0 tag or commit mapping exists yet. |
+| ProxyBot 2.0 Preview generation | `desktop-v2.0.0-preview.N` | The annotated tag's peeled commit, recorded in the release issue/note before publication | **Not created.** The current locked Desktop package is `0.0.2`; no 2.0 tag or commit mapping exists yet. |
 | ProxyBot 2.0 stable generation | `desktop-v2.0.0` | Same rule; stable tag is allowed only after all signing, clean-machine, Windows-boundary and physical gates | **Not created / fail-closed.** No GA claim. |
 | Original Desktop D0-D5 skeleton | No release tag; fake-tool local fixtures only (`desktop-v0.0.1-preview.1` in tests is synthetic) | Synthetic `012345...` commit only in tests | Historical skeleton; no published artifact. |
-| Current MIN-79 upgrade candidate | Intended `desktop-v0.0.2-preview.1`, not created | No tag or peel commit yet | Workspace version `0.0.2`; official CI artifact pending reviewed merge and tag. |
+| Published MIN-79 upgrade | `desktop-v0.0.2-preview.1` | Annotated tag peels to `3cb4e40ea1217b6b7f0e42964a4c9e62abe9788a` | Official CI-only unsigned arm64 community Preview; verified upgrade target from immutable Preview.5 (`0.0.1`). |
 | Historical Lite 2.1.1 | `minimal-v2.1.1` | Existing historical Lite tag/commit, untouched | **Unchanged.** It is not mapped to the Desktop channel. |
 
 At release time the mapping must name the exact tag and commit; until then the
