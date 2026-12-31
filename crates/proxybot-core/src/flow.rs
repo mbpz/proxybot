@@ -1,11 +1,12 @@
 //! L3/L4 flow and packet evidence contract for MIN-86 / ADR-0022 WP2.
 //!
-//! This module defines the typed, bounded, payload-free evidence schema that a
-//! future collector can feed. It does not collect anything: no runtime,
-//! socket, TUN/pf rule, WireGuard loop, sing-box connection API or status
-//! projection reads these types yet. Every optional field and counter is
-//! `None` when its source cannot prove a value; `None` means unknown or
-//! unavailable, never zero.
+//! This module defines the typed, bounded, payload-free evidence schema. The
+//! native WireGuard collector owns a [`FlowEvidenceBuffer`] and publishes its
+//! snapshot through runtime status; the daemon persists only the aggregate
+//! summary and never per-flow records. The external sing-box path, UI
+//! projection and long-term per-flow persistence do not yet feed or surface
+//! these types. Every optional field and counter is `None` when its source
+//! cannot prove a value; `None` means unknown or unavailable, never zero.
 //!
 //! Layer semantics follow the owner's M1 decision: in-scope traffic must have
 //! at least L3/L4 metadata; application plaintext is conditional on a
@@ -309,9 +310,10 @@ impl FlowEvidenceSnapshot {
     }
 }
 
-/// Bounded in-memory retention primitive for future collectors. No runtime
-/// owns an instance today. It stores records only (no payloads, credentials,
-/// certificates or packet bytes) and evicts the oldest record first.
+/// Bounded in-memory retention primitive for collectors. The native WireGuard
+/// runtime owns an instance for its payload-free L3/L4 observations. It stores
+/// records only (no payloads, credentials, certificates or packet bytes) and
+/// evicts the oldest record first.
 #[derive(Debug, Clone, Default)]
 pub struct FlowEvidenceBuffer {
     capacity: usize,
@@ -353,6 +355,12 @@ impl FlowEvidenceBuffer {
 
     pub fn iter(&self) -> impl Iterator<Item = &FlowRecord> {
         self.records.iter()
+    }
+
+    /// Mutable access lets a collector aggregate repeated observations of the
+    /// same flow without giving up the buffer's capacity bound.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut FlowRecord> {
+        self.records.iter_mut()
     }
 
     pub fn records(&self) -> Vec<FlowRecord> {

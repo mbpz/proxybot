@@ -26,6 +26,11 @@ use base64::Engine as _;
 use boringtun::noise::rate_limiter::RateLimiter;
 use boringtun::noise::{Packet, Tunn, TunnResult};
 use boringtun::x25519::{PublicKey, StaticSecret};
+use proxybot_core::{
+    Confidence, DeviceTransport, EvidenceFreshness, EvidenceLayer, FlowDirection,
+    FlowEvidenceBuffer, FlowEvidenceCounters, FlowEvidenceSnapshot, FlowOutcome, FlowRecord,
+    FlowTuple, IdentitySource, IpProtocol, IpVersion,
+};
 use smoltcp::iface::{Config as IfaceConfig, Interface, SocketSet};
 use smoltcp::phy::{ChecksumCapabilities, Device, DeviceCapabilities, Medium, RxToken, TxToken};
 use smoltcp::socket::{tcp, udp};
@@ -51,6 +56,7 @@ const MAX_DNS_QUERY: usize = 4096;
 const DNS_PENDING_TIMEOUT: Duration = Duration::from_secs(3);
 const RELOAD_INTERVAL: Duration = Duration::from_millis(250);
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
+const MAX_FLOW_EVIDENCE_RECORDS: usize = 256;
 
 fn now_ms() -> i64 {
     SystemTime::now()
@@ -150,6 +156,288 @@ fn ipv6_udp_destination_port(packet: &[u8]) -> Option<u16> {
     Some(u16::from_be_bytes([packet[42], packet[43]]))
 }
 
+fn udp_send_was_complete(result: &io::Result<usize>, expected_len: usize) -> bool {
+    matches!(result, Ok(sent) if *sent == expected_len)
+}
+
+fn parse_flow_tuple(packet: &[u8]) -> Option<FlowTuple> {
+    let version = packet.first()? >> 4;
+    match version {
+        4 => parse_ipv4_flow_tuple(packet),
+        6 => parse_ipv6_flow_tuple(packet),
+        _ => None,
+    }
+}
+
+fn parse_ipv4_flow_tuple(packet: &[u8]) -> Option<FlowTuple> {
+    if packet.len() < 20 || packet[0] >> 4 != 4 {
+        return None;
+    }
+    let header_len = usize::from(packet[0] & 0x0f) * 4;
+    if header_len < 20 || packet.len() < header_len {
+        return None;
+    }
+    let total_len = usize::from(u16::from_be_bytes([packet[2], packet[3]]));
+    if total_len < header_len || total_len > packet.len() {
+        return None;
+    }
+    let packet = &packet[..total_len];
+    let protocol = IpProtocol::from_number(packet[9]);
+    let fragment_offset = (u16::from(packet[6] & 0x1f) << 8) | u16::from(packet[7]);
+    let fragmented = fragment_offset != 0 || packet[6] & 0x20 != 0;
+    let ports = (!fragmented)
+        .then(|| transport_ports(packet, header_len, protocol))
+        .flatten();
+    Some(FlowTuple {
+        ip_version: IpVersion::Ipv4,
+        protocol,
+        source_ip: Some(Ipv4Addr::new(packet[12], packet[13], packet[14], packet[15]).into()),
+        source_port: ports.map(|(source, _)| source),
+        destination_ip: Some(Ipv4Addr::new(packet[16], packet[17], packet[18], packet[19]).into()),
+        destination_port: ports.map(|(_, destination)| destination),
+    })
+}
+
+fn parse_ipv6_flow_tuple(packet: &[u8]) -> Option<FlowTuple> {
+    if packet.len() < 40 || packet[0] >> 4 != 6 {
+        return None;
+    }
+    let source = <[u8; 16]>::try_from(&packet[8..24]).ok()?;
+    let destination = <[u8; 16]>::try_from(&packet[24..40]).ok()?;
+    let payload_len = usize::from(u16::from_be_bytes([packet[4], packet[5]]));
+    let total_len = 40usize.checked_add(payload_len)?;
+    if total_len > packet.len() {
+        return None;
+    }
+    let packet = &packet[..total_len];
+    let mut next_header = packet[6];
+    let mut offset = 40usize;
+    let mut fragmented = false;
+
+    // Walk the common unencrypted IPv6 extension headers only far enough to
+    // recover the real transport protocol and ports. Unknown/encrypted tail
+    // headers remain represented as their own protocol with unknown ports.
+    for _ in 0..8 {
+        match next_header {
+            0 | 43 | 60 => {
+                let header = packet.get(offset..offset + 2)?;
+                let extension_len = (usize::from(header[1]) + 1).checked_mul(8)?;
+                let end = offset.checked_add(extension_len)?;
+                if end > packet.len() {
+                    return None;
+                }
+                next_header = header[0];
+                offset = end;
+            }
+            44 => {
+                let header = packet.get(offset..offset + 8)?;
+                next_header = header[0];
+                // Ports on any fragment are withheld: only a complete
+                // unfragmented transport header proves the full tuple.
+                fragmented = true;
+                offset = offset.checked_add(8)?;
+            }
+            51 => {
+                let header = packet.get(offset..offset + 2)?;
+                // RFC 4302 encodes AH length in 32-bit words minus two. A
+                // zero value is below the mandatory 12-byte minimum and
+                // cannot be used to walk into a fabricated transport header.
+                if header[1] == 0 {
+                    return None;
+                }
+                let extension_len = (usize::from(header[1]) + 2).checked_mul(4)?;
+                let end = offset.checked_add(extension_len)?;
+                if end > packet.len() {
+                    return None;
+                }
+                next_header = header[0];
+                offset = end;
+            }
+            _ => break,
+        }
+    }
+
+    let protocol = IpProtocol::from_number(next_header);
+    let ports = (!fragmented)
+        .then(|| transport_ports(packet, offset, protocol))
+        .flatten();
+    Some(FlowTuple {
+        ip_version: IpVersion::Ipv6,
+        protocol,
+        source_ip: Some(std::net::Ipv6Addr::from(source).into()),
+        source_port: ports.map(|(source, _)| source),
+        destination_ip: Some(std::net::Ipv6Addr::from(destination).into()),
+        destination_port: ports.map(|(_, destination)| destination),
+    })
+}
+
+/// Return transport ports only when the complete unfragmented TCP or UDP
+/// header is present and its own length/header fields agree with the IP
+/// payload. A four-byte port prefix alone is not enough evidence for L4.
+fn transport_ports(packet: &[u8], offset: usize, protocol: IpProtocol) -> Option<(u16, u16)> {
+    let payload = packet.get(offset..)?;
+    match protocol {
+        IpProtocol::Tcp => {
+            if payload.len() < 20 {
+                return None;
+            }
+            let data_offset = usize::from(payload[12] >> 4) * 4;
+            if data_offset < 20 || data_offset > payload.len() {
+                return None;
+            }
+        }
+        IpProtocol::Udp => {
+            if payload.len() < 8 {
+                return None;
+            }
+            let datagram_len = usize::from(u16::from_be_bytes([payload[4], payload[5]]));
+            if datagram_len < 8 || datagram_len > payload.len() {
+                return None;
+            }
+        }
+        _ => return None,
+    }
+    Some((
+        u16::from_be_bytes([payload[0], payload[1]]),
+        u16::from_be_bytes([payload[2], payload[3]]),
+    ))
+}
+
+/// Bounded, payload-free flow table fed only by packets actually observed on
+/// the native WireGuard data plane. Records aggregate matching observations;
+/// cumulative packet/byte counters survive record eviction. `l4_flows` is the
+/// number of L4 flow records still retained in the bounded table.
+#[derive(Debug)]
+struct WireGuardFlowCollector {
+    records: FlowEvidenceBuffer,
+    l3_packets: u64,
+    l3_bytes: u64,
+    l4_packets: u64,
+    l4_bytes: u64,
+    started_at_ms: i64,
+    updated_at_ms: i64,
+    revision: u64,
+}
+
+impl WireGuardFlowCollector {
+    fn new(capacity: usize, started_at_ms: i64) -> Self {
+        Self {
+            records: FlowEvidenceBuffer::new(capacity),
+            l3_packets: 0,
+            l3_bytes: 0,
+            l4_packets: 0,
+            l4_bytes: 0,
+            started_at_ms,
+            updated_at_ms: started_at_ms,
+            revision: 0,
+        }
+    }
+
+    fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    fn observe(
+        &mut self,
+        peer: Option<&PeerRuntime>,
+        packet: &[u8],
+        direction: FlowDirection,
+        outcome: FlowOutcome,
+        observed_at_ms: i64,
+    ) {
+        let tuple = parse_flow_tuple(packet).unwrap_or_default();
+        let layer = if tuple.kind() == proxybot_core::TupleKind::FiveTuple {
+            EvidenceLayer::L4Flow
+        } else {
+            EvidenceLayer::L3Packet
+        };
+        let bytes = packet.len() as u64;
+        self.l3_packets = self.l3_packets.saturating_add(1);
+        self.l3_bytes = self.l3_bytes.saturating_add(bytes);
+        if layer == EvidenceLayer::L4Flow {
+            self.l4_packets = self.l4_packets.saturating_add(1);
+            self.l4_bytes = self.l4_bytes.saturating_add(bytes);
+        }
+        let identity = peer.map(|peer| {
+            (
+                Some(peer.public_key.clone()),
+                Some(IdentitySource::WireGuardPeer),
+                Some(Confidence::Confirmed),
+            )
+        });
+        let (device_id, identity_source, confidence) = identity.unwrap_or((None, None, None));
+        let key = FlowRecord {
+            layer,
+            backend: Some(DeviceTransport::WireGuard),
+            device_id,
+            identity_source,
+            confidence,
+            tuple,
+            direction,
+            outcome,
+            packets: None,
+            bytes: None,
+            started_at_ms: None,
+            last_seen_at_ms: None,
+        };
+        if self.records.capacity() == 0 {
+            self.updated_at_ms = observed_at_ms;
+            self.revision = self.revision.wrapping_add(1);
+            return;
+        }
+        let updated = self
+            .records
+            .iter_mut()
+            .find(|record| {
+                record.layer == key.layer
+                    && record.backend == key.backend
+                    && record.device_id == key.device_id
+                    && record.identity_source == key.identity_source
+                    && record.confidence == key.confidence
+                    && record.tuple == key.tuple
+                    && record.direction == key.direction
+                    && record.outcome == key.outcome
+            })
+            .map(|record| {
+                record.packets = Some(record.packets.unwrap_or(0).saturating_add(1));
+                record.bytes = Some(record.bytes.unwrap_or(0).saturating_add(bytes));
+                record.last_seen_at_ms = Some(observed_at_ms);
+            })
+            .is_some();
+        if !updated {
+            self.records.push(FlowRecord {
+                packets: Some(1),
+                bytes: Some(bytes),
+                started_at_ms: Some(observed_at_ms),
+                last_seen_at_ms: Some(observed_at_ms),
+                ..key
+            });
+        }
+        self.updated_at_ms = observed_at_ms;
+        self.revision = self.revision.wrapping_add(1);
+    }
+
+    fn snapshot(&self, freshness: EvidenceFreshness) -> FlowEvidenceSnapshot {
+        let retained_l4_flows = self
+            .records
+            .iter()
+            .filter(|record| record.layer == EvidenceLayer::L4Flow)
+            .count();
+        FlowEvidenceSnapshot {
+            records: self.records.records(),
+            counters: FlowEvidenceCounters {
+                l3_packets: Some(self.l3_packets),
+                l3_bytes: Some(self.l3_bytes),
+                l4_flows: Some(retained_l4_flows as u64),
+                l4_packets: Some(self.l4_packets),
+                l4_bytes: Some(self.l4_bytes),
+            },
+            freshness,
+            updated_at_ms: Some(self.updated_at_ms.max(self.started_at_ms)),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct WireGuardRuntimeConfig {
     pub state_path: PathBuf,
@@ -181,6 +469,7 @@ pub struct WireGuardRuntimeStatus {
     pub events: Vec<crate::gateway::transport::TransportEvent>,
     pub policy: TrafficPolicy,
     pub traffic_updated_at_ms: i64,
+    pub flow_evidence: FlowEvidenceSnapshot,
     pub http_captured: u64,
     pub https_captured: u64,
     pub dns_queries: u64,
@@ -213,6 +502,7 @@ impl WireGuardRuntimeStatus {
             events: Vec::new(),
             policy,
             traffic_updated_at_ms: started_at_ms,
+            flow_evidence: FlowEvidenceSnapshot::unavailable(),
             http_captured: 0,
             https_captured: 0,
             dns_queries: 0,
@@ -578,6 +868,8 @@ struct Worker {
     tcp_accepted: u64,
     tcp_completed: u64,
     tcp_dropped: u64,
+    flow_collector: WireGuardFlowCollector,
+    published_flow_revision: u64,
 }
 
 #[derive(Debug)]
@@ -702,6 +994,8 @@ impl Worker {
         } else {
             None
         };
+        let initialized_at = now_ms();
+        let flow_collector = WireGuardFlowCollector::new(MAX_FLOW_EVIDENCE_RECORDS, initialized_at);
         {
             let mut status = shared
                 .lock()
@@ -710,9 +1004,9 @@ impl Worker {
             status.listen_addr = Some(actual_addr);
             status.server_public_key = loaded.server_public_key.clone();
             status.policy = config.policy;
-            let initialized_at = now_ms();
             status.last_heartbeat_at_ms = initialized_at;
             status.traffic_updated_at_ms = initialized_at;
+            status.flow_evidence = flow_collector.snapshot(EvidenceFreshness::Live);
             status.last_error = peer_limit_error.clone();
             status.dns_local_addr = dns_upstream_socket
                 .as_ref()
@@ -766,6 +1060,8 @@ impl Worker {
             tcp_accepted: 0,
             tcp_completed: 0,
             tcp_dropped: 0,
+            flow_collector,
+            published_flow_revision: 0,
         })
     }
 
@@ -805,6 +1101,13 @@ impl Worker {
             let Some(destination) = Tunn::dst_address(&packet) else {
                 self.other_dropped += 1;
                 self.unsupported_protocol_dropped += 1;
+                self.flow_collector.observe(
+                    None,
+                    &packet,
+                    FlowDirection::RemoteToDevice,
+                    FlowOutcome::Dropped,
+                    now_ms(),
+                );
                 continue;
             };
             let Some(peer_index) = self
@@ -814,27 +1117,64 @@ impl Worker {
             else {
                 self.other_dropped += 1;
                 self.unsupported_protocol_dropped += 1;
+                self.flow_collector.observe(
+                    None,
+                    &packet,
+                    FlowDirection::RemoteToDevice,
+                    FlowOutcome::Dropped,
+                    now_ms(),
+                );
                 continue;
             };
+            let peer_key = self.peers[peer_index].public_key.clone();
+            let mut outcome = FlowOutcome::Unknown;
             let mut output = vec![0u8; MAX_UDP_PACKET];
             let mut network_packets = Vec::new();
             {
                 let peer = &mut self.peers[peer_index];
                 let result = peer.tunnel.encapsulate(&packet, &mut output);
                 match result {
-                    TunnResult::WriteToNetwork(data) => network_packets.push(data.to_vec()),
+                    TunnResult::WriteToNetwork(data) => {
+                        network_packets.push(data.to_vec());
+                        outcome = FlowOutcome::Relayed;
+                    }
                     TunnResult::Done => {}
                     TunnResult::Err(error) => {
                         peer.last_error = Some(format!("wireguard encapsulate: {error:?}"));
+                        outcome = FlowOutcome::Dropped;
                     }
                     TunnResult::WriteToTunnelV4(_, _) | TunnResult::WriteToTunnelV6(_, _) => {}
                 }
                 if let Some(endpoint) = peer.endpoint {
+                    let mut all_sent = outcome == FlowOutcome::Relayed;
                     for datagram in network_packets {
-                        let _ = self.udp.send_to(&datagram, endpoint);
+                        let send_result = self.udp.send_to(&datagram, endpoint);
+                        if !udp_send_was_complete(&send_result, datagram.len()) {
+                            all_sent = false;
+                            peer.last_error = Some(match send_result {
+                                Ok(sent) => format!(
+                                    "wireguard UDP send incomplete: sent {sent} of {} bytes",
+                                    datagram.len()
+                                ),
+                                Err(error) => format!("wireguard UDP send: {error}"),
+                            });
+                        }
                     }
+                    if outcome == FlowOutcome::Relayed && !all_sent {
+                        outcome = FlowOutcome::Dropped;
+                    }
+                } else if outcome == FlowOutcome::Relayed {
+                    outcome = FlowOutcome::Dropped;
                 }
             }
+            let peer = self.peers.iter().find(|peer| peer.public_key == peer_key);
+            self.flow_collector.observe(
+                peer,
+                &packet,
+                FlowDirection::RemoteToDevice,
+                outcome,
+                now_ms(),
+            );
         }
     }
 
@@ -951,13 +1291,36 @@ impl Worker {
                             source_ip == peer.tunnel_ip || ip_allowed(source_ip, &peer.allowed_ips);
                         if !allowed {
                             self.rejected_packets += 1;
+                            self.flow_collector.observe(
+                                Some(peer),
+                                packet,
+                                FlowDirection::DeviceToRemote,
+                                FlowOutcome::Dropped,
+                                now_ms(),
+                            );
                             error = Some("WireGuard packet source outside peer AllowedIPs".into());
                         } else {
                             match classify_ipv4_packet(packet, self.server_ip) {
                                 Ipv4PolicyClass::Http
                                 | Ipv4PolicyClass::Https
-                                | Ipv4PolicyClass::Dns => tunnel_packets.push(packet.to_vec()),
+                                | Ipv4PolicyClass::Dns => {
+                                    self.flow_collector.observe(
+                                        Some(peer),
+                                        packet,
+                                        FlowDirection::DeviceToRemote,
+                                        FlowOutcome::Unknown,
+                                        now_ms(),
+                                    );
+                                    tunnel_packets.push(packet.to_vec());
+                                }
                                 Ipv4PolicyClass::BlockedQuic => {
+                                    self.flow_collector.observe(
+                                        Some(peer),
+                                        packet,
+                                        FlowDirection::DeviceToRemote,
+                                        FlowOutcome::Dropped,
+                                        now_ms(),
+                                    );
                                     self.udp_blocked += 1;
                                     self.quic_blocked += 1;
                                     self.unsupported_protocol_dropped += 1;
@@ -967,6 +1330,13 @@ impl Worker {
                                     );
                                 }
                                 Ipv4PolicyClass::BlockedUdp => {
+                                    self.flow_collector.observe(
+                                        Some(peer),
+                                        packet,
+                                        FlowDirection::DeviceToRemote,
+                                        FlowOutcome::Dropped,
+                                        now_ms(),
+                                    );
                                     self.udp_blocked += 1;
                                     self.unsupported_protocol_dropped += 1;
                                     error = Some(
@@ -975,6 +1345,13 @@ impl Worker {
                                     );
                                 }
                                 Ipv4PolicyClass::BlockedOther => {
+                                    self.flow_collector.observe(
+                                        Some(peer),
+                                        packet,
+                                        FlowDirection::DeviceToRemote,
+                                        FlowOutcome::Dropped,
+                                        now_ms(),
+                                    );
                                     self.other_dropped += 1;
                                     self.unsupported_protocol_dropped += 1;
                                     error = Some(
@@ -986,6 +1363,13 @@ impl Worker {
                         }
                     }
                     TunnResult::WriteToTunnelV6(packet, _) => {
+                        self.flow_collector.observe(
+                            Some(peer),
+                            packet,
+                            FlowDirection::DeviceToRemote,
+                            FlowOutcome::Dropped,
+                            now_ms(),
+                        );
                         self.ipv6_dropped += 1;
                         if let Some(port) = ipv6_udp_destination_port(packet) {
                             self.udp_blocked += 1;
@@ -1404,7 +1788,7 @@ impl Worker {
         }
     }
 
-    fn publish(&self, final_stop: bool) {
+    fn publish(&mut self, final_stop: bool) {
         let Ok(mut status) = self.shared.lock() else {
             return;
         };
@@ -1420,6 +1804,15 @@ impl Worker {
         status.policy = self.config.policy;
         status.last_heartbeat_at_ms = published_at;
         status.traffic_updated_at_ms = published_at;
+        let flow_revision = self.flow_collector.revision();
+        if final_stop || flow_revision != self.published_flow_revision {
+            status.flow_evidence = self.flow_collector.snapshot(if final_stop {
+                EvidenceFreshness::Stale
+            } else {
+                EvidenceFreshness::Live
+            });
+            self.published_flow_revision = flow_revision;
+        }
         status.last_error = self.last_error.clone();
         status.http_captured = self.http_captured;
         status.https_captured = self.https_captured;
@@ -2045,6 +2438,24 @@ mod tests {
         assert_eq!(traffic.counters.udp_direct, Some(0));
         assert_eq!(traffic.counters_status, TrafficCountersStatus::Live);
         assert!(traffic.updated_at_ms.is_some_and(|ts| ts > 0));
+        let evidence = &status.flow_evidence;
+        assert_eq!(evidence.freshness, EvidenceFreshness::Live);
+        assert!(evidence.counters.l3_packets.is_some_and(|count| count >= 2));
+        assert!(evidence
+            .records
+            .iter()
+            .any(|record| record.layer == EvidenceLayer::L4Flow
+                && record.tuple.ip_version == IpVersion::Ipv4
+                && record.tuple.protocol == IpProtocol::Tcp
+                && record.tuple.destination_port == Some(80)
+                && record.direction == FlowDirection::DeviceToRemote
+                && record.outcome == FlowOutcome::Unknown
+                && record.device_id.as_deref() == delivery.peer().public_key.as_deref()));
+        assert!(evidence
+            .records
+            .iter()
+            .any(|record| record.direction == FlowDirection::RemoteToDevice
+                && record.outcome == FlowOutcome::Relayed));
         drop(runtime);
         drop(dir);
     }
@@ -4980,6 +5391,195 @@ mod tests {
     }
 
     #[test]
+    fn wireguard_flow_tuple_parser_handles_ipv4_ipv6_and_fragments() {
+        let mut ipv4 = vec![0u8; 40];
+        ipv4[0] = 0x45;
+        ipv4[2..4].copy_from_slice(&40u16.to_be_bytes());
+        ipv4[9] = 6;
+        ipv4[12..16].copy_from_slice(&[10, 7, 0, 2]);
+        ipv4[16..20].copy_from_slice(&[93, 184, 216, 34]);
+        ipv4[20..22].copy_from_slice(&50_000u16.to_be_bytes());
+        ipv4[22..24].copy_from_slice(&443u16.to_be_bytes());
+        ipv4[32] = 0x50; // TCP data offset: five 32-bit words / 20 bytes
+        let tuple = parse_flow_tuple(&ipv4).unwrap();
+        assert_eq!(tuple.ip_version, IpVersion::Ipv4);
+        assert_eq!(tuple.protocol, IpProtocol::Tcp);
+        assert_eq!(tuple.source_port, Some(50_000));
+        assert_eq!(tuple.destination_port, Some(443));
+        assert_eq!(tuple.kind(), proxybot_core::TupleKind::FiveTuple);
+
+        // A non-initial IPv4 fragment cannot claim transport ports.
+        ipv4[6] = 0;
+        ipv4[7] = 1;
+        let fragment = parse_flow_tuple(&ipv4).unwrap();
+        assert_eq!(fragment.protocol, IpProtocol::Tcp);
+        assert_eq!(fragment.source_port, None);
+        assert_eq!(fragment.destination_port, None);
+        assert_eq!(fragment.kind(), proxybot_core::TupleKind::Unknown);
+
+        // A port prefix or a declared length that does not contain a complete
+        // TCP header must not become an L4 five-tuple.
+        let mut short_tcp = ipv4.clone();
+        short_tcp[6] = 0;
+        short_tcp[7] = 0;
+        short_tcp[2..4].copy_from_slice(&24u16.to_be_bytes());
+        let short_tcp = parse_flow_tuple(&short_tcp[..24]).unwrap();
+        assert_eq!(short_tcp.protocol, IpProtocol::Tcp);
+        assert_eq!(short_tcp.source_port, None);
+        assert_eq!(short_tcp.destination_port, None);
+        assert!(parse_flow_tuple(&ipv4[..24]).is_none());
+
+        // IPv6 Hop-by-Hop followed by UDP still exposes a real five-tuple.
+        let mut ipv6 = vec![0u8; 56];
+        ipv6[0] = 0x60;
+        ipv6[4..6].copy_from_slice(&16u16.to_be_bytes());
+        ipv6[6] = 0; // Hop-by-Hop extension
+        ipv6[7] = 64;
+        ipv6[8..24].copy_from_slice(&[0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+        ipv6[24..40].copy_from_slice(&[0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+        ipv6[40] = 17;
+        ipv6[41] = 0;
+        ipv6[48..50].copy_from_slice(&53_000u16.to_be_bytes());
+        ipv6[50..52].copy_from_slice(&53u16.to_be_bytes());
+        ipv6[52..54].copy_from_slice(&8u16.to_be_bytes());
+        let tuple = parse_flow_tuple(&ipv6).unwrap();
+        assert_eq!(tuple.ip_version, IpVersion::Ipv6);
+        assert_eq!(tuple.protocol, IpProtocol::Udp);
+        assert_eq!(tuple.source_port, Some(53_000));
+        assert_eq!(tuple.destination_port, Some(53));
+        assert_eq!(tuple.kind(), proxybot_core::TupleKind::FiveTuple);
+
+        let mut short_udp = ipv6.clone();
+        short_udp.truncate(52);
+        short_udp[4..6].copy_from_slice(&12u16.to_be_bytes());
+        let short_udp = parse_flow_tuple(&short_udp).unwrap();
+        assert_eq!(short_udp.protocol, IpProtocol::Udp);
+        assert_eq!(short_udp.source_port, None);
+        assert_eq!(short_udp.destination_port, None);
+        let mut wrong_payload_length = ipv6.clone();
+        wrong_payload_length[4..6].copy_from_slice(&17u16.to_be_bytes());
+        assert!(parse_flow_tuple(&wrong_payload_length).is_none());
+
+        // RFC 4302 AH must be at least 12 bytes. An illegal len=0 header
+        // followed by a plausible TCP header cannot promote the packet to L4.
+        let mut illegal_ah = vec![0u8; 88];
+        illegal_ah[0] = 0x60;
+        illegal_ah[4..6].copy_from_slice(&48u16.to_be_bytes());
+        illegal_ah[6] = 51;
+        illegal_ah[7] = 64;
+        illegal_ah[8..24].copy_from_slice(&[0xfd; 16]);
+        illegal_ah[24..40].copy_from_slice(&[0xfd; 16]);
+        illegal_ah[40] = 6;
+        illegal_ah[41] = 0;
+        illegal_ah[48..50].copy_from_slice(&50_000u16.to_be_bytes());
+        illegal_ah[50..52].copy_from_slice(&443u16.to_be_bytes());
+        illegal_ah[60] = 0x50;
+        assert!(parse_flow_tuple(&illegal_ah).is_none());
+
+        assert!(parse_flow_tuple(&[]).is_none());
+        assert!(parse_flow_tuple(&[0u8; 40]).is_none());
+    }
+
+    #[test]
+    fn wireguard_flow_collector_aggregates_and_bounds_without_payload() {
+        let mut first = vec![0u8; 30];
+        first[0] = 0x45;
+        first[2..4].copy_from_slice(&30u16.to_be_bytes());
+        first[9] = 17;
+        first[12..16].copy_from_slice(&[10, 7, 0, 2]);
+        first[16..20].copy_from_slice(&[198, 51, 100, 10]);
+        first[20..22].copy_from_slice(&40_000u16.to_be_bytes());
+        first[22..24].copy_from_slice(&443u16.to_be_bytes());
+        first[24..26].copy_from_slice(&10u16.to_be_bytes());
+        let mut second = first.clone();
+        second[22..24].copy_from_slice(&8443u16.to_be_bytes());
+        let mut collector = WireGuardFlowCollector::new(1, 1_000);
+
+        collector.observe(
+            None,
+            &first,
+            FlowDirection::DeviceToRemote,
+            FlowOutcome::Dropped,
+            1_001,
+        );
+        collector.observe(
+            None,
+            &first,
+            FlowDirection::DeviceToRemote,
+            FlowOutcome::Dropped,
+            1_002,
+        );
+        let snapshot = collector.snapshot(EvidenceFreshness::Live);
+        assert_eq!(snapshot.records.len(), 1);
+        assert_eq!(snapshot.records[0].layer, EvidenceLayer::L4Flow);
+        assert_eq!(snapshot.records[0].packets, Some(2));
+        assert_eq!(snapshot.records[0].bytes, Some(60));
+        assert_eq!(snapshot.records[0].started_at_ms, Some(1_001));
+        assert_eq!(snapshot.records[0].last_seen_at_ms, Some(1_002));
+        assert_eq!(snapshot.counters.l3_packets, Some(2));
+        assert_eq!(snapshot.counters.l3_bytes, Some(60));
+        assert_eq!(snapshot.counters.l4_flows, Some(1));
+        assert_eq!(snapshot.counters.l4_packets, Some(2));
+        assert_eq!(snapshot.counters.l4_bytes, Some(60));
+        assert_eq!(snapshot.records[0].device_id, None);
+        assert_eq!(snapshot.records[0].identity_source, None);
+
+        // Capacity one evicts the old flow, while cumulative counters retain
+        // what the collector really observed since start.
+        collector.observe(
+            None,
+            &second,
+            FlowDirection::DeviceToRemote,
+            FlowOutcome::Dropped,
+            1_003,
+        );
+        let snapshot = collector.snapshot(EvidenceFreshness::Stale);
+        assert_eq!(snapshot.freshness, EvidenceFreshness::Stale);
+        assert_eq!(snapshot.records.len(), 1);
+        assert_eq!(snapshot.records[0].tuple.destination_port, Some(8443));
+        assert_eq!(snapshot.records[0].packets, Some(1));
+        assert_eq!(snapshot.counters.l3_packets, Some(3));
+        assert_eq!(snapshot.counters.l3_bytes, Some(90));
+        assert_eq!(snapshot.counters.l4_flows, Some(1));
+        assert_eq!(snapshot.counters.l4_packets, Some(3));
+        assert_eq!(snapshot.updated_at_ms, Some(1_003));
+        assert_eq!(collector.revision(), 3);
+
+        let serialized = serde_json::to_string(&snapshot).unwrap();
+        assert!(!serialized.contains("payload"));
+        assert!(!serialized.contains("captured"));
+        assert!(!serialized.contains("decrypted"));
+
+        // Malformed bytes are still honest L3 observations: tuple stays unknown
+        // and never gets counted as a fabricated L4 flow.
+        collector.observe(
+            None,
+            &[0xff, 0x00],
+            FlowDirection::DeviceToRemote,
+            FlowOutcome::Dropped,
+            1_004,
+        );
+        let snapshot = collector.snapshot(EvidenceFreshness::Live);
+        assert_eq!(snapshot.counters.l3_packets, Some(4));
+        assert_eq!(snapshot.counters.l4_packets, Some(3));
+        assert!(snapshot
+            .records
+            .iter()
+            .any(|record| record.layer == EvidenceLayer::L3Packet
+                && record.tuple.kind() == proxybot_core::TupleKind::Unknown));
+    }
+
+    #[test]
+    fn udp_send_outcome_requires_the_complete_datagram() {
+        assert!(udp_send_was_complete(&Ok(48), 48));
+        assert!(!udp_send_was_complete(&Ok(47), 48));
+        assert!(!udp_send_was_complete(
+            &Err(io::Error::new(io::ErrorKind::WouldBlock, "full send queue")),
+            48
+        ));
+    }
+
+    #[test]
     fn unsupported_udp_quic_and_ipv6_are_dropped_and_counted() {
         let (dir, path, mut manager) = peer_state();
         let delivery = manager.add_peer("drop-check", Some("127.0.0.1")).unwrap();
@@ -5021,6 +5621,7 @@ mod tests {
         ipv6[24..40].copy_from_slice(&[0xfd; 16]);
         ipv6[42] = 0x01;
         ipv6[43] = 0xbb; // UDP/443 (QUIC) over IPv6 is dropped too
+        ipv6[44..46].copy_from_slice(&8u16.to_be_bytes());
         let mut encrypted = vec![0u8; MAX_UDP_PACKET];
         if let TunnResult::WriteToNetwork(data) = client.tunn.encapsulate(&ipv6, &mut encrypted) {
             client.udp.send_to(data, server_addr).unwrap();
@@ -5055,6 +5656,38 @@ mod tests {
         assert_eq!(traffic.counters.ipv6_dropped, Some(status.ipv6_dropped));
         assert_eq!(traffic.counters_status, TrafficCountersStatus::Live);
         assert!(traffic.updated_at_ms.is_some());
+        let evidence = &status.flow_evidence;
+        assert_eq!(evidence.freshness, EvidenceFreshness::Live);
+        assert_eq!(evidence.counters.l3_packets, Some(2));
+        assert_eq!(evidence.counters.l4_flows, Some(2));
+        assert_eq!(evidence.counters.l4_packets, Some(2));
+        assert_eq!(evidence.records.len(), 2);
+        for record in &evidence.records {
+            assert_eq!(record.layer, EvidenceLayer::L4Flow);
+            assert_eq!(record.backend, Some(DeviceTransport::WireGuard));
+            assert_eq!(record.direction, FlowDirection::DeviceToRemote);
+            assert_eq!(record.outcome, FlowOutcome::Dropped);
+            assert_eq!(record.identity_source, Some(IdentitySource::WireGuardPeer));
+            assert_eq!(record.confidence, Some(Confidence::Confirmed));
+            assert_eq!(
+                record.device_id.as_deref(),
+                delivery.peer().public_key.as_deref()
+            );
+            assert_eq!(record.tuple.protocol, IpProtocol::Udp);
+            assert_eq!(record.tuple.destination_port, Some(443));
+        }
+        assert!(evidence
+            .records
+            .iter()
+            .any(|record| record.tuple.ip_version == IpVersion::Ipv4));
+        assert!(evidence
+            .records
+            .iter()
+            .any(|record| record.tuple.ip_version == IpVersion::Ipv6));
+        let serialized = serde_json::to_string(evidence).unwrap();
+        assert!(!serialized.contains("quic-payload"));
+        assert!(!serialized.contains("captured"));
+        assert!(!serialized.contains("decrypted"));
         drop(runtime);
         drop(dir);
     }

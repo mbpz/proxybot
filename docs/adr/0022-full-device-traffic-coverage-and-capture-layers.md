@@ -2,8 +2,10 @@
 
 - **Status:** Accepted — product owner accepted option **M1** (layered
   metadata + conditional plaintext) on 2026-12-31. WP0 is resolved. WP2 has
-  only its payload-free L3/L4 evidence schema slice; no real collector or
-  status wiring exists yet, and no all-traffic capture claim is made.
+  its payload-free L3/L4 schema and native WireGuard packet collector wired
+  into runtime/daemon status. The external sing-box collector, UI projection
+  and durable query/storage remain pending, and no all-traffic capture claim
+  is made.
 - **Date:** 2026-12-31
 - **Issues:** MIN-86 (parent), FULLTEST-T15
 - **Related:** ADR-0002 (explicit proxy first), ADR-0010 (Gateway Beta),
@@ -244,7 +246,8 @@ provide trustworthy counters. No payload storage in this package. Acceptance:
 fake-backend unit/integration tests prove classification, bounded retention,
 freshness and `None` for unavailable data; no counter is fabricated as zero.
 
-**Current status (2026-12-31): schema slice only, no collector.**
+**Current status (2026-12-31): native WireGuard collector slice; sing-box and
+durable product projection remain pending.**
 `crates/proxybot-core/src/flow.rs` now defines the payload-free L3/L4 evidence
 schema: `EvidenceLayer` (`l3_packet`/`l4_flow`/`unknown`), `FlowTuple`
 (IP version, protocol, optional endpoints/ports and derived 3-/5-tuple class),
@@ -253,20 +256,37 @@ forwarding/relay/drop outcome, optional packets/bytes and timestamps),
 `FlowEvidenceCounters` (all `Option<u64>`), `FlowEvidenceSnapshot` with
 `EvidenceFreshness`, and a bounded in-memory `FlowEvidenceBuffer` that evicts
 the oldest record. It has no payload, header, certificate or credential field.
-Every serde field defaults to unknown/`None` when absent; `unavailable()` is
-the only production-shaped snapshot today. It is **not** wired into
-`GatewayUiStatus`, `TrafficObservability`, engine state or SQLite, and no
-pf/TUN/NAT/WireGuard loop or sing-box configuration was changed.
+Every serde field defaults to unknown/`None` when absent. The native WireGuard
+worker now owns a 256-record `FlowEvidenceBuffer` fed from every decrypted
+tunnel packet it actually observes, in both device-to-remote and
+remote-to-device directions. TCP/UDP packets with a complete tuple aggregate
+as L4 flows; fragments, ICMP, other protocols and malformed packets remain
+honest L3/unknown evidence. Records carry verified peer identity, direction,
+packet/byte counts and timestamps, and never carry payload bytes. Known policy
+drops say `dropped`; accepted ingress and unconfirmed outcomes stay `unknown`
+until a later layer proves what happened; an encapsulated response says
+`relayed` only when every resulting UDP datagram was sent in full. TCP/UDP
+ports require declared IP lengths that agree with the packet and a complete
+valid transport header; fragments never invent ports. `l4_flows` counts L4
+records retained in the bounded table, keyed by direction and outcome. It is
+not a canonical bidirectional-flow or cumulative open-flow total. The full
+record snapshot is published only through in-memory `WireGuardRuntimeStatus`.
+`DaemonState.flow_evidence` strips `records` before its periodic disk write and
+persists aggregate counters/freshness/timestamp only; older daemon JSON
+defaults to the unavailable snapshot.
 
-Remaining WP2 work before acceptance: add a real collector in the native
-WireGuard loop (which currently keeps only aggregate counters and drops other
-IPv4 classes) and for the external sing-box path (a host-level TUN observer or
-the sing-box connection API; the binary alone has no trustworthy per-class
-counters), define the retention/privacy policy and bounded store, propagate
-freshness, and add engine-level fake-backend integration tests plus explicit
-UI/status separation of “route configured”, “flow observed”, “TLS handshake
-completed” and “HTTP record stored”. That runtime wiring needs a separate PR
-and review; this slice does not claim any of it.
+The collector changes no pf/TUN/NAT/WireGuard policy and does not make blocked
+or dropped traffic into captured traffic. It is not yet projected through
+`GatewayUiStatus` or `TrafficObservability`, written to SQLite, or backed by a
+real external sing-box source.
+
+Remaining WP2 work before full acceptance: add the external sing-box collector
+(a host-level TUN observer or the sing-box connection API; the binary alone
+has no trustworthy per-class counters), decide durable retention/query policy,
+project the snapshot through the product UI and add explicit separation of
+“route configured”, “flow observed”, “TLS handshake completed” and “HTTP
+record stored”. The native collector slice does not claim any of those items
+or full-device coverage.
 
 ### WP3 — IPv4 routing and classification completeness (depends WP2)
 
