@@ -1,8 +1,8 @@
 # MIN-86 WP5 — 隔离 IPv6 TUN、pf inet6 route-to 与 TUN 观测（2026-12-31）
 
-结论：**已实现并真实 root 验证了 SingBox Gateway 的隔离 IPv6 TUN 地址、LAN IPv6 前缀检测、`pf inet6 route-to` 规则生成/生命周期以及 TUN 观测路径。** root run `52959761642`（commit `815834a`）`success`：独立 IPv6 smoke 中 PF route-to 规则命中 `Evaluations: 1 / Packets: 1 / Bytes: 1400 / States: 1`，target `utun5` 的 pcap 聚合观测到 `l3_packets=2, l3_bytes=1516, l4_flows=1, records=0`；生产 Gateway 校验 `VALIDATION_RESULT: PASS`、`PASS=241 FAIL=0`、`TEST COMPLETE PASS=22 FAIL=0`，workspace crate tests 在串行模式下全部通过。**未**声称手机级 IPv6 网关/RA 可达、全部 IPv6 流量被捕获/转发/中继、应用层明文，或 IPv6-only/双栈真机验收。
+结论：**已实现并真实 root 验证了 SingBox Gateway 的隔离 IPv6 TUN 地址、LAN IPv6 前缀检测、`pf inet6 route-to` 规则生成/生命周期以及 TUN 观测路径。** 最终 HEAD root run `52961631111`（commit `fe703ae`）`success`：独立 IPv6 smoke 中 PF route-to 规则命中 `Evaluations: 1 / Packets: 1 / Bytes: 1400 / States: 1`，target `utun5` 的 pcap 聚合观测到 `l3_packets=2, l3_bytes=1476, l4_flows=1, records=0`；生产 Gateway 校验 `VALIDATION_RESULT: PASS`、`PASS=241 FAIL=0`、`TEST COMPLETE PASS=22 FAIL=0`，workspace crate tests 在串行模式下全部通过。功能相同的先行成功 run `52959761642`（`815834a`）结果一致（target `l3_bytes=1516`，Gateway 注入 `0→5` packets/`0→1` flows/`0→1704` bytes）。**未**声称手机级 IPv6 网关/RA 可达、全部 IPv6 流量被捕获/转发/中继、应用层明文，或 IPv6-only/双栈真机验收。
 
-范围/边界：分支 `feat/min86-ipv6-gateway`，基于 `origin/main = 17a5384`。提交：`300c334`（实现）、`b2ba839`（utun `inet6 <local>/126` 形式）、`74629f2`/`ca603d6`（smoke 诊断）、`a85bcdc`（smoke 步骤前置）、`815834a`（客户端源地址隔离注入、PF 命中/状态诊断、workspace 测试串行）。不修改 Windows/显式 HTTP 代理；不改 Linear；未自行合并 PR。根证据只来自 GitHub-hosted `macos-latest` root workflow，不来自本地 root 或实体 Xiaomi 9。
+范围/边界：分支 `feat/min86-ipv6-gateway`，基于 `origin/main = 17a5384`。提交：`300c334`（实现）、`b2ba839`（utun `inet6 <local>/126` 形式）、`74629f2`/`ca603d6`（smoke 诊断）、`a85bcdc`（smoke 步骤前置）、`815834a`（客户端源地址隔离注入、PF 命中/状态诊断、workspace 测试串行）、`2daa59d`（状态文档/ADR）、`fe703ae`（仅在 `main.rs` 保留 IPv6 smoke 命令行接入，移除无关 rustfmt 重排）。不修改 Windows/显式 HTTP 代理；不改 Linear；未自行合并 PR。根证据只来自 GitHub-hosted `macos-latest` root workflow，不来自本地 root 或实体 Xiaomi 9。
 
 ## 1. 实现摘要
 
@@ -23,19 +23,20 @@
 | `52957222068` | `ca603d6` | failure | IPv6 smoke 前 workspace tests 并行 flake：`start_rejects_a_lease_held_by_the_other_backend` 因 transition gate 被并行测试占用而失败 |
 | `52958011720` | `a85bcdc` | failure | smoke 已前置运行；source pcap `1×1400B`，target 为 `0`；注入包源地址使用了 source TUN 本机地址 `fd51:...::1`；interface-only `route-to (utunN)` fallback 被 pfctl 语法拒绝，未作为证据 |
 | `52959761642` | `815834a` | **success** | 变量隔离（源地址改为未分配客户端的 `::2`）+ PF 计数诊断；独立 smoke PASS；Gateway 校验 PASS；workspace tests 串行通过 |
+| `52961631111` | `fe703ae` | **success** | 最终 HEAD 复跑（仅移除 `main.rs` 无关 rustfmt 重排后）：独立 smoke PASS，PF route-to 命中 `1/1/1400/1`，target pcap `l3_packets=2, l3_bytes=1476, l4_flows=1, records=0`；Gateway 校验 PASS |
 
-**根因/变量隔离**：失败运行未采集 PF 规则计数，因此内核具体丢弃点未完全证实；成功运行通过变量隔离显示：接口本地地址仍为 `fd51:...::1/64`、注入包源地址改为未赋给本机的 `fd51:...::2` 后，PF `inet6 route-to` 规则命中计数 `Evaluations: 1 / Packets: 1 / Bytes: 1400 / States: 1`，PF state 表出现 `ALL udp 2001:db8:6::1[9999] <- fd51:726f:7879::2[49152]`，target `utun5` pcap 聚合观测到 `l3_packets=2 / l3_bytes=1516 / l4_flows=1 / l4_packets=1 / l4_bytes=1400 / records=0`，`target_device_reads packets=3 bytes=1604`。`udp6_socket=error` 为该 root VM 无 IPv6 路由时的第二注入尝试，不作为判据。旧的 interface-only fallback 已删除（`route-to` 必须有明确下一跳；无 peer 形式不是产品证据）。
+**根因/变量隔离**：失败运行未采集 PF 规则计数，因此内核具体丢弃点未完全证实；成功运行通过变量隔离显示：接口本地地址仍为 `fd51:...::1/64`、注入包源地址改为未赋给本机的 `fd51:...::2` 后，PF `inet6 route-to` 规则命中计数 `Evaluations: 1 / Packets: 1 / Bytes: 1400 / States: 1`，PF state 表出现 `ALL udp 2001:db8:6::1[9999] <- fd51:726f:7879::2[49152]`，target `utun5` pcap 聚合在最终 run 中观测到 `l3_packets=2 / l3_bytes=1476 / l4_flows=1 / l4_packets=1 / l4_bytes=1400 / records=0`，`target_device_reads packets=3 bytes=1564`（先行 run 为 `1516`/`1604`，其余计数一致）。`udp6_socket=error` 为该 root VM 无 IPv6 路由时的第二注入尝试，不作为判据。旧的 interface-only fallback 已删除（`route-to` 必须有明确下一跳；无 peer 形式不是产品证据）。
 
-**成功 run 证据**（GitHub Actions run `52959761642`，commit `815834a221e25fed2aefadd3764ffb67759c73ca`，artifact `gateway-root-validation-52959761642-1`，69,950 bytes）：
+**成功 run 证据**（最终 HEAD：GitHub Actions run `52961631111`，commit `fe703ae44a67faff7e4a4088443c23e82787beb7`，artifact `gateway-root-validation-52961631111-1`，69,837 bytes；先行 run `52959761642` 数值见上）：
 
-- `tun-ipv6-smoke.log`：`source_aggregate l3_packets=1 l3_bytes=1400 l4_flows=1`；`aggregate freshness=live l3_packets=2 l3_bytes=1516 l4_flows=1 l4_packets=1 l4_bytes=1400 records=0`；`pf_rules_after_inject` 显示上述 route-to 规则命中 `1/1/1400/1`；`TUN_IPV6_SMOKE_RESULT: PASS`。
+- `tun-ipv6-smoke.log`：`source_aggregate l3_packets=1 l3_bytes=1400 l4_flows=1`；`aggregate freshness=live l3_packets=2 l3_bytes=1476 l4_flows=1 l4_packets=1 l4_bytes=1400 records=0`；`target_device_reads packets=3 bytes=1564`；`pf_rules_after_inject` 显示上述 route-to 规则命中 `1/1/1400/1`；`TUN_IPV6_SMOKE_RESULT: PASS`。
 - `ipv6-gateway-inject.log`：生产 Gateway 运行期间用临时 anchor 注入 `utun6`（`route-to (utun6 fd50:726f:7879::2)`），helper 完成。
-- `run.log`：`ipv6_state phase=pf-heartbeat tun_active=True routing_active=False lan_ipv6_present=False`；`ipv6_gateway_inject phase=pf-heartbeat before_l3_packets=0 after_l3_packets=5 before_l4_flows=0 after_l4_flows=1 before_l3_bytes=0 after_l3_bytes=1704`；`VALIDATION_RESULT: PASS`；`PASS=241 FAIL=0`；`TEST COMPLETE PASS=22 FAIL=0`。
+- `run.log`：`ipv6_state phase=pf-heartbeat tun_active=True routing_active=False lan_ipv6_present=False`；`ipv6_gateway_inject phase=pf-heartbeat before_l3_packets=0 after_l3_packets=3 before_l4_flows=0 after_l4_flows=1 before_l3_bytes=0 after_l3_bytes=1552`；`VALIDATION_RESULT: PASS`；`PASS=241 FAIL=0`；`TEST COMPLETE PASS=22 FAIL=0`。
 - `ipv6-probe.log`：`iface=en0 inet6_lines=1 link_local=1 usable_global_or_ula=0`（该 hosted root runner 默认接口没有可用 global/ULA IPv6 前缀）。
 - `validation-summary.txt`：`exported_files: 85`、`redaction_matches: 1`、`recorded_pass_lines: 266`、`recorded_fail_lines: 0`、`VALIDATION_RESULT: PASS`、`raw_gateway_state_included: no`。
 - 本地只读校验：`shasum -a 256 -c sanitized-manifest.sha256` 通过；artifact 未包含 `state.json`、singbox 配置或 handoff key。
 
-**生产 Gateway 校验的实际覆盖与限制**：该 runner 的 LAN（`en0`）只有 link-local，没有可用 global/ULA IPv6 前缀，因此生产 Gateway 的 `cidr6` 为空、`ipv6_routing_active=false`，生产 anchor **未生成** `inet6 route-to` 规则（与 `ipv6_state_check` 的真值校验一致）。本次生产校验验证了：`utun6` 被配置了隔离 IPv6 地址 `/126`、IPv6 forwarding 仅在路由启用时置 1 并在各 stop/crash/retry 路径恢复为初始值 0、通过临时 anchor 注入的 IPv6 包使 supervisor 的 `flow_evidence` 聚合计数增长（`0→5` packets、`0→1` flows、`0→1704` bytes）。生产 `en0` 的真实 LAN IPv6 前缀 route-to 规则仍仅由单元测试（`gateway::pf` 解析、`gateway::run` 规则生成/anchor 检测/恢复/故障注入）和独立 synthetic smoke 覆盖，未在真实 IPv6 LAN 上执行。
+**生产 Gateway 校验的实际覆盖与限制**：该 runner 的 LAN（`en0`）只有 link-local，没有可用 global/ULA IPv6 前缀，因此生产 Gateway 的 `cidr6` 为空、`ipv6_routing_active=false`，生产 anchor **未生成** `inet6 route-to` 规则（与 `ipv6_state_check` 的真值校验一致）。本次生产校验验证了：`utun6` 被配置了隔离 IPv6 地址 `/126`、IPv6 forwarding 仅在路由启用时置 1 并在各 stop/crash/retry 路径恢复为初始值 0、通过临时 anchor 注入的 IPv6 包使 supervisor 的 `flow_evidence` 聚合计数增长（最终 run `0→3` packets、`0→1` flows、`0→1552` bytes；先行 run `0→5`/`0→1`/`0→1704`）。生产 `en0` 的真实 LAN IPv6 前缀 route-to 规则仍仅由单元测试（`gateway::pf` 解析、`gateway::run` 规则生成/anchor 检测/恢复/故障注入）和独立 synthetic smoke 覆盖，未在真实 IPv6 LAN 上执行。
 
 ## 3. 本地验证（本切片提交前）
 
