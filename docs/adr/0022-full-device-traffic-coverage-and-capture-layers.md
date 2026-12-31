@@ -87,9 +87,9 @@ ProxyBot, not what a host packet capture could theoretically see.
 | IPv4 UDP/443, QUIC/HTTP3 | TUN → `final=direct`; optional `--block-quic` rejects at the route rule | Always dropped; counted in UDP/QUIC drop counters | SB: none; WG: aggregate drop counters | Packet/flow metadata. Full QUIC decryption needs a QUIC MITM, client CA trust and no pinning; blocking is not capture and can break apps |
 | IPv4 UDP, other ports | TUN → `final=direct` | Fail-closed dropped and counted | SB: none; WG: aggregate drop counters | Packet/flow metadata with a real forwarding/NAT path; payload only for unencrypted protocols or with an explicit protocol handler |
 | IPv4 non-TCP/UDP (for example ICMP) | No explicit rule; final outbound handling is not proven | Fail-closed dropped and counted | SB: unknown; WG: `other_dropped` | L3 packet metadata if a TUN/packet collector is added; no application-layer claim |
-| IPv6 TCP | pf `inet` route-to does not redirect IPv6 | Dropped and counted | SB: unsupported/bypass; WG: aggregate IPv6 drop counter | Requires pf IPv6 routing, IPv6 TUN/netstack and separate policy; application layers inherit the same TLS/CA/pinning limits |
-| IPv6 UDP/53 or UDP/443 | Same IPv6 bypass | Dropped and counted, with overlapping UDP/QUIC counters | SB: unsupported/bypass; WG: aggregate drop counters | Same IPv6 prerequisite; DNS/QUIC limits as above |
-| Other IPv6 | Same IPv6 bypass | Dropped and counted | SB: unsupported/bypass; WG: aggregate IPv6 drop counter | Requires IPv6 data plane; packet metadata only unless a protocol handler exists |
+| IPv6 TCP | pf `inet6` route-to → TUN only when a usable LAN IPv6 prefix is detected and the isolated IPv6 TUN is active; otherwise no IPv6 rule is emitted | Dropped and counted | SB: aggregate L3/L4 metadata only (`ipv6=unknown`, no records/endpoints); WG: aggregate IPv6 drop counter | Root smoke proves the synthetic `inet6 route-to` path reaches the TUN observer; real LAN IPv6, phone-level gateway/RA, sing-box IPv6 outbound, and IPv6-only/dual-stack device tests remain required; application layers inherit the same TLS/CA/pinning limits |
+| IPv6 UDP/53 or UDP/443 | Same IPv6 `inet6` route-to path; no DNS/QUIC IPv6 handler is proven | Dropped and counted, with overlapping UDP/QUIC counters | SB: aggregate L3/L4 metadata only (`ipv6=unknown`); WG: aggregate drop counters | Same IPv6 prerequisites; DNS/QUIC limits as above |
+| Other IPv6 | Same IPv6 `inet6` route-to path | Dropped and counted | SB: aggregate L3/L4 metadata only (`ipv6=unknown`); WG: aggregate IPv6 drop counter | Requires IPv6-only/dual-stack evidence and ICMPv6/other-protocol counters; packet metadata only unless a protocol handler exists |
 | Same-LAN, multicast, broadcast | Deliberately excluded by the pf route-to rules | Not part of the tunnel unless routed by the client | Not captured | Not an internet-gateway capture target; changing this needs explicit LAN policy |
 | Cellular, VPN-before-gateway, traffic not sent to the Mac | Never reaches ProxyBot | Not reachable by the tunnel | No ProxyBot evidence | Cannot be enforced from the Mac under ordinary-user constraints; must be an explicit scope exclusion or device-management requirement |
 
@@ -108,6 +108,11 @@ ProxyBot, not what a host packet capture could theoretically see.
 - Ping/packet counters or a host capture tool are not a product capture record.
   A new collector and persistence/privacy contract are required before calling
   them capture.
+- IPv6 is now routed into the isolated TUN when a usable LAN IPv6 prefix is
+  detected, but the truthful policy remains `unknown`: aggregate L3/L4
+  metadata from the TUN observer does not prove phone-level IPv6 gateway/RA
+  reachability, forwarding/relaying by sing-box, complete bypass coverage or
+  application capture.
 
 ## Pinning, end-to-end encryption, and the logical conflict
 
@@ -358,6 +363,17 @@ honestly; do not leave “unsupported” while the phone can bypass the Mac.
 Acceptance: IPv6-only Wi-Fi/phone test, IPv4+IPv6 dual-stack test, counters for
 TCP/UDP/ICMPv6, and proof that no in-scope IPv6 bypasses ProxyBot. Root/TUN/pf
 and physical-device validation is mandatory.
+
+Current status (2026-12-31): the isolated IPv6 TUN (`fd50:726f:7879::/126`),
+LAN IPv6 prefix detection, `pf inet6 route-to` rule generation and
+forwarding/PF lifecycle/recovery are implemented, with unit/fault-injection
+tests and a real GitHub-hosted macOS root smoke (`52959761642`). That smoke
+proved a synthetic `inet6 route-to` rule hit and delivery into the target TUN
+pcap aggregate (L3/L4 metadata only), and production Gateway injection into
+`utun6` increased aggregate flow counters. It did not cover a real IPv6 LAN
+prefix on the Gateway `en0` path, IPv6-only/dual-stack phone tests, TCP/UDP/
+ICMPv6 class completeness, sing-box IPv6 outbound behavior, or Xiaomi 9
+device validation; the Sing-box policy remains `ipv6=unknown`.
 
 ### WP6 — Conditional TLS/HTTP application coverage (only option M1; depends WP2)
 
