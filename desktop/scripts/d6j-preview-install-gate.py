@@ -5,11 +5,16 @@ Uses the existing verified unsigned arm64 Preview packager/inventory read-only
 to build a real artifact, then exercises desktop/scripts/d6j-preview-install.py
 against temporary applications directories and temporary PB2_DATA_DIR profiles:
 
+- read-only mode consumes an already-published CI artifact directory/tar
+  (no inventory, packaging, or local release build) and verifies every
+  manifest file hash before installing it;
 - verify/install a verified unsigned arm64 ProxyBot.app (no sudo, atomic rename);
 - same-version idempotent repair (including repair of a damaged installed bundle);
-- LaunchServices `open -n -a` (open -na semantics) launch/exit from the temp
-  installed applications directory, verifying real EngineBackend state and
-  lease/loopback-port release;
+- LaunchServices `open -W -n -a` (open -na semantics) normal-window launch/exit
+  from the temp installed applications directory using the env-driven
+  PB2_SPIKE_STATUS_FILE + PB2_SPIKE_EXIT_AFTER_MS auto-exit protocol (no Rune
+  --args/--snap/--tree), verifying real EngineBackend state, isolated env
+  delivery (DYLD_PRINT_ENV preflight), and lease/loopback-port release;
 - uninstall removes only <applications-dir>/ProxyBot.app; user profile/CA/capture
   data and sibling applications-dir entries remain byte-for-byte unchanged;
 - negative bundle/tag/version/checksum/illegal-overwrite/conflict tests and
@@ -31,17 +36,28 @@ import os
 import pathlib
 import plistlib
 import re
+import signal
 import shutil
 import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DESKTOP = ROOT / "desktop"
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+from desktop_gate_artifact import (  # noqa: E402
+    ReadOnlyArtifactError,
+    add_artifact_args,
+    prepare_readonly_artifact,
+)
+
 INVENTORY = ROOT / ".github/scripts/desktop_release_inventory.py"
 PACKAGE = ROOT / ".github/scripts/desktop_release_package.py"
 INSTALLER = DESKTOP / "scripts/d6j-preview-install.py"
@@ -50,6 +66,23 @@ LOCK = DESKTOP / "Cargo.lock"
 BUNDLE_NAME = "ProxyBot.app"
 BUNDLE_ID = "com.proxybot.desktop"
 EXECUTABLE = "ProxyBot"
+LAUNCH_EXIT_AFTER_MS = 20000
+ISOLATION_ENV_KEYS = (
+    "HOME",
+    "TMPDIR",
+    "PB2_DATA_DIR",
+    "PROXYBOT_DATA_DIR",
+    "PB2_BIND_LOOPBACK",
+    "PB2_PROXY_PORT",
+    "PB2_TRANSPARENT_PORT",
+    "PB2_WEB_PORT",
+    "PB2_CA_PORT",
+    "PB2_SPIKE_HEARTBEAT_MS",
+    "PB2_BRIDGE_REFRESH_DELAY_MS",
+    "PB2_WORKER_EVENT_REFRESH_MS",
+    "PB2_SPIKE_STATUS_FILE",
+    "PB2_SPIKE_EXIT_AFTER_MS",
+)
 
 
 class GateError(Exception):
@@ -96,6 +129,13 @@ def clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     if extra:
         env.update(extra)
     return env
+
+
+def tool_output(cmd: list[str]) -> str:
+    """Return tool output or an explicit marker; keep read-only mode runnable without Rust."""
+    if shutil.which(cmd[0]) is None:
+        return "NOT AVAILABLE"
+    return (run(cmd, env=clean_env()).stdout or "").strip()
 
 
 def sanitize(text: str, replacements: dict[str, str]) -> str:
@@ -171,6 +211,103 @@ def lock_released(lock_path: Path) -> bool:
         os.close(fd)
 
 
+def build_normal_window_env(
+    *,
+    profile: Path,
+    launch_home: Path,
+    tmp_dir: Path,
+    proxy_port: int,
+    transparent_port: int,
+    status_file: Path,
+    exit_after_ms: int = LAUNCH_EXIT_AFTER_MS,
+) -> dict[str, str]:
+    """Env-driven normal-window auto-exit protocol (no Rune --args).
+
+    Every data/port path is explicit and temporary; HOME/TMPDIR are isolated so
+    the App cannot fall back to the real user profile or default ports.
+    """
+    return {
+        "HOME": str(launch_home),
+        "TMPDIR": str(tmp_dir),
+        "PB2_DATA_DIR": str(profile),
+        "PROXYBOT_DATA_DIR": str(profile),
+        "PB2_BIND_LOOPBACK": "1",
+        "PB2_PROXY_PORT": str(proxy_port),
+        "PB2_TRANSPARENT_PORT": str(transparent_port),
+        "PB2_WEB_PORT": "0",
+        "PB2_CA_PORT": "0",
+        "PB2_SPIKE_HEARTBEAT_MS": "0",
+        "PB2_BRIDGE_REFRESH_DELAY_MS": "0",
+        "PB2_WORKER_EVENT_REFRESH_MS": "10",
+        "PB2_SPIKE_STATUS_FILE": str(status_file),
+        "PB2_SPIKE_EXIT_AFTER_MS": str(exit_after_ms),
+    }
+
+
+def build_open_command(
+    *,
+    app: Path,
+    env_extra: dict[str, str],
+    stdout_log: Path,
+    stderr_log: Path,
+    extra_args: tuple[str, ...] = (),
+) -> list[str]:
+    """Build an `open -W -n` LaunchServices command; normal launches pass no args."""
+    cmd = [
+        "/usr/bin/open", "-W", "-n",
+        "--stdout", str(stdout_log),
+        "--stderr", str(stderr_log),
+    ]
+    for key, value in env_extra.items():
+        cmd += ["--env", f"{key}={value}"]
+    cmd += ["-a", str(app)]
+    if extra_args:
+        cmd += ["--args", *extra_args]
+    return cmd
+
+
+def app_pids(app: Path) -> list[int]:
+    """Return PIDs whose command line is exactly this temp installed App binary."""
+    executable = str((app / "Contents/MacOS" / EXECUTABLE).resolve())
+    proc = subprocess.run(
+        ["/bin/ps", "-axww", "-o", "pid=,command="],
+        capture_output=True, text=True, check=False,
+    )
+    pids: list[int] = []
+    for line in (proc.stdout or "").splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2 and executable in parts[1]:
+            try:
+                pids.append(int(parts[0]))
+            except ValueError:
+                continue
+    return pids
+
+
+def terminate_target_app(app: Path, timeout: float = 8.0) -> list[int]:
+    """Best-effort cleanup of only this temp App binary after a timeout/leak."""
+    pids = app_pids(app)
+    if not pids:
+        return []
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not app_pids(app):
+            return []
+        time.sleep(0.25)
+    for pid in app_pids(app):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    time.sleep(0.5)
+    return app_pids(app)
+
+
 def hidden_leftovers(applications_dir: Path) -> list[str]:
     if not applications_dir.is_dir():
         return []
@@ -241,18 +378,42 @@ def expect_negative_install(label: str, args: list[str], apps: Path, replacement
 def main() -> int:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument("--binary", type=Path, help="arm64 GUI binary for legacy local packaging mode")
     parser.add_argument(
         "--gateway-host-program",
         type=Path,
-        default=ROOT / "minimal/target/release/proxybot",
+        default=None,
         help="arm64 minimal CLI sidecar bundled at Resources/bin/proxybot",
     )
     parser.add_argument("--build-log", type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--commit")
     parser.add_argument("--tag")
+    parser.add_argument("--version")
+    add_artifact_args(parser)
     args = parser.parse_args()
+
+    readonly_mode = args.artifact_dir is not None or args.artifact_tar is not None
+    if readonly_mode:
+        if args.binary is not None or args.gateway_host_program is not None:
+            parser.error(
+                "--artifact-dir/--artifact-tar are mutually exclusive with "
+                "--binary/--gateway-host-program"
+            )
+        if (args.artifact_dir is None) == (args.artifact_tar is None):
+            parser.error("pass exactly one of --artifact-dir or --artifact-tar")
+        if not args.tag or not args.version:
+            parser.error("--tag and --version are required with --artifact-dir/--artifact-tar")
+        mode = "readonly"
+    else:
+        if args.binary is None:
+            parser.error(
+                "either --binary/--gateway-host-program (packaging mode) or one of "
+                "--artifact-dir/--artifact-tar (read-only published artifact mode) is required"
+            )
+        if args.gateway_host_program is None:
+            args.gateway_host_program = ROOT / "minimal/target/release/proxybot"
+        mode = "package"
 
     out_dir = args.output_dir.resolve()
     for forbidden in (ROOT / "minimal", ROOT / "desktop/artifacts", ROOT / "crates"):
@@ -262,99 +423,166 @@ def main() -> int:
     for known in ("artifact", "launch", "negatives", "rollback", "uninstall"):
         shutil.rmtree(out_dir / known, ignore_errors=True)
 
-    version = tomllib.load(VERSION_FILE.open("rb"))["package"]["version"]
+    version = args.version or tomllib.load(VERSION_FILE.open("rb"))["package"]["version"]
     commit = args.commit or run(["git", "rev-parse", "HEAD"]).stdout.strip()
     require(bool(re.fullmatch(r"[0-9a-f]{40}", commit)), "commit must be full 40-char SHA")
     tag = args.tag or f"desktop-v{version}-preview.1"
-    binary = args.binary.resolve()
-    require(binary.is_file(), f"real arm64 binary missing: {binary}")
-    gateway_host = args.gateway_host_program.resolve()
-    require(gateway_host.is_file(), f"arm64 Gateway CLI sidecar missing: {gateway_host}")
+    binary: Path | None = None
+    gateway_host: Path | None = None
+    if mode == "package":
+        binary = args.binary.resolve()
+        require(binary.is_file(), f"real arm64 binary missing: {binary}")
+        gateway_host = args.gateway_host_program.resolve()
+        require(gateway_host.is_file(), f"arm64 Gateway CLI sidecar missing: {gateway_host}")
 
     work = Path(tempfile.mkdtemp(prefix="proxybot-d6j-"))
     replacements = {
         str(ROOT): "<worktree>",
         str(work): "<tmp-work>",
         str(out_dir): "<evidence-out>",
-        str(binary.parent): "<temp-target>/aarch64-apple-darwin/release",
-        str(args.binary.parent.parent.parent): "<temp-target>",
         os.path.expanduser("~"): "<home>",
     }
+    if binary is not None:
+        replacements[str(binary.parent)] = "<temp-target>/aarch64-apple-darwin/release"
+        replacements[str(args.binary.parent.parent.parent)] = "<temp-target>"
     try:
-        # Build a real verified unsigned arm64 Preview artifact with current read-only tools.
-        inv_dir = work / "inventory"
-        inv_proc = run([sys.executable, str(INVENTORY), "--output-dir", str(inv_dir)], env=clean_env(), timeout=300)
-        inv_log = sanitize((inv_proc.stdout or "") + (inv_proc.stderr or ""), replacements)
-        write_text(out_dir / "artifact/inventory-generation.log", inv_log)
-        require(inv_proc.returncode == 0, f"inventory failed: {inv_log[-800:]}")
-        inventory = json.loads((inv_dir / "THIRD_PARTY_INVENTORY.json").read_text(encoding="utf-8"))
-        write_json(out_dir / "artifact/inventory-summary.json", {
-            "requireClearUsed": False,
-            "localVerificationOnly": True,
-            "summary": inventory.get("summary"),
-            "unknowns": [u.get("id") for u in inventory.get("unknowns") or []],
-        })
+        artifact_dir: Path
+        source_app_dir: Path
+        inventory_unknown: object
+        if mode == "readonly":
+            # Consume an already-published CI artifact read-only; never build/package/rewrite it.
+            try:
+                prepared = prepare_readonly_artifact(
+                    artifact_dir=args.artifact_dir,
+                    artifact_tar=args.artifact_tar,
+                    expected_tag=tag,
+                    expected_commit=commit,
+                    expected_version=version,
+                    out_dir=out_dir,
+                    work_dir=work,
+                )
+            except ReadOnlyArtifactError as error:
+                raise GateError(f"read-only artifact verification failed: {error}") from error
+            artifact_dir = prepared.artifact_dir
+            manifest = prepared.manifest
+            archive_path = prepared.archive_path
+            source_app_dir = prepared.extracted / BUNDLE_NAME
+            (out_dir / "artifact").mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(artifact_dir / "release-manifest.json", out_dir / "artifact/release-manifest.json")
+            write_text(out_dir / "artifact/archive-sha256.txt",
+                       f"{prepared.manifest['archive']['sha256']}  {prepared.manifest['archive']['name']}\n")
+            write_text(out_dir / "artifact/readonly-verify.log", "\n".join([
+                "artifactMode=readonly-external",
+                f"archive={manifest['archive']['name']}",
+                f"archiveSha256={manifest['archive']['sha256']}",
+                f"manifestFileCount={len(manifest['files'])}",
+                "inventory=NOT CALLED",
+                "package=NOT CALLED",
+                "packagerVerify=NOT CALLED (independent read-only verification in desktop_gate_artifact.py)",
+            ]) + "\n")
+            artifact_summary = {
+                "tag": tag,
+                "version": version,
+                "commit": commit,
+                "archive": manifest["archive"]["name"],
+                "archiveSha256": manifest["archive"]["sha256"],
+                "archiveBytes": manifest["archive"]["bytes"],
+                "binarySha256": prepared.desktop_info["sha256"],
+                "binaryBytes": prepared.desktop_info["bytes"],
+                "manifestFileCount": len(manifest["files"]),
+                "iconSha256": (manifest.get("icon") or {}).get("sha256"),
+                "bundleId": manifest["bundle"]["bundleId"],
+                "executable": manifest["bundle"]["executable"],
+                "signingStatus": manifest["signing"]["status"],
+                "unsigned": manifest["signing"]["unsigned"],
+                "sourceAppTreeHash": tree_hash(source_app_dir),
+                "inventoryUnknownPackages": "NOT CALLED (read-only external artifact mode)",
+                "artifactMode": "readonly-external",
+                "inventory": "NOT CALLED",
+                "packaging": "NOT CALLED",
+                "packageVerify": "NOT CALLED (independent read-only verification in desktop_gate_artifact.py)",
+                "localVerificationOnly": True,
+                "publishedArtifactConsumedReadOnly": True,
+            }
+            inventory_unknown = "NOT CALLED (read-only external artifact mode)"
+        else:
+            # Legacy packaging mode: build a real verified unsigned arm64 Preview artifact locally.
+            inv_dir = work / "inventory"
+            inv_proc = run([sys.executable, str(INVENTORY), "--output-dir", str(inv_dir)], env=clean_env(), timeout=300)
+            inv_log = sanitize((inv_proc.stdout or "") + (inv_proc.stderr or ""), replacements)
+            write_text(out_dir / "artifact/inventory-generation.log", inv_log)
+            require(inv_proc.returncode == 0, f"inventory failed: {inv_log[-800:]}")
+            inventory = json.loads((inv_dir / "THIRD_PARTY_INVENTORY.json").read_text(encoding="utf-8"))
+            write_json(out_dir / "artifact/inventory-summary.json", {
+                "requireClearUsed": False,
+                "localVerificationOnly": True,
+                "summary": inventory.get("summary"),
+                "unknowns": [u.get("id") for u in inventory.get("unknowns") or []],
+            })
 
-        binary_bytes = binary.read_bytes()
-        require(len(binary_bytes) >= 32, "real arm64 binary too small")
-        bmagic, bcputype, _bsub, bfiletype, _bncmds, _bsizeof, _bflags, _bres = struct.unpack(
-            "<IiiIIIII", binary_bytes[:32]
-        )
-        require(bmagic == 0xFEEDFACF and bcputype == 0x0100000C and bfiletype == 2,
-                "supplied real binary is not thin arm64 MH_EXECUTE")
-        bfile = run(["file", "-b", str(binary)]).stdout.strip()
-        require("Mach-O 64-bit executable arm64" in bfile, f"unexpected binary file output: {bfile}")
-        write_json(out_dir / "artifact/binary-summary.json", {
-            "sha256": sha256_bytes(binary_bytes),
-            "bytes": len(binary_bytes),
-            "file": sanitize(bfile, replacements),
-            "machO": {"magic": "0xfeedfacf", "cputype": "0x0100000c (arm64)", "filetype": "MH_EXECUTE (2)"},
-        })
-        artifact_dir = work / "artifact"
-        pkg_proc = run([
-            sys.executable, str(PACKAGE), "package",
-            "--binary", str(binary), "--gateway-host-program", str(gateway_host),
-            "--tag", tag, "--version", version,
-            "--commit", commit, "--channel", "preview",
-            "--output-dir", str(artifact_dir), "--inventory-dir", str(inv_dir),
-        ], env=clean_env(), timeout=300)
-        pkg_log = sanitize((pkg_proc.stdout or "") + (pkg_proc.stderr or ""), replacements)
-        write_text(out_dir / "artifact/package.log", pkg_log)
-        require(pkg_proc.returncode == 0, f"package failed: {pkg_log[-800:]}")
-        verify_proc = run([
-            sys.executable, str(PACKAGE), "verify", "--artifact-dir", str(artifact_dir),
-            "--channel", "preview", "--expected-tag", tag, "--expected-commit", commit,
-        ], env=clean_env(), timeout=300)
-        verify_log = sanitize((verify_proc.stdout or "") + (verify_proc.stderr or ""), replacements)
-        write_text(out_dir / "artifact/verify.log", verify_log)
-        require(verify_proc.returncode == 0, f"packager verify failed: {verify_log[-800:]}")
-        manifest = json.loads((artifact_dir / "release-manifest.json").read_text(encoding="utf-8"))
-        archive_path = artifact_dir / manifest["archive"]["name"]
-        write_text(out_dir / "artifact/archive-sha256.txt",
-                   f"{sha256_file(archive_path)}  {manifest['archive']['name']}\n")
-        shutil.copyfile(artifact_dir / "release-manifest.json", out_dir / "artifact/release-manifest.json")
-        artifact_summary = {
-            "tag": tag,
-            "version": version,
-            "commit": commit,
-            "archive": manifest["archive"]["name"],
-            "archiveSha256": manifest["archive"]["sha256"],
-            "archiveBytes": manifest["archive"]["bytes"],
-            "binarySha256": sha256_bytes(binary_bytes),
-            "binaryBytes": len(binary_bytes),
-            "manifestFileCount": len(manifest["files"]),
-            "iconSha256": manifest["icon"]["sha256"],
-            "bundleId": manifest["bundle"]["bundleId"],
-            "executable": manifest["bundle"]["executable"],
-            "signingStatus": manifest["signing"]["status"],
-            "unsigned": manifest["signing"]["unsigned"],
-            "sourceAppTreeHash": tree_hash(artifact_dir / BUNDLE_NAME),
-            "inventoryUnknownPackages": inventory["summary"]["unknown_license_packages"],
-            "localVerificationOnly": True,
-            "published": False,
-        }
+            binary_bytes = binary.read_bytes()
+            require(len(binary_bytes) >= 32, "real arm64 binary too small")
+            bmagic, bcputype, _bsub, bfiletype, _bncmds, _bsizeof, _bflags, _bres = struct.unpack(
+                "<IiiIIIII", binary_bytes[:32]
+            )
+            require(bmagic == 0xFEEDFACF and bcputype == 0x0100000C and bfiletype == 2,
+                    "supplied real binary is not thin arm64 MH_EXECUTE")
+            bfile = run(["file", "-b", str(binary)]).stdout.strip()
+            require("Mach-O 64-bit executable arm64" in bfile, f"unexpected binary file output: {bfile}")
+            write_json(out_dir / "artifact/binary-summary.json", {
+                "sha256": sha256_bytes(binary_bytes),
+                "bytes": len(binary_bytes),
+                "file": sanitize(bfile, replacements),
+                "machO": {"magic": "0xfeedfacf", "cputype": "0x0100000c (arm64)", "filetype": "MH_EXECUTE (2)"},
+            })
+            artifact_dir = work / "artifact"
+            pkg_proc = run([
+                sys.executable, str(PACKAGE), "package",
+                "--binary", str(binary), "--gateway-host-program", str(gateway_host),
+                "--tag", tag, "--version", version,
+                "--commit", commit, "--channel", "preview",
+                "--output-dir", str(artifact_dir), "--inventory-dir", str(inv_dir),
+            ], env=clean_env(), timeout=300)
+            pkg_log = sanitize((pkg_proc.stdout or "") + (pkg_proc.stderr or ""), replacements)
+            write_text(out_dir / "artifact/package.log", pkg_log)
+            require(pkg_proc.returncode == 0, f"package failed: {pkg_log[-800:]}")
+            verify_proc = run([
+                sys.executable, str(PACKAGE), "verify", "--artifact-dir", str(artifact_dir),
+                "--channel", "preview", "--expected-tag", tag, "--expected-commit", commit,
+            ], env=clean_env(), timeout=300)
+            verify_log = sanitize((verify_proc.stdout or "") + (verify_proc.stderr or ""), replacements)
+            write_text(out_dir / "artifact/verify.log", verify_log)
+            require(verify_proc.returncode == 0, f"packager verify failed: {verify_log[-800:]}")
+            manifest = json.loads((artifact_dir / "release-manifest.json").read_text(encoding="utf-8"))
+            archive_path = artifact_dir / manifest["archive"]["name"]
+            write_text(out_dir / "artifact/archive-sha256.txt",
+                       f"{sha256_file(archive_path)}  {manifest['archive']['name']}\n")
+            shutil.copyfile(artifact_dir / "release-manifest.json", out_dir / "artifact/release-manifest.json")
+            source_app_dir = artifact_dir / BUNDLE_NAME
+            inventory_unknown = inventory["summary"]["unknown_license_packages"]
+            artifact_summary = {
+                "tag": tag,
+                "version": version,
+                "commit": commit,
+                "archive": manifest["archive"]["name"],
+                "archiveSha256": manifest["archive"]["sha256"],
+                "archiveBytes": manifest["archive"]["bytes"],
+                "binarySha256": sha256_bytes(binary_bytes),
+                "binaryBytes": len(binary_bytes),
+                "manifestFileCount": len(manifest["files"]),
+                "iconSha256": manifest["icon"]["sha256"],
+                "bundleId": manifest["bundle"]["bundleId"],
+                "executable": manifest["bundle"]["executable"],
+                "signingStatus": manifest["signing"]["status"],
+                "unsigned": manifest["signing"]["unsigned"],
+                "sourceAppTreeHash": tree_hash(artifact_dir / BUNDLE_NAME),
+                "inventoryUnknownPackages": inventory["summary"]["unknown_license_packages"],
+                "artifactMode": "legacy-local-packaging",
+                "localVerificationOnly": True,
+                "published": False,
+            }
         write_json(out_dir / "artifact/artifact-summary.json", artifact_summary)
-        if args.build_log and args.build_log.is_file():
+        if mode == "package" and args.build_log and args.build_log.is_file():
             write_text(out_dir / "artifact/cargo-build.log",
                        sanitize(args.build_log.read_text(encoding="utf-8", errors="replace"), replacements))
 
@@ -445,69 +673,117 @@ def main() -> int:
             "hiddenLeftovers": hidden_leftovers(apps),
         })
 
-        # 5. Real LaunchServices launch of the installed app in the temp applications dir.
+        # 5. Real LaunchServices normal-window launch of the installed app in the temp
+        # applications dir: env-driven PB2_SPIKE_STATUS_FILE + PB2_SPIKE_EXIT_AFTER_MS
+        # auto-exit, with NO Rune --args/--snap/--tree. A --help + DYLD_PRINT_ENV preflight
+        # must prove full env isolation before the normal window is allowed to start.
         launch_dir = out_dir / "launch"
         launch_dir.mkdir(parents=True, exist_ok=True)
         profile = work / "user-profile-data"
+        launch_home = work / "launch-home"
+        tmp_dir = work / "tmp"
+        launch_home.mkdir(parents=True, exist_ok=True)
+        tmp_dir.mkdir(parents=True, exist_ok=True)
         proxy_port = free_port()
         transparent_port = free_port({proxy_port})
-        snap = launch_dir / "launch.png"
-        tree_json = launch_dir / "launch-tree.json"
         status_json = launch_dir / "launch-status.json"
         stdout_log = launch_dir / "open-stdout.log"
         stderr_log = launch_dir / "open-stderr.log"
-        open_cmd = [
-            "/usr/bin/open", "-W", "-n",
-            "--stdout", str(stdout_log), "--stderr", str(stderr_log),
-            "--env", f"PB2_DATA_DIR={profile}",
-            "--env", f"PROXYBOT_DATA_DIR={profile}",
-            "--env", "PB2_BIND_LOOPBACK=1",
-            "--env", f"PB2_PROXY_PORT={proxy_port}",
-            "--env", f"PB2_TRANSPARENT_PORT={transparent_port}",
-            "--env", "PB2_WEB_PORT=0", "--env", "PB2_CA_PORT=0",
-            "--env", "PB2_SPIKE_HEARTBEAT_MS=0",
-            "--env", "PB2_BRIDGE_REFRESH_DELAY_MS=0",
-            "--env", "PB2_WORKER_EVENT_REFRESH_MS=10",
-            "--env", f"PB2_SPIKE_STATUS_FILE={status_json}",
-            "-a", str(target),
-            "--args", "--snap", str(snap), "--tree", str(tree_json),
-            "--size", "920x720", "--scale", "1", "--theme", "light",
-            "--at", "0.8", "--settle",
-        ]
-        open_proc = run(open_cmd, env=clean_env(), timeout=150)
+        launch_exit_ms = int(os.environ.get("D6J_LAUNCH_EXIT_MS", str(LAUNCH_EXIT_AFTER_MS)))
+        require(launch_exit_ms >= 5000, "D6J_LAUNCH_EXIT_MS must be at least 5000ms")
+        launch_env = build_normal_window_env(
+            profile=profile,
+            launch_home=launch_home,
+            tmp_dir=tmp_dir,
+            proxy_port=proxy_port,
+            transparent_port=transparent_port,
+            status_file=status_json,
+            exit_after_ms=launch_exit_ms,
+        )
+        profile_before_preflight = sorted(p.name for p in profile.iterdir()) if profile.is_dir() else []
+        preflight_env = dict(launch_env)
+        preflight_env["DYLD_PRINT_ENV"] = "1"
+        preflight_stdout = launch_dir / "preflight-stdout.log"
+        preflight_stderr = launch_dir / "preflight-stderr.log"
+        preflight_cmd = build_open_command(
+            app=target,
+            env_extra=preflight_env,
+            stdout_log=preflight_stdout,
+            stderr_log=preflight_stderr,
+            extra_args=("--help",),
+        )
+        preflight_proc = run(preflight_cmd, env=clean_env(), timeout=120)
+        preflight_text = (preflight_proc.stdout or "") + (preflight_proc.stderr or "")
+        for path in (preflight_stdout, preflight_stderr):
+            if path.is_file():
+                preflight_text += path.read_text(encoding="utf-8", errors="replace")
+        require(preflight_proc.returncode == 0,
+                f"LaunchServices env preflight failed rc={preflight_proc.returncode}")
+        require("usage:" in preflight_text.lower(), "LaunchServices env preflight did not show app --help usage")
+        for key in ISOLATION_ENV_KEYS:
+            require(
+                f"{key}={launch_env[key]}" in preflight_text,
+                f"LaunchServices env preflight did not pass isolated {key}; refusing normal-window launch "
+                "(sandbox open --env is not effective; no fallback to the default profile)",
+            )
+        profile_after_preflight = sorted(p.name for p in profile.iterdir()) if profile.is_dir() else []
+        require(profile_after_preflight == profile_before_preflight,
+                f"LaunchServices env preflight touched the isolated profile: {profile_after_preflight}")
+        write_text(launch_dir / "preflight-env-proof.txt", "\n".join([
+            "launchProtocol=normal-window-env-auto-exit",
+            f"preflight_open_rc={preflight_proc.returncode}",
+            "preflight_help_usage=true",
+            *[f"preflight_env_passed={key}" for key in ISOLATION_ENV_KEYS],
+            "isolated_profile_untouched=true",
+        ]) + "\n")
+        open_cmd = build_open_command(
+            app=target,
+            env_extra=launch_env,
+            stdout_log=stdout_log,
+            stderr_log=stderr_log,
+        )
+        require("--args" not in open_cmd, "normal-window launch must not pass Rune --args")
+        try:
+            open_proc = run(
+                open_cmd, env=clean_env(), timeout=max(60, launch_exit_ms // 1000 + 60),
+            )
+        except subprocess.TimeoutExpired as error:
+            remaining = terminate_target_app(target)
+            raise GateError(
+                f"LaunchServices normal-window auto-exit timed out after {launch_exit_ms}ms; "
+                f"remaining app pids={remaining}"
+            ) from error
         open_stdout = sanitize(open_proc.stdout or "", replacements)
         open_stderr = sanitize(open_proc.stderr or "", replacements)
-        # -W waits; tolerate a short filesystem flush window.
-        for _ in range(40):
-            if snap.is_file() and tree_json.is_file() and status_json.is_file():
-                break
-            if open_proc.returncode != 0:
-                break
-            import time
-            time.sleep(0.25)
+        write_text(stdout_log, open_stdout)
+        write_text(stderr_log, open_stderr)
         require(open_proc.returncode == 0,
                 f"LaunchServices open failed rc={open_proc.returncode}: {open_stderr.strip() or open_stdout.strip()}")
-        require(snap.is_file() and snap.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n",
-                "LaunchServices app did not produce valid launch.png")
-        require(tree_json.is_file() and status_json.is_file(),
-                "LaunchServices app did not produce tree/status output")
-        launch_tree = json.loads(tree_json.read_text(encoding="utf-8"))
+        lingering = app_pids(target)
+        if lingering:
+            remaining = terminate_target_app(target)
+            raise GateError(
+                f"LaunchServices app did not exit after normal-window auto-exit; "
+                f"lingering pids={lingering} remaining after cleanup={remaining}"
+            )
+        require(status_json.is_file(), "LaunchServices normal-window app did not write PB2_SPIKE_STATUS_FILE")
         launch_status = json.loads(status_json.read_text(encoding="utf-8"))
-        require(not launch_tree.get("warnings"), f"LaunchServices tree warnings: {launch_tree.get('warnings')}")
-        tree_text = json.dumps(launch_tree, ensure_ascii=False)
-        for key in ("app-root", "nav-traffic", "nav-devices", "nav-gateway", "nav-setup", "bridge-status"):
-            require(key in tree_text, f"LaunchServices tree missing {key}")
-        require("traffic-ready" in tree_text or "traffic-empty" in tree_text,
-                "LaunchServices tree missing ready/empty Traffic page")
         require(launch_status.get("backend") == "proxybot-engine",
                 f"LaunchServices status backend mismatch: {launch_status.get('backend')!r}")
         require(launch_status.get("backend_error_kind") is None, "LaunchServices backend error kind not null")
         require(launch_status.get("phase") == "stopped", "LaunchServices app phase not stopped")
+        require(launch_status.get("route") == "traffic", "LaunchServices app not on traffic route")
         require(launch_status.get("bridge_joined") is True and launch_status.get("tasks_stopped") is True
                 and launch_status.get("bridge_closed") is True and launch_status.get("quit_cleanup_count") == 1,
                 "LaunchServices app bridge cleanup incomplete")
         require(launch_status.get("tasks_started", 0) >= 1, "LaunchServices app bridge never started")
-        require(launch_status.get("route") == "traffic", "LaunchServices app not on traffic route")
+        require(int(launch_status.get("frames") or 0) >= 1,
+                "LaunchServices normal window produced no rendered frames")
+        require(int(launch_status.get("window_width") or 0) > 0
+                and int(launch_status.get("window_height") or 0) > 0,
+                "LaunchServices normal window dimensions missing")
+        require(launch_status.get("auto_exit_ms") == launch_exit_ms,
+                "LaunchServices status auto_exit_ms differs from isolated PB2_SPIKE_EXIT_AFTER_MS")
         profile_files = sorted(p.name for p in profile.iterdir()) if profile.is_dir() else []
         lock_path = profile / "profile.lock"
         require(lock_path.is_file(), "LaunchServices app did not create temp profile.lock")
@@ -516,27 +792,46 @@ def main() -> int:
         ports_released = {str(proxy_port): port_bindable(proxy_port),
                           str(transparent_port): port_bindable(transparent_port)}
         require(all(ports_released.values()), f"loopback ports not released after LaunchServices exit: {ports_released}")
-        write_text(stdout_log, open_stdout)
-        write_text(stderr_log, open_stderr)
-        # Sanitize app-produced artifacts (they contain no host paths, but assert/legacy-copy).
-        launch_tree_text = sanitize(tree_json.read_text(encoding="utf-8"), replacements)
         launch_status_text = sanitize(status_json.read_text(encoding="utf-8"), replacements)
-        write_text(tree_json, launch_tree_text)
         write_text(status_json, launch_status_text)
         launch_record = {
             "passed": True,
-            "launchMethod": "LaunchServices /usr/bin/open -W -n -a <installed ProxyBot.app> --env ... --args ...",
+            "artifactMode": mode,
+            "launchMethod": "LaunchServices /usr/bin/open -W -n --env <isolated env> -a <installed ProxyBot.app> "
+                            "(no --args; normal-window auto-exit)",
+            "launchProtocol": "normal-window-env-auto-exit",
+            "appArguments": [],
+            "normalWindowAutoExit": True,
             "openNaSemantics": True,
+            "preflight": {
+                "openReturnCode": preflight_proc.returncode,
+                "helpUsageObserved": True,
+                "dyldPrintEnv": True,
+                "envKeysProven": list(ISOLATION_ENV_KEYS),
+                "isolatedProfileUntouched": True,
+            },
+            "launchExitAfterMs": launch_exit_ms,
+            "launchEnv": {
+                "keys": sorted(launch_env),
+                "PB2_DATA_DIR": "<tmp-profile>",
+                "HOME": "<isolated-home>",
+                "TMPDIR": "<tmp-work>/tmp",
+                "PB2_BIND_LOOPBACK": "1",
+                "PB2_PROXY_PORT": proxy_port,
+                "PB2_TRANSPARENT_PORT": transparent_port,
+                "PB2_SPIKE_STATUS_FILE": "launch/launch-status.json",
+                "PB2_SPIKE_EXIT_AFTER_MS": launch_exit_ms,
+            },
             "installedAppPath": str(target).replace(str(work), "<tmp-work>"),
             "openReturnCode": open_proc.returncode,
             "openStdout": open_stdout,
             "openStderr": open_stderr,
             "appsDirHiddenLeftovers": hidden_leftovers(apps),
-            "treeWarnings": launch_tree.get("warnings") or [],
             "status": {k: launch_status.get(k) for k in (
                 "backend", "backend_error_kind", "phase", "route", "bridge_joined",
                 "tasks_stopped", "bridge_closed", "quit_cleanup_count", "tasks_started",
-                "setup_ms", "first_poll_ms", "window_width", "window_height",
+                "frames", "setup_ms", "first_poll_ms", "window_width", "window_height",
+                "auto_exit_ms", "uptime_ms",
             )},
             "profileTemp": True,
             "profileFileNames": profile_files,
@@ -546,6 +841,7 @@ def main() -> int:
             "portsReleased": ports_released,
             "installedTreeUnchangedAfterLaunch": tree_hash(target) == installed_hash,
             "signingClaim": "none; unsigned Preview ad-hoc binary only",
+            "visualPixelCapture": "not claimed by this gate (normal window; no screenshot requested)",
         }
         write_json(launch_dir / "launch-services.json", launch_record)
 
@@ -850,12 +1146,15 @@ def main() -> int:
             f"date={__import__('datetime').date.today().isoformat()}",
             f"host_os={__import__('platform').platform()}",
             f"host_machine={__import__('platform').machine()}",
-            f"rustc={run(['rustc', '--version']).stdout.strip()}",
-            f"cargo={run(['cargo', '--version']).stdout.strip()}",
-            f"branch={run(['git', 'branch', '--show-current']).stdout.strip()}",
+            f"rustc={tool_output(['rustc', '--version'])}",
+            f"cargo={tool_output(['cargo', '--version'])}",
+            f"branch={tool_output(['git', 'branch', '--show-current'])}",
             f"source_commit_recorded={commit}",
             f"desktop_package=proxybot-desktop-spike {version}",
             f"desktop_lock_sha256={sha256_file(LOCK)}",
+            f"artifact_mode={mode}",
+            f"packaging_performed={'false' if mode == 'readonly' else 'true'}",
+            "launch_protocol=normal-window-env-auto-exit",
             "temporary_applications_dir=true",
             "temporary_cargo_target_dir=true",
             "installer_uses_sudo=false",
@@ -869,18 +1168,23 @@ def main() -> int:
         write_text(out_dir / "scope.txt", "\n".join([
             "issue=MIN-38 / PB2-D6-J Preview install/uninstall/LaunchServices gate",
             "base_main=abd2c5197562303ab98c55ffba0d41aefd37db02",
-            f"branch={run(['git', 'branch', '--show-current']).stdout.strip()}",
+            f"branch={tool_output(['git', 'branch', '--show-current'])}",
             "worktree=.agents/worktrees/claude-pb2-d6j-preview-install",
             "owned_changes=desktop/scripts/d6j-preview-install.py desktop/scripts/d6j-preview-install-gate.py docs/status/2026-12-27-min38-d6j-preview-install.md docs/status/evidence/min38/d6j docs/status/evidence/min38/MANIFEST.sha256",
             "not_modified=.github/scripts/desktop_release_inventory.py or provenance/license evidence; desktop_release_package.py; desktop/assets/**; desktop/src/**; desktop/tests/**; minimal/; D4/D5 source/evidence; main/push/Linear/tag/Release",
-            "read_only_used=current inventory/packager read-only in temp dirs; macOS open/LaunchServices, launchctl-less temp-app launch",
+            f"artifact_mode={mode}",
+            "read_only_used=" + (
+                "published CI artifact consumed read-only (no inventory/package); normal-window LaunchServices env auto-exit with --help/DYLD_PRINT_ENV preflight"
+                if mode == "readonly"
+                else "current inventory/packager into temp dirs; normal-window LaunchServices env auto-exit with --help/DYLD_PRINT_ENV preflight"
+            ),
             "evidence_policy=temp applications/profile dirs cleaned; no profile/CA/capture contents copied; no binary/archive/signing receipt committed; no host absolute paths; synthetic local tag only",
-            "real_upgrade_untested=true (only one real 0.0.1 artifact exists; no fabricated second version used)",
+            "real_upgrade_untested=true (published Desktop Previews are all 0.0.1; no strictly newer CI artifact exists and no fabricated second version used)",
             "status=phase implementation/evidence complete pending supervisor review",
         ]) + "\n")
         write_text(out_dir / "blockers.txt", "\n".join([
             "MIN-38 D6-J BLOCKED / NOT CLAIMED",
-            "- Real cross-version upgrade: UNTESTED (upgrade path framework exists behind --allow-upgrade; only one real version 0.0.1 artifact exists and no fake second version was used)",
+            "- Real cross-version upgrade: BLOCKED/UNTESTED (all published Desktop Previews are 0.0.1; no strictly newer CI artifact exists and no fake second version was used)",
             "- Developer ID signing, hardened runtime, notarization, stapling, Gatekeeper: BLOCKED / not claimed",
             "- Clean external Mac install/launch/upgrade/uninstall: BLOCKED (temp applications dir + LaunchServices local launch only)",
             "- Windows runtime/Preview artifact/signing: BLOCKED (compile-boundary only)",
@@ -914,7 +1218,7 @@ def main() -> int:
             f"version={version} tag={tag} commit={commit} archive_sha256={artifact_summary['archiveSha256']} "
             f"installed_tree_hash={installed_hash[:16]} launch_services=true "
             f"uninstall_preserved_profile=true rollback=true negatives=passed "
-            f"unknown_local_only={inventory['summary']['unknown_license_packages']} evidence={out_dir}"
+            f"artifact_mode={mode} unknown_local_only={inventory_unknown} evidence={out_dir}"
         )
         return 0
     finally:

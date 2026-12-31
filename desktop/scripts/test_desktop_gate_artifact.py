@@ -19,6 +19,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -424,6 +425,118 @@ class ReadOnlyArtifactTests(unittest.TestCase):
                     argv.extend(["--tested-commit", "a" * 40])
                 command = self._first_gate_run(module, argv)
                 self.assertIn("desktop_release_inventory.py", " ".join(command))
+
+    def test_d6j_gate_readonly_never_calls_package_or_inventory(self) -> None:
+        fixture = build_fixture(self.tmp / "artifact")
+        module = self._load_gate("d6j-preview-install-gate.py")
+        out = self.tmp / "d6j-readonly-out"
+        out.mkdir()
+        command = self._first_gate_run(module, [
+            "--artifact-dir", str(fixture.root),
+            "--output-dir", str(out),
+            "--commit", fixture.commit,
+            "--tag", fixture.tag,
+            "--version", fixture.version,
+        ])
+        joined = " ".join(command)
+        self.assertIn("d6j-preview-install.py", joined)
+        self.assertIn("verify", joined)
+        self.assertNotIn("desktop_release_package.py", joined)
+        self.assertNotIn("desktop_release_inventory.py", joined)
+        self.assertFalse((fixture.root / "ProxyBot.app").exists())
+
+    def test_d6j_gate_old_mode_starts_inventory_packaging_path(self) -> None:
+        gui = self.tmp / "fake-gui"
+        sidecar = self.tmp / "fake-sidecar"
+        gui.write_bytes(_macho(tail=b"GUI"))
+        sidecar.write_bytes(_macho(tail=b"SIDECAR"))
+        gui.chmod(0o755)
+        sidecar.chmod(0o755)
+        module = self._load_gate("d6j-preview-install-gate.py")
+        out = self.tmp / "d6j-package-out"
+        out.mkdir()
+        command = self._first_gate_run(module, [
+            "--binary", str(gui),
+            "--gateway-host-program", str(sidecar),
+            "--output-dir", str(out),
+            "--commit", "a" * 40,
+            "--tag", "desktop-v0.0.1-preview.5",
+            "--version", "0.0.1",
+        ])
+        self.assertIn("desktop_release_inventory.py", " ".join(command))
+
+    def test_d6j_gate_mode_validation(self) -> None:
+        module = self._load_gate("d6j-preview-install-gate.py")
+        out = self.tmp / "d6j-bad-out"
+        common = ["--output-dir", str(out), "--commit", "a" * 40]
+        tag_version = ["--tag", "desktop-v0.0.1-preview.5", "--version", "0.0.1"]
+        bad_cases = (
+            ["--artifact-dir", "/tmp/a", "--binary", "/bin/gui", *tag_version],
+            ["--artifact-dir", "/tmp/a", "--artifact-tar", "/tmp/a/x.tar", *tag_version],
+            [*tag_version],
+            ["--artifact-dir", "/tmp/a"],
+        )
+        for extra in bad_cases:
+            with self.subTest(args=extra):
+                original_argv = sys.argv
+                sys.argv = [str(module.__file__), *extra, *common]
+                try:
+                    with redirect_stderr(io.StringIO()):
+                        with self.assertRaises(SystemExit):
+                            module.main()
+                finally:
+                    sys.argv = original_argv
+
+    def test_d6j_normal_window_protocol_builders(self) -> None:
+        module = self._load_gate("d6j-preview-install-gate.py")
+        env = module.build_normal_window_env(
+            profile=Path("/tmp/iso-profile"),
+            launch_home=Path("/tmp/iso-home"),
+            tmp_dir=Path("/tmp/iso-tmp"),
+            proxy_port=55400,
+            transparent_port=55401,
+            status_file=Path("/tmp/iso-status.json"),
+            exit_after_ms=20000,
+        )
+        for key in module.ISOLATION_ENV_KEYS:
+            self.assertIn(key, env)
+        self.assertEqual(env["PB2_SPIKE_EXIT_AFTER_MS"], "20000")
+        self.assertEqual(env["PB2_DATA_DIR"], "/tmp/iso-profile")
+        self.assertEqual(env["HOME"], "/tmp/iso-home")
+        self.assertEqual(env["TMPDIR"], "/tmp/iso-tmp")
+        self.assertNotIn("PROXYBOT_GATEWAY_HOST_PROGRAM", env)
+        self.assertNotIn(env["PB2_PROXY_PORT"], {"8088", "8089", "8090"})
+        self.assertNotIn(env["PB2_TRANSPARENT_PORT"], {"8088", "8089", "8090"})
+        app = Path("/tmp/apps/ProxyBot.app")
+        cmd = module.build_open_command(
+            app=app,
+            env_extra=env,
+            stdout_log=Path("/tmp/open-out.log"),
+            stderr_log=Path("/tmp/open-err.log"),
+        )
+        self.assertNotIn("--args", cmd)
+        for forbidden in ("--snap", "--tree", "--script", "--realtime", "--settle"):
+            self.assertNotIn(forbidden, cmd)
+        for key in module.ISOLATION_ENV_KEYS:
+            self.assertIn(f"{key}={env[key]}", cmd)
+        self.assertEqual(cmd[-2:], ["-a", str(app)])
+        preflight = module.build_open_command(
+            app=app,
+            env_extra={**env, "DYLD_PRINT_ENV": "1"},
+            stdout_log=Path("/tmp/pre-out.log"),
+            stderr_log=Path("/tmp/pre-err.log"),
+            extra_args=("--help",),
+        )
+        self.assertEqual(preflight[-2:], ["--args", "--help"])
+        self.assertIn("DYLD_PRINT_ENV=1", preflight)
+
+    def test_d6j_gate_source_has_no_rune_launch_args(self) -> None:
+        source = (SCRIPT_DIR / "d6j-preview-install-gate.py").read_text(encoding="utf-8")
+        self.assertIn("PB2_SPIKE_EXIT_AFTER_MS", source)
+        self.assertIn("--artifact-dir", source)
+        self.assertNotIn('"--snap"', source)
+        self.assertNotIn('"--tree"', source)
+        self.assertNotIn('"--script"', source)
 
 
 if __name__ == "__main__":
