@@ -1647,12 +1647,6 @@ mod core_parity_tests {
         assert!(body.contains("reboot the phone"));
         assert!(body.contains("Wi-Fi") && body.contains("HTTP proxy"));
         assert!(body.contains("Router/Gateway"));
-        assert!(body.contains("IP settings → Static"));
-        assert!(body.contains("same-subnet phone IP"));
-        assert!(body.contains("DNS = the value previously issued by the router/DHCP"));
-        assert!(body.contains("HTTP proxy = Off and VPN = Off"));
-        assert!(body.contains("no phone-side root/ADB or router changes"));
-        assert!(body.contains("switch IP settings back to DHCP/Automatic"));
         assert!(body.contains("ca.key"));
         assert!(!body.to_ascii_lowercase().contains("begin certificate"));
         assert!(!body.to_ascii_lowercase().contains("private key\n"));
@@ -1666,6 +1660,12 @@ mod core_parity_tests {
             assert!(body.contains("GPL-3.0"));
             assert!(body.contains("not bundled"));
             assert!(body.contains("proxybot gateway doctor"));
+            assert!(body.contains("IP settings → Static"));
+            assert!(body.contains("same-subnet phone IP"));
+            assert!(body.contains("DNS = the value previously issued by the router/DHCP"));
+            assert!(body.contains("HTTP proxy = Off and VPN = Off"));
+            assert!(body.contains("no phone-side root/ADB or router changes"));
+            assert!(body.contains("switch IP settings back to DHCP/Automatic"));
             assert!(body.contains("restore IP settings to DHCP/Automatic"));
         } else {
             assert!(!body.contains("Wi-Fi-only Gateway"));
