@@ -43,17 +43,32 @@ const CA_PAGE_HTML: &str = r#"<!doctype html>
 <main>
   <h1>ProxyBot 公开 CA 证书</h1>
   <p class="muted">This page is served by ProxyBot on your computer. Keep ProxyBot running while installing the certificate.</p>
+  <h2>1. Download and manually install the public CA / 下载并手动安装公开 CA</h2>
   <div class="box">
-    <p>这里只提供公开 CA 证书（ca.crt）。绝不会提供 ca.key、WireGuard 私钥、peer 配置、handoff secret 或任意其他文件。</p>
+    <p>这里只提供公开 CA 证书（ca.crt）。绝不会提供 ca.key、任何私钥、peer 配置、handoff secret 或任意其他文件。</p>
     <a class="button" href="/ca.crt">下载 CA 证书 / Download ca.crt</a>
-    <p class="muted">只安装这个公开 CA 证书；不要分享或传输 ca.key（私钥）。</p>
-  </div>
-  <h2>手动安装 / Manual install</h2>
-  <div class="box">
+    <p class="muted">扫码先打开本公开 CA 页面 → 点击下载 ca.crt → 手动安装并信任。The certificate is not installed automatically; finish the manual steps below. 只安装这个公开 CA 证书；不要分享或传输 ca.key（私钥）。</p>
     <p><strong>iPhone / iPad：</strong>下载后打开 设置 → 通用 → VPN 与设备管理，安装描述文件；再到 设置 → 通用 → 关于本机 → 证书信任设置，为 “ProxyBot Local CA” 打开完全信任。</p>
-    <p><strong>Android：</strong>下载后打开 设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书（Xiaomi/MIUI Android 13 实测路径；其他厂商菜单名称可能不同），选择下载的 <code>proxybot-ca.crt</code>；再在 信任的凭据 → 用户 中确认 “ProxyBot Local CA”。用户 CA 只对愿意信任它的客户端生效，部分浏览器/证书固定应用可能仍拒绝 HTTPS。</p>
-    <p class="muted">安装/信任只影响该手机对 ProxyBot CA 的信任；完成后可在 ProxyBot 的 Setup 页面核对当前 CA 证书。抓包结束后可在系统设置中移除 “ProxyBot Local CA”。MIUI 旧代理缓存：若在 Wi-Fi 把代理恢复为“无/关闭”后系统仍走旧代理（仅切换 Wi-Fi 可能无效），请重启手机清除缓存代理并确认网络恢复。</p>
-    <p class="muted"><strong>Wi‑Fi-only Gateway（仅 macOS Beta，透明 SingBox/TUN/pf）：</strong>Xiaomi/MIUI Android 13 实测需进入 Wi‑Fi 详情 → IP 设置 → 静态，填写同网段且未被占用的手机 IP、路由器/网关 = Mac 的局域网 IPv4、DNS = 原路由器/DHCP 下发的值，并保持 HTTP 代理=关闭、VPN=关闭（其他 Android 菜单可能不同）。手机侧无需 root/ADB，也不需要改路由器；该路径仍需要 Mac 的 macOS root/TUN/pf 与单独安装的 GPL-3.0 sing-box（ProxyBot 不捆绑、不自提权）。不可用/未知时回退显式 HTTP 代理（只手动设置 HTTP 代理并保持 DHCP/自动）。测试后把 IP 设置改回 DHCP/自动并确认联网恢复。</p>
+    <p><strong>Android：</strong>下载后打开 设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书（Xiaomi/MIUI Android 13 实测路径；其他厂商菜单名称可能不同），选择下载的 <code>proxybot-ca.crt</code>；再在 信任的凭据 → 用户 中确认 “ProxyBot Local CA”。用户 CA 只对愿意信任它的客户端生效，部分浏览器/证书固定应用可能仍拒绝 HTTPS；不要关闭安全警告或 root 手机。</p>
+  </div>
+
+  <h2>2. Connect this phone using Wi-Fi settings only / 仅通过手机 Wi‑Fi 设置接入</h2>
+  <div class="box">
+    <h3>Option A — Explicit HTTP proxy (supported, no admin) / 显式 HTTP 代理（支持，无需管理员）</h3>
+    <p>手机 Wi‑Fi → 代理 → 手动，服务器填电脑显示的局域网 IP，端口填电脑显示的 HTTP 代理端口（默认 8088）。路由器/网关和 DNS 保持不变，IP 设置保持 DHCP/自动（或原来的自动设置）。</p>
+    <h3>Option B — Wi‑Fi-only Gateway（仅 macOS Beta，透明 SingBox/TUN/pf）</h3>
+    <p class="muted">Xiaomi/MIUI Android 13 实测需进入 Wi‑Fi 详情 → IP 设置 → 静态，填写同网段且未被占用的手机 IP、路由器/网关 = Mac 的局域网 IPv4、DNS = 原路由器/DHCP 下发的值，并保持 HTTP 代理=关闭、VPN=关闭（其他 Android 菜单可能不同）。手机侧无需 root/ADB，也不需要改路由器；该路径仍需要 Mac 的 macOS root/TUN/pf 与单独安装的 GPL-3.0 sing-box（with_gvisor；ProxyBot 不捆绑、不自提权）。不可用/未知时回退显式 HTTP 代理（只手动设置 HTTP 代理并保持 DHCP/自动）。测试后把 IP 设置改回 DHCP/自动并确认联网恢复。</p>
+    <p class="muted">If you cannot set the phone/OS Wi-Fi gateway address, or the Mac prerequisites are unavailable, use Option A explicit HTTP proxy. Gateway is not reported ready when requirements are blocked or unknown.</p>
+  </div>
+
+  <h2>3. Verify / 验证</h2>
+  <div class="box">
+    <p>在手机打开 <code>http://example.com</code>，再打开 <code>https://example.com</code>。二者都应出现在 ProxyBot 的 Traffic/Live 中；仅有 TLS/SNI 记录不代表 HTTPS 已解密，证书固定应用会拒绝拦截（这是应用安全边界，不是 ProxyBot 故障）。</p>
+  </div>
+
+  <h2>4. Clean up and restore / 清理并恢复</h2>
+  <div class="box">
+    <p>在手机上：把 Wi‑Fi HTTP 代理恢复为“关闭/自动”；若使用了 Wi‑Fi-only Gateway，把 IP 设置改回 DHCP/自动、路由器/网关恢复自动并保持 HTTP 代理关闭。在 Mac 上：停止 Gateway（若在运行）并停止 ProxyBot 捕获。不再需要时，在系统设置中移除 “ProxyBot Local CA”（iOS 描述文件/信任设置；Android 信任的凭据 → 用户）。MIUI 旧代理缓存：若在 Wi-Fi 把代理恢复为“无/关闭”后系统仍走旧代理（仅切换 Wi-Fi 可能无效），请重启手机清除缓存代理并确认联网恢复。</p>
   </div>
 </main>
 </body>
@@ -359,7 +374,30 @@ mod tests {
         assert!(page.contains("DHCP/自动"));
         assert!(page.contains("确认联网恢复"));
         assert!(page.contains("绝不会提供 ca.key"));
+        assert!(page.contains("Option A — Explicit HTTP proxy"));
+        assert!(page.contains("Option B — Wi‑Fi-only Gateway"));
+        assert!(!page.contains("WireGuard"));
         assert!(!page.contains("-----BEGIN PRIVATE KEY-----"));
+        // The Desktop public CA page and Lite's public CA page must keep the
+        // same four onboarding steps in the same order (MIN-63).
+        let lite_page = include_str!("../../../../minimal/web/ca.html");
+        let mut last = 0;
+        for heading in [
+            "1. Download and manually install the public CA",
+            "2. Connect this phone using Wi-Fi settings only",
+            "3. Verify",
+            "4. Clean up and restore",
+        ] {
+            let pos = page
+                .find(heading)
+                .unwrap_or_else(|| panic!("Desktop CA page missing step heading: {heading}"));
+            assert!(pos >= last, "Desktop CA page step out of order: {heading}");
+            assert!(
+                lite_page.contains(heading),
+                "Lite CA page missing step heading: {heading}"
+            );
+            last = pos;
+        }
 
         let cert_response = http_request(
             addr,

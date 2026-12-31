@@ -30,24 +30,27 @@ Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
 - **不遮挡核心操作：** 指南默认只在页面内显示紧凑入口卡片；点击后才打开可滚动
   指南面板，面板可用“关闭指南”或 Esc 关闭，关闭后 Traffic/Devices/Gateway/
   Setup 及顶栏/侧栏操作保持可用；窄窗口下指南面板自适应宽度并换行/滚动。
-- **指南内容（中文简洁步骤，符合 MIN-64 ADR-0021）：**
-  1. **默认推荐 HTTP 代理（只通过 Wi‑Fi 设置）：** 手机与 Mac 同一 Wi-Fi → 手机只在
-     Wi‑Fi 设置里手动填 HTTP 代理（应用内动态显示真实 IP/端口；TUN/VPN/198.18 不会
-     作为手机地址）→ 在应用内 Setup/使用指南查看**公开 CA 二维码**，手机扫码先打开
-     公开 CA 页面 → 点击下载 `ca.crt` → 在手机上手动安装并完全信任 → 在 Traffic
-     查看请求/详情 → 停止时把手机 Wi‑Fi 代理恢复关闭/自动并退出应用。普通流程
-     **不需要安装 WireGuard 客户端或 VPN**。若公开 CA 页面未由后端真实绑定，二维码
-     会如实显示不可用并给出 Setup 显示/复制证书的临时 fallback；二维码不包含也不
-     要求分享 `ca.key`/私钥。Android 用户 CA 差异、`--cacert` 排查边界与清理见下方
-     “Android HTTPS / 用户 CA 说明”。
-  2. **普通网关（Wi‑Fi-only）：只支持 SingBox 透明网关（macOS Beta）：** 手机同样
+- **指南内容（中文简洁步骤，符合 MIN-64 ADR-0021；与 Lite Setup 的 4 步顺序一致）：**
+  1. **默认推荐普通模式（只通过 Wi‑Fi 设置）：** ① **公开 CA**（扫码打开公开 CA 页面 →
+     下载 `ca.crt` → 手动安装并信任）→ ② **设置手机 Wi‑Fi**（手机与 Mac 同一 Wi-Fi；
+     只在 Wi‑Fi 设置里手动填 HTTP 代理，应用内动态显示真实 IP/端口；TUN/VPN/198.18
+     不会作为手机地址）→ ③ **验证**（在 Traffic 查看请求/详情与 TLS）→ ④ **清理并恢复**
+     （手机 Wi‑Fi 代理恢复关闭/自动并移除 `ProxyBot Local CA`，Mac 停止捕获或退出；
+     MIUI 旧代理缓存需重启手机）。普通流程 **不需要安装 WireGuard 客户端或 VPN**。
+     若公开 CA 页面未由后端真实绑定，二维码会如实显示不可用并给出 Setup 显示/复制证书的
+     临时 fallback；二维码不包含也不要求分享 `ca.key`/私钥。Android 用户 CA 差异、
+     `--cacert` 排查边界与清理见下方“Android HTTPS / 用户 CA 说明”。Desktop 公开 CA
+     页面与 Lite 公开 CA 页面保持相同的 4 步名称、顺序和清理提示。
+  2. **普通网关（Wi‑Fi-only）：只支持 SingBox 透明网关（macOS Beta）：** 同样按
+     ① **公开 CA** → ② **设置手机 Wi‑Fi**（只通过 Wi‑Fi 设置接入）→ ③ **验证** →
+     ④ **清理并恢复** 显示；手机
      只在 Wi‑Fi 设置里接入——Xiaomi/MIUI Android 13 实测进入 Wi‑Fi 详情 → IP 设置 →
      静态，填同网段且未被占用的手机 IP、把“路由器/网关”设为 Mac 的 LAN IP、DNS 填原
      路由器/DHCP 下发的值、HTTP 代理设为关闭、VPN 关闭（其他 Android 菜单可能不同；
      手机侧无需 root/ADB，也不需要改路由器）；测试后把 IP 设置改回 DHCP/自动并确认
      联网恢复；显式 HTTP 代理只需手动代理并保持 DHCP/自动；
      需要 macOS root/管理员权限、TUN/pf，以及用户自行安装且未修改的外部 GPL-3.0
-     sing-box（`with_gvisor` 基线；ProxyBot 不下载、不捆绑、不分发）；Desktop
+      sing-box（`with_gvisor` 基线；ProxyBot 不下载、不捆绑、不分发）；Desktop
      **不自提权**。Gateway 页普通 Wi‑Fi-only 卡片显示前提与可用性状态（缺 root、
      外部 sing-box、TUN/pf、lease、本地代理或状态未知/错误时不是 ready）；不可用/
      未知时回退到第 1 节 HTTP 代理 + 公开 CA 二维码。普通用户流程仍不需要 WireGuard

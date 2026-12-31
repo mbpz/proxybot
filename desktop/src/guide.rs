@@ -275,18 +275,18 @@ impl GuideModel {
     pub fn ca_install_step(&self) -> String {
         if self.public_ca.available {
             format!(
-                "③ 安装公开 CA：在应用内 Setup 或本使用指南查看【公开 CA 二维码】，用手机相机/浏览器扫码先打开公开 CA 页面（也可在设备浏览器打开 {}），在页面点击下载公开 CA 证书（ca.crt）→ 在手机上手动安装并信任（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android（Xiaomi/MIUI Android 13 实测路径：设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书；其他厂商菜单可能不同），作为用户 CA）。二维码只编码后端真实绑定的公开 CA 页面地址，不包含也不要求分享 ca.key/私钥。",
+                "① 公开 CA：在应用内 Setup 或本使用指南查看【公开 CA 二维码】，用手机相机/浏览器扫码先打开公开 CA 页面（也可在设备浏览器打开 {}），在页面点击下载公开 CA 证书（ca.crt）→ 在手机上手动安装并信任（iOS：设置 → 通用 → 关于本机 → 证书信任设置；Android（Xiaomi/MIUI Android 13 实测路径：设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书；其他厂商菜单可能不同），作为用户 CA）。二维码只编码后端真实绑定的公开 CA 页面地址，不包含也不要求分享 ca.key/私钥。",
                 self.public_ca.ca_page_url
             )
         } else if !self.snapshot_ready {
             format!(
-                "③ 安装公开 CA：正在读取后台设置，等待后端真实绑定的公开 CA 页面 URL；当前公开 CA 二维码暂不可用（CA 页面未监听/未绑定，ca_port={}）。请打开 Setup/使用指南刷新；{}",
+                "① 公开 CA：正在读取后台设置，等待后端真实绑定的公开 CA 页面 URL；当前公开 CA 二维码暂不可用（CA 页面未监听/未绑定，ca_port={}）。请打开 Setup/使用指南刷新；{}",
                 self.ca_port,
                 self.ca_fallback_tail()
             )
         } else {
             format!(
-                "③ 安装公开 CA：公开 CA 二维码暂不可用（{}）；请先修复局域网地址并让后端真实绑定 CA 下载页，再扫码先打开公开 CA 页面 → 点击下载 ca.crt → 手动安装。{}",
+                "① 公开 CA：公开 CA 二维码暂不可用（{}）；请先修复局域网地址并让后端真实绑定 CA 下载页，再扫码先打开公开 CA 页面 → 点击下载 ca.crt → 手动安装。{}",
                 self.public_ca.unavailable_reason,
                 self.ca_fallback_tail()
             )
@@ -297,21 +297,29 @@ impl GuideModel {
         if !self.lan_available {
             if !self.snapshot_ready {
                 format!(
-                    "② 手机 HTTP 代理：等待后台快照读取局域网 IP/端口（当前端口 {}）；加载后此处会显示真实地址。",
+                    "② 设置手机 Wi‑Fi（手机只通过 Wi‑Fi 设置接入）：等待后台快照读取局域网 IP/端口（当前端口 {}）；加载后此处会显示真实地址。",
                     self.proxy_port
                 )
             } else {
                 format!(
-                    "② 手机 Wi‑Fi 设置：未检测到可用局域网地址（不会使用 TUN/VPN 或回环地址）；请确认 Wi-Fi/以太网已连接并拥有私网 IPv4，或设置 PROXYBOT_LAN_IP=<本机局域网 IP> 后重启（端口 {}）。",
+                    "② 设置手机 Wi‑Fi（手机只通过 Wi‑Fi 设置接入）：未检测到可用局域网地址（不会使用 TUN/VPN 或回环地址）；请确认 Wi-Fi/以太网已连接并拥有私网 IPv4，或设置 PROXYBOT_LAN_IP=<本机局域网 IP> 后重启（端口 {}）。",
                     self.proxy_port
                 )
             }
         } else {
             format!(
-                "② 手机 Wi‑Fi 设置：Wi‑Fi → HTTP 代理 → 手动，服务器填 {}，端口填 {}（完整地址：{}）；保持路由/DNS 为自动，不需要安装 WireGuard 客户端或 VPN。",
+                "② 设置手机 Wi‑Fi（手机只通过 Wi‑Fi 设置接入）：同一 Wi‑Fi 下，Wi‑Fi → HTTP 代理 → 手动，服务器填 {}，端口填 {}（完整地址：{}）；保持路由/DNS 为自动，不需要安装 WireGuard 客户端，也不需要手机 VPN。",
                 self.lan_ip, self.proxy_port, self.proxy_endpoint
             )
         }
+    }
+
+    pub fn verify_step(&self) -> String {
+        "③ 验证：在手机打开 http://example.com 和 https://example.com，确认 Traffic 出现请求；仅有 TLS/SNI 记录不代表 HTTPS 已解密，证书固定应用会拒绝拦截；不要在未授权设备上使用。".into()
+    }
+
+    pub fn cleanup_step(&self) -> String {
+        "④ 清理并恢复：在手机 Wi‑Fi 设置把 HTTP 代理改回“关闭/自动”；在 信任的凭据 → 用户 中移除 “ProxyBot Local CA”（iOS 在描述文件与信任设置中移除）；在 Mac 停止捕获或退出 ProxyBot；若 Xiaomi/MIUI 仍走旧代理（仅切换 Wi‑Fi 可能无效），重启手机清除缓存代理并确认联网恢复；不需要卸载 VPN 或 WireGuard 客户端。".into()
     }
 
     pub fn wifi_only_gateway_steps(&self) -> Vec<String> {
@@ -321,14 +329,13 @@ impl GuideModel {
             "未检测到可用局域网地址（先修复 Wi-Fi/以太网，或设置 PROXYBOT_LAN_IP）".into()
         };
         vec![
+            "① 公开 CA：使用应用内 Setup 或本使用指南显示的【公开 CA 二维码】，手机扫码先打开公开 CA 页面 → 点击下载 ca.crt → 在手机上手动安装并信任；证书流程与普通 HTTP 代理完全相同。".into(),
             format!(
-                "① 手机接入（只通过 Wi‑Fi 设置）：Xiaomi/MIUI Android 13 实测进入 Wi‑Fi 详情 → IP 设置 → 静态，填写同网段且未被占用的手机 IP、把“路由器/网关”设为 {}、DNS 填原路由器/DHCP 下发的值，HTTP 代理设为“关闭”，VPN 也关闭（其他 Android 菜单可能不同）；手机侧无需 root/ADB，也不需要改路由器；不需要 WireGuard 客户端，也不需要手机 VPN。",
+                "② 设置手机 Wi‑Fi（手机只通过 Wi‑Fi 设置接入）：Xiaomi/MIUI Android 13 实测进入 Wi‑Fi 详情 → IP 设置 → 静态，填写同网段且未被占用的手机 IP、把“路由器/网关”设为 {}、DNS 填原路由器/DHCP 下发的值，HTTP 代理设为“关闭”，VPN 也关闭（其他 Android 菜单可能不同）；手机侧无需 root/ADB，也不需要改路由器；不需要 WireGuard 客户端，也不需要手机 VPN。前提必须如实满足：仅 macOS；需要 root/管理员权限、TUN/pf，以及用户自行安装且未修改的外部 GPL-3.0 sing-box（with_gvisor 基线）；ProxyBot 不下载、不捆绑、不分发 sing-box；Desktop 不自提权。在 Gateway 页的普通 Wi‑Fi-only 网关卡片确认前提与可用性状态；使用“启动 SingBox Beta（确认）”/“停止 SingBox Beta（确认）”；只有后端明确报告可用且前置检查通过才视为就绪；缺少 root、外部 sing-box、TUN/pf、host-wide lease、本地 capture proxy 或状态未知/错误时不要继续，改用第 1 节 HTTP 代理 + 公开 CA 二维码（无需 root/sing-box）。",
                 mac_lan
             ),
-            "② 公开 CA：使用应用内 Setup 或本使用指南显示的【公开 CA 二维码】，手机扫码先打开公开 CA 页面 → 点击下载 ca.crt → 在手机上手动安装并信任；证书流程与普通 HTTP 代理完全相同。".into(),
-            "③ 前提（必须如实满足）：仅 macOS；需要 root/管理员权限、TUN/pf，以及用户自行安装且未修改的外部 GPL-3.0 sing-box（with_gvisor 基线）；ProxyBot 不下载、不捆绑、不分发 sing-box；Desktop 不自提权。".into(),
-            "④ 启动前检查与回退：在 Gateway 页的普通 Wi‑Fi-only 网关卡片确认前提与可用性状态；使用“启动 SingBox Beta（确认）”/“停止 SingBox Beta（确认）”；只有后端明确报告可用且前置检查通过才视为就绪；缺少 root、外部 sing-box、TUN/pf、host-wide lease、本地 capture proxy 或状态未知/错误时不要继续，改用第 1 节 HTTP 代理 + 公开 CA 二维码（无需 root/sing-box）。".into(),
-            "⑤ 停止/恢复：停止 Gateway 或退出应用后，在手机 Wi‑Fi 设置把 IP 设置改回 DHCP/自动，把“路由器/网关”恢复自动、HTTP 代理保持关闭/自动，并确认联网恢复；若 Xiaomi/MIUI 仍走旧代理（仅切换 Wi‑Fi 可能无效），重启手机清除缓存代理后再确认，并检查 Traffic/Gateway 真实状态；Gateway 仍为 Beta。".into(),
+            "③ 验证：在手机打开 http://example.com 和 https://example.com，确认 Traffic 出现请求；仅有 TLS/SNI 记录不代表 HTTPS 已解密，证书固定应用会拒绝拦截；未信任 CA 前 HTTPS 不会成功，不要绕过安全警告。".into(),
+            "④ 清理并恢复：停止 Gateway 或退出应用后，在手机 Wi‑Fi 设置把 IP 设置改回 DHCP/自动，把“路由器/网关”恢复自动、HTTP 代理保持关闭/自动，并确认联网恢复；移除 “ProxyBot Local CA”（信任的凭据 → 用户）；若 Xiaomi/MIUI 仍走旧代理（仅切换 Wi‑Fi 可能无效），重启手机清除缓存代理后再确认，并检查 Traffic/Gateway 真实状态；Gateway 仍为 Beta。".into(),
         ]
     }
 
@@ -448,7 +455,7 @@ mod tests {
         assert!(
             guide
                 .proxy_step()
-                .contains("不需要安装 WireGuard 客户端或 VPN")
+                .contains("不需要安装 WireGuard 客户端，也不需要手机 VPN")
         );
         assert!(guide.gateway_line().contains("wireguard"));
         assert!(guide.gateway_line().contains("stopped"));
@@ -639,6 +646,65 @@ mod tests {
         assert!(wireguard.contains("VPN"));
         assert!(wireguard.contains("不能只靠 Wi‑Fi 设置接入"));
         assert!(!wireguard.contains("设备开启 WireGuard VPN 后访问"));
+    }
+
+    #[test]
+    fn ordinary_and_wifi_gateway_steps_match_lite_four_step_order() {
+        let mut state = state();
+        state.snapshot = SnapshotState::Ready(Box::new(snapshot("192.168.3.207", 8088, 18090)));
+        state.d5_setup.apply_setup(&SetupInfo {
+            platform: "macos".into(),
+            data_dir: "/tmp/unused".into(),
+            passthrough_path: "/tmp/unused/passthrough.txt".into(),
+            gateway_supported: true,
+            lan_ip: "192.168.3.207".into(),
+            quic_policy: "block".into(),
+            proxy_port: 18088,
+            transparent_port: 18089,
+            web_port: 18899,
+            ca_port: 18090,
+            ca_url: "http://192.168.3.207:18090/ca.crt".into(),
+            ca_page_url: "http://192.168.3.207:18090/".into(),
+            gateway_active: false,
+        });
+        let guide = GuideModel::from_state(&state);
+        let ordinary = [
+            guide.ca_install_step(),
+            guide.proxy_step(),
+            guide.verify_step(),
+            guide.cleanup_step(),
+        ];
+        for (step, expected) in
+            ordinary
+                .iter()
+                .zip(["① 公开 CA", "② 设置手机 Wi‑Fi", "③ 验证", "④ 清理并恢复"])
+        {
+            assert!(step.starts_with(expected), "unexpected step: {step}");
+        }
+        assert!(ordinary[0].contains("扫码先打开公开 CA 页面"));
+        assert!(ordinary[0].contains("下载公开 CA 证书（ca.crt）"));
+        assert!(ordinary[0].contains("手动安装并信任"));
+        assert!(ordinary[1].contains("手机只通过 Wi‑Fi 设置接入"));
+        assert!(ordinary[1].contains("不需要安装 WireGuard 客户端，也不需要手机 VPN"));
+        assert!(ordinary[3].contains("移除 “ProxyBot Local CA”"));
+        assert!(ordinary[3].contains("重启手机清除缓存代理"));
+        let gateway = guide.wifi_only_gateway_steps();
+        assert_eq!(gateway.len(), 4);
+        for (step, expected) in
+            gateway
+                .iter()
+                .zip(["① 公开 CA", "② 设置手机 Wi‑Fi", "③ 验证", "④ 清理并恢复"])
+        {
+            assert!(
+                step.starts_with(expected),
+                "unexpected gateway step: {step}"
+            );
+        }
+        assert!(gateway[1].contains("手机只通过 Wi‑Fi 设置接入"));
+        assert!(gateway[1].contains("不需要 WireGuard 客户端"));
+        assert!(gateway[1].contains("改用第 1 节 HTTP 代理"));
+        assert!(gateway[3].contains("改回 DHCP/自动"));
+        assert!(gateway[3].contains("移除 “ProxyBot Local CA”"));
     }
 
     #[test]
