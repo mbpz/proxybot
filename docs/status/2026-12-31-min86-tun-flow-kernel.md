@@ -12,21 +12,24 @@ root supervisor、状态 IPC 或 Xiaomi 9 真机路由。
 FlowEvidenceSnapshot}`，并遵守以下语义：
 
 - 每个有效 IP 包至少形成一条 L3 观察，累计 IP 声明长度内的包数与字节；
+  capture trailing padding 与 rejected IP 不进入 `observed_bytes`；
 - 只有完整、未分片且长度自洽的 TCP/UDP 头才形成 `L4Flow` 五元组；
 - 其他端口、UDP/53、UDP/443、ICMP、GRE 等非 TCP/UDP 协议仍形成 L3 记录，
   端口保持缺失，不把未知端口偷写为 0；
 - IPv6 Hop-by-Hop、Routing、Destination、Fragment、AH 在边界内解析；
   非首片、截断/非法扩展头与非法 AH 不形成 L4；ESP/No Next Header 保持 L3；
 - TCP data offset、UDP datagram length、IPv4 total length、IPv6 payload length
-  均做一致性检查；畸形 TCP/UDP 降为无端口 L3，并由独立统计计数；
+  均做一致性检查；畸形 TCP/UDP 降为无端口 L3，并由独立统计计数；IPv4 reserved/
+  evil bit (`0x8000`) 也不会生成 L4 端口；
 - `FlowOutcome` 永远是 `Unknown`。进入 TUN 证明包被观察到，不能由入口观察推断
   sing-box 最终 forwarded/relayed；
 - 方向、设备 id、identity source 与 confidence 只取 capture source 提供的上下文，
   不从地址猜方向或身份；
 - 记录按 layer、tuple、direction 与身份聚合；双方向流量形成两条方向记录，
   各自累计 packets/bytes；
-- `FlowEvidenceBuffer` 保存最近使用的方向记录，容量硬上限 1024；更新会把记录
-  移到最新端，满表淘汰最久未更新的记录；累计 L3/L4 包/字节不因淘汰回退；
+- `FlowEvidenceBuffer` 保存最近使用的方向记录，容量硬上限 1024；热路径通过
+  `iter_mut` 原地聚合、显式 `promote` 移至最新端，满表用 `pop_oldest` 淘汰最久
+  未更新的记录，不克隆或重建整张流表；累计 L3/L4 包/字节不因淘汰回退；
 - `l4_flows` 是当前保留的 L4 方向记录数，不是累计开流数或双向唯一流数；
 - `mark_live`、`mark_stale`、`mark_unavailable` 显式控制 freshness；不可用时清空
   记录与发布计数，不保留伪 live/zero；
@@ -38,11 +41,13 @@ FlowEvidenceSnapshot}`，并遵守以下语义：
 
 ## 验证
 
+- `cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-core flow::tests`：
+  **7 passed，0 failed**，包含原地更新、promote 与 oldest eviction。
 - `cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-engine gateway::flow_collector`：
-  **11 passed，0 failed**。覆盖 IPv4 TCP 其他端口与双方向聚合、IPv4 Fragment、
+  **14 passed，0 failed**。覆盖 IPv4 TCP 其他端口与双方向聚合、IPv4 Fragment、
   UDP/53、UDP/443、ICMP、GRE、IPv6 Hop-by-Hop、Fragment、非法 AH、空 IPv6 No Next Header、
-  jumbogram 未支持编码拒绝、截断/错误长度、LRU 淘汰、零容量、身份/freshness、
-  payload 不进入 JSON。
+  jumbogram 未支持编码拒绝、截断/错误长度、reserved bit、trailing capture padding、
+  1024 满表 10,000 次稳态原地更新、LRU 淘汰、零容量、身份/freshness、payload 不进入 JSON。
 - `cargo clippy --locked --manifest-path crates/Cargo.toml -p proxybot-engine --lib --no-deps -- -D warnings`：通过。
 - `cargo fmt --manifest-path crates/Cargo.toml --all`：已执行；diff check 通过。
 - 未运行 release build/package；未操作 root、pf/TUN 或设备。

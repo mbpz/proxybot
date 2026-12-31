@@ -73,7 +73,10 @@ pub enum TunIngestOutcome {
 /// counters never rewrite the cumulative packet totals.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TunCollectorStats {
+    /// All ingest calls, including rejected or empty IP input.
     pub observed_packets: u64,
+    /// Sum of validated IPv4 total lengths / IPv6 payload lengths; trailing
+    /// capture padding and rejected IP declarations never contribute.
     pub observed_bytes: u64,
     pub valid_l3_packets: u64,
     pub rejected_ip_packets: u64,
@@ -149,13 +152,11 @@ impl TunFlowCollector {
 
     /// Ingest one raw IP packet. `packet` must begin at the IPv4 or IPv6
     /// header, after any capture link-layer header. Trailing link padding is
-    /// ignored because only the IP header's declared length is counted.
+    /// ignored because only the IP header's validated declared length is
+    /// counted. Rejected IP packets increment `observed_packets` but cannot
+    /// contribute an untrusted byte count.
     pub fn ingest(&mut self, packet: &[u8], context: &TunPacketContext) -> TunIngestOutcome {
         self.stats.observed_packets = self.stats.observed_packets.saturating_add(1);
-        self.stats.observed_bytes = self
-            .stats
-            .observed_bytes
-            .saturating_add(packet.len() as u64);
         self.freshness = EvidenceFreshness::Live;
         self.updated_at_ms = Some(match self.updated_at_ms {
             Some(current) => current.max(context.timestamp_ms),
@@ -169,6 +170,7 @@ impl TunFlowCollector {
 
         self.have_valid_packet = true;
         self.stats.valid_l3_packets = self.stats.valid_l3_packets.saturating_add(1);
+        self.stats.observed_bytes = self.stats.observed_bytes.saturating_add(parsed.wire_bytes);
         if parsed.malformed_transport {
             self.stats.malformed_transport_packets =
                 self.stats.malformed_transport_packets.saturating_add(1);
@@ -191,32 +193,37 @@ impl TunFlowCollector {
             self.l4_bytes = self.l4_bytes.saturating_add(parsed.wire_bytes);
         }
 
-        let mut records = self.records.records();
-        let existing = records
-            .iter()
-            .position(|record| same_aggregate_key(record, parsed.layer, &parsed.tuple, context));
+        // Aggregate in place. This path may run for every packet entering the
+        // TUN, so it must neither clone the bounded table nor allocate a new
+        // record merely to update an existing flow.
+        let existing = self
+            .records
+            .iter_mut()
+            .enumerate()
+            .find_map(|(index, record)| {
+                if same_aggregate_key(record, parsed.layer, &parsed.tuple, context) {
+                    update_record(record, parsed.wire_bytes, context.timestamp_ms);
+                    Some(index)
+                } else {
+                    None
+                }
+            });
         let retained = if self.capacity > 0 {
             if let Some(index) = existing {
-                let mut record = records.remove(index);
-                update_record(&mut record, parsed.wire_bytes, context.timestamp_ms);
-                records.push(record);
+                let promoted = self.records.promote(index);
+                debug_assert!(promoted, "existing record index must remain valid");
             } else {
-                if records.len() >= self.capacity {
-                    records.remove(0);
+                if self.records.len() >= self.capacity && self.records.pop_oldest().is_some() {
                     self.stats.evicted_records = self.stats.evicted_records.saturating_add(1);
                 }
-                records.push(new_record(&parsed, context));
+                let pushed = self.records.push(new_record(&parsed, context));
+                debug_assert!(pushed, "capacity was checked before insertion");
             }
             true
         } else {
             self.stats.unretained_records = self.stats.unretained_records.saturating_add(1);
             false
         };
-
-        self.records = FlowEvidenceBuffer::new(self.capacity);
-        for record in records {
-            let _ = self.records.push(record);
-        }
 
         match parsed.layer {
             EvidenceLayer::L4Flow => TunIngestOutcome::L4Flow { retained },
@@ -367,6 +374,7 @@ fn parse_ipv4(packet: &[u8]) -> Option<ParsedPacket> {
         packet[16], packet[17], packet[18], packet[19],
     ));
     let fragment = u16::from_be_bytes([packet[6], packet[7]]);
+    let malformed_flags = fragment & 0x8000 != 0;
     let fragmented = fragment & 0x3fff != 0;
     let mut tuple = FlowTuple {
         ip_version: IpVersion::Ipv4,
@@ -379,7 +387,7 @@ fn parse_ipv4(packet: &[u8]) -> Option<ParsedPacket> {
 
     let mut layer = EvidenceLayer::L3Packet;
     let mut malformed_transport = false;
-    if matches!(protocol, IpProtocol::Tcp | IpProtocol::Udp) && !fragmented {
+    if matches!(protocol, IpProtocol::Tcp | IpProtocol::Udp) && !fragmented && !malformed_flags {
         if let Some((source_port, destination_port)) =
             transport_ports(&packet[header_len..], protocol)
         {
@@ -840,6 +848,92 @@ mod tests {
         }));
         assert_eq!(collector.stats().rejected_ip_packets, 1);
         assert_eq!(collector.stats().malformed_transport_packets, 3);
+    }
+
+    #[test]
+    fn reserved_ipv4_flag_never_promotes_transport_ports_to_l4() {
+        let mut collector = TunFlowCollector::new(2);
+        let mut reserved = ipv4_tcp([10, 255, 0, 2], [198, 51, 100, 1], 40_000, 443);
+        reserved[6..8].copy_from_slice(&0x8000u16.to_be_bytes());
+
+        assert_eq!(
+            collector.ingest(&reserved, &context(1, FlowDirection::DeviceToRemote)),
+            TunIngestOutcome::L3Packet { retained: true }
+        );
+        let snapshot = collector.snapshot();
+        assert_eq!(snapshot.records[0].layer, EvidenceLayer::L3Packet);
+        assert_eq!(snapshot.records[0].tuple.protocol, IpProtocol::Tcp);
+        assert_eq!(snapshot.records[0].tuple.source_port, None);
+        assert_eq!(snapshot.records[0].tuple.destination_port, None);
+        assert_eq!(snapshot.counters.l4_packets, Some(0));
+        assert_eq!(snapshot.counters.l4_bytes, Some(0));
+        assert_eq!(collector.stats().malformed_transport_packets, 0);
+    }
+
+    #[test]
+    fn observed_bytes_use_validated_ip_length_and_ignore_trailing_padding() {
+        let mut collector = TunFlowCollector::new(2);
+        let mut padded = ipv4_tcp([10, 255, 0, 2], [198, 51, 100, 1], 40_000, 443);
+        let declared = padded.len() as u64;
+        padded.extend_from_slice(b"capture-link-padding");
+        assert_eq!(
+            collector.ingest(&padded, &context(1, FlowDirection::DeviceToRemote)),
+            TunIngestOutcome::L4Flow { retained: true }
+        );
+        assert_eq!(collector.stats().observed_bytes, declared);
+        assert_eq!(collector.snapshot().records[0].bytes, Some(declared));
+
+        assert_eq!(
+            collector.ingest(&[0x40, 0, 0], &context(2, FlowDirection::DeviceToRemote)),
+            TunIngestOutcome::RejectedIp
+        );
+        assert_eq!(collector.stats().observed_packets, 2);
+        assert_eq!(collector.stats().observed_bytes, declared);
+    }
+
+    #[test]
+    fn full_capacity_steady_state_updates_in_place_without_eviction() {
+        let mut collector = TunFlowCollector::new(MAX_TUN_FLOW_RECORDS);
+        let packets: Vec<_> = (0..MAX_TUN_FLOW_RECORDS)
+            .map(|index| {
+                ipv4_udp(
+                    [10, 255, 0, 2],
+                    [198, 51, 100, (index % 200) as u8],
+                    40_000 + index as u16,
+                    443,
+                )
+            })
+            .collect();
+        for (index, packet) in packets.iter().enumerate() {
+            assert_eq!(
+                collector.ingest(
+                    packet,
+                    &context(1_000 + index as i64, FlowDirection::DeviceToRemote)
+                ),
+                TunIngestOutcome::L4Flow { retained: true }
+            );
+        }
+        assert_eq!(collector.len(), MAX_TUN_FLOW_RECORDS);
+
+        for round in 0..10_000i64 {
+            let packet = &packets[(round as usize) % packets.len()];
+            assert_eq!(
+                collector.ingest(
+                    packet,
+                    &context(3_000 + round, FlowDirection::DeviceToRemote)
+                ),
+                TunIngestOutcome::L4Flow { retained: true }
+            );
+        }
+
+        let snapshot = collector.snapshot();
+        assert_eq!(snapshot.records.len(), MAX_TUN_FLOW_RECORDS);
+        assert_eq!(
+            snapshot.counters.l3_packets,
+            Some((MAX_TUN_FLOW_RECORDS + 10_000) as u64)
+        );
+        assert_eq!(collector.stats().evicted_records, 0);
+        assert_eq!(collector.stats().unretained_records, 0);
     }
 
     #[test]
