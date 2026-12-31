@@ -3,9 +3,12 @@
 - **Status:** Accepted — product owner accepted option **M1** (layered
   metadata + conditional plaintext) on 2026-12-31. WP0 is resolved. WP2 has
   its payload-free L3/L4 schema and native WireGuard packet collector wired
-  into runtime/daemon status. The external sing-box collector, UI projection
-  and durable query/storage remain pending, and no all-traffic capture claim
-  is made.
+  into runtime/daemon status, and a root-supervisor TUN pcap/BPF observer that
+  persists aggregate-only L3/L4 evidence after `wait_tun` and before
+  `install_pf`. The observer has not yet been verified against a real
+  root/TUN/Xiaomi 9 matrix, IPv6 routing remains absent, and UI projection,
+  durable query/storage and all-traffic acceptance remain pending. No
+  all-traffic capture claim is made.
 - **Date:** 2026-12-31
 - **Issues:** MIN-86 (parent), FULLTEST-T15
 - **Related:** ADR-0002 (explicit proxy first), ADR-0010 (Gateway Beta),
@@ -246,8 +249,9 @@ provide trustworthy counters. No payload storage in this package. Acceptance:
 fake-backend unit/integration tests prove classification, bounded retention,
 freshness and `None` for unavailable data; no counter is fabricated as zero.
 
-**Current status (2026-12-31): native WireGuard collector slice; sing-box and
-durable product projection remain pending.**
+**Current status (2026-12-31): native WireGuard collector and a root-supervisor
+TUN pcap observer slice; real root/TUN/Xiaomi 9 validation, durable product
+projection and routing completeness remain pending.**
 `crates/proxybot-core/src/flow.rs` now defines the payload-free L3/L4 evidence
 schema: `EvidenceLayer` (`l3_packet`/`l4_flow`/`unknown`), `FlowTuple`
 (IP version, protocol, optional endpoints/ports and derived 3-/5-tuple class),
@@ -275,18 +279,37 @@ record snapshot is published only through in-memory `WireGuardRuntimeStatus`.
 persists aggregate counters/freshness/timestamp only; older daemon JSON
 defaults to the unavailable snapshot.
 
+The Wi-Fi-only SingBox supervisor now opens a BPF/pcap source on its TUN
+interface after `wait_tun`/`ifconfig` succeed and before `install_pf` routes
+phone traffic, strips the actual link layer (`DLT_NULL`/`DLT_RAW`/loopback/
+Ethernet, rejecting unknown types), and feeds a bounded header prefix into
+`TunFlowCollector`. The pcap snaplen is 256 bytes with a 256 KiB kernel buffer
+and an `ip or ip6` filter; `ingest_captured` uses the declared IP length plus
+capture wire length so a truncated payload prefix still yields honest L3/L4
+metadata without storing payload. Direction and identity come only from the
+existing LAN/device/client context (`tun_source_ip` inferred identity where
+present); unknown remains unknown. The aggregate-only `flow_evidence`
+freshness/counters and a capture error string are persisted in supervisor
+state; full records are never written to `state.json`. Stop, child crash and
+PF failure close the source after PF routing is removed and mark evidence
+`stale`; open/read/worker failures mark it `unavailable` and clear counters.
+Evidence outcome stays `unknown` (entering the TUN never proves forwarded/
+relayed). The supervisor slice is exercised by injectable-source and
+fault-injection tests; it was not run with root/TUN on this host.
+
 The collector changes no pf/TUN/NAT/WireGuard policy and does not make blocked
 or dropped traffic into captured traffic. It is not yet projected through
 `GatewayUiStatus` or `TrafficObservability`, written to SQLite, or backed by a
-real external sing-box source.
+verified real root/TUN capture matrix.
 
-Remaining WP2 work before full acceptance: add the external sing-box collector
-(a host-level TUN observer or the sing-box connection API; the binary alone
-has no trustworthy per-class counters), decide durable retention/query policy,
-project the snapshot through the product UI and add explicit separation of
-“route configured”, “flow observed”, “TLS handshake completed” and “HTTP
-record stored”. The native collector slice does not claim any of those items
-or full-device coverage.
+Remaining WP2 work before full acceptance: verify the supervisor BPF/pcap
+observer in an authorized root/TUN environment (including the real link type
+and whether all in-scope IPv4 traffic reaches the capture), add IPv6/inet6
+routing and observation, decide durable retention/query policy, project the
+snapshot through the product UI and add explicit separation of “route
+configured”, “flow observed”, “TLS handshake completed” and “HTTP record
+stored”. The native WireGuard and supervisor collector slices do not claim any
+of those items or full-device coverage.
 
 ### WP3 — IPv4 routing and classification completeness (depends WP2)
 

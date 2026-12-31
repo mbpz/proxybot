@@ -1668,6 +1668,7 @@ dependencies = [
  "hudsucker",
  "hyper-rustls",
  "libc",
+ "pcap",
  "proxybot-core",
  "qrcode",
  "rusqlite",
