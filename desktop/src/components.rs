@@ -240,7 +240,10 @@ fn main_view(state: &AppState, tokens: &Tokens) -> El {
         match state.route {
             NavRoute::Traffic => traffic_page(state, tokens),
             NavRoute::Devices => devices_page(state, tokens),
-            NavRoute::Gateway => gateway_page(state, tokens),
+            NavRoute::Gateway if state.gateway_primary_only() => {
+                gateway_page(state, tokens, GatewayPageStage::Primary)
+            }
+            NavRoute::Gateway => gateway_page(state, tokens, GatewayPageStage::Full),
             NavRoute::Setup => setup_page(state, tokens),
         }
     };
@@ -1630,7 +1633,17 @@ fn doctor_check_box(
     Some(box_el)
 }
 
-fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum GatewayPageStage {
+    /// First full Gateway body frame after the input shell: status card and the
+    /// primary Wi-Fi-only card stay interactive; advanced WireGuard card, doctor
+    /// check rows and detail lists complete on the immediate follow-up frame.
+    Primary,
+    /// Complete Gateway page (all cards, doctor checks and detail lists).
+    Full,
+}
+
+fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> El {
     let mut content = col()
         .key("gateway-page")
         .w_full()
@@ -1848,7 +1861,9 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
             singbox_error,
             tokens,
         ));
-    if let Some(checks) = doctor_check_box("gateway-wifi-doctor-check", singbox_report, tokens) {
+    if stage == GatewayPageStage::Full
+        && let Some(checks) = doctor_check_box("gateway-wifi-doctor-check", singbox_report, tokens)
+    {
         wifi_card = wifi_card.child(checks);
     }
     wifi_card = wifi_card.child(
@@ -1858,118 +1873,119 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
             .color(tokens.base.text_secondary)
             .wrap(),
     );
-    let mut wireguard_advanced_card = col()
-        .key("gateway-wireguard-advanced-card")
+    let mut gateway_controls = col()
+        .key("d5-gateway-controls")
         .w_full()
-        .gap(tokens.gap_xs)
-        .px(tokens.gap_md)
-        .py(tokens.gap_sm)
-        .radius(tokens.radius_md)
-        .fill(tokens.base.card)
-        .border(1.0, tokens.base.card_border)
-        .child(
-            text("高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）")
-                .key("gateway-wireguard-advanced-title")
-                .font(tokens.font_heading)
-                .color(tokens.base.text)
-                .wrap(),
-        )
-        .child(
-            text(WIREGUARD_ADVANCED_NOTE)
-                .key("gateway-wireguard-advanced-note")
-                .font(tokens.font_caption)
-                .color(tokens.warning)
-                .wrap(),
-        )
-        .child(
-            row()
-                .key("gateway-wireguard-advanced-controls")
-                .w_full()
-                .gap(tokens.gap_xs)
-                .items_center()
-                .flex_wrap()
-                .child(start_wireguard)
-                .child(stop_wireguard),
-        )
-        .child(doctor_overall_element(
-            "gateway-wireguard-doctor",
-            "只读 doctor（WireGuard VPN opt-in）",
-            wireguard_report,
-            wireguard_error,
-            tokens,
-        ));
-    if let Some(checks) =
-        doctor_check_box("gateway-wireguard-doctor-check", wireguard_report, tokens)
-    {
-        wireguard_advanced_card = wireguard_advanced_card.child(checks);
-    }
-    wireguard_advanced_card = wireguard_advanced_card.child(
-        text("高级 WireGuard 前置未满足时请回退 HTTP 代理 + 公开 CA 二维码；doctor 仅只读检查，不会启动/停止、提权或输出密钥。")
-            .key("gateway-wireguard-doctor-fallback")
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap(),
-    );
-    if let Some(outcome) = state.d5_gateway.last_control_outcome() {
-        content = content.child(
-            text(format!(
-                "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：{outcome}"
-            ))
-            .key("d5-gateway-last-outcome")
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap_anywhere(),
-        );
-    }
-    for (index, error) in model.recovery.errors.iter().enumerate() {
-        content = content.child(
-            text(format!("recovery error：{error}"))
-                .key(format!("d5-gateway-recovery-error-{index}"))
-                .font(tokens.font_caption)
-                .color(tokens.danger)
-                .wrap_anywhere(),
-        );
-    }
-    for (index, entry) in model.timeline.iter().take(32).enumerate() {
-        content = content.child(
-            text(format!(
-                "timeline {} · {} · {}",
-                entry.at_ms, entry.kind, entry.detail
-            ))
-            .key(format!("d5-gateway-timeline-{index}"))
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap_anywhere(),
-        );
-    }
-    for (index, peer) in model.peers.iter().take(64).enumerate() {
-        content = content.child(
-            text(format!(
-                "peer {} · identity={} · online={} · handshake_at_ms={} · rx={} · tx={} · error={}",
-                peer.display_name.as_deref().unwrap_or("unnamed"),
-                peer.identity,
-                peer.online,
-                peer.last_handshake_at_ms
-                    .map(|at| at.to_string())
-                    .unwrap_or_else(|| "never".into()),
-                peer.rx_bytes,
-                peer.tx_bytes,
-                peer.last_error.as_deref().unwrap_or("none")
-            ))
-            .key(format!("d5-gateway-peer-{index}"))
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap_anywhere(),
-        );
-    }
-    content = content.child(
-        col()
-            .key("d5-gateway-controls")
+        .gap(tokens.gap_sm)
+        .child(wifi_card);
+    if stage == GatewayPageStage::Full {
+        let mut wireguard_advanced_card = col()
+            .key("gateway-wireguard-advanced-card")
             .w_full()
-            .gap(tokens.gap_sm)
-            .child(wifi_card)
-            .child(wireguard_advanced_card),
-    );
+            .gap(tokens.gap_xs)
+            .px(tokens.gap_md)
+            .py(tokens.gap_sm)
+            .radius(tokens.radius_md)
+            .fill(tokens.base.card)
+            .border(1.0, tokens.base.card_border)
+            .child(
+                text("高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）")
+                    .key("gateway-wireguard-advanced-title")
+                    .font(tokens.font_heading)
+                    .color(tokens.base.text)
+                    .wrap(),
+            )
+            .child(
+                text(WIREGUARD_ADVANCED_NOTE)
+                    .key("gateway-wireguard-advanced-note")
+                    .font(tokens.font_caption)
+                    .color(tokens.warning)
+                    .wrap(),
+            )
+            .child(
+                row()
+                    .key("gateway-wireguard-advanced-controls")
+                    .w_full()
+                    .gap(tokens.gap_xs)
+                    .items_center()
+                    .flex_wrap()
+                    .child(start_wireguard)
+                    .child(stop_wireguard),
+            )
+            .child(doctor_overall_element(
+                "gateway-wireguard-doctor",
+                "只读 doctor（WireGuard VPN opt-in）",
+                wireguard_report,
+                wireguard_error,
+                tokens,
+            ));
+        if let Some(checks) =
+            doctor_check_box("gateway-wireguard-doctor-check", wireguard_report, tokens)
+        {
+            wireguard_advanced_card = wireguard_advanced_card.child(checks);
+        }
+        wireguard_advanced_card = wireguard_advanced_card.child(
+            text("高级 WireGuard 前置未满足时请回退 HTTP 代理 + 公开 CA 二维码；doctor 仅只读检查，不会启动/停止、提权或输出密钥。")
+                .key("gateway-wireguard-doctor-fallback")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+        );
+        gateway_controls = gateway_controls.child(wireguard_advanced_card);
+        if let Some(outcome) = state.d5_gateway.last_control_outcome() {
+            content = content.child(
+                text(format!(
+                    "最近控制结果（仅记录 typed outcome，状态仍需真实查询）：{outcome}"
+                ))
+                .key("d5-gateway-last-outcome")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+            );
+        }
+        for (index, error) in model.recovery.errors.iter().enumerate() {
+            content = content.child(
+                text(format!("recovery error：{error}"))
+                    .key(format!("d5-gateway-recovery-error-{index}"))
+                    .font(tokens.font_caption)
+                    .color(tokens.danger)
+                    .wrap_anywhere(),
+            );
+        }
+        for (index, entry) in model.timeline.iter().take(32).enumerate() {
+            content = content.child(
+                text(format!(
+                    "timeline {} · {} · {}",
+                    entry.at_ms, entry.kind, entry.detail
+                ))
+                .key(format!("d5-gateway-timeline-{index}"))
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+            );
+        }
+        for (index, peer) in model.peers.iter().take(64).enumerate() {
+            content = content.child(
+                text(format!(
+                    "peer {} · identity={} · online={} · handshake_at_ms={} · rx={} · tx={} · error={}",
+                    peer.display_name.as_deref().unwrap_or("unnamed"),
+                    peer.identity,
+                    peer.online,
+                    peer.last_handshake_at_ms
+                        .map(|at| at.to_string())
+                        .unwrap_or_else(|| "never".into()),
+                    peer.rx_bytes,
+                    peer.tx_bytes,
+                    peer.last_error.as_deref().unwrap_or("none")
+                ))
+                .key(format!("d5-gateway-peer-{index}"))
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+            );
+        }
+    }
+    content = content.child(gateway_controls);
     col()
         .key("gateway-scroll")
         .w_full()

@@ -405,9 +405,12 @@ pub struct AppState {
     pub navigate_count: u64,
     /// One-frame progressive page reveal: after a route change the first encoded frame
     /// renders only the cheap shell (header/sidebar/title/summary); the heavy page body
-    /// is built in the immediate follow-up frame.
+    /// is built in the immediate follow-up frame(s). Gateway additionally splits its
+    /// first full body into a primary status/Wi-Fi card frame followed by the
+    /// advanced WireGuard card, doctor checks and detail lists one frame later.
     page_reveal_pending: bool,
     page_reveal_advancing: bool,
+    page_reveal_gateway_primary: bool,
     pub diagnostics_copy_count: u64,
     pub draft_copy_count: u64,
     pub draft_paste_count: u64,
@@ -435,6 +438,9 @@ pub enum PageRevealStep {
     Idle,
     /// This frame draws only the lightweight shell; schedule the immediate follow-up frame.
     ShellFrame,
+    /// This frame draws the primary Gateway body (status + Wi-Fi card); the advanced
+    /// card, doctor checks and detail lists follow on the next automatic frame.
+    PartialFrame,
     /// The reveal completes: this frame draws the full page body.
     FullFrame,
 }
@@ -511,6 +517,7 @@ impl AppState {
             navigate_count: 0,
             page_reveal_pending: false,
             page_reveal_advancing: false,
+            page_reveal_gateway_primary: false,
             diagnostics_copy_count: 0,
             draft_copy_count: 0,
             draft_paste_count: 0,
@@ -642,18 +649,26 @@ impl AppState {
             // builds the full body without any further input.
             self.page_reveal_pending = route.defers_page_body();
             self.page_reveal_advancing = false;
+            self.page_reveal_gateway_primary = false;
         }
         true
     }
 
     /// Whether the page body is deferred for this frame (route-change shell frame).
     pub fn page_body_deferred(&self) -> bool {
-        self.page_reveal_pending
+        self.page_reveal_pending && !self.page_reveal_gateway_primary
     }
 
-    /// Advances a pending one-frame page reveal. The first call marks the encoded
-    /// shell frame and keeps the heavy body deferred; the second clears the deferral
-    /// so the same frame builds the complete page.
+    /// Whether the current Gateway frame is the primary status/Wi-Fi body rendered
+    /// before the advanced WireGuard card and doctor checks complete on the next frame.
+    pub fn gateway_primary_only(&self) -> bool {
+        self.page_reveal_gateway_primary
+    }
+
+    /// Advances a pending multi-frame page reveal. The first call marks the encoded
+    /// shell frame and keeps the heavy body deferred; for Gateway the second call
+    /// renders the primary status/Wi-Fi body and schedules one more frame; the final
+    /// call clears the deferral so the same frame builds the complete page.
     pub fn advance_page_reveal(&mut self) -> PageRevealStep {
         if !self.page_reveal_pending {
             return PageRevealStep::Idle;
@@ -661,9 +676,13 @@ impl AppState {
         if !self.page_reveal_advancing {
             self.page_reveal_advancing = true;
             PageRevealStep::ShellFrame
+        } else if self.route == NavRoute::Gateway && !self.page_reveal_gateway_primary {
+            self.page_reveal_gateway_primary = true;
+            PageRevealStep::PartialFrame
         } else {
             self.page_reveal_pending = false;
             self.page_reveal_advancing = false;
+            self.page_reveal_gateway_primary = false;
             PageRevealStep::FullFrame
         }
     }
