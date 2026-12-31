@@ -1480,6 +1480,9 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
             && state.d5_gateway.model().health_label != "unknown"
             && state.d5_gateway.last_error().is_none()
     });
+    // Route changes paint a one-frame input shell first; let the follow-up frame
+    // build and settle the full Gateway body before scrolling to its controls.
+    rt.frame(1.0 / 60.0);
     let host_configured = std::env::var_os("PROXYBOT_GATEWAY_HOST_PROGRAM")
         .map(PathBuf::from)
         .is_some_and(|path| path.is_file());

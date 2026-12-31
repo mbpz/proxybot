@@ -1,0 +1,148 @@
+name: Desktop trial build (CI-only, no publish)
+
+# Read-only CI-only trial build for T11 / MIN-82 input→frame recheck.
+# Builds the Desktop macOS arm64 GUI binary with the pinned Rune git source,
+# computes its SHA-256 and records the exact checked-out commit, then uploads
+# a short-lived workflow artifact. It never tags, publishes, creates a Release,
+# packages an App/tarball or references signing/notarization secrets. Trial
+# artifacts are unsigned workflow artifacts only and are NOT a Preview/stable
+# release; publishing remains exclusively in desktop-preview-release.yml on
+# desktop-v*-preview.* tag pushes.
+on:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-trial-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos-arm64-trial:
+    name: Build Desktop arm64 trial GUI binary (no publish)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Build exactly the PR head commit (not the synthetic merge commit) so
+          # the artifact commit equals the pull_request run's head SHA. For a
+          # workflow_dispatch run this resolves to the dispatched ref's commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+
+      - name: Record and verify trial commit
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse --verify HEAD)"
+          echo "trial commit=$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT_NAME" == "pull_request" && "$commit" != "$PR_HEAD_SHA" ]]; then
+            echo "trial checkout commit $commit differs from PR head $PR_HEAD_SHA" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Add macOS arm64 Rust target
+        run: rustup target add aarch64-apple-darwin
+
+      - name: Cache cargo (trial build)
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/target
+          key: desktop-trial-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock') }}
+          restore-keys: desktop-trial-${{ runner.os }}-arm64-
+
+      - name: Fetch locked crates and pinned Rune inputs (no secrets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo fetch --locked --manifest-path desktop/Cargo.toml
+
+      - name: Check MIN-47 Rune pin/lock inputs (read-only)
+        run: python3 -I desktop/scripts/check_rune_pin.py --no-source
+
+      - name: Build desktop arm64 release trial GUI binary (pinned git source)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
+          cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
+
+      - name: Prepare trial artifact (GUI binary + SHA-256 + manifest; no packaging/release)
+        shell: bash
+        env:
+          TRIAL_COMMIT: ${{ steps.meta.outputs.commit }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          bin="desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike"
+          test -f "$bin"
+          file "$bin"
+          file "$bin" | grep -q 'Mach-O 64-bit executable arm64'
+          out="$RUNNER_TEMP/desktop-trial-dist"
+          mkdir -p "$out"
+          cp "$bin" "$out/proxybot-desktop-trial-macos-arm64"
+          chmod +x "$out/proxybot-desktop-trial-macos-arm64"
+          ( cd "$out" && shasum -a 256 proxybot-desktop-trial-macos-arm64 > proxybot-desktop-trial-macos-arm64.sha256 )
+          python3 - "$bin" "$out" <<'PY'
+          import hashlib, json, os, pathlib, sys, tomllib
+          bin_path = pathlib.Path(sys.argv[1])
+          out = pathlib.Path(sys.argv[2])
+          data = bin_path.read_bytes()
+          manifest = tomllib.loads(pathlib.Path("desktop/Cargo.toml").read_text(encoding="utf-8"))
+          version = manifest.get("package", {}).get("version", "unknown")
+          (out / "trial-manifest.json").write_text(json.dumps({
+              "kind": "desktop-trial-ci-only",
+              "binary": "proxybot-desktop-trial-macos-arm64",
+              "sha256": hashlib.sha256(data).hexdigest(),
+              "bytes": len(data),
+              "commit": os.environ["TRIAL_COMMIT"],
+              "event": os.environ.get("EVENT_NAME", ""),
+              "run_id": os.environ.get("RUN_ID", ""),
+              "run_attempt": os.environ.get("RUN_ATTEMPT", ""),
+              "repository": os.environ.get("REPOSITORY", ""),
+              "run_url": f"{os.environ.get('SERVER_URL', '')}/{os.environ.get('REPOSITORY', '')}/actions/runs/{os.environ.get('RUN_ID', '')}",
+              "github_sha": os.environ.get("GITHUB_SHA", ""),
+              "pr_head_sha": os.environ.get("PR_HEAD_SHA", ""),
+              "desktop_version": version,
+              "note": "CI-only trial GUI binary for T11 performance recheck. No tag/release/publish/signing; not Preview or stable.",
+          }, indent=2) + "\n", encoding="utf-8")
+          PY
+          echo "--- trial manifest ---"
+          cat "$out/trial-manifest.json"
+          grep -q "\"commit\": \"$TRIAL_COMMIT\"" "$out/trial-manifest.json"
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            grep -q "\"commit\": \"$PR_HEAD_SHA\"" "$out/trial-manifest.json"
+          fi
+          ls -l "$out"
+
+      - name: Upload CI-only trial GUI artifact (not a release)
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-trial-macos-arm64
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/desktop-trial-dist/proxybot-desktop-trial-macos-arm64
+            ${{ runner.temp }}/desktop-trial-dist/proxybot-desktop-trial-macos-arm64.sha256
+            ${{ runner.temp }}/desktop-trial-dist/trial-manifest.json
