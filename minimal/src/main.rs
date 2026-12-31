@@ -570,6 +570,11 @@ async fn run_start(args: StartArgs) -> Result<()> {
         anyhow::bail!("gateway mode requires macOS; Windows supports the explicit HTTP proxy");
     }
     let data_dir = args.data_dir.clone().unwrap_or_else(default_data_dir);
+    if args.data_dir.is_none() {
+        for warning in platform::legacy_profile_warnings(&data_dir) {
+            eprintln!("warning: {warning}");
+        }
+    }
 
     // Single-writer ownership is acquired before ANY port probe/bind, rules/CA
     // file work or SQLite open/migration. A second instance on the same profile
@@ -597,7 +602,6 @@ async fn run_start(args: StartArgs) -> Result<()> {
     ensure_port_available(([127, 0, 0, 1], args.web_port).into(), "web UI")?;
     ensure_port_available(([0, 0, 0, 0], args.ca_port).into(), "device CA page")?;
 
-    let rules_path = rules_path(&data_dir);
     let passthrough_path = platform::passthrough_path(&data_dir);
 
     let lan_ip = args
@@ -639,8 +643,20 @@ async fn run_start(args: StartArgs) -> Result<()> {
         profile_lease.clone(),
     )?);
 
-    std::fs::create_dir_all(data_dir.join("rules"))?;
-    rules::Rules::ensure_file(&rules_path)?;
+    let (rules_path, rules_migration) = proxybot_engine::rules::ensure_profile_rules(&data_dir)?;
+    if rules_migration.migrated_from_legacy {
+        eprintln!(
+            "notice: migrated legacy Desktop rules to {}",
+            rules_path.display()
+        );
+    }
+    if rules_migration.ignored_legacy {
+        eprintln!(
+            "warning: legacy Desktop rules file {} was ignored; canonical shared rules remain {} (merge/remove the legacy file manually)",
+            data_dir.join("rules").join(proxybot_engine::rules::LEGACY_DESKTOP_RULES_FILE).display(),
+            rules_path.display()
+        );
+    }
     let rules = Arc::new(RwLock::new(rules::Rules::load_or_default(&rules_path)));
     let passthrough = Arc::new(RwLock::new(load_passthrough(&passthrough_path)));
 
@@ -668,6 +684,8 @@ async fn run_start(args: StartArgs) -> Result<()> {
     .with_profile_lease(profile_lease.clone());
     let mut runtime = proxybot_engine::CaptureRuntime::start(runtime_config).await?;
     let ca_pem = Arc::new(runtime.ca_cert_pem().to_string());
+    let ca_fingerprint = proxybot_engine::runtime::ca::certificate_fingerprint_sha256(&ca_pem)
+        .context("compute local CA SHA-256 fingerprint")?;
 
     let web_url = format!("http://127.0.0.1:{}", args.web_port);
     let mut capabilities = vec![
@@ -694,7 +712,8 @@ async fn run_start(args: StartArgs) -> Result<()> {
             ca: args.ca_port,
         },
         web_url.clone(),
-    );
+    )
+    .with_ca_fingerprint(ca_fingerprint.clone());
     profile_lease.publish(metadata)?;
 
     let web_state = web::WebState {
@@ -747,6 +766,7 @@ async fn run_start(args: StartArgs) -> Result<()> {
         args.ca_port
     );
     println!("  Data            {}", data_dir.display());
+    println!("  CA SHA-256      {ca_fingerprint}");
     println!("  Passthrough     {}", passthrough_path.display());
     println!("Press Ctrl+C to stop.");
     println!();
@@ -794,7 +814,7 @@ pub(crate) fn default_data_dir() -> PathBuf {
 }
 
 fn rules_path(data_dir: &std::path::Path) -> PathBuf {
-    data_dir.join("rules").join("apps.yaml")
+    proxybot_engine::rules::profile_rules_path(data_dir)
 }
 
 /// Domain suffixes that are forwarded without TLS interception. Hosts that

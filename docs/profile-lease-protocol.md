@@ -1,17 +1,22 @@
-# Profile single-writer lease, discovery and schema negotiation (MIN-39 / PB2-D2)
+# Profile single-writer lease, discovery and schema negotiation (MIN-39 / PB2-D2, MIN-92 share)
 
 This document is the protocol and limits reference for the profile ownership
 layer implemented in `proxybot-engine::profile` and `proxybot-engine::store`.
-It covers the Lite local runtime (`proxybot start`) and other future hosts that
-link `proxybot-engine`. It does **not** define an external control port or IPC
-service (PB2-D7 is intentionally out of scope).
+It covers both official product front-ends, Lite (`proxybot start`) and Desktop
+(the Rune shell), which share one profile and CA sequentially; see
+[profile-sharing.md](profile-sharing.md) for product-level sharing, migration
+and uninstall/retention rules. It does **not** define an external control port
+or IPC service (PB2-D7 is intentionally out of scope).
 
 ## 1. Profile definition
 
-A **profile** is a data directory (default `~/Library/Application Support/ProxyBot`
-on macOS, `%LOCALAPPDATA%\ProxyBot` on Windows, or `--data-dir` /
-`PROXYBOT_DATA_DIR`). The directory contains the SQLite history database, local
-CA, rules and the two profile control files:
+A **profile** is a data directory shared by default by Lite and Desktop
+(`~/Library/Application Support/ProxyBot` on macOS,
+`%LOCALAPPDATA%\ProxyBot` on Windows). Explicit isolation uses Lite
+`--data-dir` / `PROXYBOT_DATA_DIR` or Desktop `PB2_DATA_DIR` /
+`PROXYBOT_DATA_DIR`. The directory contains the SQLite history database, local
+CA, canonical shared rules (`rules/apps.yaml`), other profile state and the
+two profile control files:
 
 | File | Purpose | Sensitivity |
 | --- | --- | --- |
@@ -60,12 +65,17 @@ share one lock and hash.
   release the final lease while CA/listeners/tasks are still being constructed
   or running.
 - The lease covers SQLite writes/worker, CA generation/loading, explicit proxy
-  and transparent listeners, capture runtime shutdown, and the legacy in-process
+  and transparent listeners, capture runtime shutdown, Desktop discovery
+  publication/removal, and the legacy in-process
   Gateway integration within the owning Lite runtime. The macOS root Gateway
   Beta helper process (`proxybot gateway start`) is a separate cooperating
   process that uses handoff to the running Lite owner; it is intentionally not a
   second profile owner and must not acquire the Lite profile lock. The D7
   external control port is not implemented.
+- When Lite or Desktop cannot acquire the lock, it fails with
+  `ProfileError::Busy` before opening SQLite/CA/listeners; it never attaches
+  read-only, takes over ownership automatically or kills the owner. Switching
+  clients is stop-then-start; Desktop's Reconnect retries the same profile.
 - **Platform limits:** advisory locks require all cooperating processes to use
   the same local profile path/filesystem and respect the lock. Network
   filesystems (NFS/SMB and similar) with unreliable advisory locking are not
@@ -78,7 +88,8 @@ share one lock and hash.
 
 ### 3.1 Publication
 
-`ProfileLease::publish(ProfileMetadata)` validates the document, writes JSON to a
+Both Lite and Desktop (after CA/listeners/engine are ready) call
+`ProfileLease::publish(ProfileMetadata)`, which validates the document, writes JSON to a
 same-directory `.profile.json.tmp.<pid>.<counter>` file created with
 `O_NOFOLLOW`/`create_new` and mode `0600` (Unix), flushes it, and atomically
 renames it over `profile.json`, then best-effort syncs the directory on Unix.
@@ -92,14 +103,14 @@ safety and discards the stale file before publishing its own metadata. Unsafe
 stale paths (symlink/non-regular/foreign owner/insecure permissions) fail
 closed before any database, CA, listener or discovery write.
 
-### 3.2 JSON schema (`discovery_version = 1`)
+### 3.2 JSON schema (`discovery_version = 2`)
 
 Unknown fields are rejected (`deny_unknown_fields`); missing fields are rejected.
 The complete non-sensitive schema is:
 
 ```json
 {
-  "discovery_version": 1,
+  "discovery_version": 2,
   "app_version": "2.1.1",
   "pid": 12345,
   "process_started_at_ms": 1798300000000,
@@ -123,7 +134,9 @@ The complete non-sensitive schema is:
     "transparent": 8089,
     "web": 8899,
     "ca": 8090
-  }
+  },
+  "client": "lite",
+  "ca_fingerprint_sha256": "64 lowercase hex chars"
 }
 ```
 
@@ -138,10 +151,25 @@ The complete non-sensitive schema is:
 - `capabilities`: non-empty, duplicate-free enum values: `proxy`,
   `transparent`, `tls_mitm`, `web_ui`, `device_ca_page`, `gateway_legacy`,
   `gateway_beta`.
+- `client`: owning client, `lite` or `desktop`. Version 1 metadata omitted
+  this field and was Lite-only; readers default it to `lite` for old v1
+  documents.
+- `ca_fingerprint_sha256`: optional lowercase SHA-256 of the DER-encoded
+  public `ca.pem` certificate. It is public material only (never `ca.key`) and
+  lets the other client verify the same CA fingerprint. Lite and Desktop
+  publish it when the CA is available.
 - `ui_url`: `http://127.0.0.1:<port>`, `http://localhost:<port>` or
   `http://[::1]:<port>` (optional trailing `/`), no userinfo/query/fragment, and
   the port must equal `ports.web`.
-- `ports`: all four listener ports non-zero.
+- `ports`: `proxy` and `transparent` are non-zero. Version 2 allows `web = 0`
+  only with an empty `ui_url` (Desktop has no local Web UI listener) and
+  allows `ca = 0` when no public CA page listener is bound. Version 1 still
+  requires all four ports non-zero and a valid non-empty `ui_url`.
+- Version compatibility: the current binary accepts `discovery_version` 1
+  (Lite-only, no client/fingerprint fields) and 2 for busy-owner diagnostics.
+  Already-published v1-only binaries reject v2 metadata as invalid discovery
+  (generic busy, never echoing or trusting it) while the OS lock remains
+  authoritative.
 - No token, API key, CA private key, peer configuration or arbitrary extra field
   is representable. The published file is checked to contain no PEM private-key
   block or secret-like fields.
@@ -158,8 +186,11 @@ and strict JSON/schema validation are required.
 When a second process cannot acquire the lock:
 
 - valid metadata is returned as `ProfileError::Busy { occupant: Some(..), .. }`
-  and the CLI shows the occupant version/PID/instance, existing Lite UI URL and
-  `--data-dir` guidance;
+  and the refused client shows the owning client (`ProxyBot Lite` or
+  `ProxyBot Desktop`), version/PID/instance, and for a Lite owner its existing
+  Lite UI URL, plus guidance to stop the owner or use an isolated profile
+  directory (`--data-dir`/`PROXYBOT_DATA_DIR` for Lite;
+  `PB2_DATA_DIR`/`PROXYBOT_DATA_DIR` for Desktop);
 - missing, corrupt, forged, unknown-field, wrong-hash, bad-URL or insecure/
   symlink discovery is never trusted or echoed; `occupant` is `None` with a
   generic owner problem and the same non-destructive guidance;
@@ -175,8 +206,10 @@ ownership authority.
 
 - `ProfileError::Busy` is a typed engine failure. The Lite CLI exits non-zero and
   prints `profile <dir> is already in use ...`, the validated occupant (when
-  available), `Existing Lite UI: <url>`, and a hint to stop the owner or use a
-  different `--data-dir`.
+  available), `Existing Lite UI: <url>` for a Lite owner, and a hint to stop
+  the owner or use an isolated profile directory. Desktop surfaces the same
+  typed failure as `profile_busy` in UI/status and its Reconnect action retries
+  the identical configured profile after the owner stops.
 - Ports occupied by another program fail after the profile lease is acquired
   (and released on exit) but before rules/DB/CA/discovery initialization; the
   error identifies the label and bound address.
@@ -296,5 +329,7 @@ compatibility check/migration transaction succeeds.
 - PB2-D7 external control port/API, remote discovery, service registration or
   cross-machine profile sharing.
 - Killing or signalling an existing owner automatically.
+- Simultaneous read-only attach to a running owner, automatic ownership
+  takeover/failover, or any IPC control port (a later candidate).
 - Multi-writer profiles, network-filesystem locking guarantees, or cryptographic
   authentication of discovery metadata against a same-user attacker.

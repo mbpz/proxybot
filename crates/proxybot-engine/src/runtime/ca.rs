@@ -1,6 +1,7 @@
 //! Root CA generation, loading and validation for TLS interception.
 
 use anyhow::{Context, Result};
+use base64::Engine as _;
 use hudsucker::rcgen::{
     BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair, KeyUsagePurpose,
 };
@@ -22,6 +23,49 @@ impl fmt::Debug for CaMaterial {
             .field("cert_pem", &self.cert_pem)
             .field("key_pem", &"<redacted>")
             .finish()
+    }
+}
+
+/// Compute the lowercase SHA-256 fingerprint of the DER-encoded public
+/// certificate carried in `cert_pem`. Only public material is hashed; the
+/// private key is never parsed or exposed.
+pub fn certificate_fingerprint_sha256(cert_pem: &str) -> Result<String> {
+    let mut body = String::new();
+    let mut inside = false;
+    for line in cert_pem.lines() {
+        let trimmed = line.trim();
+        if trimmed == "-----BEGIN CERTIFICATE-----" {
+            inside = true;
+            continue;
+        }
+        if trimmed == "-----END CERTIFICATE-----" {
+            if !inside {
+                anyhow::bail!("malformed CA certificate PEM");
+            }
+            break;
+        }
+        if inside {
+            body.push_str(trimmed);
+        }
+    }
+    if body.is_empty() {
+        anyhow::bail!("CA certificate PEM body is empty");
+    }
+    let der = base64::engine::general_purpose::STANDARD
+        .decode(body.as_bytes())
+        .context("decode CA certificate PEM")?;
+    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &der);
+    let mut out = String::with_capacity(64);
+    for byte in digest.as_ref() {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    Ok(out)
+}
+
+impl CaMaterial {
+    /// SHA-256 fingerprint (lowercase hex) of the public CA certificate.
+    pub fn fingerprint_sha256(&self) -> Result<String> {
+        certificate_fingerprint_sha256(&self.cert_pem)
     }
 }
 
@@ -109,6 +153,12 @@ mod tests {
         let second = load_or_create(&dir).unwrap();
         assert_eq!(first.cert_pem, second.cert_pem);
         assert_eq!(first.key_pem, second.key_pem);
+        let fingerprint = first.fingerprint_sha256().unwrap();
+        assert_eq!(fingerprint.len(), 64);
+        assert!(fingerprint
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')));
+        assert_eq!(second.fingerprint_sha256().unwrap(), fingerprint);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -133,5 +183,14 @@ mod tests {
             "unexpected error: {error:#}"
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn certificate_fingerprint_rejects_malformed_pem() {
+        assert!(certificate_fingerprint_sha256("not a certificate").is_err());
+        assert!(certificate_fingerprint_sha256(
+            "-----BEGIN CERTIFICATE-----\nnot-base64!!\n-----END CERTIFICATE-----\n"
+        )
+        .is_err());
     }
 }

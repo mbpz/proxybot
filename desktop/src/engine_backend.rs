@@ -38,8 +38,8 @@ use proxybot_engine::gateway::wireguard_peer::{PeerSummary, WireGuardServerConfi
 use proxybot_engine::profile::ProfileError;
 use proxybot_engine::rules::Rules;
 use proxybot_engine::{
-    CaptureRuntime, CaptureSink, Engine, EngineConfig, EngineControl, NoHandoff, ProfileLease,
-    RuntimeConfig,
+    CaptureRuntime, CaptureSink, Engine, EngineConfig, EngineControl, NoHandoff, ProfileCapability,
+    ProfileClient, ProfileLease, ProfileMetadata, ProfilePorts, RuntimeConfig,
 };
 use proxybot_engine::{PeerAdminCommand, PeerAdminResponse};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -102,6 +102,9 @@ struct EngineResources {
     event_rx: Option<mpsc::Receiver<BridgeBackendEvent>>,
     setup: SetupInfo,
     profile_label: String,
+    profile_path: String,
+    ca_fingerprint_sha256: Option<String>,
+    profile_notices: Vec<String>,
 }
 
 impl EngineResources {
@@ -130,6 +133,11 @@ impl EngineResources {
         }
         if let Some(thread) = self.event_thread.take() {
             let _ = thread.join();
+        }
+        // Remove this owner's discovery document after runtime/engine/event
+        // teardown and before releasing the OS lock.
+        if let Some(lease) = self.lease.as_ref() {
+            let _ = lease.clear_discovery();
         }
         // Lease is deliberately released last: after listeners, engine
         // worker/SQLite writers and the event thread are all stopped.
@@ -226,6 +234,15 @@ impl EngineResources {
                 schema_generation: schema.generation,
                 schema_min_reader: schema.min_reader,
                 schema_max_writer: schema.max_writer,
+                path: clean(&self.profile_path),
+                ca_fingerprint_sha256: clean(
+                    self.ca_fingerprint_sha256.as_deref().unwrap_or(""),
+                ),
+                notices: self
+                    .profile_notices
+                    .iter()
+                    .map(|notice| clean(notice))
+                    .collect(),
             },
             traffic,
             sources,
@@ -294,6 +311,9 @@ impl EngineBackend {
             event_rx: None,
             setup: build_setup(options, &lan_ip),
             profile_label: profile_label(data_dir),
+            profile_path: data_dir.display().to_string(),
+            ca_fingerprint_sha256: None,
+            profile_notices: Vec::new(),
         };
         // If any subsequent step fails, Drop of the partially-filled guard
         // releases the lease after shutting down anything already started.
@@ -328,21 +348,40 @@ impl EngineBackend {
         // forwarder exits before `EngineResources::shutdown` joins it.
 
         // 3. Rules/passthrough files are inside the leased profile directory.
-        let rules_path = data_dir.join("rules").join("rules.yaml");
-        if let Err(error) = std::fs::create_dir_all(data_dir.join("rules")) {
-            resources.shutdown();
-            return Err(BridgeBackendError::new(
-                BackendErrorKind::Runtime,
-                format!("create rules directory: {error}"),
+        // Both clients use the canonical shared `rules/apps.yaml`. A legacy
+        // Desktop `rules/rules.yaml` in an older isolated profile is renamed
+        // only when the canonical file is absent; if both exist the legacy
+        // file is left untouched and reported, never silently merged.
+        let (rules_path, rules_migration) =
+            match proxybot_engine::rules::ensure_profile_rules(data_dir) {
+                Ok(result) => result,
+                Err(error) => {
+                    resources.shutdown();
+                    return Err(BridgeBackendError::new(
+                        BackendErrorKind::Runtime,
+                        format!("prepare shared rules file: {error}"),
+                    ));
+                }
+            };
+        if rules_migration.migrated_from_legacy {
+            resources.profile_notices.push(format!(
+                "legacy Desktop rules migrated to {}",
+                rules_path.display()
             ));
         }
-        if let Err(error) = Rules::ensure_file(&rules_path) {
-            resources.shutdown();
-            return Err(BridgeBackendError::new(
-                BackendErrorKind::Runtime,
-                format!("prepare rules file: {error}"),
+        if rules_migration.ignored_legacy {
+            resources.profile_notices.push(format!(
+                "legacy Desktop rules file {} was ignored; canonical shared rules remain {} (merge/remove manually)",
+                data_dir
+                    .join("rules")
+                    .join(proxybot_engine::rules::LEGACY_DESKTOP_RULES_FILE)
+                    .display(),
+                rules_path.display()
             ));
         }
+        resources
+            .profile_notices
+            .extend(proxybot_engine::platform::legacy_profile_warnings(data_dir));
         let rules = Arc::new(RwLock::new(Rules::load_or_default(&rules_path)));
         let passthrough_path = data_dir.join("rules").join("passthrough.txt");
         let passthrough = Arc::new(RwLock::new(load_passthrough(&passthrough_path)));
@@ -452,6 +491,81 @@ impl EngineBackend {
                 ));
             }
         }
+        // 6. Publish non-sensitive discovery only after CA/listeners/engine are
+        // ready, so a concurrent Lite/Desktop start can identify this Desktop
+        // owner (and its public CA fingerprint) without touching profile data.
+        let ca_fingerprint = {
+            let runtime = resources
+                .runtime
+                .as_ref()
+                .expect("runtime inserted immediately above");
+            match proxybot_engine::runtime::ca::certificate_fingerprint_sha256(
+                runtime.ca_cert_pem(),
+            ) {
+                Ok(fingerprint) => fingerprint,
+                Err(error) => {
+                    resources.shutdown();
+                    return Err(BridgeBackendError::new(
+                        BackendErrorKind::Runtime,
+                        format!("compute CA fingerprint: {error:#}"),
+                    ));
+                }
+            }
+        };
+        let ca_port = resources
+            .runtime
+            .as_ref()
+            .and_then(|runtime| runtime.ca_page_addr())
+            .map(|addr| addr.port())
+            .unwrap_or(0);
+        let (bound_proxy_port, bound_transparent_port) = {
+            let runtime = resources
+                .runtime
+                .as_ref()
+                .expect("runtime inserted immediately above");
+            (
+                runtime.proxy_addr().port(),
+                runtime.transparent_addr().port(),
+            )
+        };
+        let mut capabilities = vec![
+            ProfileCapability::Proxy,
+            ProfileCapability::Transparent,
+            ProfileCapability::TlsMitm,
+        ];
+        if ca_port != 0 {
+            capabilities.push(ProfileCapability::DeviceCaPage);
+        }
+        let schema = resources
+            .engine
+            .as_ref()
+            .expect("engine inserted immediately above")
+            .schema_generation();
+        let lease = resources
+            .lease
+            .clone()
+            .expect("lease inserted immediately above");
+        let metadata = ProfileMetadata::for_lease(
+            &lease,
+            APP_VERSION,
+            schema,
+            capabilities,
+            ProfilePorts {
+                proxy: bound_proxy_port,
+                transparent: bound_transparent_port,
+                web: 0,
+                ca: ca_port,
+            },
+            "",
+        )
+        .with_client(ProfileClient::Desktop)
+        .with_ca_fingerprint(ca_fingerprint.clone());
+        if let Err(error) = lease.publish(metadata) {
+            resources.shutdown();
+            return Err(map_profile_error(&error));
+        }
+        resources.profile_path = lease.profile_dir().display().to_string();
+        resources.ca_fingerprint_sha256 = Some(ca_fingerprint);
         Ok(resources)
     }
 

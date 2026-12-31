@@ -1,0 +1,64 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running unittests src/lib.rs (crates/target/debug/build/proxybot-engine/6c6636daf0fcd603/out/proxybot_engine-6c6636daf0fcd603)
+
+running 57 tests
+test clock::tests::formats_utc_rfc3339_with_milliseconds ... ok
+test api::admission_tests::worker_panic_marks_failed_and_rejects_all_store_paths_internal ... ok
+test api::admission_tests::request_capacity_is_always_at_least_one ... ok
+test d5_tests::typed_gateway_control_requires_confirmation_and_propagates_errors_without_fake_status ... ok
+test device_registry::tests::legacy_database_without_device_tables_migrates_and_keeps_old_requests ... ok
+test platform::macos::tests::parses_mixed_tun_and_wifi_and_selects_wifi_private_address ... ok
+test api::admission_tests::cancel_rejects_queued_work_without_waiting_for_a_full_queue ... ok
+test platform::tests::excludes_virtual_tun_loopback_linklocal_public_and_benchmark_candidates ... ok
+test platform::tests::explicit_override_wins_but_invalid_or_unsafe_override_falls_back ... ok
+test api::admission_tests::bounded_queue_rejects_with_busy_and_records_backpressure_metrics ... ok
+test platform::tests::mixed_tun_and_wifi_prefers_reachable_private_wifi_not_tun ... ok
+test platform::tests::multiple_candidates_are_deterministic_independent_of_input_order ... ok
+test platform::tests::runtime_data_dirs_and_passthrough_paths_are_platform_specific ... ok
+test platform::tests::legacy_profile_detection_is_non_destructive_and_platform_specific ... ok
+test platform::tests::lan_ip_is_ipv4_or_honest_empty ... ok
+test profile::tests::discovery_v2_supports_desktop_owner_and_ca_fingerprint ... ok
+test profile::tests::discovery_validation_rejects_forged_unknown_secret_and_bad_url_fields ... ok
+test api::admission_tests::shutdown_and_join_reject_queued_work_with_closed_and_restart_cleanly ... ok
+test profile::tests::busy_display_names_the_owning_client_and_guidance ... ok
+test profile::tests::lease_checks_profile_coverage ... ok
+test profile::tests::lock_contention_between_two_handles_is_exclusive ... ok
+test profile::tests::exclusive_lock_busy_reports_validated_occupant_and_releases_on_drop ... ok
+test device_registry::tests::tun_is_inferred_and_reused_ip_in_new_generation_is_a_new_device ... ok
+test device_registry::tests::revoke_blocks_registry_resolution_delete_unlinks_history_and_unknown_has_no_device ... ok
+test rules::tests::invalid_yaml_maps_to_stable_invalid_rules_error ... ok
+test rules::tests::parses_classifies_and_preserves_yaml_document_shape ... ok
+test runtime::ca::tests::certificate_fingerprint_rejects_malformed_pem ... ok
+test profile::tests::publish_rejects_metadata_for_another_profile_and_inactive_lease ... ok
+test runtime::ca_page::tests::ca_bind_address_uses_only_usable_phone_facing_ipv4 ... ok
+test rules::tests::shared_profile_rules_migrate_legacy_desktop_filename_without_overwrite ... ok
+test runtime::ca::tests::corrupt_stored_pair_fails_validation ... ok
+test runtime::ca::tests::creates_validates_and_reloads_a_persistent_ca ... ok
+test profile::tests::publish_is_atomic_private_and_contains_no_secrets ... ok
+test runtime::capture::authority_tests::capture_body_collect_error_returns_err_instead_of_empty_body ... ok
+test runtime::capture::authority_tests::domain_host_with_port_is_not_duplicated ... ok
+test runtime::capture::authority_tests::ip_host_with_port_does_not_rewrite_upstream ... ok
+test runtime::capture::authority_tests::malformed_host_never_rewrites_upstream ... ok
+test runtime::transparent::tests::detects_http_methods ... ok
+test runtime::transparent::tests::finds_header_end ... ok
+test runtime::transparent::tests::sni_hostname_validation_accepts_dns_and_punycode_only ... ok
+test profile::tests::stale_and_corrupt_discovery_is_recovered_but_unsafe_is_rejected ... ok
+test device_registry::tests::confirmed_identity_is_keyed_by_public_key_and_survives_restart ... ok
+test d5_tests::real_sqlite_profile_lease_devices_detail_rename_notes_revoke_delete ... ok
+test store::tests::detail_reports_request_body_capture_state ... ok
+test store::tests::filters_by_source_and_unknown_identity ... ok
+test store::tests::har_exact_host_reports_row_limit_and_stored_body_truncation_separately ... ok
+test store::tests::migrates_legacy_schema_without_req_body_state ... ok
+test runtime::ca_page::tests::serves_only_public_ca_page_and_certificate_and_releases_port ... ok
+test d5_tests::peer_admin_real_state_one_time_secret_qr_and_confirmation_hygiene ... ok
+test store::tests::cursor_pagination_is_stable_under_live_inserts ... ok
+test store::tests::sql_and_live_filter_semantics_agree ... ok
+test runtime::capture::authority_tests::decode_content_marks_the_4_mib_cap_as_truncated ... ok
+test store::tests::har_streaming_stops_writing_when_the_sink_fails ... ok
+test api::admission_tests::concurrent_join_all_wait_until_worker_exits ... ok
+test store::tests::har_exports_all_matches_past_the_list_page_limit ... ok
+test runtime::ca_page::tests::slow_partial_client_does_not_block_a_normal_ca_request ... ok
+test store::tests::har_export_covers_the_full_local_retention_window ... ok
+
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 148 filtered out; finished in 10.31s
+

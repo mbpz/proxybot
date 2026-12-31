@@ -296,16 +296,32 @@ macOS:   ~/Library/Application Support/ProxyBot/
 Windows: %LOCALAPPDATA%\ProxyBot\
 ```
 
-The data directory is a single-writer **profile** containing `ca.key`,
-`ca.pem`, `history.sqlite`, `rules/`, and the runtime control files
-`profile.lock` and `profile.json`. Override it with `--data-dir <dir>` or
-`PROXYBOT_DATA_DIR`. A second `proxybot start` on the same profile fails with a
-clear busy message (existing owner version/UI URL and a `--data-dir` hint)
-instead of sharing or stealing the profile; use a different `--data-dir` to run
-another instance in parallel. The OS lock is authoritative and is released on
-normal exit or crash. Schema generation/read-write compatibility is negotiated
-before any database write. See
-[profile lease, discovery and schema protocol](docs/profile-lease-protocol.md).
+This is the **shared product profile for both Lite and Desktop**. The data
+directory is a single-writer profile containing `ca.key`, `ca.pem`,
+`history.sqlite`, canonical shared rules `rules/apps.yaml`,
+`rules/passthrough.txt`, shared Gateway/WireGuard state, and the runtime
+control files `profile.lock` and `profile.json`. Desktop uses the same default
+directory and does not have a separate product profile. Stop one client and
+start the other to switch; the same CA, history and rules are reused and the
+phone does not need to reinstall the CA. Both clients report the active profile
+path and public CA SHA-256 fingerprint (Lite CLI prints `CA SHA-256`; Desktop
+Setup shows `profile path=... · CA SHA-256=...`).
+
+Lite can still use `--data-dir <dir>` or `PROXYBOT_DATA_DIR`; Desktop can use
+`PB2_DATA_DIR` or `PROXYBOT_DATA_DIR` for explicitly isolated test/development
+profiles. One OS lock guarantees exclusive single-writer ownership: concurrent
+Lite/Desktop start leaves one owner and the other fails with a clear busy
+message (owner client, version, and for Lite its UI URL) without opening
+SQLite/CA/listeners. There is no simultaneous read-only attach or automatic
+ownership takeover; use a different isolated directory for parallel instances.
+The OS lock is authoritative and is released on normal exit or crash.
+Schema generation/read-write compatibility is negotiated before any database
+write. Old isolated profiles are never imported/merged or trusted
+automatically, and `ca.key` is never copied. Lite `uninstall` keeps profile
+data by default; `--purge` is explicit and refuses while a Lite/Desktop owner
+still holds the profile. Desktop uninstall removes only `ProxyBot.app`. See
+[shared profile, CA, migration and uninstall policy](docs/profile-sharing.md)
+and [profile lease, discovery and schema protocol](docs/profile-lease-protocol.md).
 Never share `ca.key`, captured payloads, or access tokens.
 
 CA trust is stored outside the data directory (macOS Keychain, iOS profile, or
@@ -370,7 +386,7 @@ release commitment; support and evidence boundaries remain authoritative in
 | Core CLI and Web UI | Rust MITM proxy, live UI, SQLite history, WebSocket/TLS diagnostics, rules, HAR export, and Copy as cURL on macOS. `minimal-v2.2.0` is published as an unsigned community release. | Maintenance and fixes from release feedback. No incompatible protocol change is planned. |
 | Gateway (macOS Beta) | Rust-native WireGuard Release Candidate is opt-in; SingBox Beta compatibility remains the default and explicit fallback. Both share one host-wide backend lease; `gateway doctor` and migration/rollback guidance are included in 2.2.0. | Gateway GA or a default switch is only a future candidate: physical iPhone/Android/desktop WireGuard evidence, long-running soak/security results and privileged validation are still required. No GA date is committed. |
 | Native desktop (Rune) | macOS arm64 unsigned community [`desktop-v0.0.2-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.1) is published with an ad-hoc integrity signature, bundled Gateway CLI sidecar and in-app usage guide: Traffic, Devices, Gateway and Setup on the shared engine. Windows x64 is compile-only. | Harden the Preview from user feedback; Windows runtime/packaging and physical OS input/accessibility validation remain future work. |
-| Shared engine and local service | Lite and Desktop share `proxybot-core`/`proxybot-engine`; one engine owns each profile through an OS lock. The Preview embeds the engine in-process. | Explore an authenticated local engine service so Lite and Desktop can attach simultaneously. This is a later v0.2 candidate and is not scheduled. |
+| Shared engine and local service | Lite and Desktop share one default product profile/CA/history/rules (`~/Library/Application Support/ProxyBot`, `%LOCALAPPDATA%\ProxyBot`) and `proxybot-core`/`proxybot-engine`; one client owns the profile at a time through an OS lock, with v2 discovery (client + public CA fingerprint), sequential switching and explicit isolated `data-dir` overrides. The Preview embeds the engine in-process. | Explore an authenticated local engine service so Lite and Desktop can attach simultaneously. This is a later v0.2 candidate and is not scheduled. |
 | Capture extensibility | Current capture, rules, passthrough, export and diagnostics are the supported toolset. | Rule actions, rewrite, mock, replay and addon hooks remain backlog candidates after Gateway work. |
 
 ## Development

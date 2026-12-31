@@ -1,0 +1,4 @@
+    Checking proxybot-core v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-46344350-cfab/crates/proxybot-core)
+    Checking proxybot-engine v0.1.0 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-46344350-cfab/crates/proxybot-engine)
+    Checking proxybot-desktop-spike v0.0.2 (/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-46344350-cfab/desktop)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.64s
