@@ -73,7 +73,7 @@ pub fn poll(state: &mut AppState, _dt: f64, tx: &mut Tx) -> bool {
     // Route-change progressive reveal: keep the input's encoded frame to the cheap
     // shell, schedule the immediate follow-up frame, then build the full page body.
     match state.advance_page_reveal() {
-        PageRevealStep::ShellFrame => {
+        PageRevealStep::ShellFrame | PageRevealStep::PartialFrame => {
             changed = true;
             tx.wake_after(std::time::Duration::ZERO);
         }

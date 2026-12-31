@@ -740,11 +740,19 @@ fn route_change_reveals_cheap_shell_then_full_page_on_follow_up_frame() {
     }
 
     // `click` renders the handler's own frame (the reveal shell). The immediate
-    // follow-up frame builds the complete page body without any further input.
+    // follow-up frame builds the primary Gateway body (status + Wi-Fi card)
+    // without any further input; the advanced WireGuard card, doctor checks and
+    // detail lists complete on the next automatic frame.
     rt.frame(1.0 / 60.0);
     assert!(rt.find("page-reveal-shell").is_none());
     assert!(rt.find("gateway-page").is_some());
     assert!(rt.find("gateway-wifi-doctor-overall").is_some());
+    assert!(rt.find("gateway-wireguard-advanced-card").is_none());
+    assert!(rt.find("gateway-wifi-doctor-check-box").is_none());
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("gateway-page").is_some());
+    assert!(rt.find("gateway-wireguard-advanced-card").is_some());
+    assert!(rt.find("gateway-wireguard-doctor-overall").is_some());
 
     // Setup is the other heavy destination; its shell is also user-facing.
     rt.click("nav-setup");
@@ -767,6 +775,88 @@ fn route_change_reveals_cheap_shell_then_full_page_on_follow_up_frame() {
     rt.click("nav-traffic");
     assert!(rt.find("page-reveal-shell").is_none());
     assert!(rt.find("page-traffic").is_some());
+}
+
+#[test]
+fn gateway_progressive_reveal_completes_doctor_checks_at_regular_and_narrow_widths() {
+    use crate::doctor::{GatewayDoctorStatus, test_report};
+
+    let singbox_report = test_report(
+        TransportId::SingBox,
+        GatewayDoctorStatus::Blocked,
+        &[
+            ("privileges", GatewayDoctorStatus::Blocked),
+            (
+                "singbox_version_compatibility",
+                GatewayDoctorStatus::Unknown,
+            ),
+        ],
+    );
+    let wireguard_report = test_report(
+        TransportId::WireGuard,
+        GatewayDoctorStatus::Warning,
+        &[
+            ("privileges", GatewayDoctorStatus::Ok),
+            ("wireguard_prerequisites", GatewayDoctorStatus::Warning),
+        ],
+    );
+    for viewport in [(920.0, 720.0), (620.0, 720.0)] {
+        let mut state = AppState::with_backend(
+            mock_config(),
+            MockEngineBackend::new(0)
+                .with_gateway_doctor(TransportId::SingBox, Ok(singbox_report.clone()))
+                .with_gateway_doctor(TransportId::WireGuard, Ok(wireguard_report.clone())),
+        );
+        state.route = NavRoute::Traffic;
+        state
+            .d5_gateway
+            .apply_doctor(TransportId::SingBox, &singbox_report);
+        state
+            .d5_gateway
+            .apply_doctor(TransportId::WireGuard, &wireguard_report);
+        let mut rt =
+            RuneUi::build_app_with_state(state).headless_runtime(viewport, Env::new(false, 1.0));
+        rt.frame(1.0 / 60.0);
+        rt.click("nav-gateway");
+        assert!(rt.find("page-reveal-shell").is_some());
+        assert!(rt.find("gateway-wifi-doctor-check-box").is_none());
+
+        // Primary body frame: status + Wi-Fi card stay interactive, but the
+        // advanced WireGuard card and doctor check rows are intentionally deferred.
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find("gateway-page").is_some());
+        assert!(rt.find("gateway-wifi-doctor-overall").is_some());
+        assert!(rt.find("gateway-wifi-doctor-check-box").is_none());
+        assert!(rt.find("gateway-wireguard-advanced-card").is_none());
+
+        // Complete frame automatically adds every card/check without new input.
+        rt.frame(1.0 / 60.0);
+        for key in [
+            "gateway-page",
+            "gateway-scroll",
+            "gateway-wifi-card",
+            "gateway-wifi-doctor-overall",
+            "gateway-wifi-doctor-check-box",
+            "gateway-wifi-doctor-check-privileges",
+            "gateway-wireguard-advanced-card",
+            "gateway-wireguard-doctor-overall",
+            "gateway-wireguard-doctor-check-box",
+            "gateway-wireguard-doctor-check-wireguard_prerequisites",
+        ] {
+            assert!(
+                rt.find(key).is_some(),
+                "viewport {viewport:?} full Gateway missing {key}"
+            );
+        }
+        let rendered = format!("{:?}", rt.elements());
+        assert!(rendered.contains("doctor overall=BLOCKED"));
+        assert!(rendered.contains("doctor overall=WARN"));
+        let warnings = rt.overflow_warnings();
+        assert!(
+            warnings.is_empty(),
+            "viewport {viewport:?} progressive Gateway overflow warnings: {warnings:?}"
+        );
+    }
 }
 
 #[test]
