@@ -936,13 +936,33 @@ mod tests {
 
     #[test]
     fn requested_stop_turns_interface_disappearance_into_clean_stale() {
-        let (tx, rx) = channel();
-        let mut handle = fake_handle(rx);
+        struct RequestedStopFailureSource {
+            entered: std::sync::mpsc::Sender<()>,
+            release: std::sync::mpsc::Receiver<()>,
+        }
+        impl TunPacketSource for RequestedStopFailureSource {
+            fn next_event(&mut self) -> TunPacketSourceEvent {
+                let _ = self.entered.send(());
+                let _ = self.release.recv();
+                TunPacketSourceEvent::Failed(
+                    "pcap read failed on TUN: The interface disappeared".into(),
+                )
+            }
+        }
+        let (entered_tx, entered_rx) = channel();
+        let (release_tx, release_rx) = channel();
+        let resolver = TunContextResolver::new("192.0.2.0/24", None, None);
+        let mut handle = TunFlowHandle::from_source(
+            RequestedStopFailureSource {
+                entered: entered_tx,
+                release: release_rx,
+            },
+            Linktype::NULL,
+            resolver,
+        );
+        entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
         handle.request_stop();
-        tx.send(TunPacketSourceEvent::Failed(
-            "pcap read failed on TUN: The interface disappeared".into(),
-        ))
-        .unwrap();
+        release_tx.send(()).unwrap();
         wait_until(|| !handle.is_active());
         let snapshot = handle.aggregate_snapshot();
         assert_eq!(snapshot.freshness, proxybot_core::EvidenceFreshness::Stale);
