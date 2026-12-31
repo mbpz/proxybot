@@ -45,10 +45,9 @@ ACCEPTANCE_CLASSES = (
         "release-blocking",
         "当前承诺·阻塞发布",
         "当前支持承诺·仍阻塞发布",
-        "当前支持/已声明承诺范围（Gateway Beta root CI 在 main@236fb43 的失败待修复/"
-        "复跑、物理 Mac 与 Xiaomi 9 真机透明数据面、T07 高级 WireGuard 物理互通、"
-        "T15/M1 全流量验收、T14 最终清理门禁）尚缺最终证据；这些格保持 FAIL/"
-        "BLOCKED/UNEXECUTED，禁止标 PASS，继续阻塞发布。",
+        "当前支持/已声明承诺范围（物理 Mac 与 Xiaomi 9 真机透明数据面、T07 高级 "
+        "WireGuard 物理互通、T15/M1 全流量验收、T14 最终清理门禁）尚缺最终证据；"
+        "这些格保持 BLOCKED/UNEXECUTED，禁止标 PASS，继续阻塞发布。",
     ),
     (
         "auto-covered",
