@@ -1,0 +1,5 @@
+id         host         client_ip  direction  opcode  size  encoding              payload               truncated
+--  ------------------  ---------  ---------  ------  ----  --------  --------------------------------  ---------
+ 1  echo.websocket.org  127.0.0.1  s2c             1    32  utf8      Request served by 4d896d95b55478          0
+ 2  echo.websocket.org  127.0.0.1  c2s             1    18  utf8      proxybot-min77-wss                        0
+ 3  echo.websocket.org  127.0.0.1  s2c             1    18  utf8      proxybot-min77-wss                        0

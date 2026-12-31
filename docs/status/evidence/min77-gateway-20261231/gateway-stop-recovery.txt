@@ -1,0 +1,23 @@
+Owner-executed product stop and independent verification (2027-01-01 +08:00)
+Values captured from the owner's terminal; secrets/PF token not recorded.
+
+== before stop ==
+PF Status: Enabled for 0 days 00:06:16
+com.apple/proxybot-tun: IPv4 pass/route-to (utun7 10.255.0.2) rules present
+forwarding4=1 forwarding6=0
+
+== product stop ==
+command: sudo env PATH=... PROXYBOT_DATA_DIR=<isolated profile> proxybot gateway stop
+result: gateway stopped (recovery: success)
+
+== after stop ==
+gateway: stopped
+recovery: success
+health: tun=absent(no-ipv4) child=missing pf=inactive proxy=ok
+flow: freshness=stale l3_packets=3904 l3_bytes=819535 l4_flows=498 l4_packets=3898 l4_bytes=818979 (frozen, not live)
+PF Status: Disabled
+com.apple/proxybot-tun anchor query: no rules
+utun7=removed
+utun6=present (system original, not destroyed)
+forwarding4=0 forwarding6=0
+remaining proxybot gateway supervise / sing-box run /tmp/proxybot-gateway processes: none

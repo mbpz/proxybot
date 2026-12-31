@@ -1,0 +1,32 @@
+{
+  "instance_id": "1798747605891-84054",
+  "state": "running",
+  "tun": "utun7",
+  "iface": "en1",
+  "lan_ip": "192.168.3.207",
+  "cidr": "192.168.3.0/24",
+  "local": "10.255.0.1",
+  "peer": "10.255.0.2",
+  "local6": "fd50:726f:7879::1",
+  "peer6": "fd50:726f:7879::2",
+  "cidr6": "",
+  "ipv6_tun_active": true,
+  "ipv6_routing_active": false,
+  "pf_active": true,
+  "block_quic": false,
+  "exit_reason": null,
+  "recovery_status": "not_needed",
+  "flow_evidence": {
+    "freshness": "live",
+    "updated_at_ms": 1798747802145,
+    "records": 0,
+    "counters": {
+      "l3_packets": 3867,
+      "l3_bytes": 806331,
+      "l4_flows": 497,
+      "l4_packets": 3861,
+      "l4_bytes": 805775
+    },
+    "capture_error": null
+  }
+}

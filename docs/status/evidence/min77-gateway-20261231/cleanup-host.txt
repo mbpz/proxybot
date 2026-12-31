@@ -1,0 +1,7 @@
+Host cleanup after MIN-77 real-device smoke (2027-01-01 +08:00):
+- product gateway stop executed by owner: stopped, recovery success; PF Disabled; anchor empty; utun7 removed; original utun6 preserved; forwarding 0/0; no supervisor/sing-box processes.
+- isolated Lite process pid 82469 stopped with SIGTERM; no process remains matching the isolated artifact/profile.
+- ports 8088/8089/8090/8899/18888: not listening (free).
+- removed only this run's isolated profile+logs dir /private/tmp/proxybot-min77-run-20261231 and CI artifact extract dir /private/tmp/min77-artifact-618f500.
+- repository retained only sanitized evidence text/manifest (no private keys, raw sqlite, raw traffic or user data).
+- remaining root-owned product temp state/log dir /tmp/proxybot-gateway and empty lease file /tmp/proxybot-gateway-backend.lease are stopped-state test residue; final root cleanup is part of T14 and must not be done by non-root.

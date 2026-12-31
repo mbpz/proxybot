@@ -1,0 +1,5 @@
+       host         passthrough  n
+------------------  -----------  -
+echo.websocket.org            0  2
+example.com                   0  1
+neverssl.com                  0  4
