@@ -37,7 +37,7 @@ def free_ports(count: int) -> list[int]:
 
 def process_sample(pid: int, monotonic_start: float) -> dict[str, float | int]:
     result = subprocess.run(
-        ["ps", "-p", str(pid), "-o", "rss=", "%cpu="],
+        ["ps", "-p", str(pid), "-o", "rss=", "pcpu="],
         text=True,
         capture_output=True,
         check=False,
@@ -182,13 +182,16 @@ def main() -> int:
                 stderr=subprocess.STDOUT,
             )
             samples = (out / "resources.jsonl").open("w", encoding="utf-8")
-            next_sample = 0.0
+            # Avoid a launch race before the kernel exposes resource counters.
+            next_sample = 2.0
             try:
                 while process.poll() is None:
                     elapsed = time.monotonic() - started
                     if elapsed >= next_sample:
-                        samples.write(json.dumps(process_sample(process.pid, started)) + "\n")
-                        samples.flush()
+                        sample = process_sample(process.pid, started)
+                        if sample["rss_kb"] >= 0:
+                            samples.write(json.dumps(sample) + "\n")
+                            samples.flush()
                         next_sample = elapsed + args.sample_seconds
                     if elapsed > args.duration_seconds + 180:
                         process.kill()
