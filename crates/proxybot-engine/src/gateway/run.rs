@@ -12,7 +12,7 @@ use crate::gateway::tun_capture::{
     unavailable_snapshot as unavailable_flow_snapshot, TunContextResolver, TunFlowHandle,
 };
 use anyhow::{anyhow, bail, Context, Result};
-use proxybot_core::FlowEvidenceSnapshot;
+use proxybot_core::{EvidenceFreshness, FlowEvidenceSnapshot};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -2132,6 +2132,12 @@ fn apply_stop_outcome(
     state: &mut State,
     errors: Vec<String>,
 ) -> Result<GatewayStopOutcome> {
+    // A stale/forced stop may recover a supervisor that died without its
+    // capture cleanup running. Never leave persisted evidence claiming live
+    // after the observation owner is gone.
+    if state.flow_evidence.freshness == EvidenceFreshness::Live {
+        state.flow_evidence.freshness = EvidenceFreshness::Stale;
+    }
     state.recovery_errors = errors.clone();
     if errors.is_empty() {
         state.recovery_status = "success".into();

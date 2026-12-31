@@ -221,6 +221,64 @@ sys.exit(0 if ok else 1)
 PY
 }
 
+flow_state_check() {
+  local phase="$1" expected="$2"
+  if python3 - "$STATE_FILE" "$phase" "$expected" <<'PY'
+import json, sys
+
+path, phase, expected = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(path, encoding="utf-8") as handle:
+        state = json.load(handle)
+except Exception as error:
+    print(f"flow_evidence phase={phase} state_unreadable={error}")
+    sys.exit(1)
+flow = state.get("flow_evidence")
+if not isinstance(flow, dict):
+    print(f"flow_evidence phase={phase} missing")
+    sys.exit(1)
+allowed = {"records", "counters", "freshness", "updated_at_ms"}
+unexpected = sorted(set(flow.keys()) - allowed)
+if unexpected:
+    print(f"flow_evidence phase={phase} unexpected_fields={unexpected}")
+    sys.exit(1)
+records = flow.get("records")
+if not isinstance(records, list) or records:
+    print(f"flow_evidence phase={phase} records_present")
+    sys.exit(1)
+counters = flow.get("counters")
+if not isinstance(counters, dict):
+    print(f"flow_evidence phase={phase} counters_missing")
+    sys.exit(1)
+expected_keys = {"l3_packets", "l3_bytes", "l4_flows", "l4_packets", "l4_bytes"}
+if set(counters.keys()) != expected_keys:
+    print(f"flow_evidence phase={phase} counter_keys={sorted(counters.keys())}")
+    sys.exit(1)
+for key, value in counters.items():
+    if value is not None and (
+        not isinstance(value, int) or isinstance(value, bool) or value < 0
+    ):
+        print(f"flow_evidence phase={phase} bad_counter={key}")
+        sys.exit(1)
+freshness = flow.get("freshness")
+capture_error = state.get("flow_capture_error")
+ok = freshness == expected and capture_error in (None, "")
+print(
+    f"flow_evidence phase={phase} freshness={freshness} "
+    f"l3_packets={counters.get('l3_packets')} l3_bytes={counters.get('l3_bytes')} "
+    f"l4_flows={counters.get('l4_flows')} l4_packets={counters.get('l4_packets')} "
+    f"l4_bytes={counters.get('l4_bytes')} records=0 "
+    f"capture_error={capture_error!r} expected={expected}"
+)
+sys.exit(0 if ok else 1)
+PY
+  then
+    pass "$phase: flow_evidence freshness=$expected aggregate-only (records empty, no endpoint fields)"
+  else
+    fail "$phase: flow_evidence freshness=$expected aggregate-only check failed"
+  fi
+}
+
 start_singbox_profile() {
   local phase="$1"
   run_timeout 120 env PROXYBOT_DATA_DIR="$PROFILE_DIR" PROXYBOT_SINGBOX_BIN="$SINGBOX" \
@@ -296,6 +354,7 @@ assert_running_healthy() {
   else
     fail "$phase: supervisor or sing-box process missing"
   fi
+  flow_state_check "$phase" live
 }
 
 assert_clean_stopped() {
@@ -313,6 +372,7 @@ assert_clean_stopped() {
   else
     fail "$phase: state did not converge to clean stopped"
   fi
+  flow_state_check "$phase" stale
   check_clean_network "$phase"
   if [ "$check_pf" = "yes" ]; then
     if pf_status_matches_initial; then
@@ -928,6 +988,7 @@ if [ "$(state_field state 2>/dev/null || true)" != "running" ] \
 else
   fail "heartbeat recovery did not converge cleanly"
 fi
+flow_state_check "after PF heartbeat recovery" stale
 check_clean_network "after PF heartbeat recovery"
 if [ "$(lease_probe)" = "free" ]; then
   pass "after PF heartbeat recovery: backend lease is free"

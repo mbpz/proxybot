@@ -212,6 +212,26 @@ impl PcapTunSource {
     }
 }
 
+/// Human-readable pcap link type label for diagnostic evidence. The real
+/// value is always read from the activated pcap handle, never assumed.
+pub fn linktype_label(linktype: Linktype) -> &'static str {
+    if linktype == Linktype::NULL {
+        "DLT_NULL"
+    } else if linktype == Linktype::LOOP {
+        "DLT_LOOP"
+    } else if linktype == Linktype::RAW {
+        "DLT_RAW"
+    } else if linktype == Linktype::ETHERNET {
+        "DLT_ETHERNET"
+    } else if linktype == Linktype::IPV4 {
+        "DLT_IPV4"
+    } else if linktype == Linktype::IPV6 {
+        "DLT_IPV6"
+    } else {
+        "DLT_UNSUPPORTED"
+    }
+}
+
 impl TunPacketSource for PcapTunSource {
     fn next_event(&mut self) -> TunPacketSourceEvent {
         match self.capture.next_packet() {
@@ -412,6 +432,7 @@ pub struct TunFlowSession {
     shared: Arc<Mutex<CaptureShared>>,
     stop: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
+    linktype_label: &'static str,
 }
 
 impl TunFlowSession {
@@ -487,6 +508,7 @@ impl TunFlowSession {
             shared,
             stop,
             handle: Some(handle),
+            linktype_label: linktype_label(linktype),
         }
     }
 
@@ -501,6 +523,10 @@ impl TunFlowSession {
     #[cfg(test)]
     pub fn is_active(&self) -> bool {
         lock_shared(&self.shared).active
+    }
+
+    pub fn linktype_label(&self) -> &'static str {
+        self.linktype_label
     }
 
     /// Stop the worker, wait for its bounded read to return, and return the
@@ -613,6 +639,10 @@ impl TunFlowHandle {
             .as_ref()
             .map(TunFlowSession::is_active)
             .unwrap_or(false)
+    }
+
+    pub fn linktype_label(&self) -> Option<&'static str> {
+        self.session.as_ref().map(TunFlowSession::linktype_label)
     }
 
     pub fn stop(&mut self) -> FlowEvidenceSnapshot {
