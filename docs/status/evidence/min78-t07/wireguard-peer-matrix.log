@@ -1,4 +1,4 @@
-PASS: binary - sha256=4efff655fb4f6e7605cc8e91424ad0cebdfd92a60efc2a09e347863827168f3c os=Darwin arch=arm64 label=github-hosted-macOS-ARM64
+PASS: binary - sha256=a8498764a42c7af1458d9891c04d620a79ac53da872fecefc31cf4bddc113314 os=Darwin arch=arm64 label=github-hosted-macOS-ARM64
 PASS: list-missing-state - missing state rejected without panic
 PASS: no-panic-missing-state - no panic text
 PASS: no-delete-command - peer delete is not a command
@@ -9,7 +9,7 @@ PASS: add-secret-not-persisted - device private key/config absent from state.jso
 PASS: state-permissions-add - state=0600 parent=0700
 PASS: list-no-device-secret - list omits device private key/config
 PASS: list-public-metadata - list shows peer id/name/status/public metadata
-PASS: list-public-key - public key fingerprint=cb8cb0f6e00f
+PASS: list-public-key - public key fingerprint=51810785a9f5
 PASS: add-svg-qr - SVG QR one-time delivery present
 PASS: add-qr-none - qr=none omits QR sections
 PASS: add-multiple-secrets-not-persisted - all device private keys absent from state.json

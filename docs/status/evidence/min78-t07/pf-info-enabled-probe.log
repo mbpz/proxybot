@@ -5,11 +5,11 @@ Status: Enabled for 0 days 00:00:00           Debug: Urgent
 
 State Table                          Total             Rate
   current entries                        0               
-  searches                               0               
+  searches                              14               
   inserts                                0               
   removals                               0               
 Counters
-  match                                  0               
+  match                                 14               
   bad-offset                             0               
   fragment                               0               
   short                                  0               

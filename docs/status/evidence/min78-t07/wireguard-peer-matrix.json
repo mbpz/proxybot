@@ -1,15 +1,15 @@
 {
   "label": "github-hosted-macOS-ARM64",
-  "binary_sha256": "4efff655fb4f6e7605cc8e91424ad0cebdfd92a60efc2a09e347863827168f3c",
+  "binary_sha256": "a8498764a42c7af1458d9891c04d620a79ac53da872fecefc31cf4bddc113314",
   "os": "Darwin",
   "arch": "arm64",
-  "elapsed_secs": 1.725,
+  "elapsed_secs": 2.413,
   "result": "PASS",
   "checks": [
     {
       "name": "binary",
       "status": "PASS",
-      "detail": "sha256=4efff655fb4f6e7605cc8e91424ad0cebdfd92a60efc2a09e347863827168f3c os=Darwin arch=arm64 label=github-hosted-macOS-ARM64"
+      "detail": "sha256=a8498764a42c7af1458d9891c04d620a79ac53da872fecefc31cf4bddc113314 os=Darwin arch=arm64 label=github-hosted-macOS-ARM64"
     },
     {
       "name": "list-missing-state",
@@ -64,7 +64,7 @@
     {
       "name": "list-public-key",
       "status": "PASS",
-      "detail": "public key fingerprint=cb8cb0f6e00f"
+      "detail": "public key fingerprint=51810785a9f5"
     },
     {
       "name": "add-svg-qr",

@@ -4,11 +4,13 @@
 
 ## 基线与产物
 
-- 基线 main：`9408678`（已合并 PR #75 `701c4f5` 与 PR #74 `e6abdf2`；PR #75 head `2433fc6`）
+- 分支基线 main：`9408678`（已合并 PR #75 `701c4f5` 与 PR #74 `e6abdf2`；PR #75 head `2433fc6`）
+- 最终 main：`850eba2`（PR #80 已由监督代理合并，含本分支全部代码与 CI 提交；后续包含 #81/#82/#76）
 - 分支：`test/min78-t07-final-matrix`，head `c89d6a81c4662e1b551527e3171a18560c672577`；PR：https://github.com/mbpz/proxybot/pull/80 （不合并、不改 Linear）
 - 修复 commit：`e85d537, 0bb1778, b174f65, c89d6a8`；测试/CI commit：`0bb1778, c89d6a8`
 - 修复后 root CI run：https://github.com/mbpz/proxybot/actions/runs/52935206854 （head `c89d6a81c4662e1b551527e3171a18560c672577`，workflow_dispatch，GitHub-hosted ephemeral macOS arm64 VM；不是物理 Mac）
 - 只读工件：`gateway-root-validation-52935206854-1` id `18316659579`，digest `sha256:cab416f3f755b5498d5a71dd29bdabcf1bf8ec430c65098d7e06c585d263bc2a`；导出文件与 SHA-256 manifest 由 artifact job 生成并在本地 `--verify` 复核
+- 最终 main `850eba2` root CI run：https://github.com/mbpz/proxybot/actions/runs/52936754088 （workflow_dispatch，GitHub-hosted ephemeral macOS arm64 VM；不是物理 Mac），主体 root validation `PASS=204 FAIL=0`、`VALIDATION_RESULT: PASS`、peer CLI matrix 46/46 PASS；只读工件 `gateway-root-validation-52936754088-1` id `18317204954`，digest `sha256:56132c2e54cbe85b477c49692a19b803ea2a6ffdedd20fc20d51d1fbf087abda`（82 文件，本地 `--verify` 通过）
 
 ## 历史失败输入（不能算通过）
 
