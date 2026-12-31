@@ -26,7 +26,7 @@ working.
    experiments, stale competitor data, or implementations that never reached
    the desktop composition root.
 2. When sources disagree, use this order: current code and executable tests →
-   [`CONTEXT.md`](../../CONTEXT.md) → [`docs/adr/`](../adr/README.md) →
+   [`docs/architecture.md`](../architecture.md) → [`docs/adr/`](../adr/README.md) →
    [`docs/roadmap.md`](../roadmap.md) → current user documentation → this
    directory.
 3. Before implementing an old proposal, open a focused issue and revalidate its
@@ -36,5 +36,5 @@ working.
 ## Related
 
 - [`docs/adr/`](../adr/README.md) — the decisions that are still binding.
-- [`CONTEXT.md`](../../CONTEXT.md) — current domain language.
+- [`docs/architecture.md`](../architecture.md) — current architecture and domain language.
 - [`docs/roadmap.md`](../roadmap.md) — current product tiers and direction.
