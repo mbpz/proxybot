@@ -2,7 +2,7 @@
 
 日期：2026-12-31
 分支：`feat/min86-m1-wp2-flow-evidence-schema`
-提交：`ac1cabb`、`824a334` 及本分支 CI paths 修复提交
+提交：`ac1cabb`、`824a334`、`4c2f5a3` 及本报告 CI 结果回填提交
 Draft PR：<https://github.com/mbpz/proxybot/pull/61>
 主设计：[ADR-0022](../adr/0022-full-device-traffic-coverage-and-capture-layers.md)
 
@@ -108,8 +108,11 @@ P 在普通用户约束下仍技术不可行，不能被静默替代。
   `engine_contract` 5 项、`gateway_compat_contract` 1 项全部通过；
   `rustfmt --check` 通过改动 core 文件；`bash .github/scripts/test-validate-release-tag.sh`
   通过 11 项（PASS=11）。
-- 托管检查：本 PR head 将触发 `Minimal CLI CI`（macOS/Windows），结果以
-  PR #61 的 checks 为准；本地不执行 release build/package 或打包。
+- 托管检查：CI paths 修复提交 `4c2f5a3` 推送后，PR #61 head 已触发
+  `Minimal CLI CI`（run 52910591415），macOS `Minimal CLI tests and package`、
+  Windows `Windows CLI tests and package` 与
+  `Supply-chain advisories, licenses, and sources` 三个 job 全部通过；
+  本地不执行 release build/package 或打包。
 - 未运行且未声称：release build/package、root/TUN/pf、WireGuard socket、
   真实 sing-box 采集、真机 Mi 10 验收。
 - 未修改 Linear，未合并，未发布。
