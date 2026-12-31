@@ -10,6 +10,7 @@ use crate::gateway::transport::{
 };
 use crate::gateway::wireguard_runtime::WireGuardRuntimeStatus;
 use anyhow::{bail, Context, Result};
+use proxybot_core::FlowEvidenceSnapshot;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -74,6 +75,8 @@ pub struct DaemonState {
     pub policy: TrafficPolicy,
     #[serde(default)]
     pub traffic: TrafficObservability,
+    #[serde(default)]
+    pub flow_evidence: FlowEvidenceSnapshot,
     pub tcp_active: usize,
     pub tcp_accepted: u64,
     pub tcp_completed: u64,
@@ -424,6 +427,7 @@ fn daemon_state_from_runtime(
             .collect(),
         policy: status.policy,
         traffic: status.traffic_observability(),
+        flow_evidence: status.flow_evidence.clone(),
         tcp_active: status.tcp_active,
         tcp_accepted: status.tcp_accepted,
         tcp_completed: status.tcp_completed,
@@ -939,6 +943,7 @@ mod tests {
             peers: Vec::new(),
             policy: TrafficPolicy::default(),
             traffic: TrafficObservability::default(),
+            flow_evidence: FlowEvidenceSnapshot::unavailable(),
             tcp_active: 0,
             tcp_accepted: 0,
             tcp_completed: 0,
@@ -1272,6 +1277,18 @@ mod tests {
         };
         state.http_captured = 2;
         state.https_captured = 1;
+        state.flow_evidence = FlowEvidenceSnapshot {
+            counters: proxybot_core::FlowEvidenceCounters {
+                l3_packets: Some(7),
+                l3_bytes: Some(700),
+                l4_flows: Some(2),
+                l4_packets: Some(6),
+                l4_bytes: Some(640),
+            },
+            freshness: proxybot_core::EvidenceFreshness::Live,
+            updated_at_ms: Some(1_234),
+            ..FlowEvidenceSnapshot::default()
+        };
         state
     }
 
@@ -1281,18 +1298,22 @@ mod tests {
         let json = serde_json::to_string(&state).unwrap();
         assert!(json.contains("\"traffic\""));
         assert!(json.contains("\"policy\""));
+        assert!(json.contains("\"flow_evidence\""));
         assert!(json.contains("\"updated_at_ms\":1234"));
         let parsed: DaemonState = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.traffic, state.traffic);
         assert_eq!(parsed.policy, state.policy);
+        assert_eq!(parsed.flow_evidence, state.flow_evidence);
 
         let mut legacy = serde_json::to_value(&state).unwrap();
         let object = legacy.as_object_mut().unwrap();
         object.remove("traffic");
         object.remove("policy");
+        object.remove("flow_evidence");
         let legacy: DaemonState = serde_json::from_value(legacy).unwrap();
         assert_eq!(legacy.traffic, TrafficObservability::default());
         assert_eq!(legacy.policy, TrafficPolicy::default());
+        assert_eq!(legacy.flow_evidence, FlowEvidenceSnapshot::unavailable());
     }
 
     #[test]
@@ -1309,6 +1330,15 @@ mod tests {
             events: Vec::new(),
             policy: TrafficPolicy::new(false),
             traffic_updated_at_ms: 30,
+            flow_evidence: FlowEvidenceSnapshot {
+                counters: proxybot_core::FlowEvidenceCounters {
+                    l3_packets: Some(4),
+                    ..proxybot_core::FlowEvidenceCounters::default()
+                },
+                freshness: proxybot_core::EvidenceFreshness::Live,
+                updated_at_ms: Some(30),
+                ..FlowEvidenceSnapshot::default()
+            },
             http_captured: 2,
             https_captured: 1,
             dns_queries: 3,
@@ -1328,6 +1358,7 @@ mod tests {
         };
         let record = daemon_state_from_runtime(&status, 42, "cmd", "started");
         assert_eq!(record.policy, status.policy);
+        assert_eq!(record.flow_evidence, status.flow_evidence);
         assert_eq!(record.traffic.policy, TransportTrafficPolicy::wireguard());
         assert_eq!(
             record.traffic.policy.quic,

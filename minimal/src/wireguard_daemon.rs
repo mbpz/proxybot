@@ -139,6 +139,7 @@ mod tests {
             peers: Vec::new(),
             policy: TrafficPolicy::default(),
             traffic: TrafficObservability::default(),
+            flow_evidence: proxybot_core::FlowEvidenceSnapshot::unavailable(),
             tcp_active: 0,
             tcp_accepted: 0,
             tcp_completed: 0,

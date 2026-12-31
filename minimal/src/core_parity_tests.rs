@@ -693,6 +693,7 @@ fn sample_wireguard_status(
         events: Vec::new(),
         policy: crate::gateway_transport::TrafficPolicy::new(false),
         traffic_updated_at_ms: 1_500,
+        flow_evidence: proxybot_core::FlowEvidenceSnapshot::unavailable(),
         http_captured: 2,
         https_captured: 1,
         dns_queries: 4,
