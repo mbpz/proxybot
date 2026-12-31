@@ -21,11 +21,11 @@ verification, and physical-device/root-isolated acceptance. Hosted CI is not
 physical-device evidence.
 
 **FULLTEST-T10 / MIN-81 platform and browser coverage matrix (2026-12-31,
-audit baseline `main@954b49d`, T01 acceptance baseline `main@7e74494`):**
+audit baseline `main@e6abdf2`, T01 acceptance baseline `main@7e74494`):**
 `docs/status/2026-12-31-t10-platform-browser-coverage-matrix.md`
 (machine-readable ledger `docs/status/evidence/t10/platform-coverage-matrix.json`,
 generated/checked by `scripts/t10_platform_matrix.py`; 50 cells:
-23 PASS / 3 FAIL / 6 BLOCKED / 4 NOT_APPLICABLE / 3 CANCELED /
+22 PASS / 4 FAIL / 6 BLOCKED / 4 NOT_APPLICABLE / 3 CANCELED /
 11 UNEXECUTED). Non-PASS cells keep their reasons and the cells still
 depending on MIN-77 / 78 / 82 / 84 / 85 / 86 are listed with their final
 evidence slots.
