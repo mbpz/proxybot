@@ -14,6 +14,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import plistlib
 import re
 import struct
 import sys
@@ -22,7 +23,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 INVENTORY_SCRIPT = ROOT / ".github/scripts/desktop_release_inventory.py"
+PACKAGE_SCRIPT = ROOT / ".github/scripts/desktop_release_package.py"
 APP_RESOURCES = "ProxyBot.app/Contents/Resources/"
+APP_INFO_PLIST = "ProxyBot.app/Contents/Info.plist"
 GATEWAY_HOST_APP_PATH = "bin/proxybot"
 GATEWAY_HOST_BUNDLE_PATH = APP_RESOURCES + GATEWAY_HOST_APP_PATH
 GATEWAY_HOST_KIND = "bundled-lite-cli-sidecar"
@@ -74,6 +77,133 @@ def load_inventory_module():
     return module
 
 
+def load_package_module():
+    """Load the package verifier so both verifiers share the trusted tag grammar."""
+    scripts_dir = str(Path(__file__).resolve().parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    spec = importlib.util.spec_from_file_location("desktop_release_package", PACKAGE_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def parse_archive_release_status(text: str) -> dict[str, str]:
+    """Read the trusted tag/version/commit/preview line from RELEASE-STATUS.txt."""
+    for line in text.splitlines():
+        if not line.startswith("tag="):
+            continue
+        fields: dict[str, str] = {}
+        for token in line.split():
+            if "=" not in token:
+                fail(f"Preview archive RELEASE-STATUS.txt metadata token is malformed: {token!r}")
+            key, value = token.split("=", 1)
+            if not key or not value:
+                fail("Preview archive RELEASE-STATUS.txt metadata key or value is empty")
+            fields[key] = value
+        return fields
+    fail("Preview archive RELEASE-STATUS.txt lacks the tag/version/commit metadata line")
+    raise AssertionError("unreachable")
+
+
+def validate_release_metadata(
+    manifest: dict,
+    top: dict[str, bytes],
+    app: dict[str, bytes],
+    app_contents: dict[str, bytes],
+    package_module,
+) -> dict[str, str]:
+    """Bind manifest release/tag/preview identity to trusted archive metadata.
+
+    The package verifier parses the tag with the shared TAG_RE/parse_tag grammar
+    and then cross-checks it against the bundle Info.plist and archive
+    RELEASE-STATUS.txt, so a tampered manifest cannot self-certify its version.
+    """
+    release = manifest.get("release")
+    if not isinstance(release, dict):
+        fail("community Preview manifest release metadata is missing or invalid")
+    tag = release.get("tag")
+    version = release.get("version")
+    preview_number = release.get("previewNumber")
+    channel = release.get("channel")
+    commit = release.get("commit")
+    if not isinstance(tag, str) or not tag:
+        fail("community Preview manifest release.tag is missing or not a string")
+    if not isinstance(version, str) or not version:
+        fail("community Preview manifest release.version is missing or not a string")
+    if not isinstance(preview_number, str) or not preview_number:
+        fail("community Preview manifest release.previewNumber is missing or not a string")
+    if not isinstance(channel, str) or not channel:
+        fail("community Preview manifest release.channel is missing or not a string")
+    if not isinstance(commit, str) or not commit:
+        fail("community Preview manifest release.commit is missing or not a string")
+    if package_module.TAG_RE.fullmatch(tag) is None:
+        fail(f"community Preview manifest release.tag {tag!r} is not a valid desktop tag")
+    tag_version, tag_channel, tag_preview = package_module.parse_tag(tag)
+    if tag_channel != "preview" or not tag_preview:
+        fail("community Preview manifest release.tag is not a desktop preview tag")
+    if channel != tag_channel:
+        fail("community Preview manifest release.channel differs from release.tag channel")
+    if version != tag_version:
+        fail("community Preview manifest release.version differs from release.tag version")
+    if preview_number != tag_preview:
+        fail("community Preview manifest release.previewNumber differs from release.tag preview number")
+    source = manifest.get("source")
+    if (
+        not isinstance(source, dict)
+        or source.get("tag") != tag
+        or source.get("version") != version
+        or source.get("commit") != commit
+    ):
+        fail("community Preview manifest source mapping differs from release tag/version/commit")
+    bundle = manifest.get("bundle")
+    if not isinstance(bundle, dict) or bundle.get("version") != version:
+        fail("community Preview manifest bundle.version differs from release version")
+    archive = manifest.get("archive")
+    expected_archive_name = f"proxybot-desktop-{version}-{tag_channel}-macos-arm64.tar.gz"
+    if not isinstance(archive, dict) or archive.get("name") != expected_archive_name:
+        fail(
+            "community Preview manifest archive name differs from the tag-derived "
+            f"expected {expected_archive_name!r}"
+        )
+    info_raw = app_contents.get(APP_INFO_PLIST)
+    if not isinstance(info_raw, (bytes, bytearray)):
+        fail("Preview app bundle Info.plist is missing")
+    try:
+        info = plistlib.loads(bytes(info_raw))
+    except (plistlib.InvalidFileException, ValueError) as error:
+        fail(f"Preview app bundle Info.plist is unreadable: {error}")
+    if (
+        not isinstance(info, dict)
+        or info.get("CFBundleShortVersionString") != version
+        or info.get("CFBundleVersion") != version
+    ):
+        fail("Preview app bundle Info.plist version differs from release version")
+    status_raw = top.get("RELEASE-STATUS.txt")
+    if not isinstance(status_raw, (bytes, bytearray)):
+        fail("Preview archive is missing RELEASE-STATUS.txt release metadata")
+    status = parse_archive_release_status(bytes(status_raw).decode("utf-8", errors="replace"))
+    if (
+        status.get("tag") != tag
+        or status.get("version") != version
+        or status.get("commit") != commit
+        or status.get("channel") != channel
+        or status.get("preview") != preview_number
+    ):
+        fail("Preview archive RELEASE-STATUS.txt metadata differs from the release manifest")
+    app_status = app.get("RELEASE-STATUS.txt")
+    if app_status is not None and app_status != status_raw:
+        fail("Preview app bundle RELEASE-STATUS.txt differs from the archive copy")
+    return {
+        "tag": tag,
+        "version": version,
+        "channel": channel,
+        "previewNumber": preview_number,
+        "commit": commit,
+    }
+
+
 def validate_policy(policy_path: Path) -> int:
     module = load_inventory_module()
     result = module.load_community_release_policy(policy_path)
@@ -97,8 +227,14 @@ def verify_artifact(artifact_dir: Path, policy_path: Path) -> int:
     if not manifest_path.is_file():
         fail("missing release-manifest.json")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    release = manifest.get("release") or {}
-    signing = manifest.get("signing") or {}
+    if not isinstance(manifest, dict):
+        fail("release-manifest.json must contain a JSON object")
+    release = manifest.get("release")
+    if not isinstance(release, dict):
+        fail("community Preview manifest release metadata is missing or invalid")
+    signing = manifest.get("signing")
+    if not isinstance(signing, dict):
+        fail("Preview manifest must be explicitly unsigned-preview-not-notarized")
     if release.get("channel") != "preview" or release.get("preview") is not True:
         fail("community policy only permits an explicitly unsigned Preview channel")
     if signing.get("status") != "unsigned-preview-not-notarized" or signing.get("unsigned") is not True:
@@ -143,6 +279,7 @@ def verify_artifact(artifact_dir: Path, policy_path: Path) -> int:
             fail("Preview checksum sidecar mismatch")
     top: dict[str, bytes] = {}
     app: dict[str, bytes] = {}
+    app_contents: dict[str, bytes] = {}
     modes: dict[str, int] = {}
     with tarfile.open(archive_path, "r:gz") as handle:
         for member in handle.getmembers():
@@ -152,8 +289,12 @@ def verify_artifact(artifact_dir: Path, policy_path: Path) -> int:
             modes[member.name] = member.mode
             if member.name.startswith(APP_RESOURCES):
                 app[member.name[len(APP_RESOURCES):]] = data
-            elif not member.name.startswith("ProxyBot.app/"):
+            if member.name.startswith("ProxyBot.app/"):
+                app_contents[member.name] = data
+            else:
                 top[member.name] = data
+    package_module = load_package_module()
+    validate_release_metadata(manifest, top, app, app_contents, package_module)
     required_top = set(policy_result["policy"]["requiredReleaseFiles"])
     required_top.update(policy_result["policy"]["requiredRawBundleFiles"])
     for path, expected_hash in policy_result["policy"]["requiredRawBundleFiles"].items():

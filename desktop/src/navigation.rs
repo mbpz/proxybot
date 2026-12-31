@@ -48,19 +48,21 @@ impl NavRoute {
         }
     }
 
-    pub fn placeholder_summary(self) -> &'static str {
+    pub fn shell_summary(self) -> &'static str {
         match self {
-            Self::Traffic => {
-                "流量列表（真实 Engine 快照）：元数据虚拟列表，不包含请求/响应 Body 或认证头。"
-            }
-            Self::Devices => {
-                "设备/Sources（真实 Engine 快照）：仅展示脱敏摘要，不展示私钥或 Peer 配置。"
-            }
-            Self::Gateway => {
-                "Gateway 状态（真实 Engine 查询）：完整控制留待 D4/D5，危险操作走 typed bridge。"
-            }
-            Self::Setup => "设置与诊断：profile 租约边界、CA/代理信息摘要与脱敏诊断复制。",
+            Self::Traffic => "流量记录与实时捕获",
+            Self::Devices => "设备与来源摘要",
+            Self::Gateway => "网关状态与兼容性检查",
+            Self::Setup => "代理设置、公开 CA 与诊断信息",
         }
+    }
+
+    /// Routes whose first full-body build exceeds the 60Hz input→frame budget on the
+    /// release reference host (measured: Gateway ≈ 40ms, Setup ≈ 38ms cold; Devices
+    /// ≈ 14ms and Traffic already fit). Only these paint a one-frame route shell; the
+    /// other routes render their complete page on the input's own frame.
+    pub fn defers_page_body(self) -> bool {
+        matches!(self, Self::Gateway | Self::Setup)
     }
 
     pub fn from_id(id: &str) -> Option<Self> {
@@ -82,5 +84,29 @@ mod tests {
             assert_eq!(NavRoute::from_id(route.id()), Some(route));
         }
         assert_eq!(NavRoute::from_id("missing"), None);
+    }
+
+    #[test]
+    fn only_heavy_pages_defer_and_shell_summary_is_user_facing() {
+        for route in NavRoute::ALL {
+            let summary = route.shell_summary();
+            assert!(!summary.is_empty());
+            for internal in ["D4", "D5", "typed bridge", "留待", "profile 租约"] {
+                assert!(
+                    !summary.contains(internal),
+                    "{route:?} shell summary contains internal placeholder text {internal:?}: {summary}"
+                );
+            }
+        }
+        let deferred: Vec<NavRoute> = NavRoute::ALL
+            .into_iter()
+            .filter(|route| route.defers_page_body())
+            .collect();
+        assert_eq!(deferred, vec![NavRoute::Gateway, NavRoute::Setup]);
+        assert_eq!(NavRoute::Gateway.shell_summary(), "网关状态与兼容性检查");
+        assert_eq!(
+            NavRoute::Setup.shell_summary(),
+            "代理设置、公开 CA 与诊断信息"
+        );
     }
 }

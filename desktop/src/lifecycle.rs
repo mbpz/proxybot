@@ -1,7 +1,7 @@
 //! Window/app lifecycle: setup, poll, typed quit/close cleanup and auto-exit wake.
 
 use crate::RUNE_REV;
-use crate::app::{AppState, Phase, ToastKind};
+use crate::app::{AppState, PageRevealStep, Phase, ToastKind};
 use crate::diagnostics::DiagLevel;
 use crate::navigation::NavRoute;
 use crate::redaction::RedactedText;
@@ -69,6 +69,16 @@ pub fn poll(state: &mut AppState, _dt: f64, tx: &mut Tx) -> bool {
     }
     if state.lifecycle.exit_requested || state.is_closing() {
         return changed;
+    }
+    // Route-change progressive reveal: keep the input's encoded frame to the cheap
+    // shell, schedule the immediate follow-up frame, then build the full page body.
+    match state.advance_page_reveal() {
+        PageRevealStep::ShellFrame => {
+            changed = true;
+            tx.wake_after(std::time::Duration::ZERO);
+        }
+        PageRevealStep::FullFrame => changed = true,
+        PageRevealStep::Idle => {}
     }
     let batch = state.config.bridge.poll_batch.max(1);
     if state.apply_bridge_events(batch) {

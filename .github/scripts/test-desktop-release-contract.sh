@@ -1179,6 +1179,53 @@ if python3 "$COMMUNITY_SCRIPT" verify-artifact --artifact-dir "$TMP/community-ar
   fail "community artifact verifier accepted signed/notarized claims"
 fi
 grep -q 'must be explicitly unsigned-preview-not-notarized' "$TMP/community-artifact-signed.out" || fail "community signed-claim diagnostic missing"
+python3 - "$COMMUNITY_SCRIPT" "$POLICY" "$PACKAGE" "$TMP" "$PACKAGE_OUT" <<'PY'
+import json, pathlib, shutil, subprocess, sys
+community, policy, package, tmp, package_out = sys.argv[1:6]
+tmp = pathlib.Path(tmp)
+package_out = pathlib.Path(package_out)
+base = json.loads((package_out / "release-manifest.json").read_text())
+
+def run_case(label, mutate, needle):
+    dest = tmp / f"community-meta-{label}"
+    shutil.copytree(package_out, dest)
+    doc = json.loads((dest / "release-manifest.json").read_text())
+    mutate(doc)
+    (dest / "release-manifest.json").write_text(json.dumps(doc, indent=2) + "\n")
+    proc = subprocess.run(
+        [sys.executable, community, "verify-artifact", "--artifact-dir", str(dest), "--policy", policy],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    output = proc.stdout + proc.stderr
+    assert proc.returncode != 0, f"{label}: community verifier accepted tampered manifest: {output}"
+    assert "DESKTOP_COMMUNITY_POLICY_BLOCKED:" in output, (label, output)
+    assert needle in output, (label, needle, output)
+    print(f"negative community metadata {label} rejected")
+
+cases = [
+    ("version", lambda d: d["release"].__setitem__("version", "9.9.9"), "release.version differs"),
+    ("tag", lambda d: d["release"].__setitem__("tag", "desktop-v0.0.1-preview.9"), "differs from release.tag"),
+    ("preview-number", lambda d: d["release"].__setitem__("previewNumber", "9"), "release.previewNumber differs"),
+    ("missing-version", lambda d: d["release"].pop("version"), "release.version is missing"),
+    ("missing-tag", lambda d: d["release"].pop("tag"), "release.tag is missing"),
+    ("missing-preview-number", lambda d: d["release"].pop("previewNumber"), "release.previewNumber is missing"),
+    ("type-version", lambda d: d["release"].__setitem__("version", 1), "release.version is missing or not a string"),
+    ("type-tag", lambda d: d["release"].__setitem__("tag", {}), "release.tag is missing or not a string"),
+    ("type-preview-number", lambda d: d["release"].__setitem__("previewNumber", 1), "release.previewNumber is missing or not a string"),
+]
+for label, mutate, needle in cases:
+    run_case(label, mutate, needle)
+dest = tmp / "community-meta-version"
+proc = subprocess.run(
+    [sys.executable, package, "verify", "--artifact-dir", str(dest), "--channel", "preview"],
+    capture_output=True, text=True, encoding="utf-8", errors="replace",
+)
+assert proc.returncode != 0 and "DESKTOP_RELEASE_BLOCKED:" in proc.stderr, (
+    proc.returncode, proc.stdout, proc.stderr,
+)
+print("combined package verify still rejects manifest version tamper")
+PY
+pass "community artifact verifier rejects manifest release.version/tag/previewNumber tamper and missing/wrong-type fields; package verify preserved"
 python3 - "$PACKAGE_OUT" "$TAG" "$VERSION" "$COMMIT" "$TMP/inventory/THIRD_PARTY_INVENTORY.json" <<'PY'
 import hashlib, json, plistlib, tarfile, sys
 from pathlib import Path
