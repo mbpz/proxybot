@@ -41,7 +41,9 @@
             "https://github.com/mbpz/proxybot/actions/runs/52901535291"
           ],
           "limitations": "gate 使用临时 profile/随机端口；root/TUN/pf/SingBox 真实后端与物理手机不在 T02 范围（见 MIN-77/78/86）；T13 人工键盘/IME/读屏按监督 2026-12-31 20:12 指示属当前验收范围外（见 mac-arm64-desktop-t13-manual）；验收基线为 7e74494，而非当前审计基线 dc9d228。",
-          "relatedIssues": ["MIN-84"]
+          "relatedIssues": [
+            "MIN-84"
+          ]
         },
         {
           "id": "mac-arm64-desktop-t08",
@@ -74,7 +76,9 @@
             "https://github.com/mbpz/proxybot/actions/runs/52929765054"
           ],
           "limitations": "本格只证明 main@80426e7 候选工件该预算子集 PASS（4/4 轮），不得写成最终候选整体 PASS。MIN-82 已 Done；预算与脚本未放宽；历史区别保留：Preview.5 FAIL（input p95 18.699/18.362ms）、7e74494 2/2 PASS、main@5dc8389 2/4 轮间歇 FAIL（既有尾延迟 scripted_over_budget_frames=1/180，run1/run3 FAIL）、main@80426e7（含 #63 渐进 reveal）4/4 轮 PASS、每轮 scripted_over_budget_frames=0/180。当前审计基线为 main@236fb43；最终候选冻结后须以 FINAL_COMMIT 工件复跑。",
-          "relatedIssues": ["MIN-82"]
+          "relatedIssues": [
+            "MIN-82"
+          ]
         },
         {
           "id": "mac-arm64-desktop-t11-scale",
@@ -91,7 +95,9 @@
             "https://github.com/mbpz/proxybot/actions/runs/52916815283"
           ],
           "limitations": "本格仅证明 main@80426e7 候选工件的 100k/40 请求子集；100k headless 4.23s/RSS 147 MB；40 连续真实请求 40 received/37 inserted/3 dup/0 overflow；MIN-82 已 Done，长稳/60 分钟证据见 2026-12-31-min82-fixed-artifact-soak.md；不替代最终整体 PASS 或其他平台。",
-          "relatedIssues": ["MIN-82"]
+          "relatedIssues": [
+            "MIN-82"
+          ]
         },
         {
           "id": "mac-arm64-desktop-t11-soak",
@@ -111,7 +117,9 @@
             "https://github.com/mbpz/proxybot/actions/runs/52931265972"
           ],
           "limitations": "MIN-82 已 Done；本格证据范围：Lite 954b49d 重建 CI arm64 工件 + Desktop e6abdf2 CI 工件。1,800 轮 PASS（214.6s；旧 80426e7 1800 轮 FAIL 保留为历史）；60 分钟单 daemon 墙钟 29,646 轮，测试末尾旧行数断言失败已归类为历史并明确不伪写 PASS，保留窗口改由 5,200 轮 PASS（621.57s，最新 5,000 条保留/逐 path 校验）直接验证；GUI 60 分钟高负载真实窗口 PASS（14,398 事件/174,644 帧/11512 导航/120 资源样本无单调增长/正常清理与端口释放）。联合并发（HTTPS/WSS/TLS/多 capture/Gateway）未单独成表，本格不宣称未取证的组合结果；不替代 T13 人工无障碍/物理键盘/读屏（当前验收范围外），也不代表其他平台或最终候选。",
-          "relatedIssues": ["MIN-82"]
+          "relatedIssues": [
+            "MIN-82"
+          ]
         },
         {
           "id": "mac-arm64-desktop-t13-auto",
@@ -131,7 +139,9 @@
             "https://linear.app/mini4ai/issue/MIN-84"
           ],
           "limitations": "MIN-84/T13 已 Done（按监督 2026-12-31 20:12 更新后的默认发布门禁：保留 954b49d 最终 main CI 工件自动化错误/恢复/窄窗/长反馈/坏 sidecar/doctor/CA 页证据；文档版本一致性已在长期 main 236fb43 验证）。真实物理键盘焦点、中文 IME、VoiceOver/读屏/TCC 属 outside-default-gate/当前验收范围外（见 mac-arm64-desktop-t13-manual，保持 UNEXECUTED，不写 PASS）；不写人工无障碍 PASS，不替代其他平台或最终候选。",
-          "relatedIssues": ["MIN-84"]
+          "relatedIssues": [
+            "MIN-84"
+          ]
         },
         {
           "id": "mac-arm64-desktop-t13-manual",
@@ -146,7 +156,9 @@
             "https://linear.app/mini4ai/issue/MIN-84"
           ],
           "limitations": "按监督 2026-12-31 20:12 更新后的默认门禁，MIN-84/T13 已 Done；真实物理键盘 Tab/Shift+Tab/Return/Space/Esc、焦点可见与顺序、剪贴板、中文 IME 组词/提交、VoiceOver/读屏遍历、真实窗口截图/TCC 授权属 outside-default-gate，保持 UNEXECUTED，不写 PASS。headless/AX tree 不能替代真实 OS 输入、IME 与读屏；T13 自动化子集见 mac-arm64-desktop-t13-auto。",
-          "relatedIssues": ["MIN-84"],
+          "relatedIssues": [
+            "MIN-84"
+          ],
           "blockedBy": null
         },
         {
@@ -194,7 +206,9 @@
             "https://github.com/mbpz/proxybot/actions/runs/52916865644"
           ],
           "limitations": "MIN-82 已 Done；本格仅证明 main@80426e7 候选工件的短/中等 soak（4 passed/约 52s，非小时级），其修复后 1,800 轮/60 分钟 daemon/5,200 轮与 Desktop GUI 60 分钟证据见 mac-arm64-lite-t11-r10b-long 与 mac-arm64-desktop-t11-soak；不替代其他平台或最终候选。",
-          "relatedIssues": ["MIN-82"]
+          "relatedIssues": [
+            "MIN-82"
+          ]
         },
         {
           "id": "mac-arm64-lite-t11-r10b-long",
@@ -212,7 +226,9 @@
             "https://github.com/mbpz/proxybot/actions/runs/52927942138"
           ],
           "limitations": "MIN-82 已 Done；根因：boringtun 外部 limiter 需调用方 reset_count()，Worker 未复位；修复 14ff55e（PR #73 合并 main@954b49d）后用精确 commit 的 CI 新工件复跑：1,800 轮 PASS（214.6s，HTTP/TCP/DNS 各 1,800、active/dropped/failures 0）、单 daemon 60 分钟墙钟 29,646 轮（旧末尾行数断言失败保留为历史，不伪写 PASS）、5,200 轮保留窗口回归 PASS（621.57s，最新 5,000 条窗口校验）；修复前 80426e7 的 1,800 轮 FAIL 保留为历史；raw 日志已归档 docs/status/evidence/min82/2026-12-31-fixed-artifact-soak/；不替代其他平台或最终总体 PASS。",
-          "relatedIssues": ["MIN-82"]
+          "relatedIssues": [
+            "MIN-82"
+          ]
         },
         {
           "id": "mac-arm64-gateway-root-ci",
@@ -221,7 +237,7 @@
           "acceptanceClass": "auto-covered",
           "artifact": "root Gateway CI 修复后全绿：run 52968324435（PR #91 head fec6fb9，代码/workflow 等价于 main@9a8ada3）SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、peer matrix 46/46、Section E external PF reference ownership 全 PASS、artifact gateway-root-validation-52968324435-1）；run 52966066778（PR #90 head dbee407/c4e99c9）SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、Section E 全 PASS、artifact gateway-root-validation-52966066778-1）；main@9a8ada3 root run 52969406498 状态：pending/queued（已派发，收口时尚未完成；在此之前不宣称 main 9a8ada3 root PASS，以等价代码绿色 run 52968324435 与 52966066778 作为修复证据）。历史 main@236fb43 run 52964317326 FAILED（PASS=239 FAIL=2，Section E external PF reference ownership）已由 PR #90 修复（dbee407 清除已释放 PF token/pf_active，旧 clean-stopped state 启动前清理 stale token），保留为失败历史；更早 e6abdf2 run 52929764216 FAIL 已由 PR #80 修复（850eba2 run 52936754088 PASS=204 FAIL=0）",
           "environment": "GitHub-hosted ephemeral macOS arm64 VM（CI，非物理 Mac）；root",
-          "issue": "MIN-78 / T07（In Progress）+ MIN-77 / T06（In Progress）",
+          "issue": "MIN-78 / T07（Done）（Done）+ MIN-77 / T06（In Progress）",
           "evidence": [
             "https://github.com/mbpz/proxybot/actions/runs/52968324435",
             "https://github.com/mbpz/proxybot/actions/runs/52966066778",
@@ -238,7 +254,11 @@
             "docs/gateway-release-acceptance-matrix.md"
           ],
           "limitations": "CI VM 证据不等于物理 Mac。root Gateway CI 在修复后全绿：PR #90 head dbee407/c4e99c9 run 52966066778 SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、Section E 全 PASS）；PR #91 head fec6fb9 run 52968324435 SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、peer matrix 46/46、Section E 全 PASS、artifact gateway-root-validation-52968324435-1）；fec6fb9 代码/workflow 与 main@9a8ada3 等价（PR #91 合并仅带入该已测分支；此后 618f500/3c63d5f 为 docs-only 提交）；fe703ae 仅与前序 236fb43 等价（后被 PR #90/#91 修复替代）。main@9a8ada3 root run 52969406498 状态：pending/queued（已派发，收口时尚未完成；在此之前不宣称 main 9a8ada3 root PASS，以等价代码绿色 run 52968324435 与 52966066778 作为修复证据）。历史 main@236fb43 run 52964317326 FAILED（PASS=239 FAIL=2，仅 Section E external PF reference ownership：`stop disabled PF despite external enable reference`、`external PF enable reference release rc=1`）已由 PR #90 修复（dbee407 清理已释放持久化 PF token/pf_active，避免后续 start 清理 stale token 时重复 -X；保留为失败历史，不再作为当前失败）；e6abdf2 run 52929764216 的 12 FAIL 已由 PR #80 修复（850eba2 run 52936754088 PASS=204 FAIL=0）并经 fe703ae run 52961631111 复验；历史 5dc8389 PASS=54/FAIL=0 只作历史。本格仅覆盖 GitHub-hosted ephemeral macOS arm64 VM 的 root/TUN/pf/launchd/外部 sing-box 控制面与合成 IPv6 route-to 子集；不覆盖物理 Mac root、Xiaomi 9 透明数据面、真实 IPv6 LAN/手机 IPv6、sleep/wake、Wi-Fi/CIDR 切换或高级 WireGuard 手机 VPN（这些分别见 mac-arm64-gateway-physical、xiaomi9-gateway、xiaomi9-t15、xiaomi9-wireguard 行，仍 BLOCKED/UNEXECUTED）。main@9a8ada3 的 root run 完成前以等价代码绿色 run 作为修复证据，不回填为 main 9a8ada3 已通过。",
-          "relatedIssues": ["MIN-77", "MIN-78"]
+          "relatedIssues": [
+            "MIN-77",
+            "MIN-78"
+          ],
+          "blockingIssues": []
         },
         {
           "id": "mac-arm64-gateway-wireguard-auto",
@@ -247,7 +267,7 @@
           "acceptanceClass": "auto-covered",
           "artifact": "验收基线 7e74494；Preview.5 工件 @ acb8f2b 只读 min53/min55 PASS（manifest entries=38 等）；engine runtime 19/19 等测试",
           "environment": "macOS 27.3.1 arm64 物理机运行 CI 工件 + debug/unit 测试；非物理手机",
-          "issue": "MIN-78 / T07（Todo；本格为自动/真实进程子集）",
+          "issue": "MIN-78 / T07（Done）（Done；自动/真实进程子集）",
           "evidence": [
             "docs/status/2026-12-31-t02-readonly-gates.md",
             "docs/status/2026-12-31-min78-t07-final-matrix.md",
@@ -255,7 +275,10 @@
             "https://github.com/mbpz/proxybot/actions/runs/52901535291"
           ],
           "limitations": "高级 WireGuard 是显式 opt-in VPN，不是普通 Wi-Fi-only 路径；物理手机 WireGuard 客户端互通尚未执行/无隔离设备（见 xiaomi9-wireguard，验收分类为当前承诺·阻塞发布，保持 UNEXECUTED）；不覆盖 root/TUN/pf 普通 SingBox 物理数据面（见 mac-arm64-gateway-physical）。",
-          "relatedIssues": ["MIN-78"]
+          "relatedIssues": [
+            "MIN-78"
+          ],
+          "blockingIssues": []
         },
         {
           "id": "mac-arm64-gateway-physical",
@@ -264,7 +287,7 @@
           "acceptanceClass": "release-blocking",
           "artifact": "main@3c63d5f（=9a8ada3 + PR #93 docs handoff；含 PR #90 PF token 修复 c4e99c9、PR #91 逐类 L3/L4 观测切片 fec6fb9、PR #75 handoff 修复、PR #80 root 修复）；root CI 修复后全绿：run 52968324435（PR #91 head fec6fb9，等价于 main@9a8ada3）SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、peer 46/46、Section E 全 PASS）与 run 52966066778（PR #90 head dbee407/c4e99c9）SUCCESS（PASS=241 FAIL=0、Section E 全 PASS）；main@9a8ada3 root run 52969406498 状态：pending/queued（已派发，收口时尚未完成；在此之前不宣称 main 9a8ada3 root PASS，以等价代码绿色 run 52968324435 与 52966066778 作为修复证据）；物理 Mac root/admin + Xiaomi 9 真机透明数据面复验尚未执行",
           "environment": "macOS 27.3.1 arm64 物理机（root/admin）+ Xiaomi 9 物理机（192.168.3.235 静态 IP）；物理链路",
-          "issue": "MIN-77 / T06（In Progress）+ MIN-78 / T07（In Progress）+ MIN-86 / T15（In Progress）",
+          "issue": "MIN-77 / T06（In Progress）+ MIN-78 / T07（Done）（Done）+ MIN-86 / T15（In Progress）",
           "evidence": [
             "https://github.com/mbpz/proxybot/actions/runs/52968324435",
             "https://github.com/mbpz/proxybot/actions/runs/52966066778",
@@ -285,8 +308,15 @@
             "https://linear.app/mini4ai/issue/MIN-86"
           ],
           "limitations": "历史失败（保留）：e6abdf2 现场复现 gateway 报 running 但 pfctl -s info=Disabled、流量普通转发不进 TUN、DB 无 Gateway 记录（手动 root pfctl -E 的带外捕获不算产品 PASS）、--client-ip 有效 token 被降级为 local_proxy/unknown；root CI 52929764216 FAIL（start/restart `gateway service did not reach running`；PASS=42 FAIL=12）。PR #75（701c4f5）修复 PF 启停/健康证明与 handoff data-dir 绑定；PR #80（850eba2）修复 pfctl -E stderr token/心跳清理（52936754088 PASS=204 FAIL=0）；PR #90（c4e99c9，head dbee407）修复已释放 PF token 重复 -X 导致外部 owner 丢失（root run 52966066778 SUCCESS，Section E 全 PASS）；PR #91 （fec6fb9）逐类 L3/L4 观测切片合并后 root run 52968324435 SUCCESS（PASS=241 FAIL=0、peer 46/46、Section E 全 PASS）；历史 main@236fb43 run 52964317326 FAILED 已修复，保留为历史。main@9a8ada3 root run 52969406498 状态：pending/queued（已派发，收口时尚未完成；在此之前不宣称 main 9a8ada3 root PASS，以等价代码绿色 run 52968324435 与 52966066778 作为修复证据）。当前 BLOCKED：物理 Mac root/admin（非 CI VM）与 Xiaomi 9 修复后 CI 工件（含 PF token 修复）的透明数据面/来源身份/停止恢复及 DHCP 恢复尚未执行，不能写 PASS；T15 按 ADR-0022 Accepted 的 M1 生效范围（owner 2026-12-31 选择 M1）仍因剩余 WP3–WP7 采集/路由结果/DNS/QUIC/真实 IPv6 LAN/条件明文与真机证据未完成而产品阻塞，不是范围未决（PR #91 逐类聚合计数切片不等于 T15 Done）；T14 清理另计。",
-          "relatedIssues": ["MIN-77", "MIN-78", "MIN-86"],
-          "blockingIssues": ["MIN-77", "MIN-78", "MIN-86"]
+          "relatedIssues": [
+            "MIN-77",
+            "MIN-78",
+            "MIN-86"
+          ],
+          "blockingIssues": [
+            "MIN-77",
+            "MIN-86"
+          ]
         },
         {
           "id": "mac-arm64-preview-gatekeeper-external",
@@ -516,7 +546,7 @@
           "acceptanceClass": "release-blocking",
           "artifact": "main@3c63d5f（=9a8ada3 + PR #93 docs handoff；含 PR #90 PF token 修复 c4e99c9、PR #91 逐类 L3/L4 观测切片 fec6fb9、PR #75 handoff 修复、PR #80 root 修复）；root CI 修复后全绿：run 52968324435（PR #91 head fec6fb9，等价于 main@9a8ada3）SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、peer 46/46、Section E 全 PASS）与 run 52966066778（PR #90 head dbee407/c4e99c9）SUCCESS（PASS=241 FAIL=0、Section E 全 PASS）；main@9a8ada3 root run 52969406498 状态：pending/queued（已派发，收口时尚未完成；在此之前不宣称 main 9a8ada3 root PASS，以等价代码绿色 run 52968324435 与 52966066778 作为修复证据）；Xiaomi 9 现场 run 曾复现缺陷（历史 FAIL 保留），修复后新 CI 工件上的 Xiaomi 9 物理机 root start/stop、真实透明捕获与身份复核尚未执行",
           "environment": "Xiaomi 9 物理机（静态 IP 192.168.3.235/24，Router=192.168.3.207，DNS=192.168.3.1，HTTP 代理=无，VPN=关）+ macOS arm64 物理 Mac root/admin；物理链路",
-          "issue": "MIN-77 / T06（Todo）+ MIN-78 / T07（Todo）+ MIN-86 / T15（In Progress）",
+          "issue": "MIN-77 / T06（Todo）+ MIN-78 / T07（Done）（Done）+ MIN-86 / T15（In Progress）",
           "evidence": [
             "https://github.com/mbpz/proxybot/actions/runs/52968324435",
             "https://github.com/mbpz/proxybot/actions/runs/52966066778",
@@ -538,8 +568,15 @@
             "https://linear.app/mini4ai/issue/MIN-86"
           ],
           "limitations": "历史 FAIL（保留并解释）：e6abdf2 现场发现 PF 未启用却报 running（手动 pfctl -E 才捕获，带外不算产品 PASS）、--client-ip token 被降级 local_proxy/unknown，root CI 52929764216 在 start/restart 报 `gateway service did not reach running`（PASS=42 FAIL=12）。PR #75（701c4f5）修复 PF 启停/健康证明与 handoff data-dir 绑定，PR #80（850eba2）修复 pfctl -E stderr token 与心跳清理（root CI 52936754088 PASS=204 FAIL=0）；PR #90（c4e99c9，head dbee407）修复已释放 PF token 重复 -X 导致外部 owner 丢失（root run 52966066778 SUCCESS，Section E 全 PASS）；PR #91（fec6fb9）逐类 L3/L4 观测切片合并后 root run 52968324435 SUCCESS（PASS=241 FAIL=0、peer 46/46、Section E 全 PASS）；历史 main@236fb43 run 52964317326 FAILED 已修复，保留为历史；main@9a8ada3 root run 52969406498 状态：pending/queued（已派发，收口时尚未完成；在此之前不宣称 main 9a8ada3 root PASS，以等价代码绿色 run 52968324435 与 52966066778 作为修复证据）。当前 BLOCKED：尚未在含 PF token 修复的新 CI 工件上完成 Xiaomi 9 物理机 root start/stop、真实透明捕获、source_type=gateway/handoff 身份复核、默认 unknown 与 --devices inferred 分层、停止/恢复与 DHCP 恢复，不能写 PASS。T15 按 ADR-0022 Accepted 的 M1 生效范围（产品 owner 2026-12-31 选择 M1；范围内所有流量至少 L3/L4 元数据，仅信任用户 CA 且不 pinning 时条件明文，pinned/E2E 仅元数据）仍因剩余 WP3–WP7 采集/路由结果/DNS/QUIC/真实 IPv6 LAN/条件明文与真机证据未完成而产品阻塞，不是范围未决（PR #91 逐类聚合计数切片不等于 T15 Done）；T14 清理另计。",
-          "relatedIssues": ["MIN-77", "MIN-78", "MIN-86"],
-          "blockingIssues": ["MIN-77", "MIN-78", "MIN-86"]
+          "relatedIssues": [
+            "MIN-77",
+            "MIN-78",
+            "MIN-86"
+          ],
+          "blockingIssues": [
+            "MIN-77",
+            "MIN-86"
+          ]
         },
         {
           "id": "xiaomi9-t15",
@@ -548,7 +585,7 @@
           "acceptanceClass": "release-blocking",
           "artifact": "main@3c63d5f（=9a8ada3 + PR #93 docs handoff；PR #90 PF token 修复、PR #91 逐类 L3/L4 观测计数 fec6fb9 已合并）；WP1 policy DTO（5dc8389）、WP2 flow schema（80426e7）、native WireGuard collector（79f260e）、WP2a TUN flow kernel PR #74（a33c40e，已合并 e6abdf2）、WP5 隔离 IPv6 TUN/pf inet6 route-to/聚合观测 PR #87 @ fe703ae（已合并 236fb43）、逐类 TUN L3/L4 观测计数 PR #91 @ fec6fb9（已合并 9a8ada3，15 类 FlowClass 聚合 per_class，仅包/字节，无端点/端口/payload/逐流记录）已合入；剩余 WP3–WP7 采集完整性/路由结果/DNS/QUIC/真实 IPv6 LAN/条件明文与真机矩阵未完成",
           "environment": "Xiaomi 9 物理机 + 物理 Mac root/admin；真机逐类矩阵未执行（产品未完成）",
-          "issue": "MIN-86 / T15（In Progress）+ MIN-77 / T06 + MIN-78 / T07",
+          "issue": "MIN-86 / T15（In Progress）+ MIN-77 / T06 + MIN-78 / T07（Done）",
           "evidence": [
             "docs/status/2026-12-31-min86-traffic-convergence.md",
             "docs/status/2026-12-31-min86-wireguard-flow-collector.md",
@@ -564,8 +601,15 @@
             "https://github.com/mbpz/proxybot/pull/91"
           ],
           "limitations": "M1 是 ADR-0022（Accepted）记录的产品 owner 2026-12-31 选择的生效范围：范围内所有到 ProxyBot Wi-Fi-only Gateway 的流量至少 L3/L4 包/流元数据；仅当客户端信任用户 CA 且不 pinning 时提供 HTTP/HTTPS 条件明文；pinned/E2E 仅元数据；范围外（蜂窝、同 LAN、组播/广播、发往 VPN 端点、未到网关）明示排除。M1 已生效，不再有待确认项，也不是范围未决。PR #91（bbd71a2/fec6fb9，已合并 9a8ada3）新增逐类 TUN L3/L4 观测计数切片（固定 15 类 FlowClass 聚合包/字节；无端点/端口/payload/逐流记录；不提供转发/丢弃结果、DNS/QUIC 明文、条件明文新增逻辑或真实 IPv6 LAN/手机 IPv6 验收），不等于 T15 Done。当前保持 BLOCKED/In Progress（产品未完成）的原因是 M1 的剩余 WP3–WP7 证据与实现未完成：逐类 L3/L4 采集完整性与可审计路由结果（当前 FlowOutcome=Unknown）、DNS/QUIC/其他协议、真实 IPv6 LAN/手机 IPv6/only/双栈/RA/sing-box 出站/无 bypass、条件明文与 pinning/不信任 CA 边界、以及 Xiaomi 9 真机逐类矩阵；PR #87 的 IPv6 切片已合并并在 root VM 合成 route-to 验证，但 runner en0 只有 link-local，无真实 IPv6 LAN/手机 IPv6 证据；pinned/E2E 不承诺应用层明文；当前无 T15 PASS 证据。",
-          "relatedIssues": ["MIN-77", "MIN-78", "MIN-86"],
-          "blockingIssues": ["MIN-77", "MIN-78", "MIN-86"]
+          "relatedIssues": [
+            "MIN-77",
+            "MIN-78",
+            "MIN-86"
+          ],
+          "blockingIssues": [
+            "MIN-77",
+            "MIN-86"
+          ]
         },
         {
           "id": "xiaomi9-wireguard",
@@ -574,15 +618,17 @@
           "acceptanceClass": "release-blocking",
           "artifact": "无（需单独 WireGuard 客户端/peer 导入/VPN 配置）",
           "environment": "Xiaomi 9 物理机；未执行（且属于 advanced/developer 路径，不应用于普通显式路径）",
-          "issue": "MIN-78 / T07（Todo）+ MIN-86 / T15",
+          "issue": "MIN-78 / T07（Done）（Done）+ MIN-86 / T15",
           "evidence": [
             "https://linear.app/mini4ai/issue/MIN-78",
             "docs/gateway-beta.md",
             "docs/status/2026-12-31-min78-t07-final-matrix.md"
           ],
           "limitations": "高级 WireGuard 是显式 opt-in VPN；普通用户 Wi-Fi-only 路径不采用 VPN。T07 要求的真机 WireGuard 客户端互通（隔离设备导入一次性 config/QR、真实握手、TCP80/443 捕获、DNS/53 relay、QUIC/IPv6 fail-closed、rotate-server 后 reissue 与清理）尚未执行，当前验收分类为当前承诺·阻塞发布（MIN-78 open），保持 UNEXECUTED，不能冒充物理互通 PASS。",
-          "relatedIssues": ["MIN-78"],
-          "blockingIssues": ["MIN-78"]
+          "relatedIssues": [
+            "MIN-78"
+          ],
+          "blockingIssues": []
         },
         {
           "id": "xiaomi9-t14",
@@ -598,8 +644,12 @@
             "docs/status/2026-12-31-t14-final-gate-prep.md"
           ],
           "limitations": "T14 是最终强制清理/签收门禁：必须在 T05/T06/T07/T15 等物理/特权测试完成后执行；当前 Mi9 补充轮清理记录（代理=无/DHCP/WIFI VALIDATED/用户 CA=0）不能替代最终门禁；最终需删除 ProxyBot 用户 CA 与下载物、恢复手机 DHCP/代理/VPN、宿主停止进程/释放端口/清理临时 profile/CA/DB、root 复核 pf anchors/forwarding。当前 BLOCKED（等待前置测试完成），验收分类为当前承诺·阻塞发布（MIN-85 open），不写 PASS。",
-          "relatedIssues": ["MIN-85"],
-          "blockingIssues": ["MIN-85"]
+          "relatedIssues": [
+            "MIN-85"
+          ],
+          "blockingIssues": [
+            "MIN-85"
+          ]
         },
         {
           "id": "xiaomi9-history-mi10",
@@ -649,7 +699,10 @@
             "https://linear.app/mini4ai/issue/MIN-77"
           ],
           "limitations": "无设备 BLOCKED；如未来有设备，标准 Wi‑Fi UI 可手动 IP/Router/DNS 并须记录/恢复 DHCP，不得以 UI 字段缺失判 NOT_APPLICABLE；Gateway 产品前置见 MIN-77/86。按监督 2026-12-31 20:12 指示属于当前验收范围外/BLOCKED（outside-acceptance），保持 BLOCKED，不写 PASS。",
-          "relatedIssues": ["MIN-77", "MIN-86"]
+          "relatedIssues": [
+            "MIN-77",
+            "MIN-86"
+          ]
         },
         {
           "id": "ios-safari",
@@ -671,13 +724,16 @@
           "acceptanceClass": "outside-acceptance",
           "artifact": "无",
           "environment": "iOS 物理设备不可用；无 WireGuard 客户端",
-          "issue": "MIN-78 / T07 + MIN-81 / T10",
+          "issue": "MIN-78 / T07（Done） + MIN-81 / T10",
           "evidence": [
             "https://linear.app/mini4ai/issue/MIN-81",
             "https://linear.app/mini4ai/issue/MIN-78"
           ],
           "limitations": "无设备、无高级 VPN 客户端；不冒充互通。按监督 2026-12-31 20:12 指示属于当前验收范围外/BLOCKED（outside-acceptance），保持 UNEXECUTED，不写 PASS。",
-          "relatedIssues": ["MIN-78"]
+          "relatedIssues": [
+            "MIN-78"
+          ],
+          "blockingIssues": []
         }
       ]
     },
@@ -713,7 +769,9 @@
             "https://linear.app/mini4ai/issue/MIN-77"
           ],
           "limitations": "若 OEM 标准 Wi‑Fi UI 支持静态 IP/网关则可按 T06 边界评估；不支持标准 UI 设置 Router/Gateway 才记该平台 BLOCKED/NOT_APPLICABLE 并写原因；当前无设备 UNEXECUTED，不预先断言；按监督 2026-12-31 20:12 指示属于当前验收范围外/BLOCKED（outside-acceptance），保持 UNEXECUTED，不写 PASS。",
-          "relatedIssues": ["MIN-77"]
+          "relatedIssues": [
+            "MIN-77"
+          ]
         },
         {
           "id": "android-pinned",
@@ -728,7 +786,9 @@
             "https://linear.app/mini4ai/issue/MIN-86"
           ],
           "limitations": "pinned/不信任用户 CA 客户端拒绝 MITM 或走 passthrough 是已知客户端限制；不关闭 TLS 安全、不 root/ADB/系统 CA/改 App；不承诺应用层明文。按 ADR-0022（Accepted）的 M1 生效范围，若流量进入 TUN 仅提供 L3/L4 元数据，条件明文仅在客户端信任用户 CA 且不 pinning 时成立。此为设计边界（NOT_APPLICABLE，不写通过），属于当前验收范围外（outside-acceptance）。",
-          "relatedIssues": ["MIN-86"]
+          "relatedIssues": [
+            "MIN-86"
+          ]
         }
       ]
     },
@@ -806,7 +866,9 @@
             "docs/status/2026-12-31-t02-readonly-gates.md"
           ],
           "limitations": "无桌面浏览器实测；不得把 Node/curl 测试当浏览器兼容性 PASS；Web UI 可用但需单独浏览器证据。按监督 2026-12-31 20:12 指示，桌面浏览器长时人工遍历不纳入当前验收，属于范围外/BLOCKED（outside-acceptance），保持 UNEXECUTED，不写 PASS。",
-          "relatedIssues": ["MIN-84"]
+          "relatedIssues": [
+            "MIN-84"
+          ]
         },
         {
           "id": "browser-other-clients",
@@ -843,7 +905,9 @@
             "https://github.com/mbpz/proxybot/actions/runs/52901535199"
           ],
           "limitations": "Minimal 全量 fmt 仍 exit 1（4 个既有漂移文件 28 处）已如实单列；Engine 6 个 ignored 为 r10/r10b 手动基准/soak，MIN-82 已 Done 并记录长稳证据；最终候选 tag/commit 若变更需在 FINAL_COMMIT 重跑 T01。",
-          "relatedIssues": ["MIN-82"]
+          "relatedIssues": [
+            "MIN-82"
+          ]
         },
         {
           "id": "cross-main-9a8ada3-ci",
@@ -913,7 +977,12 @@
       "title": "T06 小米9 Wi-Fi-only 透明 Gateway 旁路由",
       "state": "open",
       "linear": "https://linear.app/mini4ai/issue/MIN-77",
-      "affects": ["mac-arm64-gateway-root-ci", "mac-arm64-gateway-physical", "xiaomi9-gateway", "xiaomi9-t15"],
+      "affects": [
+        "mac-arm64-gateway-root-ci",
+        "mac-arm64-gateway-physical",
+        "xiaomi9-gateway",
+        "xiaomi9-t15"
+      ],
       "requiredFinalEvidence": "root CI 修复后已全绿：run 52966066778（PR #90 head dbee407/c4e99c9）SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、Section E 全 PASS）；run 52968324435（PR #91 head fec6fb9，代码/workflow 等价于 main@9a8ada3）SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、peer 46/46、Section E 全 PASS）；main@9a8ada3 root run 52969406498 状态：pending/queued（已派发，收口时尚未完成；在此之前不宣称 main 9a8ada3 root PASS，以等价代码绿色 run 52968324435 与 52966066778 作为修复证据）；仍需 Xiaomi 9 标准 Wi-Fi 静态 IP 配置下 Desktop/Lite 真实透明数据面（product 自启 PF、source_type=gateway、默认 unknown 与 --devices inferred 分层、停止/恢复与 DHCP 恢复）与物理 Mac root/admin 复验；T15 按 ADR-0022 Accepted 的 M1 生效范围补齐剩余 WP3–WP7 证据（PR #91 逐类聚合计数切片已合并但不等于 T15 Done）；T14 清理另计。",
       "evidenceSlot": "docs/status/evidence/t10/dependencies/MIN-77.md",
       "suggestion": "现场缺陷（PF 未启用却报 running；handoff token 被降级）已由 PR #75（701c4f5）修复；root CI PF token 回归（main@236fb43 52964317326 FAILED，PASS=239 FAIL=2，Section E 外部 PF owner 保留失败）已由 PR #90（c4e99c9，head dbee407，清除已释放 PF token/pf_active）修复，root run 52966066778 SUCCESS（PASS=241 FAIL=0、Section E 全 PASS），PR #91 合并后 run 52968324435 同样 SUCCESS（PASS=241 FAIL=0、peer 46/46、Section E 全 PASS，等价于 main 9a8ada3）；历史 236fb43 FAIL、e6abdf2 52929764216 FAIL 与 5dc8389 PASS 只作历史，不得用旧 PASS 或带外 pfctl -E 签收；物理 Mac/Xiaomi 9 真机透明数据面仍待执行（见 docs/status/2026-12-31-min77-t14-handoff.md），Xiaomi 9 行保持 BLOCKED/UNEXECUTED（当前承诺·阻塞发布）。"
@@ -921,19 +990,35 @@
     {
       "issue": "MIN-78",
       "title": "T07 Gateway 控制/策略/恢复与高级 WireGuard 功能矩阵",
-      "state": "open",
+      "state": "final",
       "linear": "https://linear.app/mini4ai/issue/MIN-78",
-      "affects": ["mac-arm64-gateway-root-ci", "mac-arm64-gateway-physical", "xiaomi9-gateway", "xiaomi9-wireguard", "xiaomi9-t15"],
+      "affects": [
+        "mac-arm64-gateway-root-ci",
+        "mac-arm64-gateway-physical",
+        "xiaomi9-gateway",
+        "xiaomi9-wireguard",
+        "xiaomi9-t15"
+      ],
       "requiredFinalEvidence": "root CI 修复后已全绿：run 52966066778（PR #90 head dbee407/c4e99c9）SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、Section E 全 PASS）；run 52968324435（PR #91 head fec6fb9，代码/workflow 等价于 main@9a8ada3）SUCCESS（PASS=241 FAIL=0、TEST COMPLETE PASS=22 FAIL=0、peer 46/46、Section E 全 PASS）；main@9a8ada3 root run 52969406498 状态：pending/queued（已派发，收口时尚未完成；在此之前不宣称 main 9a8ada3 root PASS，以等价代码绿色 run 52968324435 与 52966066778 作为修复证据）；仍需真实物理 Mac/root + Xiaomi 9 的普通 SingBox 数据面与控制/恢复复验；高级 WireGuard 物理互通（隔离 WireGuard 客户端/peer/VPN、握手、TCP80/443 捕获、DNS/53、QUIC/IPv6 fail-closed、rotate-server/reissue、清理）证据；历史 5dc8389 run 52909794357 PASS=54/FAIL=0 只作为旧提交的 CI VM 子集，e6abdf2 run 52929764216 FAIL 与 236fb43 run 52964317326 FAIL 保留为历史。",
       "evidenceSlot": "docs/status/evidence/t10/dependencies/MIN-78.md",
-      "suggestion": "PR #75/#80 修复 PF enable token、anchor/心跳清理与 handoff data-dir 绑定；PR #90（c4e99c9，head dbee407）修复已释放 PF token 重复 -X 导致外部 owner 丢失，root run 52966066778 SUCCESS（PASS=241 FAIL=0、Section E 全 PASS）；PR #91（fec6fb9，已合并 9a8ada3）后 root run 52968324435 SUCCESS（PASS=241 FAIL=0、peer 46/46、Section E 全 PASS，等价于 main 9a8ada3）；main@9a8ada3 root run 52969406498 状态：pending/queued（已派发，收口时尚未完成；在此之前不宣称 main 9a8ada3 root PASS，以等价代码绿色 run 52968324435 与 52966066778 作为修复证据）。物理 Mac/手机透明数据面与高级 WireGuard 手机互通仍阻塞（In Progress/Todo）；不得沿用旧 PASS 或放宽为假 Running；真机 WireGuard 互通行当前验收分类为当前承诺·阻塞发布（UNEXECUTED，不写 PASS）。"
+      "suggestion": "MIN-78/T07 已 Done（监督复核 PR #94 合并 561ebf0）；物理 Mac/Xiaomi 9 真机与高级 WireGuard 物理互通保留在 MIN-77/68/86 handoff，不冒充 PASS。",
+      "finalCommit": "561ebf0f6677c4132abbea1cf44c4ebccc61de94",
+      "finalEvidence": [
+        "docs/status/2026-12-31-min78-t07-closeout.md",
+        "docs/status/2026-12-31-min78-t07-final-matrix.md",
+        "docs/status/evidence/min78-t07/MANIFEST.sha256",
+        "https://github.com/mbpz/proxybot/pull/94"
+      ]
     },
     {
       "issue": "MIN-82",
       "title": "T11 性能、并发、长稳与资源上限",
       "state": "final",
       "linear": "https://linear.app/mini4ai/issue/MIN-82",
-      "affects": ["mac-arm64-desktop-t11-soak", "mac-arm64-lite-t11-r10b-long"],
+      "affects": [
+        "mac-arm64-desktop-t11-soak",
+        "mac-arm64-lite-t11-r10b-long"
+      ],
       "requiredFinalEvidence": "MIN-82 已 Done：Lite 954b49d 重建 CI trial run 52927942138（artifact 18315236546，binary 4470d8bd…）复跑 1,800 轮 PASS（214.6s）、单 daemon 60 分钟墙钟 29,646 轮（旧末尾行数断言失败保留为历史）、5,200 轮保留窗口 PASS（621.57s）；Desktop e6abdf2 CI trial run 52931265972（binary b5e4ca31…）真实窗口高负载 GUI 60 分钟 PASS（14,398 事件/174,644 帧/11512 导航/120 资源样本/正常清理与端口释放）；raw 日志与 summary 已归档 docs/status/evidence/min82/2026-12-31-fixed-artifact-soak/。旧 80426e7 1,800 轮 FAIL、Preview.5 FAIL 与 main@5dc8389 2/4 间歇 FAIL 历史保留；联合并发（HTTPS/WSS/TLS/多 capture/Gateway）未单独成表，本依赖不以未取证组合宣称 PASS。",
       "evidenceSlot": "docs/status/evidence/t10/dependencies/MIN-82.md",
       "suggestion": "MIN-82/T11 已 Done（领队确认）；最终证据已按现有仓库文件回填（fixed-artifact soak 报告/日志/summary + CI run 52927942138/52931265972），两个受影响行已转 PASS 且不再列为阻塞；历史失败与保留窗口旧断言失败仍如实保留。",
@@ -956,7 +1041,10 @@
       "title": "T13 错误态、恢复、无障碍、窄窗与用户文档一致性",
       "state": "final",
       "linear": "https://linear.app/mini4ai/issue/MIN-84",
-      "affects": ["mac-arm64-desktop-t13-auto", "mac-arm64-desktop-t13-manual"],
+      "affects": [
+        "mac-arm64-desktop-t13-auto",
+        "mac-arm64-desktop-t13-manual"
+      ],
       "requiredFinalEvidence": "MIN-84/T13 已 Done（PR #88 合并 02842e5，按监督 2026-12-31 20:12 更新后的默认门禁）：保留 954b49d 最终 main CI-only Desktop/Lite 工件自动化证据（错误/恢复/窄窗/长反馈/坏 sidecar/doctor/CA 页；MANIFEST 204/204 OK 只读复核；见 2026-12-31-min84-t13-closeout.md 与 2026-12-31-t13-final-main-954b49d.md）；文档版本一致性已在长期 main 236fb43 验证；真实物理键盘/焦点/中文 IME/VoiceOver/读屏/TCC 属 outside-default-gate，保持 UNEXECUTED，不写 PASS。",
       "evidenceSlot": "docs/status/evidence/t10/dependencies/MIN-84.md",
       "suggestion": "MIN-84/T13 已 Done（PR #88/dc9d228 已合并；建议由 supervisor/Linear 记录状态）；自动化子集 PASS 证据保留（954b49d CI-only Desktop/Lite 工件、文档版本一致性长期 main 验证），人工 a11y 为 outside-default-gate/UNEXECUTED 边界，不作为当前发布阻塞、不写 PASS。",
@@ -975,7 +1063,9 @@
       "title": "T14 强制最终门禁—手机与宿主恢复、敏感临时数据清理、最终签收",
       "state": "open",
       "linear": "https://linear.app/mini4ai/issue/MIN-85",
-      "affects": ["xiaomi9-t14"],
+      "affects": [
+        "xiaomi9-t14"
+      ],
       "requiredFinalEvidence": "在所有物理/特权测试（T05/T06/T07/T15 等）完成后，由机主按标准 UI 复核 Xiaomi 9 Wi‑Fi 恢复 DHCP/自动、代理=无、VPN=关、删除 ProxyBot 用户 CA 与手机下载物（保留无关 CA）；宿主停止全部测试进程、释放端口/lease、清理临时 profile/CA/DB/敏感证据、root 复核 pf anchors/forwarding；最终联网与恢复前后状态证据。",
       "evidenceSlot": "docs/status/evidence/t10/dependencies/MIN-85.md",
       "suggestion": "T14 当前 Todo/BLOCKED，验收分类为当前承诺·阻塞发布（MIN-85 open）；Mi9 一次补充轮清理记录（代理=无/DHCP/WIFI VALIDATED/用户 CA=0）不能替代在所有测试后的最终门禁；需等 T05/T06/T07/T15 物理/特权测试完成后再执行最终清理与签收。"
@@ -985,7 +1075,11 @@
       "title": "T15 全流量承诺差距—M1 生效范围的采集/路由与真机验收",
       "state": "open",
       "linear": "https://linear.app/mini4ai/issue/MIN-86",
-      "affects": ["mac-arm64-gateway-physical", "xiaomi9-gateway", "xiaomi9-t15"],
+      "affects": [
+        "mac-arm64-gateway-physical",
+        "xiaomi9-gateway",
+        "xiaomi9-t15"
+      ],
       "requiredFinalEvidence": "ADR-0022 已 Accepted，产品 owner 2026-12-31 选择 M1 为生效范围（范围内所有到 ProxyBot Wi-Fi-only Gateway 的流量至少 L3/L4 元数据；仅当客户端信任用户 CA 且不 pinning 时提供 HTTP/HTTPS 条件明文；pinned/E2E 仅元数据；范围外蜂窝/同 LAN/组播广播/发往 VPN 端点/未到网关明示排除）；M1 不再有待确认项。按 M1 补齐（PR #91 已合并逐类 TUN L3/L4 观测计数切片：仅 15 类 FlowClass 聚合包/字节，无端点/端口/payload/逐流记录，不提供路由结果/DNS/QUIC 明文/条件明文/IPv6 LAN/手机证据，不等于 T15 Done）：WP2b/WP3 逐类 L3/L4 采集完整性与可审计路由结果（forwarded/relayed/dropped；当前 FlowOutcome=Unknown）、WP4 DNS/QUIC/其他协议的真值与观测、WP5 真实 IPv6 LAN/手机 IPv6-only/双栈/RA/sing-box 出站/无 bypass、WP6 条件明文与 pinning/不信任 CA 边界、WP7 最新 CI 工件 + 真实 root 上下文 + Xiaomi 9 真机逐类矩阵与旁路证据；pinned/E2E 不冒充明文；不得把 root VM 合成 IPv6 route-to 或聚合观测写成真实 IPv6 LAN/手机 IPv6/M1 全流量 PASS。",
       "evidenceSlot": "docs/status/evidence/t10/dependencies/MIN-86.md",
       "suggestion": "已合并 WP1 policy DTO（5dc8389）、WP2 flow schema（80426e7）、native WireGuard collector（79f260e）、WP2a TUN flow kernel PR #74 @ a33c40e（已合并 e6abdf2）、WP5 隔离 IPv6 TUN/pf inet6 route-to/聚合观测 PR #87 @ fe703ae（已合并 236fb43）、PR #91 逐类 TUN L3/L4 观测计数切片 @ bbd71a2/fec6fb9（已合并 main@9a8ada3；15 类 FlowClass 聚合 per_class，仅聚合包/字节，无端点/端口/payload/逐流记录；不提供转发/丢弃结果、DNS/QUIC 明文、条件明文新增逻辑或真实 IPv6 LAN/手机 IPv6 验收）。M1 已生效（ADR-0022 Accepted，M1 为生效范围、不再有待确认项）。MIN-86/T15 仍 In Progress/产品阻塞于剩余 M1 WP3–WP7：采集完整性/可审计路由结果（当前 FlowOutcome=Unknown）/DNS/QUIC/真实 IPv6 LAN/条件明文边界/Xiaomi 9 真机逐类矩阵未完成；PR #91 切片不等于 T15 Done，当前无 T15 PASS 证据，T15 行保持 BLOCKED（当前承诺·阻塞发布）。"

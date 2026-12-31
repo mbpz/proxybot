@@ -1,10 +1,10 @@
 # MIN-78 / T07 final evidence slot
 
-- **State:** OPEN — awaiting final physical evidence
+- **State:** FINAL — MIN-78/T07 Done（PR #94 合并 `561ebf0`）
 - **Affects:** `mac-arm64-gateway-root-ci` (PASS，不再阻塞),
   `mac-arm64-gateway-physical` (BLOCKED), `xiaomi9-gateway` (BLOCKED),
   `xiaomi9-wireguard` (UNEXECUTED), `xiaomi9-t15` (BLOCKED)
-- **Current status:** In Progress/Todo for physical evidence. Host control/
+- **Current status:** Done（自动/真实进程/root VM 层；物理层交付 MIN-77/68/86 handoff）。Host control/
   recovery/policy and WireGuard automated/root CI VM layers passed:
   PR #75/#80 fixes; PR #90 (c4e99c9, head dbee407) fixed released PF token
   reuse / external PF owner loss: root run 52966066778 SUCCESS
