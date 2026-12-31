@@ -8,7 +8,11 @@ use crate::gateway::transport::{
     GatewayHealth, GatewayLifecycleSnapshot, GatewayRecoverySnapshot, GatewaySnapshot,
     GatewayStatus, TrafficObservability, TrafficPolicy, TransportCapabilities, TransportId,
 };
+use crate::gateway::tun_capture::{
+    unavailable_snapshot as unavailable_flow_snapshot, TunContextResolver, TunFlowHandle,
+};
 use anyhow::{anyhow, bail, Context, Result};
+use proxybot_core::FlowEvidenceSnapshot;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -68,6 +72,13 @@ struct State {
     handoff_generation: Option<u64>,
     #[serde(default)]
     handoff_file: String,
+    /// Aggregate-only L3/L4 observation summary. Full per-flow records stay
+    /// in bounded supervisor memory and are stripped before every write.
+    #[serde(default)]
+    flow_evidence: FlowEvidenceSnapshot,
+    /// Capture open/read/worker failure for diagnostics. Never endpoint data.
+    #[serde(default)]
+    flow_capture_error: Option<String>,
 }
 
 fn now_ms() -> i64 {
@@ -171,12 +182,63 @@ fn atomic_write(path: &Path, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
+fn state_json(state: &State) -> Result<Vec<u8>> {
+    let mut persisted = state.clone();
+    // Defense in depth: even if a caller accidentally attached an in-memory
+    // snapshot to State, only the aggregate freshness/counters reach disk.
+    persisted.flow_evidence.records.clear();
+    Ok(serde_json::to_vec_pretty(&persisted)?)
+}
+
 fn write_state(state: &State) -> Result<()> {
-    atomic_write(&state_path(), &serde_json::to_vec_pretty(state)?)
+    atomic_write(&state_path(), &state_json(state)?)
 }
 
 fn read_state() -> Option<State> {
     serde_json::from_str(&fs::read_to_string(state_path()).ok()?).ok()
+}
+
+/// Copy the current aggregate observation into supervisor state. Returns true
+/// when freshness or the capture error changed so the caller can persist the
+/// transition immediately instead of waiting for the next heartbeat.
+fn sync_flow_observation(state: &mut State, flow: &TunFlowHandle, dir: &Path) -> bool {
+    let previous_freshness = state.flow_evidence.freshness;
+    let previous_error = state.flow_capture_error.clone();
+    state.flow_evidence = flow.aggregate_snapshot();
+    if let Some(error) = flow.error() {
+        if state.flow_capture_error.as_deref() != Some(error.as_str()) {
+            state.flow_capture_error = Some(error);
+        }
+    }
+    let freshness_changed = state.flow_evidence.freshness != previous_freshness;
+    let error_changed = state.flow_capture_error != previous_error;
+    if error_changed {
+        if let Some(error) = state.flow_capture_error.as_deref() {
+            log_line(
+                dir,
+                "supervisor.log",
+                &format!("flow observation unavailable: {error}"),
+            );
+        }
+    }
+    freshness_changed || error_changed
+}
+
+/// Close the observation after PF routing has been removed. A clean stop keeps
+/// the last aggregate counters/freshness as stale for diagnosis; opening or
+/// read failures remain unavailable and never become live or zero.
+fn stop_flow_observation(state: &mut State, flow: &mut TunFlowHandle, dir: &Path) {
+    state.flow_evidence = flow.stop();
+    if let Some(error) = flow.error() {
+        if state.flow_capture_error.as_deref() != Some(error.as_str()) {
+            state.flow_capture_error = Some(error.clone());
+            log_line(
+                dir,
+                "supervisor.log",
+                &format!("flow observation stopped with error: {error}"),
+            );
+        }
+    }
 }
 
 const LOG_LIMIT: u64 = 2 * 1024 * 1024;
@@ -914,6 +976,8 @@ pub struct GatewayStatusDetails {
     pub heartbeat_age_secs: i64,
     pub recovery_status: String,
     pub recovery_errors: Vec<String>,
+    /// Aggregate-only L3/L4 observation summary; never per-flow endpoints.
+    pub flow_evidence: FlowEvidenceSnapshot,
     pub policy_summary: String,
     pub counters_summary: String,
     pub tun: String,
@@ -1272,6 +1336,8 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         block_quic: args.block_quic,
         handoff_generation: Some(handoff_generation),
         handoff_file: handoff_file.display().to_string(),
+        flow_evidence: unavailable_flow_snapshot(),
+        flow_capture_error: None,
     };
     if let Err(error) = handoff.write_key_file(&handoff_file, handoff_owner_uid()) {
         let _ = fs::remove_file(&handoff_file);
@@ -1384,6 +1450,21 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         log_line(&dir, "supervisor.log", &format!("ifconfig failed: {error}"));
         return finish_supervisor_recovery(&mut state, &dir, errors);
     }
+    // Open the payload-free TUN observer after the TUN exists and has its
+    // address, but before pf route-to starts steering phone traffic into it.
+    // An unavailable observer is recorded honestly and does not prevent the
+    // existing routing lifecycle from continuing.
+    let flow_resolver =
+        TunContextResolver::new(&state.cidr, args.client_ip.as_deref(), devices.as_deref());
+    let mut flow_capture = TunFlowHandle::open_pcap(&args.tun, flow_resolver);
+    sync_flow_observation(&mut state, &flow_capture, &dir);
+    if let Err(error) = write_state(&state) {
+        log_line(
+            &dir,
+            "supervisor.log",
+            &format!("persist flow capture start failed: {error:#}"),
+        );
+    }
     if let Err(error) = install_pf(&mut state, &dir) {
         let mut errors = Vec::new();
         if let Err(error) = child.kill() {
@@ -1393,6 +1474,9 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
             errors.push(format!("wait for sing-box: {error:#}"));
         }
         errors.extend(restore_network(&state, &dir));
+        // PF has been removed; close the observer afterwards so traffic
+        // leaving the route-to path is still observed until that point.
+        stop_flow_observation(&mut state, &mut flow_capture, &dir);
         state.exit_reason = Some("startup_failed".into());
         log_line(
             &dir,
@@ -1402,6 +1486,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         return finish_supervisor_recovery(&mut state, &dir, errors);
     }
 
+    sync_flow_observation(&mut state, &flow_capture, &dir);
     state.state = "running".into();
     state.last_heartbeat_at = now_ms();
     state.pf_active = pf_runtime_active();
@@ -1429,7 +1514,10 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
             state.exit_signal = signal;
             state.exit_reason = Some(reason.into());
             state.state = "recovering".into();
-            write_state(&state)?;
+            sync_flow_observation(&mut state, &flow_capture, &dir);
+            if let Err(error) = write_state(&state) {
+                recovery_errors.push(format!("persist recovering state: {error:#}"));
+            }
             log_line(
                 &dir,
                 "supervisor.log",
@@ -1440,6 +1528,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         if last_heartbeat.elapsed() >= Duration::from_secs(2) {
             state.last_heartbeat_at = now_ms();
             state.pf_active = pf_runtime_active();
+            sync_flow_observation(&mut state, &flow_capture, &dir);
             if !state.pf_active {
                 state.exit_reason = Some("pf_unhealthy".into());
                 state.state = "recovering".into();
@@ -1460,11 +1549,23 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
             }
             last_heartbeat = std::time::Instant::now();
         }
+        // Surface collector read/worker failures promptly, not only at the
+        // next two-second heartbeat.
+        if sync_flow_observation(&mut state, &flow_capture, &dir) {
+            if let Err(error) = write_state(&state) {
+                log_line(
+                    &dir,
+                    "supervisor.log",
+                    &format!("persist flow capture transition failed: {error:#}"),
+                );
+            }
+        }
         thread::sleep(Duration::from_millis(200));
     }
 
     log_line(&dir, "recovery.log", "network recovery start");
     recovery_errors.extend(restore_network(&state, &dir));
+    stop_flow_observation(&mut state, &mut flow_capture, &dir);
     finish_supervisor_recovery(&mut state, &dir, recovery_errors)
 }
 
@@ -2193,6 +2294,8 @@ pub fn status() -> Result<GatewayStatusReport> {
     }
     .to_string();
     let traffic = snapshot_from_state(&state).traffic;
+    let mut flow_evidence = state.flow_evidence.clone();
+    flow_evidence.records.clear();
     Ok(GatewayStatusReport::Present(Box::new(
         GatewayStatusDetails {
             display,
@@ -2205,6 +2308,7 @@ pub fn status() -> Result<GatewayStatusReport> {
             heartbeat_age_secs: heartbeat_age,
             recovery_status: state.recovery_status.clone(),
             recovery_errors: state.recovery_errors.clone(),
+            flow_evidence,
             policy_summary: traffic.policy_summary(),
             counters_summary: traffic.counters_summary(),
             tun: state.tun.clone(),
@@ -2501,6 +2605,8 @@ mod tests {
             block_quic: false,
             handoff_generation: None,
             handoff_file: String::new(),
+            flow_evidence: FlowEvidenceSnapshot::default(),
+            flow_capture_error: None,
         }
     }
 
@@ -2618,12 +2724,16 @@ mod tests {
         legacy.as_object_mut().unwrap().remove("handoff_file");
         legacy.as_object_mut().unwrap().remove("pf_enable_token");
         legacy.as_object_mut().unwrap().remove("pf_active");
+        legacy.as_object_mut().unwrap().remove("flow_evidence");
+        legacy.as_object_mut().unwrap().remove("flow_capture_error");
         let parsed: State = serde_json::from_value(legacy).unwrap();
         assert!(!parsed.block_quic);
         assert_eq!(parsed.handoff_generation, None);
         assert!(parsed.handoff_file.is_empty());
         assert_eq!(parsed.pf_enable_token, None);
         assert!(!parsed.pf_active);
+        assert_eq!(parsed.flow_evidence, FlowEvidenceSnapshot::unavailable());
+        assert_eq!(parsed.flow_capture_error, None);
         let legacy_snapshot = snapshot_from_state(&parsed);
         // A legacy running state cannot prove PF is active, so health fails
         // closed instead of preserving the old false-positive Running view.
@@ -2638,6 +2748,188 @@ mod tests {
             legacy_snapshot.traffic.counters_status,
             TrafficCountersStatus::Unknown
         );
+    }
+
+    struct IdleTunSource;
+
+    impl crate::gateway::tun_capture::TunPacketSource for IdleTunSource {
+        fn next_event(&mut self) -> crate::gateway::tun_capture::TunPacketSourceEvent {
+            thread::sleep(Duration::from_millis(5));
+            crate::gateway::tun_capture::TunPacketSourceEvent::Idle
+        }
+    }
+
+    struct FailTunSource;
+
+    impl crate::gateway::tun_capture::TunPacketSource for FailTunSource {
+        fn next_event(&mut self) -> crate::gateway::tun_capture::TunPacketSourceEvent {
+            crate::gateway::tun_capture::TunPacketSourceEvent::Failed(
+                "injected pcap read failure".into(),
+            )
+        }
+    }
+
+    #[test]
+    fn supervisor_flow_sync_tracks_live_stale_and_unavailable_without_fake_zero() {
+        let dir =
+            std::env::temp_dir().join(format!("proxybot-gw-flow-sync-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let mut state = test_state("running");
+        state.flow_evidence = unavailable_flow_snapshot();
+        let resolver = TunContextResolver::new("192.0.2.0/24", Some("192.0.2.10"), None);
+        let mut flow =
+            TunFlowHandle::from_source(IdleTunSource, pcap::Linktype::NULL, resolver.clone());
+        assert!(sync_flow_observation(&mut state, &flow, &dir));
+        assert_eq!(
+            state.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Live
+        );
+        assert!(state.flow_evidence.records.is_empty());
+        assert_eq!(state.flow_evidence.counters.l3_packets, None);
+        assert_eq!(state.flow_evidence.counters.l4_flows, None);
+        assert_eq!(state.flow_evidence.updated_at_ms, None);
+        // No packet arrived: a heartbeat must stay live-idle without fake zeros.
+        assert!(!sync_flow_observation(&mut state, &flow, &dir));
+        assert_eq!(state.flow_evidence.counters.l3_packets, None);
+        assert_eq!(state.flow_evidence.updated_at_ms, None);
+
+        stop_flow_observation(&mut state, &mut flow, &dir);
+        assert_eq!(
+            state.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Stale
+        );
+        assert_eq!(state.flow_evidence.counters.l3_packets, None);
+
+        let mut failed = TunFlowHandle::from_source(FailTunSource, pcap::Linktype::NULL, resolver);
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while failed.error().is_none() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "collector did not fail"
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
+        sync_flow_observation(&mut state, &failed, &dir);
+        assert_eq!(
+            state.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Unavailable
+        );
+        assert_eq!(state.flow_evidence.counters.l3_packets, None);
+        assert_eq!(state.flow_evidence.counters.l4_flows, None);
+        assert!(state
+            .flow_capture_error
+            .as_deref()
+            .unwrap()
+            .contains("injected pcap read failure"));
+        stop_flow_observation(&mut state, &mut failed, &dir);
+        assert_eq!(
+            state.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Unavailable
+        );
+
+        let mut open_failed = TunFlowHandle::unavailable("open BPF failed: permission denied");
+        state.flow_capture_error = None;
+        sync_flow_observation(&mut state, &open_failed, &dir);
+        assert_eq!(
+            state.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Unavailable
+        );
+        assert_eq!(state.flow_evidence.counters.l4_flows, None);
+        assert!(state
+            .flow_capture_error
+            .as_deref()
+            .unwrap()
+            .contains("permission denied"));
+        stop_flow_observation(&mut state, &mut open_failed, &dir);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stop_child_crash_and_pf_failure_finalize_observation_as_stale() {
+        let dir =
+            std::env::temp_dir().join(format!("proxybot-gw-flow-reasons-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let resolver = TunContextResolver::new("192.0.2.0/24", None, None);
+        for reason in [
+            "supervisor_stop_requested",
+            "unexpected_child_exit",
+            "signal_terminated",
+            "pf_unhealthy",
+        ] {
+            let mut state = test_state("recovering");
+            state.exit_reason = Some(reason.into());
+            state.flow_evidence = unavailable_flow_snapshot();
+            let mut flow =
+                TunFlowHandle::from_source(IdleTunSource, pcap::Linktype::NULL, resolver.clone());
+            sync_flow_observation(&mut state, &flow, &dir);
+            assert_eq!(
+                state.flow_evidence.freshness,
+                proxybot_core::EvidenceFreshness::Live
+            );
+            stop_flow_observation(&mut state, &mut flow, &dir);
+            assert_eq!(
+                state.flow_evidence.freshness,
+                proxybot_core::EvidenceFreshness::Stale,
+                "reason {reason}"
+            );
+            assert_eq!(state.exit_reason.as_deref(), Some(reason));
+            assert!(state.flow_capture_error.is_none());
+            // The persisted aggregate keeps the terminal freshness and never
+            // exposes per-flow rows.
+            let persisted: State = serde_json::from_slice(&state_json(&state).unwrap()).unwrap();
+            assert_eq!(
+                persisted.flow_evidence.freshness,
+                proxybot_core::EvidenceFreshness::Stale
+            );
+            assert!(persisted.flow_evidence.records.is_empty());
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn state_json_is_aggregate_only_and_strips_per_flow_endpoints() {
+        use crate::gateway::flow_collector::{TunFlowCollector, TunPacketContext};
+
+        let mut state = test_state("running");
+        let mut collector = TunFlowCollector::new(4);
+        let mut packet = vec![0u8; 44];
+        packet[0] = 0x45;
+        packet[2..4].copy_from_slice(&44u16.to_be_bytes());
+        packet[8] = 64;
+        packet[9] = 6;
+        packet[12..16].copy_from_slice(&[192, 0, 2, 10]);
+        packet[16..20].copy_from_slice(&[198, 51, 100, 10]);
+        packet[20..22].copy_from_slice(&40_000u16.to_be_bytes());
+        packet[22..24].copy_from_slice(&443u16.to_be_bytes());
+        packet[32] = 0x50;
+        collector.ingest(
+            &packet,
+            &TunPacketContext::observed(1_234, proxybot_core::FlowDirection::DeviceToRemote),
+        );
+        state.flow_evidence = collector.snapshot();
+        assert_eq!(state.flow_evidence.records.len(), 1);
+
+        let json = String::from_utf8(state_json(&state).unwrap()).unwrap();
+        assert!(json.contains("\"records\": []"), "{json}");
+        assert!(!json.contains("192.0.2.10"));
+        assert!(!json.contains("198.51.100.10"));
+        assert!(!json.contains("source_ip"));
+        assert!(!json.contains("source_port"));
+        assert!(!json.contains("destination_port"));
+        assert!(!json.contains("payload"));
+        let persisted: State = serde_json::from_str(&json).unwrap();
+        assert!(persisted.flow_evidence.records.is_empty());
+        assert_eq!(persisted.flow_evidence.counters.l3_packets, Some(1));
+        assert_eq!(persisted.flow_evidence.counters.l3_bytes, Some(44));
+        assert_eq!(persisted.flow_evidence.counters.l4_packets, Some(1));
+        assert_eq!(persisted.flow_evidence.counters.l4_flows, Some(1));
+        assert_eq!(
+            persisted.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Live
+        );
+        assert_eq!(persisted.flow_evidence.updated_at_ms, Some(1_234));
     }
 
     #[test]

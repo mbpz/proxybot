@@ -156,6 +156,32 @@ impl TunFlowCollector {
     /// counted. Rejected IP packets increment `observed_packets` but cannot
     /// contribute an untrusted byte count.
     pub fn ingest(&mut self, packet: &[u8], context: &TunPacketContext) -> TunIngestOutcome {
+        self.ingest_with_wire_len(packet, packet.len(), context)
+    }
+
+    /// Ingest an IP packet whose captured prefix may be shorter than the
+    /// declared on-wire packet (for example a bounded pcap snaplen that only
+    /// copies L3/L4 headers). `wire_len` is the full network-layer length
+    /// measured at capture time, excluding any link-layer header. The IP
+    /// declaration must not exceed `wire_len`, and the captured prefix must
+    /// contain the complete IP/extension/transport header needed to prove a
+    /// tuple. Byte totals always use the validated IP declared length, never
+    /// `wire_len` blindly.
+    pub fn ingest_captured(
+        &mut self,
+        packet: &[u8],
+        wire_len: usize,
+        context: &TunPacketContext,
+    ) -> TunIngestOutcome {
+        self.ingest_with_wire_len(packet, wire_len, context)
+    }
+
+    fn ingest_with_wire_len(
+        &mut self,
+        packet: &[u8],
+        wire_len: usize,
+        context: &TunPacketContext,
+    ) -> TunIngestOutcome {
         self.stats.observed_packets = self.stats.observed_packets.saturating_add(1);
         self.freshness = EvidenceFreshness::Live;
         self.updated_at_ms = Some(match self.updated_at_ms {
@@ -163,7 +189,7 @@ impl TunFlowCollector {
             None => context.timestamp_ms,
         });
 
-        let Some(parsed) = parse_ip_packet(packet) else {
+        let Some(parsed) = parse_ip_packet(packet, wire_len) else {
             self.stats.rejected_ip_packets = self.stats.rejected_ip_packets.saturating_add(1);
             return TunIngestOutcome::RejectedIp;
         };
@@ -263,25 +289,9 @@ impl TunFlowCollector {
     /// records, not a cumulative open-flow count. Packet/byte counters remain
     /// cumulative even after a record is evicted.
     pub fn snapshot(&self) -> FlowEvidenceSnapshot {
-        let l4_flows = self
-            .records
-            .iter()
-            .filter(|record| record.layer == EvidenceLayer::L4Flow)
-            .count() as u64;
-        let counters = if self.have_valid_packet {
-            FlowEvidenceCounters {
-                l3_packets: Some(self.l3_packets),
-                l3_bytes: Some(self.l3_bytes),
-                l4_flows: Some(l4_flows),
-                l4_packets: Some(self.l4_packets),
-                l4_bytes: Some(self.l4_bytes),
-            }
-        } else {
-            FlowEvidenceCounters::default()
-        };
         FlowEvidenceSnapshot {
             records: self.records.records(),
-            counters,
+            counters: self.aggregate_counters(),
             freshness: self.freshness,
             updated_at_ms: self.updated_at_ms,
         }
@@ -292,9 +302,31 @@ impl TunFlowCollector {
     /// tuples, ports or device ids. Full records remain in bounded process
     /// memory and require an explicit IPC/privacy decision before exposure.
     pub fn aggregate_snapshot(&self) -> FlowEvidenceSnapshot {
-        let mut snapshot = self.snapshot();
-        snapshot.records.clear();
-        snapshot
+        FlowEvidenceSnapshot {
+            records: Vec::new(),
+            counters: self.aggregate_counters(),
+            freshness: self.freshness,
+            updated_at_ms: self.updated_at_ms,
+        }
+    }
+
+    fn aggregate_counters(&self) -> FlowEvidenceCounters {
+        let l4_flows = self
+            .records
+            .iter()
+            .filter(|record| record.layer == EvidenceLayer::L4Flow)
+            .count() as u64;
+        if self.have_valid_packet {
+            FlowEvidenceCounters {
+                l3_packets: Some(self.l3_packets),
+                l3_bytes: Some(self.l3_bytes),
+                l4_flows: Some(l4_flows),
+                l4_packets: Some(self.l4_packets),
+                l4_bytes: Some(self.l4_bytes),
+            }
+        } else {
+            FlowEvidenceCounters::default()
+        }
     }
 }
 
@@ -348,24 +380,29 @@ fn same_aggregate_key(
         && record.outcome == FlowOutcome::Unknown
 }
 
-fn parse_ip_packet(packet: &[u8]) -> Option<ParsedPacket> {
+fn parse_ip_packet(packet: &[u8], wire_len: usize) -> Option<ParsedPacket> {
     match packet.first()? >> 4 {
-        4 => parse_ipv4(packet),
-        6 => parse_ipv6(packet),
+        4 => parse_ipv4(packet, wire_len),
+        6 => parse_ipv6(packet, wire_len),
         _ => None,
     }
 }
 
-fn parse_ipv4(packet: &[u8]) -> Option<ParsedPacket> {
+fn parse_ipv4(packet: &[u8], wire_len: usize) -> Option<ParsedPacket> {
     if packet.len() < 20 {
         return None;
     }
     let header_len = usize::from(packet[0] & 0x0f).checked_mul(4)?;
     let total_len = usize::from(u16::from_be_bytes([packet[2], packet[3]]));
-    if header_len < 20 || total_len < header_len || total_len > packet.len() {
+    if header_len < 20
+        || total_len < header_len
+        || total_len > wire_len
+        || header_len > packet.len()
+    {
         return None;
     }
-    let packet = &packet[..total_len];
+    let captured_end = total_len.min(packet.len());
+    let packet = &packet[..captured_end];
     let protocol = IpProtocol::from_number(packet[9]);
     let source_ip = IpAddr::V4(Ipv4Addr::new(
         packet[12], packet[13], packet[14], packet[15],
@@ -388,8 +425,10 @@ fn parse_ipv4(packet: &[u8]) -> Option<ParsedPacket> {
     let mut layer = EvidenceLayer::L3Packet;
     let mut malformed_transport = false;
     if matches!(protocol, IpProtocol::Tcp | IpProtocol::Udp) && !fragmented && !malformed_flags {
+        let payload = &packet[header_len..];
+        let declared_payload_len = total_len - header_len;
         if let Some((source_port, destination_port)) =
-            transport_ports(&packet[header_len..], protocol)
+            transport_ports(payload, declared_payload_len, protocol)
         {
             tuple.source_port = Some(source_port);
             tuple.destination_port = Some(destination_port);
@@ -410,7 +449,7 @@ fn parse_ipv4(packet: &[u8]) -> Option<ParsedPacket> {
     })
 }
 
-fn parse_ipv6(packet: &[u8]) -> Option<ParsedPacket> {
+fn parse_ipv6(packet: &[u8], wire_len: usize) -> Option<ParsedPacket> {
     if packet.len() < 40 {
         return None;
     }
@@ -423,10 +462,11 @@ fn parse_ipv6(packet: &[u8]) -> Option<ParsedPacket> {
         return None;
     }
     let total_len = 40usize.checked_add(payload_len)?;
-    if total_len > packet.len() {
+    if total_len > wire_len {
         return None;
     }
-    let packet = &packet[..total_len];
+    let captured_end = total_len.min(packet.len());
+    let packet = &packet[..captured_end];
     let source_ip = IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(&packet[8..24]).ok()?));
     let destination_ip = IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(&packet[24..40]).ok()?));
 
@@ -519,8 +559,11 @@ fn parse_ipv6(packet: &[u8]) -> Option<ParsedPacket> {
     let mut layer = EvidenceLayer::L3Packet;
     let mut malformed_transport = false;
     if matches!(protocol, IpProtocol::Tcp | IpProtocol::Udp) && !fragmented {
+        let declared_payload_len = total_len.saturating_sub(offset);
         if let Some(payload) = packet.get(offset..) {
-            if let Some((source_port, destination_port)) = transport_ports(payload, protocol) {
+            if let Some((source_port, destination_port)) =
+                transport_ports(payload, declared_payload_len, protocol)
+            {
                 tuple.source_port = Some(source_port);
                 tuple.destination_port = Some(destination_port);
                 layer = EvidenceLayer::L4Flow;
@@ -547,14 +590,18 @@ fn is_extension_header(number: u8) -> bool {
     matches!(number, 0 | 43 | 44 | 51 | 60)
 }
 
-fn transport_ports(payload: &[u8], protocol: IpProtocol) -> Option<(u16, u16)> {
+fn transport_ports(
+    payload: &[u8],
+    declared_len: usize,
+    protocol: IpProtocol,
+) -> Option<(u16, u16)> {
     match protocol {
         IpProtocol::Tcp => {
             if payload.len() < 20 {
                 return None;
             }
             let header_len = usize::from(payload[12] >> 4) * 4;
-            if header_len < 20 || header_len > payload.len() {
+            if header_len < 20 || header_len > declared_len {
                 return None;
             }
         }
@@ -563,7 +610,7 @@ fn transport_ports(payload: &[u8], protocol: IpProtocol) -> Option<(u16, u16)> {
                 return None;
             }
             let datagram_len = usize::from(u16::from_be_bytes([payload[4], payload[5]]));
-            if datagram_len < 8 || datagram_len > payload.len() {
+            if datagram_len < 8 || datagram_len > declared_len {
                 return None;
             }
         }
@@ -848,6 +895,94 @@ mod tests {
         }));
         assert_eq!(collector.stats().rejected_ip_packets, 1);
         assert_eq!(collector.stats().malformed_transport_packets, 3);
+    }
+
+    #[test]
+    fn bounded_capture_prefix_uses_declared_wire_length_for_l3_l4() {
+        let mut collector = TunFlowCollector::new(8);
+
+        // A snaplen capture can hold only the IPv4/TCP header prefix while the
+        // full packet declared 1400 bytes on the wire. The proven L4 tuple and
+        // declared size are preserved without needing payload bytes.
+        let mut tcp = ipv4_tcp([10, 255, 0, 2], [198, 51, 100, 1], 40_000, 443);
+        tcp[2..4].copy_from_slice(&1400u16.to_be_bytes());
+        assert_eq!(
+            collector.ingest_captured(&tcp, 1400, &context(30, FlowDirection::DeviceToRemote)),
+            TunIngestOutcome::L4Flow { retained: true }
+        );
+
+        let mut udp = ipv4_udp([10, 255, 0, 2], [198, 51, 100, 1], 40_000, 443);
+        udp[2..4].copy_from_slice(&220u16.to_be_bytes());
+        udp[24..26].copy_from_slice(&200u16.to_be_bytes());
+        assert_eq!(
+            collector.ingest_captured(&udp[..28], 220, &context(31, FlowDirection::DeviceToRemote)),
+            TunIngestOutcome::L4Flow { retained: true }
+        );
+
+        // A capture-side wire length shorter than the IP declaration is not a
+        // trustworthy observation and is rejected rather than partially kept.
+        assert_eq!(
+            collector.ingest_captured(&tcp, 1399, &context(32, FlowDirection::DeviceToRemote)),
+            TunIngestOutcome::RejectedIp
+        );
+        // A prefix that does not even contain the complete TCP header stays L3
+        // with no invented ports.
+        assert_eq!(
+            collector.ingest_captured(
+                &tcp[..24],
+                1400,
+                &context(33, FlowDirection::DeviceToRemote)
+            ),
+            TunIngestOutcome::L3Packet { retained: true }
+        );
+
+        let snapshot = collector.snapshot();
+        assert_eq!(snapshot.counters.l3_packets, Some(3));
+        assert_eq!(snapshot.counters.l3_bytes, Some(3020));
+        assert_eq!(snapshot.counters.l4_packets, Some(2));
+        assert_eq!(snapshot.counters.l4_bytes, Some(1620));
+        assert_eq!(snapshot.counters.l4_flows, Some(2));
+        assert_eq!(snapshot.records[0].layer, EvidenceLayer::L4Flow);
+        assert_eq!(snapshot.records[0].bytes, Some(1400));
+        assert_eq!(snapshot.records[0].tuple.destination_port, Some(443));
+        assert_eq!(snapshot.records[1].layer, EvidenceLayer::L4Flow);
+        assert_eq!(snapshot.records[1].bytes, Some(220));
+        assert_eq!(snapshot.records[2].layer, EvidenceLayer::L3Packet);
+        assert_eq!(snapshot.records[2].tuple.source_port, None);
+        assert_eq!(snapshot.records[2].tuple.destination_port, None);
+        assert_eq!(collector.stats().observed_packets, 4);
+        assert_eq!(collector.stats().rejected_ip_packets, 1);
+        assert_eq!(collector.stats().malformed_transport_packets, 1);
+    }
+
+    #[test]
+    fn bounded_capture_prefix_handles_truncated_ipv6_and_rejects_bad_declarations() {
+        let mut collector = TunFlowCollector::new(4);
+        let mut v6 = ipv6_udp(17, &[], 40_000, 53);
+        v6[4..6].copy_from_slice(&200u16.to_be_bytes());
+        assert_eq!(
+            collector.ingest_captured(&v6, 240, &context(40, FlowDirection::RemoteToDevice)),
+            TunIngestOutcome::L4Flow { retained: true }
+        );
+        assert_eq!(
+            collector.ingest_captured(&v6, 239, &context(41, FlowDirection::RemoteToDevice)),
+            TunIngestOutcome::RejectedIp
+        );
+        // Truncated IPv6 UDP header (4 captured bytes) is L3 only.
+        assert_eq!(
+            collector.ingest_captured(&v6[..44], 240, &context(42, FlowDirection::RemoteToDevice)),
+            TunIngestOutcome::L3Packet { retained: true }
+        );
+        let snapshot = collector.snapshot();
+        assert_eq!(snapshot.counters.l3_packets, Some(2));
+        assert_eq!(snapshot.counters.l3_bytes, Some(480));
+        assert_eq!(snapshot.counters.l4_packets, Some(1));
+        assert_eq!(snapshot.counters.l4_flows, Some(1));
+        assert_eq!(snapshot.records[0].bytes, Some(240));
+        assert_eq!(snapshot.records[0].tuple.destination_port, Some(53));
+        assert_eq!(snapshot.records[1].layer, EvidenceLayer::L3Packet);
+        assert_eq!(collector.stats().rejected_ip_packets, 1);
+        assert_eq!(collector.stats().malformed_transport_packets, 1);
     }
 
     #[test]

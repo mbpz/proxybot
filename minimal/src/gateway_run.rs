@@ -121,6 +121,7 @@ fn format_status_report(report: &GatewayStatusReport) -> Vec<String> {
     ));
     lines.push(format!("  policy {}", details.policy_summary));
     lines.push(format!("  traffic {}", details.counters_summary));
+    lines.push(format!("  flow {}", details.flow_evidence.summary()));
     for error in &details.recovery_errors {
         lines.push(format!("  recovery error: {error}"));
     }
