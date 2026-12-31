@@ -4178,6 +4178,11 @@ mod tests {
             .ok()
             .and_then(|value| value.parse().ok())
             .unwrap_or(60);
+        let min_wall_ms: u64 = std::env::var("R10B_SOAK_DURATION_MS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(0);
+        let min_wall = Duration::from_millis(min_wall_ms);
         let binary = r10b_binary();
         let binary_source = if std::env::var_os("PROXYBOT_BIN").is_some() {
             "PROXYBOT_BIN"
@@ -4185,7 +4190,7 @@ mod tests {
             "repo-fallback"
         };
         eprintln!(
-            "R10B-SOAK binary={} source={binary_source}",
+            "R10B-SOAK binary={} source={binary_source} min_rounds={rounds} min_wall_ms={min_wall_ms}",
             binary.display()
         );
         let dir = TestDir::new();
@@ -4302,10 +4307,19 @@ mod tests {
 
         let history_path = data_dir.join("history.sqlite");
         let soak_started = Instant::now();
-        for round in 0..rounds {
+        let mut completed_rounds = 0usize;
+        while completed_rounds < rounds || (min_wall_ms > 0 && soak_started.elapsed() < min_wall) {
+            let round = completed_rounds;
             let mut client = TestClient::new(&delivery, udp_addr, 200 + round as u32);
-            let tcp_handle =
-                client.tcp_connect(Ipv4Addr::new(93, 184, 216, 34), 80, 44_000 + round as u16);
+            // Reuse the dedicated diagnostic range after 20k completed rounds
+            // so wall-clock runs longer than a u16 round index cannot wrap an
+            // arithmetic addition or collide with an active client (one client
+            // exists at a time).
+            let tcp_handle = client.tcp_connect(
+                Ipv4Addr::new(93, 184, 216, 34),
+                80,
+                44_000 + (round % 20_000) as u16,
+            );
             let establish_deadline = Instant::now() + Duration::from_secs(6);
             loop {
                 client.pump();
@@ -4358,7 +4372,7 @@ mod tests {
                 udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
                 udp::PacketBuffer::new(vec![udp::PacketMetadata::EMPTY; 4], vec![0u8; 2048]),
             );
-            dns_socket.bind(53_000 + round as u16).unwrap();
+            dns_socket.bind(53_000 + (round % 12_000) as u16).unwrap();
             let dns_handle = client.sockets.add(dns_socket);
             send_client_dns_query(&mut client, dns_handle);
             let mut dns_response = Vec::new();
@@ -4392,24 +4406,27 @@ mod tests {
                 thread::sleep(Duration::from_millis(2));
             }
             drop(client);
+            completed_rounds += 1;
             // Space successive rounds without adding an unused delay after the
             // final round (which made large spacing values double the runtime
             // of a two-round diagnostic).
-            if pause_ms > 0 && round + 1 < rounds {
+            let more_rounds = completed_rounds < rounds;
+            let more_wall_time = min_wall_ms > 0 && soak_started.elapsed() < min_wall;
+            if pause_ms > 0 && (more_rounds || more_wall_time) {
                 thread::sleep(Duration::from_millis(pause_ms));
             }
-            if round == 0 || round + 1 == rounds {
+            if completed_rounds == 1 || completed_rounds == rounds {
                 eprintln!(
                     "R10B-SOAK round={} daemon={:?} proxy={:?}",
-                    round + 1,
+                    completed_rounds,
                     r10b_sample_process(daemon_pid),
                     r10b_sample_process(proxy_pid)
                 );
             }
-            if (round + 1) % 100 == 0 {
+            if completed_rounds % 100 == 0 {
                 eprintln!(
                     "R10B-SOAK progress round={} daemon={:?} proxy={:?}",
-                    round + 1,
+                    completed_rounds,
                     r10b_sample_process(daemon_pid),
                     r10b_sample_process(proxy_pid)
                 );
@@ -4422,7 +4439,7 @@ mod tests {
         let final_daemon = r10b_sample_process(daemon_pid);
         let final_proxy = r10b_sample_process(proxy_pid);
         eprintln!(
-            "R10B-SOAK final rounds={rounds} elapsed_ms={:.0} daemon={final_daemon:?} proxy={final_proxy:?} daemon_cpu={:.1}% proxy_cpu={:.1}% state_counters=http_captured={} tcp_accepted={} tcp_active={} tcp_dropped={} dns_queries={} dns_relayed={} dns_failures={}",
+            "R10B-SOAK final rounds={completed_rounds} elapsed_ms={:.0} daemon={final_daemon:?} proxy={final_proxy:?} daemon_cpu={:.1}% proxy_cpu={:.1}% state_counters=http_captured={} tcp_accepted={} tcp_active={} tcp_dropped={} dns_queries={} dns_relayed={} dns_failures={}",
             elapsed.as_secs_f64() * 1000.0,
             final_daemon.cpu_percent,
             final_proxy.cpu_percent,
@@ -4434,10 +4451,12 @@ mod tests {
             final_state["dns_relayed"],
             final_state["dns_failures"]
         );
-        assert!(final_state["http_captured"].as_u64().unwrap() >= rounds as u64);
-        assert!(final_state["tcp_accepted"].as_u64().unwrap() >= rounds as u64);
-        assert!(final_state["dns_queries"].as_u64().unwrap() >= rounds as u64);
-        assert!(final_state["dns_relayed"].as_u64().unwrap() >= rounds as u64);
+        assert!(min_wall_ms == 0 || elapsed >= min_wall);
+        assert!(completed_rounds >= rounds);
+        assert!(final_state["http_captured"].as_u64().unwrap() >= completed_rounds as u64);
+        assert!(final_state["tcp_accepted"].as_u64().unwrap() >= completed_rounds as u64);
+        assert!(final_state["dns_queries"].as_u64().unwrap() >= completed_rounds as u64);
+        assert!(final_state["dns_relayed"].as_u64().unwrap() >= completed_rounds as u64);
         assert_eq!(final_state["dns_failures"].as_u64().unwrap(), 0);
         assert_eq!(final_state["tcp_dropped"].as_u64().unwrap(), 0);
         assert!(final_state["tcp_active"].as_u64().unwrap() <= 64);
@@ -4445,11 +4464,11 @@ mod tests {
         let rss_growth_proxy = final_proxy.rss_kb.saturating_sub(baseline_proxy.rss_kb);
         assert!(
             rss_growth_daemon < 32 * 1024,
-            "daemon RSS grew {rss_growth_daemon} KiB during {rounds} rounds"
+            "daemon RSS grew {rss_growth_daemon} KiB during {completed_rounds} rounds"
         );
         assert!(
             rss_growth_proxy < 64 * 1024,
-            "proxy RSS grew {rss_growth_proxy} KiB during {rounds} rounds"
+            "proxy RSS grew {rss_growth_proxy} KiB during {completed_rounds} rounds"
         );
         assert!(
             final_daemon.fds <= baseline_daemon.fds + 16,
@@ -4478,15 +4497,27 @@ mod tests {
 
         // The proxy persisted every soak request through the confirmed path.
         let soak_store = crate::store::Store::open(&history_path).unwrap();
-        let soak_rows = soak_store
-            .list(&proxybot_core::ListFilter::default())
-            .unwrap();
+        let mut soak_rows = Vec::new();
+        let mut cursor = None;
+        loop {
+            let page = soak_store
+                .list_page(&proxybot_core::ListFilter::default(), 1000, cursor)
+                .unwrap();
+            soak_rows.extend(page.items);
+            cursor = page
+                .next_cursor
+                .as_deref()
+                .and_then(proxybot_core::PageCursor::parse);
+            if cursor.is_none() {
+                break;
+            }
+        }
         let captured: Vec<_> = soak_rows
             .iter()
             .filter(|row| row.path.starts_with("/r10b-soak-"))
             .collect();
         assert!(
-            captured.len() >= rounds,
+            captured.len() >= completed_rounds,
             "captured soak rows: {}",
             captured.len()
         );
