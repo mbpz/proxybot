@@ -4516,10 +4516,29 @@ mod tests {
             .iter()
             .filter(|row| row.path.starts_with("/r10b-soak-"))
             .collect();
-        assert!(
-            captured.len() >= completed_rounds,
-            "captured soak rows: {}",
-            captured.len()
+        // SQLite deliberately retains only the newest MAX_ROWS requests. A
+        // wall-clock soak can complete far more rounds than that bounded
+        // window, so verify the exact retained range instead of requiring the
+        // database to grow with wall time.
+        let retained = completed_rounds.min(proxybot_core::MAX_ROWS as usize);
+        assert_eq!(
+            captured.len(),
+            retained,
+            "retained soak rows: {} expected: {}",
+            captured.len(),
+            retained
+        );
+        let first_retained = completed_rounds.saturating_sub(retained);
+        let expected_paths = (first_retained..completed_rounds)
+            .map(|round| format!("/r10b-soak-{round}"))
+            .collect::<std::collections::HashSet<_>>();
+        let actual_paths = captured
+            .iter()
+            .map(|row| row.path.clone())
+            .collect::<std::collections::HashSet<_>>();
+        assert_eq!(
+            actual_paths, expected_paths,
+            "retained rows must be the newest bounded window"
         );
         assert!(captured.iter().all(|row| {
             row.source_type == "gateway"
