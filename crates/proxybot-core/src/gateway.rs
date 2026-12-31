@@ -512,7 +512,7 @@ pub struct GatewayFlowCountersView {
     pub l4_bytes: Option<u64>,
     /// Aggregate per-class observations only; never per-flow endpoints,
     /// ports or payload. Empty means unknown/unavailable.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub per_class: std::collections::BTreeMap<FlowClass, FlowClassCounter>,
 }
 

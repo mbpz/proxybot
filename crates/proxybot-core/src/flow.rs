@@ -415,7 +415,7 @@ pub struct FlowEvidenceCounters {
     /// Per-class cumulative L3 packet/byte observations. Empty means the
     /// collector does not publish per-class data (or legacy unknown state),
     /// never a fabricated zero.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub per_class: BTreeMap<FlowClass, FlowClassCounter>,
 }
 
