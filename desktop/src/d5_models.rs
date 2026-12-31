@@ -19,9 +19,10 @@ use std::fmt;
 use crate::doctor::{GatewayDoctorReport, availability_text, overall_text};
 use proxybot_core::{
     CaCertificate, Confidence, DeviceRecord, DeviceStatus, DeviceTransport, GatewayControlRequest,
-    GatewayCountersView, GatewayHealth, GatewayLifecycleView, GatewayPeerView, GatewayRecoveryView,
-    GatewayTimelineEntry, GatewayUiStatus, SetupInfo, SourceGroups, SourceSummary, TransportId,
-    TransportMaturity, normalize_display_name, validate_notes,
+    GatewayCountersView, GatewayFlowCountersView, GatewayFlowEvidenceView, GatewayHealth,
+    GatewayLifecycleView, GatewayPeerView, GatewayRecoveryView, GatewayTimelineEntry,
+    GatewayUiStatus, SetupInfo, SourceGroups, SourceSummary, TransportId, TransportMaturity,
+    normalize_display_name, validate_notes,
 };
 use proxybot_engine::PeerAdminCommand;
 use proxybot_engine::gateway::wireguard_peer::{PeerDelivery, PeerStatus, PeerSummary};
@@ -633,6 +634,49 @@ impl GatewayTrafficModel {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GatewayFlowEvidenceModel {
+    pub freshness: String,
+    pub freshness_label: String,
+    pub counters: GatewayFlowCountersView,
+    pub updated_at_ms: Option<i64>,
+    pub age_ms: Option<i64>,
+    pub capture_error: Option<String>,
+    pub scope: String,
+    pub scope_text: String,
+    pub application_plaintext: bool,
+}
+
+impl GatewayFlowEvidenceModel {
+    fn from_view(view: &GatewayFlowEvidenceView, now_ms: i64) -> Self {
+        let status = GatewayCounterStatus::parse(&view.freshness);
+        Self {
+            freshness: view.freshness.clone(),
+            freshness_label: status.label().into(),
+            counters: view.counters.clone(),
+            updated_at_ms: view.updated_at_ms,
+            age_ms: view
+                .updated_at_ms
+                .map(|updated| now_ms.saturating_sub(updated).max(0)),
+            capture_error: view.capture_error.clone(),
+            scope: view.scope.clone(),
+            scope_text: flow_scope_text(&view.scope, view.application_plaintext),
+            application_plaintext: view.application_plaintext,
+        }
+    }
+}
+
+fn flow_scope_text(scope: &str, application_plaintext: bool) -> String {
+    if application_plaintext {
+        return "application plaintext reported by source".into();
+    }
+    if scope == "l3_l4_metadata_only" {
+        return "L3/L4 metadata only (not application plaintext; no payload; forwarding/decryption unproven)"
+            .into();
+    }
+    "unknown evidence scope (no application plaintext claim)".into()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct GatewayPeerModel {
     pub transport: String,
     pub identity: String,
@@ -678,6 +722,7 @@ pub struct GatewayModel {
     pub listen_endpoint: Option<String>,
     pub requested_block_quic: bool,
     pub traffic: Option<GatewayTrafficModel>,
+    pub flow_evidence: GatewayFlowEvidenceModel,
     pub peers: Vec<GatewayPeerModel>,
     pub lifecycle: Option<GatewayLifecycleView>,
     pub recovery: GatewayRecoveryView,
@@ -723,6 +768,7 @@ impl GatewayModel {
                 .traffic
                 .as_ref()
                 .map(|traffic| GatewayTrafficModel::from_view(traffic, now_ms)),
+            flow_evidence: GatewayFlowEvidenceModel::from_view(&status.flow_evidence, now_ms),
             peers: status.peers.iter().map(GatewayPeerModel::from).collect(),
             lifecycle: status.lifecycle.clone(),
             recovery: status.recovery.clone(),
@@ -940,6 +986,22 @@ impl GatewayPage {
         } else {
             lines.push("counters: unavailable (no traffic view)".into());
         }
+        let flow = &self.model.flow_evidence;
+        lines.push(format!(
+            "flow: freshness={} age_ms={} l3_packets={} l3_bytes={} l4_flows={} l4_packets={} l4_bytes={} application_plaintext={} scope={} error={}",
+            flow.freshness_label,
+            flow.age_ms
+                .map(|age| age.to_string())
+                .unwrap_or_else(|| "unknown".into()),
+            GatewayTrafficModel::counter_text(flow.counters.l3_packets),
+            GatewayTrafficModel::counter_text(flow.counters.l3_bytes),
+            GatewayTrafficModel::counter_text(flow.counters.l4_flows),
+            GatewayTrafficModel::counter_text(flow.counters.l4_packets),
+            GatewayTrafficModel::counter_text(flow.counters.l4_bytes),
+            flow.application_plaintext,
+            flow.scope_text,
+            flow.capture_error.as_deref().unwrap_or("none"),
+        ));
         lines.push(format!(
             "recovery: status={} errors={} timeline_events={}",
             self.model.recovery.status,
@@ -1488,6 +1550,20 @@ mod tests {
             counters_status: "live".into(),
             updated_at_ms: Some(9_000),
         });
+        status.flow_evidence = GatewayFlowEvidenceView {
+            freshness: "live".into(),
+            counters: GatewayFlowCountersView {
+                l3_packets: Some(5),
+                l3_bytes: Some(900),
+                l4_flows: Some(2),
+                l4_packets: Some(4),
+                l4_bytes: Some(800),
+            },
+            updated_at_ms: Some(9_500),
+            capture_error: None,
+            scope: "l3_l4_metadata_only".into(),
+            application_plaintext: false,
+        };
         status.peers = vec![GatewayPeerView {
             transport: "wireguard".into(),
             identity: "transport_confirmed".into(),
@@ -1667,11 +1743,42 @@ mod tests {
             GatewayTrafficModel::counter_text(traffic.counters.http_captured),
             "2"
         );
+        let flow = &model.flow_evidence;
+        assert_eq!(flow.freshness, "live");
+        assert_eq!(flow.freshness_label, "live");
+        assert_eq!(flow.counters.l3_packets, Some(5));
+        assert_eq!(flow.counters.l3_bytes, Some(900));
+        assert_eq!(flow.counters.l4_flows, Some(2));
+        assert_eq!(flow.counters.l4_packets, Some(4));
+        assert_eq!(flow.counters.l4_bytes, Some(800));
+        assert_eq!(flow.age_ms, Some(500));
+        assert!(!flow.application_plaintext);
+        assert!(flow.scope_text.contains("L3/L4 metadata only"));
+        assert!(flow.scope_text.contains("not application plaintext"));
         let lines = page.render_lines().join("\n");
         assert!(lines.contains("counters: status=live"));
+        assert!(lines.contains("flow: freshness=live"));
+        assert!(lines.contains("l3_packets=5"));
+        assert!(lines.contains("l4_flows=2"));
+        assert!(lines.contains("application_plaintext=false"));
+        assert!(lines.contains("not application plaintext"));
         assert!(lines.contains("timeline peer_handshake"));
         assert!(lines.contains("recovery: status=success"));
         assert!(lines.contains("WireGuard (Release Candidate, opt-in)"));
+
+        // Legacy/missing flow evidence defaults to unknown, never zero.
+        let mut no_flow = status.clone();
+        no_flow.flow_evidence = GatewayFlowEvidenceView::default();
+        let no_flow_page = GatewayPage::from_status(&no_flow, 10_000);
+        assert_eq!(
+            no_flow_page.model().flow_evidence.freshness_label,
+            "unknown"
+        );
+        let no_flow_lines = no_flow_page.render_lines().join("\n");
+        assert!(no_flow_lines.contains("flow: freshness=unknown"));
+        assert!(no_flow_lines.contains("l3_packets=unknown"));
+        assert!(no_flow_lines.contains("l4_flows=unknown"));
+        assert!(no_flow_lines.contains("scope=unknown evidence scope"));
 
         let mut stale = status.clone();
         stale.health = "stale".into();

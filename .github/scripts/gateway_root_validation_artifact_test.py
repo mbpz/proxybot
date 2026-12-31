@@ -65,6 +65,11 @@ class ArtifactExportTests(unittest.TestCase):
             (source / "singbox-version.txt").write_text(
                 "sing-box version v1.14.4\n", encoding="utf-8"
             )
+            (source / "tun-pcap-smoke.log").write_text(
+                "TUN_PCAP_SMOKE: PASS linktype=DLT_NULL packet_observed=true\n"
+                "TUN_PCAP_SMOKE_RESULT: PASS\n",
+                encoding="utf-8",
+            )
             (source / "recovery-stop-first.log").write_text(
                 "injected stop failed as expected\n", encoding="utf-8"
             )
@@ -116,6 +121,7 @@ class ArtifactExportTests(unittest.TestCase):
                     "run.log",
                     "sanitized-manifest.sha256",
                     "singbox-version.txt",
+                    "tun-pcap-smoke.log",
                     "validation-summary.txt",
                 ],
             )

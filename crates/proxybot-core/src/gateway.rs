@@ -9,6 +9,7 @@ use std::net::IpAddr;
 
 use serde::{Deserialize, Serialize};
 
+use crate::flow::{EvidenceFreshness, FlowEvidenceCounters, FlowEvidenceSummary};
 use crate::identity::PeerIdentity;
 use crate::traffic::{TrafficObservability, TrafficPolicy};
 
@@ -307,6 +308,13 @@ pub struct GatewaySnapshot {
     pub policy: TrafficPolicy,
     #[serde(default)]
     pub traffic: TrafficObservability,
+    /// Aggregate-only L3/L4 observation summary. Never carries per-flow
+    /// records, endpoints or payload bytes.
+    #[serde(default)]
+    pub flow_evidence: FlowEvidenceSummary,
+    /// Capture open/read/worker failure for the observation source, if any.
+    #[serde(default)]
+    pub flow_capture_error: Option<String>,
     pub peers: Vec<PeerContext>,
     pub lifecycle: Option<GatewayLifecycleSnapshot>,
     pub recovery: GatewayRecoverySnapshot,
@@ -485,6 +493,97 @@ pub struct GatewayTrafficView {
     pub updated_at_ms: Option<i64>,
 }
 
+/// Fixed evidence-scope label for the current payload-free L3/L4 collector.
+pub const FLOW_EVIDENCE_SCOPE: &str = "l3_l4_metadata_only";
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayFlowCountersView {
+    #[serde(default)]
+    pub l3_packets: Option<u64>,
+    #[serde(default)]
+    pub l3_bytes: Option<u64>,
+    #[serde(default)]
+    pub l4_flows: Option<u64>,
+    #[serde(default)]
+    pub l4_packets: Option<u64>,
+    #[serde(default)]
+    pub l4_bytes: Option<u64>,
+}
+
+impl From<&FlowEvidenceCounters> for GatewayFlowCountersView {
+    fn from(counters: &FlowEvidenceCounters) -> Self {
+        Self {
+            l3_packets: counters.l3_packets,
+            l3_bytes: counters.l3_bytes,
+            l4_flows: counters.l4_flows,
+            l4_packets: counters.l4_packets,
+            l4_bytes: counters.l4_bytes,
+        }
+    }
+}
+
+fn default_flow_freshness() -> String {
+    "unknown".into()
+}
+
+fn default_flow_scope() -> String {
+    "unknown".into()
+}
+
+/// Aggregate-only flow evidence view for `/api/gateway/status` and Desktop.
+/// It can report freshness, aggregate counters, aggregate timestamp and a
+/// capture error, but has no record/endpoint/payload field. `scope` and
+/// `application_plaintext` keep the UI contract explicit: L3/L4 metadata
+/// observation is not application plaintext or a forwarding/decryption claim.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatewayFlowEvidenceView {
+    #[serde(default = "default_flow_freshness")]
+    pub freshness: String,
+    #[serde(default)]
+    pub counters: GatewayFlowCountersView,
+    #[serde(default)]
+    pub updated_at_ms: Option<i64>,
+    #[serde(default)]
+    pub capture_error: Option<String>,
+    #[serde(default = "default_flow_scope")]
+    pub scope: String,
+    #[serde(default)]
+    pub application_plaintext: bool,
+}
+
+impl Default for GatewayFlowEvidenceView {
+    fn default() -> Self {
+        Self {
+            freshness: default_flow_freshness(),
+            counters: GatewayFlowCountersView::default(),
+            updated_at_ms: None,
+            capture_error: None,
+            scope: default_flow_scope(),
+            application_plaintext: false,
+        }
+    }
+}
+
+pub fn gateway_flow_evidence_view(
+    summary: &FlowEvidenceSummary,
+    capture_error: Option<&str>,
+    alive: bool,
+) -> GatewayFlowEvidenceView {
+    let freshness = if !alive && summary.freshness == EvidenceFreshness::Live {
+        EvidenceFreshness::Stale
+    } else {
+        summary.freshness
+    };
+    GatewayFlowEvidenceView {
+        freshness: freshness.as_str().into(),
+        counters: GatewayFlowCountersView::from(&summary.counters),
+        updated_at_ms: summary.updated_at_ms,
+        capture_error: capture_error.map(str::to_string),
+        scope: FLOW_EVIDENCE_SCOPE.into(),
+        application_plaintext: false,
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GatewayPeerView {
     pub transport: String,
@@ -541,6 +640,9 @@ pub struct GatewayUiStatus {
     pub listen_endpoint: Option<String>,
     pub requested_policy: GatewayRequestedPolicyView,
     pub traffic: Option<GatewayTrafficView>,
+    /// Aggregate-only L3/L4 observation view; never per-flow endpoints or payload.
+    #[serde(default)]
+    pub flow_evidence: GatewayFlowEvidenceView,
     pub peers: Vec<GatewayPeerView>,
     pub lifecycle: Option<GatewayLifecycleView>,
     pub recovery: GatewayRecoveryView,
@@ -566,6 +668,7 @@ pub fn empty_gateway_status(
         listen_endpoint: None,
         requested_policy: GatewayRequestedPolicyView::default(),
         traffic: None,
+        flow_evidence: GatewayFlowEvidenceView::default(),
         peers: Vec::new(),
         lifecycle: None,
         recovery: GatewayRecoveryView::default(),
@@ -717,6 +820,11 @@ impl GatewayUiStatus {
     ) -> Self {
         let health = snapshot.health;
         let traffic = gateway_traffic_view(&snapshot.traffic);
+        let flow_evidence = gateway_flow_evidence_view(
+            &snapshot.flow_evidence,
+            snapshot.flow_capture_error.as_deref(),
+            alive,
+        );
         let peers: Vec<GatewayPeerView> = snapshot
             .peers
             .iter()
@@ -791,6 +899,7 @@ impl GatewayUiStatus {
                 block_quic: snapshot.policy.block_quic,
             },
             traffic: Some(traffic),
+            flow_evidence,
             peers,
             lifecycle,
             recovery,
@@ -825,6 +934,9 @@ pub fn normalize_snapshot_freshness(snapshot: &mut GatewaySnapshot, alive: bool)
         snapshot.health = GatewayHealth::Stale;
     }
     snapshot.traffic.mark_stale_if_not_running(alive, health);
+    if !alive {
+        snapshot.flow_evidence.mark_stale_if_live();
+    }
 }
 
 #[cfg(test)]

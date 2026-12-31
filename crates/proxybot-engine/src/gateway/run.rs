@@ -12,7 +12,7 @@ use crate::gateway::tun_capture::{
     unavailable_snapshot as unavailable_flow_snapshot, TunContextResolver, TunFlowHandle,
 };
 use anyhow::{anyhow, bail, Context, Result};
-use proxybot_core::{EvidenceFreshness, FlowEvidenceSnapshot};
+use proxybot_core::{EvidenceFreshness, FlowEvidenceSnapshot, FlowEvidenceSummary};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -1028,7 +1028,8 @@ pub struct GatewayStatusDetails {
     pub recovery_status: String,
     pub recovery_errors: Vec<String>,
     /// Aggregate-only L3/L4 observation summary; never per-flow endpoints.
-    pub flow_evidence: FlowEvidenceSnapshot,
+    pub flow_evidence: FlowEvidenceSummary,
+    pub flow_capture_error: Option<String>,
     pub policy_summary: String,
     pub counters_summary: String,
     pub tun: String,
@@ -1518,6 +1519,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         );
     }
     if let Err(error) = install_pf(&mut state, &dir) {
+        flow_capture.request_stop();
         let mut errors = Vec::new();
         if let Err(error) = child.kill() {
             errors.push(format!("kill sing-box: {error:#}"));
@@ -1554,6 +1556,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
                 recovery_errors.push(format!("persist stopping state: {error:#}"));
             }
             log_line(&dir, "supervisor.log", "stop requested");
+            flow_capture.request_stop();
             if let Err(error) = terminate_child(&mut child, &dir) {
                 recovery_errors.push(format!("terminate sing-box: {error:#}"));
             }
@@ -1561,6 +1564,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
             break;
         }
         if let Ok(Some(status)) = child.try_wait() {
+            flow_capture.request_stop();
             let (code, signal, reason) = exit_status_fields(&status);
             state.exit_code = code;
             state.exit_signal = signal;
@@ -1582,6 +1586,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
             state.pf_active = pf_runtime_active();
             sync_flow_observation(&mut state, &flow_capture, &dir);
             if !state.pf_active {
+                flow_capture.request_stop();
                 state.exit_reason = Some("pf_unhealthy".into());
                 state.state = "recovering".into();
                 log_line(
@@ -2198,6 +2203,8 @@ fn snapshot_from_state(state: &State) -> GatewaySnapshot {
         health,
         policy: TrafficPolicy::new(state.block_quic),
         traffic: TrafficObservability::singbox(state.block_quic),
+        flow_evidence: FlowEvidenceSummary::from_snapshot(&state.flow_evidence),
+        flow_capture_error: state.flow_capture_error.clone(),
         peers: Vec::new(),
         lifecycle: Some(GatewayLifecycleSnapshot {
             instance_id: state.instance_id.clone(),
@@ -2381,8 +2388,7 @@ pub fn status() -> Result<GatewayStatusReport> {
     }
     .to_string();
     let traffic = snapshot_from_state(&state).traffic;
-    let mut flow_evidence = state.flow_evidence.clone();
-    flow_evidence.records.clear();
+    let flow_evidence = FlowEvidenceSummary::from_snapshot(&state.flow_evidence);
     Ok(GatewayStatusReport::Present(Box::new(
         GatewayStatusDetails {
             display,
@@ -2396,6 +2402,7 @@ pub fn status() -> Result<GatewayStatusReport> {
             recovery_status: state.recovery_status.clone(),
             recovery_errors: state.recovery_errors.clone(),
             flow_evidence,
+            flow_capture_error: state.flow_capture_error.clone(),
             policy_summary: traffic.policy_summary(),
             counters_summary: traffic.counters_summary(),
             tun: state.tun.clone(),
@@ -3018,6 +3025,61 @@ mod tests {
             proxybot_core::EvidenceFreshness::Live
         );
         assert_eq!(persisted.flow_evidence.updated_at_ms, Some(1_234));
+
+        state.flow_capture_error = Some("read failed".into());
+        let snapshot = snapshot_from_state(&state);
+        assert_eq!(snapshot.flow_evidence.counters.l3_packets, Some(1));
+        assert_eq!(snapshot.flow_evidence.counters.l4_flows, Some(1));
+        assert_eq!(snapshot.flow_capture_error.as_deref(), Some("read failed"));
+        let view = proxybot_core::GatewayUiStatus::from_snapshot(
+            "singbox_supervisor",
+            &snapshot,
+            None,
+            Some(1_234),
+            None,
+            2_000,
+            true,
+        );
+        assert_eq!(view.flow_evidence.freshness, "live");
+        assert_eq!(view.flow_evidence.counters.l3_packets, Some(1));
+        assert_eq!(view.flow_evidence.counters.l4_flows, Some(1));
+        assert_eq!(
+            view.flow_evidence.capture_error.as_deref(),
+            Some("read failed")
+        );
+        assert_eq!(view.flow_evidence.scope, "l3_l4_metadata_only");
+        assert!(!view.flow_evidence.application_plaintext);
+        let dead_view = proxybot_core::GatewayUiStatus::from_snapshot(
+            "singbox_supervisor",
+            &snapshot,
+            None,
+            Some(1_234),
+            None,
+            2_000,
+            false,
+        );
+        assert_eq!(dead_view.flow_evidence.freshness, "stale");
+    }
+
+    #[test]
+    fn stop_recovery_downgrades_live_flow_evidence_to_stale() {
+        let mut state = test_state("running");
+        state.flow_evidence.freshness = proxybot_core::EvidenceFreshness::Live;
+        state.flow_evidence.counters.l3_packets = Some(2);
+        let mut system = fake_stop(state.clone(), false, false, OnTerm::GracefulStop);
+        let outcome = apply_stop_outcome(&mut system, &mut state, Vec::new()).unwrap();
+        assert!(matches!(outcome, GatewayStopOutcome::Stopped { .. }));
+        assert_eq!(
+            state.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Stale
+        );
+        assert_eq!(state.flow_evidence.counters.l3_packets, Some(2));
+        let written = system.state.as_ref().unwrap();
+        assert_eq!(
+            written.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Stale
+        );
+        assert_eq!(written.flow_evidence.counters.l3_packets, Some(2));
     }
 
     #[test]

@@ -725,6 +725,9 @@ function renderGatewayStatus() {
   sections.push(`<div class="gateway-block"><h3>Effective traffic policy</h3><div class="policy-grid">${policyRows.map((row) => `<div class="policy-item ${esc(GWUI.policyClass(row.handling))}"><strong>${esc(row.label)}</strong><span>${esc(row.text)}</span></div>`).join("")}</div><p class="muted" style="font-size:12px">requested block_quic=${esc(String(Boolean(status.requested_policy && status.requested_policy.block_quic)))}. DNS and QUIC are uninspected; no decryption or direct-UDP claims.</p></div>`);
   const counterRows = GWUI.counterRows(traffic.counters);
   sections.push(`<div class="gateway-block"><h3>Counters and freshness</h3><p class="muted" style="font-size:12px">${esc(trafficFresh)} · state updated ${esc(GWUI.formatTimestamp(updated))} (${esc(GWUI.formatAge(updated, now))})</p><div class="counter-grid">${counterRows.map((row) => `<div class="counter-item"><span class="counter-value ${row.unknown ? "unknown" : ""}">${esc(row.value)}</span><span class="counter-label">${esc(row.label)}</span></div>`).join("")}</div></div>`);
+  const flow = GWUI.flowEvidenceView(status.flow_evidence, now);
+  const flowError = flow.capture_error ? `<div class="notice-line error">flow capture error: ${esc(flow.capture_error)}</div>` : "";
+  sections.push(`<div class="gateway-block" id="gateway-flow-evidence"><h3>L3/L4 flow observation</h3><p class="muted" style="font-size:12px">${esc(flow.freshness_text)} · ${esc(flow.scope_text)}</p>${flowError}<div class="counter-grid">${flow.rows.map((row) => `<div class="counter-item"><span class="counter-value ${row.unknown ? "unknown" : ""}">${esc(row.value)}</span><span class="counter-label">${esc(row.label)}</span></div>`).join("")}</div></div>`);
   const peers = status.peers || [];
   let peerHtml;
   if (!peers.length) {

@@ -238,7 +238,7 @@ fn run_inner(args: TunPcapSmokeArgs) -> Result<()> {
     );
     if unavailable_ms > 2_000
         || snapshot.freshness != proxybot_core::EvidenceFreshness::Unavailable
-        || snapshot.records != Vec::new()
+        || !snapshot.records.is_empty()
         || snapshot.counters.l3_packets.is_some()
         || error.is_empty()
     {
@@ -253,12 +253,13 @@ fn run_inner(args: TunPcapSmokeArgs) -> Result<()> {
 
 fn ipv4_checksum(header: &[u8]) -> u16 {
     let mut sum = 0u32;
-    let mut chunks = header.chunks_exact(2);
-    for chunk in &mut chunks {
-        sum += u32::from(u16::from_be_bytes([chunk[0], chunk[1]]));
+    let mut index = 0usize;
+    while index + 1 < header.len() {
+        sum += u32::from(u16::from_be_bytes([header[index], header[index + 1]]));
+        index += 2;
     }
-    if let Some(remainder) = chunks.remainder().first() {
-        sum += u32::from(*remainder) << 8;
+    if index < header.len() {
+        sum += u32::from(header[index]) << 8;
     }
     while (sum >> 16) != 0 {
         sum = (sum & 0xffff) + (sum >> 16);

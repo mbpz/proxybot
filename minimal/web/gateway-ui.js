@@ -34,6 +34,14 @@
     ["rejected_packets", "Rejected WG packets"],
   ];
 
+  const FLOW_COUNTERS = [
+    ["l3_packets", "L3 packets"],
+    ["l3_bytes", "L3 bytes"],
+    ["l4_flows", "L4 retained flows"],
+    ["l4_packets", "L4 packets"],
+    ["l4_bytes", "L4 bytes"],
+  ];
+
   function textOrUnknown(value) {
     if (value === null || value === undefined || value === "") return "unknown";
     return String(value);
@@ -114,6 +122,53 @@
       return `${status} · updated unknown`;
     }
     return `${status} · updated ${formatAge(traffic.updated_at_ms, nowMs)}`;
+  }
+
+  function flowCounterRows(counters) {
+    const source = counters || {};
+    return FLOW_COUNTERS.map(([key, label]) => ({
+      key,
+      label,
+      value: formatCount(source[key]),
+      unknown: source[key] === null || source[key] === undefined,
+    }));
+  }
+
+  function flowFreshnessText(flow, nowMs) {
+    if (!flow) return "unknown (no L3/L4 observation)";
+    const freshness = textOrUnknown(flow.freshness);
+    if (flow.updated_at_ms === null || flow.updated_at_ms === undefined) {
+      return `${freshness} · updated unknown`;
+    }
+    return `${freshness} · updated ${formatAge(flow.updated_at_ms, nowMs)}`;
+  }
+
+  function flowScopeText(scope, applicationPlaintext) {
+    if (applicationPlaintext === true) {
+      return "application plaintext reported by source";
+    }
+    if (scope === "l3_l4_metadata_only") {
+      return "L3/L4 metadata only — observed packet/flow metadata, not application plaintext, payload, or forwarding/decryption proof";
+    }
+    return "unknown evidence scope — no application plaintext claim";
+  }
+
+  function flowEvidenceView(flow, nowMs) {
+    const source = flow || {};
+    const scope = textOrUnknown(source.scope);
+    const applicationPlaintext = source.application_plaintext === true;
+    return {
+      freshness: textOrUnknown(source.freshness),
+      freshness_text: flowFreshnessText(flow || null, nowMs),
+      counters: source.counters || {},
+      rows: flowCounterRows(source.counters),
+      capture_error: source.capture_error || null,
+      scope,
+      scope_text: flowScopeText(scope, applicationPlaintext),
+      application_plaintext: applicationPlaintext,
+      updated_at_ms:
+        source.updated_at_ms === undefined ? null : source.updated_at_ms,
+    };
   }
 
   function identityLabel(item) {
@@ -234,6 +289,10 @@
     policyRows,
     counterRows,
     freshnessText,
+    flowCounterRows,
+    flowFreshnessText,
+    flowScopeText,
+    flowEvidenceView,
     identityLabel,
     identityClass,
     transportLabel,

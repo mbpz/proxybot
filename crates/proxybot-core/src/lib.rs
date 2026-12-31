@@ -28,18 +28,20 @@ pub use contract::{Command, CommandResult, EventEnvelope, Query, QueryResponse};
 pub use error::{CoreError, CoreErrorKind};
 pub use flow::{
     EvidenceFreshness, EvidenceLayer, FlowDirection, FlowEvidenceBuffer, FlowEvidenceCounters,
-    FlowEvidenceSnapshot, FlowOutcome, FlowRecord, FlowTuple, IpProtocol, IpVersion, TupleKind,
+    FlowEvidenceSnapshot, FlowEvidenceSummary, FlowOutcome, FlowRecord, FlowTuple, IpProtocol,
+    IpVersion, TupleKind,
 };
 pub use gateway::{
-    empty_gateway_status, gateway_counters_view, gateway_path_policy_view,
-    gateway_traffic_policy_view, gateway_traffic_view, normalize_snapshot_freshness,
-    peer_is_online, unsupported_gateway_status, wireguard_health_for_view, Capability,
-    GatewayControlAction, GatewayControlOutcome, GatewayControlRequest, GatewayCountersView,
+    empty_gateway_status, gateway_counters_view, gateway_flow_evidence_view,
+    gateway_path_policy_view, gateway_traffic_policy_view, gateway_traffic_view,
+    normalize_snapshot_freshness, peer_is_online, unsupported_gateway_status,
+    wireguard_health_for_view, Capability, GatewayControlAction, GatewayControlOutcome,
+    GatewayControlRequest, GatewayCountersView, GatewayFlowCountersView, GatewayFlowEvidenceView,
     GatewayHealth, GatewayLifecycleSnapshot, GatewayLifecycleView, GatewayPathPolicyView,
     GatewayPeerView, GatewayRecoverySnapshot, GatewayRecoveryView, GatewayRequestedPolicyView,
     GatewaySnapshot, GatewayStatus, GatewayTimelineEntry, GatewayTrafficPolicyView,
     GatewayTrafficView, GatewayUiStatus, PeerContext, PreflightReport, TransportCapabilities,
-    TransportId, TransportMaturity, PEER_ONLINE_WINDOW_MS,
+    TransportId, TransportMaturity, FLOW_EVIDENCE_SCOPE, PEER_ONLINE_WINDOW_MS,
 };
 pub use identity::{
     normalize_display_name, tun_identity_key, validate_notes, wireguard_identity_key, Confidence,

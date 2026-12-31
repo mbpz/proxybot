@@ -484,6 +484,13 @@ impl TunFlowSession {
                             }
                             TunPacketSourceEvent::Idle => {}
                             TunPacketSourceEvent::Failed(error) => {
+                                // A requested teardown (supervisor stop, PF
+                                // failure or child shutdown) may remove the
+                                // TUN before the final read returns. That is
+                                // an expected close, not a collector error.
+                                if stop_thread.load(Ordering::SeqCst) {
+                                    break;
+                                }
                                 lock_shared(&shared_thread).error = Some(error);
                                 break;
                             }
@@ -527,6 +534,13 @@ impl TunFlowSession {
 
     pub fn linktype_label(&self) -> &'static str {
         self.linktype_label
+    }
+
+    /// Signal the worker to finish without joining. The supervisor uses this
+    /// before tearing down the TUN/sing-box so a disappearing interface is an
+    /// expected close (stale) rather than a read failure.
+    pub fn request_stop(&self) {
+        self.stop.store(true, Ordering::SeqCst);
     }
 
     /// Stop the worker, wait for its bounded read to return, and return the
@@ -643,6 +657,12 @@ impl TunFlowHandle {
 
     pub fn linktype_label(&self) -> Option<&'static str> {
         self.session.as_ref().map(TunFlowSession::linktype_label)
+    }
+
+    pub fn request_stop(&self) {
+        if let Some(session) = &self.session {
+            session.request_stop();
+        }
     }
 
     pub fn stop(&mut self) -> FlowEvidenceSnapshot {
@@ -912,6 +932,24 @@ mod tests {
             stopped.freshness,
             proxybot_core::EvidenceFreshness::Unavailable
         );
+    }
+
+    #[test]
+    fn requested_stop_turns_interface_disappearance_into_clean_stale() {
+        let (tx, rx) = channel();
+        let mut handle = fake_handle(rx);
+        handle.request_stop();
+        tx.send(TunPacketSourceEvent::Failed(
+            "pcap read failed on TUN: The interface disappeared".into(),
+        ))
+        .unwrap();
+        wait_until(|| !handle.is_active());
+        let snapshot = handle.aggregate_snapshot();
+        assert_eq!(snapshot.freshness, proxybot_core::EvidenceFreshness::Stale);
+        assert!(snapshot.records.is_empty());
+        assert!(handle.error().is_none());
+        let stopped = handle.stop();
+        assert_eq!(stopped.freshness, proxybot_core::EvidenceFreshness::Stale);
     }
 
     struct PanicSource {
