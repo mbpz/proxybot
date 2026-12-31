@@ -185,7 +185,8 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min66-ca-qr-") as tmp:
                  "只改手机 Wi‑Fi 网关或 HTTP 代理无法完成 WireGuard 握手",
                  "不属于普通 Wi‑Fi-only 网关主流程",
                  "扫码先打开公开 CA 页面", "下载公开 CA 证书（ca.crt）", "手动安装",
-                 "Android HTTPS / 用户 CA 说明"]:
+                 "Android HTTPS / 用户 CA 说明",
+                 "更多安全设置", "重启手机", "IP 设置 → 静态", "DHCP/自动"]:
         assert text in guide, f"guide missing text {text}"
     assert "用设备 WireGuard 客户端扫码/导入" not in guide
     assert "设备开启 WireGuard VPN 后访问" not in guide
@@ -204,7 +205,10 @@ with tempfile.TemporaryDirectory(prefix="proxybot-min66-ca-qr-") as tmp:
                 "d5-gateway-start-wireguard", "d5-gateway-stop-wireguard"]:
         assert f'"key": "{key}"' in gateway, f"gateway split missing {key}"
     for text in ["普通网关（Wi‑Fi-only）：SingBox 透明网关",
-                 "手机只在 Wi‑Fi 设置里把“路由器/网关”设为 Mac 的 LAN IP、HTTP 代理设为关闭",
+                 "Xiaomi/MIUI Android 13 实测需进入 Wi‑Fi 详情 → IP 设置 → 静态",
+                 "DNS=原路由器/DHCP 下发的值",
+                 "HTTP 代理设为关闭、VPN=关闭",
+                 "测试后改回 DHCP/自动并确认联网恢复",
                  "root/TUN/pf", "外部 GPL-3.0 sing-box", "Desktop 不自提权",
                  "回退 HTTP 代理", "高级/开发者 opt-in：WireGuard RC",
                  "WireGuard 客户端", "VPN", "不属于普通 Wi‑Fi-only 网关主流程",
