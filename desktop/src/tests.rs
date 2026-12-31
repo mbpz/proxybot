@@ -2,7 +2,9 @@
 //! for the D3 shell. Production `AppState::new` uses the real `EngineBackend`;
 //! `cfg(test)` mock/custom backends exist only for deterministic injection tests.
 
-use crate::app::{AppConfig, AppState, OperationState, Phase, SnapshotState, TrafficFilterDraft};
+use crate::app::{
+    AppConfig, AppState, OperationState, Phase, SnapshotState, ToastKind, TrafficFilterDraft,
+};
 use crate::bridge::{
     AppSnapshot, BackendErrorKind, BridgeBackend, BridgeBackendError, BridgeCommand, BridgeConfig,
     BridgeEvent, BridgeSubmitError, ConnectionState, EngineBridge, MockEngineBackend,
@@ -871,6 +873,84 @@ impl BridgeBackend for InitialErrorBackend {
             BackendErrorKind::Backend,
             "token=CLEAR-TOKEN-SECRET",
         ))
+    }
+}
+
+struct LongUnbrokenErrorBackend {
+    message: String,
+}
+
+impl BridgeBackend for LongUnbrokenErrorBackend {
+    fn initial_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            self.message.clone(),
+        ))
+    }
+
+    fn refresh_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            self.message.clone(),
+        ))
+    }
+
+    fn clear_traffic(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        Err(BridgeBackendError::new(
+            BackendErrorKind::Backend,
+            self.message.clone(),
+        ))
+    }
+}
+
+#[test]
+fn long_unbroken_errors_and_toasts_wrap_without_horizontal_overflow() {
+    let long_token = format!("D5LONG{}END", "X".repeat(150));
+    let long_url = format!("https://example.test/{}?ref=D5LONGEND", "a".repeat(140));
+    let long_chinese = "很长的中文错误信息没有空格".repeat(5);
+    let message = format!("startup failed at {long_url} and {long_token} {long_chinese}");
+    for viewport in [(920.0, 720.0), (620.0, 720.0)] {
+        let mut rt = RuneUi::build_app_with_state(AppState::with_backend(
+            mock_config(),
+            LongUnbrokenErrorBackend {
+                message: message.clone(),
+            },
+        ))
+        .headless_runtime(viewport, Env::new(false, 1.0));
+        wait_until(&mut rt, Duration::from_secs(3), |state| {
+            matches!(state.snapshot, SnapshotState::Error(_))
+                && state.connection == ConnectionState::Disconnected
+        });
+        rt.frame(1.0 / 60.0);
+        rt.state.add_toast(ToastKind::Error, &long_url);
+        rt.state.add_toast(ToastKind::Error, &long_token);
+        rt.state.add_toast(ToastKind::Error, &long_chinese);
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find("traffic-error").is_some());
+        assert!(rt.find("toast-stack").is_some());
+        let rendered = format!("{:?}", rt.elements());
+        assert!(
+            rendered.contains("D5LONGEND"),
+            "long error text missing from UI"
+        );
+        let warnings = rt.overflow_warnings();
+        assert!(
+            warnings.is_empty(),
+            "viewport {viewport:?} overflow warnings: {warnings:?}"
+        );
+        for element in rt.elements() {
+            let is_error_surface = element.key.as_deref() == Some("traffic-error")
+                || element.path.starts_with("app-root/toast-stack");
+            if is_error_surface {
+                let r = element.rect;
+                assert!(
+                    r[0] >= -0.5 && r[0] + r[2] <= viewport.0 + 0.5,
+                    "viewport {viewport:?} {} escaped horizontally: {:?}",
+                    element.path,
+                    r
+                );
+            }
+        }
     }
 }
 

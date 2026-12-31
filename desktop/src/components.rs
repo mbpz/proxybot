@@ -395,7 +395,7 @@ fn snapshot_banner(
                 text(error.as_str().to_string())
                     .font(tokens.font_caption)
                     .color(tokens.base.text_secondary)
-                    .wrap(),
+                    .wrap_anywhere(),
             ),
         SnapshotState::Ready(snapshot) if snapshot.traffic.is_empty() && prefix == "traffic" => {
             text(empty_text)
@@ -507,14 +507,14 @@ fn traffic_banner(state: &AppState, tokens: &Tokens) -> El {
             .key("traffic-error")
             .font(tokens.font_label)
             .color(tokens.danger)
-            .wrap();
+            .wrap_anywhere();
     }
     if let Some(error) = &state.traffic.error {
         return text(format!("流量查询失败（已脱敏）：{}", error.as_str()))
             .key("traffic-error")
             .font(tokens.font_label)
             .color(tokens.danger)
-            .wrap();
+            .wrap_anywhere();
     }
     let traffic = &state.traffic;
     if !traffic.loaded_once && traffic.loading {
@@ -975,7 +975,7 @@ fn traffic_export_card(state: &AppState, tokens: &Tokens) -> El {
                 .key("traffic-export-error")
                 .font(tokens.font_caption)
                 .color(tokens.danger)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     if let Some(export) = &state.traffic.export {
@@ -1065,7 +1065,7 @@ fn traffic_detail_card(state: &AppState, tokens: &Tokens) -> El {
                 .key("detail-error")
                 .font(tokens.font_caption)
                 .color(tokens.danger)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     if state.traffic.detail_loading {
@@ -1333,7 +1333,7 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
                 .key("d5-devices-error")
                 .font(tokens.font_label)
                 .color(tokens.danger)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     content = content.child(
@@ -1583,7 +1583,7 @@ fn doctor_overall_element(
         .key(format!("{prefix}-overall"))
         .font(tokens.font_label)
         .color(doctor_overall_color(report, error, tokens))
-        .wrap()
+        .wrap_anywhere()
 }
 
 fn doctor_check_elements(
@@ -1602,7 +1602,7 @@ fn doctor_check_elements(
                 .key(doctor_check_key(prefix, &check.id))
                 .font(tokens.font_caption)
                 .color(doctor_status_color(check.status, tokens))
-                .wrap()
+                .wrap_anywhere()
         })
         .collect()
 }
@@ -1651,7 +1651,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
                 .key("d5-gateway-error")
                 .font(tokens.font_label)
                 .color(tokens.danger)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     let model = state.d5_gateway.model();
@@ -1918,7 +1918,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
             .key("d5-gateway-last-outcome")
             .font(tokens.font_caption)
             .color(tokens.base.text_secondary)
-            .wrap(),
+            .wrap_anywhere(),
         );
     }
     for (index, error) in model.recovery.errors.iter().enumerate() {
@@ -1927,7 +1927,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
                 .key(format!("d5-gateway-recovery-error-{index}"))
                 .font(tokens.font_caption)
                 .color(tokens.danger)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     for (index, entry) in model.timeline.iter().take(32).enumerate() {
@@ -1939,7 +1939,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
             .key(format!("d5-gateway-timeline-{index}"))
             .font(tokens.font_caption)
             .color(tokens.base.text_secondary)
-            .wrap(),
+            .wrap_anywhere(),
         );
     }
     for (index, peer) in model.peers.iter().take(64).enumerate() {
@@ -1959,7 +1959,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens) -> El {
             .key(format!("d5-gateway-peer-{index}"))
             .font(tokens.font_caption)
             .color(tokens.base.text_secondary)
-            .wrap(),
+            .wrap_anywhere(),
         );
     }
     content = content.child(
@@ -2010,7 +2010,7 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                 .key("d5-setup-error")
                 .font(tokens.font_label)
                 .color(tokens.danger)
-                .wrap(),
+                .wrap_anywhere(),
         );
     }
     let setup = state.d5_setup.model();

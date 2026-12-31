@@ -61,7 +61,7 @@ pub fn toasts_view(state: &AppState, tokens: &Tokens) -> El {
                     .color(tokens.base.text)
                     .grow(1.0)
                     .min_w(0.0)
-                    .wrap(),
+                    .wrap_anywhere(),
             )
             .child(dismiss);
         stack = stack.child(card);
