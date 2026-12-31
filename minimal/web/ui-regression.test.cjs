@@ -286,6 +286,84 @@ check("Gateway freshness distinguishes live samples from unknown counters", () =
   assert.equal(gatewayUi.formatTimestamp(0), "unknown");
 });
 
+check("Gateway flow evidence renderer is aggregate-only and distinct from plaintext", () => {
+  const live = gatewayUi.flowEvidenceView(
+    {
+      freshness: "live",
+      updated_at_ms: 1_000,
+      scope: "l3_l4_metadata_only",
+      application_plaintext: false,
+      capture_error: "pcap read failed: example",
+      counters: {
+        l3_packets: 3,
+        l3_bytes: 180,
+        l4_flows: 1,
+        l4_packets: 2,
+        l4_bytes: 160,
+      },
+    },
+    6_000
+  );
+  assert.equal(live.freshness, "live");
+  assert.equal(live.freshness_text, "live · updated 5s ago");
+  assert.equal(live.application_plaintext, false);
+  assert.ok(live.scope_text.includes("L3/L4 metadata only"));
+  assert.ok(live.scope_text.includes("not application plaintext"));
+  assert.ok(live.scope_text.includes("forwarding/decryption proof"));
+  assert.equal(live.capture_error, "pcap read failed: example");
+  assert.equal(live.rows.find((row) => row.key === "l3_packets").value, "3");
+  assert.equal(live.rows.find((row) => row.key === "l3_bytes").value, "180");
+  assert.equal(live.rows.find((row) => row.key === "l4_flows").value, "1");
+  assert.equal(live.rows.find((row) => row.key === "l4_packets").value, "2");
+  assert.equal(live.rows.find((row) => row.key === "l4_bytes").value, "160");
+  assert.ok(live.rows.every((row) => !row.unknown));
+
+  const unknown = gatewayUi.flowEvidenceView(null, 6_000);
+  assert.equal(unknown.freshness, "unknown");
+  assert.equal(unknown.freshness_text, "unknown (no L3/L4 observation)");
+  assert.equal(unknown.application_plaintext, false);
+  assert.ok(unknown.scope_text.includes("no application plaintext claim"));
+  assert.ok(unknown.rows.every((row) => row.value === "unknown" && row.unknown));
+
+  const unavailable = gatewayUi.flowEvidenceView(
+    {
+      freshness: "unavailable",
+      updated_at_ms: null,
+      scope: "l3_l4_metadata_only",
+      capture_error: "open BPF failed",
+      counters: {
+        l3_packets: null,
+        l3_bytes: null,
+        l4_flows: null,
+        l4_packets: null,
+        l4_bytes: null,
+      },
+    },
+    6_000
+  );
+  assert.equal(unavailable.freshness_text, "unavailable · updated unknown");
+  assert.ok(unavailable.rows.every((row) => row.value === "unknown" && row.unknown));
+  assert.equal(unavailable.capture_error, "open BPF failed");
+
+  const plaintext = gatewayUi.flowEvidenceView(
+    { freshness: "live", scope: "application", application_plaintext: true },
+    6_000
+  );
+  assert.equal(plaintext.application_plaintext, true);
+  assert.ok(plaintext.scope_text.includes("application plaintext reported"));
+});
+
+check("Gateway page renders L3/L4 flow evidence without claiming plaintext", () => {
+  assert.ok(html.includes("gateway-flow-evidence"));
+  assert.ok(html.includes("L3/L4 flow observation"));
+  assert.ok(html.includes("flowEvidenceView(status.flow_evidence, now)"));
+  assert.ok(
+    gatewayUi
+      .flowScopeText("l3_l4_metadata_only", false)
+      .includes("not application plaintext")
+  );
+});
+
 check("Gateway UI is responsive and exposes accessible status regions", () => {
   assert.ok(html.includes("@media (max-width: 760px)"));
   assert.ok(html.includes("overflow-x: auto"));

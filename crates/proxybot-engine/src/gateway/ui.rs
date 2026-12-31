@@ -112,6 +112,8 @@ mod inner {
             health: GatewayHealth::from_persisted_state(&record.health),
             policy: record.policy,
             traffic: record.traffic.clone(),
+            flow_evidence: proxybot_core::FlowEvidenceSummary::from_snapshot(&record.flow_evidence),
+            flow_capture_error: None,
             peers: record.peers.clone(),
             lifecycle: Some(GatewayLifecycleSnapshot {
                 instance_id: record.instance_id.clone(),
@@ -335,6 +337,49 @@ mod tests {
     }
 
     #[test]
+    fn wireguard_flow_evidence_projection_is_aggregate_only() {
+        let mut record = wireguard_record();
+        record.flow_evidence = proxybot_core::FlowEvidenceSnapshot {
+            records: vec![proxybot_core::FlowRecord {
+                layer: proxybot_core::EvidenceLayer::L4Flow,
+                tuple: proxybot_core::FlowTuple {
+                    source_ip: Some("192.0.2.10".parse().unwrap()),
+                    destination_port: Some(443),
+                    ..proxybot_core::FlowTuple::default()
+                },
+                ..proxybot_core::FlowRecord::default()
+            }],
+            counters: proxybot_core::FlowEvidenceCounters {
+                l3_packets: Some(2),
+                l3_bytes: Some(120),
+                l4_flows: Some(1),
+                l4_packets: Some(1),
+                l4_bytes: Some(60),
+            },
+            freshness: proxybot_core::EvidenceFreshness::Live,
+            updated_at_ms: Some(1_500),
+        };
+        let status = super::inner::wireguard_status_from_record(&record, true, 200_000);
+        assert_eq!(status.flow_evidence.freshness, "live");
+        assert_eq!(status.flow_evidence.counters.l3_packets, Some(2));
+        assert_eq!(status.flow_evidence.counters.l3_bytes, Some(120));
+        assert_eq!(status.flow_evidence.counters.l4_flows, Some(1));
+        assert_eq!(status.flow_evidence.counters.l4_packets, Some(1));
+        assert_eq!(status.flow_evidence.counters.l4_bytes, Some(60));
+        assert_eq!(status.flow_evidence.updated_at_ms, Some(1_500));
+        assert_eq!(status.flow_evidence.scope, "l3_l4_metadata_only");
+        assert!(!status.flow_evidence.application_plaintext);
+        let json = serde_json::to_string(&status).unwrap();
+        assert!(!json.contains("records"));
+        assert!(!json.contains("192.0.2.10"));
+        assert!(!json.contains("destination_port"));
+        assert!(!json.contains("payload"));
+
+        let stale = super::inner::wireguard_status_from_record(&record, false, 200_000);
+        assert_eq!(stale.flow_evidence.freshness, "stale");
+    }
+
+    #[test]
     fn stale_wireguard_state_marks_health_and_counters_stale_and_peers_offline() {
         let record = wireguard_record();
         let status = super::inner::wireguard_status_from_record(&record, false, 200_000);
@@ -354,6 +399,8 @@ mod tests {
             health: GatewayHealth::Running,
             policy: TrafficPolicy::new(true),
             traffic: TrafficObservability::singbox(true),
+            flow_evidence: proxybot_core::FlowEvidenceSummary::default(),
+            flow_capture_error: None,
             peers: vec![PeerContext::inferred_source_ip(
                 TransportId::SingBox,
                 "192.0.2.10".parse().unwrap(),
@@ -527,6 +574,8 @@ mod core_parity_tests {
             policy: core::TrafficPolicy::new(record.policy.block_quic),
             traffic: serde_json::from_value(serde_json::to_value(&record.traffic).unwrap())
                 .unwrap(),
+            flow_evidence: proxybot_core::FlowEvidenceSummary::from_snapshot(&record.flow_evidence),
+            flow_capture_error: None,
             peers: serde_json::from_value(serde_json::to_value(&record.peers).unwrap()).unwrap(),
             lifecycle: Some(core::GatewayLifecycleSnapshot {
                 instance_id: record.instance_id.clone(),
@@ -597,6 +646,8 @@ mod core_parity_tests {
             health: GatewayHealth::Running,
             policy: TrafficPolicy::new(true),
             traffic: TrafficObservability::singbox(true),
+            flow_evidence: proxybot_core::FlowEvidenceSummary::default(),
+            flow_capture_error: None,
             peers: vec![PeerContext::inferred_source_ip(
                 TransportId::SingBox,
                 "192.0.2.10".parse().unwrap(),

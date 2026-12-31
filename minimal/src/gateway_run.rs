@@ -122,6 +122,10 @@ fn format_status_report(report: &GatewayStatusReport) -> Vec<String> {
     lines.push(format!("  policy {}", details.policy_summary));
     lines.push(format!("  traffic {}", details.counters_summary));
     lines.push(format!("  flow {}", details.flow_evidence.summary()));
+    lines.push("  flow scope l3_l4_metadata_only (not application plaintext; no payload)".into());
+    if let Some(error) = &details.flow_capture_error {
+        lines.push(format!("  flow capture error: {error}"));
+    }
     for error in &details.recovery_errors {
         lines.push(format!("  recovery error: {error}"));
     }

@@ -480,6 +480,8 @@ fn running_wireguard_snapshot() -> GatewaySnapshot {
         health: GatewayHealth::Running,
         policy: TrafficPolicy::new(true),
         traffic: TrafficObservability::wireguard(sample_counters(), GatewayHealth::Running, 2_000),
+        flow_evidence: FlowEvidenceSummary::default(),
+        flow_capture_error: None,
         peers: vec![
             wireguard_peer(Some(199_000)),
             wireguard_peer(Some(20_000)),
@@ -614,6 +616,130 @@ fn gateway_view_projects_policy_counters_peers_and_timeline() {
         wireguard_health_for_view(true, "garbage"),
         GatewayHealth::Unknown
     );
+}
+
+#[test]
+fn gateway_flow_evidence_view_is_aggregate_only_and_never_claims_plaintext() {
+    let now = 200_000;
+    let mut snapshot = running_wireguard_snapshot();
+    snapshot.flow_evidence = FlowEvidenceSummary {
+        counters: FlowEvidenceCounters {
+            l3_packets: Some(3),
+            l3_bytes: Some(180),
+            l4_flows: Some(1),
+            l4_packets: Some(2),
+            l4_bytes: Some(160),
+        },
+        freshness: EvidenceFreshness::Live,
+        updated_at_ms: Some(2_500),
+    };
+    snapshot.flow_capture_error = Some("pcap read failed: example".into());
+
+    // The summary drops every per-flow record by construction.
+    let with_record = FlowEvidenceSnapshot {
+        records: vec![FlowRecord {
+            layer: EvidenceLayer::L4Flow,
+            tuple: FlowTuple {
+                ip_version: IpVersion::Ipv4,
+                protocol: IpProtocol::Tcp,
+                source_ip: Some("192.0.2.10".parse().unwrap()),
+                source_port: Some(40_000),
+                destination_ip: Some("198.51.100.10".parse().unwrap()),
+                destination_port: Some(443),
+            },
+            ..FlowRecord::default()
+        }],
+        counters: snapshot.flow_evidence.counters.clone(),
+        freshness: EvidenceFreshness::Live,
+        updated_at_ms: Some(2_500),
+    };
+    let summary = FlowEvidenceSummary::from_snapshot(&with_record);
+    assert_eq!(summary.counters.l3_packets, Some(3));
+    let summary_json = serde_json::to_string(&summary).unwrap();
+    assert!(!summary_json.contains("records"));
+    assert!(!summary_json.contains("192.0.2.10"));
+    assert!(!summary_json.contains("source_port"));
+    assert!(!summary_json.contains("payload"));
+
+    let status = GatewayUiStatus::from_snapshot(
+        "wireguard_daemon",
+        &snapshot,
+        None,
+        Some(2_000),
+        None,
+        now,
+        true,
+    );
+    let flow = &status.flow_evidence;
+    assert_eq!(flow.freshness, "live");
+    assert_eq!(flow.counters.l3_packets, Some(3));
+    assert_eq!(flow.counters.l3_bytes, Some(180));
+    assert_eq!(flow.counters.l4_flows, Some(1));
+    assert_eq!(flow.counters.l4_packets, Some(2));
+    assert_eq!(flow.counters.l4_bytes, Some(160));
+    assert_eq!(flow.updated_at_ms, Some(2_500));
+    assert_eq!(
+        flow.capture_error.as_deref(),
+        Some("pcap read failed: example")
+    );
+    assert_eq!(flow.scope, FLOW_EVIDENCE_SCOPE);
+    assert!(!flow.application_plaintext);
+    let value = serde_json::to_value(&status).unwrap();
+    let flow_object = value["flow_evidence"].as_object().unwrap();
+    for forbidden in [
+        "records",
+        "tuple",
+        "source_ip",
+        "destination_ip",
+        "source_port",
+        "destination_port",
+        "payload",
+    ] {
+        assert!(
+            !flow_object.contains_key(forbidden),
+            "flow view leaked {forbidden}"
+        );
+    }
+    assert_eq!(flow_object["application_plaintext"], json!(false));
+    assert_eq!(flow_object["scope"], json!("l3_l4_metadata_only"));
+    let flow_json = serde_json::to_string(flow).unwrap();
+    assert!(!flow_json.contains("192.0.2.10"));
+    assert!(!flow_json.contains("payload"));
+
+    // A dead runtime must not leave live flow evidence in the UI projection.
+    let mut dead = snapshot.clone();
+    normalize_snapshot_freshness(&mut dead, false);
+    assert_eq!(dead.flow_evidence.freshness, EvidenceFreshness::Stale);
+    let dead_view = GatewayUiStatus::from_snapshot(
+        "wireguard_daemon",
+        &dead,
+        None,
+        Some(2_000),
+        None,
+        now,
+        false,
+    );
+    assert_eq!(dead_view.flow_evidence.freshness, "stale");
+    let live_but_dead = GatewayUiStatus::from_snapshot(
+        "wireguard_daemon",
+        &snapshot,
+        None,
+        Some(2_000),
+        None,
+        now,
+        false,
+    );
+    assert_eq!(live_but_dead.flow_evidence.freshness, "stale");
+
+    // Legacy `/api/gateway/status` JSON without the field is unknown, not zero.
+    let mut legacy = serde_json::to_value(&status).unwrap();
+    legacy.as_object_mut().unwrap().remove("flow_evidence");
+    let parsed: GatewayUiStatus = serde_json::from_value(legacy).unwrap();
+    assert_eq!(parsed.flow_evidence, GatewayFlowEvidenceView::default());
+    assert_eq!(parsed.flow_evidence.freshness, "unknown");
+    assert!(parsed.flow_evidence.counters.l3_packets.is_none());
+    assert!(parsed.flow_evidence.counters.l4_flows.is_none());
+    assert!(!parsed.flow_evidence.application_plaintext);
 }
 
 #[test]

@@ -1720,6 +1720,24 @@ fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> E
             )
             .child(
                 text(format!(
+                    "flow: freshness={} l3_packets={} l3_bytes={} l4_flows={} l4_packets={} l4_bytes={} application_plaintext={} scope={} error={}",
+                    model.flow_evidence.freshness_label,
+                    GatewayTrafficModel::counter_text(model.flow_evidence.counters.l3_packets),
+                    GatewayTrafficModel::counter_text(model.flow_evidence.counters.l3_bytes),
+                    GatewayTrafficModel::counter_text(model.flow_evidence.counters.l4_flows),
+                    GatewayTrafficModel::counter_text(model.flow_evidence.counters.l4_packets),
+                    GatewayTrafficModel::counter_text(model.flow_evidence.counters.l4_bytes),
+                    model.flow_evidence.application_plaintext,
+                    model.flow_evidence.scope_text,
+                    model.flow_evidence.capture_error.as_deref().unwrap_or("none")
+                ))
+                .key("d5-gateway-flow-evidence")
+                .font(tokens.font_mono)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+            )
+            .child(
+                text(format!(
                     "recovery: status={} errors={} timeline_events={}",
                     model.recovery.status,
                     model.recovery.errors.len(),

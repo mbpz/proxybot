@@ -37,7 +37,7 @@ pub mod run;
 #[cfg(target_os = "macos")]
 pub mod transport;
 #[cfg(target_os = "macos")]
-pub(crate) mod tun_capture;
+pub mod tun_capture;
 #[cfg(target_os = "macos")]
 pub mod wireguard_daemon;
 #[cfg(target_os = "macos")]

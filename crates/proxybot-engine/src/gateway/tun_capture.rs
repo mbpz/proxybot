@@ -212,6 +212,26 @@ impl PcapTunSource {
     }
 }
 
+/// Human-readable pcap link type label for diagnostic evidence. The real
+/// value is always read from the activated pcap handle, never assumed.
+pub fn linktype_label(linktype: Linktype) -> &'static str {
+    if linktype == Linktype::NULL {
+        "DLT_NULL"
+    } else if linktype == Linktype::LOOP {
+        "DLT_LOOP"
+    } else if linktype == Linktype::RAW {
+        "DLT_RAW"
+    } else if linktype == Linktype::ETHERNET {
+        "DLT_ETHERNET"
+    } else if linktype == Linktype::IPV4 {
+        "DLT_IPV4"
+    } else if linktype == Linktype::IPV6 {
+        "DLT_IPV6"
+    } else {
+        "DLT_UNSUPPORTED"
+    }
+}
+
 impl TunPacketSource for PcapTunSource {
     fn next_event(&mut self) -> TunPacketSourceEvent {
         match self.capture.next_packet() {
@@ -412,6 +432,7 @@ pub struct TunFlowSession {
     shared: Arc<Mutex<CaptureShared>>,
     stop: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
+    linktype_label: &'static str,
 }
 
 impl TunFlowSession {
@@ -463,6 +484,13 @@ impl TunFlowSession {
                             }
                             TunPacketSourceEvent::Idle => {}
                             TunPacketSourceEvent::Failed(error) => {
+                                // A requested teardown (supervisor stop, PF
+                                // failure or child shutdown) may remove the
+                                // TUN before the final read returns. That is
+                                // an expected close, not a collector error.
+                                if stop_thread.load(Ordering::SeqCst) {
+                                    break;
+                                }
                                 lock_shared(&shared_thread).error = Some(error);
                                 break;
                             }
@@ -487,6 +515,7 @@ impl TunFlowSession {
             shared,
             stop,
             handle: Some(handle),
+            linktype_label: linktype_label(linktype),
         }
     }
 
@@ -501,6 +530,17 @@ impl TunFlowSession {
     #[cfg(test)]
     pub fn is_active(&self) -> bool {
         lock_shared(&self.shared).active
+    }
+
+    pub fn linktype_label(&self) -> &'static str {
+        self.linktype_label
+    }
+
+    /// Signal the worker to finish without joining. The supervisor uses this
+    /// before tearing down the TUN/sing-box so a disappearing interface is an
+    /// expected close (stale) rather than a read failure.
+    pub fn request_stop(&self) {
+        self.stop.store(true, Ordering::SeqCst);
     }
 
     /// Stop the worker, wait for its bounded read to return, and return the
@@ -613,6 +653,16 @@ impl TunFlowHandle {
             .as_ref()
             .map(TunFlowSession::is_active)
             .unwrap_or(false)
+    }
+
+    pub fn linktype_label(&self) -> Option<&'static str> {
+        self.session.as_ref().map(TunFlowSession::linktype_label)
+    }
+
+    pub fn request_stop(&self) {
+        if let Some(session) = &self.session {
+            session.request_stop();
+        }
     }
 
     pub fn stop(&mut self) -> FlowEvidenceSnapshot {
@@ -882,6 +932,44 @@ mod tests {
             stopped.freshness,
             proxybot_core::EvidenceFreshness::Unavailable
         );
+    }
+
+    #[test]
+    fn requested_stop_turns_interface_disappearance_into_clean_stale() {
+        struct RequestedStopFailureSource {
+            entered: std::sync::mpsc::Sender<()>,
+            release: std::sync::mpsc::Receiver<()>,
+        }
+        impl TunPacketSource for RequestedStopFailureSource {
+            fn next_event(&mut self) -> TunPacketSourceEvent {
+                let _ = self.entered.send(());
+                let _ = self.release.recv();
+                TunPacketSourceEvent::Failed(
+                    "pcap read failed on TUN: The interface disappeared".into(),
+                )
+            }
+        }
+        let (entered_tx, entered_rx) = channel();
+        let (release_tx, release_rx) = channel();
+        let resolver = TunContextResolver::new("192.0.2.0/24", None, None);
+        let mut handle = TunFlowHandle::from_source(
+            RequestedStopFailureSource {
+                entered: entered_tx,
+                release: release_rx,
+            },
+            Linktype::NULL,
+            resolver,
+        );
+        entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        handle.request_stop();
+        release_tx.send(()).unwrap();
+        wait_until(|| !handle.is_active());
+        let snapshot = handle.aggregate_snapshot();
+        assert_eq!(snapshot.freshness, proxybot_core::EvidenceFreshness::Stale);
+        assert!(snapshot.records.is_empty());
+        assert!(handle.error().is_none());
+        let stopped = handle.stop();
+        assert_eq!(stopped.freshness, proxybot_core::EvidenceFreshness::Stale);
     }
 
     struct PanicSource {

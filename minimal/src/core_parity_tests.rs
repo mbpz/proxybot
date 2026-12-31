@@ -814,6 +814,8 @@ fn gateway_transport_policies_counters_and_snapshot_match_lite() {
         health: GatewayHealth::Running,
         policy: TrafficPolicy::new(true),
         traffic: sample_wireguard_status(GatewayHealth::Running).traffic_observability(),
+        flow_evidence: core::FlowEvidenceSummary::default(),
+        flow_capture_error: None,
         peers: vec![
             PeerContext::wireguard_transport_confirmed(
                 "peer-public-key",

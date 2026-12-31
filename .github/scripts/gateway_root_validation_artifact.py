@@ -52,6 +52,7 @@ ALLOWED_SOURCE_FILES = frozenset(
         "singbox-version.txt",
         "sudo-probe.txt",
         "tun-probe.log",
+        "tun-pcap-smoke.log",
         "wireguard-peer-matrix.json",
         "wireguard-peer-matrix.log",
     }
@@ -189,6 +190,7 @@ def _summary_lines(run_text: str) -> list[str]:
         "CLEANUP_OWNED:",
         "CLEANUP_SKIPPED:",
         "TEST COMPLETE PASS=",
+        "TUN_PCAP_SMOKE_RESULT:",
         "VALIDATION_RESULT:",
         "cleanup finished",
     )

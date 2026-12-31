@@ -3,10 +3,13 @@
 //! This module defines the typed, bounded, payload-free evidence schema. The
 //! native WireGuard collector owns a [`FlowEvidenceBuffer`] and publishes its
 //! snapshot through runtime status; the daemon persists only the aggregate
-//! summary and never per-flow records. The external sing-box path, UI
-//! projection and long-term per-flow persistence do not yet feed or surface
-//! these types. Every optional field and counter is `None` when its source
-//! cannot prove a value; `None` means unknown or unavailable, never zero.
+//! summary and never per-flow records. The external sing-box supervisor
+//! persists its aggregate summary, and [`FlowEvidenceSummary`] is the
+//! aggregate-only projection consumed by typed gateway UI status. Per-flow
+//! records remain in bounded process memory; long-term per-flow persistence
+//! and application-layer parsing do not feed or surface these types. Every
+//! optional field and counter is `None` when its source cannot prove a value;
+//! `None` means unknown or unavailable, never zero.
 //!
 //! Layer semantics follow the owner's M1 decision: in-scope traffic must have
 //! at least L3/L4 metadata; application plaintext is conditional on a
@@ -275,9 +278,10 @@ impl FlowEvidenceCounters {
     }
 }
 
-/// Read-only snapshot a future collector may expose. The default/unavailable
-/// value carries no records, no counters, unknown freshness and no timestamp.
-/// It is deliberately not wired into `GatewayUiStatus` or persisted state yet.
+/// Read-only snapshot a collector may expose. The default/unavailable value
+/// carries no records, no counters, unknown freshness and no timestamp.
+/// Full records stay in bounded process memory; persisted state and UI use
+/// [`FlowEvidenceSummary`] or an equivalent aggregate-only view.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlowEvidenceSnapshot {
     #[serde(default)]
@@ -307,6 +311,49 @@ impl FlowEvidenceSnapshot {
                 .unwrap_or_else(|| "unknown".into()),
             self.counters.summary()
         )
+    }
+}
+
+/// Aggregate-only L3/L4 evidence projection for state/UI boundaries. It has
+/// no record/endpoint/payload field by construction, so status consumers
+/// cannot accidentally expose per-flow tuples. `freshness` and optional
+/// counters preserve the unknown/unavailable distinction; missing fields in
+/// legacy JSON default to unknown rather than zero.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlowEvidenceSummary {
+    #[serde(default)]
+    pub counters: FlowEvidenceCounters,
+    #[serde(default)]
+    pub freshness: EvidenceFreshness,
+    #[serde(default)]
+    pub updated_at_ms: Option<i64>,
+}
+
+impl FlowEvidenceSummary {
+    pub fn from_snapshot(snapshot: &FlowEvidenceSnapshot) -> Self {
+        Self {
+            counters: snapshot.counters.clone(),
+            freshness: snapshot.freshness,
+            updated_at_ms: snapshot.updated_at_ms,
+        }
+    }
+
+    pub fn summary(&self) -> String {
+        format!(
+            "freshness={} updated_at_ms={} {}",
+            self.freshness.as_str(),
+            self.updated_at_ms
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "unknown".into()),
+            self.counters.summary()
+        )
+    }
+
+    /// Downgrade live evidence when its runtime owner is no longer alive.
+    pub fn mark_stale_if_live(&mut self) {
+        if self.freshness == EvidenceFreshness::Live {
+            self.freshness = EvidenceFreshness::Stale;
+        }
     }
 }
 

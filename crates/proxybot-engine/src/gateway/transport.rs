@@ -454,6 +454,8 @@ impl WireGuardTransport {
             health: status.health,
             policy: status.policy,
             traffic: status.traffic_observability(),
+            flow_evidence: proxybot_core::FlowEvidenceSummary::from_snapshot(&status.flow_evidence),
+            flow_capture_error: None,
             peers: status
                 .peers
                 .iter()
@@ -884,6 +886,8 @@ mod tests {
                     exit_reason: None,
                 }),
                 traffic: TrafficObservability::singbox(policy.block_quic),
+                flow_evidence: proxybot_core::FlowEvidenceSummary::default(),
+                flow_capture_error: None,
                 recovery: GatewayRecoverySnapshot {
                     status: "not_needed".into(),
                     errors: Vec::new(),

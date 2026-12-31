@@ -12,7 +12,7 @@ use crate::gateway::tun_capture::{
     unavailable_snapshot as unavailable_flow_snapshot, TunContextResolver, TunFlowHandle,
 };
 use anyhow::{anyhow, bail, Context, Result};
-use proxybot_core::FlowEvidenceSnapshot;
+use proxybot_core::{EvidenceFreshness, FlowEvidenceSnapshot, FlowEvidenceSummary};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -1028,7 +1028,8 @@ pub struct GatewayStatusDetails {
     pub recovery_status: String,
     pub recovery_errors: Vec<String>,
     /// Aggregate-only L3/L4 observation summary; never per-flow endpoints.
-    pub flow_evidence: FlowEvidenceSnapshot,
+    pub flow_evidence: FlowEvidenceSummary,
+    pub flow_capture_error: Option<String>,
     pub policy_summary: String,
     pub counters_summary: String,
     pub tun: String,
@@ -1518,6 +1519,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         );
     }
     if let Err(error) = install_pf(&mut state, &dir) {
+        flow_capture.request_stop();
         let mut errors = Vec::new();
         if let Err(error) = child.kill() {
             errors.push(format!("kill sing-box: {error:#}"));
@@ -1554,6 +1556,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
                 recovery_errors.push(format!("persist stopping state: {error:#}"));
             }
             log_line(&dir, "supervisor.log", "stop requested");
+            flow_capture.request_stop();
             if let Err(error) = terminate_child(&mut child, &dir) {
                 recovery_errors.push(format!("terminate sing-box: {error:#}"));
             }
@@ -1561,6 +1564,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
             break;
         }
         if let Ok(Some(status)) = child.try_wait() {
+            flow_capture.request_stop();
             let (code, signal, reason) = exit_status_fields(&status);
             state.exit_code = code;
             state.exit_signal = signal;
@@ -1582,6 +1586,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
             state.pf_active = pf_runtime_active();
             sync_flow_observation(&mut state, &flow_capture, &dir);
             if !state.pf_active {
+                flow_capture.request_stop();
                 state.exit_reason = Some("pf_unhealthy".into());
                 state.state = "recovering".into();
                 log_line(
@@ -2132,6 +2137,12 @@ fn apply_stop_outcome(
     state: &mut State,
     errors: Vec<String>,
 ) -> Result<GatewayStopOutcome> {
+    // A stale/forced stop may recover a supervisor that died without its
+    // capture cleanup running. Never leave persisted evidence claiming live
+    // after the observation owner is gone.
+    if state.flow_evidence.freshness == EvidenceFreshness::Live {
+        state.flow_evidence.freshness = EvidenceFreshness::Stale;
+    }
     state.recovery_errors = errors.clone();
     if errors.is_empty() {
         state.recovery_status = "success".into();
@@ -2186,12 +2197,15 @@ fn snapshot_from_state(state: &State) -> GatewaySnapshot {
     } else {
         GatewayHealth::from_persisted_state(&state.state)
     };
+    let flow_evidence = flow_evidence_for_health(state, health);
     GatewaySnapshot {
         transport: TransportId::SingBox,
         capabilities: TransportCapabilities::for_transport(TransportId::SingBox),
         health,
         policy: TrafficPolicy::new(state.block_quic),
         traffic: TrafficObservability::singbox(state.block_quic),
+        flow_evidence,
+        flow_capture_error: state.flow_capture_error.clone(),
         peers: Vec::new(),
         lifecycle: Some(GatewayLifecycleSnapshot {
             instance_id: state.instance_id.clone(),
@@ -2208,6 +2222,24 @@ fn snapshot_from_state(state: &State) -> GatewaySnapshot {
             errors: state.recovery_errors.clone(),
         },
     }
+}
+
+fn health_allows_live_flow(health: GatewayHealth) -> bool {
+    matches!(
+        health,
+        GatewayHealth::Running | GatewayHealth::Starting | GatewayHealth::Stopping
+    )
+}
+
+/// Project aggregate evidence for a status view. When the runtime owner is not
+/// alive/healthy (for example a crashed supervisor still persisted as
+/// `running`), never expose `live` flow freshness.
+fn flow_evidence_for_health(state: &State, health: GatewayHealth) -> FlowEvidenceSummary {
+    let mut summary = FlowEvidenceSummary::from_snapshot(&state.flow_evidence);
+    if !health_allows_live_flow(health) {
+        summary.mark_stale_if_live();
+    }
+    summary
 }
 
 fn live_health(state: &State) -> GatewayHealth {
@@ -2285,6 +2317,9 @@ pub fn web_status() -> Option<SingBoxWebStatus> {
     let health = live_health(&state);
     let mut snapshot = snapshot_from_state(&state);
     snapshot.health = health;
+    if !health_allows_live_flow(health) {
+        snapshot.flow_evidence.mark_stale_if_live();
+    }
     let tun_inet = tun_inet(&state.tun);
     let listen_endpoint = match tun_inet {
         Some(addr) => format!(
@@ -2320,6 +2355,9 @@ pub fn transport_status() -> Result<GatewayStatus> {
     let health = live_health(&state);
     let mut snapshot = snapshot_from_state(&state);
     snapshot.health = health;
+    if !health_allows_live_flow(health) {
+        snapshot.flow_evidence.mark_stale_if_live();
+    }
     Ok(GatewayStatus {
         transport: TransportId::SingBox,
         health,
@@ -2374,9 +2412,16 @@ pub fn status() -> Result<GatewayStatusReport> {
         state.state.as_str()
     }
     .to_string();
-    let traffic = snapshot_from_state(&state).traffic;
-    let mut flow_evidence = state.flow_evidence.clone();
-    flow_evidence.records.clear();
+    let snapshot = snapshot_from_state(&state);
+    let traffic = snapshot.traffic;
+    let live = matches!(display.as_str(), "running" | "starting" | "stopping");
+    let flow_evidence = if live {
+        snapshot.flow_evidence
+    } else {
+        let mut summary = snapshot.flow_evidence;
+        summary.mark_stale_if_live();
+        summary
+    };
     Ok(GatewayStatusReport::Present(Box::new(
         GatewayStatusDetails {
             display,
@@ -2390,6 +2435,7 @@ pub fn status() -> Result<GatewayStatusReport> {
             recovery_status: state.recovery_status.clone(),
             recovery_errors: state.recovery_errors.clone(),
             flow_evidence,
+            flow_capture_error: state.flow_capture_error.clone(),
             policy_summary: traffic.policy_summary(),
             counters_summary: traffic.counters_summary(),
             tun: state.tun.clone(),
@@ -3012,6 +3058,102 @@ mod tests {
             proxybot_core::EvidenceFreshness::Live
         );
         assert_eq!(persisted.flow_evidence.updated_at_ms, Some(1_234));
+
+        state.flow_capture_error = Some("read failed".into());
+        let snapshot = snapshot_from_state(&state);
+        assert_eq!(snapshot.flow_evidence.counters.l3_packets, Some(1));
+        assert_eq!(snapshot.flow_evidence.counters.l4_flows, Some(1));
+        assert_eq!(snapshot.flow_capture_error.as_deref(), Some("read failed"));
+        let view = proxybot_core::GatewayUiStatus::from_snapshot(
+            "singbox_supervisor",
+            &snapshot,
+            None,
+            Some(1_234),
+            None,
+            2_000,
+            true,
+        );
+        assert_eq!(view.flow_evidence.freshness, "live");
+        assert_eq!(view.flow_evidence.counters.l3_packets, Some(1));
+        assert_eq!(view.flow_evidence.counters.l4_flows, Some(1));
+        assert_eq!(
+            view.flow_evidence.capture_error.as_deref(),
+            Some("read failed")
+        );
+        assert_eq!(view.flow_evidence.scope, "l3_l4_metadata_only");
+        assert!(!view.flow_evidence.application_plaintext);
+        let dead_view = proxybot_core::GatewayUiStatus::from_snapshot(
+            "singbox_supervisor",
+            &snapshot,
+            None,
+            Some(1_234),
+            None,
+            2_000,
+            false,
+        );
+        assert_eq!(dead_view.flow_evidence.freshness, "stale");
+    }
+
+    #[test]
+    fn stop_recovery_downgrades_live_flow_evidence_to_stale() {
+        let mut state = test_state("running");
+        state.flow_evidence.freshness = proxybot_core::EvidenceFreshness::Live;
+        state.flow_evidence.counters.l3_packets = Some(2);
+        let mut system = fake_stop(state.clone(), false, false, OnTerm::GracefulStop);
+        let outcome = apply_stop_outcome(&mut system, &mut state, Vec::new()).unwrap();
+        assert!(matches!(outcome, GatewayStopOutcome::Stopped { .. }));
+        assert_eq!(
+            state.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Stale
+        );
+        assert_eq!(state.flow_evidence.counters.l3_packets, Some(2));
+        let written = system.state.as_ref().unwrap();
+        assert_eq!(
+            written.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Stale
+        );
+        assert_eq!(written.flow_evidence.counters.l3_packets, Some(2));
+    }
+
+    #[test]
+    fn stale_runtime_downgrades_live_flow_summary_in_typed_views() {
+        let mut state = test_state("running");
+        state.flow_evidence.freshness = proxybot_core::EvidenceFreshness::Live;
+        state.flow_evidence.counters.l3_packets = Some(7);
+        state.pf_active = false;
+        let stale = snapshot_from_state(&state);
+        assert_eq!(stale.health, GatewayHealth::Stale);
+        assert_eq!(
+            stale.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Stale
+        );
+        assert_eq!(stale.flow_evidence.counters.l3_packets, Some(7));
+
+        state.pf_active = true;
+        let healthy = snapshot_from_state(&state);
+        assert_eq!(healthy.health, GatewayHealth::Running);
+        assert_eq!(
+            healthy.flow_evidence.freshness,
+            proxybot_core::EvidenceFreshness::Live
+        );
+        assert_eq!(
+            flow_evidence_for_health(&state, GatewayHealth::Running).freshness,
+            proxybot_core::EvidenceFreshness::Live
+        );
+        assert_eq!(
+            flow_evidence_for_health(&state, GatewayHealth::Stale).freshness,
+            proxybot_core::EvidenceFreshness::Stale
+        );
+        let view = proxybot_core::GatewayUiStatus::from_snapshot(
+            "singbox_supervisor",
+            &healthy,
+            None,
+            Some(1_000),
+            None,
+            2_000,
+            false,
+        );
+        assert_eq!(view.flow_evidence.freshness, "stale");
     }
 
     #[test]

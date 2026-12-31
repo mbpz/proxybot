@@ -38,6 +38,8 @@ mod sniff;
 mod singbox_config;
 #[cfg(target_os = "macos")]
 mod tun_probe;
+#[cfg(target_os = "macos")]
+mod tun_pcap_smoke;
 mod web;
 #[cfg(test)]
 mod core_parity_tests;
@@ -101,6 +103,10 @@ enum Command {
     #[cfg(target_os = "macos")]
     #[command(hide = true)]
     TunProbe(tun_probe::TunProbeArgs),
+    /// Experimental TUN pcap source smoke (root).
+    #[cfg(target_os = "macos")]
+    #[command(hide = true)]
+    TunPcapSmoke(tun_pcap_smoke::TunPcapSmokeArgs),
 }
 
 #[derive(Args)]
@@ -286,6 +292,8 @@ async fn main() -> Result<()> {
         Command::SingboxConfig(args) => singbox_config::run(args),
         #[cfg(target_os = "macos")]
         Command::TunProbe(args) => tun_probe::run(args),
+        #[cfg(target_os = "macos")]
+        Command::TunPcapSmoke(args) => tun_pcap_smoke::run(args),
     }
 }
 
