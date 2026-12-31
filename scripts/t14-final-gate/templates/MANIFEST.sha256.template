@@ -1,0 +1,26 @@
+# T14 final evidence MANIFEST template (NOT a real manifest)
+#
+# Generate the real manifest only from the final sanitized evidence directory:
+#   (cd "<evidence-dir>" && shasum -a 256 FINAL-REPORT.md gate-final.txt gate-report.json MANIFEST-inputs.txt > MANIFEST.sha256)
+#   (cd "<evidence-dir>" && shasum -a 256 -c MANIFEST.sha256)
+#
+# Never include in the manifest or evidence directory:
+#   ca.key, history.sqlite / -wal / -shm, peers.json, handoff / QR / one-time configs,
+#   PIN or BiometricPrompt input, cookies, real traffic payloads, unrelated certificate
+#   details or personal files. Redact screenshots/logs first, then compute hashes.
+#
+# Required sanitized evidence items (examples; replace paths/hashes with real values):
+<sha256>  FINAL-REPORT.md
+<sha256>  gate-final.txt
+<sha256>  gate-report.json
+<sha256>  profile-baseline-summary.txt
+<sha256>  host-before-after-ps-lsof.txt
+<sha256>  pf-forwarding-check.txt
+<sha256>  phone-state.txt
+<sha256>  owner-attestation.json
+<sha256>  owner-attestation.sha256
+<sha256>  screenshots/ca-before-redacted.png
+<sha256>  screenshots/ca-after-redacted.png
+<sha256>  screenshots/wifi-details-redacted.png
+<sha256>  screenshots/downloads-redacted.png
+<sha256>  dependency-ledger.json

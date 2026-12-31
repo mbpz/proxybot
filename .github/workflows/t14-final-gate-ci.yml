@@ -1,0 +1,125 @@
+name: T14 Final Gate Script CI
+
+on:
+  push:
+    paths:
+      - 'scripts/t14-final-gate/**'
+      - 'docs/status/2026-12-31-t14-*'
+      - '.github/workflows/t14-final-gate-ci.yml'
+  pull_request:
+    paths:
+      - 'scripts/t14-final-gate/**'
+      - 'docs/status/2026-12-31-t14-*'
+      - '.github/workflows/t14-final-gate-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t14-final-gate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unittest:
+    name: Python unittest and static self-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Compile gate scripts
+        run: |
+          python -m py_compile \
+            scripts/t14-final-gate/t14_final_gate.py \
+            scripts/t14-final-gate/test_t14_final_gate.py
+
+      - name: Run unit tests (fake runner/temp dirs only; no root/phone/profile)
+        run: python -m unittest discover -s scripts/t14-final-gate -p 'test_*.py' -v
+
+      - name: Validate JSON templates and placeholder-only baseline
+        run: |
+          python - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          root = Path('scripts/t14-final-gate')
+          paths = [
+              root / 'baseline.template.json',
+              root / 'templates/owner-attestation.template.json',
+              root / 'templates/dependency-ledger.template.json',
+              Path('docs/status/2026-12-31-t14-dependency-ledger.json'),
+          ]
+          for path in paths:
+              json.loads(path.read_text(encoding='utf-8'))
+
+          baseline = json.loads((root / 'baseline.template.json').read_text(encoding='utf-8'))
+          for rel, spec in baseline['required_files'].items():
+              sha = str(spec.get('sha256', ''))
+              assert not re.fullmatch(r'[0-9a-f]{64}', sha), (
+                  f'{rel}: real-looking baseline hash must not be committed in template'
+              )
+              assert spec.get('bytes') == 0, f'{rel}: template bytes must stay placeholder'
+          print('T14_TEMPLATE_PLACEHOLDER_CHECK: PASS')
+          PY
+
+      - name: Static self-check (no secrets, no destructive gate calls, no live profile access)
+        run: |
+          python - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tracked = subprocess.check_output(
+              ['git', 'ls-files', 'scripts/t14-final-gate', 'docs/status/2026-12-31-t14-*'],
+              text=True,
+          ).splitlines()
+          banned = [
+              re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----'),
+              re.compile(r'[0-9a-f]{64}'),
+          ]
+          for rel in tracked:
+              data = Path(rel).read_text(encoding='utf-8', errors='replace')
+              if rel.endswith('.py'):
+                  # Test/detection regexes may mention 64-hex patterns; data files may not
+                  # contain actual 64-hex hashes (placeholder-only templates).
+                  continue
+              for pattern in banned:
+                  if pattern.search(data):
+                      raise SystemExit(f'forbidden secret-like/real-hash content in {rel}')
+          source = Path('scripts/t14-final-gate/t14_final_gate.py').read_text(encoding='utf-8')
+          for call in ['shutil.rmtree', 'os.remove', 'os.unlink', 'Path.unlink']:
+              assert call not in source, f'gate must remain non-destructive: found {call}'
+          assert 'DEFAULT_PROFILE' in source
+          test_source = Path('scripts/t14-final-gate/test_t14_final_gate.py').read_text(encoding='utf-8')
+          assert 'tempfile.TemporaryDirectory' in test_source
+          assert 'FakeRunner' in test_source
+          print('T14_STATIC_SAFETY_CHECK: PASS')
+          PY
+
+      - name: Gate CLI self-check (help and capture-baseline fail-closed)
+        run: |
+          set +e
+          python scripts/t14-final-gate/t14_final_gate.py --help >/dev/null
+          rc_help=$?
+          python scripts/t14-final-gate/t14_final_gate.py \
+            --profile-dir /nonexistent-t14-profile \
+            --capture-baseline /tmp/t14-capture-must-not-write.json >/tmp/t14-capture.out 2>&1
+          rc_capture=$?
+          if [ "$rc_help" -ne 0 ]; then
+            echo "gate --help failed"
+            exit 1
+          fi
+          if [ "$rc_capture" -ne 64 ]; then
+            echo "capture-baseline must fail closed with 64, got $rc_capture"
+            cat /tmp/t14-capture.out
+            exit 1
+          fi
+          echo "T14_GATE_CLI_SELF_CHECK: PASS"
