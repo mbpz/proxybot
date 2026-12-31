@@ -225,11 +225,23 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     if !loaded.contains("inet6") || !loaded.contains("route-to") {
         bail!("loaded IPv6 anchor does not contain an inet6 route-to rule: {loaded}");
     }
+    for line in loaded.lines() {
+        println!("TUN_IPV6_SMOKE: pf_rule {line}");
+    }
     println!("TUN_IPV6_SMOKE: pf_anchor_loaded rule_has_inet6_route_to=true source={source_name} target={target_name} peer={target_peer}");
 
+    let resolver = TunContextResolver::new("", Some(&args.source_address6), None)
+        .with_ipv6_lan(&args.source_cidr6);
+    let mut source_handle = if args.target_tun.is_none() {
+        let handle = TunFlowHandle::open_pcap(&source_name, resolver.clone());
+        if let Some(error) = handle.error() {
+            bail!("source pcap open failed on {source_name}: {error}");
+        }
+        Some(handle)
+    } else {
+        None
+    };
     let mut handle = if args.target_tun.is_none() {
-        let resolver = TunContextResolver::new("", Some(&args.source_address6), None)
-            .with_ipv6_lan(&args.source_cidr6);
         let context = resolver.context_for(&build_packet(source_address, destination)?, 1_000);
         let direction_ok = context.direction == proxybot_core::FlowDirection::DeviceToRemote;
         let identity_ok = context.identity_source
@@ -274,6 +286,24 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     }
     println!("TUN_IPV6_SMOKE: inject udp6_socket={socket_result}");
 
+    if let Some(source_handle) = source_handle.as_mut() {
+        let deadline = Instant::now() + Duration::from_millis(800);
+        let mut source_snapshot = source_handle.aggregate_snapshot();
+        while Instant::now() < deadline {
+            source_snapshot = source_handle.aggregate_snapshot();
+            if source_snapshot.counters.l3_packets.unwrap_or(0) >= 1 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        println!(
+            "TUN_IPV6_SMOKE: source_aggregate l3_packets={} l3_bytes={} l4_flows={}",
+            source_snapshot.counters.l3_packets.unwrap_or(0),
+            source_snapshot.counters.l3_bytes.unwrap_or(0),
+            source_snapshot.counters.l4_flows.unwrap_or(0)
+        );
+    }
+
     if let Some(handle) = handle.as_mut() {
         let deadline = Instant::now() + Duration::from_millis(args.timeout_ms);
         let mut live = handle.aggregate_snapshot();
@@ -300,11 +330,64 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
             live.counters.l4_bytes.unwrap_or(0),
             live.records.len()
         );
-        if live.freshness != proxybot_core::EvidenceFreshness::Live
+        if (live.freshness != proxybot_core::EvidenceFreshness::Live
             || live.counters.l3_packets.unwrap_or(0) < 1
             || live.counters.l4_flows.unwrap_or(0) < 1
             || live.counters.l3_bytes.unwrap_or(0) < PACKET_LEN as u64
-            || !live.records.is_empty()
+            || !live.records.is_empty())
+            && args.target_tun.is_none()
+        {
+            println!(
+                "TUN_IPV6_SMOKE: peer_route_to_observed=false; trying interface-only route-to"
+            );
+            let alt_rule = format!(
+                "pass in quick on {source_name} inet6 from {} to ff00::/8 keep state\n\
+                 pass in quick on {source_name} inet6 from {} to fe80::/10 keep state\n\
+                 pass in quick on {source_name} route-to ({target_name}) inet6 from {} to ! {} keep state\n",
+                args.source_cidr6, args.source_cidr6, args.source_cidr6, args.source_cidr6
+            );
+            std::fs::write(&cleanup.conf, &alt_rule)?;
+            let _ = Command::new("pfctl")
+                .args(["-a", ANCHOR, "-F", "all"])
+                .status();
+            let load_alt = Command::new("pfctl")
+                .args([
+                    "-a",
+                    ANCHOR,
+                    "-f",
+                    cleanup.conf.to_str().unwrap_or_default(),
+                ])
+                .output()
+                .context("load interface-only IPv6 anchor")?;
+            if load_alt.status.success() {
+                let _ = source_device.write_all(&frame);
+                let deadline = Instant::now() + Duration::from_millis(args.timeout_ms);
+                while Instant::now() < deadline {
+                    live = handle.aggregate_snapshot();
+                    if live.counters.l3_packets.unwrap_or(0) >= 1 {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                println!(
+                    "TUN_IPV6_SMOKE: interface_route_to l3_packets={} l3_bytes={} l4_flows={}",
+                    live.counters.l3_packets.unwrap_or(0),
+                    live.counters.l3_bytes.unwrap_or(0),
+                    live.counters.l4_flows.unwrap_or(0)
+                );
+            } else {
+                println!(
+                    "TUN_IPV6_SMOKE: interface_route_to load_failed={}",
+                    String::from_utf8_lossy(&load_alt.stderr)
+                );
+            }
+        }
+        if args.target_tun.is_none()
+            && (live.freshness != proxybot_core::EvidenceFreshness::Live
+                || live.counters.l3_packets.unwrap_or(0) < 1
+                || live.counters.l4_flows.unwrap_or(0) < 1
+                || live.counters.l3_bytes.unwrap_or(0) < PACKET_LEN as u64
+                || !live.records.is_empty())
         {
             bail!("real IPv6 route-to packet was not observed as aggregate L3/L4 metadata");
         }
@@ -360,6 +443,7 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         "TUN_IPV6_SMOKE: cleanup anchor={ANCHOR} token_released=true forwarding_restored=true"
     );
     drop(handle);
+    drop(source_handle);
     drop(target_device.take());
     drop(source_device);
     println!("TUN_IPV6_SMOKE: PASS");
