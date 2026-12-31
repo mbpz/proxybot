@@ -91,8 +91,10 @@ packaging policy.
   two L4/dropped records with confirmed peer identity and no `quic-payload` in
   serialized evidence.
 - Parser negative cases keep truncated or inconsistent IPv4/IPv6 lengths and
-  incomplete TCP/UDP headers at L3/unknown. The UDP helper rejects partial and
-  failed sends, so `relayed` requires a complete datagram write.
+  incomplete TCP/UDP headers at L3/unknown. An illegal RFC 4302 AH `len=0`
+  header followed by a plausible TCP header also stays L3/unknown. The UDP
+  helper rejects partial and failed sends, so `relayed` requires a complete
+  datagram write.
 - `cargo test --locked --manifest-path crates/Cargo.toml -p proxybot-engine --lib gateway::wireguard_daemon::tests::daemon_state`
   — runtime propagation, JSON round-trip and legacy missing-field default
   pass.

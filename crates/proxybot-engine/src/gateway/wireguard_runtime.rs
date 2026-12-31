@@ -239,6 +239,12 @@ fn parse_ipv6_flow_tuple(packet: &[u8]) -> Option<FlowTuple> {
             }
             51 => {
                 let header = packet.get(offset..offset + 2)?;
+                // RFC 4302 encodes AH length in 32-bit words minus two. A
+                // zero value is below the mandatory 12-byte minimum and
+                // cannot be used to walk into a fabricated transport header.
+                if header[1] == 0 {
+                    return None;
+                }
                 let extension_len = (usize::from(header[1]) + 2).checked_mul(4)?;
                 let end = offset.checked_add(extension_len)?;
                 if end > packet.len() {
@@ -5453,6 +5459,22 @@ mod tests {
         let mut wrong_payload_length = ipv6.clone();
         wrong_payload_length[4..6].copy_from_slice(&17u16.to_be_bytes());
         assert!(parse_flow_tuple(&wrong_payload_length).is_none());
+
+        // RFC 4302 AH must be at least 12 bytes. An illegal len=0 header
+        // followed by a plausible TCP header cannot promote the packet to L4.
+        let mut illegal_ah = vec![0u8; 88];
+        illegal_ah[0] = 0x60;
+        illegal_ah[4..6].copy_from_slice(&48u16.to_be_bytes());
+        illegal_ah[6] = 51;
+        illegal_ah[7] = 64;
+        illegal_ah[8..24].copy_from_slice(&[0xfd; 16]);
+        illegal_ah[24..40].copy_from_slice(&[0xfd; 16]);
+        illegal_ah[40] = 6;
+        illegal_ah[41] = 0;
+        illegal_ah[48..50].copy_from_slice(&50_000u16.to_be_bytes());
+        illegal_ah[50..52].copy_from_slice(&443u16.to_be_bytes());
+        illegal_ah[60] = 0x50;
+        assert!(parse_flow_tuple(&illegal_ah).is_none());
 
         assert!(parse_flow_tuple(&[]).is_none());
         assert!(parse_flow_tuple(&[0u8; 40]).is_none());

@@ -2,10 +2,11 @@
 //!
 //! This module defines the typed, bounded, payload-free evidence schema. The
 //! native WireGuard collector owns a [`FlowEvidenceBuffer`] and publishes its
-//! snapshot through runtime/daemon status. The external sing-box path, UI
-//! projection and long-term persistence do not yet feed or surface these
-//! types. Every optional field and counter is `None` when its source cannot
-//! prove a value; `None` means unknown or unavailable, never zero.
+//! snapshot through runtime status; the daemon persists only the aggregate
+//! summary and never per-flow records. The external sing-box path, UI
+//! projection and long-term per-flow persistence do not yet feed or surface
+//! these types. Every optional field and counter is `None` when its source
+//! cannot prove a value; `None` means unknown or unavailable, never zero.
 //!
 //! Layer semantics follow the owner's M1 decision: in-scope traffic must have
 //! at least L3/L4 metadata; application plaintext is conditional on a
