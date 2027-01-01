@@ -380,7 +380,12 @@ def make_deterministic_tar(archive: Path, root: Path, names: list[str]) -> None:
                     info.gid = 0
                     info.uname = ""
                     info.gname = ""
-                    info.mode = 0o755 if name.endswith(f"/Contents/MacOS/{EXECUTABLE}") else 0o644
+                    executable = (
+                        name.endswith(f"/Contents/MacOS/{EXECUTABLE}")
+                        or name.endswith("/Contents/Resources/bin/proxybot")
+                        or name.endswith("/Contents/Resources/bin/sing-box")
+                    )
+                    info.mode = 0o755 if executable else 0o644
                     tar.addfile(info, io.BytesIO(data))
 
 
@@ -461,12 +466,15 @@ def validate_inventory_dir(inventory_dir: Path, version: str, *, allow_test_fixt
     return inventory, sbom
 
 
-def verify_bundled_runtime(resources: Path, version: str) -> dict:
+def verify_bundled_runtime(resources: Path, version: str, *, fake: bool = False) -> dict:
     checker = DESKTOP / "scripts/check_bundled_runtime.py"
     require(checker.is_file(), "bundled runtime verifier is missing")
+    command = [sys.executable, str(checker), "verify", "--resources-dir", str(resources),
+               "--desktop-version", version]
+    if fake:
+        command.append("--fake")
     result = subprocess.run(
-        [sys.executable, str(checker), "verify", "--resources-dir", str(resources),
-         "--desktop-version", version],
+        command,
         capture_output=True, text=True, check=False,
         env={**sanitized_tool_env(), "PYTHONDONTWRITEBYTECODE": "1"},
     )
@@ -476,6 +484,41 @@ def verify_bundled_runtime(resources: Path, version: str) -> dict:
     manifest = json.loads((resources / "runtime/bundled-runtime.manifest.json").read_text(encoding="utf-8"))
     require(isinstance(manifest, dict) and isinstance(manifest.get("components"), list),
             "bundled runtime manifest shape invalid")
+    return manifest
+
+
+def regenerate_bundled_runtime(resources: Path, version: str, *, fake: bool = False) -> dict:
+    """Regenerate the runtime manifest from signed nested binaries.
+
+    codesign embeds a signature into Mach-O executables, changing their bytes
+    and therefore their SHA-256.  The manifest copied from the pre-sign build
+    must be rebuilt from the final signed payloads before the app itself is
+    sealed, otherwise post-sign verification (and notarization) observes a
+    stale hash.  The manifest path and version are fixed and still checked
+    against the pinned component set by the runtime checker.
+    """
+    checker = DESKTOP / "scripts/check_bundled_runtime.py"
+    require(checker.is_file(), "bundled runtime generator is missing")
+    command = [
+        sys.executable, str(checker), "generate",
+        "--gateway-host-program", str(resources / "bin/proxybot"),
+        "--singbox-program", str(resources / "bin/sing-box"),
+        "--output", str(resources / "runtime/bundled-runtime.manifest.json"),
+        "--desktop-version", version,
+    ]
+    if fake:
+        command.append("--fake")
+    result = subprocess.run(
+        command,
+        capture_output=True, text=True, check=False,
+        env={**sanitized_tool_env(), "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    output = (result.stdout or "") + (result.stderr or "")
+    require(result.returncode == 0 and "BUNDLED_RUNTIME_MANIFEST_OK" in output,
+            f"bundled runtime manifest regeneration failed: {output.strip()[:500]}")
+    manifest = json.loads((resources / "runtime/bundled-runtime.manifest.json").read_text(encoding="utf-8"))
+    require(isinstance(manifest, dict) and isinstance(manifest.get("components"), list),
+            "regenerated bundled runtime manifest shape invalid")
     return manifest
 
 
@@ -506,6 +549,26 @@ def stage_candidate(binary: Path, inventory_dir: Path, dist_root: Path, tag: str
         rel = source.relative_to(inventory_dir / "licenses")
         copy_file(source, dist_root / "licenses" / rel)
         copy_file(source, resources / "licenses" / rel)
+    # The embedded runtime pin references distribution materials that are not
+    # Cargo dependencies (notably sing-box GPL-3.0 text/notices/source offer).
+    # They must travel at both the archive root and inside Resources, exactly
+    # where the runtime verifier and the GPL source offer say they live.
+    runtime_pin_path = DESKTOP / "runtime/bundled-runtime.pin.json"
+    require(runtime_pin_path.is_file(), "bundled runtime pin is missing")
+    runtime_pin = json.loads(runtime_pin_path.read_text(encoding="utf-8"))
+    for component in runtime_pin.get("components") or []:
+        license_info = component.get("license") or {}
+        for material_key in ("text", "sourceOffer", "notices"):
+            rel = license_info.get(material_key)
+            if not rel or rel == "LICENSE":
+                continue
+            require(isinstance(rel, str) and not rel.startswith("/") and ".." not in Path(rel).parts,
+                    f"bundled runtime license path is unsafe: {rel!r}")
+            source = DESKTOP / rel
+            require(source.is_file() and source.stat().st_size > 0,
+                    f"bundled runtime distribution material missing: {rel}")
+            copy_file(source, dist_root / rel, mode=0o644)
+            copy_file(source, resources / rel, mode=0o644)
     for label, program in (("gateway host sidecar", gateway_host_program),
                            ("pinned sing-box runtime", singbox_program)):
         require(program.is_file(), f"{label} missing")
@@ -518,7 +581,7 @@ def stage_candidate(binary: Path, inventory_dir: Path, dist_root: Path, tag: str
     require(singbox_source_archive.is_file() and singbox_source_archive.name == SINGBOX_SOURCE_NAME,
             f"corresponding-source archive missing or misnamed; expected {SINGBOX_SOURCE_NAME}")
     copy_file(singbox_source_archive, dist_root / SINGBOX_SOURCE_NAME, mode=0o644)
-    runtime = verify_bundled_runtime(resources, version)
+    runtime = verify_bundled_runtime(resources, version, fake=allow_test_fixture)
     info = {
         "CFBundleName": "ProxyBot",
         "CFBundleDisplayName": "ProxyBot",
@@ -604,6 +667,7 @@ def sign_command(args: argparse.Namespace) -> int:
     try:
         dist_root = work / "dist"
         dist_root.mkdir(parents=True)
+        resources = dist_root / BUNDLE_NAME / "Contents/Resources"
         replacements = [
             (str(work), "<tmp-work>"),
             (str(dist_root / BUNDLE_NAME), "<bundle>/ProxyBot.app"),
@@ -677,6 +741,12 @@ def sign_command(args: argparse.Namespace) -> int:
                     "signExitCode": nested_res["returncode"],
                     "rawOutputSha256": sha256_bytes(nested_res["text"].encode("utf-8")),
                 })
+            # Signing changes the nested Mach-O bytes, so the embedded runtime
+            # manifest must describe the signed payloads, not the pre-sign ones.
+            inventory_info["runtimeManifest"] = regenerate_bundled_runtime(
+                resources, args.version, fake=allow_test_fixture)
+            inventory_info["runtimeManifestSha256"] = sha256_file(
+                resources / "runtime/bundled-runtime.manifest.json")
             sign_res = tool_run([
                 tools["codesign"], "--force", "--options", "runtime", "--timestamp",
                 "--keychain", str(keychain), "--sign", identity, str(app),
@@ -1001,6 +1071,20 @@ def verify_command(args: argparse.Namespace) -> int:
     # Receipt must contain real tool outputs/exit codes, never only boolean claims.
     for field in ("signExitCode", "verifyExitCode", "inspectExitCode", "verifyAfterStapleExitCode"):
         require(codesign.get(field) == 0, f"receipt codesign {field} is not 0")
+    nested_signatures = codesign.get("nestedSignatures")
+    require(isinstance(nested_signatures, list) and len(nested_signatures) == 2,
+            "receipt nested binary signature records missing")
+    nested_names = []
+    for record in nested_signatures:
+        require(isinstance(record, dict), "receipt nested binary signature record must be an object")
+        nested_names.append(record.get("name"))
+        require(record.get("signExitCode") == 0,
+                f"receipt nested binary signature failed: {record.get('name')!r}")
+        digest = record.get("rawOutputSha256")
+        require(isinstance(digest, str) and bool(re.fullmatch(r"[0-9a-f]{64}", digest)),
+                f"receipt nested binary signature digest invalid: {record.get('name')!r}")
+    require(nested_names == ["proxybot", "sing-box"],
+            "receipt nested binary signature records do not match the bundled payloads")
     require(isinstance(codesign.get("rawInspectOutput"), str)
             and bool(codesign["rawInspectOutput"].strip()),
             "receipt codesign raw inspect output missing")
@@ -1082,7 +1166,7 @@ def verify_command(args: argparse.Namespace) -> int:
         validate_macho_arm64(app / "Contents/MacOS" / EXECUTABLE)
         validate_macho_arm64(resources / "bin/proxybot")
         validate_macho_arm64(resources / "bin/sing-box")
-        verify_bundled_runtime(resources, args.version)
+        verify_bundled_runtime(resources, args.version, fake=allow_test_fixture)
         bundled = bundle.get("bundledRuntime") or {}
         require(bundled.get("manifest") == RUNTIME_MANIFEST_PATH
                 and bundled.get("manifestSha256") == sha256_file(resources / "runtime/bundled-runtime.manifest.json"),
