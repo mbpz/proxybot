@@ -72,6 +72,42 @@ struct Cleanup {
     route: Option<(String, String)>,
 }
 
+impl Cleanup {
+    fn cleanup_route(&mut self) -> Result<()> {
+        let Some((address, interface)) = self.route.clone() else {
+            return Ok(());
+        };
+        let delete = Command::new("route")
+            .args(route_delete_args(&address, &interface))
+            .output()
+            .context("delete temporary route for injected source")?;
+        if !delete.status.success() {
+            bail!(
+                "route delete -host {address} {interface} failed: {}",
+                String::from_utf8_lossy(&delete.stderr).trim()
+            );
+        }
+        let get = Command::new("route")
+            .args(["-n", "get", &address])
+            .output()
+            .context("verify temporary route removal")?;
+        let route_text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&get.stdout),
+            String::from_utf8_lossy(&get.stderr)
+        );
+        if get.status.success() && route_points_to_interface(&route_text, &interface) {
+            bail!(
+                "temporary route for {address} still points to {interface} after delete: {}",
+                route_text.trim()
+            );
+        }
+        self.route.take();
+        println!("TUN_ICMP_SMOKE: cleanup_route host={address} interface={interface} removed=true");
+        Ok(())
+    }
+}
+
 impl Drop for Cleanup {
     fn drop(&mut self) {
         let _ = Command::new("pfctl")
@@ -80,14 +116,21 @@ impl Drop for Cleanup {
         if let Some(conf) = self.token.take() {
             let _ = std::fs::remove_file(conf);
         }
-        if let Some((address, interface)) = self.route.take() {
-            let _ = Command::new("route")
-                .args(["-n", "delete", "-host", &address, "-interface", &interface])
-                .status();
-            println!("TUN_ICMP_SMOKE: cleanup_route host={address} interface={interface}");
+        if let Err(error) = self.cleanup_route() {
+            println!("TUN_ICMP_SMOKE: cleanup_route_failed={error:#}");
         }
         println!("TUN_ICMP_SMOKE: cleanup anchor={ANCHOR}");
     }
+}
+
+fn route_delete_args<'a>(address: &'a str, interface: &'a str) -> [&'a str; 5] {
+    ["-n", "delete", "-host", address, interface]
+}
+
+fn route_points_to_interface(route_text: &str, interface: &str) -> bool {
+    route_text
+        .lines()
+        .any(|line| line.trim() == format!("interface: {interface}"))
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -400,7 +443,7 @@ fn run_inner(args: TunIcmpSmokeArgs) -> Result<()> {
         String::from_utf8_lossy(&route_get.stdout),
         String::from_utf8_lossy(&route_get.stderr)
     );
-    let route_points_to_source = route_text.contains(&format!("interface: {source_name}"));
+    let route_points_to_source = route_points_to_interface(&route_text, &source_name);
     println!(
         "TUN_ICMP_SMOKE: route_before get_inject_source status={} points_to_source={route_points_to_source}",
         if route_get.status.success() { "ok" } else { "error" }
@@ -560,6 +603,7 @@ fn run_inner(args: TunIcmpSmokeArgs) -> Result<()> {
         .args(["-a", ANCHOR, "-F", "all"])
         .status();
     let _ = std::fs::remove_file(&conf);
+    cleanup.cleanup_route()?;
     drop(source_device);
     Ok(())
 }
@@ -627,5 +671,21 @@ mod tests {
         // stateless so the reply is delivered to the source utun.
         assert!(!route.contains("keep state"));
         assert!(route.ends_with(" no state"));
+    }
+
+    #[test]
+    fn temporary_host_route_delete_uses_interface_as_gateway() {
+        assert_eq!(
+            route_delete_args("198.19.0.2", "utun4"),
+            ["-n", "delete", "-host", "198.19.0.2", "utun4"]
+        );
+        assert!(route_points_to_interface(
+            "route to: 198.19.0.2\ninterface: utun4\n",
+            "utun4"
+        ));
+        assert!(!route_points_to_interface(
+            "route to: default\ninterface: en0\n",
+            "utun4"
+        ));
     }
 }
