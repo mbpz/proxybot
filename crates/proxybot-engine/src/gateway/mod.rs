@@ -19,6 +19,7 @@
 
 pub mod flow_collector;
 pub mod handoff;
+pub mod helper_service;
 pub mod peer_admin;
 pub mod singbox_config;
 pub mod tun_addresses;
