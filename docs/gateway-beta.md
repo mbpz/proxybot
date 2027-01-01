@@ -117,9 +117,10 @@ if you override it; stopping the Gateway restores device networking and
 releases the backend lease. If a WireGuard start fails, run `proxybot gateway
 stop`, check `proxybot gateway status` / `gateway doctor`, and fall back to
 explicit HTTP proxy or the Wi-Fi-only transparent gateway. Published
-`minimal-v2.2.0` assets (unsigned community build, 2026-12-27) include this
-Rust WireGuard Gateway RC code; historical `minimal-v2.1.1` predates it and
-remains unchanged (see release notes).
+`minimal-v2.3.0` assets (unsigned community build, 2027-01-01) include this
+Rust WireGuard Gateway RC code plus the M1 per-class L3/L4 observation and
+payload-free flow-evidence foundations; historical `minimal-v2.2.0` and
+`minimal-v2.1.1` remain unchanged (see release notes).
 
 ## Compatibility doctor
 
@@ -283,7 +284,7 @@ checksums, license hashes and unsigned-community status reports.
 Under the owner's open-source community decision (ADR-0020, 2026-12-27) the
 App Store is not used and Apple Developer ID signing, notarization, stapling and
 Gatekeeper verification are **no longer release blockers or claimed**. Published
-2.0.0/2.1.1/2.2.0 macOS assets and the unsigned community release workflow are
+2.0.0/2.1.1/2.2.0/2.3.0 macOS assets and the unsigned community release workflow are
 explicitly **unsigned / not Developer ID signed / not notarized**; the release
 workflow performs no Apple signing or ad-hoc signing step. On arm64 macOS the
 Rust linker may embed an ad-hoc linker signature (`adhoc,linker-signed`), which
