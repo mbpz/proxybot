@@ -1,5 +1,42 @@
 # ProxyBot minimal changelog
 
+## [2.3.0] — 2027-01-01
+
+**Unsigned open-source community build.** Prepared for the `minimal-v2.3.0`
+release tag and GitHub Actions publication; this source entry does not claim
+that the tag or GitHub Release already exists.
+
+### Added / Changed
+
+- **M1 full-device coverage foundations for Wi‑Fi-only Gateway:** per-class TUN
+  and native WireGuard L3/L4 observation, payload-free flow and capture
+  evidence, bounded in-place flow aggregation, Gateway UI projections, and
+  root-isolated IPv4/IPv6 forwarding proofs including UDP/53, QUIC policy,
+  other UDP and ICMP. Conditional HTTP(S)/WSS cleartext remains limited to
+  clients that trust the user CA and do not pin; pinned or untrusted traffic
+  remains metadata-only. Real-phone IPv6 and unexecuted per-class device
+  matrix cells remain explicit evidence boundaries.
+- **Shared Lite/Desktop profile inputs:** the native Desktop Preview and Lite
+  can use the same profile, CA, history and rules while retaining profile
+  ownership and migration safeguards.
+- **Gateway reliability:** PF enable/disable ownership and stale-token recovery
+  are preserved, Gateway selects and releases a free TUN, isolated profiles
+  receive their own QUIC policy, a failed PF heartbeat terminates the child
+  fail-closed, WireGuard handshake rate windows reset correctly, and TUN pcap
+  readers stop promptly during shutdown.
+- **Onboarding and diagnostics:** Lite and Desktop Wi‑Fi-only guidance is
+  aligned, MIUI proxy-cache recovery is documented, and bind/preflight errors
+  are reported directly instead of being hidden.
+- The dependency/license inventory, SBOM and notice bundle are regenerated for
+  the 2.3.0 lock/version. The release remains unsigned / not Developer ID
+  signed / not notarized; no external sing-box binary is bundled.
+
+### Notes
+
+- `minimal-v2.2.0` and all earlier published tags/releases remain immutable.
+- Physical Windows/Intel hardware lanes and real-phone IPv6 remain outside the
+  evidence actually executed; hosted CI and root probes do not replace them.
+
 ## [2.2.0] — 2026-12-27
 
 **Unsigned open-source community build; includes the Rust WireGuard Gateway
