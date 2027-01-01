@@ -1230,6 +1230,20 @@ fn setup_fixture_view(viewport: (f32, f32)) {
     rt.frame(1.0 / 60.0);
     assert!(!tree(&rt).contains("BEGIN CERTIFICATE"));
 
+    // Peer/key administration now lives in the on-demand advanced diagnostics.
+    rt.click("nav-advanced");
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("d5-peer-card").is_some());
+    if viewport.0 < 700.0 {
+        let (gx, gy) = rt.find("gateway-scroll").expect("gateway scroll geometry");
+        rt.pointer_move(gx, gy);
+        rt.wheel(gx, gy, -120.0);
+        rt.settle_all();
+        rt.frame(1.0 / 60.0);
+    }
+
     rt.state.d5_peer_name = TextEdit::new("Phone");
     rt.click("d5-peer-add-button");
     rt.frame(1.0 / 60.0);
@@ -1306,7 +1320,7 @@ fn setup_fixture_view(viewport: (f32, f32)) {
         .find(|line| line.starts_with("PrivateKey"))
         .unwrap()
         .to_string();
-    rt.click("nav-traffic");
+    rt.click("nav-activity");
     rt.frame(1.0 / 60.0);
     assert!(!rt.state.d5_setup.peer_secret_revealed());
     assert!(!tree(&rt).contains(&private_line2));
@@ -1461,7 +1475,7 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
     });
 
     // Real Setup query returns engine setup metadata and the generated CA.
-    rt.click("nav-setup");
+    rt.click("nav-settings");
     let data_dir_text = root.0.display().to_string();
     wait_until(&mut rt, Duration::from_secs(8), |state| {
         state.d5_setup.model().data_dir == data_dir_text && state.d5_setup.last_error().is_none()
@@ -1474,6 +1488,12 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
     rt.click("d5-ca-clear");
     rt.frame(1.0 / 60.0);
     assert!(rt.find("d5-ca-pem").is_none());
+
+    // Peer administration lives in advanced diagnostics now.
+    rt.click("nav-advanced");
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
 
     // Real GatewayPeerAdmin Add produces one-time PeerDelivery through the
     // dedicated bridge channel; the secret stays hidden until explicit show.
@@ -1499,20 +1519,19 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
     assert!(config.contains("PrivateKey"));
     assert!(rt.find("d5-peer-config-text").is_some());
     // Leaving the route drops and zeroizes the one-time delivery.
-    rt.click("nav-traffic");
+    rt.click("nav-activity");
     rt.frame(1.0 / 60.0);
     assert!(!rt.state.d5_setup.peer_secret_revealed());
     assert!(rt.state.d5_setup.copy_peer_config().is_none());
     assert!(!tree(&rt).contains("PrivateKey"));
 
     // Real Gateway status query. This test runs from a development cargo target
-    // without a bundled Resources/bin/proxybot sidecar: only in that development
-    // case, and without an explicit PROXYBOT_GATEWAY_HOST_PROGRAM, start must
-    // surface the diagnostic typed error and never fabricate running state.
-    // Packaged App bundled-sidecar resolution and env override priority are
-    // covered by the resolver tests in engine_backend.rs and by the real
-    // packaged arm64 App evidence in MIN-53.
-    rt.click("nav-gateway");
+    // without a packaged Resources runtime (manifest/sidecar/sing-box): only in
+    // that development case start must surface the typed "installation
+    // incomplete" error and never fabricate running state. Built-in runtime
+    // resolution/integrity is covered by bundled_runtime.rs and by the real
+    // packaged arm64 App evidence.
+    rt.click("nav-advanced");
     wait_until(&mut rt, Duration::from_secs(8), |state| {
         state.connection == crate::bridge::ConnectionState::Connected
             && state.d5_gateway.model().health_label != "unknown"
@@ -1521,10 +1540,12 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
     // Route changes paint a one-frame input shell first; let the follow-up frame
     // build and settle the full Gateway body before scrolling to its controls.
     rt.frame(1.0 / 60.0);
-    let host_configured = std::env::var_os("PROXYBOT_GATEWAY_HOST_PROGRAM")
-        .map(PathBuf::from)
-        .is_some_and(|path| path.is_file());
-    if !host_configured && cfg!(target_os = "macos") {
+    let bundled_runtime_available = crate::bundled_runtime::RuntimeLocation::from_executable(
+        &std::env::current_exe().expect("current exe"),
+    )
+    .map(|location| location.manifest_path.is_file())
+    .unwrap_or(false);
+    if !bundled_runtime_available && cfg!(target_os = "macos") {
         scroll_gateway_until_visible(&mut rt, "d5-gateway-start-wireguard");
         rt.click("d5-gateway-start-wireguard");
         rt.frame(1.0 / 60.0);
@@ -1532,20 +1553,20 @@ fn d5_real_engine_backend_headless_devices_setup_gateway_roundtrip() {
         rt.click("confirm-confirm");
         wait_until(&mut rt, Duration::from_secs(8), |state| {
             gateway_control_error(state)
-                .is_some_and(|error| error.contains("gateway host program is not configured"))
+                .is_some_and(|error| error.contains("安装不完整，需要修复安装"))
         });
         let error = gateway_control_error(&rt.state).expect("gateway control error");
         assert!(
-            error.contains("gateway host program is not configured"),
+            error.contains("安装不完整，需要修复安装"),
             "unexpected gateway control error: {error}"
         );
         assert!(
-            error.contains("PROXYBOT_GATEWAY_HOST_PROGRAM"),
-            "development error must name the explicit override: {error}"
+            !error.contains("PROXYBOT_GATEWAY_HOST_PROGRAM") && !error.contains("PROXYBOT_SINGBOX"),
+            "ordinary path must not point at external program variables: {error}"
         );
         assert!(
-            error.contains("Resources/bin/proxybot"),
-            "development error must name the packaged sidecar path: {error}"
+            error.contains("bundled-runtime.manifest.json"),
+            "development error must name the missing packaged runtime manifest: {error}"
         );
         assert_ne!(rt.state.d5_gateway.model().health, GatewayHealth::Running);
         assert!(rt.state.d5_gateway.last_control_outcome().is_none());

@@ -91,27 +91,38 @@ pub fn poll(state: &mut AppState, _dt: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-/// AppSpec root key handler: Escape dismisses confirm dialog/guide; Cmd/Ctrl+1..4 switches route.
+/// AppSpec root key handler: Escape dismisses confirm dialog/wizard; Cmd/Ctrl+1..5 switches
+/// primary route (首页/设备/网络活动/规则/设置), Cmd/Ctrl+6 opens advanced diagnostics.
 pub fn on_key(state: &mut AppState, event: &KeyEvent, _tx: &mut Tx) -> bool {
     if event.key == Key::Escape {
         if state.dialog.is_some() {
             state.cancel_dialog();
             return true;
         }
-        if state.guide_open {
-            state.close_guide();
+        if state.guide_open || state.wizard_open {
+            if state.wizard_open {
+                state.close_wizard();
+            }
+            if state.guide_open {
+                state.close_guide();
+            }
             return true;
         }
     }
     if let Key::Command(ch) = event.key {
         let route = match ch {
-            '1' => Some(NavRoute::Traffic),
+            '1' => Some(NavRoute::Home),
             '2' => Some(NavRoute::Devices),
-            '3' => Some(NavRoute::Gateway),
-            '4' => Some(NavRoute::Setup),
+            '3' => Some(NavRoute::Traffic),
+            '4' => Some(NavRoute::Rules),
+            '5' => Some(NavRoute::Setup),
+            '6' => Some(NavRoute::Gateway),
             _ => None,
         };
         if let Some(route) = route {
+            if state.wizard_open {
+                state.close_wizard();
+            }
             if state.guide_open {
                 state.close_guide();
             }

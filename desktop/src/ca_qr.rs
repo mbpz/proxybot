@@ -42,10 +42,7 @@ impl PublicCaQrModel {
         ca_page_url_raw: &str,
     ) -> Self {
         let Some(lan_ip) = usable_lan_ip(lan_raw) else {
-            return Self::unavailable(
-                ca_port,
-                "未检测到可用局域网地址；请连接 Wi-Fi/以太网或设置 PROXYBOT_LAN_IP 后重启应用",
-            );
+            return Self::unavailable(ca_port, "未检测到可用局域网地址；请连接 Wi-Fi 或网线后重试");
         };
         if ca_port == 0 {
             return Self::unavailable(

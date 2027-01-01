@@ -5,6 +5,7 @@
 
 mod app;
 mod bridge;
+mod bundled_runtime;
 mod ca_qr;
 mod components;
 mod d5_bridge;
@@ -15,13 +16,17 @@ mod dialogs;
 mod doctor;
 mod engine_backend;
 mod guide;
+mod host_service;
 mod lan;
 mod lifecycle;
 mod navigation;
+mod product;
 mod redaction;
+mod rules_presets;
 mod rune_ui;
 mod theme;
 mod traffic;
+mod wizard;
 
 #[cfg(test)]
 mod d5_runtime_tests;

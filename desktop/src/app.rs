@@ -9,6 +9,7 @@ use crate::bridge::{
     BridgeEvent, BridgeShutdownReport, BridgeStatsSnapshot, BridgeSubmitError, ConnectionState,
     EngineBridge, OperationKind, OperationOutcome,
 };
+use crate::bundled_runtime::{RuntimeOverrides, resolve_installed_runtime};
 use crate::d5_bridge::{
     D5BridgeEvent, D5DeviceCommandOutcome, D5DeviceData, D5DeviceRequest, D5GatewayStatusEvent,
     D5PeerAdminEvent,
@@ -19,10 +20,24 @@ use crate::diagnostics::{
     write_status_file,
 };
 use crate::engine_backend::{EngineBackend, EngineBackendOptions};
+use crate::host_service::{
+    HostServiceAction, HostServiceController, HostServiceEvent, HostServiceState, HostServiceView,
+    HostUiAction, ServiceFacts, reconcile_facts,
+};
+use crate::lan::usable_lan_ip;
 use crate::navigation::NavRoute;
+use crate::product::{
+    AccessMode, ModeCapabilities, ProductOverview, ProductSignals, TestState, UserAction, UserGoal,
+    UserIssue, issue_for_error, overview as product_overview, select_mode,
+};
 use crate::redaction::RedactedText;
+use crate::rules_presets::{ContentMode, PresetState, RuleTransport, RulesPresets};
 use crate::traffic::{
     DEFAULT_TRAFFIC_PAGE_LIMIT, TrafficFilter, TrafficQueryKind, TrafficUiState, build_curl_command,
+};
+use crate::wizard::{
+    DeviceKind, WizardFacts, WizardState, WizardView, build_view as build_wizard_view,
+    load_or_new as load_or_new_wizard,
 };
 use proxybot_core::TransportId;
 use rune::TextEdit;
@@ -101,7 +116,7 @@ impl Default for AppConfig {
             bind_lan: true,
             auto_exit_ms: None,
             status_file: None,
-            initial_route: NavRoute::Traffic,
+            initial_route: NavRoute::Home,
             traffic_page_limit: DEFAULT_TRAFFIC_PAGE_LIMIT,
         }
     }
@@ -147,7 +162,7 @@ impl AppConfig {
         let initial_route = std::env::var("PB2_INITIAL_ROUTE")
             .ok()
             .and_then(|value| NavRoute::from_id(&value))
-            .unwrap_or(NavRoute::Traffic);
+            .unwrap_or(NavRoute::Home);
         let bind_lan = !matches!(
             std::env::var("PB2_BIND_LOOPBACK").ok().as_deref(),
             Some("1") | Some("true") | Some("TRUE")
@@ -381,6 +396,21 @@ impl TrafficFilterDraft {
     }
 }
 
+/// User-facing rule preset view rendered by the Rules page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RulePresetView {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub scope: String,
+    pub limits: String,
+    pub supported: bool,
+    pub toggleable: bool,
+    pub enabled: bool,
+    pub state_label: String,
+    pub unavailable_reason: String,
+}
+
 pub struct AppState {
     pub route: NavRoute,
     pub dark: bool,
@@ -429,6 +459,38 @@ pub struct AppState {
     pub guide_open: bool,
     /// First-open / Setup / Gateway guide prompt dismissal for this session.
     pub guide_prompt_dismissed: bool,
+    /// Product goal/mode selected via automatic mode rules (MIN-94/95).
+    pub product_goal: Option<UserGoal>,
+    pub product_mode: AccessMode,
+    pub product_mode_reason: &'static str,
+    /// True after the user explicitly stopped service and restore completed.
+    pub product_stopped: bool,
+    /// Explicit connection-test result (never optimistic).
+    pub product_test: TestState,
+    /// Latest mapped user issue from a real backend error.
+    pub product_issue: Option<UserIssue>,
+    /// Last observed capture timestamp (ms) used for "最近捕获".
+    pub product_last_capture_ms: Option<i64>,
+    /// Source filter/config override selected in advanced settings only.
+    pub product_mode_overridden: bool,
+    /// Active onboarding wizard progress (non-secret) and whether its dialog is open.
+    pub wizard: Option<WizardState>,
+    pub wizard_open: bool,
+    /// Set while a real "停止并恢复" request is in flight; cleared by the real
+    /// Connection Disconnected event (never optimistically).
+    pub product_stop_pending: bool,
+    /// Baseline traffic total captured when a connection test starts.
+    pub product_test_baseline: u64,
+    /// Persisted user-facing rule presets backed by real engine policy (MIN-99).
+    pub rules_presets: RulesPresets,
+    /// Honest load/save error for presets (shown on Rules page).
+    pub rules_presets_error: Option<String>,
+    /// Bundled runtime verification result (MIN-96): real packaged installation
+    /// check, cached at startup; missing/corrupt means "修复安装".
+    pub runtime_ready: bool,
+    pub runtime_error: Option<String>,
+    /// App-managed helper/background service state machine (MIN-97).
+    pub host_service: HostServiceController,
 }
 
 /// Result of advancing a pending one-frame page reveal (see [`AppState::advance_page_reveal`]).
@@ -481,6 +543,37 @@ impl AppState {
     }
 
     fn with_backend_inner<B: BridgeBackend + 'static>(config: AppConfig, backend: B) -> Self {
+        let (rules_presets, rules_presets_error) = match RulesPresets::load(&config.data_dir) {
+            Ok(presets) => (presets, None),
+            Err(error) => (
+                RulesPresets::default(),
+                Some(format!("规则配置读取失败：{error}")),
+            ),
+        };
+        let (runtime_ready, runtime_error) =
+            match resolve_installed_runtime(&RuntimeOverrides::none()) {
+                Ok(_) => (true, None),
+                Err(error) => (false, Some(error.detail().to_string())),
+            };
+        let host_service = {
+            let mut controller = HostServiceController::new();
+            let facts = ServiceFacts {
+                platform_supported: cfg!(target_os = "macos"),
+                installed: false,
+                loaded: false,
+                helper_reachable: false,
+                gateway_running: false,
+                installed_protocol_version: None,
+                installed_helper_version: None,
+                installed_runtime_version: None,
+                bundled_helper_version: env!("CARGO_PKG_VERSION").to_string(),
+                bundled_runtime_version: env!("CARGO_PKG_VERSION").to_string(),
+                residual: Default::default(),
+            };
+            let _ = reconcile_facts(&facts);
+            controller.apply_probe(crate::host_service::ProbeOutcome::Observed(facts));
+            controller
+        };
         let stats = Arc::new(BridgeCounters::default());
         let traffic = TrafficUiState::new(config.bridge.traffic_rows, config.traffic_page_limit);
         let empty_sources = proxybot_core::SourceGroups {
@@ -534,6 +627,23 @@ impl AppState {
             d5_peer_copy_count: 0,
             guide_open: false,
             guide_prompt_dismissed: false,
+            product_goal: None,
+            product_mode: AccessMode::HttpProxy,
+            product_mode_reason: "尚未选择目标",
+            product_stopped: false,
+            product_test: TestState::NotRun,
+            product_issue: None,
+            product_last_capture_ms: None,
+            product_mode_overridden: false,
+            wizard: None,
+            wizard_open: false,
+            product_stop_pending: false,
+            product_test_baseline: 0,
+            rules_presets,
+            rules_presets_error,
+            runtime_ready,
+            runtime_error,
+            host_service,
         };
         state.diagnostics.push(
             DiagLevel::Info,
@@ -687,6 +797,690 @@ impl AppState {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Product layer (MIN-94/95/98): user goal → automatic mode, Home
+    // overview, one primary action, connection test and onboarding wizard.
+    // Everything here reads real state; nothing fakes success.
+    // ------------------------------------------------------------------
+
+    /// Real capabilities used by automatic mode selection. Unavailable or
+    /// unverified facilities stay `false` (never optimistic).
+    pub fn mode_capabilities(&self) -> ModeCapabilities {
+        let setup = self.d5_setup.model();
+        let lan = usable_lan_ip(&setup.lan_ip).or_else(|| match &self.snapshot {
+            SnapshotState::Ready(snapshot) => usable_lan_ip(&snapshot.setup.lan_hint),
+            _ => None,
+        });
+        let helper_authorized = matches!(
+            self.host_service.state(),
+            HostServiceState::Installed | HostServiceState::Running
+        );
+        ModeCapabilities {
+            lan_ip_available: lan.is_some(),
+            gateway_platform_supported: cfg!(target_os = "macos") && setup.gateway_supported,
+            gateway_runtime_ready: self.runtime_ready,
+            helper_authorized,
+            wireguard_available: cfg!(target_os = "macos") && self.runtime_ready,
+            client_can_set_proxy: None,
+        }
+    }
+
+    /// Fill wizard facts from real shell/backend state (no invented addresses).
+    pub fn wizard_facts(&self) -> WizardFacts {
+        let setup = self.d5_setup.model();
+        let snapshot_ready =
+            matches!(self.snapshot, SnapshotState::Ready(_)) || setup.proxy_port != 0;
+        let lan_ip = usable_lan_ip(&setup.lan_ip).unwrap_or_default();
+        let ca_available =
+            setup.ca_port != 0 && !setup.ca_page_url.trim().is_empty() && !lan_ip.is_empty();
+        let gateway = self.d5_gateway.model();
+        let peer_online = gateway.peers.iter().any(|peer| peer.online);
+        let recent_requests = self.traffic.total.max(self.traffic.rows.len() as u64);
+        WizardFacts {
+            snapshot_ready,
+            lan_ip,
+            proxy_port: setup.proxy_port,
+            ca_port: setup.ca_port,
+            ca_page_url: setup.ca_page_url.clone(),
+            ca_available,
+            ca_certificate_present: self.d5_setup.copy_ca_certificate().is_some() || ca_available,
+            gateway_supported: setup.gateway_supported,
+            gateway_runtime_ready: self.runtime_ready,
+            gateway_authorized: matches!(
+                self.host_service.state(),
+                HostServiceState::Installed | HostServiceState::Running
+            ),
+            gateway_running: gateway.health_label == "running",
+            gateway_health: gateway.health_label.clone(),
+            peer_count: self.d5_setup.peers().len(),
+            peer_config_ready: self.d5_setup.peer_secret_revealed(),
+            peer_online,
+            test: self.product_test.clone(),
+            recent_requests,
+            stopped_or_confirmed: self.product_stopped,
+        }
+    }
+
+    pub fn wizard_view(&self) -> Option<WizardView> {
+        self.wizard
+            .as_ref()
+            .map(|state| build_wizard_view(state, &self.wizard_facts()))
+    }
+
+    fn persist_wizard(&mut self) {
+        if let Some(wizard) = &self.wizard {
+            if let Err(error) = wizard.save(&self.config.data_dir) {
+                self.add_toast(ToastKind::Warning, format!("向导进度保存失败：{error}"));
+            }
+        }
+    }
+
+    pub fn select_product_goal(&mut self, goal: UserGoal) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：目标选择已拒绝");
+            return false;
+        }
+        let caps = self.mode_capabilities();
+        let decision = select_mode(goal, &caps);
+        self.product_goal = Some(goal);
+        self.product_mode = decision.mode;
+        self.product_mode_reason = decision.reason;
+        self.product_mode_overridden = false;
+        self.product_test = TestState::NotRun;
+        self.product_issue = None;
+        self.wizard = Some(load_or_new_wizard(
+            &self.config.data_dir,
+            goal,
+            decision.mode,
+        ));
+        self.wizard_open = true;
+        self.persist_wizard();
+        let text = RedactedText::from_trusted_safe(format!(
+            "goal selected: {} -> mode {}",
+            goal.id(),
+            decision.mode.id()
+        ));
+        self.last_event = text.clone();
+        self.diagnostics.push(DiagLevel::Info, text.as_str());
+        true
+    }
+
+    /// Advanced-settings-only backend override (contract section 1.4/3).
+    pub fn override_product_mode(&mut self, mode: AccessMode) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：模式覆盖已拒绝");
+            return false;
+        }
+        self.product_mode = mode;
+        self.product_mode_overridden = true;
+        self.product_mode_reason = "已在高级设置中手动选择接入方式。";
+        self.product_test = TestState::NotRun;
+        if let Some(wizard) = self.wizard.as_mut() {
+            wizard.mode = mode;
+        }
+        self.persist_wizard();
+        true
+    }
+
+    pub fn open_wizard(&mut self) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：向导弹窗已拒绝");
+            return false;
+        }
+        if self.wizard.is_none() {
+            let goal = self.product_goal.unwrap_or(UserGoal::DebugWebRequests);
+            self.wizard = Some(load_or_new_wizard(
+                &self.config.data_dir,
+                goal,
+                self.product_mode,
+            ));
+        }
+        self.wizard_open = true;
+        if self.connection == ConnectionState::Connected && self.bridge.is_some() {
+            let _ = self.request_d5_setup();
+            let _ = self.request_d5_gateway_status();
+        }
+        true
+    }
+
+    pub fn close_wizard(&mut self) -> bool {
+        if self.wizard_open {
+            self.wizard_open = false;
+            let text = RedactedText::from_trusted_safe("wizard: closed");
+            self.last_event = text.clone();
+            self.diagnostics.push(DiagLevel::Info, text.as_str());
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn wizard_next(&mut self) -> bool {
+        let facts = self.wizard_facts();
+        let Some(wizard) = self.wizard.as_mut() else {
+            return false;
+        };
+        if !wizard.next(&facts) {
+            return false;
+        }
+        let finished = wizard.finished;
+        self.persist_wizard();
+        if finished {
+            self.add_toast(ToastKind::Success, "接入向导已完成");
+        }
+        true
+    }
+
+    pub fn wizard_back(&mut self) -> bool {
+        let Some(wizard) = self.wizard.as_mut() else {
+            return false;
+        };
+        if !wizard.back() {
+            return false;
+        }
+        self.persist_wizard();
+        true
+    }
+
+    pub fn wizard_pause(&mut self) -> bool {
+        let Some(wizard) = self.wizard.as_mut() else {
+            return false;
+        };
+        if !wizard.pause() {
+            return false;
+        }
+        self.persist_wizard();
+        true
+    }
+
+    pub fn wizard_resume(&mut self) -> bool {
+        let Some(wizard) = self.wizard.as_mut() else {
+            return false;
+        };
+        if !wizard.resume() {
+            return false;
+        }
+        self.persist_wizard();
+        true
+    }
+
+    pub fn wizard_retry(&mut self) -> bool {
+        let Some(wizard) = self.wizard.as_mut() else {
+            return false;
+        };
+        if !wizard.retry() {
+            return false;
+        }
+        self.product_test = TestState::NotRun;
+        self.persist_wizard();
+        true
+    }
+
+    pub fn wizard_set_device(&mut self, device: DeviceKind) -> bool {
+        let Some(wizard) = self.wizard.as_mut() else {
+            return false;
+        };
+        if !wizard.set_device(device) {
+            return false;
+        }
+        self.persist_wizard();
+        true
+    }
+
+    /// Record the user's honest answer to the step-3 test prompt.
+    pub fn wizard_answer_test(&mut self, completed: bool) -> bool {
+        let Some(wizard) = self.wizard.as_mut() else {
+            return false;
+        };
+        let changed = wizard.answer_test(completed);
+        self.persist_wizard();
+        changed
+    }
+
+    /// Explicit "这一步没看到效果" feedback keeps the step open with guidance.
+    pub fn wizard_report_no_effect(&mut self) -> bool {
+        if let Some(wizard) = self.wizard.as_mut() {
+            if wizard.step == 2 && wizard.answer_test(false) {
+                self.product_test = TestState::Failed {
+                    reason: "没有看到预期流量",
+                };
+                self.persist_wizard();
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn product_signals(&self) -> ProductSignals {
+        let setup = self.d5_setup.model();
+        let gateway = self.d5_gateway.model();
+        let snapshot_ready =
+            matches!(self.snapshot, SnapshotState::Ready(_)) || setup.proxy_port != 0;
+        let lan_available = usable_lan_ip(&setup.lan_ip).is_some()
+            || match &self.snapshot {
+                SnapshotState::Ready(snapshot) => usable_lan_ip(&snapshot.setup.lan_hint).is_some(),
+                _ => false,
+            };
+        let (connected_device_count, device_names) = {
+            let rows = self.d5_devices.rows();
+            let live: Vec<String> = rows
+                .iter()
+                .filter(|row| !row.revoked)
+                .map(|row| row.display_name.clone())
+                .collect();
+            if !rows.is_empty() {
+                (live.len(), live)
+            } else {
+                match &self.snapshot {
+                    SnapshotState::Ready(snapshot) => {
+                        let live: Vec<String> = snapshot
+                            .devices
+                            .iter()
+                            .filter(|device| device.status != "revoked")
+                            .map(|device| device.display_name.clone())
+                            .collect();
+                        (live.len(), live)
+                    }
+                    _ => (0, Vec::new()),
+                }
+            }
+        };
+        let recent_capture_ms = self
+            .traffic
+            .rows
+            .iter()
+            .map(|row| row.ts_ms)
+            .max()
+            .or(self.product_last_capture_ms);
+        let health = gateway.health_label.clone();
+        let gateway_active = gateway.available && health == "running";
+        let gateway_recovering = health == "starting" || health == "stopping";
+        let gateway_recovery_failed = gateway.recovery.status == "failed"
+            || health == "recovery_failed"
+            || self.product_issue == Some(UserIssue::RecoveryFailed);
+        let helper_needs_authorization =
+            self.host_service.state() == HostServiceState::NeedsAuthorization;
+        let last_issue = self
+            .product_issue
+            .or_else(|| {
+                self.last_error
+                    .as_ref()
+                    .and_then(|error| issue_for_error(error.as_str()))
+            })
+            .or_else(|| {
+                if !self.runtime_ready {
+                    Some(UserIssue::RuntimeMissing)
+                } else {
+                    None
+                }
+            });
+        ProductSignals {
+            snapshot_ready,
+            bridge_connected: self.connection == ConnectionState::Connected,
+            operation_pending: matches!(self.operation, OperationState::Pending { .. }),
+            bridge_closed: matches!(
+                self.connection,
+                ConnectionState::Closing | ConnectionState::Closed
+            ) || self.is_closing(),
+            service_stopped: self.product_stopped,
+            goal: self.product_goal,
+            mode: self.product_mode,
+            mode_reason: self.product_mode_reason,
+            gateway_health: health,
+            gateway_active,
+            gateway_recovering,
+            gateway_recovery_failed,
+            helper_needs_authorization,
+            runtime_ready: self.runtime_ready,
+            lan_available,
+            connected_device_count,
+            device_names,
+            recent_capture_ms,
+            now_ms: ui_now_ms(),
+            test: self.product_test.clone(),
+            last_issue,
+        }
+    }
+
+    pub fn product_overview(&self) -> ProductOverview {
+        product_overview(&self.product_signals())
+    }
+
+    /// One primary action per state (contract section 4).
+    pub fn product_primary_action(&mut self) -> bool {
+        let overview = self.product_overview();
+        if !overview.primary_enabled {
+            self.record_rejection("当前状态不能执行该操作（正在恢复或服务已关闭）");
+            return false;
+        }
+        match overview.primary_action {
+            UserAction::Start | UserAction::Restart => self.start_product_service(),
+            UserAction::StopAndRestore => self.stop_product_service(),
+            UserAction::Authorize => self.authorize_background_service(),
+            UserAction::Repair => self.repair_product_service(),
+            UserAction::TestConnection => self.run_connection_test(),
+            UserAction::ShowSteps => self.open_wizard(),
+            UserAction::CheckAgain => self.request_d5_gateway_status(),
+            UserAction::UseHttpProxy => {
+                self.product_mode = AccessMode::HttpProxy;
+                self.product_mode_overridden = false;
+                self.product_mode_reason = "已改用 HTTP 代理。";
+                self.open_wizard()
+            }
+            UserAction::AdvancedDiagnostics => self.navigate_to(NavRoute::Gateway),
+            UserAction::Wait => false,
+        }
+    }
+
+    pub fn product_secondary_action(&mut self) -> bool {
+        let overview = self.product_overview();
+        match overview.secondary_action {
+            Some(UserAction::TestConnection) => self.run_connection_test(),
+            Some(UserAction::UseHttpProxy) => {
+                self.product_mode = AccessMode::HttpProxy;
+                self.product_mode_overridden = false;
+                self.product_mode_reason = "已改用 HTTP 代理。";
+                self.request_refresh()
+            }
+            Some(UserAction::CheckAgain) => self.request_d5_gateway_status(),
+            Some(UserAction::AdvancedDiagnostics) => self.navigate_to(NavRoute::Gateway),
+            _ => false,
+        }
+    }
+
+    /// Start the chosen access mode. HTTP proxy starts by (re)connecting the
+    /// engine runtime; gateway/WireGuard go through the explicit confirmation
+    /// before touching host network state.
+    pub fn start_product_service(&mut self) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：开始请求已拒绝");
+            return false;
+        }
+        self.product_stopped = false;
+        self.product_issue = None;
+        self.product_test = TestState::NotRun;
+        if self.connection == ConnectionState::Disconnected {
+            let started = self.reconnect();
+            return started;
+        }
+        if self.connection != ConnectionState::Connected {
+            self.record_rejection("服务尚未连接，请稍候重试");
+            return false;
+        }
+        match self.product_mode {
+            AccessMode::HttpProxy => self.request_refresh(),
+            AccessMode::LanGateway => {
+                if self.d5_gateway.model().health_label == "running" {
+                    self.request_refresh()
+                } else {
+                    self.open_d5_confirm(crate::d5_models::D5DangerousAction::GatewayStart {
+                        transport: TransportId::SingBox,
+                    })
+                }
+            }
+            AccessMode::WireGuard => {
+                if self.d5_gateway.model().health_label == "running" {
+                    self.request_refresh()
+                } else {
+                    self.open_d5_confirm(crate::d5_models::D5DangerousAction::GatewayStart {
+                        transport: TransportId::WireGuard,
+                    })
+                }
+            }
+        }
+    }
+
+    /// "停止并恢复": ask the real backend to stop listeners/gateway and restore
+    /// network state. State becomes Stopped only after the backend's real
+    /// Disconnected event; a failure maps to a recovery issue instead.
+    pub fn stop_product_service(&mut self) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：停止请求已拒绝");
+            return false;
+        }
+        let Some(bridge) = &self.bridge else {
+            self.record_error("停止服务", &BridgeSubmitError::BackendUnavailable);
+            return false;
+        };
+        if self.connection != ConnectionState::Connected {
+            self.product_stopped = true;
+            return true;
+        }
+        match bridge.submit(BridgeCommand::StopService) {
+            Ok(()) => {
+                self.product_stop_pending = true;
+                self.product_test = TestState::NotRun;
+                self.last_event = RedactedText::from_trusted_safe("stop service requested");
+                self.diagnostics
+                    .push(DiagLevel::Info, "stop service requested");
+                true
+            }
+            Err(error) => {
+                self.product_stop_pending = false;
+                self.product_issue = Some(UserIssue::RecoveryFailed);
+                self.record_error("停止服务", &error);
+                false
+            }
+        }
+    }
+
+    pub fn authorize_background_service(&mut self) -> bool {
+        // The system authorization prompt is handled by the host-service layer;
+        // open the wizard step that explains and triggers it.
+        self.open_wizard()
+    }
+
+    pub fn repair_product_service(&mut self) -> bool {
+        if !self.mode_capabilities().gateway_runtime_ready {
+            self.open_wizard();
+            return true;
+        }
+        self.request_refresh()
+    }
+
+    /// Real connection test: refresh and then judge by actually observed new
+    /// traffic. It never marks success without observed requests.
+    pub fn run_connection_test(&mut self) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：测试连接已拒绝");
+            return false;
+        }
+        if self.connection != ConnectionState::Connected {
+            self.product_test = TestState::Failed {
+                reason: "服务尚未连接",
+            };
+            self.add_toast(ToastKind::Warning, "测试连接失败：服务尚未连接");
+            return false;
+        }
+        self.product_test_baseline = self.traffic.total.max(self.traffic.rows.len() as u64);
+        self.product_test = TestState::Running;
+        self.product_issue = None;
+        let submitted = self.request_refresh();
+        if !submitted {
+            self.product_test = TestState::Failed {
+                reason: "无法发起测试请求",
+            };
+        }
+        submitted
+    }
+
+    fn evaluate_connection_test(&mut self) {
+        if self.product_test != TestState::Running {
+            return;
+        }
+        let now_total = self.traffic.total.max(self.traffic.rows.len() as u64);
+        let observed = now_total.saturating_sub(self.product_test_baseline);
+        if observed > 0 {
+            self.product_test = TestState::Passed {
+                observed_requests: observed,
+            };
+            self.add_toast(
+                ToastKind::Success,
+                format!("测试连接通过：观察到 {observed} 条新请求"),
+            );
+        } else {
+            self.product_test = TestState::Failed {
+                reason: "没有观察到新请求",
+            };
+            self.add_toast(
+                ToastKind::Warning,
+                "没有看到预期流量：请确认设备代理/VPN 已生效，并产生一次访问后再试",
+            );
+        }
+        self.diagnostics.push(
+            DiagLevel::Info,
+            format!("connection test finished: observed={observed}"),
+        );
+    }
+
+    pub fn host_service_view(&self) -> HostServiceView {
+        self.host_service.view()
+    }
+
+    /// Map a host-service UI action onto the product flows. Real system
+    /// authorization/install is only considered if the platform bridge
+    /// confirms it; without it the state stays honest (no fake success).
+    pub fn host_service_ui_action(&mut self, action: HostUiAction) -> bool {
+        match action {
+            HostUiAction::None => false,
+            HostUiAction::Start => self.start_product_service(),
+            HostUiAction::Authorize => {
+                let _ = self
+                    .host_service
+                    .apply(HostServiceEvent::AuthorizationRequested);
+                let denied = self
+                    .host_service
+                    .apply(HostServiceEvent::AuthorizationCompleted { granted: false });
+                let _ = denied;
+                let text = "需要系统授权：当前构建尚未接入系统授权桥接，后台服务未安装";
+                self.add_toast(ToastKind::Warning, text);
+                self.diagnostics.push(DiagLevel::Warning, text);
+                self.last_event =
+                    RedactedText::from_trusted_safe("host service authorization blocked");
+                true
+            }
+            HostUiAction::StopAndRestore => self.stop_product_service(),
+            HostUiAction::Repair => self.repair_product_service(),
+            HostUiAction::Upgrade => {
+                let _ = self.host_service.apply(HostServiceEvent::UpgradeRequested);
+                let text = "后台服务更新需要系统授权；当前构建尚未接入系统授权桥接";
+                self.add_toast(ToastKind::Warning, text);
+                self.last_event = RedactedText::from_trusted_safe("host service upgrade blocked");
+                true
+            }
+            HostUiAction::Retry => self.request_refresh(),
+            HostUiAction::OpenSettings => self.navigate_to(NavRoute::Setup),
+            HostUiAction::SwitchToHttpProxy => {
+                self.product_mode = AccessMode::HttpProxy;
+                self.product_mode_overridden = false;
+                self.product_mode_reason = "已改用 HTTP 代理。";
+                self.open_wizard()
+            }
+            HostUiAction::TestConnection => self.run_connection_test(),
+            HostUiAction::ShowDetails => self.navigate_to(NavRoute::Gateway),
+        }
+    }
+
+    /// Apply a host-service lifecycle event (sleep/wake/network change/crash/
+    /// upgrade) to the pure state machine; real system effects are wired by
+    /// the host-service executor on macOS and reported honestly when blocked.
+    pub fn apply_host_service_event(&mut self, event: HostServiceEvent) -> HostServiceAction {
+        self.host_service.apply(event).action
+    }
+
+    pub fn product_test_label_is_passed(&self) -> bool {
+        matches!(self.product_test, TestState::Passed { .. })
+            || self
+                .wizard
+                .as_ref()
+                .is_some_and(|wizard| wizard.test_completed == Some(true))
+    }
+
+    /// Rule transport currently selected by the product mode.
+    pub fn rule_transport(&self) -> RuleTransport {
+        match self.product_mode {
+            AccessMode::HttpProxy => RuleTransport::HttpProxy,
+            AccessMode::LanGateway => RuleTransport::GatewaySingBox,
+            AccessMode::WireGuard => RuleTransport::GatewayWireGuard,
+        }
+    }
+
+    /// User-facing rule presets derived from the real engine catalog. Only
+    /// presets backed by real policy are toggleable; fixed/unsupported presets
+    /// carry an explicit reason instead of a fake toggle.
+    pub fn rule_preset_views(&self) -> Vec<RulePresetView> {
+        self.rules_presets
+            .catalog(self.rule_transport())
+            .into_iter()
+            .map(|preset| {
+                let id = preset.id.as_str().to_string();
+                // The device-scope preset is backed by the engine, but this UI
+                // has no device picker yet. Never render a toggle that would
+                // reject every click: show it as configuration-only instead.
+                let device_scope_unavailable = id == "device_scope" && preset.toggleable;
+                RulePresetView {
+                    id,
+                    name: preset.name,
+                    description: preset.description,
+                    scope: preset.scope,
+                    limits: preset.limitation,
+                    supported: preset.supported,
+                    toggleable: preset.toggleable && !device_scope_unavailable,
+                    enabled: matches!(preset.state, PresetState::On | PresetState::FixedOn),
+                    state_label: preset.current,
+                    unavailable_reason: if device_scope_unavailable {
+                        "设备归属范围可通过规则配置文件指定；当前界面尚未提供设备选择器".into()
+                    } else {
+                        preset.reason.unwrap_or_default()
+                    },
+                }
+            })
+            .collect()
+    }
+
+    pub fn toggle_rule_preset(&mut self, id: &str) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：规则修改已拒绝");
+            return false;
+        }
+        let changed = match id {
+            "block_quic" => {
+                if self.rule_transport() != RuleTransport::GatewaySingBox {
+                    self.record_rejection("当前接入方式不支持切换阻断 QUIC");
+                    return false;
+                }
+                self.rules_presets.block_quic = !self.rules_presets.block_quic;
+                true
+            }
+            "content_mode" => {
+                self.rules_presets.content_mode = match self.rules_presets.content_mode {
+                    ContentMode::SaveContent => ContentMode::MetadataOnly,
+                    ContentMode::MetadataOnly => ContentMode::SaveContent,
+                };
+                true
+            }
+            _ => false,
+        };
+        if !changed {
+            self.record_rejection("当前运行时未提供该规则开关，无法启用");
+            return false;
+        }
+        if let Err(error) = self.rules_presets.save(&self.config.data_dir) {
+            self.rules_presets_error = Some(format!("规则配置保存失败：{error}"));
+            self.record_rejection("规则配置保存失败");
+            return false;
+        }
+        self.rules_presets_error = None;
+        let text = RedactedText::from_trusted_safe(format!("rule preset toggled: {id}"));
+        self.last_event = text.clone();
+        self.diagnostics.push(DiagLevel::Info, text.as_str());
+        self.add_toast(
+            ToastKind::Info,
+            "规则已更新；网关相关规则将在下次开始连接时生效",
+        );
+        true
+    }
+
     /// Drop one-time peer config/QR and CA display data on navigation,
     /// disconnect, shutdown or exit. PeerDelivery zeroizes on drop.
     pub fn clear_d5_sensitive(&mut self) {
@@ -698,10 +1492,19 @@ impl AppState {
     /// fresh Setup/Gateway query so the guide reads current real ports/state.
     pub fn open_guide(&mut self) -> bool {
         if self.is_closing() {
-            self.record_rejection("关闭中：使用指南已拒绝");
+            self.record_rejection("关闭中：接入向导已拒绝");
             return false;
         }
+        if self.wizard.is_none() {
+            let goal = self.product_goal.unwrap_or(UserGoal::DebugWebRequests);
+            self.wizard = Some(load_or_new_wizard(
+                &self.config.data_dir,
+                goal,
+                self.product_mode,
+            ));
+        }
         self.guide_open = true;
+        self.wizard_open = true;
         let event = RedactedText::from_trusted_safe("guide: opened");
         self.last_event = event.clone();
         self.diagnostics.push(DiagLevel::Info, event.as_str());
@@ -715,6 +1518,7 @@ impl AppState {
     pub fn close_guide(&mut self) -> bool {
         if self.guide_open {
             self.guide_open = false;
+            self.wizard_open = false;
             let event = RedactedText::from_trusted_safe("guide: closed");
             self.last_event = event.clone();
             self.diagnostics.push(DiagLevel::Info, event.as_str());
@@ -744,7 +1548,7 @@ impl AppState {
         }
     }
 
-    /// First-open prompt is shown on Traffic until explicitly dismissed.
+    /// First-open prompt is shown on Home/Activity until explicitly dismissed.
     pub fn guide_prompt_visible(&self) -> bool {
         !self.guide_prompt_dismissed && !self.guide_open
     }
@@ -1339,6 +2143,10 @@ impl AppState {
             }
             NavRoute::Setup => {
                 let _ = self.request_d5_setup();
+            }
+            NavRoute::Home | NavRoute::Rules => {
+                let _ = self.request_d5_setup();
+                let _ = self.request_d5_gateway_status();
             }
             NavRoute::Traffic => {}
         }
@@ -1989,11 +2797,30 @@ impl AppState {
                     ConnectionState::Disconnected => {
                         self.traffic.clear_sensitive();
                         self.clear_d5_sensitive();
+                        let reason_text = reason.as_ref().map(|value| value.as_str()).unwrap_or("");
+                        let stop_failed = reason_text.contains("停止服务失败");
+                        let stopped_by_user = self.product_stop_pending && !stop_failed;
+                        if stop_failed {
+                            self.product_issue = Some(UserIssue::RecoveryFailed);
+                            self.product_stopped = false;
+                        } else if stopped_by_user {
+                            self.product_stopped = true;
+                            self.product_issue = None;
+                        } else {
+                            self.product_stopped = false;
+                        }
+                        self.product_stop_pending = false;
                         if let Some(reason) = reason {
                             self.last_error = Some(reason.clone());
                         }
                         if previous != ConnectionState::Disconnected {
-                            self.add_toast(ToastKind::Error, text.as_str());
+                            if stopped_by_user {
+                                self.add_toast(ToastKind::Info, "服务已停止，网络已恢复");
+                            } else if stop_failed {
+                                self.add_toast(ToastKind::Error, text.as_str());
+                            } else {
+                                self.add_toast(ToastKind::Error, text.as_str());
+                            }
                         }
                     }
                     ConnectionState::Reconnecting => {
@@ -2004,6 +2831,8 @@ impl AppState {
                     ConnectionState::Connected => {
                         self.last_error = None;
                         self.error_kind = None;
+                        self.product_stopped = false;
+                        self.product_stop_pending = false;
                         if previous != ConnectionState::Connecting
                             && previous != ConnectionState::Connected
                         {
@@ -2035,6 +2864,9 @@ impl AppState {
                 OperationOutcome::Completed { message } => {
                     if kind == OperationKind::ClearTraffic {
                         self.traffic.clear_after_clear_captures();
+                    }
+                    if kind == OperationKind::Refresh && self.product_test == TestState::Running {
+                        self.evaluate_connection_test();
                     }
                     self.operation = OperationState::Completed {
                         kind,
@@ -2083,6 +2915,10 @@ impl AppState {
             },
             BridgeEvent::TrafficQuery(response) => {
                 let changed = self.traffic.apply_query_response(*response);
+                if self.product_test == TestState::Running && self.traffic.active_request.is_none()
+                {
+                    self.evaluate_connection_test();
+                }
                 if changed {
                     self.event_count = self.event_count.saturating_add(1);
                     if let Some(error) = self.traffic.error.clone() {
