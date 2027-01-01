@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="brand/ProxyBot.svg" width="104" height="104" alt="ProxyBot logo">
+</p>
+
 # ProxyBot
 
 **English** | [简体中文](README.zh-CN.md)

@@ -619,6 +619,7 @@ fn headless_shell_renders_navigation_theme_and_chinese_draft() {
     for key in [
         "app-root",
         "app-header",
+        "app-brand-logo",
         "theme-toggle",
         "copy-diagnostics-button",
         "nav-traffic",

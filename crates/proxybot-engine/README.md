@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../brand/ProxyBot.svg" width="104" height="104" alt="ProxyBot logo">
+</p>
+
 # proxybot-engine
 
 Shared UI-free ProxyBot runtime (PB2-D1b / MIN-45, MIN-48, MIN-49, MIN-39). Owns the

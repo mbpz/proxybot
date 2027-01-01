@@ -1,3 +1,5 @@
+![ProxyBot logo](assets/brand/ProxyBot.svg)
+
 # ProxyBot
 
 **Inspect HTTP/HTTPS traffic from phones and computers through one host.**

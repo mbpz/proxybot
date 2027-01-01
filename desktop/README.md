@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../brand/ProxyBot.svg" width="104" height="104" alt="ProxyBot logo">
+</p>
+
 # ProxyBot native desktop shell (PB2-D3 / MIN-34)
 
 **Status: D3 entry gate + modular production shell with real

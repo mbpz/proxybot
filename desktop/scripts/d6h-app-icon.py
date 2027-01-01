@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""D6-H ProxyBot app icon provenance, regeneration and read-only ICNS validation.
+"""ProxyBot app icon provenance, regeneration and read-only ICNS validation.
 
-Canonical source: desktop/assets/ProxyBot.svg (project-owned cyber-neon design
-recovered from ProxyBot git history commit 819ec87518261b79835a2f607935d5268203f72e
-at icons/icon.svg). Generated artifact: desktop/assets/ProxyBot.icns, built with
-native macOS sips + iconutil. No iconset directory or absolute path is committed.
+Canonical source: brand/ProxyBot.svg, the shared Lite/Desktop/docs product mark.
+desktop/assets/ProxyBot.svg must be byte-identical. Generated artifact:
+desktop/assets/ProxyBot.icns, built with native macOS sips + iconutil. No
+iconset directory or absolute path is committed.
 
 Usage:
   python3 desktop/scripts/d6h-app-icon.py --check [--json-out PATH]
@@ -32,12 +32,9 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "desktop/assets"
 DEFAULT_SOURCE = ASSETS / "ProxyBot.svg"
 DEFAULT_ICON = ASSETS / "ProxyBot.icns"
-SOURCE_COMMIT = "819ec87518261b79835a2f607935d5268203f72e"
-SOURCE_REPO_PATH = "icons/icon.svg"
-SOURCE_SHA256 = "c4e4163ff27bd2a9f9b624e1a9b1897d09a51eee1ab6c47968948665890e2fa0"
-SPEC_PATH = "docs/history/superpowers/specs/2026-05-14-proxybot-update-icon-design.md"
-LEGACY_ICON_COMMIT = "692c6c2f5404f1e16200ecf38f8f589d3238de30"
-LEGACY_ICON_PATH = "src-tauri/icons/icon.icns"
+SHARED_SOURCE = ROOT / "brand/ProxyBot.svg"
+SOURCE_SHA256 = "661bdaed6070092ea4f442a36ba02c24a5eb983c2a97eb83dc6ee8cc56c79aae"
+BRAND_GUIDE = ROOT / "brand/README.md"
 
 # iconutil/iconset members required by D6-H2 (logical size and pixel dimensions).
 ICONSET_MEMBERS = [
@@ -95,23 +92,19 @@ def verify_source(source: Path) -> dict:
     data = source.read_bytes()
     digest = sha256_bytes(data)
     require(digest == SOURCE_SHA256,
-            f"icon source SVG SHA-256 {digest} differs from audited project-owned source {SOURCE_SHA256}")
+            f"icon source SVG SHA-256 {digest} differs from the shared product mark {SOURCE_SHA256}")
     require(b"<svg" in data and b"</svg>" in data, "icon source is not an SVG")
-    git_proc = run(["git", "-C", str(ROOT), "show", f"{SOURCE_COMMIT}:{SOURCE_REPO_PATH}"])
-    git_match = (
-        git_proc.returncode == 0
-        and sha256_bytes(git_proc.stdout.encode("utf-8")) == digest
-    )
-    spec_proc = run(["git", "-C", str(ROOT), "cat-file", "-e", f"HEAD:{SPEC_PATH}"])
+    require(SHARED_SOURCE.is_file(), "shared brand source brand/ProxyBot.svg is missing")
+    shared_match = sha256_file(SHARED_SOURCE) == digest
+    require(shared_match, "Desktop icon source differs from brand/ProxyBot.svg")
     return {
         "path": "desktop/assets/ProxyBot.svg",
         "sha256": digest,
         "bytes": len(data),
-        "sourceCommit": SOURCE_COMMIT,
-        "sourceRepoPath": SOURCE_REPO_PATH,
-        "sourceCommitBlobMatches": git_match,
-        "designSpec": SPEC_PATH,
-        "designSpecPresent": spec_proc.returncode == 0,
+        "sharedBrandSource": "brand/ProxyBot.svg",
+        "sharedBrandMatches": shared_match,
+        "designGuide": "brand/README.md",
+        "designGuidePresent": BRAND_GUIDE.is_file(),
         "license": "MIT (repository LICENSE, Copyright (c) 2024-2026 ProxyBot Contributors)",
         "projectOwned": True,
     }
@@ -291,8 +284,8 @@ def main() -> int:
             result = regenerate(args.source, args.icon)
         else:
             result = {"source": verify_source(args.source), "icon": validate_icon(args.icon)}
-        require(result["source"]["sourceCommitBlobMatches"],
-                "icon source SVG does not match the audited git-history blob; refusing unowned/third-party replacement")
+        require(result["source"]["sharedBrandMatches"],
+                "Desktop icon source does not match brand/ProxyBot.svg; refusing divergent artwork")
         require(not any("iconset" in path.name.lower() for path in ASSETS.iterdir()),
                 "iconset directories must not be committed")
         result["status"] = "D6H_APP_ICON_OK"
@@ -303,7 +296,7 @@ def main() -> int:
         icon = result["icon"]
         print(
             "D6H_APP_ICON_OK "
-            f"source_sha256={result['source']['sha256']} source_commit={result['source']['sourceCommit']} "
+            f"source_sha256={result['source']['sha256']} shared_brand=brand/ProxyBot.svg "
             f"icon_sha256={icon['sha256']} bytes={icon['bytes']} chunks={len(icon['chunks'])} "
             f"sizes={','.join(icon['requiredSizesVerified'])}"
         )

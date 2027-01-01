@@ -1,3 +1,5 @@
+![ProxyBot logo](../assets/brand/ProxyBot.svg)
+
 # ProxyBot
 
 **通过一台主机检查手机和电脑的 HTTP/HTTPS 流量。**

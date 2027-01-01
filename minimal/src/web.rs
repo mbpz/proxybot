@@ -36,6 +36,7 @@ const CA_PAGE_HTML: &str = include_str!("../web/ca.html");
 const TLS_HINTS_JS: &str = include_str!("../web/tls-hints.js");
 const CURL_JS: &str = include_str!("../web/curl.js");
 const GATEWAY_UI_JS: &str = include_str!("../web/gateway-ui.js");
+const BRAND_SVG: &str = include_str!("../../brand/ProxyBot.svg");
 /// Bound pending `/api/gateway/status` requests per WebState/Store so a
 /// blocked platform provider cannot accumulate unbounded spawn_blocking
 /// waiters or HTTP requests on the shared Tokio runtime.
@@ -75,6 +76,7 @@ fn unexpected_response() -> (StatusCode, String) {
 pub async fn serve(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
     let app = Router::new()
         .route("/", get(index))
+        .route("/brand/ProxyBot.svg", get(brand_svg))
         .route("/curl.js", get(curl_js))
         .route("/gateway-ui.js", get(gateway_ui_js))
         .route("/ca.crt", get(ca_cert))
@@ -111,6 +113,7 @@ pub async fn serve(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
 pub async fn serve_ca_page(state: WebState, addr: SocketAddr) -> anyhow::Result<()> {
     let app = Router::new()
         .route("/", get(ca_page))
+        .route("/brand/ProxyBot.svg", get(brand_svg))
         .route("/ca.crt", get(ca_cert))
         .with_state(state);
     let listener = tokio::net::TcpListener::bind(addr).await?;
@@ -121,6 +124,14 @@ pub async fn serve_ca_page(state: WebState, addr: SocketAddr) -> anyhow::Result<
 
 async fn index() -> Html<&'static str> {
     Html(INDEX_HTML)
+}
+
+async fn brand_svg() -> Response {
+    (
+        [(header::CONTENT_TYPE, "image/svg+xml; charset=utf-8")],
+        BRAND_SVG,
+    )
+        .into_response()
 }
 
 async fn tls_hints_js() -> Response {
@@ -1624,6 +1635,35 @@ mod core_parity_tests {
             .expect("read rules response body");
         assert_eq!(&bytes[..], core::RULES_UPDATED_BODY.as_bytes());
 
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn shared_brand_mark_is_served_to_main_and_public_ca_pages() {
+        let response = brand_svg().await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            "image/svg+xml; charset=utf-8"
+        );
+        let bytes = axum::body::to_bytes(response.into_body(), 16 * 1024)
+            .await
+            .expect("read brand response body");
+        assert_eq!(&bytes[..], BRAND_SVG.as_bytes());
+
+        let Html(index_body) = index().await;
+        let (ca_state, dir) = test_state("brand-pages");
+        let Html(ca_body) = ca_page(State(ca_state)).await;
+        for body in [index_body, ca_body.as_str()] {
+            assert!(body.contains("rel=\"icon\""));
+            assert!(body.contains("href=\"/brand/ProxyBot.svg\""));
+            assert!(body.contains("src=\"/brand/ProxyBot.svg\""));
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
