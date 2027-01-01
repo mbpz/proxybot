@@ -308,7 +308,7 @@ fn forward_rules(
     format!(
         "pass in quick on {source} inet from {source_cidr} to 224.0.0.0/4 keep state\n\
          pass in quick on {source} inet from {source_cidr} to 255.255.255.255/32 keep state\n\
-         pass in quick on {source} route-to ({target_tun} {target_peer}) inet from {source_cidr} to ! {source_cidr} keep state\n"
+         pass in quick on {source} route-to ({target_tun} {target_peer}) inet from {source_cidr} to ! {source_cidr}\n"
     )
 }
 
@@ -561,5 +561,26 @@ mod tests {
         assert!(!parse_icmp_echo_reply(&bad, destination, source));
         // A request (type 8) is not accepted as an echo reply.
         assert!(!parse_icmp_echo_reply(&request, destination, source));
+    }
+
+    #[test]
+    fn icmp_route_to_is_stateless_so_reverse_reply_is_not_redirected() {
+        let rules = forward_rules(
+            "utun9",
+            "198.19.0.0/24",
+            "utun6",
+            Ipv4Addr::new(10, 255, 0, 2),
+        );
+        let route = rules
+            .lines()
+            .find(|line| line.contains("route-to"))
+            .expect("route-to rule");
+        assert!(route.contains("pass in quick on utun9"));
+        assert!(route.contains("route-to (utun6 10.255.0.2)"));
+        assert!(route.contains("inet from 198.19.0.0/24 to ! 198.19.0.0/24"));
+        // Stateful route-to made PF reuse the request state and direct the
+        // reverse echo reply back into the production TUN. The rule must stay
+        // stateless so the reply is delivered to the source utun.
+        assert!(!route.contains("keep state"));
     }
 }
