@@ -1,0 +1,26 @@
+date: 2027-01-01T13:07:30Z
+sw_vers: ProductName:		macOS ProductVersion:		27.3.1 BuildVersion:		26C91
+arch: arm64
+run: 53139436613
+head: f3ecc507a1819ede0bf9425e1ff85578840abbbd
+workflow: Desktop package dry-run (CI-only, no publish) event=workflow_dispatch branch=dsh-continue-min93
+run_created: 2027-01-01T12:37:08Z updated: 2027-01-01T13:05:16Z
+artifact_app: desktop-package-dryrun-macos-arm64 id=18402162874 bytes=47412028 created=2027-01-01T13:04:30Z digest=sha256:a309fd34603cea603f8a07dd86810bd7863d3b84ca36367d53f3867167bf854b
+artifact_sc: desktop-package-dryrun-supply-chain id=18401309918 bytes=539164 created=2027-01-01T12:38:17Z digest=sha256:b68ba2966909f2b7a47621ff439ab16f13d5427c612f7f5684650065888f792d
+prev_run: 53134189847 (head 792821c, manifestSha256 fe51cb0a..., sidecar sha d90d6cda...)
+archive_sha256: c98749ef6267c3894326b013f38901f0e4cf55187f5fe83d32d17011a4fdd197
+archive_bytes: 44984136 archive_entries: 455 checksums_total: 229 checksums_ok: 229 checksums_failed: 0
+runtime_verify: BUNDLED_RUNTIME_VERIFY_OK: components=2 arch=arm64
+runtime_manifest_sha256: f8f6ce200b28df8f9d8ac1c92edbd7b6f387c2183ef984c39da85c9f71bfbc9d
+sidecar: version=2.3.1 bytes=10463040 sha256=0e07b1c724936d27201f3cc75b004f701a5440d42ff293fef18ac24014b2e675
+singbox: version=1.14.4 rev=c005f35300ce76427dc285481ec5695f5b179cd2 bytes=41099074 sha256=c2ddaa009338f7900a472eadeb6189040aa65b996a5291276bea87aa2c52e634
+helper: path=ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper bytes=2327792 sha256=8784756429a9339babf0c1317d5756a8c97232084ad139bdcc3dbba5267126c0 executable=true kind=bundled-privileged-helper
+helper_plist: path=ProxyBot.app/Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist bytes=717 sha256=fa7be707fb66ae086b82ef53aff18cb7e97b7d5fe7278e841c5abec0ed331d42
+codesign_app: valid on disk + satisfies Designated Requirement; flags=0x2(adhoc); Identifier=com.proxybot.desktop; Signature=adhoc; TeamIdentifier=not set; Sealed Resources files=229
+codesign_helper: valid on disk + satisfies Designated Requirement; Identifier=ProxyBotHelper; flags=0x20002(adhoc,linker-signed); Signature=adhoc; TeamIdentifier=not set
+spctl: rejected (exit 3); stapler: no ticket (as expected for dry-run adhoc)
+helper --version: rc=2 stderr='ProxyBotHelper: arguments are not accepted'
+helper --help: rc=2 stderr='ProxyBotHelper: arguments are not accepted'
+helper (no args, non-root): rc=1 stderr='ProxyBotHelper: must be launched by launchd as root'
+no_launchd_registration: /Library/LaunchDaemons/com.proxybot.desktop.helper.plist absent; /Library/Application Support/ProxyBot/helper.sock absent
+driver_results: 40 PASS / 0 FAIL (out/round4-results.json)

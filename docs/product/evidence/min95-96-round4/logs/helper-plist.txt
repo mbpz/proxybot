@@ -1,0 +1,10 @@
+{
+  "BundleProgram" => "Contents/Library/HelperTools/ProxyBotHelper"
+  "KeepAlive" => true
+  "Label" => "com.proxybot.desktop.helper"
+  "ProcessType" => "Interactive"
+  "RunAtLoad" => true
+  "StandardErrorPath" => "/Library/Logs/ProxyBot/helper.log"
+  "StandardOutPath" => "/Library/Logs/ProxyBot/helper.log"
+  "ThrottleInterval" => 5
+}

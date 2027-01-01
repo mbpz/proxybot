@@ -1,0 +1,13 @@
+{
+  "kind": "desktop-package-dryrun-ci-only",
+  "syntheticTag": "desktop-v0.0.2-preview.9999",
+  "version": "0.0.2",
+  "commit": "f3ecc507a1819ede0bf9425e1ff85578840abbbd",
+  "runId": "53139436613",
+  "repository": "mbpz/proxybot",
+  "runUrl": "https://github.com/mbpz/proxybot/actions/runs/53139436613",
+  "published": false,
+  "tagCreated": false,
+  "signing": "unsigned-not-notarized-workflow-artifact",
+  "note": "CI-only packaging dry-run; not a Preview/stable release."
+}

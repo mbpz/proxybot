@@ -88,7 +88,7 @@ bash .github/scripts/test-desktop-release-contract.sh
 # DESKTOP-RELEASE-CONTRACT RESULT: PASS=39
 ```
 
-真实 CI 运行 `53138069619`（head `78c93dd`）上述 contract / 两阶段 sign→download→verify / 47 项负向套件 / host-service 生命周期 job **全部 SUCCESS**。该轮只证明 fake-tools 流程与源码/单测；真实 Developer ID、notarization、cleared license inventory 与真实系统权限仍未执行，正式稳定发布继续 BLOCKED。新代码合入后的 dry-run 工件与打包 App 复验单独记录在 `docs/product/ci-artifact-verification.md`。
+真实 CI 运行 `53138069619`（head `78c93dd`）上述 contract / 两阶段 sign→download→verify / 47 项负向套件 / host-service 生命周期 job **全部 SUCCESS**；最终 head `f3ecc50` 的 contract run `53139422002` 同样 **全部 SUCCESS**。新代码的 CI-only dry-run 工件 run `53139436613` **SUCCESS**（artifact `desktop-package-dryrun-macos-arm64` id `18402162874`），第 4 轮打包 App 复验 **40/40 PASS**：920/620 首页目标卡无溢出、确认弹窗焦点陷阱/Tab/Enter、向导 Enter/Escape、helper 与 plist 随包且 ad-hoc `codesign --deep` 通过；详见 `docs/product/ci-artifact-verification.md` §9 与 `docs/product/evidence/min95-96-round4/`。该轮只证明 fake-tools/打包/源码/单测；真实 Developer ID、notarization、cleared license inventory 与真实系统权限仍未执行，正式稳定发布继续 BLOCKED。
 
 ## 2. 源码树自动化验证（本轮复跑/相关）
 

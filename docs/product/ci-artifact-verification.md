@@ -273,3 +273,101 @@ cargo test --locked --manifest-path desktop/Cargo.toml        # 55 passed + 183 
 - 其余 §4 矩阵（导航、Cmd+1..6、620 窄窗、向导全流程、停止恢复、内置运行时正/负向验证）回归无变化。
 
 修复证据（`git diff` 说明）：`components.rs` 两处（`view` 增加 `cx.press_on_return()`；首页目标按钮改为 `col()` + `.min_w(0.0)`/文本 `.w_full().min_w(0.0)`）；`dialogs.rs`（`.modal(false, …)` + cancel `.autofocus()`/`.press_on_return()` + confirm `.press_on_return()`，移除旧局部 Escape `on_key`）；`tests.rs` 追加三个回归测试。
+
+## 9. 第 4 轮新工件复验（run 53139436613，head f3ecc50）
+
+状态：**新 CI dry-run 工件已下载并复验——打包应用实机 40/40 PASS；第 3 轮记录的 P1/P2/P3 全部实测修复；新增 helper 打包/签名/行为检查 PASS；正式 Developer ID 签名/公证仍 BLOCKED（仍为 ad-hoc dry-run artifact）。**
+验收时间：2027-01-01 21:05–21:20（Asia/Shanghai）；主机同 §1（macOS 27.3.1 Build 26C91 arm64）。仍遵守 CI-only 策略：未本地构建/打包、未改源码、未提交 git、未注册 launchd/授权；只读下载新 artifact 到全新 `/tmp/min95-96-round4-1798808760`（与第 3 轮目录完全独立），证据保存在 `docs/product/evidence/min95-96-round4/`。
+
+### 9.1 新工件身份与校验
+
+| 项目 | 值 |
+| --- | --- |
+| workflow / run | `Desktop package dry-run (CI-only, no publish)` / **`53139436613`** — SUCCESS，event `workflow_dispatch`，branch `dsh-continue-min93` |
+| head commit | `f3ecc507a1819ede0bf9425e1ff85578840abbbd`（`fix(desktop): wrap goal cards and make modal keyboard navigation accessible`，含 `fc381a3` helper 集成） |
+| created / updated | 2027-01-01T12:37:08Z / 2027-01-01T13:05:16Z |
+| run URL | https://github.com/mbpz/proxybot/actions/runs/53139436613 |
+| artifact 1 | `desktop-package-dryrun-macos-arm64`，id **`18402162874`**，**47,412,028 bytes**，created 2027-01-01T13:04:30Z，digest `sha256:a309fd34603cea603f8a07dd86810bd7863d3b84ca36367d53f3867167bf854b` |
+| artifact 2 | `desktop-package-dryrun-supply-chain`，id **`18401309918`**，539,164 bytes，created 2027-01-01T12:38:17Z，digest `sha256:b68ba2966909f2b7a47621ff439ab16f13d5427c612f7f5684650065888f792d` |
+| `DRY-RUN-METADATA.json` | `kind=desktop-package-dryrun-ci-only`、`syntheticTag=desktop-v0.0.2-preview.9999`、`version=0.0.2`、`commit=f3ecc507a1819ede0bf9425e1ff85578840abbbd`、`runId=53139436613`、`published=false`、`tagCreated=false`、`signing=unsigned-not-notarized-workflow-artifact` |
+| `RELEASE-STATUS.txt` | 仍标注 UNSIGNED PREVIEW（ad-hoc integrity only）、`NOT DEVELOPER ID SIGNED/NOT NOTARIZED/NOT STAPLED/NOT GATEKEEPER-VERIFIED`；`tag=desktop-v0.0.2-preview.9999 version=0.0.2 commit=f3ecc50…` |
+| checksum | `shasum -a 256 -c DRY-RUN-CHECKSUMS.sha256` → **229/229 OK，0 FAILED**，exit 0（`logs/checksums.log`） |
+| 安装归档 | `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz`，44,984,136 bytes，SHA-256 **`c98749ef6267c3894326b013f38901f0e4cf55187f5fe83d32d17011a4fdd197`**（与 `.sha256` sidecar、`release-manifest.json.archive` 一致） |
+| 归档结构 | 455 entries（上轮 453：新增 helper 可执行文件 + LaunchDaemons plist），无绝对路径/`..` |
+| release-manifest | `release={tag:desktop-v0.0.2-preview.9999, version:0.0.2, preview:true, previewNumber:9999, channel:preview, commit:f3ecc507…}`；`bundle.bundledRuntime.manifestSha256=f8f6ce200b28df8f9d8ac1c92edbd7b6f387c2183ef984c39da85c9f71bfbc9d`（与解包文件 `shasum` 一致）；`signing.developerIdSigned=false/notarized=false/stapled=false/gatekeeper=false/adHocSigned=true` |
+| 运行时组件（清单） | `proxybot-gateway-host` v2.3.1、arm64、bytes **10,463,040**、sha256 **`0e07b1c724936d27201f3cc75b004f701a5440d42ff293fef18ac24014b2e675`**（上轮 d90d6cda…，本轮因 helper 集成重建而变）；`sing-box` 1.14.4 revision `c005f35300ce76427dc285481ec5695f5b179cd2` tags `with_gvisor,with_quic`、arm64、bytes 41,099,074、sha256 `c2ddaa009338f7900a472eadeb6189040aa65b996a5291276bea87aa2c52e634`（与上轮相同）。`shasum` 实测与清单均一致 |
+| 运行时验证 | `python3 desktop/scripts/check_bundled_runtime.py verify --resources-dir .../Resources --desktop-version 0.0.2` → **`BUNDLED_RUNTIME_VERIFY_OK: components=2 arch=arm64`**（`logs/runtime-verify.log`） |
+| 新 helper 身份 | `bundle.helperProgram={kind:"bundled-privileged-helper", path:"ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper", bytes:2327792, executable:true, sha256:"8784756429a9339babf0c1317d5756a8c97232084ad139bdcc3dbba5267126c0", plistPath:"ProxyBot.app/Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist", plistBytes:717, plistSha256:"fa7be707fb66ae086b82ef53aff18cb7e97b7d5fe7278e841c5abec0ed331d42"}`；实测文件 sha256/大小与 `files` 列表一致（455 files） |
+
+### 9.2 新增 helper 打包、签名与行为
+
+| 检查 | 结果 | 证据/摘要 |
+| --- | --- | --- |
+| `Contents/Library/HelperTools/ProxyBotHelper` 存在/可执行/arm64 | **PASS** | `ls -la` 显示 `-rwxr-xr-x`、2,327,792 bytes；`file` = `Mach-O 64-bit executable arm64`；sha256 `8784756429…` |
+| `Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist` 存在/合法 | **PASS** | 717 bytes；`plutil -p` 成功：`Label=com.proxybot.desktop.helper`、`BundleProgram=Contents/Library/HelperTools/ProxyBotHelper`、`RunAtLoad=true`、`KeepAlive=true`、`ProcessType=Interactive`、`StandardOutPath/StandardErrorPath=/Library/Logs/ProxyBot/helper.log`、`ThrottleInterval=5`；sha256 `fa7be707…` 与 manifest 一致（`logs/helper-plist.txt`） |
+| 整包 ad-hoc 签名 | **PASS（ad-hoc 完整性，非稳定签名）** | `codesign --verify --deep --strict --verbose=2 ProxyBot.app` → `valid on disk` / `satisfies its Designated Requirement`，exit 0（`logs/codesign-verify.log`）；`codesign -dv`：`Identifier=com.proxybot.desktop`、`flags=0x2(adhoc)`、`Signature=adhoc`、`TeamIdentifier=not set`、`Sealed Resources version=2 rules=13 files=229`（上轮 227，新增 helper 与 plist） |
+| 嵌套 helper 签名 | **PASS** | `codesign --verify --strict --verbose=2 …/ProxyBotHelper` → `valid on disk` + `satisfies its Designated Requirement`，exit 0；`codesign -dv`：`Identifier=ProxyBotHelper`、`Format=Mach-O thin (arm64)`、`flags=0x20002(adhoc,linker-signed)`、`Signature=adhoc`、`TeamIdentifier=not set`、`Sealed Resources=none`（`logs/codesign-dv-helper.log`） |
+| Gatekeeper/公证 | **如预期拒绝** | `spctl --assess --type execute` → `rejected`（exit 3）；`xcrun stapler validate` → `does not have a ticket stapled to it`（ad-hoc dry-run，不冒充稳定签名） |
+| helper `--version` / 任意参数拒绝 | **PASS** | `env -i HOME=/tmp PATH=/usr/bin:/bin "$HELPER" --version` → **exit 2**，stdout 空，stderr `ProxyBotHelper: arguments are not accepted`；`--help` 同样 exit 2（`logs/helper-version.{out,err}`、`logs/helper-help.err`） |
+| helper 无参数行为 | **PASS（非 root 拒绝，不启动服务）** | `env -i HOME=/tmp PATH=/usr/bin:/bin "$HELPER"`（uid 501）→ **exit 1**，stderr `ProxyBotHelper: must be launched by launchd as root`；未注册 launchd（`/Library/LaunchDaemons/com.proxybot.desktop.helper.plist` 不存在）、未创建 `/Library/Application Support/ProxyBot/helper.sock`；`/Library/Logs/ProxyBot` 未被本轮写入（`logs/helper-noargs.{out,err}`） |
+| helper 动态链接 | **记录** | `otool -L`：libobjc / Foundation / ServiceManagement / libpcap / libiconv / libSystem（无第三方 dylib） |
+| helper 作为 root LaunchDaemon 实际启动、socket 协议、授权/提权 | **UNEXECUTED** | 按任务要求不注册 launchd/不实际授权；仅验证打包、签名、参数拒绝与非 root 拒绝路径 |
+
+### 9.3 打包应用实机复验矩阵（clean env + `--realtime --inspect-socket`，40/40 PASS）
+
+驱动：`docs/product/evidence/min95-96-round4/scripts/round4-driver.py`（输出 `logs/round4-driver.log`、`trees/round4-results.json`）；打包二进制取自新解包 `ProxyBot.app/Contents/MacOS/ProxyBot`，`env -i PATH=/usr/bin:/bin cwd=/tmp`、临时 profile/随机端口，不设置任何 `PROXYBOT_SINGBOX_*`/`PROXYBOT_GATEWAY_HOST_PROGRAM`。
+
+| 检查 | 结果 | 证据/摘要 |
+| --- | --- | --- |
+| 920x720 首页目标卡无横向溢出 | **PASS** | `r4-01-home-connected-920.json` 的 `warnings=[]`（第 3 轮此处为 `goal-whole-device 32.0pt`）；`screenshots/r4-01-home-connected-920.png` |
+| 920 首页入口/状态 | **PASS** | nav 6 项 + `page-home` + 三个 `goal-*` 存在；显示“已连接”“HTTP 代理…”，不含“需要修复安装/安装不完整”（内置 runtime 校验通过） |
+| Cmd+1..6 导航回归 | **PASS** | Cmd+2→`devices-list`、3→`page-traffic`、4→`page-rules`、5→`page-settings`、6→`gateway-page`、1→`page-home` |
+| 确认框初始焦点在弹窗内 | **PASS** | `danger-clear-button` 打开后 `focused=['confirm-cancel']`（第 3 轮为背景 `danger-clear-button`）；`trees/r4-10-confirm-open.json`、`screenshots/r4-10-confirm-open.png` |
+| 确认框 Tab 不穿透背景 | **PASS** | 连续 Tab 序列严格为 `confirm-cancel → confirm-confirm → confirm-cancel → confirm-confirm → confirm-cancel → confirm-confirm → confirm-cancel`（`trees/r4-11-confirm-tab-sequence.json`；无任何背景控件） |
+| 确认框 Shift+Tab 回绕 | **PASS** | Cancel 上 Shift+Tab → `focused=['confirm-confirm']` |
+| Enter 在确认框真实 ClearTraffic | **PASS** | Tab 至 `confirm-confirm` → `Enter`：弹窗关闭，出现 `清除流量完成：流量已清除` toast（真实命令路径）；焦点返回 `danger-clear-button`（`screenshots/r4-12-confirm-after-enter-confirm.png`、`trees/r4-12-confirm-after-enter-confirm.json`） |
+| Enter 在确认框取消 | **PASS** | 重新打开仍 autofocus `confirm-cancel`；`Enter` 关闭弹窗取消，焦点返回 `danger-clear-button`（`screenshots/r4-13-confirm-after-enter-cancel.png`、`trees/r4-13-confirm-after-enter-cancel.json`） |
+| Space 仍可激活确认 | **PASS** | 重新打开 → Tab 到 `confirm-confirm` → 空格字符键：弹窗关闭 + `清除流量完成：流量已清除`（未破坏既有路径） |
+| Escape 仍取消并还焦点 | **PASS** | 重新打开 → `Escape`：弹窗关闭，焦点 `danger-clear-button` |
+| 向导打开/步骤 1/4 | **PASS** | `guide-button` → `wizard-modal` + `第 1/4 步`（`screenshots/r4-20-wizard-step1.png`、`trees/r4-20-wizard-step1.json`） |
+| 向导 Enter 推进 step 1→2 | **PASS** | Tab 到 `wizard-primary`（7 步）→ `Enter` → `第 2/4 步`（`trees/r4-21-wizard-step2.json`、`screenshots/r4-21-wizard-step2.png`） |
+| 向导 Enter 推进 step 2→3 | **PASS** | 选 `wizard-device-ios` → Tab 到 `wizard-primary`（6 步）→ `Enter` → `第 3/4 步`（`trees/r4-22-wizard-step3.json`、`screenshots/r4-22-wizard-step3.png`） |
+| 向导 Enter 启动连接测试 | **PASS** | Tab 到 `wizard-test-primary` → `Enter`：生成唯一地址 `http://example.com/proxybot-test-18f6a71799929a20-00000000`（`trees/r4-23-wizard-test-running.json`、`screenshots/r4-23-wizard-test-running.png`） |
+| 真实连接测试通过 | **PASS** | 经打包代理 `127.0.0.1:53405` 发送该精确 URL 的 GET → 应用捕获并显示“连接测试：已通过（观察到 1 条请求）”“测试连接通过：已捕获测试地址 1 次”（`trees/r4-24-wizard-test-passed.json`、`screenshots/r4-24-wizard-test-passed.png`） |
+| 向导 Enter 推进 step 3→4 | **PASS** | Tab 到 `wizard-step-done` → `Enter` → `第 4/4 步`（`trees/r4-25-wizard-step4.json`、`screenshots/r4-25-wizard-step4.png`） |
+| 向导 Enter 停止并恢复 | **PASS** | Tab 到 `wizard-stop-primary` → `Enter` → “已停止”“网络设置已恢复”，首页主按钮 `product-primary-restart`（`trees/r4-26-wizard-step4-stopped.json`、`screenshots/r4-26-wizard-step4-stopped.png`） |
+| 向导 Enter 完成 | **PASS** | Tab 到 `wizard-primary`（“完成”）→ `Enter` → “接入向导已完成”、四步“已完成”（`trees/r4-27-wizard-finished.json`、`screenshots/r4-27-wizard-finished.png`）；`wizard-finish` 经 Tab+Enter 关闭弹窗 |
+| 向导 Enter 关闭按钮 | **PASS** | 重新打开向导 → Tab 到 `wizard-close-button` → `Enter` → `wizard-modal` 消失 |
+| 向导 Escape 仍关闭 | **PASS** | 重新打开向导 → `Escape` → `wizard-modal` 消失（保留既有行为） |
+| 向导完成后首页重启 | **PASS** | `product-primary-restart` 点击后恢复“已连接”，代理端口 `53405` 重新可连接（`trees/r4-28-home-restored.json`、`screenshots/r4-28-home-restored.png`） |
+| 620x720 首页目标卡无溢出 | **PASS** | `r4-30-home-620.json` 的 `warnings=[]`（第 3 轮三个目标分别 108.4/272.0/181.2pt 溢出）；`screenshots/r4-30-home-620.png`；nav+三目标均在 |
+| 620 确认框焦点/陷阱/Escape | **PASS** | autofocus `confirm-cancel`；Tab → `confirm-confirm`；Escape 取消；`warnings=[]`（`trees/r4-31-narrow-confirm.json`、`screenshots/r4-31-narrow-confirm.png`） |
+| 620 向导可读/无警告/Escape | **PASS** | `wizard-modal` 显示且 `warnings=[]`；Escape 关闭（`trees/r4-32-narrow-wizard.json`、`screenshots/r4-32-narrow-wizard.png`） |
+
+驱动总计：**40 PASS / 0 FAIL / 0 WARN**（`Counter({'PASS': 40})`，`logs/round4-driver.log`、`trees/round4-results.json`）。
+
+### 9.4 与第 3 轮对比（问题闭环）
+
+| 第 3 轮问题（旧 run 53134189847） | 第 4 轮新 run 53139436613 实测 |
+| --- | --- |
+| P1 首页目标卡横向溢出（920: `goal-whole-device 32.0pt`；620: `goal-debug-web 108.4pt`、`goal-whole-device 272.0pt`、`goal-cross-network 181.2pt`） | **PASS**：920 与 620 首页 `warnings=[]`，三目标与 nav 均存在（`r4-01`、`r4-30`） |
+| P2 确认弹窗初始焦点在背景、Tab 穿透 15 个背景控件才到按钮 | **PASS**：初始 `focused=['confirm-cancel']`；Tab 仅在 `confirm-cancel ↔ confirm-confirm` 循环；Shift+Tab 回绕；关闭/取消后焦点返回 `danger-clear-button` |
+| P3 Enter 不激活（confirm-cancel/confirm-confirm/wizard-primary） | **PASS**：Enter 真实完成 ClearTraffic、取消确认框、推进向导 step1→2→3→4→完成、关闭向导与关闭按钮；Space/Escape 既有行为保持 |
+| 新增：helper 打包/签名 | **PASS**：HelperTools/ProxyBotHelper（arm64、可执行、sha256 87847564…）与 LaunchDaemons/com.proxybot.desktop.helper.plist（717 B、Label 正确）均随包；`codesign --verify --deep --strict` 通过（ad-hoc）；helper 无参数以非 root 被拒、任意参数被拒（exit 2） |
+| 内置运行时 | **PASS**：`BUNDLED_RUNTIME_VERIFY_OK: components=2 arch=arm64`；sidecar 2.3.1（新 sha 0e07b1c7…）、sing-box 1.14.4（sha 未变）；`manifestSha256=f8f6ce20…` 与文件一致 |
+
+### 9.5 仍未执行/受限项（第 4 轮）
+
+- 正式 Developer ID 签名/公证/stapler/Gatekeeper：**BLOCKED**（本轮仍 ad-hoc，`spctl rejected`、无 ticket；新 helper 为 linker-signed ad-hoc）。
+- helper 以 root 通过 LaunchDaemon 实际启动、Unix-socket 认证协议/网关控制、SMAppService 注册/授权/卸载：**UNEXECUTED**（按任务要求未注册 launchd/未实际授权；仅验证打包、签名、参数拒绝与非 root 拒绝）。
+- 真实 root + TUN/pf + sing-box 透明网关启动、WireGuard 真实握手/手机 VPN、真实手机/浏览器 CA 信任与 HTTPS 旅程、Windows 产物：同 §7 仍未执行。
+- 本轮未改动任何源码/工作流，未提交 git；旧 run/旧 artifact 仍保留在 §1–§8 作为历史证据，新 run 结果不覆盖旧记录。
+
+### 9.6 第 4 轮证据索引
+
+`docs/product/evidence/min95-96-round4/`
+- `screenshots/`（16 张）：`r4-01-home-connected-920.png`、`r4-10-confirm-open.png`、`r4-12-confirm-after-enter-confirm.png`、`r4-13-confirm-after-enter-cancel.png`、`r4-20-wizard-step1.png`～`r4-28-home-restored.png`、`r4-30-home-620.png`、`r4-31-narrow-confirm.png`、`r4-32-narrow-wizard.png`
+- `trees/`（18 份）：同名 JSON + `r4-11-confirm-tab-sequence.json` + `round4-results.json`
+- `logs/`：`round4-driver.log`、`round4-metadata.txt`、`checksums.log`、`runtime-verify.log`、`codesign-verify.log`、`codesign-dv-app.log`、`codesign-dv-helper.log`、`helper-version.{out,err}`、`helper-noargs.{out,err}`、`helper-help.{out,err}`、`helper-plist.txt`、`DRY-RUN-METADATA.json`、`RELEASE-STATUS.txt`
+- `scripts/`：`round4-driver.py`
+- 原始临时目录：`/tmp/min95-96-round4-1798808760`（可丢弃；durable 副本在上述证据目录）
