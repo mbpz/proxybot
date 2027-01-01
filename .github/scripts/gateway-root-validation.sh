@@ -481,6 +481,27 @@ forward_gateway_ipv6_check() {
   fi
 }
 
+forward_gateway_icmp_check() {
+  local phase="$1" target_tun
+  target_tun="$(state_field tun 2>/dev/null || true)"
+  if [ -z "$target_tun" ]; then
+    fail "$phase: production TUN name unavailable for IPv4 ICMP forward probe"
+    return
+  fi
+  if run_timeout 30 "$BIN" tun-icmp-smoke \
+    --target-tun "$target_tun" --target-peer 10.255.0.2 \
+    --state-file "$STATE_FILE" --timeout-ms 8000 \
+    >"$LOG_DIR/forward-gateway-icmp.log" 2>&1 \
+    && grep -q '^TUN_ICMP_SMOKE_RESULT: PASS$' "$LOG_DIR/forward-gateway-icmp.log"; then
+    pass "$phase: IPv4 ICMP echo request/reply forwarded through production sing-box on $target_tun"
+  else
+    fail "$phase: IPv4 ICMP forward probe failed (see forward-gateway-icmp.log)"
+    if [ -f "$LOG_DIR/forward-gateway-icmp.log" ]; then
+      tail -n 40 "$LOG_DIR/forward-gateway-icmp.log"
+    fi
+  fi
+}
+
 start_singbox_profile() {
   local phase="$1"
   run_timeout 120 env PROXYBOT_DATA_DIR="$PROFILE_DIR" PROXYBOT_SINGBOX_BIN="$SINGBOX" \
@@ -1222,6 +1243,7 @@ start_singbox_profile "pf-heartbeat"
 assert_running_healthy "pf-heartbeat"
 ipv6_gateway_inject_check "pf-heartbeat"
 forward_gateway_ipv6_check "pf-heartbeat"
+forward_gateway_icmp_check "pf-heartbeat"
 forward_gateway_inject_check "pf-heartbeat"
 forward_gateway_dns_check "pf-heartbeat"
 forward_gateway_quic_direct_check "pf-heartbeat"

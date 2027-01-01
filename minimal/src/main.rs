@@ -43,6 +43,8 @@ mod tun_ipv6_smoke;
 #[cfg(target_os = "macos")]
 mod tun_forward_smoke;
 #[cfg(target_os = "macos")]
+mod tun_icmp_smoke;
+#[cfg(target_os = "macos")]
 mod tun_pcap_smoke;
 mod web;
 #[cfg(test)]
@@ -119,6 +121,10 @@ enum Command {
     #[cfg(target_os = "macos")]
     #[command(hide = true)]
     TunForwardSmoke(tun_forward_smoke::TunForwardSmokeArgs),
+    /// Experimental IPv4 ICMP forwarding smoke through the production Gateway (root).
+    #[cfg(target_os = "macos")]
+    #[command(hide = true)]
+    TunIcmpSmoke(tun_icmp_smoke::TunIcmpSmokeArgs),
 }
 
 #[derive(Args)]
@@ -310,6 +316,8 @@ async fn main() -> Result<()> {
         Command::TunIpv6Smoke(args) => tun_ipv6_smoke::run(args),
         #[cfg(target_os = "macos")]
         Command::TunForwardSmoke(args) => tun_forward_smoke::run(args),
+        #[cfg(target_os = "macos")]
+        Command::TunIcmpSmoke(args) => tun_icmp_smoke::run(args),
     }
 }
 

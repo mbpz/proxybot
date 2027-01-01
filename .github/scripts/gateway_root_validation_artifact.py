@@ -35,6 +35,7 @@ ALLOWED_SOURCE_FILES = frozenset(
         "forward-gateway-block-quic.log",
         "forward-gateway-dns.log",
         "forward-gateway-inject.log",
+        "forward-gateway-icmp.log",
         "forward-gateway-ipv6.log",
         "forward-gateway-quic-direct.log",
         "gateway-launchd-test.out",
@@ -202,6 +203,7 @@ def _summary_lines(run_text: str) -> list[str]:
         "TUN_PCAP_SMOKE_RESULT:",
         "TUN_IPV6_SMOKE_RESULT:",
         "TUN_FORWARD_SMOKE_RESULT:",
+        "TUN_ICMP_SMOKE_RESULT:",
         "VALIDATION_RESULT:",
         "cleanup finished",
     )
