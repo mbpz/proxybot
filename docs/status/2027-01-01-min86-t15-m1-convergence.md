@@ -25,7 +25,7 @@
 | IPv4 UDP/443 (QUIC) 默认策略 → forwarded | run `53065892573`（PR #104 head `2aebb5c`，`PASS=278/FAIL=0`）；`ipv4_udp_443` 0→1 包/0→1400B；listener 收到 marker、非 synthetic | **PASS** |
 | IPv4 UDP/443 `--block-quic` → dropped | run `53063174308` D2 阶段 `PASS=277/FAIL=0`；Gateway state `block_quic=true`、status `quic=blocked/uninspected`；`ipv4_udp_443` 1 包/1400B 进入 TUN，但 host listener `packets=0/marker=0`（8s 含 500ms 静默等待）；仅入 TUN 且未交付 | **PASS** |
 | IPv6 UDP other → forwarded through production sing-box | run `53068538860`（PR #105 最终 head `3474a04`，`PASS=279/FAIL=0`）；root 内新增确定本地 ULA alias `fd52:726f:7879::1/128` 到 lo0，listener 绑该地址；生产 `ipv6_udp_other` 1→2 包/1400→2800B、l3 3→4 包/1632→3032B；listener marker=1、非 synthetic；PF route-to `Packets: 1 Bytes: 1400`；alias 精确移除 | **PASS** |
-| IPv4 ICMP echo → forwarded and echo reply returned | PR #109 最终 head `846d5c4` root `53075650377`（`PASS=280/FAIL=0`）；源 utun `utun4` 观察到匹配 echo reply（id/seq/payload marker，`reply_received=true/unparsed=0`）；生产 `ipv4_other` 0→2 包/0→124B、l3 4→6/2952→3228；PF route-to 显式 `no state` `Evaluations: 1/Packets: 1/Bytes: 62/States: 0`；回程 host route 添加与 `route delete`（`removed=true`）清理 | **PASS** |
+| IPv4 ICMP echo → forwarded and echo reply returned | PR #109 最终 head `846d5c4` root `53075650377`（`PASS=280/FAIL=0`）；源 utun `utun4` 观察到匹配 echo reply（id/seq/payload marker，`reply_received=true/unparsed=0`）；生产 `ipv4_other` 0→2 包/0→124B、l3 6→8/3104→3228；PF route-to 显式 `no state` `Evaluations: 1/Packets: 1/Bytes: 62/States: 0`；回程 host route 添加与 `route delete`（`removed=true`）清理 | **PASS** |
 | TCP 80/443 HTTP/HTTPS/WSS | 真实 Xiaomi 9 透明路径：HTTPS/WSS 经用户 CA 捕获并入库；见 §1.3 与 MIN-77 报告 | **PASS（条件明文）** |
 | TCP 非 80/443、IPv4 其他协议、IPv6 TCP/ICMPv6 的实际最终 outcome | 产品策略 final direct（TCP other/UDP/IPv4 other）或按 IPv6 路由；逐类计数/分类已有单测与 root 校验；历史真机轮验证 TCP 8080/ICMP 可达与聚合，但未对每一类都在最终代码上做“生产 sing-box 转发/丢弃”探针 | **UNEXECUTED（outcome 逐类探针）**；不得写成全部已证明 forwarded/dropped；IPv4 ICMP 已由 PR #109 证明 |
 
@@ -51,7 +51,8 @@
 - 合并 PR #105 的最终代码等价 head `3474a04`：root run `53068538860` **success**，`PASS=279 FAIL=0`、`TEST COMPLETE PASS=22 FAIL=0`、`VALIDATION_RESULT: PASS`、`exported_files=96`、`recorded_pass_lines=304`，含 IPv4 UDP other/53/443 direct、UDP/443 blocked-quic、IPv6 UDP other forwarded、真实 PF/TUN/stop/crash/外部 PF owner/peer matrix/IPv6 ingress 全部通过。
 - PR #105 检查：Minimal CLI（macOS/Windows）、Supply-chain、Desktop trial 全绿；PR #104 检查与 root 亦全绿（merge `3f8888c`）。
 - **直接 main root run `53069517590` success**（head `ab49346`，代码等价 `3474a04`）：`PASS=279 FAIL=0`、`TEST COMPLETE PASS=22 FAIL=0`、`VALIDATION_RESULT: PASS`、`exported_files=96`、`recorded_pass_lines=304`、`recorded_fail_lines=0`。main 直接证据已补齐。
-- **PR #109 最终 head `846d5c4` root `53075650377` success**：`PASS=280 FAIL=0`、`TEST COMPLETE 22/0`、`VALIDATION_RESULT PASS`、`exported_files=97`、`recorded_pass_lines=305`、`recorded_fail_lines=0`；包含 IPv4 ICMP echo request/reply 严格验证与 route cleanup。main 最终代码 `d472eb4` 的直接 root run `53097979622` 已完成结果见提交记录/监督更新（以实际 run 为准，不把 PR head 冒充 main）。
+- **PR #109 最终 head `846d5c4` root `53075650377` success**：`PASS=280 FAIL=0`、`TEST COMPLETE 22/0`、`VALIDATION_RESULT PASS`、`exported_files=97`、`recorded_pass_lines=305`、`recorded_fail_lines=0`；包含 IPv4 ICMP echo request/reply 严格验证与 route cleanup。
+- **main 最终代码 `d472eb4` 直接 root run `53097979622` success**：`PASS=280 FAIL=0`、`TEST COMPLETE PASS=22 FAIL=0`、`VALIDATION_RESULT PASS`、`exported_files=97`、`recorded_pass_lines=305`、`recorded_fail_lines=0`（terminal result 已取得后记录）。
 
 ## 3. 明确 UNEXECUTED / 受限项（不写 PASS）
 
