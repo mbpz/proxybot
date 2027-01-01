@@ -49,7 +49,7 @@
 
 - 合并 PR #105 的最终代码等价 head `3474a04`：root run `53068538860` **success**，`PASS=279 FAIL=0`、`TEST COMPLETE PASS=22 FAIL=0`、`VALIDATION_RESULT: PASS`、`exported_files=96`、`recorded_pass_lines=304`，含 IPv4 UDP other/53/443 direct、UDP/443 blocked-quic、IPv6 UDP other forwarded、真实 PF/TUN/stop/crash/外部 PF owner/peer matrix/IPv6 ingress 全部通过。
 - PR #105 检查：Minimal CLI（macOS/Windows）、Supply-chain、Desktop trial 全绿；PR #104 检查与 root 亦全绿（merge `3f8888c`）。
-- 直接 main root run `53069517590` 在本文撰写时已派发（head `ab49346`，代码等价 `3474a04`），完成后以该结果为准；不以 PR head 结果替代 main 最终证据。
+- **直接 main root run `53069517590` success**（head `ab49346`，代码等价 `3474a04`）：`PASS=279 FAIL=0`、`TEST COMPLETE PASS=22 FAIL=0`、`VALIDATION_RESULT: PASS`、`exported_files=96`、`recorded_pass_lines=304`、`recorded_fail_lines=0`。main 直接证据已补齐。
 
 ## 3. 明确 UNEXECUTED / 受限项（不写 PASS）
 
