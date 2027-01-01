@@ -101,6 +101,10 @@ class ArtifactExportTests(unittest.TestCase):
                 "TUN_IPV6_SMOKE: PASS\nTUN_IPV6_SMOKE_RESULT: PASS\n",
                 encoding="utf-8",
             )
+            (source / "forward-gateway-icmp.log").write_text(
+                "TUN_ICMP_SMOKE: PASS\nTUN_ICMP_SMOKE_RESULT: PASS\n",
+                encoding="utf-8",
+            )
             (source / "initial-forwarding6").write_text("0\n", encoding="utf-8")
             (source / "recovery-stop-first.log").write_text(
                 "injected stop failed as expected\n", encoding="utf-8"
@@ -149,6 +153,7 @@ class ArtifactExportTests(unittest.TestCase):
                     "cleanup.log",
                     "forward-gateway-block-quic.log",
                     "forward-gateway-dns.log",
+                    "forward-gateway-icmp.log",
                     "forward-gateway-inject.log",
                     "forward-gateway-ipv6.log",
                     "forward-gateway-quic-direct.log",
@@ -339,6 +344,7 @@ class ArtifactExportTests(unittest.TestCase):
         self.assertIn("forward_gateway_quic_direct_check()", script)
         self.assertIn("forward_gateway_block_quic_check()", script)
         self.assertIn("forward_gateway_ipv6_check()", script)
+        self.assertIn("forward_gateway_icmp_check()", script)
         self.assertIn('target_tun="$(state_field tun 2>/dev/null || true)"', script)
         self.assertIn('--target-tun "$target_tun" --target-peer 10.255.0.2', script)
         self.assertIn("forward-gateway-inject.log", script)
@@ -346,6 +352,7 @@ class ArtifactExportTests(unittest.TestCase):
         self.assertIn("forward-gateway-quic-direct.log", script)
         self.assertIn("forward-gateway-block-quic.log", script)
         self.assertIn("forward-gateway-ipv6.log", script)
+        self.assertIn("forward-gateway-icmp.log", script)
         self.assertIn("com.apple/proxybot-forward-smoke", script)
         self.assertIn("com.apple/proxybot-forward-smoke", workflow)
         self.assertLess(
@@ -359,6 +366,10 @@ class ArtifactExportTests(unittest.TestCase):
         self.assertLess(
             script.index('ipv6_gateway_inject_check "pf-heartbeat"'),
             script.index('forward_gateway_ipv6_check "pf-heartbeat"'),
+        )
+        self.assertLess(
+            script.index('forward_gateway_ipv6_check "pf-heartbeat"'),
+            script.index('forward_gateway_icmp_check "pf-heartbeat"'),
         )
         self.assertLess(
             script.index('forward_gateway_inject_check "pf-heartbeat"'),
