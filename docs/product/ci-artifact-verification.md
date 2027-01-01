@@ -1,0 +1,275 @@
+# MIN-95 / MIN-96 打包产物实机验收（CI dry-run artifact）
+
+状态：**CI dry-run 工件身份/校验/签名状态 PASS；打包 `ProxyBot.app` 在本机真实启动并按 headless Rune（`--realtime --inspect-socket`）驱动完成首页/设备/网络活动/规则/设置/高级诊断、Cmd+1..6、620px 窄窗、向导、确认框键盘、停止并恢复、内置运行时负向验证。发现 3 个产品问题（见 §6）。正式 Developer ID 签名/公证/稳定发布仍 BLOCKED（dry-run 仅 ad-hoc 签名）。**
+
+验收时间：2027-01-01 20:18–20:30（Asia/Shanghai）
+主机：macOS 27.3.1（Build 26C91），arm64；主机原有外部 `/opt/homebrew/bin/sing-box`（1.14.4，用户自行安装）与开发工具。
+约束：遵守 `CLAUDE.md`/`AGENTS.md` 发布打包策略——**未运行任何本地 release build/package**；仅 `gh` 只读下载 CI 工件，在全新临时目录解包/核验/运行；未提交 git、未改 Linear；未改 main 工作区 `/Users/doug/ai/system/proxybot` 的未提交文档。
+
+证据目录（已随本文提交到工作树）：`docs/product/evidence/min95-96/`
+- `screenshots/`：29 张实机截图（打包应用 headless 渲染的真实 PNG）
+- `trees/`：35 份 Rune 可访问性/元素树 JSON（含 warnings、focused、key、text）
+- `logs/`：元数据、校验输出、codesign/spctl 输出、驱动日志、键盘探针日志
+- `scripts/`：本次使用的驱动脚本（`live_driver.py`、`probe_keys.py`、`probe_confirm.py`、`probe_wizard.py`、`probe_wizard_full.py`）
+- 原始临时目录：`/tmp/min95-96-verify-1798805913`（可丢弃；文档引用的 durable 副本在上面的证据目录）
+
+## 1. 工件身份（真实 run / artifact）
+
+| 项目 | 值 |
+| --- | --- |
+| workflow | `Desktop package dry-run (CI-only, no publish)` |
+| run | **`53134189847`** — SUCCESS，event `pull_request`，head branch `dsh-15c80e2e-a041` |
+| head commit | `792821c99fee51a51df5f929471fb980f13e3213`（= PR #122 原 head `792821c`） |
+| run URL | https://github.com/mbpz/proxybot/actions/runs/53134189847 |
+| created / updated | 2027-01-01T11:48:33Z / 2027-01-01T11:54:55Z |
+| artifact 1 | `desktop-package-dryrun-macos-arm64`，id **`18399353225`**，46,425,776 bytes，created 2027-01-01T11:54:48Z，digest `sha256:330ff841ea153499e68b03e8bb89743c5e6b9cf879a2cc09bf68fcd6c2e155c0` |
+| artifact 2 | `desktop-package-dryrun-supply-chain`，id **`18399446621`**，539,164 bytes，created 2027-01-01T11:49:43Z，digest `sha256:8701de7e3232c208e946bfbba9ce60fb24074a5322b2f5bb5204db133f670bc3` |
+| `DRY-RUN-METADATA.json` | `kind=desktop-package-dryrun-ci-only`、`syntheticTag=desktop-v0.0.2-preview.9999`、`version=0.0.2`、`commit=792821c99fee51a51df5f929471fb980f13e3213`、`runId=53134189847`、`repository=mbpz/proxybot`、`published=false`、`tagCreated=false`、`signing=unsigned-not-notarized-workflow-artifact` |
+| `RELEASE-STATUS.txt` | `tag=desktop-v0.0.2-preview.9999 version=0.0.2 commit=792821c… channel=preview preview=9999`；明确 `NOT DEVELOPER ID SIGNED, NOT NOTARIZED, NOT STAPLED, NOT GATEKEEPER-VERIFIED`、`not a stable/GA release` |
+| 仓库中是否已有同 run 旧证据 | 无同名文档；`docs/product/desktop-acceptance.md` 记录的是更早 run `53125513831`（commit `e8ca18f`），**未用旧 run 冒充本次 head** |
+
+下载命令（只读）：
+
+```bash
+TMP=/tmp/min95-96-verify-1798805913
+mkdir -p "$TMP/app" "$TMP/sc"
+gh run download 53134189847 -n desktop-package-dryrun-macos-arm64 -D "$TMP/app"
+gh run download 53134189847 -n desktop-package-dryrun-supply-chain -D "$TMP/sc"
+```
+
+## 2. 只读校验结果
+
+| 项目 | 命令 | 结果 |
+| --- | --- | --- |
+| checksum 清单 | `cd $TMP/app && shasum -a 256 -c DRY-RUN-CHECKSUMS.sha256` | **PASS**，229 条全部 `OK`，0 `FAILED`，exit 0（`logs/checksums.log`） |
+| 安装归档 | `shasum -a 256 proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz` | **PASS**，`b11e8fab892fba01f0ec6a019b35deb64ab8475403c8e694173b961e7def7681`（43,999,255 bytes），与 `.sha256` sidecar 及 `release-manifest.json.archive` 一致 |
+| 归档结构 | `tar -tzf … \| wc -l`；检查绝对路径/`..` | **PASS**，453 entries，无绝对路径/`..`；含 `ProxyBot.app/Contents/{Info.plist,MacOS/ProxyBot,Resources/bin/proxybot,Resources/bin/sing-box,Resources/runtime/bundled-runtime.manifest.json,Resources/licenses/**,Resources/_CodeSignature/CodeResources}` |
+| release manifest 身份 | 解析 `release-manifest.json` | **PASS**：`release.tag=desktop-v0.0.2-preview.9999`、`version=0.0.2`、`preview=true`、`previewNumber=9999`、`channel=preview`、`commit=792821c99fee…`；`bundleId=com.proxybot.desktop`、`app=ProxyBot.app`、`version=0.0.2`；`signing={developerIdSigned:false,notarized:false,stapled:false,gatekeeper:false,adHocSigned:true,status:"unsigned-preview-not-notarized"}` |
+| 运行时清单哈希 | `shasum -a 256 …/Resources/runtime/bundled-runtime.manifest.json` | **PASS**，`fe51cb0aa9b7f364d946bd2094931100124533ddb55f5c95fc35d4881c12aa4b` = manifest `bundle.bundledRuntime.manifestSha256` |
+| `check_bundled_runtime.py verify` | `python3 desktop/scripts/check_bundled_runtime.py verify --resources-dir $TMP/extracted/ProxyBot.app/Contents/Resources --desktop-version 0.0.2` | **PASS**：`BUNDLED_RUNTIME_VERIFY_OK: components=2 arch=arm64`（`logs/runtime-verify.log`） |
+| 组件 `proxybot-gateway-host` | 清单+`shasum`+`proxybot --version` | **PASS**：version `2.3.1`、arch `arm64`、bytes `10463056`、sha256 `d90d6cda480e5d75b7ec98b6cc13a7480c835c3844c8450134566c40bc3c3176`、path `Contents/Resources/bin/proxybot`、MIT；`proxybot 2.3.1` |
+| 组件 `sing-box` | 清单+`shasum`+`sing-box version` | **PASS**：version `1.14.4`、revision `c005f35300ce76427dc285481ec5695f5b179cd2`、tags `with_gvisor,with_quic`、环境 `go1.26.10 darwin/arm64`、arch `arm64`、bytes `41099074`、sha256 `c2ddaa009338f7900a472eadeb6189040aa65b996a5291276bea87aa2c52e634`、path `Contents/Resources/bin/sing-box`、GPL-3.0-only；输出与清单一致 |
+| GPL/第三方材料 | 解包检查 | **PASS**（随包存在）：`licenses/SING-BOX-GPL-3.0.txt`、`SING-BOX-NOTICES.md`、`SING-BOX-SOURCE-OFFER.md`、`RUNE-*`、`Inter/IBMPlexMono` 许可证、`THIRD_PARTY_*`、`sing-box-1.14.4-source.tar.gz`（checksum OK） |
+| bundle 签名 | `codesign --verify --deep --strict --verbose=2 ProxyBot.app` | **PASS（仅 ad-hoc 完整性）**：`valid on disk` / `satisfies its Designated Requirement`，exit 0。`codesign -dv`: `Identifier=com.proxybot.desktop`、`Format=app bundle with Mach-O thin (arm64)`、`CodeDirectory … flags=0x2(adhoc)`、`Signature=adhoc`、`TeamIdentifier=not set`、`Sealed Resources version=2 rules=13 files=227`、`Total signatures=1` |
+| Gatekeeper / 公证 | `spctl --assess --type execute --verbose=4 ProxyBot.app`；`xcrun stapler validate ProxyBot.app` | **如预期被拒（非稳定签名）**：`rejected`，exit 3；`does not have a ticket stapled to it`。`xattr` 无 quarantine 标记（仅 `com.apple.provenance`） |
+| 捆绑后的实际可执行性 | 直接运行 `Contents/Resources/bin/proxybot` / `sing-box`（见 §5） | **PASS**（版本/子命令/`sing-box check` / WireGuard peer 生成均在 clean env 可执行）；真实网关拉不起（root/TUN/pf）见 §7 |
+
+## 3. 打包应用真实启动与驱动方式
+
+未使用 CUA：打包二进制是 Rune 应用，自带 headless 工具参数（`--snap/--tree/--size/--at/--settle`），且 `--realtime --inspect-socket PATH` 提供 newline-delimited JSON-RPC 2.0 实时检查/驱动（`hello` 返回 `protocol=rune-inspect`、`version=2`、`runeRev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75`、methods `hello/windows/tree/tree.diff/a11y.audit/find/action/capture.save/snap/input/wait/clock/window.resize/window.appearance/window.foreground/record.start/record.stop/quit`）。所有截图/树都来自**解包后的真实打包 App**，不是开发树/源码测试二进制。
+
+隔离运行环境（证明不依赖开发树/用户环境）：
+
+```bash
+env -i HOME="$WORK/home" PATH="/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="$WORK/tmp" \
+  PB2_DATA_DIR="$WORK/profile" PROXYBOT_DATA_DIR="$WORK/profile" \
+  PB2_BIND_LOOPBACK=1 PB2_PROXY_PORT=<free> PB2_TRANSPARENT_PORT=<free> PB2_CA_PORT=<free> PB2_WEB_PORT=0 \
+  PB2_SPIKE_HEARTBEAT_MS=0 PB2_BRIDGE_REFRESH_DELAY_MS=0 PB2_WORKER_EVENT_REFRESH_MS=10 \
+  PB2_SPIKE_STATUS_FILE="$WORK/status.json" \
+  "$TMP/extracted/ProxyBot.app/Contents/MacOS/ProxyBot" \
+  --size 920x720 --scale 1 --theme light --realtime --inspect-socket "$WORK/inspect.sock"
+```
+
+- `env -i` 环境**没有** `PROXYBOT_SINGBOX_*`/`PROXYBOT_GATEWAY_HOST_PROGRAM` 等覆盖；`PATH` 不含 `/opt/homebrew/bin`（即不含主机外部 sing-box）；`cwd=/tmp`；每个 case 使用全新临时 `PB2_DATA_DIR`（真实新建 SQLite/CA/profile）；`PB2_BIND_LOOPBACK=1` 与随机端口避免监听 LAN/占用固定端口；测试后均 `quit {"confirm":true}` 退出。
+- 驱动脚本：`docs/product/evidence/min95-96/scripts/live_driver.py`（主 + 620px 窄窗）、`probe_wizard_full.py`（完整向导）、`probe_keys.py`/`probe_confirm.py`/`probe_wizard.py`（键盘路径探针）。
+
+## 4. 结果矩阵（真实执行）
+
+### 4.1 主窗口 920x720（`live_driver.py` + `probe_wizard_full.py`）
+
+| 检查 | 结果 | 证据/摘要 |
+| --- | --- | --- |
+| 首页渲染、导航 6 项入口（首页/设备/网络活动/规则/设置/高级诊断）、目标三选项 | **PASS** | `screenshots/01-home-connected-920.png`、`trees/01-home-connected-920.json`；文本含全部入口；`page-home`/`goal-debug-web`/`goal-whole-device`/`goal-cross-network` |
+| 首页初始状态 | **PASS** | `已连接`、`HTTP 代理 · 0 台设备已连接。`、`当前方式：HTTP 代理…`；未出现“需要修复安装/安装不完整”；`proxybot` 监听器真实在监听（端口连接成功） |
+| 侧栏点击 → 设备/网络活动/规则/设置/高级诊断/首页 | **PASS** | 分别出现 `devices-list`、`page-traffic`、`page-rules`、`page-settings`、`gateway-page`、`page-home`；截图 `02-…`～`07-…` |
+| 设置页运行时/证书状态文本 | **PASS** | 显示真实动态 CA 页面 URL（`http://192.168.3.207:<ca_port>/`）与内置运行时状态文案（`05-page-设置.png/json`） |
+| 高级诊断入口 | **PASS** | `gateway-page` 含“高级诊断/复制脱敏诊断信息/高级诊断状态（真实引擎查询）”等（`06-page-高级诊断.png/json`） |
+| 布局溢出检查（920） | **FAIL（问题 P1）** | 首页树 warnings：`overflow: …/home-goal-card/goal-whole-device/#0 32.0pt past its parent`；截图可见第二项目标文案超出卡片右边界 |
+| Cmd+2 → 设备 | **PASS** | `devices-list` |
+| Cmd+3 → 网络活动 | **PASS** | `page-traffic` |
+| Cmd+4 → 规则 | **PASS** | `page-rules` |
+| Cmd+5 → 设置 | **PASS** | `page-settings` |
+| Cmd+6 → 高级诊断 | **PASS** | `gateway-page` |
+| Cmd+1 → 首页 | **PASS** | `page-home`（`cmd:true` 即 macOS Command，Rune 映射 `Key::Command`；物理 Control 在 macOS 按设计不绑定） |
+| 确认框打开（`danger-clear-button`） | **PASS** | `confirm-modal` 出现，标题“确认清除全部流量？”（`20-confirm-open.png/json`） |
+| 确认框 Escape 取消 | **PASS** | `confirm-modal` 消失（`trees/21-confirm-escaped.json`；原临时目录） |
+| 确认框初始焦点/焦点陷阱 | **FAIL（问题 P2）** | 打开后 `focused=['danger-clear-button']`（背景触发按钮）；Tab 顺序：`danger-clear-button → guide-prompt-open → guide-prompt-dismiss → traffic-filter-q → traffic-filter-host → traffic-filter-path → traffic-filter-app → traffic-filter-method → traffic-filter-status → traffic-filter-source → traffic-apply-filter → traffic-reset-filter → draft-input → copy-button → paste-button → traffic-load-older-button → confirm-cancel → confirm-confirm`，第 17 次 Tab 才到按钮（`trees/22-confirm-tab-sequence.json`、`logs/…`） |
+| 确认框 Enter 激活按钮 | **FAIL（问题 P3）** | 焦点在 `confirm-confirm` 时发送 `Enter`：`confirm-modal` 仍在、焦点仍在（`trees/23-confirm-after-enter.json`）；焦点在 `confirm-cancel` 时 `Enter` 同样无效（`trees/72-confirm-cancel-enter.json`、`logs/probe-confirm.log`） |
+| 确认框 Space 激活按钮 | **PASS** | 焦点在 `confirm-confirm` 时发送空格字符键（`"name":" "`）：弹窗关闭，出现 `清除流量完成：流量已清除` toast（`24-confirm-after-space.png/json`）——真实完成 ClearCaptures 操作 |
+| 首页“停止并恢复” | **PASS** | 点击 `product-primary-stop` 后出现“已停止”“已停止，网络设置已恢复。”，主按钮变为 `product-primary-restart`；`status.json` connection=`已断开`（`31-home-stopped.png/json`） |
+| 停止后监听器关闭 | **PASS** | 对 `127.0.0.1:<proxy_port>` 连接失败（停止前成功） |
+| 首页“重新开始/恢复” | **PASS** | 点击 `product-primary-restart` 后恢复“已连接”，监听端口重新可连接（`32-home-restarted.png/json`） |
+| 向导打开（`guide-button`） | **PASS** | `wizard-modal`，`第 1/4 步`，含 `wizard-title/summary/close-button/pause/retry/scroll/sensitive-notice/http-step-1` 等（`40-wizard-step1-open.png/json`） |
+| 向导 Escape 关闭 | **PASS** | `wizard-modal` 消失，`guide-prompt` 仍在（`trees/41-wizard-escaped.json`） |
+| 向导 Tab 焦点路径 | **PASS（可到达，但初始不落焦）** | Tab 顺序 `wizard-close-button → wizard-device-android → wizard-device-ios → wizard-device-macos → wizard-device-windows → wizard-pause → wizard-retry → wizard-primary → wizard-footer-close-button → wizard-close-button`（`logs/probe-wizard.log`、`probe-keys.log`） |
+| 向导 Enter 激活 `wizard-primary` | **FAIL（问题 P3）** | 焦点在 `wizard-primary` 时 `Enter` 后仍是当前步骤（`trees/71-wizard-keyboard-enter.json`；probe 中 step 1→2 未发生、`probe-wizard.log`） |
+| 向导 Space 激活 `wizard-primary` step 1→2 | **PASS** | 第 2/4 步“设置设备”（`90-wizard-step2.png/json`） |
+| 向导设备选择 `wizard-device-ios` + Space step 2→3 | **PASS** | 第 3/4 步“测试连接”（`91-wizard-step3.png/json`） |
+| 向导暂停/继续 | **PASS** | `wizard-pause` → `wizard-resume` 出现 → 点击后 `wizard-pause` 恢复 |
+| 向导“测试连接”启动（`wizard-test-primary`） | **PASS** | 生成唯一测试地址 `http://example.com/proxybot-test-<nonce>`；树含“请在设备上打开测试地址：…”（`92-wizard-test-running.png/json`） |
+| 真实连接测试通过 | **PASS** | 脚本经打包应用真实代理监听 `127.0.0.1:<proxy_port>` 发送 `GET http://example.com/proxybot-test-…`（Host: example.com）；应用捕获到精确 host/path 后显示“测试连接：已通过（观察到 1 条请求）”“测试连接通过：已捕获测试地址 1 次”，`wizard-step-done` 出现（`93-wizard-test-passed.png/json`、`wizard-results.json`） |
+| 向导 step 3→4（`wizard-step-done` Space） | **PASS** | 第 4/4 步“停止并恢复”（`94-wizard-step4.png/json`） |
+| 向导 step 4 停止并恢复（`wizard-stop-primary`） | **PASS** | 出现“已停止/已停止，网络设置已恢复。”，首页主按钮 `product-primary-restart`（`95-wizard-step4-stopped.png/json`） |
+| 向导“完成”（step 4 → finished）与关闭 | **PASS** | 出现“接入向导已完成”/四步“已完成”，`wizard-finish` 出现；激活后弹窗关闭（`96-wizard-finished.png/json`、`wizard-results.json`） |
+| 向导结束后从首页重新开始服务 | **PASS** | `product-primary-restart` → 已连接 + 监听端口恢复（`97-home-restored-after-wizard.png/json`） |
+| 驱动脚本记录 | 70 checks：64 PASS / 3 FAIL / 3 WARN（其中 63 PASS 的导向检查由 `wizard_results.json` 的 13/13 PASS 覆盖；`results-main-narrow.json` 里的“connection test starts… FAIL”是主驱动在 Enter 无效后仍停在 step 2 导致 `wizard-test-primary` 缺失，**不是产品缺陷**，由 `probe_wizard_full.py` 真实完成 step 3/4 验证） |
+
+### 4.2 620px 窄窗（`App("narrow","620x720")`，同一打包二进制）
+
+| 检查 | 结果 | 证据/摘要 |
+| --- | --- | --- |
+| 620x720 首页渲染 | **PASS（可见）** | `nav-home/devices/activity/rules/settings/advanced`、`page-home` 均存在（`60-narrow-home-620.png/json`） |
+| 620x720 首页无溢出 | **FAIL（问题 P1，更严重）** | 树 warnings：`goal-debug-web 108.4pt past its parent`、`goal-whole-device 272.0pt past its parent`、`goal-cross-network 181.2pt past its parent`；截图可见三项目标文案横向溢出卡片 |
+| 620 设备/网络活动/规则/设置/高级诊断 | **PASS** | 各页面可见、warnings 为空（`61-narrow-*.png/json`） |
+| 620 向导可读（`guide-button`） | **PASS（内容可读）** | `wizard-modal` + `wizard-scroll` + 第 1/4 步 + 四步文案；warnings 仅来自背景首页目标卡（非向导）——`62-narrow-wizard.png/json` |
+| 620 向导 Escape 关闭 | **PASS** | `wizard-modal` 消失 |
+| 620 确认框打开/Escape 取消 | **PASS** | `confirm-modal` 出现消失；无 warnings（`63-narrow-confirm.png/json`） |
+
+### 4.3 内置 host sidecar / sing-box / WireGuard 资源（打包环境，clean env）
+
+| 检查 | 结果 | 命令/输出摘要 |
+| --- | --- | --- |
+| 资源定位 | **PASS（源码+实机双重证据）** | 实机：打包 App 在 clean env/无外部 sing-box 的 PATH 下仍报告已就绪（首页非“安装不完整”）；源码：`desktop/src/bundled_runtime.rs` 的 `RuntimeLocation::from_executable` 取 `current_exe` 的 `Contents/Resources`，默认 `RuntimeOverrides::none()` 不读环境变量/PATH（`RuntimeOverrides` 仅测试注入）；`runtime/bundled-runtime.manifest.json` 的 `pathsRelativeTo=Contents/Resources` |
+| 内置 sidecar 版本/帮助 | **PASS** | `env -i HOME=/tmp PATH=/usr/bin:/bin "$APP/Contents/Resources/bin/proxybot" --version` → `proxybot 2.3.1`，exit 0；`--help` 列出 `start/gateway/version/uninstall/update/list`；`list` 输出版本命令参考 |
+| sidecar Gateway/WireGuard 子命令 | **PASS** | `gateway --help` 列出 `start/stop/install-service/uninstall-service/peer/doctor/status`；`gateway wireguard-daemon --help` 成功：`Internal: foreground Rust WireGuard daemon`，选项 `--state/--handoff/--dns-upstream/--bind/--block-quic`；`gateway peer add … --qr none --state <tmp>/peers.json` 在临时目录真实生成 WireGuard peer 状态（schema_version/server_key_generation/config/server_private_key/peers，856 bytes；**输出含私钥材料，未写入文档，临时目录已删除**） |
+| WireGuard 资源归属 | **PASS** | 包内**没有**独立 `wireguard-go`/`wg` 可执行文件；manifest 明确 `proxybot-gateway-host` 的 `provides` 含 `wireguard-daemon`；WireGuard daemon 由内置 sidecar `gateway wireguard-daemon` 提供（Rust 原生实现）；`gateway doctor --transport wireguard`（只读 preflight）显示 uid 501 无需 root（`root is not required for WireGuard Release Candidate opt-in`），仅因测试机未初始化 peer 状态而 BLOCKED |
+| 内置 sidecar `gateway doctor`（只读 preflight） | **PASS（如实报告 BLOCKED）** | 默认 SingBox 后端：`overall: BLOCKED`，`root privilege` BLOCKED、`local capture proxy` BLOCKED、`TUN interface utun6 already exists` WARN、pf/network UNKNOWN；`external sing-box binary` 发现 `/opt/homebrew/bin/sing-box`（注意：这是**独立运行 sidecar**的 legacy 路径；Desktop 通过 `gateway_control_provider` 显式把内置 `Contents/Resources/bin/sing-box` 传给 sidecar`gateway supervise --singbox`，源码 `desktop/src/engine_backend.rs:1446-1475` 与 `crates/proxybot-engine/src/gateway/run.rs:1173`） |
+| 内置 sing-box 版本 | **PASS** | `env -i HOME=/tmp PATH=/usr/bin:/bin "$APP/Contents/Resources/bin/sing-box" version` → `sing-box version 1.14.4`、`Environment: go1.26.10 darwin/arm64`、`Tags: with_gvisor,with_quic`、`Revision: c005f35300ce76427dc285481ec5695f5b179cd2`；`otool -L` 仅系统库（libSystem/libresolv/CoreFoundation/Security） |
+| 内置 sing-box `check` | **PASS** | 最小配置（direct inbound 127.0.0.1:15353 + direct outbound）`env -i HOME=$W PATH=/usr/bin:/bin "$APP/Contents/Resources/bin/sing-box" check -c config.json` → exit 0，无错误 |
+| 外部依赖负向验证（关键） | **PASS** | 复制已解包 App 到临时目录，**仅删除副本里的 `Contents/Resources/bin/sing-box`**，保留内置 sidecar；主机 `/opt/homebrew/bin/sing-box` 仍在且第二次运行 PATH 特意包含 `/opt/homebrew/bin:/usr/local/bin`。结果两份运行都显示：`home-status-label=部分可用`、`home-issue=安装不完整，需要修复安装。 下一步：修复安装或重新安装`、`product-primary-repair`（`negative-missing-bundled-singbox*.png/json`）——**证明打包应用不回退到 PATH/主机外部 sing-box** |
+| 环境变量覆盖 | **PASS（未使用）** | clean env 下未设置 `PROXYBOT_SINGBOX_*`/`PROXYBOT_GATEWAY_HOST_PROGRAM`；`PB2_*` 仅用于测试隔离（数据目录/端口/loopback/状态文件），不属于产品运行时资源定位 |
+
+### 4.4 未执行/受限项
+
+| 项目 | 状态 | 原因 |
+| --- | --- | --- |
+| 真实 sing-box 透明网关启动（root + TUN/pf + `gateway start --transport singbox`） | **UNEXECUTED / BLOCKED** | 需要 root/TUN/pf/LaunchDaemon，会改动主机网络；`gateway doctor` 如实报告 `root privilege BLOCKED`；本次只验证二进制存在/可执行/`check`/打包应用 runtime 就绪。未以版本命令或 doctor 冒充真实启动 |
+| WireGuard daemon 真实监听/握手/手机 VPN 流量 | **UNEXECUTED / BLOCKED** | 需真实 peer 配置、手机 WireGuard 客户端与握手；仅验证 sidecar `wireguard-daemon` 子命令/帮助、`peer add` 资源生成可执行、doctor 只读 preflight（返回未初始化 peer 状态 BLOCKED） |
+| 真实系统授权（SMAppService/Authorization Services）、LaunchDaemon 安装/卸载 | **BLOCKED** | 已知构建未链接系统授权；本次未执行特权操作（见 `docs/product/desktop-acceptance.md`） |
+| 真实手机/浏览器 HTTP 代理 + 安装信任 CA + HTTPS 解密旅程 | **UNEXECUTED** | 需要第二设备/浏览器与用户信任操作；本次仅通过打包代理监听发送测试请求验证连接测试捕获 |
+| Windows 打包产物 | **未提供** | 本 workflow 不产出 Windows Preview artifact（manifest `platforms.windows.artifact=null`） |
+| Developer ID 签名/公证/stapler/Gatekeeper 通过 | **BLOCKED（非本任务可解）** | 无 Apple 凭据；dry-run 为 ad-hoc；`spctl` rejected、无 stapler ticket 已如实记录 |
+| 干净 macOS（无开发工具/无外部 sing-box）整机用户旅程 | **部分等价** | 本次用 `env -i` + 最小 PATH + cwd=/tmp + 临时 profile 隔离模拟，且主机仍有开发工具/外部 sing-box；严格干净机器验收仍待独立环境 |
+
+## 5. 打包应用中的组件定位/调用路径（源码核对）
+
+- `desktop/src/bundled_runtime.rs`：`GATEWAY_HOST_RELATIVE_PATH="bin/proxybot"`、`SINGBOX_RELATIVE_PATH="bin/sing-box"`、`RUNTIME_MANIFEST_RELATIVE_PATH="runtime/bundled-runtime.manifest.json"`；`RuntimeLocation::from_executable` 从 `current_exe()` 向上取 `Contents/Resources`；`resolve_installed_runtime` 校验 manifest schema/platform/arch/components（文件存在/常规/可执行/架构/大小/sha256/许可证/版本探针）；`RuntimeOverrides::none()` 默认路径不读环境变量、设置或用户输入。仅当副本缺少内置组件时报告 `安装不完整，需要修复安装。`（`INSTALL_INCOMPLETE_MESSAGE`）。
+- `desktop/src/engine_backend.rs`（仅核对，未改）：`gateway_control_provider` 的 `Start` 先用 `resolve_gateway_host_program` / `resolve_singbox_program` 取得内置路径（失败即 `安装不完整`），再把 `singbox: Some(singbox)` 传给 engine；`d5_gateway_doctor` 也把 `Some(bundled sing-box)` 传给 doctor。WireGuard 使用 `wireguard_options_for_profile` 的 `data_dir/wireguard/peers.json` 与内置 `host_program`。
+- `crates/proxybot-engine/src/gateway/run.rs`：启动 supervisor 命令为 `host_program gateway supervise --instance … --singbox <explicit bundled path>`；`find_singbox(explicit)` 仅在未给显式路径时才走 PATH/`PROXYBOT_SINGBOX_BIN`/legacy 位置（Desktop 正常路径总是显式传入）。这就是负向验证中删除内置 sing-box 后 Desktop 不会使用 `/opt/homebrew/bin/sing-box` 的原因。
+- `crates/proxybot-engine/src/gateway/wireguard_daemon.rs`：WireGuard daemon 由内置 sidecar 的 `gateway wireguard-daemon` 子命令承载（`README`/帮助：`Internal: foreground Rust WireGuard daemon`，`--state <STATE>` 等）；包内无独立 wg 二进制。
+
+## 6. 发现的产品问题（3 个，已实机复现；文档先记录，源码修复见 §8）
+
+### P1 — 首页目标选择卡片文案在 920/620 宽横向溢出
+
+- 控件 selector：`app-root/app-body/main-content/page-home/home-goal-card/goal-debug-web/#0`、`…/goal-whole-device/#0`、`…/goal-cross-network/#0`（按钮 key `goal-debug-web` / `goal-whole-device` / `goal-cross-network`，容器 `home-goal-card`）
+- 复现：打包 App clean env 启动 `--size 920x720` 或 `--size 620x720` 首页；读取 `--tree`/inspect `tree` 的 `warnings` 与截图。
+- 实际：
+  - 920x720：`goal-whole-device` 文本子节点 `32.0pt past its parent`（截图 `screenshots/01-home-connected-920.png` 可见第二项目标文案超出卡片右边界）。
+  - 620x720：`goal-debug-web` `108.4pt`、`goal-whole-device` `272.0pt`、`goal-cross-network` `181.2pt` past its parent（`screenshots/60-narrow-home-620.png`、`trees/60-narrow-home-620.json`）。
+  - 页面其它部分（设备/网络活动/规则/设置/高级诊断）在 920/620 均无 warnings。
+- 期望：三项目标文案在 920 与 620 宽度都在卡片内自动换行/裁切合理，不产生水平溢出（树 `warnings` 不含 `home-goal-card` 溢出），完整可访问标签保留；不能以截断丢文案或改窄窗阈值规避。
+
+### P2 — 确认弹窗没有焦点陷阱，初始焦点不在弹窗内（Tab 穿透背景）
+
+- 控件 selector：`danger-clear-button`（触发）、`confirm-modal`、`confirm-scrim`、`confirm-cancel`、`confirm-confirm`
+- 复现：网络活动页点击 `danger-clear-button` 打开确认框；inspect `tree` 查看 `focused`；连续发送 `Tab`。
+- 实际：打开后 `focused=['danger-clear-button']`（背景触发按钮）；Tab 顺序先遍历背景/页面控件：`guide-prompt-open → guide-prompt-dismiss → traffic-filter-q → traffic-filter-host → traffic-filter-path → traffic-filter-app → traffic-filter-method → traffic-filter-status → traffic-filter-source → traffic-apply-filter → traffic-reset-filter → draft-input → copy-button → paste-button → traffic-load-older-button`，第 17 次 Tab 才到 `confirm-cancel`，第 18 次到 `confirm-confirm`（`trees/22-confirm-tab-sequence.json`、`logs/probe-confirm.log`）。Escape 取消正常。
+- 期望：确认框打开时初始焦点落入弹窗内安全按钮（建议 `confirm-cancel`，危险确认不应默认焦点）；Tab/Shift+Tab 只在弹窗内可聚焦控件间循环（或至少背景控件 inert/不可聚焦、不被 Tab 到达）；Escape 仍取消；关闭后焦点回到触发按钮；`role=dialog`/`label` 保持可访问性语义。向导模态也应保持焦点在弹窗内且 Tab 从弹窗首控件开始（当前向导首 Tab 到 `wizard-close-button`，属于可接受但可顺手验证焦点不穿透背景）。
+
+### P3 — 确认框与向导按钮 Enter 不激活（Space/点击可用；Escape 正常）
+
+- 控件 selector：`confirm-cancel`、`confirm-confirm`、`wizard-primary`、`wizard-step-done`、`wizard-finish`（以及向导关闭按钮等同类按钮）
+- 复现：用 Rune inspect-socket `input` 发送
+  - `{"type":"key","name":"Enter"}`（映射 `Key::Enter`）给当前聚焦按钮
+  - 对照 `{"type":"key","name":" "}`（映射 `Key::Text(" ")`，空格）
+- 实际：
+  - 焦点在 `confirm-cancel` 时 `Enter`：`confirm-modal` 仍在、焦点仍在（`trees/72-confirm-cancel-enter.json`、`logs/probe-confirm.log`）。
+  - 焦点在 `confirm-confirm` 时 `Enter`：`confirm-modal` 仍在、焦点仍在（`trees/23-confirm-after-enter.json`、`logs/probe-confirm.log`）；同样焦点下空格键关闭弹窗并真实完成清除（toast `清除流量完成：流量已清除`，`screenshots/24-confirm-after-space.png`、`trees/24-confirm-after-space.json`）。
+  - 焦点在 `wizard-primary` 时 `Enter`：向导停留当前步骤（`trees/71-wizard-keyboard-enter.json`、`logs/probe-wizard.log`）；空格键正常：step 1→2（`screenshots/90-wizard-step2.png`）、step 2→3（`91-wizard-step3.png`）、step 3→4（`94-wizard-step4.png`）、step 4→完成（`96-wizard-finished.png`），全部 PASS（`wizard-results.json` 13/13）。
+  - Escape 行为正常：确认框 Escape 取消（`21-confirm-escaped`）、向导 Escape 关闭（`41-wizard-escaped`、窄窗 `63`/`62` 探针）。
+- 期望：与空格/点击一致，**Enter 与 Space 都能激活当前聚焦的按钮**（确认框确认/取消、向导 primary/step-done/finish/close 等）；Escape 保持取消/关闭，不触发确认；焦点可见样式、键盘顺序保持一致；补自动化回归测试覆盖 Enter 与 Space 两条路径。若根因在 Rune 默认 `on_press` 仅响应空格文本键而不响应 `Key::Enter`，应在应用层为模态/向导/按钮的键盘激活补 Enter（并保留 Space 默认行为），不要只改测试规避。
+
+> 备注：本次 Enter/Space 是通过 Rune `--inspect-socket` 合成键事件驱动（`Key::Enter` / `Key::Text(" ")`），与打包二进制真实窗口/原生键盘共用同一 Rune runtime 输入路径；修复后应在新 CI dry-run 工件上再用同样脚本 + 可行时真实窗口/CUA 物理键盘复验，不能用旧工件冒充修复后结果。
+
+## 7. 复现与校验命令（汇总）
+
+```bash
+# 工件（只读）
+gh run view 53134189847 --json name,headSha,conclusion,event,headBranch,createdAt,updatedAt,url
+gh api repos/{owner}/{repo}/actions/runs/53134189847/artifacts
+gh run download 53134189847 -n desktop-package-dryrun-macos-arm64 -D /tmp/min95-96-verify-1798805913/app
+gh run download 53134189847 -n desktop-package-dryrun-supply-chain -D /tmp/min95-96-verify-1798805913/sc
+cd /tmp/min95-96-verify-1798805913/app
+shasum -a 256 -c DRY-RUN-CHECKSUMS.sha256
+mkdir -p ../extracted && tar -xzf proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz -C ../extracted
+python3 desktop/scripts/check_bundled_runtime.py verify --resources-dir ../extracted/ProxyBot.app/Contents/Resources --desktop-version 0.0.2
+codesign --verify --deep --strict --verbose=2 ../extracted/ProxyBot.app
+codesign -dv --verbose=4 ../extracted/ProxyBot.app
+spctl --assess --type execute --verbose=4 ../extracted/ProxyBot.app   # rejected（ad-hoc）
+xcrun stapler validate ../extracted/ProxyBot.app                     # no ticket
+
+# 组件
+APP=/tmp/min95-96-verify-1798805913/extracted/ProxyBot.app
+env -i HOME=/tmp PATH=/usr/bin:/bin "$APP/Contents/Resources/bin/proxybot" --version
+env -i HOME=/tmp PATH=/usr/bin:/bin "$APP/Contents/Resources/bin/proxybot" gateway --help
+env -i HOME=/tmp PATH=/usr/bin:/bin "$APP/Contents/Resources/bin/proxybot" gateway wireguard-daemon --help
+env -i HOME=/tmp PATH=/usr/bin:/bin "$APP/Contents/Resources/bin/sing-box" version
+env -i HOME=/tmp PATH=/usr/bin:/bin "$APP/Contents/Resources/bin/sing-box" check -c <minimal-config.json>
+
+# 实机驱动（详见 docs/product/evidence/min95-96/scripts/*.py）
+python3 docs/product/evidence/min95-96/scripts/live_driver.py
+python3 docs/product/evidence/min95-96/scripts/probe_wizard_full.py
+python3 docs/product/evidence/min95-96/scripts/probe_keys.py
+python3 docs/product/evidence/min95-96/scripts/probe_confirm.py
+python3 docs/product/evidence/min95-96/scripts/probe_wizard.py
+```
+
+脚本内 `BIN=/tmp/min95-96-verify-1798805913/extracted/ProxyBot.app/Contents/MacOS/ProxyBot`，输出写 `/tmp/min95-96-verify-1798805913/live/out`；本次运行后已复制全部证据到 `docs/product/evidence/min95-96/`。旧工件随后会被 CI artifact retention（7 天）清理，本文的元数据/哈希/文本树副本保留在仓库文档中。
+
+## 8. 源码修复与回归（修复本文 §6 问题；不改变上述工件证据）
+
+修复状态：**源代码已修复并通过 desktop 定向单元测试（见下）；真实打包 App 复验待推送后新的 CI dry-run 工件，绝不用旧工件 `53134189847` 冒充修复后结果。**
+
+（本节在修复完成后由本轮补充：修改文件、根因、回归测试命令与结果、仍待新 CI 工件复验的项。工件身份/矩阵保持上文章节不变。）
+
+### 8.1 修改文件（仅本轮修复相关）
+
+| 文件 | 改动 |
+| --- | --- |
+| `desktop/src/components.rs` | `view(state, cx)` 首行调用 `cx.press_on_return()`：Rune 在 AppKit 默认下 Return 只走窗口默认按钮、Space 才按聚焦控件；开启后所有聚焦的 `on_press` 控件（含确认框、向导按钮）按 WAI-ARIA Button 模式由 Enter/Return 激活，文本输入/`on_key` 消费 Return 的优先级保持不变。首页目标按钮由 `el()` 改为 `col()` 并给按钮/文本加 `.w_full().min_w(0.0)` 约束，使长文案在卡片宽度内换行。 |
+| `desktop/src/dialogs.rs` | 确认弹窗改用 Rune 原生 `.modal(false, |s| s.cancel_dialog())`：打开后初始焦点落在带 `.autofocus()` 的安全按钮 `confirm-cancel`，Tab/Shift+Tab 被限制在弹窗内，背景 inert；Escape 由 modal 的 dismiss 回调取消（等价旧 `on_key` Escape）；移除旧的局部 `on_key` Escape 处理。`confirm-cancel`/`confirm-confirm` 显式加 `.press_on_return()`（与窗口级设置一致，防止单独渲染时丢失）。 |
+| `desktop/src/tests.rs` | 新增 3 个回归测试（见 8.2）。 |
+| `docs/product/ci-artifact-verification.md`、`docs/product/evidence/min95-96/**` | 本次实机验收证据与修复记录（非产品运行时文件）。 |
+
+未修改：`desktop/src/host_service.rs`、`desktop/Cargo.toml`、`desktop/src/engine_backend.rs`、`.github/scripts/**`、`.github/workflows/**`、`.github` 下任何文件（工作树中存在的其它未提交改动来自其它并行任务，不属于本轮修改）。未运行本地 release build/package；未提交 git。
+
+### 8.2 回归测试与结果
+
+新增测试（`desktop/src/tests.rs`）：
+
+1. `home_goal_cards_wrap_without_horizontal_overflow_at_regular_and_narrow_widths`：真实 engine headless，920x720 与 620x720 下断言首页 `home-goal-card` 无 overflow warning，且三个 `goal-*` 按钮及其文本子节点矩形都在卡片/按钮内（与打包 App 复现条件一致）。
+2. `confirm_dialog_autofocus_traps_focus_and_enter_activates_buttons`：打开确认框后断言初始焦点 `confirm-cancel`；Tab 循环 `confirm-cancel → confirm-confirm → confirm-cancel` 不穿透背景；Escape 取消并恢复焦点到 `danger-clear-button`；Enter 在 Cancel 上取消、在 Confirm 上确认并完成 ClearTraffic；空格仍可确认。
+3. `wizard_buttons_activate_on_enter_and_space_while_escape_still_closes`：向导打开后 Tab 聚焦 `wizard-primary`，Enter 推进 step 1→2（与 Space 一致）；Space 继续推进 step 2→3；Escape 关闭向导；重新打开后 Enter 在 `wizard-close-button` 上关闭向导。
+
+命令与结果（本机，2027-01-01；仅 debug/unit test，不是 release 构建）：
+
+```bash
+cargo fmt --manifest-path desktop/Cargo.toml --check          # exit 0
+cargo test --locked --manifest-path desktop/Cargo.toml <每个新测试名>   # 3/3 PASS
+cargo test --locked --manifest-path desktop/Cargo.toml        # 55 passed + 183 passed + 8 passed = 246，0 failed
+```
+
+- 新测试：3 passed / 0 failed（`logs/regression-new-tests.log`）。
+- 全量 desktop 测试：`test result: ok. 55 passed`（helper bin）、`183 passed`（main bin，含新增 3 项）、`8 passed`（d5_model_harness），0 failed（`logs/desktop-full-tests.log`）。
+- 注意：该工作树同时存在其它并行任务的未提交改动（`desktop/src/app.rs`、`desktop/src/host_service.rs`、`desktop/src/bin/`、`desktop/src/helper_server.rs`、`desktop/Cargo.toml`、`crates/proxybot-engine/src/gateway/helper_service.rs`、`.github/**`）；上述测试在这份共享工作树当前状态上运行，新增修复仅位于 `components.rs`/`dialogs.rs`/`tests.rs` 的上述 hunk。若后续审查需要隔离验证，应以本轮改动单独重放/推送后 CI 结果为准。
+
+### 8.3 修复后的真实打包 App 复验状态
+
+**UNEXECUTED（待新 CI 工件）**：本轮没有在本地构建/打包，也没有用修复前旧工件 `53134189847` 冒充修复后结果。待本分支推送后由 CI 生成新的 dry-run artifact（新 run / 新 artifact id / 新 checksum），再按 §3–§5 相同 clean-env + `--realtime --inspect-socket` 驱动复验：
+- 920/620 首页 `home-goal-card` warnings 为空、截图无截断；
+- 确认框打开后 `focused=['confirm-cancel']`，Tab 只在 `confirm-cancel`/`confirm-confirm` 循环，Escape 取消且焦点回 `danger-clear-button`；
+- `Enter`（`Key::Enter`）在 `confirm-cancel`/`confirm-confirm`/`wizard-primary`/`wizard-close-button` 上与 Space/点击结果一致；Space 仍可用；Escape 仍取消/关闭；
+- 其余 §4 矩阵（导航、Cmd+1..6、620 窄窗、向导全流程、停止恢复、内置运行时正/负向验证）回归无变化。
+
+修复证据（`git diff` 说明）：`components.rs` 两处（`view` 增加 `cx.press_on_return()`；首页目标按钮改为 `col()` + `.min_w(0.0)`/文本 `.w_full().min_w(0.0)`）；`dialogs.rs`（`.modal(false, …)` + cancel `.autofocus()`/`.press_on_return()` + confirm `.press_on_return()`，移除旧局部 Escape `on_key`）；`tests.rs` 追加三个回归测试。

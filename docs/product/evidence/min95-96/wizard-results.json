@@ -1,0 +1,67 @@
+[
+ {
+  "check": "initial service connected",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard step 1/4",
+  "status": "PASS",
+  "detail": "目标：调试网页/App 请求 · 第 1/4 步 · 确认这一步完成后再进入下一步。"
+ },
+ {
+  "check": "Space on wizard-primary: step1->step2",
+  "status": "PASS",
+  "detail": "目标：调试网页/App 请求 · 第 2/4 步 · 确认这一步完成后再进入下一步。"
+ },
+ {
+  "check": "select device iPhone/iPad tapped",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "Space on wizard-primary: step2->step3",
+  "status": "PASS",
+  "detail": "目标：调试网页/App 请求 · 第 3/4 步 · 点击“测试连接”，然后在设备上打开应用生成并显示的唯一测试地址。"
+ },
+ {
+  "check": "connection test starts with unique target URL",
+  "status": "PASS",
+  "detail": "target=http://example.com/proxybot-test-18f6a4de3947d238-00000000"
+ },
+ {
+  "check": "test HTTP request sent through packaged proxy listener",
+  "status": "PASS",
+  "detail": "sent request through 127.0.0.1:61390 -> http://example.com/proxybot-test-18f6a4de3947d238-00000000; proxy_first_bytes=b'HTTP/1.1 404 Not Found\\r\\nDate: Fri, 01 Jan 2027 12:26:18 GMT\\r'"
+ },
+ {
+  "check": "real connection test observes exact target",
+  "status": "PASS",
+  "detail": "已连接设备 0 台 · 最近捕获：1 秒前 · 连接测试：已通过（观察到 1 条请求） | 测试连接 | 测试连接 | 请在设备上打开测试地址：http://example.com/proxybot-test-18f6a4de3947d238-00000000 | 关闭info提示 请在设备上打开测试地址：http://example.com/proxybot-test-18f6a4de3947d238-00000000 | 测试连接通过：已捕获测试地址 1 次 | 关闭success提示 测试连接通过：已捕获测试地址 1 次 | 3. 测试连接（进行中） | 在设备上打开 http://ex"
+ },
+ {
+  "check": "step3->step4 after test passed",
+  "status": "PASS",
+  "detail": "目标：调试网页/App 请求 · 第 4/4 步 · 请先停止并确认设备已恢复联网。"
+ },
+ {
+  "check": "wizard stop&restore -> 已停止",
+  "status": "PASS",
+  "detail": "服务状态：已停止\n当前方式：HTTP 代理 | 已停止 | 已停止，网络设置已恢复。 | 服务已停止，网络已恢复 | 关闭info提示 服务已停止，网络已恢复 | 4. 停止并恢复（进行中） | 在首页点击“停止并恢复”，随后确认设备联网恢复。 | 停止并恢复 | 停止并恢复"
+ },
+ {
+  "check": "wizard step 4 Completed (完成)",
+  "status": "PASS",
+  "detail": "打开接入向导 | 接入向导已完成 | 关闭success提示 接入向导已完成 | 接入向导 | 目标：调试网页/App 请求 · 第 4/4 步 · 接入流程已完成，可以停止并恢复设备与主机。 | 1. 准备证书/连接配置（已完成） | 2. 设置设备（已完成） | 3. 测试连接（已完成） | 4. 停止并恢复（已完成） | 完成 | 完成"
+ },
+ {
+  "check": "wizard modal closed after finish",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "restart from Home restores 已连接 and listener",
+  "status": "PASS",
+  "detail": "port=61390"
+ }
+]

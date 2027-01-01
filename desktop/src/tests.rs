@@ -4235,3 +4235,240 @@ fn rules_device_scope_picker_persists_selection_and_real_gateway_devices_file() 
 fn tree_contains(tree: &str, needle: &str) -> bool {
     tree.contains(needle)
 }
+
+#[test]
+fn home_goal_cards_wrap_without_horizontal_overflow_at_regular_and_narrow_widths() {
+    let profile = TempProfile::new("goal-overflow");
+    let mut rt = real_headless(&profile, 64);
+    wait_for_snapshot(&mut rt, Duration::from_secs(3));
+    rt.click("nav-home");
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("home-goal-card").is_some());
+    for viewport in [(920.0_f32, 720.0_f32), (620.0, 720.0)] {
+        rt.set_viewport(viewport, 1.0);
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let warnings = rt.overflow_warnings();
+        let goal_warnings: Vec<_> = warnings
+            .iter()
+            .filter(|w| w.path.contains("home-goal-card") || w.message.contains("home-goal-card"))
+            .collect();
+        assert!(
+            goal_warnings.is_empty(),
+            "viewport {viewport:?} home goal cards must not overflow: {goal_warnings:?}"
+        );
+        // Geometry: every goal button and its text child stay inside the card.
+        let elements = rt.elements();
+        let card = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some("home-goal-card"))
+            .expect("home-goal-card")
+            .rect;
+        for goal in ["goal-debug-web", "goal-whole-device", "goal-cross-network"] {
+            let button = elements
+                .iter()
+                .find(|e| e.key.as_deref() == Some(goal))
+                .unwrap_or_else(|| panic!("missing {goal}"))
+                .clone();
+            let r = button.rect;
+            assert!(
+                r[0] >= card[0] - 0.5 && r[0] + r[2] <= card[0] + card[2] + 0.5 && r[2] > 0.0,
+                "viewport {viewport:?} {goal} button escapes its card: {r:?} vs card {card:?}"
+            );
+            let child_prefix = format!("{}/", button.path);
+            for element in elements
+                .iter()
+                .filter(|e| e.path.starts_with(&child_prefix))
+            {
+                let c = element.rect;
+                if c[2] <= 0.0 || c[3] <= 0.0 {
+                    continue;
+                }
+                assert!(
+                    c[0] >= r[0] - 0.5 && c[0] + c[2] <= r[0] + r[2] + 0.5,
+                    "viewport {viewport:?} {} overflows {goal}: {c:?} vs {r:?}",
+                    element.path
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn confirm_dialog_autofocus_traps_focus_and_enter_activates_buttons() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    state.route = NavRoute::Traffic;
+    let mut rt = RuneUi::headless_with_state(state);
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.connection == ConnectionState::Connected
+    });
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("danger-clear-button").is_some());
+
+    let open_dialog = |rt: &mut Runtime<AppState>| {
+        rt.click("danger-clear-button");
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find("confirm-modal").is_some());
+    };
+
+    open_dialog(&mut rt);
+    assert_eq!(
+        rt.presented_focus_key().as_deref(),
+        Some("confirm-cancel"),
+        "modal initial focus must land on the safe Cancel button"
+    );
+    // Tab and Shift+Tab cycle only within the dialog (never background controls).
+    for expected in ["confirm-confirm", "confirm-cancel"] {
+        rt.key(KeyEvent::from(Key::Tab));
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.presented_focus_key().as_deref(), Some(expected));
+    }
+    rt.key(KeyEvent::from(Key::Tab));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-confirm"));
+    rt.key(KeyEvent::from(Key::Tab));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-cancel"));
+    // Escape cancels like before and focus returns to the trigger.
+    rt.key(KeyEvent::from(Key::Escape));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_none());
+    assert!(rt.state.dialog.is_none());
+    assert_eq!(
+        rt.presented_focus_key().as_deref(),
+        Some("danger-clear-button"),
+        "closing the modal must restore focus to its trigger"
+    );
+
+    // Reopen: Enter on the autofocused Cancel button cancels.
+    open_dialog(&mut rt);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-cancel"));
+    rt.key(KeyEvent::from(Key::Enter));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_none());
+    assert!(rt.state.dialog.is_none());
+
+    // Reopen: Tab to Confirm, Enter confirms and clears through the real command path.
+    open_dialog(&mut rt);
+    rt.key(KeyEvent::from(Key::Tab));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-confirm"));
+    rt.key(KeyEvent::from(Key::Enter));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_none());
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        matches!(
+            state.operation,
+            OperationState::Completed {
+                kind: OperationKind::ClearTraffic,
+                ..
+            }
+        )
+    });
+
+    // Space activation must stay intact too.
+    open_dialog(&mut rt);
+    rt.key(KeyEvent::from(Key::Tab));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-confirm"));
+    rt.key(KeyEvent::from(Key::Text(" ".into())));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_none());
+    assert!(rt.state.dialog.is_none());
+}
+
+#[test]
+fn wizard_buttons_activate_on_enter_and_space_while_escape_still_closes() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    state.route = NavRoute::Home;
+    state.d5_setup.apply_setup(&proxybot_core::SetupInfo {
+        platform: "macos".into(),
+        data_dir: "/tmp".into(),
+        passthrough_path: String::new(),
+        gateway_supported: true,
+        lan_ip: "192.168.3.207".into(),
+        quic_policy: "block".into(),
+        proxy_port: 18088,
+        transparent_port: 18089,
+        web_port: 18899,
+        ca_port: 18090,
+        ca_url: "http://192.168.3.207:18090/ca.crt".into(),
+        ca_page_url: "http://192.168.3.207:18090/".into(),
+        gateway_active: false,
+    });
+    state.product_goal = Some(crate::product::UserGoal::DebugWebRequests);
+    state.product_mode = crate::product::AccessMode::HttpProxy;
+    state.wizard = Some(crate::wizard::WizardState::new(
+        crate::product::UserGoal::DebugWebRequests,
+        crate::product::AccessMode::HttpProxy,
+    ));
+    state.wizard_open = true;
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("wizard-modal").is_some());
+    assert!(
+        rt.find("wizard-primary").is_some(),
+        "step 1 must be ready with a live CA page in this fixture"
+    );
+
+    let focus_key = |rt: &mut Runtime<AppState>, key: &str| -> bool {
+        for _ in 0..24 {
+            if rt.presented_focus_key().as_deref() == Some(key) {
+                return true;
+            }
+            rt.key(KeyEvent::from(Key::Tab));
+            rt.frame(1.0 / 60.0);
+        }
+        rt.presented_focus_key().as_deref() == Some(key)
+    };
+
+    // Enter on the focused wizard-primary advances exactly like Space/click.
+    assert!(focus_key(&mut rt, "wizard-primary"));
+    assert_eq!(rt.state.wizard.as_ref().map(|w| w.step), Some(0));
+    rt.key(KeyEvent::from(Key::Enter));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(
+        rt.state.wizard.as_ref().map(|w| w.step),
+        Some(1),
+        "Enter on wizard-primary must advance the wizard"
+    );
+    assert!(rt.find("wizard-modal").is_some());
+    assert!(rt.state.wizard_open);
+
+    // Space keeps working on the same control (step 2 -> step 3).
+    assert!(focus_key(&mut rt, "wizard-primary"));
+    rt.key(KeyEvent::from(Key::Text(" ".into())));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.wizard.as_ref().map(|w| w.step), Some(2));
+    assert!(rt.state.wizard_open);
+
+    // Escape still closes the wizard.
+    rt.key(KeyEvent::from(Key::Escape));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.wizard_open);
+    assert!(rt.find("wizard-modal").is_none());
+
+    // Reopen and close through Enter on the focused wizard-close-button.
+    assert!(rt.state.open_wizard());
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("wizard-modal").is_some());
+    assert!(focus_key(&mut rt, "wizard-close-button"));
+    rt.key(KeyEvent::from(Key::Enter));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.wizard_open);
+    assert!(rt.find("wizard-modal").is_none());
+}

@@ -1,0 +1,352 @@
+[
+ {
+  "check": "home entry nav-home",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry nav-devices",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry nav-activity",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry nav-rules",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry nav-settings",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry nav-advanced",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry page-home",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry goal-debug-web",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry goal-whole-device",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry goal-cross-network",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry product-primary-stop",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home entry home-status-label",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "home nav labels",
+  "status": "PASS",
+  "detail": "labels=首页,设备,网络活动,规则,设置,高级诊断"
+ },
+ {
+  "check": "home status connected/HTTP proxy",
+  "status": "PASS",
+  "detail": "status=['已连接', 'HTTP 代理 · 0 台设备已连接。', '当前方式：HTTP 代理 · 使用 HTTP 代理：在设备或应用的代理设置中填写显示的地址即可开始。']"
+ },
+ {
+  "check": "home runtime not install-incomplete",
+  "status": "PASS",
+  "detail": "bad=[]"
+ },
+ {
+  "check": "home warnings 920x720",
+  "status": "WARN",
+  "detail": "[\"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-whole-device/#0 32.0pt past its parent\"]"
+ },
+ {
+  "check": "proxy listener active before stop",
+  "status": "PASS",
+  "detail": "port=60637"
+ },
+ {
+  "check": "sidebar nav -> 设备",
+  "status": "PASS",
+  "detail": "page_key=devices-list warnings=[]"
+ },
+ {
+  "check": "sidebar nav -> 网络活动",
+  "status": "PASS",
+  "detail": "page_key=page-traffic warnings=[]"
+ },
+ {
+  "check": "sidebar nav -> 规则",
+  "status": "PASS",
+  "detail": "page_key=page-rules warnings=[]"
+ },
+ {
+  "check": "sidebar nav -> 设置",
+  "status": "PASS",
+  "detail": "page_key=page-settings warnings=[]"
+ },
+ {
+  "check": "settings runtime status text",
+  "status": "PASS",
+  "detail": "证书：安装页面 http://192.168.3.207:60639/ · 证书已显示=false | 公开 CA 二维码：手机扫码先打开公开 CA 页面，再下载 ca.crt 并手动安装 | 公开 CA 二维码：扫码先打开公开 CA 页面 → 下载公开 CA 证书（ca.crt）→ 手动安装并信任。iOS：设置 → 通用 → 关于本机 → 证书信任设置完全信任；Android：设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书（Xiaomi/MIUI Android 13 实测；其他厂商可能不同），作为用户 CA。仅编码后端真实绑定的公开 CA 页面地址；不含/不"
+ },
+ {
+  "check": "sidebar nav -> 高级诊断",
+  "status": "PASS",
+  "detail": "page_key=gateway-page warnings=[]"
+ },
+ {
+  "check": "advanced diagnostics entry",
+  "status": "PASS",
+  "detail": "复制脱敏诊断信息 | 复制诊断（脱敏） | 打开高级诊断（技术信息） | 高级诊断 | 已连接 · 空闲 · 技术信息与高级诊断 | 高级诊断 | 高级诊断状态（真实引擎查询） | 脱敏诊断（可复制；不含 Token/Key/Peer 配置/Body/Draft）"
+ },
+ {
+  "check": "sidebar nav -> 首页",
+  "status": "PASS",
+  "detail": "page_key=page-home warnings=['overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-whole-device/#0 32.0pt past its parent']"
+ },
+ {
+  "check": "Cmd+2 -> 设备",
+  "status": "PASS",
+  "detail": "page_key=devices-list route=devices"
+ },
+ {
+  "check": "Cmd+3 -> 网络活动",
+  "status": "PASS",
+  "detail": "page_key=page-traffic route=devices"
+ },
+ {
+  "check": "Cmd+4 -> 规则",
+  "status": "PASS",
+  "detail": "page_key=page-rules route=rules"
+ },
+ {
+  "check": "Cmd+5 -> 设置",
+  "status": "PASS",
+  "detail": "page_key=page-settings route=settings"
+ },
+ {
+  "check": "Cmd+6 -> 高级诊断",
+  "status": "PASS",
+  "detail": "page_key=gateway-page route=advanced"
+ },
+ {
+  "check": "Cmd+1 -> 首页",
+  "status": "PASS",
+  "detail": "page_key=page-home route=home"
+ },
+ {
+  "check": "confirm dialog opens",
+  "status": "PASS",
+  "detail": "title_present=True"
+ },
+ {
+  "check": "confirm Escape cancels",
+  "status": "PASS",
+  "detail": "status_dialog_open=False"
+ },
+ {
+  "check": "confirm initial focus stays on background opener (no focus trap)",
+  "status": "FAIL",
+  "detail": "focus0=['danger-clear-button'] tab_steps_to_confirm=17 focus_path=danger-clear-button -> guide-prompt-open -> guide-prompt-dismiss -> traffic-filter-q -> traffic-filter-host -> traffic-filter-path -> traffic-filter-app -> traffic-filter-method -> traffic-filter-status -> traffic-filter-source -> traffic-apply-filter -> traffic-reset-filter -> draft-input -> copy-button -> paste-button -> traffic-load-older-button -> confirm-cancel -> confirm-confirm"
+ },
+ {
+  "check": "confirm Enter activates focused confirm button",
+  "status": "FAIL",
+  "detail": "focused=['confirm-confirm'] modal_present=True"
+ },
+ {
+  "check": "confirm Space activates focused confirm button",
+  "status": "PASS",
+  "detail": "modal_present=False toast=['已连接 · 清除流量完成：流量已清除 · 设备访问记录与结果', '清除流量（危险操作）', '清除流量（危险操作）']"
+ },
+ {
+  "check": "home stop shows 已停止 + restart action",
+  "status": "PASS",
+  "detail": "服务状态：已停止\n当前方式：HTTP 代理 | 已停止 | 已停止，网络设置已恢复。 | 已停止 | 服务已停止，网络已恢复 | 关闭info提示 服务已停止，网络已恢复"
+ },
+ {
+  "check": "listener closed after stop",
+  "status": "PASS",
+  "detail": "port=60637 open=False"
+ },
+ {
+  "check": "status after stop",
+  "status": "PASS",
+  "detail": "status={\"route\": \"home\", \"connection\": \"已断开\", \"phase\": \"running\", \"operation\": \"清除流量完成：流量已清除\"}"
+ },
+ {
+  "check": "home restart restores 已连接 + listener",
+  "status": "PASS",
+  "detail": "connected=True listener_open=True"
+ },
+ {
+  "check": "wizard opens at step 1/4 HTTP",
+  "status": "PASS",
+  "detail": "服务状态：已连接\n当前方式：HTTP 代理 | HTTP 代理 · 0 台设备已连接。 | 当前方式：HTTP 代理 · 使用 HTTP 代理：在设备或应用的代理设置中填写显示的地址即可开始。 | 适用范围：设备或应用能设置 HTTP 代理；查看 HTTPS 内容前需要在该设备安装并信任 ProxyBot 证书。 | 调试网页/App 请求 · 查看并分析某个网页或 App 发出的请求；适合能设置 HTTP 代理的设备。 | 开始使用 · HTTP 代理 | 目标：调试网页/App 请求 · 第 1/4 步 · 确认这一步完成后再进入下一步。 | 1. 准备证书/连接配置（进行中） | 在设备"
+ },
+ {
+  "check": "wizard key wizard-modal",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard key wizard-title",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard key wizard-close-button",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard key wizard-summary",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard key wizard-primary",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard key wizard-pause",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard key wizard-scroll",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard key wizard-sensitive-notice",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard key wizard-http-step-1",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard Escape closes",
+  "status": "PASS",
+  "detail": "guide_prompt_present=True modal_gone=True"
+ },
+ {
+  "check": "wizard keyboard Tab reaches wizard-primary",
+  "status": "PASS",
+  "detail": "focus_open=['wizard-close-button'] tab_steps=7 path=wizard-close-button -> wizard-device-android -> wizard-device-ios -> wizard-device-macos -> wizard-device-windows -> wizard-pause -> wizard-retry -> wizard-primary"
+ },
+ {
+  "check": "wizard step 1 -> 设置设备 (step 2/4)",
+  "status": "PASS",
+  "detail": "目标：调试网页/App 请求 · 第 1/4 步 · 确认这一步完成后再进入下一步。 | 2. 设置设备（待完成）"
+ },
+ {
+  "check": "wizard pause -> resume button",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard resume",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "wizard step 2 -> 测试连接 (step 3/4)",
+  "status": "PASS",
+  "detail": "测试连接 | 测试连接 | 目标：调试网页/App 请求 · 第 2/4 步 · 确认这一步完成后再进入下一步。 | 3. 测试连接（待完成） | 点击“测试连接”，然后在设备上打开应用生成并显示的唯一测试地址。"
+ },
+ {
+  "check": "connection test starts with unique target URL",
+  "status": "FAIL",
+  "detail": "wizard-test-primary missing"
+ },
+ {
+  "check": "app still responsive at end",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "narrow 620 home renders nav+content",
+  "status": "PASS",
+  "detail": "warnings=[\"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-debug-web/#0 108.4pt past its parent\", \"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-whole-device/#0 272.0pt past its parent\", \"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-cross-network/#0 181.2pt past its parent\"]"
+ },
+ {
+  "check": "narrow 620 home no overflow warnings",
+  "status": "WARN",
+  "detail": "[\"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-debug-web/#0 108.4pt past its parent\", \"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-whole-device/#0 272.0pt past its parent\", \"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-cross-network/#0 181.2pt past its parent\"]"
+ },
+ {
+  "check": "narrow 620 page 设备 visible",
+  "status": "PASS",
+  "detail": "warnings=[]"
+ },
+ {
+  "check": "narrow 620 page 网络活动 visible",
+  "status": "PASS",
+  "detail": "warnings=[]"
+ },
+ {
+  "check": "narrow 620 page 规则 visible",
+  "status": "PASS",
+  "detail": "warnings=[]"
+ },
+ {
+  "check": "narrow 620 page 设置 visible",
+  "status": "PASS",
+  "detail": "warnings=[]"
+ },
+ {
+  "check": "narrow 620 page 高级诊断 visible",
+  "status": "PASS",
+  "detail": "warnings=[]"
+ },
+ {
+  "check": "narrow 620 wizard readable",
+  "status": "PASS",
+  "detail": "warnings=[\"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-debug-web/#0 108.4pt past its parent\", \"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-whole-device/#0 272.0pt past its parent\", \"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-cross-network/#0 181.2pt past its parent\"]"
+ },
+ {
+  "check": "narrow 620 wizard no overflow warnings",
+  "status": "WARN",
+  "detail": "[\"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-debug-web/#0 108.4pt past its parent\", \"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-whole-device/#0 272.0pt past its parent\", \"overflow: app-root/app-body/main-content/page-home/home-goal-card/goal-cross-network/#0 181.2pt past its parent\"]"
+ },
+ {
+  "check": "narrow 620 wizard Escape closes",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "narrow 620 confirm dialog opens",
+  "status": "PASS",
+  "detail": "warnings=[]"
+ },
+ {
+  "check": "narrow 620 confirm Escape cancels",
+  "status": "PASS",
+  "detail": ""
+ }
+]

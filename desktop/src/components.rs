@@ -33,7 +33,12 @@ fn brand_mark_pixels() -> &'static rune::Pixels {
     })
 }
 
-pub fn view(state: &AppState, _cx: &mut Cx<AppState>) -> El {
+pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
+    // WAI-ARIA Button pattern: Return activates the focused button just like
+    // Space and a click (Rune's AppKit default only sends Space to the focused
+    // control and reserves Return for a window default button). This applies
+    // window-wide, including the confirmation dialog and wizard controls.
+    cx.press_on_return();
     let tokens = Tokens::for_mode(if state.dark {
         ThemeMode::Dark
     } else {
@@ -3049,12 +3054,13 @@ fn home_page(state: &AppState, tokens: &Tokens) -> El {
         } else {
             goal.label().to_string()
         };
-        let button = el()
+        let button = col()
             .key(key)
             .role("button")
             .label(format!("选择目标：{}", goal.label()))
             .focusable(true)
             .w_full()
+            .min_w(0.0)
             .px(tokens.gap_sm)
             .py(tokens.gap_sm)
             .radius(tokens.radius_sm)
@@ -3070,6 +3076,8 @@ fn home_page(state: &AppState, tokens: &Tokens) -> El {
             })
             .child(
                 text(format!("{} · {}", label, goal.description()))
+                    .w_full()
+                    .min_w(0.0)
                     .font(tokens.font_body)
                     .color(if selected {
                         tokens.accent_text

@@ -77,6 +77,8 @@ pub fn confirm_dialog_view(state: &AppState, tokens: &Tokens) -> Option<El> {
         .role("button")
         .label(format!("取消{}", dialog.title))
         .focusable(true)
+        .autofocus()
+        .press_on_return()
         .px(tokens.gap_md)
         .py(7.0)
         .radius(tokens.radius_sm)
@@ -96,6 +98,7 @@ pub fn confirm_dialog_view(state: &AppState, tokens: &Tokens) -> Option<El> {
         .role("button")
         .label(format!("确认{}", dialog.title))
         .focusable(true)
+        .press_on_return()
         .px(tokens.gap_md)
         .py(7.0)
         .radius(tokens.radius_sm)
@@ -144,16 +147,12 @@ pub fn confirm_dialog_view(state: &AppState, tokens: &Tokens) -> Option<El> {
         .fill(tokens.base.card)
         .border(2.0, tokens.danger)
         .pin(Some(left), Some(top), None, None)
-        .on_key(
-            |s: &mut AppState, event: &rune::KeyEvent, _tx: &mut rune::Tx| {
-                if event.key == rune::Key::Escape {
-                    s.cancel_dialog();
-                    true
-                } else {
-                    false
-                }
-            },
-        )
+        // Modal semantics: initial focus lands on the autofocused safe Cancel
+        // button, Tab/Shift+Tab stay inside this dialog, the background is
+        // inert, and Escape requests dismissal (same as Cancel).
+        .modal(false, |s: &mut AppState| {
+            s.cancel_dialog();
+        })
         .child(
             text(dialog.title.clone())
                 .font(tokens.font_heading)

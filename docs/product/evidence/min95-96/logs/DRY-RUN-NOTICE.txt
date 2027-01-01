@@ -1,0 +1,8 @@
+DESKTOP PACKAGE DRY-RUN (CI-only, no publish)
+- synthetic identity (never created as a repository tag): desktop-v0.0.2-preview.9999
+- version: 0.0.2
+- commit: 792821c99fee51a51df5f929471fb980f13e3213
+- run: https://github.com/mbpz/proxybot/actions/runs/53134189847
+- artifact: UNSIGNED / NOT NOTARIZED workflow artifact, NOT a Preview or stable release
+- no GitHub Release/tag/channel publication was performed
+- expires with the workflow artifact retention window
