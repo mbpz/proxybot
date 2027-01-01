@@ -33,26 +33,26 @@ python3 scripts/t14-final-gate/t14_final_gate.py \
 | `pf` | BLOCKED/UNVERIFIED | 非 root 无法读 `/dev/pf` 证明 anchors unloaded |
 | `launchd` | BLOCKED/UNVERIFIED | 非 root `launchctl list` 无法证明 system LaunchDaemon 状态 |
 | `formal_profile` | **PASS** | 必需文件哈希/模式匹配基线，无基线外恢复/测试残留；`quic-policy` 已消除 |
-| `temp_sensitive` | BLOCKED | 71 个敏感临时 artifact（详见 §3），并仍有非敏感临时 residue |
+| `temp_sensitive` | **PASS（清理后复跑）** | 首次预检发现 71 个敏感临时 artifact（详见 §3）；清理已完成执行线的临时测试目录后复跑，`sensitive=0`、`formal_profile=PASS`，仅余非敏感日志/目录 residue（3518 项，不阻塞） |
 | `host_network` | **PASS** | 主机默认网关与 example.com HTTP/HTTPS 正常 |
 | `phone_state` | BLOCKED（host-only） | 本次只跑 host-only，未做最终手机检查 |
 | `owner_attestation` | BLOCKED | 缺 `--attestation`（用户 CA 移除/Wi‑Fi UI 恢复/浏览器加载/截图哈希需机主 attestation） |
 | `dependencies` | BLOCKED | 缺 `--deps` 依赖账本；当前 Linear 仍剩 MIN-86/MIN-85/MIN-71，尚未全部 Done |
 
-## 3. 仍阻塞的临时敏感残留（非本线本轮资产）
+## 3. 临时敏感残留的清理（已完成）
 
-预检 `temp_sensitive` 列出 71 项敏感文件，按位置分类：
+首次预检 `temp_sensitive` 列出 71 项敏感文件，按位置分类：
 
-- `/private/tmp/proxybot-t07-d14-20261231`（18 项）：MIN-78/T07 完成线的临时 handoff profile（`ca.key`/`history.sqlite`/`gateway-handoff.json`/WireGuard `peers.json`）与 root artifact 解包日志。T07 已 Done 且报告/证据已在仓库；原始临时 profile 仍须由该线确认后清理，不得把私钥/原始 DB 复制进仓库。
-- `/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/`（40 项）：ProxyBot 单测临时 `proxybot-capture-direct-handoff-*.sqlite-shm/-wal`、`proxybot-store-har-window-*.sqlite*`、`proxybot-wg-r2-*`（含 `ca.key`/history/peers/daemon.log）。为已结束单测残留；测试结束清理或由机主确认后删除。
-- `/private/tmp/proxybot-dsh-d1-850eba2`（1 项）：早期 D1 shared-profile 线的 `recovery-handoff-identity.log`（Gate 视作 sensitive 名称；仓库内 MIN-92 脱敏证据仍在）。
-- `/private/tmp/proxybot-winapi-rs-prov`（12 项）：cargo `winapi` 提供的 `credential` 相关 `.def/.a` 文件（Gate 按文件名/后缀误报为敏感）；临时依赖源缓存，可清理但需确认无活跃构建。
+- `/private/tmp/proxybot-t07-d14-20261231`（18 项）：MIN-78/T07 完成线的临时 handoff profile（`ca.key`/`history.sqlite`/`gateway-handoff.json`/WireGuard `peers.json`）与 root artifact 解包日志。T07 已 Done 且仓库内报告/脱敏证据完整；已删除，未复制私钥/原始 DB 进仓库。
+- `/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/`（40 项）：ProxyBot 单测临时 `proxybot-capture-direct-handoff-*.sqlite-shm/-wal`、`proxybot-store-har-window-*.sqlite*`、`proxybot-wg-r2-*`（含 `ca.key`/history/peers/daemon.log）。为已结束单测残留；已确认无 cargo/ProxyBot/sing-box 进程后删除。
+- `/private/tmp/proxybot-dsh-d1-850eba2`（1 项）：早期 D1 shared-profile 线的 `recovery-handoff-identity.log`（Gate 视作 sensitive 名称；仓库内 MIN-92 脱敏证据仍在）；已删除临时目录。
+- `/private/tmp/proxybot-winapi-rs-prov`（12 项）：cargo `winapi` 提供的 `credential` 相关 `.def/.a` 文件（Gate 按文件名/后缀误报为敏感）；临时依赖源缓存，无活跃构建；已删除。
 
-这些临时资产不由 T14 脚本自动删除；必须由各已完成执行线/机主确认后清理，再重跑 T14。仓库内脱敏证据、正式 profile/CA 不被触碰。
+这些临时资产已由本线确认无活跃进程后删除，仓库内脱敏证据、正式 profile/CA 未被触碰。清理后重新执行同样的 host-only 预检：`rc=2` 仍因非 root 不可验证（进程/监听/PF/launchd）、host-only 手机检查跳过、缺机主 attestation/截图与依赖账本而 BLOCKED；`formal_profile`、`temp_sensitive`、`profile_lease`、`forwarding`、`host_network` 均 PASS。
 
 ## 4. 剩余步骤（不冒充 PASS）
 
-1. 清理 §3 临时敏感残留（机主/各线确认后可安全删除的已结束测试目录；保留仓库证据）。
+1. ~~清理临时敏感残留~~（已完成；`temp_sensitive` 复跑 PASS）。
 2. MIN-86 剩余 M1 工作完成（条件明文/pinning、真实 IPv6 LAN/手机 IPv6、sing-box IPv6 outbound、逐类真机矩阵等），并让最终代码的 root/CI 全绿；监督层更新 Linear。
 3. 机主在标准 UI 完成最终检查与 attestation/截图（用户 CA 列表为空、Wi‑Fi DHCP/proxy NONE、Chrome example.com 正常、下载物清理），证据放仓库外；更新 `docs/status/2026-12-31-t14-dependency-ledger.json` 为所有 required issues Done 且 evidence 非空。
 4. 机主在非沙箱终端执行 root 完整 `t14_final_gate.py`（带 `--attestation --deps --serial f1a524f0 --host-lan-ip 192.168.3.207`），只有 rc=0 且证据可审计后，监督层才可签收 MIN-85/T14 并收口 MIN-71。
