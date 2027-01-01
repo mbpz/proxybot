@@ -25,7 +25,7 @@ STATE_DIR="/tmp/proxybot-gateway"
 STATE_FILE="$STATE_DIR/state.json"
 PLIST="/Library/LaunchDaemons/com.proxybot.gateway.plist"
 LABEL="com.proxybot.gateway"
-ANCHORS="com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple/proxybot-ipv6-smoke"
+ANCHORS="com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple/proxybot-ipv6-smoke com.apple/proxybot-forward-smoke"
 PROBE_ANCHOR="com.apple.proxybot-validation-probe"
 PASS=0
 FAIL=0
@@ -411,10 +411,67 @@ PY
   fi
 }
 
+forward_gateway_probe() {
+  local phase="$1" mode="$2" listen_port="$3" log_file="$4" label="$5"
+  local listen_ip target_tun
+  listen_ip="$(state_field lan_ip 2>/dev/null || true)"
+  if [ -z "$listen_ip" ]; then
+    fail "$phase: LAN IPv4 address unavailable for IPv4 $label probe"
+    return
+  fi
+  target_tun="$(state_field tun 2>/dev/null || true)"
+  if [ -z "$target_tun" ]; then
+    fail "$phase: production TUN name unavailable for IPv4 $label probe"
+    return
+  fi
+  if run_timeout 30 "$BIN" tun-forward-smoke \
+    --mode "$mode" --listen-port "$listen_port" \
+    --target-tun "$target_tun" --target-peer 10.255.0.2 \
+    --listen-ip "$listen_ip" --state-file "$STATE_FILE" --timeout-ms 8000 \
+    >"$LOG_DIR/$log_file" 2>&1 \
+    && grep -q '^TUN_FORWARD_SMOKE_RESULT: PASS$' "$LOG_DIR/$log_file"; then
+    pass "$phase: IPv4 $label observed on $target_tun"
+  else
+    fail "$phase: IPv4 $label probe failed (see $log_file)"
+    if [ -f "$LOG_DIR/$log_file" ]; then
+      tail -n 40 "$LOG_DIR/$log_file"
+    fi
+  fi
+}
+
+forward_gateway_inject_check() {
+  forward_gateway_probe "$1" direct 0 forward-gateway-inject.log \
+    "UDP datagram forwarded through production sing-box"
+}
+
+forward_gateway_dns_check() {
+  forward_gateway_probe "$1" direct 53 forward-gateway-dns.log \
+    "UDP/53 metadata datagram forwarded through production sing-box"
+}
+
+forward_gateway_block_quic_check() {
+  forward_gateway_probe "$1" blocked-quic 443 forward-gateway-block-quic.log \
+    "UDP/443 metadata dropped by --block-quic policy"
+}
+
 start_singbox_profile() {
   local phase="$1"
   run_timeout 120 env PROXYBOT_DATA_DIR="$PROFILE_DIR" PROXYBOT_SINGBOX_BIN="$SINGBOX" \
     "$BIN" gateway start --singbox "$SINGBOX" --client-ip 192.168.3.235 \
+    >"$LOG_DIR/recovery-start-${phase}.log" 2>&1
+  local rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "start ($phase) returned 0"
+  else
+    fail "start ($phase) rc=$rc"
+  fi
+  return "$rc"
+}
+
+start_singbox_block_quic_profile() {
+  local phase="$1"
+  run_timeout 120 env PROXYBOT_DATA_DIR="$PROFILE_DIR" PROXYBOT_SINGBOX_BIN="$SINGBOX" \
+    "$BIN" gateway start --singbox "$SINGBOX" --client-ip 192.168.3.235 --block-quic \
     >"$LOG_DIR/recovery-start-${phase}.log" 2>&1
   local rc=$?
   if [ "$rc" -eq 0 ]; then
@@ -1137,6 +1194,8 @@ fi
 start_singbox_profile "pf-heartbeat"
 assert_running_healthy "pf-heartbeat"
 ipv6_gateway_inject_check "pf-heartbeat"
+forward_gateway_inject_check "pf-heartbeat"
+forward_gateway_dns_check "pf-heartbeat"
 
 run_timeout 60 python3 "$ROOT/.github/scripts/gateway_root_handoff_identity_probe.py" \
   --state-file "$STATE_FILE" \
@@ -1252,6 +1311,28 @@ else
   fail "final stop after stale recovery restart failed"
 fi
 assert_clean_stopped "final-after-stale-recovery"
+
+section "D2. --block-quic UDP/443 drop proof (QUIC fallback policy)"
+start_singbox_block_quic_profile "block-quic"
+assert_running_healthy "block-quic"
+if [ "$(state_field block_quic 2>/dev/null || true)" = "true" ]; then
+  pass "block-quic: state records block_quic=true"
+else
+  fail "block-quic: state does not record block_quic=true"
+fi
+if grep -q 'quic=blocked/uninspected' "$LOG_DIR/recovery-status-block-quic.log"; then
+  pass "block-quic: gateway status policy reports quic=blocked/uninspected"
+else
+  fail "block-quic: gateway status policy missing quic=blocked/uninspected"
+fi
+forward_gateway_block_quic_check "block-quic"
+run_timeout 60 "$BIN" gateway stop >"$LOG_DIR/recovery-stop-block-quic.log" 2>&1
+if [ "$?" -eq 0 ]; then
+  pass "block-quic: stop returned 0"
+else
+  fail "block-quic: stop failed"
+fi
+assert_clean_stopped "after-block-quic"
 
 section "E. PF enable reference ownership (preserve an external owner)"
 EXTERNAL_PF_TOKEN="$(run_timeout 15 pfctl -E 2>&1 | awk '/Token :/ {print $3; exit}')"

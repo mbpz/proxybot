@@ -224,9 +224,11 @@ jobs:
             echo "CLEANUP_FAILED: $*" | tee -a "$LOG/cleanup.log" >&2
             cleanup_failed=1
           }
-          # The standalone IPv6 smoke owns only this temporary anchor; flush
-          # it even if the main validation failed before taking ownership.
+          # The standalone IPv6 and forward smoke probes own only these
+          # temporary anchors; flush them even if the main validation failed
+          # before taking ownership.
           sudo -n pfctl -a com.apple/proxybot-ipv6-smoke -F all >>"$LOG/cleanup.log" 2>&1 || true
+          sudo -n pfctl -a com.apple/proxybot-forward-smoke -F all >>"$LOG/cleanup.log" 2>&1 || true
           if [ -f "$LOG/cleanup-owned" ]; then
             if [ -x "$BIN" ]; then
               if ! sudo -n env PATH="$PATH" PROXYBOT_SINGBOX_BIN="$RUNNER_TEMP/singbox-src/sing-box" "$BIN" gateway stop >>"$LOG/cleanup.log" 2>&1; then
@@ -242,7 +244,7 @@ jobs:
             if ! sudo -n rm -f /Library/LaunchDaemons/com.proxybot.gateway.plist >>"$LOG/cleanup.log" 2>&1; then
               note_failure "remove plist failed"
             fi
-            for anchor in com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple.proxybot-validation-probe com.apple/proxybot-ipv6-smoke; do
+            for anchor in com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple.proxybot-validation-probe com.apple/proxybot-ipv6-smoke com.apple/proxybot-forward-smoke; do
               sudo -n pfctl -a "$anchor" -F all >>"$LOG/cleanup.log" 2>&1 || true
             done
             if [ -s "$LOG/initial-forwarding" ]; then
@@ -265,7 +267,7 @@ jobs:
             if sudo -n launchctl print system/com.proxybot.gateway >/dev/null 2>&1; then
               note_failure "gateway launchd job still loaded"
             fi
-            for anchor in com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple.proxybot-validation-probe com.apple/proxybot-ipv6-smoke; do
+            for anchor in com.apple/proxybot com.apple/proxybot-tun com.apple/proxybot-nat com.apple.proxybot-rdr com.apple.proxybot-validation-probe com.apple/proxybot-ipv6-smoke com.apple/proxybot-forward-smoke; do
               if ! anchor_out="$(sudo -n pfctl -a "$anchor" -sr 2>>"$LOG/cleanup.log")"; then
                 note_failure "pf anchor query failed: $anchor"
               elif [ -n "$anchor_out" ]; then

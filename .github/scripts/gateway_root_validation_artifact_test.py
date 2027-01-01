@@ -30,6 +30,7 @@ def _secret_run_text() -> str:
             "CAPABILITY_RESULT: PASS",
             "TEST COMPLETE PASS=22 FAIL=0",
             "PASS=54 FAIL=0",
+            "TUN_FORWARD_SMOKE_RESULT: PASS",
             "VALIDATION_RESULT: PASS",
             "cleanup finished (owned=1); logs: /tmp/example",
             f"Authorization: Bearer {FAKE_HANDOFF_TOKEN}",
@@ -80,6 +81,18 @@ class ArtifactExportTests(unittest.TestCase):
             (source / "ipv6-gateway-inject.log").write_text(
                 "TUN_IPV6_SMOKE: PASS\n", encoding="utf-8"
             )
+            (source / "forward-gateway-inject.log").write_text(
+                "TUN_FORWARD_SMOKE: PASS\nTUN_FORWARD_SMOKE_RESULT: PASS\n",
+                encoding="utf-8",
+            )
+            (source / "forward-gateway-dns.log").write_text(
+                "TUN_FORWARD_SMOKE: PASS\nTUN_FORWARD_SMOKE_RESULT: PASS\n",
+                encoding="utf-8",
+            )
+            (source / "forward-gateway-block-quic.log").write_text(
+                "TUN_FORWARD_SMOKE: PASS\nTUN_FORWARD_SMOKE_RESULT: PASS\n",
+                encoding="utf-8",
+            )
             (source / "initial-forwarding6").write_text("0\n", encoding="utf-8")
             (source / "recovery-stop-first.log").write_text(
                 "injected stop failed as expected\n", encoding="utf-8"
@@ -126,6 +139,9 @@ class ArtifactExportTests(unittest.TestCase):
                 exported,
                 [
                     "cleanup.log",
+                    "forward-gateway-block-quic.log",
+                    "forward-gateway-dns.log",
+                    "forward-gateway-inject.log",
                     "gateway-launchd-test.out",
                     "initial-forwarding6",
                     "ipv6-gateway-inject.log",
@@ -176,6 +192,7 @@ class ArtifactExportTests(unittest.TestCase):
             self.assertIn("VALIDATION_RESULT: PASS", all_text)
             summary = (destination / artifact.SUMMARY_NAME).read_text(encoding="utf-8")
             self.assertIn("raw_gateway_state_included: no", summary)
+            self.assertIn("TUN_FORWARD_SMOKE_RESULT: PASS", summary)
             self.assertIn("recorded_pass_lines: 2", summary)
             self.assertIn("recorded_fail_lines: 0", summary)
 
@@ -299,6 +316,42 @@ class ArtifactExportTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, script)
         self.assertIn("cp \"$LATEST_LAUNCHD/run.log\"", script)
+
+    def test_validation_script_wires_forward_probe_into_pf_heartbeat_phase(self) -> None:
+        script = (
+            REPO_ROOT / ".github/scripts/gateway-root-validation.sh"
+        ).read_text(encoding="utf-8")
+        workflow = (
+            REPO_ROOT / ".github/workflows/gateway-root-validation.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("forward_gateway_inject_check()", script)
+        self.assertIn("forward_gateway_dns_check()", script)
+        self.assertIn("forward_gateway_block_quic_check()", script)
+        self.assertIn('target_tun="$(state_field tun 2>/dev/null || true)"', script)
+        self.assertIn('--target-tun "$target_tun" --target-peer 10.255.0.2', script)
+        self.assertIn("forward-gateway-inject.log", script)
+        self.assertIn("forward-gateway-dns.log", script)
+        self.assertIn("forward-gateway-block-quic.log", script)
+        self.assertIn("com.apple/proxybot-forward-smoke", script)
+        self.assertIn("com.apple/proxybot-forward-smoke", workflow)
+        self.assertLess(
+            script.index('assert_running_healthy "pf-heartbeat"'),
+            script.index('forward_gateway_inject_check "pf-heartbeat"'),
+        )
+        self.assertLess(
+            script.index('ipv6_gateway_inject_check "pf-heartbeat"'),
+            script.index('forward_gateway_inject_check "pf-heartbeat"'),
+        )
+        self.assertLess(
+            script.index('forward_gateway_inject_check "pf-heartbeat"'),
+            script.index('forward_gateway_dns_check "pf-heartbeat"'),
+        )
+        self.assertIn("start_singbox_block_quic_profile", script)
+        self.assertIn('--block-quic \\', script)
+        self.assertLess(
+            script.index('forward_gateway_block_quic_check "block-quic"'),
+            script.index('section "E. PF enable reference ownership'),
+        )
 
 
 if __name__ == "__main__":

@@ -32,6 +32,9 @@ ALLOWED_SOURCE_FILES = frozenset(
         "crates-test.log",
         "default-route.log",
         "final-status.log",
+        "forward-gateway-block-quic.log",
+        "forward-gateway-dns.log",
+        "forward-gateway-inject.log",
         "gateway-launchd-test.out",
         "initial-forwarding",
         "initial-forwarding6",
@@ -196,6 +199,7 @@ def _summary_lines(run_text: str) -> list[str]:
         "TEST COMPLETE PASS=",
         "TUN_PCAP_SMOKE_RESULT:",
         "TUN_IPV6_SMOKE_RESULT:",
+        "TUN_FORWARD_SMOKE_RESULT:",
         "VALIDATION_RESULT:",
         "cleanup finished",
     )
