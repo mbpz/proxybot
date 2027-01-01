@@ -1353,18 +1353,49 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
         .w_full()
         .gap(tokens.gap_sm)
         .child(page_heading(state.route.title(), tokens))
+        .child(guide_page_entry(tokens, "devices"))
         .child(snapshot_banner(
             state,
             tokens,
             "devices",
             |_snapshot| {
                 format!(
-                    "{} 个设备（typed Devices 查询，含已撤销历史）",
+                    "{} 台设备（含已移除的历史记录）",
                     state.d5_devices.rows().len()
                 )
             },
-            "暂无设备（空状态）",
-        ));
+            "暂无设备；点击“添加设备”开始接入",
+        ))
+        .child(
+            row()
+                .key("devices-add-card")
+                .w_full()
+                .gap(tokens.gap_sm)
+                .items_center()
+                .justify_between()
+                .px(tokens.gap_md)
+                .py(tokens.gap_sm)
+                .radius(tokens.radius_md)
+                .fill(tokens.base.card)
+                .border(1.0, tokens.base.card_border)
+                .child(
+                    text("添加设备：选择接入目标后，应用会自动生成连接配置/二维码并处理设备密钥。")
+                        .key("devices-add-note")
+                        .font(tokens.font_label)
+                        .color(tokens.base.text)
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .wrap(),
+                )
+                .child(
+                    button_base("devices-add-button", "添加设备", tokens, true, false).on_press(
+                        |s: &mut AppState, tx: &mut Tx| {
+                            s.note_input_event(tx.input_time());
+                            s.open_wizard();
+                        },
+                    ),
+                ),
+        );
     if let Some(error) = state.d5_devices.last_error() {
         let error = RedactedText::new(error);
         content = content.child(
@@ -1377,7 +1408,7 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
     }
     content = content.child(
         text(format!(
-            "GLOBAL evidence view：{} 行 · unknown sources={} · 不显示私钥或 Peer 配置",
+            "共 {} 台设备 · {} 个未识别来源；不会在此显示私钥或连接密钥",
             state.d5_devices.rows().len(),
             state.d5_devices.unknown_source_count()
         ))
@@ -1394,10 +1425,10 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
         .flex_wrap();
     for (key, label, filter) in [
         ("all", "全部", DeviceFilter::All),
-        ("confirmed", "Confirmed", DeviceFilter::Confirmed),
-        ("inferred", "Inferred", DeviceFilter::Inferred),
-        ("unknown", "Unknown", DeviceFilter::Unknown),
-        ("revoked", "Revoked 历史", DeviceFilter::Revoked),
+        ("confirmed", "已确认", DeviceFilter::Confirmed),
+        ("inferred", "可能在线", DeviceFilter::Inferred),
+        ("unknown", "状态未知", DeviceFilter::Unknown),
+        ("revoked", "已移除", DeviceFilter::Revoked),
     ] {
         filters = filters.child(
             button_base(
@@ -1422,20 +1453,24 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
         .take(128)
     {
         let device_id = row.id.clone();
+        let transport_label = match row.transport.map(|transport| transport.as_str()) {
+            Some("singbox") => "局域网/代理",
+            Some("wireguard") => "WireGuard",
+            _ => "接入方式未知",
+        };
+        let evidence_label = match row.evidence {
+            crate::d5_models::DeviceEvidence::Confirmed => "已确认",
+            crate::d5_models::DeviceEvidence::Inferred => "可能在线",
+            crate::d5_models::DeviceEvidence::Unknown => "状态未知",
+        };
         let label = format!(
-            "{} · {} · {} · {} · {} · sessions={}",
+            "{} · {} · {} · {} · 最近活动记录 {} 次 · {}",
             row.display_name,
-            row.transport
-                .map(|transport| transport.as_str())
-                .unwrap_or("unknown"),
-            row.evidence.label(),
-            if row.revoked {
-                "revoked history"
-            } else {
-                "active"
-            },
-            row.id,
-            row.session_count
+            transport_label,
+            evidence_label,
+            if row.revoked { "已移除" } else { "使用中" },
+            row.session_count,
+            row.id
         );
         let label_for_cell = label.clone();
         content = content.child(
@@ -1497,7 +1532,7 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
             s.request_d5_device_rename();
         });
         let revoke_id = device_id.clone();
-        let revoke = button_base("d5-device-revoke-button", "撤销设备", tokens, false, true)
+        let revoke = button_base("d5-device-revoke-button", "移除设备", tokens, false, true)
             .on_press(move |s: &mut AppState, tx: &mut Tx| {
                 s.note_input(tx.input_time());
                 s.open_d5_confirm(D5DangerousAction::RevokeDevice {
@@ -1524,15 +1559,15 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
                 .border(1.0, tokens.base.card_border)
                 .child(
                     text(format!(
-                        "详情 {} · {} · {} · status={} · identity={} · confidence={} · public_key_present={} · revoked_at={:?}",
-                        detail.device_id,
+                        "设备 {}（{}）· 识别：{} · 状态：{}",
                         detail.display_name,
-                        detail.evidence.label(),
-                        detail.status.as_str(),
-                        detail.identity_source,
-                        detail.confidence,
-                        detail.public_key_present,
-                        detail.revoked_at_ms
+                        detail.device_id,
+                        match detail.evidence {
+                            crate::d5_models::DeviceEvidence::Confirmed => "已确认",
+                            crate::d5_models::DeviceEvidence::Inferred => "可能在线",
+                            crate::d5_models::DeviceEvidence::Unknown => "状态未知",
+                        },
+                        if detail.revoked_at_ms.is_some() { "已移除" } else { "使用中" }
                     ))
                     .key("d5-device-detail-summary")
                     .font(tokens.font_body)

@@ -505,11 +505,14 @@ fn device_fixture_view(viewport: (f32, f32)) {
     assert!(rt.find("devices-list").is_some());
     assert!(rt.find("d5-devices-summary").is_some());
     let rendered = tree(&rt);
-    assert!(rendered.contains("confirmed (WireGuard public key)"));
-    assert!(rendered.contains("inferred (TUN source IP)"));
-    assert!(rendered.contains("revoked history"));
-    assert!(rendered.contains("Unregistered source"));
-    assert!(rendered.contains("unknown sources=2"));
+    assert!(rendered.contains("已确认"));
+    assert!(rendered.contains("可能在线"));
+    assert!(rendered.contains("已移除"));
+    assert!(rendered.contains("未识别来源"));
+    assert!(rendered.contains("2 个未识别来源"));
+    for forbidden in ["confirmed (WireGuard", "inferred (TUN", "unknown sources=", "GLOBAL evidence"] {
+        assert!(!rendered.contains(forbidden), "devices page leaked {forbidden:?}");
+    }
 
     rt.click("d5-devices-filter-confirmed");
     rt.frame(1.0 / 60.0);

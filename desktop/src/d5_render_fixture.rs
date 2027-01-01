@@ -323,7 +323,7 @@ mod tests {
         assert!(text.contains("confirmed (WireGuard public key)"));
         assert!(text.contains("inferred (TUN source IP)"));
         assert!(text.contains("revoked history"));
-        assert!(text.contains("Unregistered source"));
+        assert!(text.contains("未识别来源"));
         assert_eq!(
             all.lines
                 .iter()
@@ -343,7 +343,7 @@ mod tests {
         let error = gateways.iter().find(|f| f.state == "error").unwrap();
         let text = error.lines.join("\n");
         assert!(text.contains("recovery_failed"));
-        assert!(text.contains("confirmation pending: stop WireGuard"));
+        assert!(text.contains("confirmation pending: 停止 WireGuard 接入"));
 
         let setup = setup_fixture();
         let text = setup.lines.join("\n");
