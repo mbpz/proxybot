@@ -449,6 +449,11 @@ forward_gateway_dns_check() {
     "UDP/53 metadata datagram forwarded through production sing-box"
 }
 
+forward_gateway_quic_direct_check() {
+  forward_gateway_probe "$1" direct 443 forward-gateway-quic-direct.log \
+    "UDP/443 metadata datagram forwarded under default QUIC policy"
+}
+
 forward_gateway_block_quic_check() {
   forward_gateway_probe "$1" blocked-quic 443 forward-gateway-block-quic.log \
     "UDP/443 metadata dropped by --block-quic policy"
@@ -1196,6 +1201,7 @@ assert_running_healthy "pf-heartbeat"
 ipv6_gateway_inject_check "pf-heartbeat"
 forward_gateway_inject_check "pf-heartbeat"
 forward_gateway_dns_check "pf-heartbeat"
+forward_gateway_quic_direct_check "pf-heartbeat"
 
 run_timeout 60 python3 "$ROOT/.github/scripts/gateway_root_handoff_identity_probe.py" \
   --state-file "$STATE_FILE" \
