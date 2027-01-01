@@ -21,6 +21,18 @@ use crate::wizard::DeviceKind;
 use proxybot_core::{GatewayFlowCountersView, TransportId};
 use rune::{Color, Cx, El, GrowthSpec, ScrollSpec, TextStyle, Tx, col, el, row, text, text_input};
 
+const BRAND_MARK_PNG: &[u8] = include_bytes!("../../brand/ProxyBot-mark.png");
+
+fn brand_mark_pixels() -> &'static rune::Pixels {
+    static PIXELS: std::sync::OnceLock<rune::Pixels> = std::sync::OnceLock::new();
+    PIXELS.get_or_init(|| {
+        let image = rune::image::png_rgba8(BRAND_MARK_PNG)
+            .expect("embedded ProxyBot brand mark must be a valid PNG");
+        let (width, height) = image.dimensions();
+        rune::Pixels::from_rgba(width, height, image.into_raw())
+    })
+}
+
 pub fn view(state: &AppState, _cx: &mut Cx<AppState>) -> El {
     let tokens = Tokens::for_mode(if state.dark {
         ThemeMode::Dark
@@ -135,13 +147,28 @@ fn header_view(state: &AppState, tokens: &Tokens) -> El {
         .fill(tokens.base.card)
         .border(1.0, tokens.base.card_border)
         .child(
-            text("ProxyBot")
-                .key("app-title")
-                .font(tokens.font_title)
-                .color(tokens.base.text)
+            row()
+                .key("app-brand")
+                .items_center()
+                .gap(tokens.gap_sm)
                 .grow(1.0)
                 .min_w(0.0)
-                .truncate_fade(),
+                .child(
+                    el().key("app-brand-logo")
+                        .role("img")
+                        .label("ProxyBot logo")
+                        .size(32.0, 32.0)
+                        .pixels(brand_mark_pixels()),
+                )
+                .child(
+                    text("ProxyBot")
+                        .key("app-title")
+                        .font(tokens.font_title)
+                        .color(tokens.base.text)
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .truncate_fade(),
+                ),
         )
         .child(
             row()

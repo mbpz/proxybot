@@ -1,23 +1,25 @@
 # ProxyBot status
 
-Last updated: 2027-01-01. The latest published Lite CLI is **2.3.0** at
-`minimal-v2.3.0` (GitHub Release `ProxyBot CLI v2.3.0`, published
-2027-01-01T06:58:33Z, annotated tag commit `b2e2b32`). The current Desktop is
-the unsigned community prerelease `desktop-v0.0.2-preview.2`, published
-2027-01-01T07:01:35Z from the same commit and bundling the Lite 2.3.0 Gateway
-sidecar. Lite release run `53102427040` and Desktop Preview run `53102427158`
-succeeded. The release adds M1 per-class TUN/native-WireGuard L3/L4 observation,
-payload-free flow evidence, IPv4/IPv6 forwarding proofs and shared Lite/Desktop
-profile inputs. Gateways remain Beta: WireGuard RC is opt-in and SingBox Beta
-remains the default/fallback. Community macOS artifacts remain unsigned / not
-Developer ID signed / not notarized; Desktop Preview is not a stable/GA claim.
+Last updated: 2027-01-01. The latest published Lite CLI is **2.3.1** at
+`minimal-v2.3.1` (GitHub Release `ProxyBot CLI v2.3.1`, published
+2027-01-01T09:38:38Z, annotated tag commit
+`8b198bfe64dd522fab857a9bf60aa1d65d67a693`, run `53118834055`). The current
+Desktop is the unsigned community prerelease `desktop-v0.0.2-preview.3`,
+published 2027-01-01T09:44:47Z from the same commit by run `53118833962` and
+bundling the Lite 2.3.1 Gateway sidecar. Both public Releases contain
+installation archives only: three Lite packages and one Desktop package.
+Checksums, manifests, SBOM/license reports and signing reports stay internal to
+CI. Gateways remain Beta: WireGuard RC is opt-in and SingBox Beta remains the
+default/fallback. Community macOS artifacts remain unsigned / not Developer ID
+signed / not notarized; Desktop Preview is not a stable/GA claim.
 
 **Published release evidence (2027-01-01):**
-[`docs/release-2.3.0-preview2.md`](release-2.3.0-preview2.md) records exact tags, runs,
-asset names and SHA-256 values. All 13 Lite assets and the Desktop Preview
-archive/checksum/manifest are bound to the two tags above. Historical 2.2.0,
-2.1.1 and earlier releases remain immutable and are not rewritten by this
-release.
+[`docs/release-2.3.1-preview3.md`](release-2.3.1-preview3.md) records exact
+tags, runs, asset names, sizes and SHA-256 values. All four downloaded
+installation archives matched the GitHub Release API digests; the Lite binary
+and Desktop-bundled sidecar both reported `proxybot 2.3.1`, and the Desktop GUI
+reported bundle version `0.0.2`. Historical 2.3.0, Preview 2, 2.2.0 and earlier
+releases remain immutable.
 
 **FULLTEST final closure (2027-01-01):** MIN-85 / T14 passed the owner-attested root
 gate with exit 0, 12/12 checks PASS and `BLOCKERS=0`; shared-storage `proxybot-*` residue

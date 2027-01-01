@@ -1,10 +1,12 @@
+![ProxyBot logo](assets/brand/ProxyBot.svg)
+
 # Roadmap and status
 
-Current source is prepared for CLI **2.3.1** (`minimal-v2.3.1`) and Desktop
-**0.0.2 Preview 3** (`desktop-v0.0.2-preview.3`). Both tags must point at the
-same final release-prep commit; publication and exact run/checksum evidence
-are recorded in the release report after GitHub Actions completes. The
-Desktop package bundles the same-commit Lite 2.3.1 Gateway sidecar. Historical
+Current releases are CLI **2.3.1** (`minimal-v2.3.1`) and Desktop **0.0.2
+Preview 3** (`desktop-v0.0.2-preview.3`), both published from commit
+`8b198bfe64dd522fab857a9bf60aa1d65d67a693`. Exact run/checksum/download
+evidence is recorded in the release report. The Desktop package bundles the
+same-commit Lite 2.3.1 Gateway sidecar. Historical
 **2.3.0**, **2.2.0**, **2.1.1** and
 `minimal-v2.0.0` remain published
 and unchanged; hosted CI is not physical-device acceptance. Explicit HTTP

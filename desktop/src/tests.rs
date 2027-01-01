@@ -619,6 +619,7 @@ fn headless_shell_renders_navigation_theme_and_chinese_draft() {
     for key in [
         "app-root",
         "app-header",
+        "app-brand-logo",
         "theme-toggle",
         "copy-diagnostics-button",
         "nav-home",
@@ -2200,7 +2201,9 @@ fn d4_traffic_filter_pagination_parity_with_core_fixture_and_narrow_window() {
     );
     rt.click("traffic-filter-q");
     rt.frame(1.0 / 60.0);
-    rt.wheel(scroll_x, scroll_y, -120.0);
+    // The unified product logo header is slightly taller; scroll a little
+    // further so the reset control stays fully inside the narrow viewport.
+    rt.wheel(scroll_x, scroll_y, -140.0);
     rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
     rt.click("traffic-reset-filter");

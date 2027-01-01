@@ -1,14 +1,18 @@
+<p align="center">
+  <img src="../brand/ProxyBot.svg" width="104" height="104" alt="ProxyBot logo">
+</p>
+
 # ProxyBot minimal (CLI + local web UI)
 
 The active lightweight ProxyBot implementation: **one binary**, a local web UI,
 an explicit HTTP-proxy mode on macOS and Windows x64, and the optional macOS
-Gateway Beta. **This source is prepared for release 2.3.1** as
-`minimal-v2.3.1` (GitHub Release `ProxyBot CLI v2.3.1`; unsigned open-source
+Gateway Beta. **Latest published release is 2.3.1** as `minimal-v2.3.1`
+(GitHub Release `ProxyBot CLI v2.3.1`; unsigned open-source
 community build; includes the M1 per-class TUN/native-WireGuard L3/L4
 observation, payload-free flow evidence, shared Lite/Desktop profile inputs,
 the Rust WireGuard Gateway RC opt-in and the simplified beginner onboarding).
-Publication is performed only by the annotated tag and GitHub Actions release
-workflow. The public Release intentionally contains only the three installation
+It was published by the annotated tag and GitHub Actions release run
+`53118834055`. The public Release intentionally contains only the three installation
 archives: macOS arm64, macOS x64 and Windows x64. Checksum sidecars, installer
 scripts, provenance manifest, SBOM, license and unsigned-community reports stay
 inside CI as verification artifacts; the installation archives retain their
@@ -128,7 +132,7 @@ proxybot start
 ## Wi-Fi-only Gateway Beta (macOS, transparent SingBox/TUN/pf)
 
 See [ADR-0021](../docs/adr/0021-wifi-only-gateway-and-ca-onboarding.md) and
-[Gateway Beta](docs/gateway-beta.md) for the decision record. Gateway remains
+[Gateway Beta](../docs/gateway-beta.md) for the decision record. Gateway remains
 **Beta**; the ordinary Wi-Fi-only gateway is the existing transparent
 SingBox/TUN/pf path and is macOS-only. The Rust WireGuard data plane remains
 available only as an explicit **advanced/developer VPN opt-in** and is **not**

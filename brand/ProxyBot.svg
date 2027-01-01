@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">ProxyBot</title>
+  <desc id="desc">One continuous route folds into a passage loop and turns out through its center, expressing an always-on proxy agent.</desc>
+  <rect width="1024" height="1024" rx="224" fill="#0b1324"/>
+  <path d="M300 764C216 764 174 704 174 620V394C174 278 256 218 362 218H612C742 218 824 302 824 420C824 536 742 610 612 610H480C406 610 358 566 358 494C358 422 410 378 484 378H626" fill="none" stroke="#2de2c4" stroke-width="102" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
