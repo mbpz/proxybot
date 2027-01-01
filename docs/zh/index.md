@@ -1,20 +1,50 @@
 # ProxyBot
 
-轻量级 macOS / Windows MITM 流量调试工具，由一个 Rust CLI 和本地 Web UI 组成。**最新已发布**版本为 **2.3.0**（GitHub Release `ProxyBot CLI v2.3.0`，tag `minimal-v2.3.0`，2027-01-01T06:58:33Z 发布；含 macOS arm64/x64、Windows x64 ZIP、校验和、install/uninstall、release manifest 与 unsigned 报告）；它是包含 Rust WireGuard Gateway RC opt-in 的未签名开源社区版，Gateway 保持 Beta，旧默认 SingBox Beta 兼容；物理矩阵未完成；不声称 Apple 签名/公证/Gatekeeper。历史 **2.1.1**（`minimal-v2.1.1`，2026-12-26T03:49:54Z 发布）早于 Gateway 代码并保持不变；其 10 个资产与 `.sha256`/GitHub API digest 核对通过，托管 CI run `51889312128`、Pages run `51889312113`、release run `51890630390` 均成功。2.0.0（`minimal-v2.0.0`）保持不变；`minimal-v2.1.0` tag 无 GitHub Release（run `51887485377` arm64 `macos-14` 取消）。历史 2.1.1 发布说明见 `docs/status/2026-12-26-release-2.1.1.md`。2.1.1 证据：隔离本机 0.1.13→2.1.1 升级 PASS=100/100、fresh 2.1.1+purge PASS=32/32；真实 Mi 10 同 LAN 显式代理 HTTP/HTTPS（Chrome + Android 用户 CA 成功；MIUI HTTPS 限制；不等同 Gateway 手机路径）；GitHub-hosted ephemeral macOS 26.7.3 ARM64 VM root Gateway 子集 PASS=54/0（不是物理 Mac；交互 sleep/wake、Wi-Fi/CIDR、真实手机 Gateway 未覆盖）；一次性干净 ARM64 VM run `51904935024` 验证发布安装与 System Keychain 信任/产品清理 PASS=87/0（非物理 Mac）。Windows 实机（MIN-9）与 Intel 实机（MIN-10）因硬件不可用已取消，未通过且不再列为待做。交互式物理 Mac Gateway 仍待验证；开源社区版（ADR-0020）不再要求/声称 Apple Developer ID、公证或 Gatekeeper；社区 macOS 包为 unsigned / 未 Developer ID 签名 / 未公证（arm64 链接器 ad-hoc 链接签名不是 Apple 签名）。
+**通过一台主机检查手机和电脑的 HTTP/HTTPS 流量。**
 
-2.3.0 在 Gateway RC 之外纳入 M1 逐类 TUN/原生 WireGuard L3/L4 观测、无负载流证据、IPv4/IPv6 转发证明和 Lite/Desktop 共享 profile；Desktop 当前包为 `desktop-v0.0.2-preview.2`（2027-01-01T07:01:35Z 发布的未签名社区 prerelease），内置同提交的 Lite 2.3.0 sidecar。Desktop 仍不是签名/公证稳定版，Windows Desktop 仍只有编译边界。
+ProxyBot 安装在一台主机电脑上，提供两个独立版本。被测试设备不需要安装 ProxyBot，
+只需要下载公开 CA 并使用操作系统自带的网络设置。
 
-```bash
-curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot start
-```
+## 任选一个版本
 
-- HTTP Proxy 是默认支持模式，无需管理员权限；macOS 与真实 Mi 10 显式代理有实机证据；Windows 实机线（MIN-9）与 Intel 实机线（MIN-10）因硬件不可用取消，未通过；托管 CI 不等同实机验收；
-- Gateway 保持 Beta（MIN-26 决策 / ADR-0020）：WireGuard 为 Release Candidate opt-in（`--transport wireguard`，无需 root/TUN/pf/sing-box），旧默认仍为 SingBox Beta 兼容（root + 用户自行提供的 sing-box），显式 `--transport singbox` 为回退；无 GA/默认切换；物理设备矩阵未覆盖（MIN-24 建议 Canceled/非阻塞）；已发布 `minimal-v2.3.0`（源码版本 2.3.0）和当前源码/本地未签名社区包包含 Gateway RC；历史 2.1.1 早于该代码；普通 Wi‑Fi-only 网关在 Xiaomi/MIUI Android 13 实测需进入 Wi‑Fi 详情 → IP 设置 → 静态，填同网段且未被占用的手机 IP、路由器/网关 = Mac 局域网 IP、DNS = 原路由器/DHCP 下发值，HTTP 代理关闭、VPN 关闭，测试后改回 DHCP/自动；手机侧无需 root/ADB 或改路由器；显式 HTTP 代理只需手动代理并保持 DHCP；
-- 许可与分发：ProxyBot 为 MIT 许可；Gateway Beta 使用用户自行安装、未被 ProxyBot 捆绑或修改的 GPL-3.0 sing-box，操作者需自行遵守其 GPL 要求；开源社区版（ADR-0020）不上架 App Store，不要求也不声称 Developer ID 签名/公证/Gatekeeper；已发布的 2.0.0/2.1.1/2.2.0/2.3.0 社区 macOS 包均为 unsigned / 未 Developer ID 签名 / 未公证（arm64 链接器 ad-hoc 签名不是 Apple 签名）；6 个许可文本 UNKNOWN 保留，非法律 clearance；商业/捆绑/修改 GPL 分发前建议合格专业人士复核（详见英文分发文档）；
-- UDP/QUIC/DNS 当前不解密；M1 对进入 Gateway TUN 的范围内流量记录逐类 L3/L4 和无负载流证据，HTTP/HTTPS/WSS 明文仅在客户端信任用户 CA 且不 pinning 时成立；
-- 详细说明请优先参考英文页面，中文页面仍在补充中。
+| 版本 | 当前发布 | 适用方式 |
+| --- | --- | --- |
+| **Lite** | [`minimal-v2.3.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.0) | 小型 CLI + 浏览器 UI；macOS arm64/x64、Windows x64 |
+| **Desktop** | [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2) | 原生 macOS arm64 未签名 Preview；内置引擎与 Gateway sidecar |
 
-[快速开始](getting-started.md){ .md-button .md-button--primary }
-[Gateway Beta](../gateway-beta.md){ .md-button }
-[当前状态](../status.md){ .md-button }
+在 macOS 上，任选一个版本都能完成普通完整流程。Desktop 不需要另外安装 Lite，Lite 也
+不依赖 Desktop。
+
+[用户手册](manual.md){ .md-button .md-button--primary }
+[快速开始](getting-started.md){ .md-button }
+[当前版本](../release-2.3.0-preview2.md){ .md-button }
+
+## 四步使用
+
+1. **在客户端同一 Wi-Fi/局域网内启动一个主机版本。**
+2. **从 `http://<主机 IP>:8090/` 下载并信任公开 CA。**
+3. **选择一种客户端模式：**
+
+   | 模式 | 客户端网络设置 |
+   | --- | --- |
+   | **HTTP 代理** | 代理 `<主机 IP>:8088`；DHCP、网关和 DNS 保持自动 |
+   | **Wi-Fi-only Gateway** | 同网段未占用静态 IP、路由器/网关 `<主机 IP>`、路由器 DNS、代理/VPN 关闭；测后恢复 DHCP |
+
+4. **打开 `https://example.com` 验证**，结束后恢复客户端并停止主机服务。
+
+[用户手册](manual.md)分别列出 Android、iOS、Windows、macOS、Linux 在两种模式下的步骤。
+Linux 在这里是客户端；2.3.0 已发布的主机包支持 macOS，Lite 另有 Windows x64。
+
+## 功能和边界
+
+- 客户端信任 CA 且不固定证书时，可查看 HTTP/HTTPS/WebSocket 头、体、历史、规则与导出。
+- 普通 Wi-Fi-only Gateway 经 macOS SingBox/TUN/pf 转发，需要管理员/TUN/pf 和操作者自行
+  安装的外部 GPL-3.0 `sing-box`；ProxyBot 不捆绑该程序。
+- UDP、QUIC、DNS 不解密；固定证书或不信任用户 CA 的应用可能显示 TLS 警告，ProxyBot
+  不会绕过。
+- 发布包是未签名开源社区构建；当前 Desktop 是未签名 Preview，不是签名稳定版。
+
+完整证据与边界见 [Gateway Beta](../gateway-beta.md)、[状态](../status.md)、
+[发布检查清单](../release-checklist.md)和[许可说明](../legal/sing-box.md)。
+
+请仅在拥有或获准测试的设备与网络上使用 ProxyBot。抓包流量、私钥和证书均属敏感信息。
