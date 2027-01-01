@@ -1,0 +1,347 @@
+name: Desktop package dry-run (CI-only, no publish)
+
+# CI-only full Desktop packaging dry-run for MIN-96/MIN-100.
+#
+# This workflow NEVER creates a git tag, NEVER creates/updates a GitHub
+# Release, NEVER publishes to any channel and references no signing or
+# notarization secrets. It builds the real arm64 app, gateway host sidecar and
+# pinned sing-box runtime, generates/verifies the runtime manifest, packages and
+# verifies the unsigned bundle/archive/checksums with the same packager used by
+# desktop-preview-release.yml, and uploads short-lived workflow artifacts for
+# read-only inspection.
+#
+# Runs on manual dispatch or on a pull request only when the label
+# `package-dryrun` is present. The artifact is explicitly UNSIGNED / NOT
+# NOTARIZED and is NOT a Preview or stable release.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-package-dryrun-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Resolve dry-run identity (no tag/release)
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'package-dryrun')
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.meta.outputs.commit }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Resolve commit/version and synthetic dry-run tag
+        id: meta
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            echo "desktop-package-dryrun.yml must never run from a tag" >&2
+            exit 1
+          fi
+          commit="$(git rev-parse --verify HEAD)"
+          if [[ -n "${PR_HEAD_SHA:-}" && "$commit" != "$PR_HEAD_SHA" ]]; then
+            echo "dry-run checkout $commit differs from PR head $PR_HEAD_SHA" >&2
+            exit 1
+          fi
+          if [[ -n "${PR_BASE_SHA:-}" ]]; then
+            git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "$PR_BASE_SHA" 2>/dev/null || true
+            echo "dry-run head=$commit base=$PR_BASE_SHA"
+          fi
+          version="$(python3 - <<'PY'
+          import pathlib, tomllib
+          data = tomllib.loads(pathlib.Path("desktop/Cargo.toml").read_text(encoding="utf-8"))
+          version = (data.get("package") or {}).get("version")
+          if not version:
+              raise SystemExit("desktop/Cargo.toml missing package.version")
+          print(version)
+          PY
+          )"
+          # Synthetic identity string for the packager only. This is never a git
+          # tag and nothing is published under it.
+          tag="desktop-v${version}-preview.0"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "dry-run commit=$commit version=$version synthetic-tag=$tag (no tag/release/publish)"
+
+  supply-chain:
+    name: Desktop pin/lock/license inventory gate (dry-run)
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Check MIN-47 Rune pin/lock/license inputs
+        shell: bash
+        run: python3 -I desktop/scripts/check_rune_pin.py --no-source
+      - name: Validate bundled runtime pin
+        shell: bash
+        run: python3 desktop/scripts/check_bundled_runtime.py pin
+      - name: Fetch locked crates and pinned Rune source (read-only inputs)
+        shell: bash
+        run: cargo fetch --locked --manifest-path desktop/Cargo.toml
+      - name: Validate owner-approved open-source-community release policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_community_release_policy.py validate-policy \
+            --policy .github/scripts/desktop_community_release_policy.json
+      - name: Generate + enforce strict license gate with owner-approved community notice policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_release_inventory.py \
+            --output-dir "$RUNNER_TEMP/desktop-inventory" \
+            --require-clear \
+            --community-release-policy .github/scripts/desktop_community_release_policy.json
+      - name: Upload desktop inventory/SBOM/notice bundle (dry-run)
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-package-dryrun-supply-chain
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_INVENTORY.json
+            ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_SBOM.cdx.json
+            ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_NOTICES.md
+            ${{ runner.temp }}/desktop-inventory/THIRD_PARTY_LICENSES.md
+            ${{ runner.temp }}/desktop-inventory/LICENSE
+            ${{ runner.temp }}/desktop-inventory/licenses/**
+
+  build-macos:
+    name: Build/package/verify unsigned arm64 dry-run bundle (no publish)
+    needs: [prepare, supply-chain]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          fetch-depth: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify checkout matches dry-run commit
+        shell: bash
+        env:
+          EXPECTED: ${{ needs.prepare.outputs.commit }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse --verify HEAD)"
+          if [[ "$actual" != "$EXPECTED" ]]; then
+            echo "checkout $actual differs from dry-run commit $EXPECTED" >&2
+            exit 1
+          fi
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Add macOS arm64 Rust target
+        run: rustup target add aarch64-apple-darwin
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            desktop/target
+          key: desktop-dryrun-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock', 'minimal/Cargo.lock') }}
+          restore-keys: desktop-dryrun-${{ runner.os }}-arm64-
+      - name: Fetch locked crates and pinned Rune inputs for build and offline metadata (no secrets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo fetch --locked --manifest-path desktop/Cargo.toml
+          cargo fetch --locked --manifest-path minimal/Cargo.toml
+      - name: Check MIN-47 Rune pin/lock/license inputs
+        run: python3 -I desktop/scripts/check_rune_pin.py --no-source
+      - name: Build desktop arm64 release binary (pinned git source)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
+          cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
+      - name: Build bundled arm64 Lite CLI Gateway host sidecar
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --release --locked --target aarch64-apple-darwin \
+            --manifest-path minimal/Cargo.toml --target-dir desktop/target
+      - name: Setup pinned Go for the bundled sing-box runtime
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.10'
+          cache: false
+      - name: Build pinned GPL-3.0 sing-box runtime and corresponding source
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/sing-box-src"
+          rm -rf "$src"
+          git init -q "$src"
+          git -C "$src" remote add origin https://github.com/SagerNet/sing-box.git
+          git -C "$src" fetch --depth 1 origin refs/tags/v1.14.4:refs/tags/v1.14.4
+          git -C "$src" checkout -q --detach refs/tags/v1.14.4
+          actual="$(git -C "$src" rev-parse HEAD)"
+          expected="c005f35300ce76427dc285481ec5695f5b179cd2"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "sing-box tag v1.14.4 resolved to $actual, expected $expected" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/bundled-runtime/bin"
+          (
+            cd "$src"
+            CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=true \
+              -tags "with_gvisor,with_quic" \
+              -ldflags "-s -w -X github.com/sagernet/sing-box/constant.Version=1.14.4 -X github.com/sagernet/sing-box/constant.Revision=$expected" \
+              -o "$RUNNER_TEMP/bundled-runtime/bin/sing-box" ./cmd/sing-box
+          )
+          "$RUNNER_TEMP/bundled-runtime/bin/sing-box" version
+          git -C "$src" archive --format=tar --prefix="sing-box-1.14.4/" "$expected" | gzip -n > "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz"
+          shasum -a 256 "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz"
+      - name: Generate bundled runtime manifest (pin/version/arch/SHA-256)
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 desktop/scripts/check_bundled_runtime.py pin
+          mkdir -p "$RUNNER_TEMP/bundled-runtime/bin"
+          cp desktop/target/aarch64-apple-darwin/release/proxybot \
+            "$RUNNER_TEMP/bundled-runtime/bin/proxybot"
+          chmod 0755 "$RUNNER_TEMP/bundled-runtime/bin/proxybot"
+          python3 desktop/scripts/check_bundled_runtime.py generate \
+            --gateway-host-program "$RUNNER_TEMP/bundled-runtime/bin/proxybot" \
+            --singbox-program "$RUNNER_TEMP/bundled-runtime/bin/sing-box" \
+            --output "$RUNNER_TEMP/bundled-runtime/bundled-runtime.manifest.json" \
+            --desktop-version "$VERSION"
+      - name: Generate + enforce strict license gate with owner-approved community notice policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_release_inventory.py \
+            --output-dir "$RUNNER_TEMP/desktop-inventory" \
+            --require-clear \
+            --community-release-policy .github/scripts/desktop_community_release_policy.json
+      - name: Verify dry-run package is unsigned (no signing secrets read)
+        run: bash .github/scripts/desktop-signing-preflight.sh --preview
+      - name: Package unsigned macOS dry-run bundle/archive/manifest (no publish)
+        shell: bash
+        env:
+          DRYRUN_TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_release_package.py package \
+            --binary "desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike" \
+            --tag "$DRYRUN_TAG" \
+            --version "$VERSION" \
+            --commit "$COMMIT" \
+            --channel preview \
+            --output-dir "$RUNNER_TEMP/desktop-dryrun-dist" \
+            --inventory-dir "$RUNNER_TEMP/desktop-inventory" \
+            --gateway-host-program "desktop/target/aarch64-apple-darwin/release/proxybot" \
+            --singbox-program "$RUNNER_TEMP/bundled-runtime/bin/sing-box" \
+            --runtime-manifest "$RUNNER_TEMP/bundled-runtime/bundled-runtime.manifest.json" \
+            --singbox-source-archive "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz"
+          python3 .github/scripts/desktop_release_package.py verify \
+            --artifact-dir "$RUNNER_TEMP/desktop-dryrun-dist" \
+            --channel preview \
+            --expected-tag "$DRYRUN_TAG" \
+            --expected-commit "$COMMIT"
+      - name: Verify open-source-community notice/license/SBOM policy (dry-run)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_community_release_policy.py verify-artifact \
+            --artifact-dir "$RUNNER_TEMP/desktop-dryrun-dist" \
+            --policy .github/scripts/desktop_community_release_policy.json
+      - name: Write explicit dry-run notice + artifact metadata
+        shell: bash
+        env:
+          DRYRUN_TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+          SERVER_URL: ${{ github.server_url }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/desktop-dryrun-dist"
+          cat > "$out/DRY-RUN-NOTICE.txt" <<EOF
+          DESKTOP PACKAGE DRY-RUN (CI-only, no publish)
+          - synthetic identity tag (never created as a git tag): $DRYRUN_TAG
+          - version: $VERSION
+          - commit: $COMMIT
+          - run: $SERVER_URL/$REPO/actions/runs/$RUN_ID
+          - artifact: UNSIGNED / NOT NOTARIZED workflow artifact, NOT a Preview or stable release
+          - no GitHub Release/tag/channel publication was performed
+          - expires with the workflow artifact retention window
+          EOF
+          python3 - "$out" "$DRYRUN_TAG" "$VERSION" "$COMMIT" "$RUN_ID" "$REPO" "$SERVER_URL" <<'PY'
+          import hashlib, json, pathlib, sys
+          out = pathlib.Path(sys.argv[1])
+          record = {
+              "kind": "desktop-package-dryrun-ci-only",
+              "syntheticTag": sys.argv[2],
+              "version": sys.argv[3],
+              "commit": sys.argv[4],
+              "runId": sys.argv[5],
+              "repository": sys.argv[6],
+              "runUrl": f"{sys.argv[7]}/{sys.argv[6]}/actions/runs/{sys.argv[5]}",
+              "published": False,
+              "tagCreated": False,
+              "signing": "unsigned-not-notarized-workflow-artifact",
+              "note": "CI-only packaging dry-run; not a Preview/stable release.",
+          }
+          (out / "DRY-RUN-METADATA.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+          files = {}
+          for path in sorted(out.rglob("*")):
+              if path.is_file() and path.name not in {"DRY-RUN-CHECKSUMS.sha256"}:
+                  files[path.relative_to(out).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+          lines = [f"{digest}  {rel}" for rel, digest in sorted(files.items())]
+          (out / "DRY-RUN-CHECKSUMS.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+          ( cd "$out" && shasum -a 256 -c DRY-RUN-CHECKSUMS.sha256 )
+          ls -la "$out"
+      - name: Upload unsigned Desktop package dry-run artifacts (short retention)
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-package-dryrun-macos-arm64
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/desktop-dryrun-dist/proxybot-desktop-*-preview-*.tar.gz
+            ${{ runner.temp }}/desktop-dryrun-dist/*.sha256
+            ${{ runner.temp }}/desktop-dryrun-dist/release-manifest.json
+            ${{ runner.temp }}/desktop-dryrun-dist/THIRD_PARTY_INVENTORY.json
+            ${{ runner.temp }}/desktop-dryrun-dist/THIRD_PARTY_SBOM.cdx.json
+            ${{ runner.temp }}/desktop-dryrun-dist/RELEASE-STATUS.txt
+            ${{ runner.temp }}/desktop-dryrun-dist/THIRD_PARTY_NOTICES.md
+            ${{ runner.temp }}/desktop-dryrun-dist/THIRD_PARTY_LICENSES.md
+            ${{ runner.temp }}/desktop-dryrun-dist/LICENSE
+            ${{ runner.temp }}/desktop-dryrun-dist/licenses/**
+            ${{ runner.temp }}/desktop-dryrun-dist/sing-box-*-source.tar.gz
+            ${{ runner.temp }}/desktop-dryrun-dist/DRY-RUN-NOTICE.txt
+            ${{ runner.temp }}/desktop-dryrun-dist/DRY-RUN-METADATA.json
+            ${{ runner.temp }}/desktop-dryrun-dist/DRY-RUN-CHECKSUMS.sha256
