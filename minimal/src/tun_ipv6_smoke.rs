@@ -83,6 +83,7 @@ struct SmokeCleanup {
     previous_forwarding6: Option<String>,
     source_name: String,
     target_name: Option<String>,
+    local_alias6: Option<Ipv6Addr>,
 }
 
 impl Drop for SmokeCleanup {
@@ -97,6 +98,18 @@ impl Drop for SmokeCleanup {
             let _ = Command::new("sysctl")
                 .args(["-w", &format!("net.inet6.ip6.forwarding={previous}")])
                 .status();
+        }
+        if let Some(address) = self.local_alias6.take() {
+            let rendered = format!("{address}/128");
+            let removed = Command::new("ifconfig")
+                .args(["lo0", "inet6", &rendered, "-alias"])
+                .status();
+            if !removed.map(|status| status.success()).unwrap_or(false) {
+                let _ = Command::new("ifconfig")
+                    .args(["lo0", "inet6", &rendered, "delete"])
+                    .status();
+            }
+            println!("TUN_IPV6_SMOKE: local_alias_removed lo0 inet6 {rendered}");
         }
         let _ = std::fs::remove_file(&self.conf);
         println!(
@@ -213,6 +226,11 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         if address.is_unspecified() || address.is_multicast() {
             bail!("--listen-address6 must be a concrete local IPv6 address");
         }
+        if address.is_loopback() {
+            bail!(
+                "--listen-address6 must not be ::1 for --forward-check; macOS treats loopback destination specially before the target TUN. Use a dedicated local ULA /128 alias (for example fd52:726f:7879::1)."
+            );
+        }
         Some(address)
     } else {
         None
@@ -228,6 +246,9 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     }
     if listen_address.is_some_and(|address| in_cidr(address, source_cidr)) {
         bail!("--listen-address6 must be outside --source-cidr6");
+    }
+    if args.forward_check && Some(destination) != listen_address {
+        bail!("--forward-check requires --destination6 to equal --listen-address6");
     }
     if !in_cidr(inject_source, source_cidr) {
         bail!("--inject-source6 is outside --source-cidr6");
@@ -321,7 +342,30 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         previous_forwarding6,
         source_name: source_name.clone(),
         target_name: args.target_tun.as_ref().map(|_| target_name.clone()),
+        local_alias6: None,
     };
+    if let Some(address) = listen_address {
+        let rendered = format!("{address}/128");
+        let already_present = command_output("ifconfig", &["lo0"])
+            .map(|text| text.contains(&address.to_string()))
+            .unwrap_or(false);
+        if already_present {
+            println!("TUN_IPV6_SMOKE: local_alias_present lo0 inet6 {rendered}");
+        } else {
+            let output = Command::new("ifconfig")
+                .args(["lo0", "inet6", &rendered, "alias"])
+                .output()
+                .context("configure local IPv6 forward listener alias")?;
+            if !output.status.success() {
+                bail!(
+                    "ifconfig lo0 inet6 {rendered} alias failed: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
+            cleanup.local_alias6 = Some(address);
+            println!("TUN_IPV6_SMOKE: local_alias_added lo0 inet6 {rendered}");
+        }
+    }
     if let Ok(main_rules) = command_output("pfctl", &["-sr"]) {
         for line in main_rules.lines().take(8) {
             println!("TUN_IPV6_SMOKE: main_pf_rule {line}");
@@ -635,6 +679,7 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         if !last_error.is_empty() {
             println!("TUN_IPV6_SMOKE: forward_state_error={last_error}");
         }
+        print_pf_rules("after_inject");
         if synthetic_received {
             bail!(
                 "injected IPv6 packet was delivered locally from the synthetic source; route-to did not steer it into target TUN {target_name}"

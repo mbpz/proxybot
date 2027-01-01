@@ -468,7 +468,8 @@ forward_gateway_ipv6_check() {
   fi
   if run_timeout 30 "$BIN" tun-ipv6-smoke \
     --target-tun "$target_tun" --target-peer fd50:726f:7879::2 \
-    --forward-check --destination6 ::1 --state-file "$STATE_FILE" --timeout-ms 8000 \
+    --forward-check --destination6 fd52:726f:7879::1 \
+    --listen-address6 fd52:726f:7879::1 --state-file "$STATE_FILE" --timeout-ms 8000 \
     >"$LOG_DIR/forward-gateway-ipv6.log" 2>&1 \
     && grep -q '^TUN_IPV6_SMOKE_RESULT: PASS$' "$LOG_DIR/forward-gateway-ipv6.log"; then
     pass "$phase: IPv6 UDP metadata datagram forwarded through production sing-box to local IPv6 listener on $target_tun"
