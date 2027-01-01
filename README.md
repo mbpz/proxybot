@@ -132,80 +132,40 @@ the query only stats/probes and never starts/stops, elevates or prints secrets
 
 ## Quick start
 
-```bash
-proxybot start
-```
+Desktop and Lite are independent editions. Pick **one**; either one provides
+both ordinary modes, and neither requires the other to be installed.
 
-ProxyBot prints the addresses to use:
+| Edition | Current download | Host support |
+| --- | --- | --- |
+| **Lite** | [`minimal-v2.3.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.0) | macOS arm64/x64 and Windows x64 |
+| **Desktop** | [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2) | macOS arm64 unsigned Preview; includes its engine and Gateway sidecar |
 
-```text
-Web UI          http://127.0.0.1:8899
-Explicit proxy  <LAN IP>:8088
-CA page         http://<LAN IP>:8090/
-```
+### Use it in four steps
 
-1. Connect the phone to the same Wi-Fi. In the Web UI **Setup** tab, scan the
-   **public CA QR code** with the phone camera to open the public CA page
-   (`http://<LAN IP>:8090/`), tap **Download CA certificate**, then **manually
-   install/trust** `ca.crt`:
-   - iOS: Settings → General → VPN & Device Management → install the profile,
-     then Settings → General → About → Certificate Trust Settings → full trust
-     for “ProxyBot Local CA”.
-   - Android (tested Xiaomi/MIUI Android 13 path): Settings → Security → More
-     security settings → Encryption & credentials → Install a certificate → CA
-     certificate; confirm “ProxyBot Local CA” under Trusted credentials → User
-     (other OEM menus may differ).
-2. Change only the phone's Wi-Fi settings: for the default explicit proxy set
-   Wi-Fi → Configure proxy → Manual → `<LAN IP>:8088`, leaving Router/Gateway
-   and DNS unchanged and keeping IP settings on DHCP/Automatic. (Optional macOS
-   Beta Wi-Fi-only Gateway: on tested Xiaomi/MIUI Android 13 enter Wi-Fi details
-   → IP settings → Static, fill an unused same-subnet phone IP, Router/Gateway =
-   Mac LAN IP, DNS = the router/DHCP value, HTTP proxy = Off and VPN = Off;
-   restore DHCP/Automatic after testing. It requires root/TUN/pf and separately
-   installed GPL-3.0 sing-box — see [Gateway Beta](docs/gateway-beta.md).)
-3. Browse to `https://example.com`; traffic appears in the **Live** tab. Only
-   transfer public `ca.crt`; never share `ca.key`, private keys or peer configs.
+1. **Start the host.** Keep it on the same Wi-Fi/LAN as the client. Lite HTTP
+   proxy is `proxybot start`; Desktop uses its Traffic/proxy controls. Ordinary
+   Gateway currently needs a macOS host with administrator/TUN/pf support and an
+   external GPL-3.0 `sing-box`; start it from Desktop **Gateway** or Lite
+   `gateway start`. Read the Host IP and proxy port (`8088`) from the app.
+2. **Download and trust the CA on the client.** Open
+   `http://<Host IP>:8090/`, download the public `proxybot-ca.crt`, and trust it
+   in the client OS. Never copy `ca.key`.
+3. **Choose one client mode.**
 
-The explicit proxy does not change the host computer's routing. A stopped
-ProxyBot only affects applications configured to use it.
+   | Mode | Client configuration |
+   | --- | --- |
+   | **HTTP proxy** | Set proxy to `<Host IP>:8088`; leave IP, gateway and DNS automatic. |
+   | **Wi-Fi-only Gateway** | Use an unused same-subnet static IP, set Router/Gateway to `<Host IP>` and DNS to the router DNS, turn proxy/VPN off, then restore DHCP after testing. |
 
-### Android HTTPS / user CA notes
+4. **Verify and restore.** Open `https://example.com`; a trusted, non-pinned app
+   should appear in Traffic. Stop the host proxy/Gateway, turn the client proxy
+   off or restore DHCP/Automatic, and remove the test CA when finished.
 
-ProxyBot installs its CA on Android as a **user CA**; no root is required, and
-the current Preview/CLI does not automatically install it as a system root CA.
-Install path tested on Xiaomi/MIUI Android 13: **Settings → Security → More
-security settings → Encryption & credentials → Install a certificate → CA
-certificate**; confirm `ProxyBot Local CA` under **Trusted credentials → User**
-(other OEM menus may differ).
-
-- **User CAs are client-specific.** Only clients that choose to trust user CAs
-  honor it. Apps such as Chrome that honor user CAs can complete HTTPS
-  interception; MIUI/Xiaomi's built-in browser, some OEM browsers, system tools
-  (including system `curl` without flags), and certificate-pinning apps may
-  still warn (for example “not from a trusted authority” / “并非来自可信的授权
-  中心”), fail, or appear in Traffic only as TLS attempts. That is a client
-  trust/pinning limitation, not proof that the CA is missing.
-- **`--cacert` is diagnostic only.** `curl --cacert <ca.crt>` explicitly trusts
-  that one file for that one command (for example `http=200`, `ssl_verify=0` for
-  troubleshooting); it does not mean the Android browser or system trust store
-  trusts the CA. A system `curl` without `--cacert` exiting 60 is consistent
-  with that. Do not treat diagnostic success as system-wide trust.
-- **Do not weaken security.** Do not disable or ignore security warnings, and do
-  not root the phone to bypass them. If an app rejects the user CA, use a client
-  that honors user CAs, or configure passthrough for pinned apps; only test
-  devices/networks you own or are authorized to test.
-- **Cleanup:** remove `ProxyBot Local CA` from **Trusted credentials → User**,
-  restore the device Wi-Fi HTTP proxy to **Off/Automatic**, then stop/exit
-  ProxyBot on the Mac (and stop any Gateway session). **MIUI stale-proxy cache:**
-  if Xiaomi/MIUI still routes validation/traffic to an old proxy after the Wi-Fi
-  proxy is set to Off/None (toggling Wi-Fi may not clear it), reboot the phone
-  to clear the cached proxy, then confirm normal browsing.
-- **Observed validation (Xiaomi 10, Android 13):** `ProxyBot Local CA` was
-  visible under Trusted credentials → User; `curl --cacert` returned `http=200`
-  with `ssl_verify=0`; Desktop Traffic recorded `protocol=https status=200`;
-  MIUI's built-in browser still showed the untrusted-authority warning and
-  system `curl` without flags exited 60. See
-  [physical Android validation](docs/status/2026-12-26-physical-android-phone-validation.md).
+**OS-specific manual:** the [User Manual](docs/manual.md) gives separate core
+steps for **Android, iOS, Windows, macOS and Linux** under both **HTTP proxy**
+and **Gateway**. The tested device installs no ProxyBot app or VPN client.
+Linux distributions do not share one universal Wi-Fi/CA UI, so that section
+identifies GNOME/KDE and system/browser certificate handling explicitly.
 
 ## Web UI
 
