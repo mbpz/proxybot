@@ -25,16 +25,14 @@ Desktop 当前是未签名 Preview。正式安装包签名和自动升级尚未�
 ### Desktop：macOS Apple Silicon
 
 1. 打开 [Desktop 当前版本](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)，
-   下载 `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz` 和同名的 `.sha256` 文件。
+   只下载安装包 `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz`。GitHub Actions
+   已在发布前完成内部校验，对外 Release 不再附带单独的校验文件、manifest 或报告。
 2. 打开“终端”，执行：
 
    ```bash
    cd ~/Downloads
-   shasum -a 256 -c proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz.sha256
    tar -xzf proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz
    ```
-
-   第一行必须显示 `OK`。不是 `OK` 时删除下载文件并重新下载。
 
 3. 把解压得到的 `ProxyBot.app` 拖进“应用程序”。
 4. 直接打开 `ProxyBot.app`。当前 Preview 未签名，如果 macOS 因下载隔离阻止启动，在确认
@@ -52,25 +50,24 @@ Desktop 当前是未签名 Preview。正式安装包签名和自动升级尚未�
 
 ### Lite：macOS 或 Windows
 
-**macOS：**打开“终端”，执行：
+**macOS：**从 [Lite 当前版本](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)
+下载匹配的安装包：Apple Silicon 使用 `proxybot-min-aarch64-apple-darwin.tar.gz`，
+Intel 使用 `proxybot-min-x86_64-apple-darwin.tar.gz`。打开“终端”，进入下载目录并执行：
 
 ```bash
-curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot --version
-proxybot start
+cd ~/Downloads
+tar -xzf proxybot-min-aarch64-apple-darwin.tar.gz
+./proxybot --version
+./proxybot start
 ```
 
 `proxybot start` 会启动 HTTP 代理并打开浏览器控制页。保持这个终端窗口运行。
 
 **Windows x64：**从 [Lite 当前版本](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)
-下载 `proxybot-min-x86_64-pc-windows-msvc.zip` 和 `.sha256` 文件。打开 PowerShell，进入下载
-目录后执行：
+下载 `proxybot-min-x86_64-pc-windows-msvc.zip`。打开 PowerShell，进入下载目录后执行：
 
 ```powershell
 $zip = 'proxybot-min-x86_64-pc-windows-msvc.zip'
-$expected = (Get-Content "$zip.sha256").Split(' ')[0]
-$actual = (Get-FileHash -Algorithm SHA256 $zip).Hash
-if ($expected -ne $actual) { throw 'ProxyBot checksum mismatch' }
 Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs\ProxyBot" -Force
 & "$env:LOCALAPPDATA\Programs\ProxyBot\proxybot.exe" start
 ```

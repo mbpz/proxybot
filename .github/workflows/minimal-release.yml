@@ -251,7 +251,7 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Include the installer as a release asset
+      - name: Prepare internal installer and provenance verification inputs
         run: |
           set -eu
           cp minimal/install.sh release-assets/install.sh
@@ -295,4 +295,7 @@ jobs:
           name: ProxyBot CLI v${{ needs.validate.outputs.version }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: release-assets/*
+          files: |
+            release-assets/proxybot-min-aarch64-apple-darwin.tar.gz
+            release-assets/proxybot-min-x86_64-apple-darwin.tar.gz
+            release-assets/proxybot-min-x86_64-pc-windows-msvc.zip

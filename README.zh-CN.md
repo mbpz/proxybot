@@ -53,20 +53,18 @@ Gatekeeper 通过；已发布的 2.3.0 和 Preview 2 保持不变。
 
 ## 安装
 
-**macOS** — 下载匹配的发布包，校验 SHA-256，并安装到 `~/.local/bin`：
+**macOS** — 从 [`minimal-v2.3.1` Release](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)
+下载匹配的安装包：Apple Silicon 使用 `proxybot-min-aarch64-apple-darwin.tar.gz`，
+Intel 使用 `proxybot-min-x86_64-apple-darwin.tar.gz`。解压后直接运行：
 
 ```bash
-curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot --version
+tar -xzf proxybot-min-aarch64-apple-darwin.tar.gz
+./proxybot --version
+./proxybot start
 ```
 
-最新**已发布**的 **2.3.1** 是包含 M1 覆盖基础与 Rust WireGuard Gateway RC 的未签名开源社区版。
-如需固定版本，可在运行安装脚本时设置 `PROXYBOT_VERSION=2.3.1`：
-
-```bash
-curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot --version                     # 预期：proxybot 2.3.1
-```
+GitHub Actions 会在发布前完成内部校验。对外 Release 只保留安装包；校验文件、
+manifest、SBOM、许可证报告和签名报告继续作为 CI 内部验证工件。
 
 仍可通过 `sh minimal/package.sh` 从源码构建；历史 `2.1.1` 资产不变且早于 Gateway。
 
@@ -75,8 +73,8 @@ staple 或 Gatekeeper 验证。arm64 上 Rust 链接器可能附带 ad-hoc 链�
 （不是 Apple 签名）；Gatekeeper 可能按下载路径/策略警告或阻止，请勿关闭
 Gatekeeper。详见 [Gateway 社区发布说明](docs/gateway-release-notes.md)。
 
-**Windows x64** — 从[最新 Release](https://github.com/mbpz/proxybot/releases)下载
-ZIP 和 `.sha256`，校验后解压，并运行 `proxybot.exe start`。完整 PowerShell
+**Windows x64** — 从 [`minimal-v2.3.1` Release](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)
+下载 ZIP，解压后运行 `proxybot.exe start`。完整 PowerShell
 命令见 [Windows 安装说明](minimal/README.md#windows-x64)。
 
 **Desktop Preview（macOS arm64）** — 未签名的

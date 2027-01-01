@@ -67,23 +67,20 @@ sensitive.
 
 ## Install
 
-**macOS** — downloads the matching release archive, verifies SHA-256, and
-installs to `~/.local/bin`:
+**macOS** — download the matching package from the
+[`minimal-v2.3.1` release](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1):
+`proxybot-min-aarch64-apple-darwin.tar.gz` for Apple Silicon or
+`proxybot-min-x86_64-apple-darwin.tar.gz` for Intel, extract it, then run:
 
 ```bash
-curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot --version
+tar -xzf proxybot-min-aarch64-apple-darwin.tar.gz
+./proxybot --version
+./proxybot start
 ```
 
-The latest **published** `2.3.1` release is an unsigned open-source community
-build including the M1 coverage foundations and Rust WireGuard Gateway RC.
-For reproducible installation, pin `PROXYBOT_VERSION=2.3.1` if the moving
-`latest` channel is not desired:
-
-```bash
-curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot --version                     # expected: proxybot 2.3.1
-```
+GitHub Actions verifies the package internally before publication. The public
+Release intentionally contains only installation archives; checksums, manifest,
+SBOM, license reports and signing reports remain CI verification artifacts.
 
 Source builds remain available through `sh minimal/package.sh`; historical
 `2.1.1` assets remain unchanged and predate Gateway.
@@ -94,9 +91,9 @@ arm64 Rust linker may attach an ad-hoc linker signature (not Apple signing);
 Gatekeeper may warn or block depending on download path/policy — do not disable
 Gatekeeper. See [Gateway community release notes](docs/gateway-release-notes.md).
 
-**Windows x64** — download the ZIP and `.sha256` from the
-[latest release](https://github.com/mbpz/proxybot/releases), verify the
-checksum, extract it, and run `proxybot.exe start`. See the
+**Windows x64** — download the ZIP from the
+[`minimal-v2.3.1` release](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1),
+extract it, and run `proxybot.exe start`. See the
 [Windows instructions](minimal/README.md#windows-x64) for the exact PowerShell
 commands.
 

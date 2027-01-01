@@ -316,6 +316,29 @@ if not any("Re-verify tag immediately before publishing" in name for name in pna
     raise SystemExit("publish job missing tag re-verification")
 if publish.get("needs") != ["validate", "supply-chain", "build", "build-windows"]:
     raise SystemExit("publish job dependencies changed unexpectedly")
+release_steps = [
+    step for step in publish.get("steps", [])
+    if "softprops/action-gh-release" in str(step.get("uses", ""))
+]
+if len(release_steps) != 1:
+    raise SystemExit("publish job must have exactly one GitHub Release step")
+published = [
+    line.strip()
+    for line in str(release_steps[0].get("with", {}).get("files", "")).splitlines()
+    if line.strip()
+]
+expected_published = [
+    "release-assets/proxybot-min-aarch64-apple-darwin.tar.gz",
+    "release-assets/proxybot-min-x86_64-apple-darwin.tar.gz",
+    "release-assets/proxybot-min-x86_64-pc-windows-msvc.zip",
+]
+if published != expected_published:
+    raise SystemExit(
+        "public CLI Release must contain only the three installation archives: "
+        f"{published!r}"
+    )
+if any(".sha256" in item or "manifest" in item or item.endswith(".sh") for item in published):
+    raise SystemExit("verification sidecars/scripts must not be public installation assets")
 
 if "macos-sign-and-notarize" in trial_text or "MACOS_DEVELOPER_ID" in trial_text or "secrets." in trial_text:
     raise SystemExit("trial workflow must stay unsigned/read-only and never reference signing secrets")

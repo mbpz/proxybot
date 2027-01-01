@@ -11,6 +11,16 @@ hosted CI and the annotated tags are pushed.
 
 Both annotated tags must point at the same final commit on `main`.
 
+## Public download boundary
+
+- Lite publishes only `proxybot-min-aarch64-apple-darwin.tar.gz`,
+  `proxybot-min-x86_64-apple-darwin.tar.gz` and
+  `proxybot-min-x86_64-pc-windows-msvc.zip`.
+- Desktop publishes only `proxybot-desktop-*-preview-*.tar.gz`.
+- Checksums, installer scripts, provenance manifests, SBOM, license reports,
+  signing reports and compile-boundary records remain CI verification inputs and
+  are not attached to the public GitHub Release.
+
 This patch keeps the 2.3.0 capture, Gateway and WireGuard behavior and changes
 the beginner-facing product flows:
 
