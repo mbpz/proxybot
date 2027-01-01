@@ -18,15 +18,19 @@ A separate Rune-based native desktop client shares `proxybot-core` and
 outside the Apple App Store; community macOS artifacts are unsigned, not
 Developer ID signed and not notarized (ADR-0020).
 
-**Release status:** This source is prepared for **ProxyBot CLI 2.3.1** at
-`minimal-v2.3.1` and **ProxyBot Desktop 0.0.2 Preview 3** at
-`desktop-v0.0.2-preview.3`. The Desktop package bundles the same-commit Lite
-2.3.1 Gateway sidecar. Publication is performed only by pushing those tags to
-the GitHub Actions release workflows; exact run and artifact evidence is
-recorded in the release report after publication. Both are unsigned
-open-source community builds outside the App Store; no Apple Developer ID
-signing, notarization or Gatekeeper acceptance is claimed. The published
-2.3.0 and Preview 2 tags remain immutable.
+**Release status:** **ProxyBot CLI 2.3.1** is published at
+[`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)
+and **ProxyBot Desktop 0.0.2 Preview 3** is published as an unsigned prerelease
+at [`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3).
+Both tags point at commit `8b198bfe64dd522fab857a9bf60aa1d65d67a693`; GitHub
+Actions runs `53118834055` and `53118833962` succeeded. Desktop bundles the
+same-commit Lite 2.3.1 Gateway sidecar. The public Releases contain only four
+installation archives in total (three Lite, one Desktop); exact checksums and
+verification evidence are in the
+[release report](docs/release-2.3.1-preview3.md). Both are unsigned open-source
+community builds outside the App Store; no Apple Developer ID signing,
+notarization or Gatekeeper acceptance is claimed. The published 2.3.0 and
+Preview 2 tags remain immutable.
 
 Use ProxyBot only on devices, applications, and networks you own or are
 authorized to test. Captured traffic, private keys, and certificates are

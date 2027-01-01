@@ -7,11 +7,12 @@ release run `51887485377` passed validate/Windows x64/macOS x64, while the arm64
 `macos-14` build was cancelled twice before runner allocation and publish was
 skipped. This checklist covers historical 2.1.1 release evidence (the pushed 2.1.0 tag remains
 unreleased) and the **published 2.3.0 / Desktop Preview 2 sections below**.
-Latest published Lite release is **2.3.0** (`minimal-v2.3.0`, 2027-01-01T06:58:33Z);
-the current Desktop is unsigned prerelease `desktop-v0.0.2-preview.2` from the
-same commit. Historical 2.2.0, 2.1.1 and 2.0.0 releases remain unchanged.
-Source version is **2.3.0** and includes the M1 coverage foundations, shared
-Lite/Desktop profile inputs and the Rust WireGuard Gateway RC.
+Latest published Lite release is **2.3.1** (`minimal-v2.3.1`,
+2027-01-01T09:38:38Z); the current Desktop is unsigned prerelease
+`desktop-v0.0.2-preview.3` from the same commit. Historical 2.3.0, Preview 2,
+2.2.0, 2.1.1 and 2.0.0 releases remain unchanged. Source version is **2.3.1**
+and includes the M1 coverage foundations, shared Lite/Desktop profile inputs,
+the Rust WireGuard Gateway RC and simplified beginner onboarding.
 
 Gateway is Beta. The items below are the evidence/release gates, not a wish
 list; normally every blocking gate must pass before a general-availability
@@ -32,6 +33,31 @@ block unsigned downloads; no frictionless Gatekeeper claim is made. The 2.1.1
 items below are historical/scoped release evidence; the current closure policy
 and MIN-23/MIN-24/MIN-26/MIN-15 decisions are recorded in ADR-0020 and
 `docs/status/2026-12-27-gateway-opensource-closure.md`.
+
+## 2.3.1 release — published `minimal-v2.3.1` and `desktop-v0.0.2-preview.3`
+
+- [x] **One final commit / two channels:** annotated `minimal-v2.3.1` and
+  `desktop-v0.0.2-preview.3` peel to
+  `8b198bfe64dd522fab857a9bf60aa1d65d67a693`; Lite version/lock is `2.3.1`,
+  Desktop remains `0.0.2` with Preview number 3.
+- [x] **Pre-tag CI:** release PR #121 passed all 9 checks on `a0d10c5`, including
+  Minimal macOS/Windows tests, supply chain and release contracts. Generated
+  Lite license inventory/SBOM/notice metadata was refreshed for 2.3.1.
+- [x] **Lite publication:** run `53118834055` succeeded and published the
+  non-draft/non-prerelease `ProxyBot CLI v2.3.1` at
+  2027-01-01T09:38:38Z with exactly three installation archives.
+- [x] **Desktop publication:** run `53118833962` succeeded and published the
+  unsigned prerelease `desktop-v0.0.2-preview.3` at
+  2027-01-01T09:44:47Z with exactly one installation archive bundling the
+  Lite 2.3.1 Gateway sidecar.
+- [x] **Downloaded-asset verification:** all four assets matched GitHub Release
+  API SHA-256 digests; extracted Lite arm64 and Desktop sidecar both reported
+  `proxybot 2.3.1`, and Desktop reported bundle version `0.0.2`.
+- [x] **Public download simplification:** checksum sidecars, release-hosted
+  scripts, manifests, SBOM, license reports, signing reports and compile-boundary
+  records remain CI inputs and are not public Release assets.
+- [x] **Evidence:** `docs/release-2.3.1-preview3.md`; no physical-device or
+  Apple signing/notarization acceptance is inferred.
 
 ## 2.3.0 release — published `minimal-v2.3.0` and `desktop-v0.0.2-preview.2`
 
