@@ -1,10 +1,10 @@
 {
   "schema": "t14-dependency-ledger/v1",
-  "linear_snapshot_at": "2026-12-31T08:14:00Z",
-  "linear_snapshot_source": "Linear RetrieveEntities read-only snapshot by DSH session D15; Linear remains authoritative and this file is not a signoff.",
-  "updated_at": "2027-01-01T09:11:00+08:00",
-  "updated_by": "DSH lead agent (Linear statuses verified 2027-01-01; Codex supervisor owns final ledger/signoff)",
-  "all_required_done": false,
+  "linear_snapshot_at": "2027-01-01T02:40:00Z",
+  "linear_snapshot_source": "Codex supervisor verified MIN-86 Done under approved M1; Linear remains authoritative and final T14 attestation/root-gate signoff is still pending.",
+  "updated_at": "2027-01-01T10:40:00+08:00",
+  "updated_by": "Codex supervisor (MIN-86 M1 signoff; T14 remains pending owner attestation and full root gate)",
+  "all_required_done": true,
   "issues": {
     "MIN-68": {
       "title": "Device matrix (Lite/Desktop × proxy/gateway, CA QR/manual)",
@@ -120,9 +120,9 @@
     },
     "MIN-86": {
       "title": "T15 full-traffic scope gap and bypass acceptance",
-      "status": "In Progress",
-      "linear_updated_at": "2026-12-31T08:14:50.977Z",
-      "evidence": "docs/status/2026-12-31-min86-t15-closeout.md; PR #87/#91/#98/#104 merged; PR #105 IPv6 forward probe pending final root; real IPv6 LAN/phone IPv6 and remaining M1 evidence not complete.",
+      "status": "Done",
+      "linear_updated_at": "2027-01-01T02:39:00Z",
+      "evidence": "Codex supervisor signed MIN-86 Done under owner-approved M1: PR #107 merge 82a6648, PR #109 merge a506916; final head 846d5c4 root 53075650377 PASS=280/FAIL=0 with verified ICMP reply and temporary-route cleanup; real-phone IPv6 and unexecuted per-class matrix remain documented boundaries, not PASS.",
       "blocks_t14": true,
       "verified_at": "2027-01-01"
     }
