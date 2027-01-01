@@ -1,20 +1,62 @@
 # Desktop Productization 验收报告（MIN-100 / 产品化-07）
 
-状态：**BLOCKED（最终 CI 工件未生成；本地自动化证据见下）**
-日期：2027-01-01
-范围：MIN-94..99 的收口验收。原则：只用 **GitHub Actions 产出的最终工件** 在干净 macOS 上验收；本地只做源码、调试测试、格式检查和已有工件只读核对。未执行项明确写 `BLOCKED`/`UNEXECUTED`，不以未签名 Preview 或源码树运行冒充正式产品。
+状态：**CI-only 完整打包 dry-run PASS；最终稳定发行物/签名/公证/真机/干净环境用户旅程仍 BLOCKED**
+报告更新：2027-01-01（第 2 轮，MIN-93 P0 集成与真实工件）
+范围：MIN-94..99 收口验收。原则：只用 **GitHub Actions 产出的工件** 做验收；本地只做源码、调试测试、格式检查和已有工件的只读核对。未执行项明确写 `BLOCKED`/`UNEXECUTED`，不以未签名 Preview 或源码树运行冒充正式产品。
 
-## 1. 工件与门禁现状
+## 1. 本轮完成情况（P0 闭环）
 
-| 检查 | 结果 | 证据 |
-| --- | --- | --- |
-| 本次 MIN-94..99 提交的 CI 工件 | **BLOCKED** | 分支 `dsh-15c80e2e-a041` 仅在隔离工作树提交，尚未 push/开 PR/触发 CI；CI 只在 tag/PR 流程产出工件 |
-| 最近已发布 Desktop 工件 | 仅旧版 Preview | `desktop-v0.0.2-preview.2`（2027-01-01T07:01:35Z，UNSIGNED/NOT NOTARIZED），早于本次产品化提交，不含 MIN-96..99 变更 |
-| 官方签名/公证凭据 | **BLOCKED** | 本机无 Apple Developer ID/notarization 凭据；仓库策略要求 GitHub Actions 凭据门禁 |
-| 本地 release 构建/打包 | 未执行（遵守策略） | 仅运行源码与调试测试 |
-| GPL-3.0 sing-box 分发法律确认 | **BLOCKED** | MIN-96 已加入许可证文本、第三方声明与对应源码提供说明；最终分发路径需产品经理/监督者确认 |
+### 1.1 分支整合与 PR
 
-## 2. 本次已执行的自动化验证（源码树，仅调试/单测）
+- 隔离工作树：`/Users/doug/ai/system/proxybot/.agents/worktrees/dsh-15c80e2e-a041`，分支 `dsh-15c80e2e-a041`。
+- 已整合 `origin/main` 的 `2123568`（PR #120 onboarding 简化），并在 main 前进到 `8b198bf`（PR #121 / 2.3.1 Preview 3 发布线）后再次合并以保持无冲突；合并提交 `4f5f9dd`、`f770b7d`。
+- 冲突解决（`desktop/src/components.rs`、`guide.rs`、`tests.rs`）：保留本轮产品化向导结构（四条步骤、目标自动选模式、禁用工程术语），其简化 onboarding 目标取代旧长指南；保留 PR #120 的 Lite Web 简化与文档改动；`desktop-preview-release.yml` 保留 main 的“只发布安装归档”语义，同时保留 GPL-3.0 材料说明并修正源材料可获取性措辞。
+- Draft PR **#122**：https://github.com/mbpz/proxybot/pull/122 ，基于 `main`；本轮结束前状态 **`MERGEABLE` / `CLEAN`**（所有现有检查通过）。未合并、未打 tag、未创建/修改 Release。
+
+### 1.2 CI-only Desktop 打包 dry-run（真实执行）
+
+- 新增 `.github/workflows/desktop-package-dryrun.yml`：仅 `workflow_dispatch` 或带 `package-dryrun` label 的 PR 触发；`permissions: contents: read`；无 `contents: write`、无 publish/tag/Release 步骤、无 secrets；`retention-days: 7`。
+- 实际执行：**run `53125513831` — SUCCESS**，commit `e8ca18f6887a81f6887c9d8e944d021dee5496f3`，event `pull_request`：
+  - run URL: https://github.com/mbpz/proxybot/actions/runs/53125513831
+  - artifact 1: `desktop-package-dryrun-macos-arm64`（id `18396212528`，46,332,954 bytes，expires 2027-01-08）
+  - artifact 2: `desktop-package-dryrun-supply-chain`（id `18396725445`，539,164 bytes，expires 2027-01-08）
+  - synthetic identity 仅传给 packager：`desktop-v0.0.2-preview.9999`；已确认远端不存在该 tag（`git ls-remote --tags` 计数 0），`DRY-RUN-METADATA.json` 记录 `published=false`、`tagCreated=false`。
+- 该 run 前两次真实失败与修复（均已提交并有 contract 断言）：
+  1. `53118360557`：gateway host sidecar 是 Lite CLI，`proxybot --version` 报 `2.3.1`，而 pin 以 desktop 版本 `0.0.2` 预期。修复：pin 改为 `versionSource=minimal-package` + 显式 `version=2.3.1`，生成/校验与 `minimal/Cargo.toml` 保持一致，不一致时 pin 校验失败。
+  2. `53120622686`：packager 拒绝 `preview.0`（`TAG_RE` 要求 `preview.N` 且 N≥1）。修复：合法但故意未发布的 `preview.9999`，并增加 contract 断言该 synthetic identity 通过 packager 的 `parse_tag`/`validate_identity`，且 workflow 无发布/tag/Release/secrets 动作。
+  3. 另在只读工件核对中发现 `DRY-RUN-CHECKSUMS.sha256` 把未作为顶层上传的中间目录 `ProxyBot.app/` 纳入（230 个不可读条目）。修复：checksums 仅覆盖实际上传文件，contract 断言禁止回归；`53125513831` 的 229 条 checksum 全部 `OK`。
+
+### 1.3 只读工件核验（run 53125513831）
+
+下载命令（只读，不本地构建/打包）：
+
+```bash
+rm -rf /tmp/dsh-dryrun-53125513831
+mkdir -p /tmp/dsh-dryrun-53125513831
+gh run download 53125513831 --dir /tmp/dsh-dryrun-53125513831
+cd /tmp/dsh-dryrun-53125513831/desktop-package-dryrun-macos-arm64
+shasum -a 256 -c DRY-RUN-CHECKSUMS.sha256     # 229 entries, all OK, 0 FAILED
+shasum -a 256 -c proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz.sha256
+```
+
+核验结果：
+
+| 项目 | 结果 |
+| --- | --- |
+| `DRY-RUN-CHECKSUMS.sha256`（229 条，仅上传文件） | **PASS**（`shasum -a 256 -c` exit 0，0 FAILED） |
+| 安装归档 `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz` | **PASS**，SHA-256 `7a095c8bd4a6bb3c79798f9849ee94b642c27fb7428f7d36cf3f012c1fb8cd9b`（与 `.sha256` sidecar 一致） |
+| `release-manifest.json` | **PASS**，SHA-256 `677d5d5568ea1928ea70487a0efe2813b762936aff75ac0bc6259f406aa957e4`；release.tag=`desktop-v0.0.2-preview.9999`、version `0.0.2`、channel `preview`、commit `e8ca18f…`；bundle `com.proxybot.desktop` / `0.0.2` |
+| 归档结构 | **PASS**：453 entries，无绝对路径/`..`；含 `ProxyBot.app/Contents/{Info.plist,MacOS/ProxyBot,Resources/bin/proxybot,Resources/bin/sing-box,Resources/runtime/bundled-runtime.manifest.json,Resources/licenses/SING-BOX-*,Resources/_CodeSignature/CodeResources}` |
+| 运行时清单 `bundle.bundledRuntime.manifestSha256` | **PASS**：`2c1cdd21823b3840b76a7ec4b94eb42a15e09c50e5d1378c8ba06daae8399b39` 与解包文件一致 |
+| 组件 `proxybot-gateway-host` | **PASS**：version `2.3.1`、arch `arm64`、bytes `10463056`、sha256 `83eb28df380230e8c24f0655ff85309986ef9c71c6af57e379583dc414557fd2`，MIT；`proxybot --version` 输出 `proxybot 2.3.1` |
+| 组件 `sing-box` | **PASS**：version `1.14.4`、revision `c005f35300ce76427dc285481ec5695f5b179cd2`、tags `with_gvisor,with_quic`、Go `go1.26.10 darwin/arm64`、arch `arm64`、bytes `41099074`、sha256 `c2ddaa009338f7900a472eadeb6189040aa65b996a5291276bea87aa2c52e634`，GPL-3.0-only；`sing-box version` 输出与清单一致 |
+| 运行时验收命令 | `python3 desktop/scripts/check_bundled_runtime.py verify --resources-dir <extracted>/ProxyBot.app/Contents/Resources --desktop-version 0.0.2` → `BUNDLED_RUNTIME_VERIFY_OK: components=2 arch=arm64` |
+| GPL-3.0 许可证/第三方声明/源提供材料 | **PASS**（随包存在）：`licenses/SING-BOX-GPL-3.0.txt`、`SING-BOX-NOTICES.md`、`SING-BOX-SOURCE-OFFER.md`、`LICENSE`、`THIRD_PARTY_*`、`THIRD_PARTY_SBOM.cdx.json`；`licenses/texts/**` 均在归档中 |
+| 对应源码归档 `sing-box-1.14.4-source.tar.gz` | **PASS**：1,985,105 bytes，SHA-256 `758ebad0224d5fa38c03caf450ebf8da389a3b8b36dcf6418ca28e48bcf6ed9d`，与 release-manifest `bundle.bundledRuntime.sourceArchive` 一致；1769 entries，全部以 `sing-box-1.14.4/` 前缀、含 `LICENSE` 与 `cmd/sing-box/main.go` |
+| 签名状态（仅记录，不冒充正式签名） | ad-hoc bundle signature：`codesign --verify --deep --strict` → valid on disk / satisfies Designated Requirement；`Identifier=com.proxybot.desktop`、`Signature=adhoc`、`TeamIdentifier=not set`；`developerIdSigned=false`、`notarized=false`、`gatekeeper=false` |
+| 上传工件有效期 | 7 天后（2027-01-08）自动过期；本次只读核验在 `/tmp/dsh-dryrun-53125513831` 进行，未提交任何二进制/工件到仓库 |
+
+## 2. 源码树自动化验证（本轮复跑/相关）
 
 | 命令 | 结果 |
 | --- | --- |
@@ -23,37 +65,39 @@
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib rules::tests` | **4 passed** |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib metadata_only_rule_switch` | **1 passed**（真实捕获运行时：仅元数据不保存请求/响应体、转发不变） |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib installed_service_policy` | **1 passed** |
-| `cargo check --locked --manifest-path desktop/Cargo.toml` | 0 errors |
-| `cargo check --locked --manifest-path crates/proxybot-engine/Cargo.toml --all-targets` | 通过（12 crates） |
-| `python3 -m py_compile ...` / 打包契约 fixture | MIN-96 在 `.github/scripts/test-desktop-release-contract.sh` 中用假 fixture 验证缺件/篡改/许可证门禁（仅 contract test，**不是**真实 release 工件） |
+| `cargo fmt --check`（desktop + engine） | **PASS** |
+| `bash .github/scripts/test-desktop-release-contract.sh` | **PASS=38**（fixture-only contract test：synthetic dry-run identity、workflow 无发布/tag/Release/secrets、缺件/篡改/许可证/源码包/checksum 范围断言；**不是**真实 release 工件） |
+| `python3 desktop/scripts/check_bundled_runtime.py pin` | `BUNDLED_RUNTIME_PIN_OK: sing-box=1.14.4 revision=c005f353… tags=with_gvisor,with_quic arch=arm64 components=2`（sidecar pin 2.3.1 与 minimal 一致） |
+| 本地 release 构建/打包 | **未执行**（遵守 GitHub Actions only 策略） |
 
-> engine 全量测试中常见环境依赖失败：`gateway::wireguard_daemon::tests::{stop_does_not_signal_a_reused_or_foreign_pid, profile_stop_and_status_are_confined_and_never_signal_other_profiles}` 因本机测试环境无法 capture canonical command for pid 失败；与本次改动文件无关（未修改 wireguard_daemon）。CLI/Lite Windows 边界不在本次 Desktop 验收范围。
+> 说明：engine 全量测试中仍有 2 个既有环境依赖失败（`gateway::wireguard_daemon::tests::{stop_does_not_signal_a_reused_or_foreign_pid, profile_stop_and_status_are_confined_and_never_signal_other_profiles}`，需要本机 pid/ps 权限）；与本次改动文件无关（未修改 wireguard_daemon）。CLI/Lite Windows 边界不在本次 Desktop 验收范围。
 
-## 3. 三条用户旅程验收矩阵
+## 3. 三条用户旅程验收矩阵（真实产品验收仍未完成）
 
-| 旅程 | 自动化/模型证据 | 干净 macOS + 最终 CI 工件 | 结论 |
+| 旅程 | 自动化/模型证据 | 干净 macOS + 真实设备/最终稳定工件 | 结论 |
 | --- | --- | --- | --- |
-| A. 调试网页/App 请求（HTTP 代理） | headless：首页目标选择→自动选 HTTP 代理→四步向导→测试连接（仅真实观察到新请求才通过）→停止并恢复（真实 Disconnect 后才显示已停止）；全部 163 测试通过 | **UNEXECUTED**（无最终工件） | 自动化 PASS；工件验收 **BLOCKED** |
-| B. 不读取代理的 App/整台设备（局域网透明网关） | 向导授权/运行时门禁模型 PASS；规则预设拒绝/生效矩阵 PASS；host_service 状态机/恢复/卸载假系统测试 42 passed；真实 sing-box 需 root/TUN/pf 的端到端 **UNEXECUTED** | **UNEXECUTED**（无最终工件、无真实手机、无 root/TUN/pf 验收） | 自动化 PASS；端到端 **BLOCKED** |
-| C. 跨网络接入（WireGuard） | 向导客户端要求/握手未知不显示成功 PASS；helper 协议 15 passed；真实手机导入配置/上线/捕获端到端 **UNEXECUTED** | **UNEXECUTED**（无最终工件、无真实手机） | 自动化 PASS；真机 **BLOCKED** |
+| A. 调试网页/App 请求（HTTP 代理） | headless：首页目标选择→自动选 HTTP 代理→四步向导→测试连接（仅真实观察到新请求才通过）→停止并恢复（真实 Disconnect 后才显示已停止）；desktop 163+8 测试通过 | 已核验 CI dry-run 工件包含应用/运行时并可启动校验；但**未在干净 macOS 上按用户旅程手动执行**（安装、信任 CA、浏览器/API 走代理、捕获、恢复） | 自动化 PASS；真实旅程 **UNEXECUTED/BLOCKED** |
+| B. 不读取代理的 App/整台设备（局域网透明网关） | 向导授权/运行时门禁模型 PASS；规则预设拒绝/生效矩阵 PASS；host_service 状态机/恢复/卸载假系统测试 42 passed | 工件含 pinned sing-box 与 gateway sidecar；**未在真实 Mac 上以 root/TUN/pf + 真实手机验收**；真实系统授权未链接 | 自动化 PASS；真实旅程 **BLOCKED** |
+| C. 跨网络接入（WireGuard） | 向导客户端要求/握手未知不显示成功 PASS；helper 协议 15 passed | 工件含 gateway sidecar (WireGuard daemon)；**未用真实手机导入配置/握手/捕获验收** | 自动化 PASS；真机 **BLOCKED** |
 
 ## 4. 生命周期、升级/回滚、恢复与卸载
 
 | 项目 | 证据 | 结论 |
 | --- | --- | --- |
-| 首次授权（系统弹窗，无终端/sudo） | `host_service` 假系统状态机覆盖；`RealHostSystem::request_system_authorization` 当前返回 BLOCKED（未链接 SMAppService/Authorization Services） | **BLOCKED**（真实系统授权未链接） |
+| 首次授权（系统弹窗，无终端/sudo） | `host_service` 假系统状态机覆盖；`RealHostSystem::request_system_authorization` 返回 BLOCKED（未链接 SMAppService/Authorization Services） | **BLOCKED**（真实系统授权未链接） |
 | 睡眠/唤醒、Wi‑Fi/有线切换、LAN IP 变化收敛 | `host_service` 状态机 + 残差检查单元测试通过 | 自动化 PASS；真实 Mac **UNEXECUTED** |
 | helper 崩溃/应用崩溃恢复 | 状态机事件覆盖 `HelperCrashed`/`UncleanShutdownDetected`；真实权限清理未执行 | 自动化 PASS；真实 **BLOCKED** |
 | 旧版本 helper 升级/版本不匹配拒绝 | helper 协议版本/helper/runtime 版本匹配测试 15 passed；`launchd` plist 策略校验测试通过 | 自动化 PASS；真实升级 **UNEXECUTED** |
 | 卸载保留/删除数据 | 状态机 + `apply_data_policy` 假文件测试通过；真实服务卸载需系统授权 | 自动化 PASS；真实卸载 **BLOCKED** |
 | 停止幂等与恢复失败真实上报 | 状态机 + 残差报告测试通过；失败不显示成功 | PASS（自动化） |
 
-## 5. 需 Codex 复核后执行的外部步骤
+## 5. 仍需外部门禁 / Codex 复核步骤
 
-1. 审核并合并本次聚焦提交（或创建聚焦 PR），在 CI 产出包含内置 sing-box/网关 sidecar/许可证材料的新 Desktop 工件。
-2. 在干净 macOS（未安装 sing-box/WireGuard/开发工具）下载 CI 工件，按本报告第 3/4 节逐项执行三条旅程、升级/回滚、退出/崩溃恢复、卸载与残留检查。
-3. 提供 Apple Developer ID/notarization 凭据并完成签名/公证门禁；在此之前稳定版发布结论必须保持 **BLOCKED**，Preview 不得作为正式产品。
-4. 完成 GPL-3.0 分发/源码提供路径的内部确认（MIN-96 已提供许可证/第三方声明/源码提供说明，法律结论需产品经理/监督者确认）。
+1. **签名/公证**：本 dry-run 工件为 ad-hoc 签名 workflow artifact，**不是** Developer ID 签名/公证/stapler/Gatekeeper 验证的稳定产品。给出 Apple Developer ID/notarization 凭据并完成 stable 门禁前，稳定发布结论保持 **BLOCKED**。
+2. **GPL-3.0 法律确认**：许可证文本、第三方声明、对应源码归档与源提供说明已随 dry-run 工件生成并核验；当前 Preview 发布 workflow 按 main 要求只挂安装归档，对应源码保留在 CI 工件/源提供说明中。合格法律审查仍 **BLOCKED**，需产品经理/监督者确认。
+3. **真实产品验收**：由 Codex 在干净 macOS（不安装 sing-box/WireGuard/开发工具）用 CI 工件执行三条旅程、升级/回滚、退出/崩溃恢复、卸载残留检查；与真实手机（Wi‑Fi 透明网关/证书信任）验收分开记录。
+4. **P1 顺序（后续轮次）**：真实 SMAppService/Authorization Services + helper IPC/生命周期；连接测试改为可识别请求且失败不可手工绕过；设备选择器与真实规则；签名/升级/卸载和干净 Mac/真机验收。
+5. 当前未合并、未创建/修改 Preview 或稳定版 tag/Release；由 Codex 审核 PR #122 后决定合并与发布。
 
 ## 6. 已知限制与风险
 
@@ -62,4 +106,5 @@
 - 设备归属范围（Selected devices）已由引擎支持并生成真实 `--devices` 文件，但桌面界面尚无设备选择器，规则页显示为“可通过配置文件指定”，不提供会失败的假开关。
 - `block_quic`/设备范围修改在下次开始网关时生效；`content_mode`（仅元数据）对后续新请求即时生效，历史已保存内容不自动删除。
 - 透明网关/WireGuard 的 L3/L4 流证据固定仅元数据；HTTP/HTTPS 请求/响应体是否保存由“仅元数据”开关控制，HTTPS 明文仍依赖用户信任证书且无证书固定。
-- 本次未本地构建/打包 release；未合并、未打 tag、未发布稳定版。
+- `sing-box` 版本固定 1.14.4 / revision `c005f353…`；gateway sidecar 版本随 `minimal/Cargo.toml`（当前 2.3.1）并在 pin 中显式记录，`validate_pin` 会在漂移时失败。
+- dry-run 工件保留 7 天（workflow artifact），过期后需重新触发 CI；未在仓库提交任何生成二进制/工件/临时文件。
