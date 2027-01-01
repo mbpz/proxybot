@@ -2320,6 +2320,28 @@ if "secrets." in contract_workflow_text:
     raise SystemExit("contract test workflow must not reference secrets")
 if "cargo fetch --locked --manifest-path desktop/Cargo.toml" not in contract_workflow_text:
     raise SystemExit("contract test workflow must fetch locked Desktop inputs before offline metadata gates")
+contract_doc = yaml.safe_load(contract_workflow_text)
+contract_jobs = contract_doc.get("jobs") or {}
+sign_job = contract_jobs.get("stable-sign-fake-tools-sign") or {}
+sign_steps = sign_job.get("steps") or []
+if not any("desktop_stable_sign_functional_test.py" in str(s.get("run", ""))
+           and "--phase sign" in str(s.get("run", "")) for s in sign_steps):
+    raise SystemExit("contract workflow must run the functional fake-tools sign phase")
+if not any(str(s.get("uses", "")).startswith("actions/upload-artifact@") for s in sign_steps):
+    raise SystemExit("contract workflow must upload the fake-tools signed artifact")
+download_job = contract_jobs.get("stable-sign-fake-tools-download-verify") or {}
+download_steps = download_job.get("steps") or []
+if download_job.get("needs") != "stable-sign-fake-tools-sign":
+    raise SystemExit("fake-tools download verification must run in a separate dependent job")
+if not any(str(s.get("uses", "")).startswith("actions/download-artifact@") for s in download_steps):
+    raise SystemExit("fake-tools verify job must download the uploaded artifact")
+if not any("desktop_stable_sign_functional_test.py" in str(s.get("run", ""))
+           and "--phase verify-downloaded" in str(s.get("run", "")) for s in download_steps):
+    raise SystemExit("fake-tools download job must run the verify-downloaded phase")
+negative_job = contract_jobs.get("stable-sign-fake-tools-negative-regression") or {}
+if not any("desktop_stable_sign_test.py" in str(s.get("run", ""))
+           for s in negative_job.get("steps", [])):
+    raise SystemExit("contract workflow must run the full fake-tools negative/receipt suite")
 for path in paths.values():
     text = path.read_text()
     if "BEGIN PRIVATE KEY" in text or "BEGIN CERTIFICATE" in text:

@@ -102,10 +102,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f "$RUNNER_TEMP/downloaded-stable-fake/release-manifest.json"
+          test -f "$RUNNER_TEMP/downloaded-stable-fake/stable-fake-artifact/release-manifest.json"
           python3 .github/scripts/desktop_stable_sign_functional_test.py \
             --phase verify-downloaded \
-            --artifact-dir "$RUNNER_TEMP/downloaded-stable-fake" \
+            --artifact-dir "$RUNNER_TEMP/downloaded-stable-fake/stable-fake-artifact" \
             --report "$RUNNER_TEMP/stable-fake-verify-report.json"
       - name: Upload fake-tools verification report
         uses: actions/upload-artifact@v7
@@ -116,7 +116,7 @@ jobs:
 
   stable-sign-fake-tools-negative-regression:
     name: Stable signing fake-tools negative and receipt regression
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
