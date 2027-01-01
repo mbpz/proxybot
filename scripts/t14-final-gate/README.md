@@ -7,7 +7,7 @@ MIN-85 / FULLTEST-T14 的最终恢复与签收**可重复只读门禁**。它只
 ## 文件
 
 - `t14_final_gate.py`：门禁主脚本（Python 3 标准库；macOS）。
-- `test_t14_final_gate.py`：17 个单元测试（注入假命令/FakeRunner 与临时目录，无真实副作用）。
+- `test_t14_final_gate.py`：20 个单元测试（注入假命令/FakeRunner 与临时目录，无真实副作用）。
 - `baseline.template.json`：正式 profile 基线占位模板（真实基线生成后存仓库外，勿提交）。
 - `templates/owner-attestation.template.json`：机主标准 UI 操作证明模板。
 - `templates/dependency-ledger.template.json`：MIN-71/T14 依赖账本占位模板。
@@ -84,7 +84,8 @@ python3 -m unittest discover -s scripts/t14-final-gate -p 'test_*.py'
     `always_on_vpn_app=null`；Wi-Fi 已连接；当前保存网络 `IP assignment: DHCP`、
     `Proxy settings: NONE`，且无残留 `HTTP proxy:` 旧缓存字段；活动 Wi-Fi
     `VALIDATED`、`NOT_VPN`，默认网关/DNS/DHCP Server 一致且不是主机 LAN IP；
-    无 VPN NetworkAgentInfo/Transport；`/sdcard/Download` 无任何 proxybot 文件。
+    无 VPN NetworkAgentInfo/Transport；`/sdcard/Download` 无任何 proxybot 文件，且共享存储前
+    三层目录不存在 `proxybot*`/`pb-*` 测试工件（覆盖根目录遗留的 UIAutomator XML 等非下载文件）。
     不自动化任何 UI/弹窗/`BiometricPrompt`，不用 ADB 改网络/信任。
 11. `owner_attestation`：机主证明 JSON schema、serial、owner_confirmed、
     evidence_sanitized、no_secrets_included；用户 CA 清理后 ProxyBot Local CA=0、

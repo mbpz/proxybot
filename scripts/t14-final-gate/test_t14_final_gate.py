@@ -107,6 +107,13 @@ def success_handler(overrides=None):
                 return gate.Cmd(0, WIFI_CONNECTIVITY)
             if shell == ["ls", "-1", "/sdcard/Download"]:
                 return gate.Cmd(0, "Documents\npersonal-photo.jpg\n")
+            if (
+                len(shell) == 8
+                and shell[:6]
+                == ["find", "-L", "/sdcard", "-maxdepth", "3", "-iname"]
+                and shell[-1] == "-print"
+            ):
+                return gate.Cmd(0, "")
             return gate.Cmd(1, "", f"unhandled adb shell: {shell}")
         return None
 
@@ -478,6 +485,47 @@ class GateTests(unittest.TestCase):
             self.assertIn("expected DHCP", joined)
             self.assertIn("VALIDATED", joined)
             self.assertIn("host LAN IP", joined)
+
+    def test_phone_shared_storage_proxybot_artifacts_block(self):
+        def handler(argv):
+            if argv[0] == "adb" and len(argv) >= 4 and argv[1] == "-s":
+                shell = argv[4:]
+                if (
+                    len(shell) == 8
+                    and shell[:6]
+                    == ["find", "-L", "/sdcard", "-maxdepth", "3", "-iname"]
+                    and shell[-1] == "-print"
+                    and shell[-2] == "proxybot*"
+                ):
+                    return gate.Cmd(
+                        0,
+                        "/sdcard/proxybot-mi9-window.xml\n"
+                        "/sdcard/Download/proxybot-ca.crt\n",
+                    )
+                if (
+                    len(shell) == 8
+                    and shell[:6]
+                    == ["find", "-L", "/sdcard", "-maxdepth", "3", "-iname"]
+                    and shell[-2] == "pb-*"
+                ):
+                    return gate.Cmd(0, "/sdcard/pb-lite-probe-notes.txt\n")
+            return success_handler()(argv)
+
+        with tempfile.TemporaryDirectory() as td:
+            env = make_env(Path(td), handler=handler)
+            check = gate.Gate(env.cfg, env.runner, euid=0).check_phone()
+            self.assertFalse(check.ok)
+            self.assertIn(
+                "/sdcard/proxybot-mi9-window.xml",
+                check.evidence["shared_storage_proxybot_files"],
+            )
+            self.assertIn(
+                "/sdcard/pb-lite-probe-notes.txt",
+                check.evidence["shared_storage_proxybot_files"],
+            )
+            self.assertTrue(
+                any("shared storage still contains" in blocker for blocker in check.blockers)
+            )
 
     def test_phone_host_only_never_passes(self):
         with tempfile.TemporaryDirectory() as td:
