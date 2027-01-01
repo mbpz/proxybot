@@ -19,6 +19,7 @@ use crate::bridge::{
     TrafficDetailView, TrafficExportRequest, TrafficExportResult, TrafficQueryData,
     TrafficQueryRequest, TrafficRow,
 };
+use crate::bundled_runtime::{self, RuntimeOverrides};
 use crate::d5_bridge::{D5DeviceCommandOutcome, D5DeviceData, D5DeviceRequest, D5SetupData};
 use crate::d5_models::D5DeviceCommand;
 use crate::doctor::{GatewayDoctorCheck, GatewayDoctorReport, GatewayDoctorStatus};
@@ -52,6 +53,10 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_JOIN_TIMEOUT_MS: u64 = 500;
 const EVENT_CHANNEL_CAPACITY: usize = 64;
 
+/// Shared handle to the capture runtime's `Rules` value so rule presets
+/// (`content_mode`) can be applied after the capture runtime has started.
+pub(crate) type SharedRuntimeRules = Arc<std::sync::Mutex<Option<Arc<RwLock<Rules>>>>>;
+
 /// Explicit desktop engine/profile configuration injected by `AppConfig`.
 /// Tests and headless/release gates always pass a temporary profile directory
 /// and reserved ports; production defaults to the platform data directory.
@@ -64,6 +69,10 @@ pub struct EngineBackendOptions {
     pub web_port: u16,
     pub ca_port: u16,
     pub runtime_join_timeout_ms: u64,
+    /// Explicit test-only injection of fake bundled runtime programs. Ordinary
+    /// Desktop code leaves this empty and resolves the validated components
+    /// shipped in `ProxyBot.app/Contents/Resources`.
+    pub runtime_overrides: RuntimeOverrides,
 }
 
 impl EngineBackendOptions {
@@ -90,6 +99,7 @@ impl EngineBackendOptions {
             web_port,
             ca_port,
             runtime_join_timeout_ms: DEFAULT_JOIN_TIMEOUT_MS,
+            runtime_overrides: RuntimeOverrides::none(),
         }
     }
 }
@@ -105,9 +115,28 @@ struct EngineResources {
     profile_path: String,
     ca_fingerprint_sha256: Option<String>,
     profile_notices: Vec<String>,
+    data_dir: PathBuf,
+    rules: Option<Arc<RwLock<Rules>>>,
 }
 
 impl EngineResources {
+    /// Re-read the persisted rule presets and apply the content-mode switch to
+    /// the capture runtime's shared `Rules` value. The capture handler reads
+    /// the flag per request, so a saved `MetadataOnly`/`SaveContent` change
+    /// takes effect on the next snapshot/refresh without reopening the
+    /// profile. Malformed presets never replace the already-applied policy.
+    fn apply_rule_presets_to_runtime(&self) {
+        let Some(rules) = self.rules.as_ref() else {
+            return;
+        };
+        let Ok(presets) = crate::rules_presets::RulesPresets::load(&self.data_dir) else {
+            return;
+        };
+        if let Ok(mut guard) = rules.try_write() {
+            presets.apply_capture_policy(&mut guard);
+        }
+    }
+
     fn shutdown(&mut self) {
         // CaptureRuntime shutdown joins proxy/transparent listeners and the
         // engine worker; drop it before explicitly joining engine/worker.
@@ -145,6 +174,7 @@ impl EngineResources {
     }
 
     fn build_snapshot(&mut self) -> Result<AppSnapshot, BridgeBackendError> {
+        self.apply_rule_presets_to_runtime();
         let ca_page_addr = self
             .runtime
             .as_ref()
@@ -314,6 +344,8 @@ impl EngineBackend {
             profile_path: data_dir.display().to_string(),
             ca_fingerprint_sha256: None,
             profile_notices: Vec::new(),
+            data_dir: data_dir.clone(),
+            rules: None,
         };
         // If any subsequent step fails, Drop of the partially-filled guard
         // releases the lease after shutting down anything already started.
@@ -324,12 +356,17 @@ impl EngineBackend {
             .expect("lease inserted immediately above");
         let setup = resources.setup.clone();
         let gateway_dir = data_dir.clone();
+        let shared_rules: SharedRuntimeRules = Arc::new(std::sync::Mutex::new(None));
         let engine_config = EngineConfig::new(APP_VERSION)
             .with_setup(setup)
             .with_gateway_status(Arc::new(move || {
                 proxybot_engine::gateway::ui::current_status(&gateway_dir)
             }))
-            .with_gateway_control(gateway_control_provider(data_dir.clone()))
+            .with_gateway_control(gateway_control_provider(
+                data_dir.clone(),
+                options.runtime_overrides.clone(),
+                shared_rules.clone(),
+            ))
             .with_event_capacity(512)
             .with_profile_lease(lease.clone());
         let database_path = data_dir.join("history.sqlite");
@@ -382,7 +419,18 @@ impl EngineBackend {
         resources
             .profile_notices
             .extend(proxybot_engine::platform::legacy_profile_warnings(data_dir));
-        let rules = Arc::new(RwLock::new(Rules::load_or_default(&rules_path)));
+        let mut loaded_rules = Rules::load_or_default(&rules_path);
+        match crate::rules_presets::RulesPresets::load(data_dir) {
+            Ok(presets) => presets.apply_capture_policy(&mut loaded_rules),
+            Err(error) => resources
+                .profile_notices
+                .push(format!("rule presets: {error}")),
+        }
+        let rules = Arc::new(RwLock::new(loaded_rules));
+        resources.rules = Some(rules.clone());
+        if let Ok(mut slot) = shared_rules.lock() {
+            *slot = Some(rules.clone());
+        }
         let passthrough_path = data_dir.join("rules").join("passthrough.txt");
         let passthrough = Arc::new(RwLock::new(load_passthrough(&passthrough_path)));
 
@@ -960,7 +1008,11 @@ impl BridgeBackend for EngineBackend {
         self.ensure_open()?;
         #[cfg(target_os = "macos")]
         {
-            let singbox = std::env::var_os("PROXYBOT_SINGBOX_PROGRAM").map(PathBuf::from);
+            // Ordinary path: the validated bundled sing-box only. Never fall
+            // back to PATH/external binaries for the packaged Desktop app.
+            let singbox = bundled_runtime::resolve_singbox_program(&self.options.runtime_overrides)
+                .map_err(|error| bundled_runtime_backend_failure(&error))?;
+            let singbox = Some(singbox);
             let request = gateway_doctor_request(&self.options.data_dir, transport, singbox);
             let report = proxybot_engine::gateway::doctor::compatibility_doctor(&request);
             Ok(map_doctor_report(report))
@@ -1068,6 +1120,49 @@ impl BridgeBackend for EngineBackend {
         self.inner
             .as_mut()
             .and_then(|resources| resources.event_rx.take())
+    }
+
+    /// Stop the user-visible service: best-effort stop of both Gateway
+    /// transports (SingBox + WireGuard, ignoring not-running), then release
+    /// listeners/CA/profile lease through the engine resource guard. `options`
+    /// is preserved so a later Reconnect reopens the same profile. Gateway
+    /// stop failures are returned, never swallowed.
+    fn stop_service(&mut self) -> Result<(), BridgeBackendError> {
+        let mut failures: Vec<String> = Vec::new();
+        if let Some(resources) = self.inner.as_ref()
+            && let Some(engine) = resources.engine.as_ref()
+        {
+            for transport in [TransportId::SingBox, TransportId::WireGuard] {
+                let request = GatewayControlRequest {
+                    action: GatewayControlAction::Stop,
+                    transport,
+                    confirmed: true,
+                };
+                match engine.control_gateway(request) {
+                    Ok(outcome) => {
+                        let _ = clean_gateway_control_outcome(outcome);
+                    }
+                    Err(error) => {
+                        let message = error.to_string();
+                        if gateway_stop_not_running(&message) {
+                            continue;
+                        }
+                        failures.push(format!("{}: {message}", transport.as_str()));
+                    }
+                }
+            }
+        }
+        if let Some(mut inner) = self.inner.take() {
+            inner.shutdown();
+        }
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(BridgeBackendError::new(
+                BackendErrorKind::Runtime,
+                format!("stop service failed: {}", failures.join("; ")),
+            ))
+        }
     }
 
     fn shutdown(&mut self) {
@@ -1333,27 +1428,54 @@ fn wireguard_options_for_profile(
 }
 
 #[cfg(target_os = "macos")]
-fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayControlProvider {
+fn gateway_control_provider(
+    data_dir: PathBuf,
+    runtime_overrides: RuntimeOverrides,
+    shared_rules: SharedRuntimeRules,
+) -> proxybot_engine::GatewayControlProvider {
     use proxybot_engine::gateway::run::{
         self, GatewayStartOutcome, GatewayStopOutcome, StartOptions,
     };
     use proxybot_engine::gateway::wireguard_daemon::{self, WireGuardStopOutcome};
 
     Arc::new(move |request: GatewayControlRequest| {
-        let host_program =
-            gateway_host_program().ok_or_else(gateway_host_program_unavailable_error)?;
+        // Ordinary path: validated bundled sidecar only (no env/PATH lookup).
+        let host_program = bundled_runtime::resolve_gateway_host_program(&runtime_overrides)
+            .map_err(|error| bundled_runtime_failure(&error))?;
         match (request.action, request.transport) {
             (GatewayControlAction::Start, TransportId::SingBox) => {
+                let singbox = bundled_runtime::resolve_singbox_program(&runtime_overrides)
+                    .map_err(|error| bundled_runtime_failure(&error))?;
+                // MIN-99: load persisted rule presets and validate them for the
+                // sing-box gateway before starting; unsupported presets fail
+                // closed instead of being silently ignored.
+                let presets =
+                    crate::rules_presets::RulesPresets::load(&data_dir).map_err(|error| {
+                        CoreError::Internal {
+                            message: format!("规则预设无法生效：{error}"),
+                        }
+                    })?;
+                let transport =
+                    crate::rules_presets::RuleTransport::from_gateway(TransportId::SingBox);
+                let inputs = presets
+                    .gateway_start_inputs(
+                        transport,
+                        &crate::rules_presets::gateway_devices_path(&data_dir),
+                    )
+                    .map_err(|error| CoreError::Internal {
+                        message: format!("规则预设无法生效：{error}"),
+                    })?;
+                apply_capture_policy_to_shared_rules(&shared_rules, &presets);
                 let options = StartOptions {
                     host_program: host_program.clone(),
-                    block_quic: false,
-                    singbox: std::env::var_os("PROXYBOT_SINGBOX_PROGRAM").map(PathBuf::from),
+                    block_quic: inputs.block_quic,
+                    singbox: Some(singbox),
                     tun: None,
                     client_ip: None,
-                    devices: None,
+                    devices: inputs.devices,
                 };
                 let outcome = run::start(options)
-                    .map_err(|error| singbox_control_failure("start", &host_program, &error))?;
+                    .map_err(|error| singbox_control_failure("start", &error))?;
                 Ok(match outcome {
                     GatewayStartOutcome::Started {
                         instance_id,
@@ -1380,6 +1502,23 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
                 })
             }
             (GatewayControlAction::Start, TransportId::WireGuard) => {
+                // MIN-99: WireGuard presets are validated for this transport
+                // (unsupported ones fail closed) and the content-mode switch
+                // is applied to the shared capture rules before starting.
+                let presets =
+                    crate::rules_presets::RulesPresets::load(&data_dir).map_err(|error| {
+                        CoreError::Internal {
+                            message: format!("规则预设无法生效：{error}"),
+                        }
+                    })?;
+                let transport =
+                    crate::rules_presets::RuleTransport::from_gateway(TransportId::WireGuard);
+                let _applied = presets
+                    .apply(transport)
+                    .map_err(|error| CoreError::Internal {
+                        message: format!("规则预设无法生效：{error}"),
+                    })?;
+                apply_capture_policy_to_shared_rules(&shared_rules, &presets);
                 let options = wireguard_options_for_profile(&data_dir);
                 let outcome = wireguard_daemon::start_detached_in_profile(
                     &host_program,
@@ -1387,7 +1526,7 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
                     &TrafficPolicy::default(),
                     &data_dir,
                 )
-                .map_err(|error| wireguard_control_failure("start", &host_program, &error))?;
+                .map_err(|error| wireguard_control_failure("start", &error))?;
                 Ok(GatewayControlOutcome::Started {
                     transport: TransportId::WireGuard,
                     instance_id: Some(outcome.instance_id),
@@ -1397,8 +1536,8 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
                 })
             }
             (GatewayControlAction::Stop, TransportId::SingBox) => {
-                let outcome = run::stop()
-                    .map_err(|error| singbox_control_failure("stop", &host_program, &error))?;
+                let outcome =
+                    run::stop().map_err(|error| singbox_control_failure("stop", &error))?;
                 let (already_stopped, stale_recovery) = match outcome {
                     GatewayStopOutcome::NotRunning | GatewayStopOutcome::AlreadyStopped => {
                         (true, false)
@@ -1414,7 +1553,7 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
             }
             (GatewayControlAction::Stop, TransportId::WireGuard) => {
                 let outcome = wireguard_daemon::stop_detached_in_profile(&data_dir)
-                    .map_err(|error| wireguard_control_failure("stop", &host_program, &error))?;
+                    .map_err(|error| wireguard_control_failure("stop", &error))?;
                 let (already_stopped, stale_recovery) = match outcome {
                     WireGuardStopOutcome::NotRunning => (true, false),
                     WireGuardStopOutcome::StaleOrUnowned => (true, true),
@@ -1431,86 +1570,66 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
     })
 }
 
+/// Map any bundled runtime validation failure to the user-facing
+/// "installation incomplete / repair install" error. Only the technical
+/// detail is appended for advanced diagnostics; no external program path or
+/// environment variable is ever suggested on the ordinary Desktop path.
 #[cfg(target_os = "macos")]
-const GATEWAY_HOST_PROGRAM_ENV: &str = "PROXYBOT_GATEWAY_HOST_PROGRAM";
-#[cfg(target_os = "macos")]
-const BUNDLED_GATEWAY_HOST_PROGRAM: &str = "Resources/bin/proxybot";
-
-#[cfg(target_os = "macos")]
-fn gateway_host_program_is_usable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.is_file()
-        && path
-            .metadata()
-            .map(|metadata| metadata.permissions().mode() & 0o111 != 0)
-            .unwrap_or(false)
-}
-
-/// A packaged Desktop executable lives at
-/// `ProxyBot.app/Contents/MacOS/ProxyBot`; the bundled Lite CLI sidecar lives
-/// beside it at `ProxyBot.app/Contents/Resources/bin/proxybot`.
-#[cfg(target_os = "macos")]
-fn bundled_gateway_host_program_from_exe(exe: &Path) -> Option<PathBuf> {
-    Some(exe.parent()?.parent()?.join("Resources/bin/proxybot"))
-}
-
-#[cfg(target_os = "macos")]
-fn bundled_gateway_host_program() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    bundled_gateway_host_program_from_exe(&exe)
-}
-
-/// Resolution order for Gateway control host programs:
-/// 1. a usable explicit `PROXYBOT_GATEWAY_HOST_PROGRAM` override;
-/// 2. the usable bundled `Resources/bin/proxybot` beside the Desktop app.
-#[cfg(target_os = "macos")]
-fn resolve_gateway_host_program(
-    env_override: Option<&std::ffi::OsStr>,
-    bundled: Option<&Path>,
-) -> Option<PathBuf> {
-    if let Some(path) = env_override
-        .map(PathBuf::from)
-        .filter(|path| gateway_host_program_is_usable(path))
-    {
-        return Some(path);
-    }
-    bundled
-        .filter(|path| gateway_host_program_is_usable(path))
-        .map(Path::to_path_buf)
-}
-
-#[cfg(target_os = "macos")]
-fn gateway_host_program() -> Option<PathBuf> {
-    let env_override = std::env::var_os(GATEWAY_HOST_PROGRAM_ENV);
-    let bundled = bundled_gateway_host_program();
-    resolve_gateway_host_program(env_override.as_deref(), bundled.as_deref())
-}
-
-#[cfg(target_os = "macos")]
-fn gateway_host_program_unavailable_error() -> CoreError {
-    CoreError::Unsupported {
-        feature: format!(
-            "gateway_control: gateway host program is not configured or executable; set \
-             {GATEWAY_HOST_PROGRAM_ENV} to an executable proxybot CLI or use a packaged \
-             ProxyBot.app that bundles {BUNDLED_GATEWAY_HOST_PROGRAM}"
+fn bundled_runtime_failure(error: &bundled_runtime::RuntimeError) -> CoreError {
+    CoreError::Internal {
+        message: format!(
+            "{} {}",
+            bundled_runtime::INSTALL_INCOMPLETE_MESSAGE,
+            error.detail()
         ),
     }
 }
 
 #[cfg(target_os = "macos")]
-fn singbox_control_failure(
-    action: &str,
-    _host_program: &Path,
-    error: impl std::fmt::Display,
-) -> CoreError {
+fn apply_capture_policy_to_shared_rules(
+    shared_rules: &SharedRuntimeRules,
+    presets: &crate::rules_presets::RulesPresets,
+) {
+    let Ok(slot) = shared_rules.lock() else {
+        return;
+    };
+    if let Some(rules) = slot.as_ref()
+        && let Ok(mut guard) = rules.try_write()
+    {
+        presets.apply_capture_policy(&mut guard);
+    }
+}
+
+/// Bridge-facing variant for read-only queries such as the doctor.
+#[cfg(target_os = "macos")]
+fn bundled_runtime_backend_failure(error: &bundled_runtime::RuntimeError) -> BridgeBackendError {
+    BridgeBackendError::new(
+        BackendErrorKind::Backend,
+        format!(
+            "{} {}",
+            bundled_runtime::INSTALL_INCOMPLETE_MESSAGE,
+            error.detail()
+        ),
+    )
+}
+
+fn gateway_stop_not_running(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
+    lower.contains("not running")
+        || lower.contains("not active")
+        || lower.contains("no active")
+        || lower.contains("already stopped")
+        || message.contains("未运行")
+}
+
+#[cfg(target_os = "macos")]
+fn singbox_control_failure(action: &str, error: impl std::fmt::Display) -> CoreError {
     let details = error.to_string();
     if details.contains("requires root") {
         let message = if action == "start" {
-            "SingBox root + sing-box: set PROXYBOT_SINGBOX_PROGRAM; \
-             sudo run bundled CLI gateway start."
-                .to_string()
+            "SingBox 透明网关需要管理员授权；请授权后台服务后重试。".to_string()
         } else {
-            "SingBox stop needs root; sudo run bundled CLI gateway stop.".to_string()
+            "停止 SingBox 透明网关需要管理员授权；请授权后台服务后重试。".to_string()
         };
         return CoreError::Internal { message };
     }
@@ -1518,9 +1637,10 @@ fn singbox_control_failure(
         && (details.contains("sing-box not found") || details.contains("sing-box binary not found"))
     {
         return CoreError::Internal {
-            message: "SingBox needs external sing-box; set PROXYBOT_SINGBOX_PROGRAM \
-                      (then sudo run bundled CLI gateway start)."
-                .to_string(),
+            message: format!(
+                "{} 内置透明网关运行组件缺失或无法使用。",
+                bundled_runtime::INSTALL_INCOMPLETE_MESSAGE
+            ),
         };
     }
     if action == "start" && details.contains("not listening on 127.0.0.1:8088") {
@@ -1535,11 +1655,7 @@ fn singbox_control_failure(
 }
 
 #[cfg(target_os = "macos")]
-fn wireguard_control_failure(
-    action: &str,
-    _host_program: &Path,
-    error: impl std::fmt::Display,
-) -> CoreError {
+fn wireguard_control_failure(action: &str, error: impl std::fmt::Display) -> CoreError {
     let details = error.to_string();
     if details.contains("WireGuard peer state not initialized") {
         return CoreError::Internal {
@@ -1554,7 +1670,11 @@ fn wireguard_control_failure(
 }
 
 #[cfg(not(target_os = "macos"))]
-fn gateway_control_provider(_data_dir: PathBuf) -> proxybot_engine::GatewayControlProvider {
+fn gateway_control_provider(
+    _data_dir: PathBuf,
+    _runtime_overrides: RuntimeOverrides,
+    _shared_rules: SharedRuntimeRules,
+) -> proxybot_engine::GatewayControlProvider {
     Arc::new(|_request: GatewayControlRequest| {
         Err(CoreError::Unsupported {
             feature: "gateway_control: unsupported on this platform".into(),
@@ -1656,61 +1776,92 @@ mod gateway_host_resolution_tests {
     }
 
     #[test]
-    fn resolver_prefers_usable_env_then_bundled_program() {
+    fn resolver_uses_explicit_test_override_or_bundled_resources() {
         let root = TempDir::new("resolver");
-        let env_program = root.0.join("override-proxybot");
-        let bundled = root.0.join("ProxyBot.app/Contents/Resources/bin/proxybot");
-        write_program(&env_program, 0o755);
-        write_program(&bundled, 0o755);
-
-        // A usable explicit override wins even when the bundled sidecar exists.
+        let override_program = root.0.join("override-proxybot");
+        write_program(&override_program, 0o755);
+        // Explicit test-only override; no environment variable or manifest is
+        // consulted for fake backend programs.
+        let overrides =
+            RuntimeOverrides::none().with_gateway_host_program(override_program.clone());
         assert_eq!(
-            resolve_gateway_host_program(Some(env_program.as_os_str()), Some(&bundled)),
-            Some(env_program.clone())
+            bundled_runtime::resolve_gateway_host_program(&overrides).expect("test override"),
+            override_program
         );
-        // No override (or an invalid override) falls back to the bundled sidecar.
-        assert_eq!(
-            resolve_gateway_host_program(None, Some(&bundled)),
-            Some(bundled.clone())
-        );
+        // A missing, non-executable or directory override is rejected instead
+        // of silently falling back to another program.
         let missing = root.0.join("missing-proxybot");
+        let error = bundled_runtime::resolve_gateway_host_program(
+            &RuntimeOverrides::none().with_gateway_host_program(missing),
+        )
+        .expect_err("missing override");
         assert_eq!(
-            resolve_gateway_host_program(Some(missing.as_os_str()), Some(&bundled)),
-            Some(bundled.clone())
+            error.kind,
+            bundled_runtime::RuntimeErrorKind::ResourceMissing
         );
         let non_executable = root.0.join("non-executable-proxybot");
         write_program(&non_executable, 0o644);
+        let error = bundled_runtime::resolve_gateway_host_program(
+            &RuntimeOverrides::none().with_gateway_host_program(non_executable),
+        )
+        .expect_err("non-executable override");
+        assert_eq!(error.kind, bundled_runtime::RuntimeErrorKind::NotExecutable);
+        let error = bundled_runtime::resolve_gateway_host_program(
+            &RuntimeOverrides::none().with_gateway_host_program(root.0.clone()),
+        )
+        .expect_err("directory override");
         assert_eq!(
-            resolve_gateway_host_program(Some(non_executable.as_os_str()), Some(&bundled)),
-            Some(bundled.clone())
+            error.kind,
+            bundled_runtime::RuntimeErrorKind::ResourceNotRegular
         );
-        // A directory is not a usable host program.
-        assert_eq!(
-            resolve_gateway_host_program(Some(root.0.as_os_str()), Some(&bundled)),
-            Some(bundled.clone())
-        );
-        // Without any usable program the resolver returns no host.
-        fs::remove_file(&bundled).expect("remove bundled fixture");
-        assert_eq!(
-            resolve_gateway_host_program(Some(missing.as_os_str()), Some(&bundled)),
-            None
-        );
-        assert_eq!(resolve_gateway_host_program(None, None), None);
+        // Ordinary path without packaged Resources => installation incomplete,
+        // never an external path/environment hint.
+        if !bundled_runtime::RuntimeLocation::from_executable(
+            &std::env::current_exe().expect("current exe"),
+        )
+        .map(|location| location.manifest_path.exists())
+        .unwrap_or(false)
+        {
+            let error = bundled_runtime::resolve_gateway_host_program(&RuntimeOverrides::none())
+                .expect_err("no bundled runtime");
+            assert_eq!(
+                error.user_message(),
+                bundled_runtime::INSTALL_INCOMPLETE_MESSAGE
+            );
+            assert!(!error.detail().contains("PROXYBOT_"));
+        }
     }
 
     #[test]
     fn bundled_program_path_is_derived_from_packaged_executable() {
+        let location = bundled_runtime::RuntimeLocation::from_executable(Path::new(
+            "/Applications/ProxyBot.app/Contents/MacOS/ProxyBot",
+        ))
+        .expect("packaged executable location");
         assert_eq!(
-            bundled_gateway_host_program_from_exe(Path::new(
-                "/Applications/ProxyBot.app/Contents/MacOS/ProxyBot"
-            )),
-            Some(PathBuf::from(
-                "/Applications/ProxyBot.app/Contents/Resources/bin/proxybot"
-            ))
+            location.resources_root,
+            PathBuf::from("/Applications/ProxyBot.app/Contents/Resources")
         );
         assert_eq!(
-            bundled_gateway_host_program_from_exe(Path::new("/ProxyBot")),
-            None
+            location
+                .resources_root
+                .join(bundled_runtime::GATEWAY_HOST_RELATIVE_PATH),
+            PathBuf::from("/Applications/ProxyBot.app/Contents/Resources/bin/proxybot")
+        );
+        assert_eq!(
+            location
+                .resources_root
+                .join(bundled_runtime::SINGBOX_RELATIVE_PATH),
+            PathBuf::from("/Applications/ProxyBot.app/Contents/Resources/bin/sing-box")
+        );
+        assert_eq!(
+            location.manifest_path,
+            PathBuf::from(
+                "/Applications/ProxyBot.app/Contents/Resources/runtime/bundled-runtime.manifest.json"
+            )
+        );
+        assert!(
+            bundled_runtime::RuntimeLocation::from_executable(Path::new("/ProxyBot")).is_none()
         );
     }
 
@@ -1874,49 +2025,54 @@ mod gateway_host_resolution_tests {
 
     #[test]
     fn missing_host_error_is_diagnostic_and_command_failures_are_actionable() {
-        let missing = gateway_host_program_unavailable_error();
+        let runtime_error = bundled_runtime::RuntimeError {
+            kind: bundled_runtime::RuntimeErrorKind::ResourceMissing,
+            component: Some(bundled_runtime::GATEWAY_HOST_COMPONENT_NAME.into()),
+            detail: "proxybot-gateway-host: bundled resource is missing at bin/proxybot".into(),
+        };
+        let missing = bundled_runtime_failure(&runtime_error);
         let text = missing.to_string();
-        assert!(matches!(missing, CoreError::Unsupported { .. }));
-        assert!(text.contains("gateway host program is not configured"));
-        assert!(text.contains("PROXYBOT_GATEWAY_HOST_PROGRAM"));
-        assert!(text.contains("Resources/bin/proxybot"));
+        assert!(matches!(missing, CoreError::Internal { .. }));
+        assert!(text.contains(bundled_runtime::INSTALL_INCOMPLETE_MESSAGE));
+        assert!(text.contains("bin/proxybot"));
+        assert!(!text.contains("PROXYBOT_"));
+        assert!(!text.contains("set "));
+        assert!(!text.contains("gateway host program is not configured"));
 
-        let host = Path::new("/Applications/ProxyBot.app/Contents/Resources/bin/proxybot");
         let root_error = singbox_control_failure(
             "start",
-            host,
             "gateway start requires root: sudo proxybot gateway start",
         );
         assert!(matches!(root_error, CoreError::Internal { .. }));
         let root_text = root_error.to_string();
-        assert!(root_text.contains("SingBox root + sing-box"));
-        assert!(root_text.contains("set PROXYBOT_SINGBOX_PROGRAM"));
-        assert!(root_text.contains("sudo run bundled CLI gateway start"));
+        assert!(root_text.contains("SingBox 透明网关需要管理员授权"));
+        assert!(!root_text.contains("PROXYBOT_"));
+        assert!(!root_text.contains("sudo"));
         assert!(!root_text.contains("gateway host program is not configured"));
 
         let missing_singbox = singbox_control_failure(
             "start",
-            host,
             "sing-box not found. Pass --singbox <path> or set PROXYBOT_SINGBOX_BIN",
         )
         .to_string();
-        assert!(missing_singbox.contains("SingBox needs external sing-box"));
-        assert!(missing_singbox.contains("PROXYBOT_SINGBOX_PROGRAM"));
-        assert!(missing_singbox.contains("sudo run bundled CLI gateway start"));
+        assert!(missing_singbox.contains(bundled_runtime::INSTALL_INCOMPLETE_MESSAGE));
+        assert!(missing_singbox.contains("内置透明网关运行组件"));
+        assert!(!missing_singbox.contains("PROXYBOT_"));
+        assert!(!missing_singbox.contains("--singbox"));
+        assert!(!missing_singbox.contains("sudo"));
         assert!(!missing_singbox.contains("gateway host program is not configured"));
 
         let stop_root = singbox_control_failure(
             "stop",
-            host,
             "gateway stop requires root: sudo proxybot gateway stop",
         )
         .to_string();
-        assert!(stop_root.contains("SingBox stop needs root"));
-        assert!(stop_root.contains("sudo run bundled CLI gateway stop"));
+        assert!(stop_root.contains("停止 SingBox 透明网关需要管理员授权"));
+        assert!(!stop_root.contains("PROXYBOT_"));
+        assert!(!stop_root.contains("sudo"));
 
         let wireguard = wireguard_control_failure(
             "stop",
-            host,
             "gateway stop failed: stale state cannot be verified",
         )
         .to_string();
@@ -1925,7 +2081,6 @@ mod gateway_host_resolution_tests {
 
         let no_peer = wireguard_control_failure(
             "start",
-            host,
             "WireGuard peer state not initialized at /tmp/peers.json; add peers with the gateway peer CLI first",
         )
         .to_string();
@@ -1933,5 +2088,11 @@ mod gateway_host_resolution_tests {
         assert!(no_peer.contains("add a peer in Setup"));
         assert!(no_peer.contains("bundled CLI gateway peer add"));
         assert!(!no_peer.contains("gateway host program is not configured"));
+
+        assert!(gateway_stop_not_running("gateway not running"));
+        assert!(gateway_stop_not_running("gateway already stopped"));
+        assert!(gateway_stop_not_running("透明网关未运行"));
+        assert!(!gateway_stop_not_running("gateway stop requires root"));
+        assert!(!gateway_stop_not_running("permission denied"));
     }
 }

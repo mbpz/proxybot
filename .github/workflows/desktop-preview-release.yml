@@ -154,6 +154,52 @@ jobs:
           set -euo pipefail
           cargo build --release --locked --target aarch64-apple-darwin \
             --manifest-path minimal/Cargo.toml --target-dir desktop/target
+      - name: Setup pinned Go for the bundled sing-box runtime
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.10'
+          cache: false
+      - name: Build pinned GPL-3.0 sing-box runtime and corresponding source
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/sing-box-src"
+          rm -rf "$src"
+          git init -q "$src"
+          git -C "$src" remote add origin https://github.com/SagerNet/sing-box.git
+          git -C "$src" fetch --depth 1 origin refs/tags/v1.14.4:refs/tags/v1.14.4
+          git -C "$src" checkout -q --detach refs/tags/v1.14.4
+          actual="$(git -C "$src" rev-parse HEAD)"
+          expected="c005f35300ce76427dc285481ec5695f5b179cd2"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "sing-box tag v1.14.4 resolved to $actual, expected $expected" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/bundled-runtime/bin"
+          (
+            cd "$src"
+            CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=true \
+              -tags "with_gvisor,with_quic" \
+              -ldflags "-s -w -X github.com/sagernet/sing-box/constant.Version=1.14.4 -X github.com/sagernet/sing-box/constant.Revision=$expected" \
+              -o "$RUNNER_TEMP/bundled-runtime/bin/sing-box" ./cmd/sing-box
+          )
+          "$RUNNER_TEMP/bundled-runtime/bin/sing-box" version
+          git -C "$src" archive --format=tar --prefix="sing-box-1.14.4/" "$expected" | gzip -n > "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz"
+          shasum -a 256 "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz"
+      - name: Generate bundled runtime manifest (pin/version/arch/SHA-256)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 desktop/scripts/check_bundled_runtime.py pin
+          mkdir -p "$RUNNER_TEMP/bundled-runtime/bin"
+          cp desktop/target/aarch64-apple-darwin/release/proxybot \
+            "$RUNNER_TEMP/bundled-runtime/bin/proxybot"
+          chmod 0755 "$RUNNER_TEMP/bundled-runtime/bin/proxybot"
+          python3 desktop/scripts/check_bundled_runtime.py generate \
+            --gateway-host-program "$RUNNER_TEMP/bundled-runtime/bin/proxybot" \
+            --singbox-program "$RUNNER_TEMP/bundled-runtime/bin/sing-box" \
+            --output "$RUNNER_TEMP/bundled-runtime/bundled-runtime.manifest.json" \
+            --desktop-version "${{ needs.validate.outputs.version }}"
       - name: Generate + enforce strict license gate with owner-approved community notice policy
         shell: bash
         run: |
@@ -176,7 +222,10 @@ jobs:
             --channel preview \
             --output-dir "$RUNNER_TEMP/desktop-preview-dist" \
             --inventory-dir "$RUNNER_TEMP/desktop-inventory" \
-            --gateway-host-program "desktop/target/aarch64-apple-darwin/release/proxybot"
+            --gateway-host-program "desktop/target/aarch64-apple-darwin/release/proxybot" \
+            --singbox-program "$RUNNER_TEMP/bundled-runtime/bin/sing-box" \
+            --runtime-manifest "$RUNNER_TEMP/bundled-runtime/bundled-runtime.manifest.json" \
+            --singbox-source-archive "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz"
           python3 .github/scripts/desktop_release_package.py verify \
             --artifact-dir "$RUNNER_TEMP/desktop-preview-dist" \
             --channel preview \
@@ -205,6 +254,7 @@ jobs:
             ${{ runner.temp }}/desktop-preview-dist/THIRD_PARTY_LICENSES.md
             ${{ runner.temp }}/desktop-preview-dist/LICENSE
             ${{ runner.temp }}/desktop-preview-dist/licenses/**
+            ${{ runner.temp }}/desktop-preview-dist/sing-box-*-source.tar.gz
 
   windows-compile-boundary:
     name: Windows x64 compile-only boundary (no Preview artifact)
@@ -329,6 +379,11 @@ jobs:
             Verify the SHA-256 before use and see `desktop/README.md` and `docs/desktop-release-notes.md`
             for download/verify/install steps and the source-build alternative. The release includes the
             complete license/notice/SBOM bundle; `rune-a11y` remains UNKNOWN with its notice texts preserved.
+            This Preview bundles GPL-3.0 sing-box v1.14.4 as the built-in transparent-gateway runtime;
+            its full GPL-3.0 text, source offer and the exact corresponding-source tarball
+            (`sing-box-1.14.4-source.tar.gz`) are published with this release and hashed in
+            `release-manifest.json`. Legal review of the GPL-3.0 distribution path is still
+            BLOCKED/not claimed (see `docs/legal/sing-box.md`).
             This is not a stable/GA release; see `docs/desktop-release-contract.md` and the
             MIN-38 report/evidence in the source commit `${{ needs.validate.outputs.commit }}`.
             Windows x64 is recorded as compile-only boundary evidence; no Windows Preview artifact

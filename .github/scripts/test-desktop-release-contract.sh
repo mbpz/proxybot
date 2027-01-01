@@ -1430,6 +1430,101 @@ fi
 grep -q 'must declare the bundled arm64 Lite CLI Gateway host sidecar' "$TMP/prod-fixture-policy.out" || fail "production fixture policy diagnostic missing"
 pass "contract-test-only sidecar fixture works only in fake mode; production verify/community policy reject it"
 
+# MIN-96: production packaging requires the pinned sing-box runtime, its
+# generated manifest and the GPL-3.0 corresponding source archive.
+for case_name in no-singbox no-runtime-manifest no-source-archive; do
+  args=(--binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT"
+    --channel preview --output-dir "$TMP/prod-runtime-$case_name" --inventory-dir "$TMP/inventory"
+    --gateway-host-program "$TMP/fake-desktop-binary")
+  if [ "$case_name" != "no-singbox" ]; then
+    args+=(--singbox-program "$TMP/fake-desktop-binary")
+  fi
+  if [ "$case_name" = "no-source-archive" ]; then
+    args+=(--runtime-manifest "$TMP/runtime-manifest-missing.json")
+  fi
+  if env -u D6H_ALLOW_FAKE_ADHOC python3 "$PACKAGE" package "${args[@]}" \
+    > "$TMP/prod-runtime-$case_name.out" 2>&1; then
+    fail "production package accepted missing bundled runtime input: $case_name"
+  fi
+done
+grep -q 'requires --singbox-program' "$TMP/prod-runtime-no-singbox.out" || fail "production missing-sing-box diagnostic missing"
+grep -q 'requires --runtime-manifest' "$TMP/prod-runtime-no-runtime-manifest.out" || fail "production missing-runtime-manifest diagnostic missing"
+grep -q 'requires --singbox-source-archive' "$TMP/prod-runtime-no-source-archive.out" || fail "production missing-source-archive diagnostic missing"
+pass "production packaging requires --singbox-program, --runtime-manifest and --singbox-source-archive"
+
+# Explicit fake-mode sing-box runtime/manifest/source fixtures exercise the real
+# component set (bundled-sing-box-runtime / bundled-sing-box-source).
+python3 - "$ROOT/desktop/scripts/check_bundled_runtime.py" "$TMP" "$VERSION" <<'PY'
+import subprocess, sys
+from pathlib import Path
+check, tmp, version = sys.argv[1:4]
+tmp = Path(tmp)
+proc = subprocess.run(
+    [sys.executable, check, "generate",
+     "--gateway-host-program", str(tmp / "fake-desktop-binary"),
+     "--singbox-program", str(tmp / "fake-desktop-binary"),
+     "--output", str(tmp / "runtime-manifest.json"),
+     "--desktop-version", version, "--fake"],
+    capture_output=True, text=True,
+)
+assert proc.returncode == 0 and "BUNDLED_RUNTIME_MANIFEST_OK" in proc.stdout, proc.stdout + proc.stderr
+print(proc.stdout.strip())
+PY
+printf 'contract-test-only sing-box corresponding source\n' > "$TMP/sing-box-1.14.4-source.tar.gz"
+PACKAGE_RUNTIME_OUT="$TMP/package-runtime-out"
+python3 "$PACKAGE" package \
+  --binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
+  --channel preview --output-dir "$PACKAGE_RUNTIME_OUT" --inventory-dir "$TMP/inventory" \
+  --gateway-host-program "$TMP/fake-desktop-binary" \
+  --singbox-program "$TMP/fake-desktop-binary" \
+  --runtime-manifest "$TMP/runtime-manifest.json" \
+  --singbox-source-archive "$TMP/sing-box-1.14.4-source.tar.gz" \
+  > "$TMP/package-runtime.out" 2>&1 || { cat "$TMP/package-runtime.out" >&2; fail "preview package with bundled runtime failed"; }
+python3 "$PACKAGE" verify --artifact-dir "$PACKAGE_RUNTIME_OUT" --channel preview \
+  --expected-tag "$TAG" --expected-commit "$COMMIT" > "$TMP/verify-runtime.out" 2>&1 || { cat "$TMP/verify-runtime.out" >&2; fail "preview verify with bundled runtime failed"; }
+python3 - "$PACKAGE_RUNTIME_OUT" "$TMP/sing-box-1.14.4-source.tar.gz" "$TMP/fake-desktop-binary" <<'PY'
+import hashlib, json, sys, tarfile
+from pathlib import Path
+out = Path(sys.argv[1]); source = Path(sys.argv[2]); binary = Path(sys.argv[3])
+manifest = json.loads((out / "release-manifest.json").read_text())
+bundle = manifest["bundle"]
+assert bundle["singboxRuntime"]["kind"] == "bundled-sing-box-runtime"
+assert bundle["singboxRuntime"]["path"] == "ProxyBot.app/Contents/Resources/bin/sing-box"
+assert bundle["singboxRuntime"]["sha256"] == hashlib.sha256(binary.read_bytes()).hexdigest()
+runtime = bundle["bundledRuntime"]
+assert runtime["manifest"] == "ProxyBot.app/Contents/Resources/runtime/bundled-runtime.manifest.json"
+components = {c["name"]: c for c in runtime["components"]}
+assert components["sing-box"]["kind"] == "capture-runtime"
+assert components["sing-box"]["version"] == "1.14.4"
+assert components["sing-box"]["revision"] == "c005f35300ce76427dc285481ec5695f5b179cd2"
+assert components["sing-box"]["buildTags"] == ["with_gvisor", "with_quic"]
+assert components["sing-box"]["license"]["id"] == "GPL-3.0-only"
+assert components["sing-box"]["license"]["sourceOffer"] == "licenses/SING-BOX-SOURCE-OFFER.md"
+src = runtime["sourceArchive"]
+assert src["kind"] == "bundled-sing-box-source"
+assert src["name"] == "sing-box-1.14.4-source.tar.gz"
+assert src["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+assert src["bytes"] == source.stat().st_size
+assert any(f["path"] == "licenses/SING-BOX-GPL-3.0.txt" for f in manifest["licenses"]["bundledRuntimeLicenseFiles"])
+archive = out / manifest["archive"]["name"]
+with tarfile.open(archive, "r:gz") as handle:
+    names = {m.name: m for m in handle.getmembers()}
+assert "ProxyBot.app/Contents/Resources/bin/sing-box" in names
+assert "ProxyBot.app/Contents/Resources/runtime/bundled-runtime.manifest.json" in names
+assert "ProxyBot.app/Contents/Resources/licenses/SING-BOX-GPL-3.0.txt" in names
+assert "ProxyBot.app/Contents/Resources/licenses/SING-BOX-SOURCE-OFFER.md" in names
+assert "ProxyBot.app/Contents/Resources/licenses/SING-BOX-NOTICES.md" in names
+assert names["ProxyBot.app/Contents/Resources/bin/sing-box"].mode & 0o111
+assert not any(name.endswith("source.tar.gz") for name in names)
+print("bundled runtime release manifest/archive assertions passed")
+PY
+if env -u D6H_ALLOW_FAKE_ADHOC python3 "$PACKAGE" verify \
+  --artifact-dir "$PACKAGE_OUT" --channel preview > "$TMP/prod-runtime-fixture.out" 2>&1; then
+  fail "production verify accepted contract-test-only sing-box fixture"
+fi
+grep -q 'bundled sing-box runtime metadata' "$TMP/prod-runtime-fixture.out" || fail "production sing-box fixture diagnostic missing"
+pass "bundled sing-box runtime, runtime manifest, GPL source archive and license material are packaged and verified; fixture kinds rejected in production"
+
 # Rebuilding the same fake binary/tag/version/commit/inventory must produce
 # byte-identical archive, sidecar and manifest (deterministic outputs).
 PACKAGE_OUT2="$TMP/package-out-2"
@@ -1655,6 +1750,8 @@ def mutate_archive(mode: str) -> Path:
     duplicate = None
     mode_overrides: dict[str, int] = {}
     host_path = "ProxyBot.app/Contents/Resources/bin/proxybot"
+    singbox_path = "ProxyBot.app/Contents/Resources/bin/sing-box"
+    runtime_manifest_path = "ProxyBot.app/Contents/Resources/runtime/bundled-runtime.manifest.json"
     if mode == "tamper":
         with archive_path.open("ab") as handle:
             handle.write(b"tampered")
@@ -1666,6 +1763,15 @@ def mutate_archive(mode: str) -> Path:
     if mode == "archive-name":
         manifest["archive"]["name"] = "proxybot-desktop-0.0.1-preview-wrong-macos-arm64.tar.gz"
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        return out
+    if mode == "source-archive-missing":
+        source_name = manifest["bundle"]["bundledRuntime"]["sourceArchive"]["name"]
+        (out / source_name).unlink()
+        return out
+    if mode == "source-archive-tamper":
+        source_name = manifest["bundle"]["bundledRuntime"]["sourceArchive"]["name"]
+        with (out / source_name).open("ab") as handle:
+            handle.write(b"tampered")
         return out
     if mode == "missing":
         entries.pop("THIRD_PARTY_INVENTORY.json", None)
@@ -1728,6 +1834,10 @@ def mutate_archive(mode: str) -> Path:
         entries["ProxyBot.app/Contents/MacOS/ProxyBot"] = b"#!/bin/sh\necho bad\n"
     elif mode == "missing-sidecar":
         entries.pop(host_path, None)
+    elif mode == "missing-singbox":
+        entries.pop(singbox_path, None)
+    elif mode == "missing-runtime-manifest":
+        entries.pop(runtime_manifest_path, None)
     elif mode == "sidecar-not-executable":
         mode_overrides[host_path] = 0o644
     elif mode == "sidecar-wrong-arch":
@@ -1758,6 +1868,7 @@ def mutate_archive(mode: str) -> Path:
     if mode in (
         "missing", "missing-icon", "missing-bundle", "bundle-id", "bundle-version",
         "wrong-arch", "malformed-binary", "missing-sidecar", "sidecar-wrong-arch",
+        "missing-singbox", "missing-runtime-manifest",
     ):
         for record in manifest["files"]:
             if record["path"] in entries:
@@ -1837,6 +1948,10 @@ for mode, needles in [
     ("wrong-arch", ["not arm64"]),
     ("malformed-binary", ["Mach-O executable"]),
     ("missing-sidecar", ["missing required license/SBOM/bundle files"]),
+    ("missing-singbox", ["missing required license/SBOM/bundle files"]),
+    ("missing-runtime-manifest", ["missing required license/SBOM/bundle files"]),
+    ("source-archive-missing", ["missing bundled sing-box corresponding source archive"]),
+    ("source-archive-tamper", ["corresponding source archive hash/bytes differs from manifest"]),
     ("sidecar-not-executable", ["Gateway host sidecar"]),
     ("sidecar-wrong-arch", ["Gateway host sidecar is not arm64"]),
     ("sidecar-hash-mismatch", ["Gateway host sidecar bytes/hash differs from manifest"]),
@@ -2056,6 +2171,71 @@ if not (build_indices[0] < sidecar_build_indices[0] < inventory_indices[0]):
     raise SystemExit("preview sidecar build must run after the desktop build and before the inventory gate")
 if not (inventory_indices[0] < package_indices[0]):
     raise SystemExit("preview sidecar package step must run after the inventory gate")
+singbox_build_indices = [
+    i for i, step in enumerate(build_steps)
+    if "git -C \"$src\" archive" in str(step.get("run", ""))
+    and "with_gvisor,with_quic" in str(step.get("run", ""))
+    and "sing-box" in str(step.get("run", ""))
+]
+runtime_generate_indices = [
+    i for i, step in enumerate(build_steps)
+    if "check_bundled_runtime.py generate" in str(step.get("run", ""))
+]
+if len(singbox_build_indices) != 1:
+    raise SystemExit("preview build-macos must build exactly one pinned GPL-3.0 sing-box runtime/source")
+singbox_run = str(build_steps[singbox_build_indices[0]].get("run", ""))
+for required in (
+    "c005f35300ce76427dc285481ec5695f5b179cd2",
+    "v1.14.4",
+    "with_gvisor,with_quic",
+    "sing-box-1.14.4-source.tar.gz",
+):
+    if required not in singbox_run:
+        raise SystemExit(f"preview sing-box build step missing pinned input: {required}")
+go_setup = [
+    step for step in build_steps
+    if str(step.get("uses", "")).startswith("actions/setup-go@")
+    and str(step.get("with", {}).get("go-version")) == "1.26.10"
+]
+if len(go_setup) != 1:
+    raise SystemExit("preview build-macos must pin Go 1.26.10 for the sing-box runtime build")
+if len(runtime_generate_indices) != 1:
+    raise SystemExit("preview build-macos must generate exactly one bundled runtime manifest")
+runtime_generate_run = str(build_steps[runtime_generate_indices[0]].get("run", ""))
+for required in (
+    "check_bundled_runtime.py pin",
+    "--gateway-host-program",
+    "--singbox-program",
+    "--desktop-version",
+):
+    if required not in runtime_generate_run:
+        raise SystemExit(f"preview runtime manifest step missing: {required}")
+package_run = str(build_steps[package_indices[0]].get("run", ""))
+for required in (
+    "--singbox-program",
+    "--runtime-manifest",
+    "--singbox-source-archive",
+    "sing-box-1.14.4-source.tar.gz",
+):
+    if required not in package_run:
+        raise SystemExit(f"preview package step must pass bundled runtime input: {required}")
+if not (
+    sidecar_build_indices[0]
+    < singbox_build_indices[0]
+    < runtime_generate_indices[0]
+    < inventory_indices[0]
+    < package_indices[0]
+):
+    raise SystemExit(
+        "preview bundled runtime build/generate steps must run after the sidecar build "
+        "and before the inventory/package gates"
+    )
+upload_steps = [
+    step for step in build_steps
+    if str(step.get("uses", "")).startswith("actions/upload-artifact@")
+]
+if not any("sing-box-*-source.tar.gz" in str(step.get("with", {}).get("path", "")) for step in upload_steps):
+    raise SystemExit("preview artifact upload must include the sing-box corresponding source archive")
 if "desktop/target/release/proxybot" in preview_text:
     raise SystemExit("preview workflow must not use the host-default proxybot CLI path")
 if "desktop-v*" not in stable_text:

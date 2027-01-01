@@ -638,3 +638,122 @@ and keep MIN-38 In Progress.
   (was 30), desktop tests 42+4 PASS, clippy `-D warnings` PASS, minimal arm64
   check PASS. No tag/Release/push/Linear/main change; published `preview.3`
   predates this fix and must be rebuilt/republished by a separate owner step.
+
+## 12. MIN-96 — Bundled GPL-3.0 sing-box, runtime manifest and source offer
+
+**Status:** engineering implementation in source; CI runtime build and real
+packaged-artifact acceptance are **UNVERIFIED/BLOCKED** in this worktree, and
+legal review of the GPL-3.0 distribution path is **BLOCKED**. The MIN-53
+section above describes the historical `PROXYBOT_GATEWAY_HOST_PROGRAM`
+resolver; MIN-96 supersedes that ordinary path (see below).
+
+### Bundle layout
+
+`ProxyBot.app/Contents/Resources` now contains:
+
+| Path | Content |
+| --- | --- |
+| `bin/proxybot` | ProxyBot Lite CLI gateway host sidecar (supervisor + WireGuard daemon + capture/CA services); MIT |
+| `bin/sing-box` | pinned unmodified sing-box `1.14.4` (tag `v1.14.4`, commit `c005f35300ce76427dc285481ec5695f5b179cd2`, Go `1.26.10`, tags `with_gvisor,with_quic`); **GPL-3.0-only** |
+| `runtime/bundled-runtime.manifest.json` | schema 1; per component name/kind/version/revision/buildTags/arch/sha256/bytes/path/executable/license |
+| `licenses/SING-BOX-GPL-3.0.txt` | full GPL-3.0 text |
+| `licenses/SING-BOX-NOTICES.md` | attribution index (Go module notices carried by corresponding source) |
+| `licenses/SING-BOX-SOURCE-OFFER.md` | exact upstream source/build/source-archive instructions |
+
+The CA certificate/key are generated in the leased profile at runtime and the
+CA HTML page is compiled in with `include_str!`; there are no separate CA
+template files to bundle. The source pin is
+`desktop/runtime/bundled-runtime.pin.json`; the checker/generator is
+`desktop/scripts/check_bundled_runtime.py`; the Rust model/validator is
+`desktop/src/bundled_runtime.rs`.
+
+### Runtime resolution/validation (ordinary Desktop path)
+
+- Components are resolved relative to the executable:
+  `Contents/MacOS/ProxyBot` -> `Contents/Resources/bin/proxybot` and
+  `Contents/Resources/bin/sing-box`, manifest at
+  `Contents/Resources/runtime/bundled-runtime.manifest.json`.
+- Before Gateway control/doctor/start, `bundled_runtime.rs` validates the
+  manifest (schema/required components/unsafe-path rejection), presence and
+  regular-file type, executable mode, platform/arch and arm64 Mach-O header,
+  license text/source-offer files, byte size and SHA-256, then runs
+  `proxybot --version` / `sing-box version` and checks exact version,
+  revision and required build tags.
+- Any failure maps to `CoreError`/`BridgeBackendError` beginning with the
+  MIN-94 copy `安装不完整，需要修复安装。` plus technical detail; it never
+  tells the user to install/find an external program. The ordinary path no
+  longer reads `PROXYBOT_SINGBOX_PROGRAM`, `PROXYBOT_SINGBOX_BIN`,
+  `PROXYBOT_GATEWAY_HOST_PROGRAM` or `PATH`; the engine doctor receives the
+  validated bundled sing-box path explicitly instead of letting the engine
+  search external locations.
+- Explicit `RuntimeOverrides` (test fixtures only) can inject fake host/sing-box
+  programs; they are not read from environment/settings/UI. `EngineBackend`
+  tests use them for the fake backend; production `EngineBackendOptions::new`
+  leaves them empty.
+- `EngineBackend::stop_service` stops both Gateway transports (ignoring only
+  not-running errors), releases listeners/CA/lease via the resource guard,
+  preserves `options` for Reconnect, and returns Gateway stop failures.
+- MIN-99 wiring: capture open applies persisted `RulesPresets` content-mode to
+  the shared `Rules`; snapshots refresh the content-mode switch; SingBox start
+  validates presets via `gateway_start_inputs` and passes
+  `block_quic`/`devices`, WireGuard start validates via `apply`; a malformed
+  preset fails the start with `规则预设无法生效：…`. The HTTP proxy picks up a
+  saved `content_mode` change on the next snapshot/refresh, while gateway
+  `block_quic`/device-scope changes take effect on the next start (existing UI
+  toast states this).
+
+### Packaging and verification (fail closed)
+
+- Production `desktop_release_package.py package` now requires
+  `--gateway-host-program`, `--singbox-program`, `--runtime-manifest` and
+  `--singbox-source-archive`; missing any of them fails before packaging.
+  The runtime manifest must equal the manifest regenerated from the actual
+  copied binaries and pin; version/arch/Mach-O/executable/SHA-256 are
+  re-validated.
+- `release-manifest.json` adds `bundle.singboxRuntime` and
+  `bundle.bundledRuntime` (manifest path + SHA-256, platform/arch, component
+  version/revision/buildTags/arch/sha256/bytes/bundle path/license, source
+  archive name/sha256/bytes/revision/upstream/kind, source offer path) and
+  `licenses.bundledRuntimeLicenseFiles`. `bundle.gatewayHostProgram` remains
+  for the MIN-53 sidecar contract.
+- `verify` requires the extracted sing-box/sidecar arm64 Mach-O, runtime
+  manifest, GPL/notice/source-offer files and the corresponding-source archive
+  next to the artifact; it cross-checks release-manifest metadata, embedded
+  runtime manifest, manifest file records and actual bytes/hashes. Removing
+  any component/manifest/source or tampering bytes fails verification.
+- Contract-test fake mode (`D6H_ALLOW_FAKE_ADHOC=1`) may synthesize
+  contract-test-only fixtures for sing-box/source/runtime manifest; production
+  package/verify reject fixture kinds and require real pinned components.
+- `.github/workflows/desktop-preview-release.yml` adds Go `1.26.10` setup, a
+  step that fetches sing-box tag `v1.14.4`, verifies commit
+  `c005f353…`, builds the arm64 binary with `with_gvisor,with_quic` and
+  creates `sing-box-1.14.4-source.tar.gz` via `git archive`, then runs
+  `check_bundled_runtime.py pin` + `generate` and passes all four inputs to the
+  packager. The source tarball is uploaded with the Preview artifacts and
+  published next to the app archive (not inside the app tar).
+- Local package-mode gate scripts (MIN-53/55/65, D6-G/D6-J) were updated to
+  accept `--singbox-program` and `--singbox-source-archive` and to generate the
+  runtime manifest before packaging. They remain manual/evidence gates and
+  require those real pinned inputs in local-package mode; no local release
+  packaging was run in this worktree.
+
+### Verification executed for MIN-96
+
+- `cargo test --locked --manifest-path desktop/Cargo.toml bundled_runtime`
+  (10 passed), `gateway_host_resolution_tests` (7 passed),
+  `d5_runtime_tests` (7 passed), and the full desktop suite after integration
+  (163 + 8 passed on the integrated tree).
+- `python3 -m py_compile` for the packager and runtime checker; contract test
+  with fake fixtures `bash .github/scripts/test-desktop-release-contract.sh`
+  PASS=38 (temp-dir synthetic fixtures only; **not** a real release build).
+
+### BLOCKED / not verified (explicit)
+
+- Real CI sing-box build/source archive generation (workflow step added but not
+  executed here; Go module build flags/revision output need first CI run).
+- Real packaged macOS artifact containing bundled sing-box (no local release
+  build/packaging; no downloaded CI artifact existed at this change).
+- Real-device Gateway/transparent-gateway validation with the bundled sing-box.
+- Qualified legal review / GPL compliance sign-off (BLOCKED; see
+  `docs/legal/sing-box.md`). Nothing in this document or the UI claims legal
+  clearance.

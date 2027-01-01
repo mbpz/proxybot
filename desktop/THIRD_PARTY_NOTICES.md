@@ -52,3 +52,53 @@ No generated executable, `.app` bundle, `draw.bin`, private key, CA or captured 
 is committed. Evidence PNG/JSON/logs under `desktop/artifacts/` are local verification
 outputs for MIN-32/MIN-43; they contain only the spike UI and synthetic test text.
 The synthetic clipboard run writes synthetic draft text to the host pasteboard.
+
+## Bundled runtime components (MIN-96)
+
+Since MIN-96 the unsigned macOS arm64 Desktop Preview bundles its runtime
+inside `ProxyBot.app/Contents/Resources` instead of asking the user to install
+an external program or set an environment variable:
+
+| Component | Bundle path | Version | License | Material |
+| --- | --- | --- | --- | --- |
+| ProxyBot gateway host sidecar | `bin/proxybot` | desktop package version (`0.0.2` at this change) | MIT | ProxyBot's own Lite CLI build; root `LICENSE` also ships at `Contents/Resources/LICENSE` |
+| sing-box capture runtime | `bin/sing-box` | `1.14.4` (upstream tag `v1.14.4`, commit `c005f35300ce76427dc285481ec5695f5b179cd2`, tags `with_gvisor,with_quic`) | **GPL-3.0-only** | `licenses/SING-BOX-GPL-3.0.txt`, `licenses/SING-BOX-NOTICES.md`, `licenses/SING-BOX-SOURCE-OFFER.md` |
+| Runtime manifest | `runtime/bundled-runtime.manifest.json` | schema 1 | — | records component name/kind, version/revision/build tags, architecture, byte size, SHA-256, relative path, executable flag and license references |
+
+The WireGuard daemon, Gateway supervisor and CA service/certificate template
+are compiled into the sidecar/app binaries (the CA certificate and key are
+generated at runtime in the leased profile; the CA page HTML is compiled in
+with `include_str!`), so there are no separate template resource files to
+redistribute.
+
+### sing-box (GPL-3.0) distribution facts
+
+- sing-box is an **unmodified** upstream build, invoked as a separate process
+  with generated JSON config; ProxyBot does not link it into the MIT-licensed
+  ProxyBot code.
+- The full GPL-3.0 license text ships in the app and at the top of the release
+  archive. The exact corresponding source tarball
+  (`sing-box-1.14.4-source.tar.gz`, complete upstream source at the pinned
+  commit) is published next to each Preview artifact and its name/bytes/SHA-256
+  are recorded in `release-manifest.json` under
+  `bundle.bundledRuntime.sourceArchive`. The source offer is
+  `licenses/SING-BOX-SOURCE-OFFER.md`.
+- sing-box's Go module dependency notices/license texts are carried by that
+  corresponding source distribution (upstream `go.mod` closure at the pinned
+  revision); `SING-BOX-NOTICES.md` is the attribution index shipped in the
+  bundle.
+- Runtime startup validates the bundled sidecar and sing-box (presence,
+  executable mode, arm64 Mach-O, exact SHA-256/bytes, version/revision/build
+  tags and license/source-offer materials). Failure is classified as
+  “installation incomplete / repair install”; the ordinary path never searches
+  `PATH` or reads `PROXYBOT_SINGBOX_*`.
+- **Legal status:** this inventory is engineering evidence, not legal advice
+  and not license clearance. Qualified open-source counsel review of the
+  GPL-3.0 distribution path, the corresponding-source delivery mechanism and
+  commercial/external distribution is **BLOCKED / not completed**. See
+  `docs/legal/sing-box.md` and `docs/desktop-release-contract.md`.
+
+The Cargo inventory/SBOM/license bundle (`THIRD_PARTY_INVENTORY.json`,
+`THIRD_PARTY_SBOM.cdx.json`, `THIRD_PARTY_LICENSES.md`) covers the Rust/Cargo
+closure only; sing-box is not a Cargo dependency and is tracked through the
+bundled runtime manifest, license files and corresponding source archive above.

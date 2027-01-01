@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "platform": "macos",
+  "arch": "arm64",
+  "pathsRelativeTo": "Contents/Resources",
+  "runtimeManifestPath": "runtime/bundled-runtime.manifest.json",
+  "components": [
+    {
+      "name": "proxybot-gateway-host",
+      "kind": "gateway-host-sidecar",
+      "versionSource": "desktop-package",
+      "arch": "arm64",
+      "path": "bin/proxybot",
+      "executable": true,
+      "license": {
+        "id": "MIT",
+        "text": "LICENSE"
+      },
+      "provides": [
+        "gateway-supervisor",
+        "wireguard-daemon",
+        "capture-runtime",
+        "ca-service"
+      ]
+    },
+    {
+      "name": "sing-box",
+      "kind": "capture-runtime",
+      "version": "1.14.4",
+      "revision": "c005f35300ce76427dc285481ec5695f5b179cd2",
+      "upstream": "https://github.com/SagerNet/sing-box",
+      "tag": "v1.14.4",
+      "buildTags": [
+        "with_gvisor",
+        "with_quic"
+      ],
+      "goVersion": "1.26.10",
+      "arch": "arm64",
+      "path": "bin/sing-box",
+      "executable": true,
+      "license": {
+        "id": "GPL-3.0-only",
+        "text": "licenses/SING-BOX-GPL-3.0.txt",
+        "sourceOffer": "licenses/SING-BOX-SOURCE-OFFER.md",
+        "notices": "licenses/SING-BOX-NOTICES.md"
+      },
+      "provides": [
+        "transparent-gateway",
+        "tun",
+        "sing-box-config-check"
+      ]
+    }
+  ],
+  "sourceArchive": {
+    "name": "sing-box-1.14.4-source.tar.gz",
+    "upstream": "https://github.com/SagerNet/sing-box",
+    "tag": "v1.14.4",
+    "revision": "c005f35300ce76427dc285481ec5695f5b179cd2",
+    "note": "Complete upstream source at the pinned revision, generated with `git archive --format=tar --prefix=sing-box-1.14.4/ v1.14.4 | gzip -n`. Published next to the unsigned Preview artifact and hashed in release-manifest.json."
+  }
+}

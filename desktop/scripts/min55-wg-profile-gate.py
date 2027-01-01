@@ -367,6 +367,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--desktop-binary", type=Path)
     parser.add_argument("--gateway-host-program", type=Path)
+    parser.add_argument("--singbox-program", type=Path, help="arm64 pinned GPL-3.0 sing-box runtime")
+    parser.add_argument("--singbox-source-archive", type=Path, help="pinned sing-box corresponding-source tarball")
     parser.add_argument("--base-commit", required=True)
     parser.add_argument("--tested-commit", required=True)
     parser.add_argument("--output-dir", required=True, type=Path)
@@ -449,11 +451,41 @@ def main() -> int:
             require(inv_proc.returncode == 0, f"inventory failed: {output(inv_proc)}")
             require("COMMUNITY_RELEASE_POLICY: PASS" in output(inv_proc), "community policy marker missing")
 
+            require(
+                args.singbox_program is not None and args.singbox_source_archive is not None,
+                "local packaging requires --singbox-program and --singbox-source-archive for the bundled runtime",
+            )
+            singbox_source = args.singbox_program.resolve()
+            source_archive = args.singbox_source_archive.resolve()
+            runtime_manifest = work / "bundled-runtime.manifest.json"
+            gen_proc = run(
+                [
+                    sys.executable,
+                    str(ROOT / "desktop/scripts/check_bundled_runtime.py"),
+                    "generate",
+                    "--gateway-host-program",
+                    str(sidecar_source),
+                    "--singbox-program",
+                    str(singbox_source),
+                    "--output",
+                    str(runtime_manifest),
+                    "--desktop-version",
+                    args.version,
+                ],
+                env=clean_env_base,
+            )
+            require(
+                gen_proc.returncode == 0 and "BUNDLED_RUNTIME_MANIFEST_OK" in output(gen_proc),
+                f"bundled runtime manifest generation failed: {output(gen_proc)}",
+            )
             pkg_proc = run(
                 [
                     sys.executable, str(PACKAGE), "package",
                     "--binary", str(desktop_binary),
                     "--gateway-host-program", str(sidecar_source),
+                    "--singbox-program", str(singbox_source),
+                    "--runtime-manifest", str(runtime_manifest),
+                    "--singbox-source-archive", str(source_archive),
                     "--tag", args.tag,
                     "--version", args.version,
                     "--commit", args.tested_commit,
