@@ -30,7 +30,7 @@
 //! tiny fixed-shape JSON codec below is implemented with std only; unknown
 //! or malformed fields fail loudly instead of being silently ignored.
 
-use proxybot_core::TransportId;
+use proxybot_core::{DeviceRecord, TransportId};
 use proxybot_engine::rules::Rules;
 use std::collections::BTreeSet;
 use std::fmt;
@@ -938,6 +938,20 @@ impl RulesPresets {
                         ),
                     });
                 }
+                // The engine's own `--devices` loader is the single validator
+                // the supervisor uses. A corrupt/empty/overlapping file must
+                // fail the start instead of silently falling back to the
+                // whole-device/default config.
+                if let Err(error) =
+                    proxybot_engine::gateway::singbox_config::load_devices(devices_path)
+                {
+                    return Err(PresetsError::Invalid {
+                        message: format!(
+                            "设备范围文件 {} 无法被网关读取：{error}",
+                            devices_path.display()
+                        ),
+                    });
+                }
                 Some(devices_path.to_path_buf())
             }
             _ => None,
@@ -975,56 +989,98 @@ impl RulesPresets {
         };
         // `apply` guarantees Selected only survives on the sing-box gateway.
         debug_assert_eq!(transport, RuleTransport::GatewaySingBox);
-        let mut entries: Vec<(String, Ipv4Addr)> = Vec::new();
-        for (index, id) in device_ids.iter().enumerate() {
-            let target = targets
-                .iter()
-                .find(|target| &target.device_id == id)
-                .ok_or_else(|| PresetsError::Invalid {
-                    message: format!(
-                        "所选设备 {id} 不在当前设备列表中（可能已被移除或尚未注册）；请重新选择设备"
-                    ),
-                })?;
-            let ip: Ipv4Addr = target
-                .source_ip
-                .parse()
-                .map_err(|_| PresetsError::Invalid {
-                    message: format!(
-                        "所选设备 {id} 的局域网地址 {:?} 不是有效的 IPv4 地址；无法生成设备范围",
-                        target.source_ip
-                    ),
-                })?;
-            if ip.is_unspecified() || ip.is_loopback() || ip.is_broadcast() || ip.is_multicast() {
-                return Err(PresetsError::Invalid {
-                    message: format!(
-                        "所选设备 {id} 的地址 {ip} 不是可用的局域网设备地址；无法生成设备范围"
-                    ),
-                });
+        match render_gateway_devices_json(device_ids, targets) {
+            Ok(json) => {
+                write_atomic(devices_path, json.as_bytes())?;
+                Ok(Some(devices_path.to_path_buf()))
             }
-            if entries.iter().any(|(_, existing)| *existing == ip) {
-                return Err(PresetsError::Invalid {
-                    message: format!("所选设备 {id} 与其他所选设备使用了相同的局域网地址 {ip}"),
-                });
+            Err(error) => {
+                // The persisted selection can no longer be represented by the
+                // current device registry (revoked/removed device, unusable or
+                // duplicate address). Remove any previous devices file so a
+                // stale selection cannot keep applying; the error tells the
+                // caller the selection must be fixed or reset to All.
+                remove_file_if_exists(devices_path)?;
+                Err(error)
             }
-            entries.push((format!("d{}", index + 1), ip));
         }
-        let mut json = String::from("{\"devices\":[");
-        for (index, (key, ip)) in entries.iter().enumerate() {
-            if index > 0 {
-                json.push(',');
-            }
-            json.push_str("{\"device_key\":");
-            json.push_str(&json_string(key));
-            json.push_str(",\"source_ip_cidr\":");
-            json.push_str(&json_string(&format!("{ip}/32")));
-            json.push_str(",\"client_ip\":");
-            json.push_str(&json_string(&ip.to_string()));
-            json.push('}');
-        }
-        json.push_str("]}\n");
-        write_atomic(devices_path, json.as_bytes())?;
-        Ok(Some(devices_path.to_path_buf()))
     }
+
+    /// Reconcile the profile-owned gateway devices file with a fresh device
+    /// registry snapshot before a gateway start or rule save.
+    ///
+    /// * `All` (or a transport without a devices file) removes a stale file.
+    /// * `Selected` rebuilds it from the current active sing-box IPv4 devices:
+    ///   an address change rewrites the file with the new `/32` source CIDR,
+    ///   while a selected device that was revoked, removed or has no usable
+    ///   address makes this return an error and removes the stale file so it
+    ///   cannot silently keep applying.
+    ///
+    /// Only device ids and current LAN addresses from the caller's fresh
+    /// `DeviceRecord` snapshot are written; no keys or secrets.
+    pub fn reconcile_gateway_devices_file(
+        &self,
+        transport: RuleTransport,
+        records: &[DeviceRecord],
+        devices_path: &Path,
+    ) -> Result<Option<PathBuf>, PresetsError> {
+        let targets = DeviceTarget::from_device_records(records);
+        self.write_gateway_devices_file(transport, &targets, devices_path)
+    }
+}
+
+fn render_gateway_devices_json(
+    device_ids: &[String],
+    targets: &[DeviceTarget],
+) -> Result<String, PresetsError> {
+    let mut entries: Vec<(String, Ipv4Addr)> = Vec::new();
+    for (index, id) in device_ids.iter().enumerate() {
+        let target = targets
+            .iter()
+            .find(|target| &target.device_id == id)
+            .ok_or_else(|| PresetsError::Invalid {
+                message: format!(
+                    "所选设备 {id} 不在当前设备列表中（可能已被移除或尚未注册）；请重新选择设备"
+                ),
+            })?;
+        let ip: Ipv4Addr = target
+            .source_ip
+            .parse()
+            .map_err(|_| PresetsError::Invalid {
+                message: format!(
+                    "所选设备 {id} 的局域网地址 {:?} 不是有效的 IPv4 地址；无法生成设备范围",
+                    target.source_ip
+                ),
+            })?;
+        if ip.is_unspecified() || ip.is_loopback() || ip.is_broadcast() || ip.is_multicast() {
+            return Err(PresetsError::Invalid {
+                message: format!(
+                    "所选设备 {id} 的地址 {ip} 不是可用的局域网设备地址；无法生成设备范围"
+                ),
+            });
+        }
+        if entries.iter().any(|(_, existing)| *existing == ip) {
+            return Err(PresetsError::Invalid {
+                message: format!("所选设备 {id} 与其他所选设备使用了相同的局域网地址 {ip}"),
+            });
+        }
+        entries.push((format!("d{}", index + 1), ip));
+    }
+    let mut json = String::from("{\"devices\":[");
+    for (index, (key, ip)) in entries.iter().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        json.push_str("{\"device_key\":");
+        json.push_str(&json_string(key));
+        json.push_str(",\"source_ip_cidr\":");
+        json.push_str(&json_string(&format!("{ip}/32")));
+        json.push_str(",\"client_ip\":");
+        json.push_str(&json_string(&ip.to_string()));
+        json.push('}');
+    }
+    json.push_str("]}\n");
+    Ok(json)
 }
 
 fn state_text(state: PresetState) -> String {
@@ -1801,6 +1857,216 @@ mod tests {
             .gateway_start_inputs(RuleTransport::GatewaySingBox, &devices_path)
             .unwrap();
         assert_eq!(inputs.devices, None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Real engine registry path: active TUN device records drive the generated
+    /// `--devices` file, an address change rewrites it with the new address,
+    /// and a revoked/removed selection fails closed (the stale file is removed
+    /// and gateway start inputs refuse) instead of keeping the old selection.
+    #[test]
+    fn revoked_removed_or_readdressed_selected_devices_fail_closed_and_refresh_real_gateway_devices()
+     {
+        use proxybot_core::{
+            Confidence, DeviceResolution, DeviceStatus, DeviceTransport, IdentitySource,
+        };
+        use proxybot_engine::{Engine, ObservedPeer, PeerObservation};
+
+        let dir = temp_dir("reconcile");
+        let devices_path = gateway_devices_path(&dir);
+        let engine = Engine::open(&dir.join("history.sqlite")).unwrap();
+        let registry = engine.device_registry();
+        let observation = PeerObservation {
+            transport: DeviceTransport::SingBox,
+            identity_source: IdentitySource::TunSourceIp,
+            confidence: Confidence::Inferred,
+            peer: ObservedPeer::TunSourceIp {
+                client_ip: "192.168.3.190".parse().unwrap(),
+                display_name: Some("Test phone".into()),
+            },
+            network: "lan".into(),
+            generation: 1,
+            instance_id: "min99-instance".into(),
+        };
+        let DeviceResolution::Active(device) =
+            registry.observe_observation(&observation, 1_000).unwrap()
+        else {
+            panic!("active TUN observation must register a device");
+        };
+        assert_eq!(device.source_ip, Some("192.168.3.190".parse().unwrap()));
+        let presets = RulesPresets {
+            block_quic: true,
+            device_scope: selected(&[&device.device_id]),
+            ..RulesPresets::default()
+        };
+
+        // 1. Fresh engine registry snapshot -> real `--devices` file.
+        let records = registry.list_devices().unwrap();
+        let written = presets
+            .reconcile_gateway_devices_file(RuleTransport::GatewaySingBox, &records, &devices_path)
+            .unwrap();
+        assert_eq!(written, Some(devices_path.clone()));
+        let text = fs::read_to_string(&devices_path).unwrap();
+        assert!(text.contains("192.168.3.190/32"));
+        assert!(text.contains("\"device_key\":\"d1\""));
+        // The engine's own loader (the supervisor's `--devices` validator) and
+        // config builder accept the generated file and place the device rule
+        // plus block_quic reject rule into the real sing-box config.
+        let loaded = proxybot_engine::gateway::singbox_config::load_devices(&devices_path).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].device_key, "d1");
+        assert_eq!(loaded[0].source_ip_cidr, "192.168.3.190/32");
+        let handoff = proxybot_engine::gateway::handoff::HandoffSigner::generate_instance_lifetime(
+            "min99-rules",
+            1,
+            "lan/192.168.3.1/192.168.3.0/24",
+        )
+        .unwrap();
+        let config = proxybot_engine::gateway::singbox_config::build_config_devices(
+            "127.0.0.1:8088",
+            "utun9",
+            "127.0.0.1:8089",
+            true,
+            &loaded,
+            &handoff,
+        )
+        .unwrap();
+        let rules = config["route"]["rules"].as_array().unwrap();
+        assert!(rules.iter().any(|rule| {
+            rule["outbound"].as_str() == Some("proxybot-device-d1")
+                && rule["source_ip_cidr"][0].as_str() == Some("192.168.3.190/32")
+        }));
+        assert!(rules.iter().any(|rule| {
+            rule["network"][0].as_str() == Some("udp")
+                && rule["port"].as_u64() == Some(443)
+                && rule["action"].as_str() == Some("reject")
+        }));
+        assert_eq!(
+            presets
+                .gateway_start_inputs(RuleTransport::GatewaySingBox, &devices_path)
+                .unwrap(),
+            GatewayStartInputs {
+                block_quic: true,
+                devices: Some(devices_path.clone()),
+            }
+        );
+
+        // 2. Address change for the same selected device id: the refreshed
+        // registry snapshot rewrites the file with the new /32 and no stale IP.
+        let mut moved = device.clone();
+        moved.source_ip = Some("192.168.3.201".parse().unwrap());
+        let written = presets
+            .reconcile_gateway_devices_file(
+                RuleTransport::GatewaySingBox,
+                std::slice::from_ref(&moved),
+                &devices_path,
+            )
+            .unwrap();
+        assert_eq!(written, Some(devices_path.clone()));
+        let text = fs::read_to_string(&devices_path).unwrap();
+        assert!(text.contains("192.168.3.201/32"));
+        assert!(!text.contains("192.168.3.190"));
+        let loaded = proxybot_engine::gateway::singbox_config::load_devices(&devices_path).unwrap();
+        assert_eq!(loaded[0].source_ip_cidr, "192.168.3.201/32");
+
+        // 3. Revocation through the real registry API: the selected device is
+        // no longer an active target, reconciliation fails and the stale file
+        // is removed; gateway start refuses instead of using the old IP.
+        let revoked = registry.revoke_device(&device.device_id).unwrap();
+        assert_eq!(revoked.status, DeviceStatus::Revoked);
+        let records = registry.list_devices().unwrap();
+        let error = presets
+            .reconcile_gateway_devices_file(RuleTransport::GatewaySingBox, &records, &devices_path)
+            .unwrap_err();
+        assert!(matches!(error, PresetsError::Invalid { .. }));
+        assert!(
+            !devices_path.exists(),
+            "revoked selection must remove the stale devices file"
+        );
+        assert!(
+            presets
+                .gateway_start_inputs(RuleTransport::GatewaySingBox, &devices_path)
+                .is_err()
+        );
+
+        // 4. Removal through the real registry API: a previously generated
+        // file is removed and the selection fails closed once the record is gone.
+        presets
+            .write_gateway_devices_file(
+                RuleTransport::GatewaySingBox,
+                &[DeviceTarget::new(device.device_id.clone(), "192.168.3.201")],
+                &devices_path,
+            )
+            .unwrap();
+        assert!(devices_path.exists());
+        assert!(registry.delete_device(&device.device_id).unwrap());
+        let records = registry.list_devices().unwrap();
+        assert!(records.is_empty());
+        assert!(
+            presets
+                .reconcile_gateway_devices_file(
+                    RuleTransport::GatewaySingBox,
+                    &records,
+                    &devices_path
+                )
+                .is_err()
+        );
+        assert!(
+            !devices_path.exists(),
+            "removed selection must remove the stale devices file"
+        );
+
+        // 5. Switching back to All with fresh active records removes any
+        // previously generated file; start inputs then carry no devices file.
+        let DeviceResolution::Active(fresh) =
+            registry.observe_observation(&observation, 2_000).unwrap()
+        else {
+            panic!("re-observed TUN device must be active");
+        };
+        let selected_again = RulesPresets {
+            device_scope: selected(&[&fresh.device_id]),
+            ..RulesPresets::default()
+        };
+        let records = registry.list_devices().unwrap();
+        assert_eq!(
+            selected_again
+                .reconcile_gateway_devices_file(
+                    RuleTransport::GatewaySingBox,
+                    &records,
+                    &devices_path
+                )
+                .unwrap(),
+            Some(devices_path.clone())
+        );
+        assert!(devices_path.exists());
+        let all = RulesPresets::default();
+        assert_eq!(
+            all.reconcile_gateway_devices_file(
+                RuleTransport::GatewaySingBox,
+                &records,
+                &devices_path
+            )
+            .unwrap(),
+            None
+        );
+        assert!(!devices_path.exists());
+        assert_eq!(
+            all.gateway_start_inputs(RuleTransport::GatewaySingBox, &devices_path)
+                .unwrap()
+                .devices,
+            None
+        );
+
+        // 6. A corrupt devices file is rejected by start inputs using the
+        // engine's own `--devices` validator, never silently treated as All.
+        fs::write(&devices_path, "{ corrupt").unwrap();
+        assert!(matches!(
+            selected_again.gateway_start_inputs(RuleTransport::GatewaySingBox, &devices_path),
+            Err(PresetsError::Invalid { .. })
+        ));
+
+        let _ = engine.shutdown();
+        let _ = engine.join();
         let _ = fs::remove_dir_all(&dir);
     }
 

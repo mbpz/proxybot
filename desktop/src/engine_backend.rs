@@ -45,7 +45,7 @@ use proxybot_engine::{
 use proxybot_engine::{PeerAdminCommand, PeerAdminResponse};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 use std::time::Duration;
 use tokio::sync::{RwLock, mpsc};
 
@@ -56,6 +56,12 @@ const EVENT_CHANNEL_CAPACITY: usize = 64;
 /// Shared handle to the capture runtime's `Rules` value so rule presets
 /// (`content_mode`) can be applied after the capture runtime has started.
 pub(crate) type SharedRuntimeRules = Arc<std::sync::Mutex<Option<Arc<RwLock<Rules>>>>>;
+
+/// Weak handle to the opened Engine, published once it exists. The
+/// gateway-control closure is installed in `EngineConfig` before the Engine is
+/// constructed, so it reads live device records through this slot at gateway
+/// start time without forming a strong `Engine -> provider -> Engine` cycle.
+type SharedEngineHandle = Arc<OnceLock<Weak<Engine>>>;
 
 /// Explicit desktop engine/profile configuration injected by `AppConfig`.
 /// Tests and headless/release gates always pass a temporary profile directory
@@ -360,6 +366,7 @@ impl EngineBackend {
         let setup = resources.setup.clone();
         let gateway_dir = data_dir.clone();
         let shared_rules: SharedRuntimeRules = Arc::new(std::sync::Mutex::new(None));
+        let shared_engine: SharedEngineHandle = Arc::new(OnceLock::new());
         let engine_config = EngineConfig::new(APP_VERSION)
             .with_setup(setup)
             .with_gateway_status(Arc::new(move || {
@@ -369,6 +376,7 @@ impl EngineBackend {
                 data_dir.clone(),
                 options.runtime_overrides.clone(),
                 shared_rules.clone(),
+                shared_engine.clone(),
             ))
             .with_event_capacity(512)
             .with_profile_lease(lease.clone());
@@ -382,6 +390,7 @@ impl EngineBackend {
                 return Err(map_profile_error(&error));
             }
         };
+        let _ = shared_engine.set(Arc::downgrade(&engine));
         resources.engine = Some(engine);
         // Do not retain a second local Arc<Engine>: startup-failure shutdown
         // must be able to drop the engine's broadcast sender so the event
@@ -1435,6 +1444,7 @@ fn gateway_control_provider(
     data_dir: PathBuf,
     runtime_overrides: RuntimeOverrides,
     shared_rules: SharedRuntimeRules,
+    shared_engine: SharedEngineHandle,
 ) -> proxybot_engine::GatewayControlProvider {
     use proxybot_engine::gateway::run::{
         self, GatewayStartOutcome, GatewayStopOutcome, StartOptions,
@@ -1458,16 +1468,25 @@ fn gateway_control_provider(
                             message: format!("规则预设无法生效：{error}"),
                         }
                     })?;
-                let transport =
-                    crate::rules_presets::RuleTransport::from_gateway(TransportId::SingBox);
-                let inputs = presets
-                    .gateway_start_inputs(
-                        transport,
-                        &crate::rules_presets::gateway_devices_path(&data_dir),
-                    )
-                    .map_err(|error| CoreError::Internal {
-                        message: format!("规则预设无法生效：{error}"),
+                // MIN-99: reconcile the profile-owned devices file against the
+                // live engine registry before start. A revoked/removed selected
+                // device fails closed and removes the stale file; an address
+                // change rewrites it with the current address.
+                let engine = shared_engine
+                    .get()
+                    .and_then(|engine| engine.upgrade())
+                    .ok_or_else(|| CoreError::Internal {
+                        message: "规则预设无法生效：无法读取当前设备列表（engine 尚未就绪）".into(),
                     })?;
+                let records = match engine.query(Query::ListDevices)? {
+                    QueryResponse::Devices(records) => records,
+                    _ => {
+                        return Err(CoreError::Internal {
+                            message: "规则预设无法生效：engine 返回了无效的设备列表".into(),
+                        });
+                    }
+                };
+                let inputs = reconciled_singbox_start_inputs(&data_dir, &presets, &records)?;
                 apply_capture_policy_to_shared_rules(&shared_rules, &presets);
                 let options = StartOptions {
                     host_program: host_program.clone(),
@@ -1573,6 +1592,29 @@ fn gateway_control_provider(
     })
 }
 
+/// Reconcile the generated `--devices` file with the live registry snapshot
+/// and then run the same `gateway_start_inputs` validation used to start the
+/// sing-box gateway. Both failure modes are returned as errors (never All).
+#[cfg(target_os = "macos")]
+fn reconciled_singbox_start_inputs(
+    data_dir: &Path,
+    presets: &crate::rules_presets::RulesPresets,
+    records: &[DeviceRecord],
+) -> Result<crate::rules_presets::GatewayStartInputs, CoreError> {
+    let transport = crate::rules_presets::RuleTransport::from_gateway(TransportId::SingBox);
+    let devices_path = crate::rules_presets::gateway_devices_path(data_dir);
+    presets
+        .reconcile_gateway_devices_file(transport, records, &devices_path)
+        .map_err(|error| CoreError::Internal {
+            message: format!("规则预设无法生效：{error}"),
+        })?;
+    presets
+        .gateway_start_inputs(transport, &devices_path)
+        .map_err(|error| CoreError::Internal {
+            message: format!("规则预设无法生效：{error}"),
+        })
+}
+
 /// Map any bundled runtime validation failure to the user-facing
 /// "installation incomplete / repair install" error. Only the technical
 /// detail is appended for advanced diagnostics; no external program path or
@@ -1676,6 +1718,7 @@ fn gateway_control_provider(
     _data_dir: PathBuf,
     _runtime_overrides: RuntimeOverrides,
     _shared_rules: SharedRuntimeRules,
+    _shared_engine: SharedEngineHandle,
 ) -> proxybot_engine::GatewayControlProvider {
     Arc::new(|_request: GatewayControlRequest| {
         Err(CoreError::Unsupported {
@@ -2096,5 +2139,217 @@ mod gateway_host_resolution_tests {
         assert!(gateway_stop_not_running("透明网关未运行"));
         assert!(!gateway_stop_not_running("gateway stop requires root"));
         assert!(!gateway_stop_not_running("permission denied"));
+    }
+
+    #[test]
+    fn singbox_gateway_start_reconciles_live_registry_and_fails_closed_for_revoked_device() {
+        use proxybot_core::{
+            Confidence, DeviceResolution, DeviceStatus, DeviceTransport, IdentitySource,
+        };
+        use proxybot_engine::{ObservedPeer, PeerObservation};
+
+        let dir = TempDir::new("singbox-start-reconcile");
+        let host = dir.0.join("fake-gateway-host");
+        let singbox = dir.0.join("fake-singbox");
+        write_program(&host, 0o755);
+        write_program(&singbox, 0o755);
+        let overrides = RuntimeOverrides::none()
+            .with_gateway_host_program(host)
+            .with_singbox_program(singbox);
+        let engine = Arc::new(Engine::open(&dir.0.join("history.sqlite")).unwrap());
+        let handle: SharedEngineHandle = Arc::new(OnceLock::new());
+        handle.set(Arc::downgrade(&engine)).unwrap();
+        let provider = gateway_control_provider(
+            dir.0.clone(),
+            overrides,
+            Arc::new(std::sync::Mutex::new(None)),
+            handle,
+        );
+        let registry = engine.device_registry();
+        let observation = PeerObservation {
+            transport: DeviceTransport::SingBox,
+            identity_source: IdentitySource::TunSourceIp,
+            confidence: Confidence::Inferred,
+            peer: ObservedPeer::TunSourceIp {
+                client_ip: "192.168.3.190".parse().unwrap(),
+                display_name: Some("Selected phone".into()),
+            },
+            network: "lan".into(),
+            generation: 1,
+            instance_id: "min99-engine-backend".into(),
+        };
+        let DeviceResolution::Active(device) =
+            registry.observe_observation(&observation, 1_000).unwrap()
+        else {
+            panic!("active TUN observation must register a device");
+        };
+        let presets = crate::rules_presets::RulesPresets {
+            block_quic: true,
+            device_scope: crate::rules_presets::DeviceScope::Selected {
+                device_ids: vec![device.device_id.clone()],
+            },
+            ..crate::rules_presets::RulesPresets::default()
+        };
+        presets.save(&dir.0).unwrap();
+        let devices_path = crate::rules_presets::gateway_devices_path(&dir.0);
+        presets
+            .write_gateway_devices_file(
+                crate::rules_presets::RuleTransport::GatewaySingBox,
+                &[crate::rules_presets::DeviceTarget::new(
+                    device.device_id.clone(),
+                    "192.168.3.190",
+                )],
+                &devices_path,
+            )
+            .unwrap();
+        assert!(devices_path.exists());
+        assert!(
+            std::fs::read_to_string(&devices_path)
+                .unwrap()
+                .contains("192.168.3.190/32")
+        );
+
+        // Revoke in the live engine registry while a previously valid devices
+        // file (old selection) is still on disk. Starting must query the live
+        // records, fail closed, and remove the stale file instead of using it
+        // or silently falling back to All.
+        let revoked = registry.revoke_device(&device.device_id).unwrap();
+        assert_eq!(revoked.status, DeviceStatus::Revoked);
+        let error = match provider(GatewayControlRequest::start(TransportId::SingBox)) {
+            Err(error) => error,
+            Ok(_) => panic!("revoked selected device must fail the gateway start"),
+        };
+        assert!(matches!(error, CoreError::Internal { .. }));
+        let message = error.to_string();
+        assert!(message.contains("规则预设无法生效"), "{message}");
+        assert!(message.contains("不在当前设备列表中"), "{message}");
+        assert!(
+            !devices_path.exists(),
+            "the provider must remove the stale devices file for a revoked selection"
+        );
+
+        let _ = engine.shutdown();
+        let _ = engine.join();
+    }
+
+    #[test]
+    fn reconciled_singbox_start_inputs_refreshes_changed_address_and_clears_stale_on_all() {
+        use proxybot_core::{Confidence, DeviceResolution, DeviceTransport, IdentitySource};
+        use proxybot_engine::{ObservedPeer, PeerObservation};
+
+        let dir = TempDir::new("singbox-start-readdress");
+        let engine = Engine::open(&dir.0.join("history.sqlite")).unwrap();
+        let registry = engine.device_registry();
+        let observation = PeerObservation {
+            transport: DeviceTransport::SingBox,
+            identity_source: IdentitySource::TunSourceIp,
+            confidence: Confidence::Inferred,
+            peer: ObservedPeer::TunSourceIp {
+                client_ip: "192.168.3.190".parse().unwrap(),
+                display_name: Some("Selected phone".into()),
+            },
+            network: "lan".into(),
+            generation: 1,
+            instance_id: "min99-engine-backend".into(),
+        };
+        let DeviceResolution::Active(device) =
+            registry.observe_observation(&observation, 1_000).unwrap()
+        else {
+            panic!("active TUN observation must register a device");
+        };
+        let presets = crate::rules_presets::RulesPresets {
+            block_quic: true,
+            device_scope: crate::rules_presets::DeviceScope::Selected {
+                device_ids: vec![device.device_id.clone()],
+            },
+            ..crate::rules_presets::RulesPresets::default()
+        };
+        let devices_path = crate::rules_presets::gateway_devices_path(&dir.0);
+        let records = registry.list_devices().unwrap();
+        let inputs = reconciled_singbox_start_inputs(&dir.0, &presets, &records).unwrap();
+        assert!(inputs.block_quic);
+        assert_eq!(inputs.devices, Some(devices_path.clone()));
+        let text = std::fs::read_to_string(&devices_path).unwrap();
+        assert!(text.contains("192.168.3.190/32"));
+
+        // Simulate the registry refreshing the same device's LAN address.
+        let connection = rusqlite::Connection::open(dir.0.join("history.sqlite")).unwrap();
+        connection
+            .execute(
+                "UPDATE devices SET source_ip = ?1 WHERE device_id = ?2",
+                rusqlite::params!["192.168.3.201", device.device_id],
+            )
+            .unwrap();
+        drop(connection);
+        let records = registry.list_devices().unwrap();
+        assert_eq!(
+            records
+                .iter()
+                .find(|record| record.device_id == device.device_id)
+                .unwrap()
+                .source_ip,
+            Some("192.168.3.201".parse().unwrap())
+        );
+        let inputs = reconciled_singbox_start_inputs(&dir.0, &presets, &records).unwrap();
+        assert_eq!(inputs.devices, Some(devices_path.clone()));
+        let text = std::fs::read_to_string(&devices_path).unwrap();
+        assert!(text.contains("192.168.3.201/32"));
+        assert!(!text.contains("192.168.3.190/32"));
+
+        // Switching back to All removes the old file and returns no devices.
+        let all = crate::rules_presets::RulesPresets::default();
+        let inputs = reconciled_singbox_start_inputs(&dir.0, &all, &records).unwrap();
+        assert!(!inputs.block_quic);
+        assert_eq!(inputs.devices, None);
+        assert!(!devices_path.exists());
+
+        let _ = engine.shutdown();
+        let _ = engine.join();
+    }
+
+    #[test]
+    fn singbox_gateway_start_without_live_engine_handle_fails_closed() {
+        let dir = TempDir::new("singbox-start-no-engine");
+        let host = dir.0.join("fake-gateway-host");
+        let singbox = dir.0.join("fake-singbox");
+        write_program(&host, 0o755);
+        write_program(&singbox, 0o755);
+        let overrides = RuntimeOverrides::none()
+            .with_gateway_host_program(host)
+            .with_singbox_program(singbox);
+        let provider = gateway_control_provider(
+            dir.0.clone(),
+            overrides,
+            Arc::new(std::sync::Mutex::new(None)),
+            Arc::new(OnceLock::new()),
+        );
+        let presets = crate::rules_presets::RulesPresets {
+            block_quic: true,
+            device_scope: crate::rules_presets::DeviceScope::Selected {
+                device_ids: vec!["already-selected-device".into()],
+            },
+            ..crate::rules_presets::RulesPresets::default()
+        };
+        presets.save(&dir.0).unwrap();
+        let devices_path = crate::rules_presets::gateway_devices_path(&dir.0);
+        presets
+            .write_gateway_devices_file(
+                crate::rules_presets::RuleTransport::GatewaySingBox,
+                &[crate::rules_presets::DeviceTarget::new(
+                    "already-selected-device",
+                    "192.168.3.190",
+                )],
+                &devices_path,
+            )
+            .unwrap();
+        let error = match provider(GatewayControlRequest::start(TransportId::SingBox)) {
+            Err(error) => error,
+            Ok(_) => panic!("missing live engine registry must fail the gateway start"),
+        };
+        let message = error.to_string();
+        assert!(message.contains("engine 尚未就绪"), "{message}");
+        // The start was refused before any gateway launch; the stale file is
+        // not silently treated as All.
+        assert!(devices_path.exists());
     }
 }

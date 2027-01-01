@@ -4,6 +4,8 @@
 //! pf route-to rules, records exit status, and restores network state when the
 //! child exits. `gateway stop` signals the supervisor; repeated stops are safe.
 
+use crate::gateway::handoff::HandoffSigner;
+use crate::gateway::singbox_config;
 use crate::gateway::transport::{
     GatewayHealth, GatewayLifecycleSnapshot, GatewayRecoverySnapshot, GatewaySnapshot,
     GatewayStatus, TrafficObservability, TrafficPolicy, TransportCapabilities, TransportId,
@@ -1447,6 +1449,92 @@ pub struct SuperviseOptions {
     pub devices: Option<PathBuf>,
 }
 
+/// Load the `--devices` file exactly as `gateway supervise` does. A selected
+/// scope that cannot be read or validated fails the supervisor start; it is
+/// never silently replaced by the whole-device/default config.
+fn load_supervise_devices(args: &SuperviseOptions) -> Result<Option<Vec<singbox_config::Device>>> {
+    match args.devices.as_deref() {
+        Some(path) => singbox_config::load_devices(path).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Build the exact sing-box config that `gateway supervise` writes for these
+/// options. Kept as the single config-preparation step used by the supervisor
+/// and by config/routing regression tests.
+fn build_supervise_config(
+    args: &SuperviseOptions,
+    devices: Option<&[singbox_config::Device]>,
+    handoff: &HandoffSigner,
+) -> Result<serde_json::Value> {
+    if let Some(devices) = devices {
+        singbox_config::build_config_devices(
+            "127.0.0.1:8088",
+            &args.tun,
+            "127.0.0.1:8089",
+            args.block_quic,
+            devices,
+            handoff,
+        )
+    } else {
+        singbox_config::build_config(
+            "127.0.0.1:8088",
+            &args.tun,
+            "127.0.0.1:8089",
+            args.block_quic,
+            args.client_ip.as_deref(),
+            handoff,
+        )
+    }
+}
+
+/// Run the same `sing-box check -c <config>` that `supervise` gates startup
+/// on. A missing binary or a rejected config is a failed check, never success.
+fn singbox_config_check(singbox: &Path, config_path: &Path) -> bool {
+    Command::new(singbox)
+        .args(["check", "-c", config_path.to_str().unwrap_or_default()])
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+}
+
+fn spawn_singbox_child(singbox: &Path, config_path: &Path) -> std::io::Result<Child> {
+    Command::new(singbox)
+        .args(["run", "-c"])
+        .arg(config_path)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+}
+
+#[derive(Debug)]
+enum SingboxStartError {
+    ConfigCheckFailed,
+    Spawn(std::io::Error),
+}
+
+impl SingboxStartError {
+    fn message(&self) -> String {
+        match self {
+            Self::ConfigCheckFailed => "sing-box config check failed".into(),
+            Self::Spawn(error) => format!("spawn sing-box: {error}"),
+        }
+    }
+}
+
+/// The supervisor's startup gate: `sing-box check` must pass before
+/// `sing-box run` is spawned. Failure returns an error and never launches a
+/// child with an older/default config.
+fn start_singbox_child(
+    singbox: &Path,
+    config_path: &Path,
+) -> std::result::Result<Child, SingboxStartError> {
+    if !singbox_config_check(singbox, config_path) {
+        return Err(SingboxStartError::ConfigCheckFailed);
+    }
+    spawn_singbox_child(singbox, config_path).map_err(SingboxStartError::Spawn)
+}
+
 pub fn supervise(args: SuperviseOptions) -> Result<()> {
     if !is_root() {
         bail!("gateway supervise requires root");
@@ -1471,10 +1559,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
     .map_err(|error| anyhow!("acquire Gateway backend lease: {error}"))?;
     install_signal_handlers();
     let detected = crate::gateway::pf::detect(8089)?;
-    let devices = match args.devices.as_deref() {
-        Some(path) => Some(crate::gateway::singbox_config::load_devices(path)?),
-        None => None,
-    };
+    let devices = load_supervise_devices(&args)?;
     let handoff_file = crate::gateway::handoff::default_handoff_file_path();
     let handoff_generation = now_ms().max(1) as u64;
     let handoff_network = format!(
@@ -1488,25 +1573,7 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
     )
     .context("generate gateway handoff key")?;
     let config_path = dir.join("singbox.json");
-    let config_result = if let Some(devices) = devices.as_deref() {
-        crate::gateway::singbox_config::build_config_devices(
-            "127.0.0.1:8088",
-            &args.tun,
-            "127.0.0.1:8089",
-            args.block_quic,
-            devices,
-            &handoff,
-        )
-    } else {
-        crate::gateway::singbox_config::build_config(
-            "127.0.0.1:8088",
-            &args.tun,
-            "127.0.0.1:8089",
-            args.block_quic,
-            args.client_ip.as_deref(),
-            &handoff,
-        )
-    };
+    let config_result = build_supervise_config(&args, devices.as_deref(), &handoff);
     let config = match config_result {
         Ok(config) => config,
         Err(error) => {
@@ -1583,35 +1650,23 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
         &format!("supervisor start instance={}", args.instance),
     );
 
-    let check = Command::new(&args.singbox)
-        .args(["check", "-c", config_path.to_str().unwrap_or_default()])
-        .status();
-    if !check.map(|status| status.success()).unwrap_or(false) {
-        state.state = "exited".into();
-        state.exit_reason = Some("startup_failed".into());
-        state.recovery_status = "success".into();
-        write_state(&state)?;
-        remove_handoff_file_for_state(&state);
-        log_line(&dir, "supervisor.log", "sing-box config check failed");
-        bail!("sing-box config check failed");
-    }
-
-    let mut child = match Command::new(&args.singbox)
-        .args(["run", "-c"])
-        .arg(&config_path)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
+    let mut child = match start_singbox_child(&args.singbox, &config_path) {
         Ok(child) => child,
-        Err(error) => {
+        Err(start_error) => {
             state.state = "exited".into();
             state.exit_reason = Some("startup_failed".into());
             state.recovery_status = "success".into();
             write_state(&state)?;
             remove_handoff_file_for_state(&state);
-            log_line(&dir, "supervisor.log", &format!("spawn failed: {error}"));
-            bail!("spawn sing-box: {error}");
+            match &start_error {
+                SingboxStartError::ConfigCheckFailed => {
+                    log_line(&dir, "supervisor.log", "sing-box config check failed");
+                }
+                SingboxStartError::Spawn(error) => {
+                    log_line(&dir, "supervisor.log", &format!("spawn failed: {error}"));
+                }
+            }
+            bail!("{}", start_error.message());
         }
     };
     state.singbox_pid = Some(child.id());
@@ -3502,6 +3557,289 @@ mod tests {
             fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn min99_temp_dir(tag: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("proxybot-gw-{tag}-{}-{nanos}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn min99_devices_file(dir: &Path) -> PathBuf {
+        let path = dir.join("gateway-devices.json");
+        fs::write(
+            &path,
+            "{\"devices\":[{\"device_key\":\"d1\",\"source_ip_cidr\":\"192.168.3.190/32\",\"client_ip\":\"192.168.3.190\"},{\"device_key\":\"d2\",\"source_ip_cidr\":\"192.168.3.191/32\",\"client_ip\":\"192.168.3.191\"}]}\n",
+        )
+        .unwrap();
+        path
+    }
+
+    fn min99_supervise_options(devices: Option<PathBuf>, block_quic: bool) -> SuperviseOptions {
+        SuperviseOptions {
+            instance: "min99-test-instance".into(),
+            block_quic,
+            singbox: PathBuf::from("/nonexistent/sing-box"),
+            tun: "utun9".into(),
+            client_ip: None,
+            devices,
+        }
+    }
+
+    fn min99_signer() -> HandoffSigner {
+        HandoffSigner::generate_instance_lifetime(
+            "min99-test-instance",
+            1,
+            "en0/192.168.3.1/192.168.3.0/24",
+        )
+        .unwrap()
+    }
+
+    fn min99_config_rules(config: &serde_json::Value) -> &Vec<serde_json::Value> {
+        config["route"]["rules"].as_array().unwrap()
+    }
+
+    fn min99_has_udp_443_reject(config: &serde_json::Value) -> bool {
+        min99_config_rules(config).iter().any(|rule| {
+            rule["network"] == serde_json::json!(["udp"])
+                && rule["port"] == serde_json::json!(443)
+                && rule["action"] == serde_json::json!("reject")
+        })
+    }
+
+    fn min99_write_fake_singbox(path: &Path, script: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::write(path, script).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    /// The real `gateway supervise` config preparation (including `--devices`
+    /// loading/validation and signed handoff tokens) produces a config that the
+    /// real installed sing-box binary accepts for both block_quic on and off.
+    /// When no sing-box binary is present the check is reported as UNEXECUTED
+    /// instead of being replaced by a model assertion.
+    #[test]
+    fn supervise_config_with_block_quic_and_devices_passes_real_singbox_check() {
+        use crate::gateway::handoff::{HandoffTransport, HandoffVerifier, PeerIdentity};
+
+        let dir = min99_temp_dir("min99-config");
+        let devices_path = min99_devices_file(&dir);
+        let args = min99_supervise_options(Some(devices_path.clone()), true);
+        let signer = min99_signer();
+
+        let devices = load_supervise_devices(&args)
+            .unwrap()
+            .expect("devices file must load through the supervisor path");
+        assert_eq!(devices.len(), 2);
+        let config = build_supervise_config(&args, Some(&devices), &signer).unwrap();
+
+        // Device rules are present in the actual config and precede the
+        // generic TCP/443 MITM rule; UDP/443 is rejected for block_quic.
+        let rules = min99_config_rules(&config);
+        let first_device = rules
+            .iter()
+            .position(|rule| rule["outbound"] == serde_json::json!("proxybot-device-d1"))
+            .expect("d1 device rule");
+        let second_device = rules
+            .iter()
+            .position(|rule| rule["outbound"] == serde_json::json!("proxybot-device-d2"))
+            .expect("d2 device rule");
+        let generic_https = rules
+            .iter()
+            .position(|rule| {
+                rule["network"] == serde_json::json!(["tcp"])
+                    && rule["port"] == serde_json::json!(443)
+                    && rule["outbound"] == serde_json::json!("mitm")
+            })
+            .expect("generic TCP/443 rule");
+        assert!(first_device < generic_https && second_device < generic_https);
+        assert_eq!(
+            rules[first_device]["source_ip_cidr"],
+            serde_json::json!(["192.168.3.190/32"])
+        );
+        assert_eq!(
+            rules[second_device]["source_ip_cidr"],
+            serde_json::json!(["192.168.3.191/32"])
+        );
+        assert!(min99_has_udp_443_reject(&config));
+
+        // Device outbounds carry verifiable handoff tokens naming the device.
+        let key_file = dir.join("handoff.json");
+        signer.write_key_file(&key_file, None).unwrap();
+        let verifier = HandoffVerifier::new(&key_file);
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let outbounds = config["outbounds"].as_array().unwrap();
+        let device_outbound = outbounds
+            .iter()
+            .find(|outbound| outbound["tag"] == serde_json::json!("proxybot-device-d2"))
+            .expect("d2 outbound");
+        let token = device_outbound["headers"][crate::gateway::handoff::HANDOFF_HEADER_CANONICAL]
+            .as_str()
+            .unwrap();
+        let verified = verifier.verify_token(token, now).unwrap();
+        assert_eq!(verified.transport(), HandoffTransport::SingBox);
+        assert_eq!(verified.client_ip(), Some("192.168.3.191".parse().unwrap()));
+        assert_eq!(
+            verified.peer_context().identity,
+            PeerIdentity::InferredSourceIp
+        );
+        assert!(matches!(
+            verified.peer(),
+            crate::gateway::handoff::HandoffPeer::TunSourceIp {
+                display_name: Some(name),
+                ..
+            } if name == "d2"
+        ));
+
+        let config_path = dir.join("singbox.json");
+        fs::write(&config_path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+
+        // Block_quic off produces the same device routing without the UDP
+        // reject rule; both configs must be accepted by real sing-box.
+        let off_args = min99_supervise_options(Some(devices_path), false);
+        let off_config = build_supervise_config(&off_args, Some(&devices), &signer).unwrap();
+        assert!(!min99_has_udp_443_reject(&off_config));
+        assert!(min99_config_rules(&off_config)
+            .iter()
+            .any(|rule| rule["outbound"] == serde_json::json!("proxybot-device-d1")));
+        let off_config_path = dir.join("singbox-off.json");
+        fs::write(
+            &off_config_path,
+            serde_json::to_vec_pretty(&off_config).unwrap(),
+        )
+        .unwrap();
+
+        match find_singbox(None) {
+            Ok(singbox) => {
+                eprintln!("REAL sing-box config check using {}", singbox.display());
+                assert!(
+                    singbox_config_check(&singbox, &config_path),
+                    "real sing-box {} rejected the block_quic+devices config",
+                    singbox.display()
+                );
+                assert!(
+                    singbox_config_check(&singbox, &off_config_path),
+                    "real sing-box {} rejected the devices-only config",
+                    singbox.display()
+                );
+            }
+            Err(error) => {
+                eprintln!(
+                    "UNEXECUTED: real sing-box config check skipped (no binary found): {error}"
+                );
+            }
+        }
+
+        // An invalid/overlapping devices file fails at supervisor load time
+        // instead of silently falling back to the generic no-device config.
+        let bad_path = dir.join("bad-devices.json");
+        fs::write(
+            &bad_path,
+            "{\"devices\":[{\"device_key\":\"d1\",\"source_ip_cidr\":\"192.168.3.190/32\",\"client_ip\":\"192.168.3.190\"},{\"device_key\":\"d2\",\"source_ip_cidr\":\"192.168.3.190/32\",\"client_ip\":\"192.168.3.191\"}]}\n",
+        )
+        .unwrap();
+        let bad_args = min99_supervise_options(Some(bad_path), true);
+        assert!(load_supervise_devices(&bad_args).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The supervisor's check-then-run gate must not spawn `sing-box run` when
+    /// `sing-box check` rejects the new config, and must not reuse an older
+    /// (default-policy) config. A fake executable stands in for the process
+    /// boundary; config generation, check gating and argv are real engine code.
+    #[test]
+    fn failed_singbox_check_never_spawns_or_falls_back_to_old_config() {
+        let dir = min99_temp_dir("min99-gate");
+        let args = min99_supervise_options(Some(min99_devices_file(&dir)), true);
+        let devices = load_supervise_devices(&args).unwrap().unwrap();
+        let signer = min99_signer();
+        let config = build_supervise_config(&args, Some(&devices), &signer).unwrap();
+        assert!(min99_has_udp_443_reject(&config));
+        let config_path = dir.join("singbox.json");
+        fs::write(&config_path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+        // An older default-policy config exists next to the new one; the gate
+        // must only ever pass the new config path to the child.
+        let old_config_path = dir.join("previous-singbox.json");
+        fs::write(&old_config_path, "{\"old\":true}").unwrap();
+
+        let reject_log = dir.join("reject-check.log");
+        let reject_run_marker = dir.join("reject-run.marker");
+        let reject_bin = dir.join("singbox-reject-check");
+        min99_write_fake_singbox(
+            &reject_bin,
+            &format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nif [ \"$1\" = \"run\" ]; then touch '{}'; fi\nexit 1\n",
+                reject_log.display(),
+                reject_run_marker.display()
+            ),
+        );
+        let error = start_singbox_child(&reject_bin, &config_path).unwrap_err();
+        assert!(matches!(error, SingboxStartError::ConfigCheckFailed));
+        assert!(error.message().contains("sing-box config check failed"));
+        let calls = fs::read_to_string(&reject_log).unwrap();
+        assert_eq!(
+            calls.lines().collect::<Vec<_>>(),
+            vec![format!("check -c {}", config_path.display())],
+            "check failure must not spawn sing-box run"
+        );
+        assert!(
+            !reject_run_marker.exists(),
+            "run must not be invoked after a failed check"
+        );
+        assert!(old_config_path.exists());
+
+        // Positive control: after check succeeds, run receives the new config
+        // path and copies the actual file it was started with.
+        let run_log = dir.join("accept.log");
+        let captured_config = dir.join("run-captured-config.json");
+        let accept_bin = dir.join("singbox-accept");
+        min99_write_fake_singbox(
+            &accept_bin,
+            &format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nif [ \"$1\" = \"check\" ]; then exit 0; fi\nif [ \"$1\" = \"run\" ]; then cp \"$3\" '{}'; sleep 30; fi\n",
+                run_log.display(),
+                captured_config.display()
+            ),
+        );
+        let mut child = start_singbox_child(&accept_bin, &config_path).unwrap();
+        let mut captured = None;
+        for _ in 0..200 {
+            if let Ok(text) = fs::read_to_string(&captured_config) {
+                captured = Some(text);
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        let captured = captured.expect("run must copy the config it was started with");
+        let ran: serde_json::Value = serde_json::from_str(&captured).unwrap();
+        assert!(min99_has_udp_443_reject(&ran));
+        assert!(min99_config_rules(&ran)
+            .iter()
+            .any(|rule| rule["outbound"] == serde_json::json!("proxybot-device-d1")));
+        let calls = fs::read_to_string(&run_log).unwrap();
+        assert!(
+            calls.contains(&format!("check -c {}", config_path.display())),
+            "check must run first: {calls}"
+        );
+        assert!(
+            calls.contains(&format!("run -c {}", config_path.display())),
+            "run must receive the newly prepared config: {calls}"
+        );
+        assert!(!calls.contains(&old_config_path.display().to_string()));
+
         let _ = fs::remove_dir_all(&dir);
     }
 

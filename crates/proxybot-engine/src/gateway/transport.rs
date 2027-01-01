@@ -240,14 +240,7 @@ impl SingBoxTransport {
         // stale-state reconciliation and recovery ordering. Calling the
         // side-effect-free preflight first would incorrectly reject a start
         // that must first report or reconcile a failed previous instance.
-        let outcome = gateway_run::start(gateway_run::StartOptions {
-            host_program: self.options.host_program.clone(),
-            block_quic: policy.block_quic,
-            singbox: self.options.singbox.clone(),
-            tun: self.options.tun.clone(),
-            client_ip: self.options.client_ip.clone(),
-            devices: self.options.devices.clone(),
-        })?;
+        let outcome = gateway_run::start(self.start_options(policy))?;
         let instance_id = outcome.instance_id().map(str::to_string);
         Ok((
             TransportEvent::Started {
@@ -256,6 +249,21 @@ impl SingBoxTransport {
             },
             outcome,
         ))
+    }
+
+    /// The exact engine start inputs the transport forwards: block_quic and
+    /// the `--devices` file come from the selected policy / backend options,
+    /// never from a default. `gateway_run::start` then passes them to the
+    /// supervisor that writes the real sing-box config.
+    fn start_options(&self, policy: &TrafficPolicy) -> gateway_run::StartOptions {
+        gateway_run::StartOptions {
+            host_program: self.options.host_program.clone(),
+            block_quic: policy.block_quic,
+            singbox: self.options.singbox.clone(),
+            tun: self.options.tun.clone(),
+            client_ip: self.options.client_ip.clone(),
+            devices: self.options.devices.clone(),
+        }
     }
 
     fn peer_contexts(&self) -> Vec<PeerContext> {
@@ -774,6 +782,40 @@ mod tests {
         assert_eq!(peers[0].identity, PeerIdentity::InferredSourceIp);
         assert_eq!(peers[0].transport_peer_id, None);
         assert_eq!(peers[0].tunnel_addr, None);
+    }
+
+    #[test]
+    fn singbox_transport_forwards_block_quic_and_devices_into_engine_start_options() {
+        let devices = PathBuf::from("/tmp/min99-profile/rules/gateway-devices.json");
+        let transport = SingBoxTransport::new(SingBoxOptions {
+            singbox: Some(PathBuf::from("/opt/homebrew/bin/sing-box")),
+            tun: Some("utun9".into()),
+            client_ip: Some("192.168.3.190".into()),
+            devices: Some(devices.clone()),
+            host_program: PathBuf::from("/opt/proxybot/bin/proxybot-sidecar"),
+        });
+        let enabled = transport.start_options(&TrafficPolicy::new(true));
+        assert!(enabled.block_quic);
+        assert_eq!(enabled.devices, Some(devices.clone()));
+        assert_eq!(enabled.tun.as_deref(), Some("utun9"));
+        assert_eq!(enabled.client_ip.as_deref(), Some("192.168.3.190"));
+        assert_eq!(
+            enabled.host_program,
+            PathBuf::from("/opt/proxybot/bin/proxybot-sidecar")
+        );
+        assert_eq!(
+            enabled.singbox,
+            Some(PathBuf::from("/opt/homebrew/bin/sing-box"))
+        );
+
+        let disabled = transport.start_options(&TrafficPolicy::new(false));
+        assert!(!disabled.block_quic);
+        assert_eq!(disabled.devices, Some(devices));
+
+        let defaults = SingBoxTransport::default().start_options(&TrafficPolicy::default());
+        assert!(!defaults.block_quic);
+        assert_eq!(defaults.devices, None);
+        assert!(defaults.host_program.as_os_str().is_empty());
     }
 
     #[derive(Debug)]
