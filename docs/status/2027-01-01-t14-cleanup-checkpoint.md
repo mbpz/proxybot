@@ -1,0 +1,58 @@
+# T14 / MIN-85 清理检查点与 host-only 预检（2027-01-01）
+
+本报告记录 MIN-77 真机测试结束后的宿主/手机清理事实与新的只读预检结果，**不是 T14 签收，MIN-85 仍 BLOCKED**。
+
+## 1. 已完成的清理（机主/监督执行，本线只读核对）
+
+- 产品 `gateway stop` 成功：`gateway: stopped`、`recovery: success`、`PF Status: Disabled`、生产 anchor 无规则、ProxyBot `utun7` 移除、系统原 `utun6` 保留、`forwarding4=0 forwarding6=0`、无 supervisor/sing-box 进程（[MIN-77 恢复证据](evidence/min77-gateway-20261231/gateway-stop-recovery.txt)）。
+- Lite 隔离服务 pid 82469 SIGTERM 停止；端口 8088/8089/8090/8899/18888 均无监听；本轮隔离 profile `/private/tmp/proxybot-min77-run-20261231` 与 CI 解包目录 `/private/tmp/min77-artifact-618f500` 删除，无临时测试进程。
+- 手机 `f1a524f0`：Wi‑Fi 标准 UI 恢复 DHCP、HTTP 代理=无、VPN 关；已删除本轮唯一 `ProxyBot Local CA`（用户证书列表为空）与 `/sdcard/Download/proxybot-ca.crt`；正常重启后 `validatedInternetAccess trusted`、DHCP、`Proxy settings: NONE`、`global http_proxy/always_on_vpn_app=null`，旧保存配置 HTTP proxy 缓存字段不再出现；Chrome 直连 `https://example.com/?post_reboot_final=1` 正常。
+- 机主执行 root cleanup：`/tmp/proxybot-gateway`（含本轮两个实例日志/stopped state）、`/tmp/proxybot-gateway-backend.lease`、`/tmp/proxybot-gateway-backend.transition` 与正式 profile 的 `quic-policy` 均移除；监督独立复核这些路径全部 absent。`quic-policy` 是已修复产品 bug（PR #102 已合并）写入的测试残留，不是用户数据。
+- 临时 cargo 缓存 `/private/tmp/proxybot-cargo-home`（无进程使用，曾导致 T14 扫描深度上限）已删除；不改动仓库内脱敏证据。
+
+## 2. 2027-01-01 host-only 预检
+
+命令（只读，非 root；正式 profile 基线位于仓库外 `/private/tmp/proxybot-t14-d15-20261231/formal-profile-baseline.json`）：
+
+```bash
+python3 scripts/t14-final-gate/t14_final_gate.py \
+  --profile-dir "$HOME/Library/Application Support/ProxyBot" \
+  --baseline /private/tmp/proxybot-t14-d15-20261231/formal-profile-baseline.json \
+  --host-lan-ip 192.168.3.207 --host-only \
+  --json-out /private/tmp/proxybot-t14-dsh-20261231/gate-hostpreflight-after-cleanup.json
+```
+
+结果：`rc=2`，`overall=BLOCKED`，`eligible_for_manual_signoff=false`、`t14_done_by_gate=false`。逐项：
+
+| 检查 | 结果 | 说明 |
+| --- | --- | --- |
+| `processes` | BLOCKED/UNVERIFIED | 非 root 看不到 root-owned ProxyBot/Gateway 进程；不能用非 root 结果证明不存在 |
+| `listeners` | BLOCKED/UNVERIFIED | 非 root lsof 看不到 root-owned listeners；端口探测本身未发现禁用端口监听 |
+| `profile_lease` | **PASS** | 正式 profile lease released |
+| `forwarding` | **PASS** | IPv4/IPv6 forwarding 均为 0 |
+| `pf` | BLOCKED/UNVERIFIED | 非 root 无法读 `/dev/pf` 证明 anchors unloaded |
+| `launchd` | BLOCKED/UNVERIFIED | 非 root `launchctl list` 无法证明 system LaunchDaemon 状态 |
+| `formal_profile` | **PASS** | 必需文件哈希/模式匹配基线，无基线外恢复/测试残留；`quic-policy` 已消除 |
+| `temp_sensitive` | BLOCKED | 71 个敏感临时 artifact（详见 §3），并仍有非敏感临时 residue |
+| `host_network` | **PASS** | 主机默认网关与 example.com HTTP/HTTPS 正常 |
+| `phone_state` | BLOCKED（host-only） | 本次只跑 host-only，未做最终手机检查 |
+| `owner_attestation` | BLOCKED | 缺 `--attestation`（用户 CA 移除/Wi‑Fi UI 恢复/浏览器加载/截图哈希需机主 attestation） |
+| `dependencies` | BLOCKED | 缺 `--deps` 依赖账本；当前 Linear 仍剩 MIN-86/MIN-85/MIN-71，尚未全部 Done |
+
+## 3. 仍阻塞的临时敏感残留（非本线本轮资产）
+
+预检 `temp_sensitive` 列出 71 项敏感文件，按位置分类：
+
+- `/private/tmp/proxybot-t07-d14-20261231`（18 项）：MIN-78/T07 完成线的临时 handoff profile（`ca.key`/`history.sqlite`/`gateway-handoff.json`/WireGuard `peers.json`）与 root artifact 解包日志。T07 已 Done 且报告/证据已在仓库；原始临时 profile 仍须由该线确认后清理，不得把私钥/原始 DB 复制进仓库。
+- `/var/folders/r_/37rc0_zx013_2r7ttv6y34qw0000gn/T/`（40 项）：ProxyBot 单测临时 `proxybot-capture-direct-handoff-*.sqlite-shm/-wal`、`proxybot-store-har-window-*.sqlite*`、`proxybot-wg-r2-*`（含 `ca.key`/history/peers/daemon.log）。为已结束单测残留；测试结束清理或由机主确认后删除。
+- `/private/tmp/proxybot-dsh-d1-850eba2`（1 项）：早期 D1 shared-profile 线的 `recovery-handoff-identity.log`（Gate 视作 sensitive 名称；仓库内 MIN-92 脱敏证据仍在）。
+- `/private/tmp/proxybot-winapi-rs-prov`（12 项）：cargo `winapi` 提供的 `credential` 相关 `.def/.a` 文件（Gate 按文件名/后缀误报为敏感）；临时依赖源缓存，可清理但需确认无活跃构建。
+
+这些临时资产不由 T14 脚本自动删除；必须由各已完成执行线/机主确认后清理，再重跑 T14。仓库内脱敏证据、正式 profile/CA 不被触碰。
+
+## 4. 剩余步骤（不冒充 PASS）
+
+1. 清理 §3 临时敏感残留（机主/各线确认后可安全删除的已结束测试目录；保留仓库证据）。
+2. MIN-86 剩余 M1 工作完成（条件明文/pinning、真实 IPv6 LAN/手机 IPv6、sing-box IPv6 outbound、逐类真机矩阵等），并让最终代码的 root/CI 全绿；监督层更新 Linear。
+3. 机主在标准 UI 完成最终检查与 attestation/截图（用户 CA 列表为空、Wi‑Fi DHCP/proxy NONE、Chrome example.com 正常、下载物清理），证据放仓库外；更新 `docs/status/2026-12-31-t14-dependency-ledger.json` 为所有 required issues Done 且 evidence 非空。
+4. 机主在非沙箱终端执行 root 完整 `t14_final_gate.py`（带 `--attestation --deps --serial f1a524f0 --host-lan-ip 192.168.3.207`），只有 rc=0 且证据可审计后，监督层才可签收 MIN-85/T14 并收口 MIN-71。
