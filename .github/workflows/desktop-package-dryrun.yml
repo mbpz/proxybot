@@ -75,8 +75,9 @@ jobs:
           PY
           )"
           # Synthetic identity string for the packager only. This is never a git
-          # tag and nothing is published under it.
-          tag="desktop-v${version}-preview.0"
+          # tag and nothing is published under it. The packager requires a legal
+          # preview.N identity (N starts at 1); 9999 is deliberately unreleased.
+          tag="desktop-v${version}-preview.9999"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -290,7 +291,7 @@ jobs:
           out="$RUNNER_TEMP/desktop-dryrun-dist"
           cat > "$out/DRY-RUN-NOTICE.txt" <<EOF
           DESKTOP PACKAGE DRY-RUN (CI-only, no publish)
-          - synthetic identity tag (never created as a git tag): $DRYRUN_TAG
+          - synthetic identity (never created as a repository tag): $DRYRUN_TAG
           - version: $VERSION
           - commit: $COMMIT
           - run: $SERVER_URL/$REPO/actions/runs/$RUN_ID

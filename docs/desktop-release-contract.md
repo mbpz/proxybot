@@ -668,7 +668,7 @@ template files to bundle. The source pin is
 `desktop/src/bundled_runtime.rs`.
 
 The gateway host sidecar is the Lite CLI binary, so its reported
-`proxybot --version` tracks `minimal/Cargo.toml` (currently `2.3.0`), not the
+`proxybot --version` tracks `minimal/Cargo.toml` (currently `2.3.1`), not the
 Desktop package version (`0.0.2`). The runtime pin records that explicit
 version with `versionSource: minimal-package`; `validate_pin` fails if the pin
 and `minimal/Cargo.toml` drift. The runtime manifest and packaged-artifact

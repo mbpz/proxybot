@@ -2316,6 +2316,63 @@ for path in paths.values():
     text = path.read_text()
     if "BEGIN PRIVATE KEY" in text or "BEGIN CERTIFICATE" in text:
         raise SystemExit(f"literal credential material in {path}")
+
+# MIN-96/MIN-100 CI-only Desktop package dry-run workflow.
+dryrun_path = root / ".github/workflows/desktop-package-dryrun.yml"
+dryrun_text = dryrun_path.read_text()
+try:
+    dryrun = yaml.safe_load(dryrun_text)
+except yaml.YAMLError as error:
+    raise SystemExit(f"dry-run workflow YAML parse failed: {error}")
+if not isinstance(dryrun, dict) or "jobs" not in dryrun:
+    raise SystemExit("dry-run workflow has no jobs mapping")
+if not set(dryrun["jobs"]) <= {"prepare", "supply-chain", "build-macos"}:
+    raise SystemExit(f"dry-run workflow must not gain publish/tag jobs: {sorted(dryrun['jobs'])}")
+if "publish" in dryrun["jobs"] or "release" in dryrun["jobs"] or "tag" in dryrun["jobs"]:
+    raise SystemExit("dry-run workflow must not contain publish/release/tag jobs")
+if any("action-gh-release" in str(s.get("uses", "")) for job in dryrun["jobs"].values() for s in job.get("steps", [])):
+    raise SystemExit("dry-run workflow must never create a GitHub Release")
+dryrun_code = "\n".join(
+    line for line in dryrun_text.splitlines() if not line.lstrip().startswith("#")
+)
+for forbidden in ("contents: write", "git tag", "action-gh-release", "secrets."):
+    if forbidden in dryrun_code:
+        raise SystemExit(f"dry-run workflow code must not contain {forbidden!r}")
+if "workflow_dispatch:" not in dryrun_text:
+    raise SystemExit("dry-run workflow must support manual workflow_dispatch")
+for required in (
+    "package-dryrun",
+    "desktop-v${version}-preview.9999",
+    "retention-days: 7",
+    "actions/upload-artifact@v7",
+    "desktop_release_package.py package",
+    "desktop_release_package.py verify",
+    "check_bundled_runtime.py pin",
+    "check_bundled_runtime.py generate",
+    "--singbox-source-archive",
+    "sing-box-1.14.4-source.tar.gz",
+    "DRY-RUN-NOTICE.txt",
+):
+    if required not in dryrun_text:
+        raise SystemExit(f"dry-run workflow missing required packaging/verification input: {required}")
+if "preview.0" in dryrun_text:
+    raise SystemExit("dry-run workflow uses illegal synthetic preview.0 identity")
+import importlib.util, re
+sys.path.insert(0, str(root / ".github/scripts"))
+pkg_spec = importlib.util.spec_from_file_location(
+    "desktop_release_package_dryrun", root / ".github/scripts/desktop_release_package.py"
+)
+pkg_mod = importlib.util.module_from_spec(pkg_spec)
+pkg_spec.loader.exec_module(pkg_mod)
+dry_tag_match = re.search(r'tag="desktop-v\$\{version\}-preview\.([0-9]+)"', dryrun_text)
+if not dry_tag_match:
+    raise SystemExit("dry-run workflow synthetic tag is not derived from package version")
+synthetic_tag = f"desktop-v0.0.2-preview.{dry_tag_match.group(1)}"
+parsed_tag = pkg_mod.parse_tag(synthetic_tag)
+if parsed_tag != ("0.0.2", "preview", dry_tag_match.group(1)):
+    raise SystemExit(f"dry-run synthetic tag does not parse as a legal preview identity: {parsed_tag}")
+pkg_mod.validate_identity(synthetic_tag, "0.0.2", "preview")
+print(f"dry-run synthetic tag accepted by packager: {synthetic_tag}")
 print("workflow YAML/security assertions passed")
 PY
 pass "workflow YAML parse + preview unsigned/no-secrets + stable credential-gated step-scoped secrets/dry-run/no-publish semantics"
