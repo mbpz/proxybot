@@ -39,6 +39,14 @@ python3 scripts/t14-final-gate/t14_final_gate.py \
 | `owner_attestation` | BLOCKED | 缺 `--attestation`（用户 CA 移除/Wi‑Fi UI 恢复/浏览器加载/截图哈希需机主 attestation） |
 | `dependencies` | BLOCKED | 缺 `--deps` 依赖账本；当前 Linear 仍剩 MIN-86/MIN-85/MIN-71，尚未全部 Done |
 
+### 2.1 非 root 完整门禁的手机检查（不带 `--host-only`）
+
+同基线、同清理后的现场，另运行一次不带 `--host-only` 的非 root gate（输出 `gate-nonroot-phone-check.json/.txt`）：
+
+- `phone_state`: **PASS** — `connected_ssid=HUWEI-G10Q0L`、`wifi_ip_assignment=DHCP`、`wifi_proxy_settings=NONE`、`wifi_capabilities_ok=true`、`active_default_gateway=192.168.3.1`、`download_proxybot_files=[]`、`global_http_proxy=null`、`always_on_vpn_app=null`。它验证了恢复后的手机网络/代理/VPN/下载物状态；用户证书列表仍只能由机主通过标准 UI 清点并以 attestation 证明（ADB 无 root 不可读）。
+- `formal_profile`、`temp_sensitive` 仍 **PASS**；`owner_attestation` 与 `dependencies` 仍缺参数；非 root 的进程/监听/PF/launchd 仍为 UNVERIFIED，最终需要 root 完整运行。
+- 非 root 结果 `rc=2` / `BLOCKED`，不构成签收；只在人工签收前确认手机状态一项已就绪。
+
 ## 3. 临时敏感残留的清理（已完成）
 
 首次预检 `temp_sensitive` 列出 71 项敏感文件，按位置分类：
