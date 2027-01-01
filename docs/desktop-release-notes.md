@@ -1,15 +1,19 @@
 # ProxyBot Desktop — open-source community Preview release notes
 
-- **Date:** 2026-12-31 (current 0.0.2 Preview update)
+- **Date:** 2027-01-01 (current 0.0.2 Preview 2 update)
 - **Status:** **OPEN-SOURCE COMMUNITY PREVIEW — UNSIGNED, NOT DEVELOPER ID
   SIGNED, NOT NOTARIZED, NOT STAPLED.** This is not a stable/GA release and is
   not submitted to the App Store. No Apple trust, Gatekeeper acceptance,
   signing, notarization, clean-external-Mac or Windows runtime claim is made.
 - **Current published Preview:**
-  [`desktop-v0.0.2-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.1)
-  (unsigned GitHub prerelease with an ad-hoc integrity signature only, 2026-12-31,
-  commit `3cb4e40`). It is not Developer ID signed, not notarized, not stapled,
+  [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2)
+  (unsigned GitHub prerelease with an ad-hoc integrity signature only, published
+  2027-01-01T07:01:35Z at commit `b2e2b32`). It bundles the same-commit Lite
+  2.3.0 Gateway sidecar and uses the shared Lite/Desktop profile inputs. It is
+  not Developer ID signed, not notarized, not stapled,
   not Gatekeeper accepted and not stable/GA/Apple-trusted.
+  `desktop-v0.0.2-preview.1` (2026-12-31, commit `3cb4e40`) remains immutable;
+  it bundled Lite 2.2.0 and was used for the verified `0.0.1` → `0.0.2` upgrade.
   `desktop-v0.0.1-preview.5` (2026-12-29, commit `acb8f2b`) is the prior published
   Preview and remains the immutable baseline for the verified `0.0.1` → `0.0.2`
   upgrade. `preview.4` (2026-12-27) is older still.
@@ -22,7 +26,22 @@
   and its `release-manifest.json` / checksum sidecar; never substitute another
   commit or artifact.
 
-## 0.0.2 Preview update
+## 0.0.2 Preview 2 update
+
+`desktop-v0.0.2-preview.2` was published by GitHub Actions run `53102427158`
+from annotated tag commit `b2e2b32e5c995b45b88d2e93606af96cfc68c04b`.
+The arm64 archive SHA-256 is
+`673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c`.
+The workflow verified the Preview manifest, checksums, license/notice/SBOM
+bundle, ad-hoc unsigned labels and bundled Lite 2.3.0 arm64 sidecar before
+publishing. Windows x64 remains compile-only with no Desktop artifact.
+
+Preview 2 is a hosted-CI package and signing/content verification result, not a
+new physical-device or clean-external-Mac acceptance run. The previous
+`0.0.1` → `0.0.2` upgrade evidence remains bound to Preview 1 and is not
+retroactively attributed to Preview 2.
+
+## 0.0.2 Preview 1 baseline
 
 `desktop-v0.0.2-preview.1` was published by GitHub Actions run `52921276279`
 from the owner-approved annotated tag and commit `3cb4e40`. The workflow built,
@@ -88,7 +107,7 @@ without a sidecar and without that override.
   configuration (`PROXYBOT_SINGBOX_PROGRAM`). This is not a claim that SingBox
   Beta works without root or an external sing-box.
 
-`desktop-v0.0.2-preview.1` is the current published Preview and builds on both
+`desktop-v0.0.2-preview.1` was the prior published Preview and builds on both
 the bundled Gateway CLI sidecar (MIN-53) and the in-app usage guide (MIN-54),
 plus subsequent fixes and the verified `0.0.1` → `0.0.2` upgrade. The release
 manifest records its exact tag, commit and artifact hashes. Preview.5 is the

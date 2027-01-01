@@ -1,19 +1,23 @@
 # ProxyBot status
 
-Last updated: 2026-12-31 (latest published version **2.2.0**, tag
-`minimal-v2.2.0`, GitHub Release published 2026-12-27T13:31:49Z, unsigned
-community release including Rust WireGuard Gateway RC opt-in; historical
-2.1.1 (`minimal-v2.1.1`) predates Gateway and remains unchanged; **Gateway
-open-source closure / ADR-0020**: open-source
-community distribution is unsigned / not Developer ID signed / not notarized,
-Apple signing is no longer a release blocker; MIN-26 decision keeps Gateway
-Beta + WireGuard RC opt-in + SingBox Beta default/fallback; MIN-24 physical
-matrix remains BLOCKED/UNEXECUTED and is recommended Canceled/non-blocking for
-community Preview; Gateway open-source closure itself created no tag/release; the published
-2.1.1 tag predates the Rust WireGuard Gateway code, while published
-`minimal-v2.2.0` (source version 2.2.0) includes it. The 2.0.1 candidate was never
-published, and the pushed `minimal-v2.1.0` tag produced no GitHub Release; both
-are superseded by 2.1.1)
+Last updated: 2027-01-01. The latest published Lite CLI is **2.3.0** at
+`minimal-v2.3.0` (GitHub Release `ProxyBot CLI v2.3.0`, published
+2027-01-01T06:58:33Z, annotated tag commit `b2e2b32`). The current Desktop is
+the unsigned community prerelease `desktop-v0.0.2-preview.2`, published
+2027-01-01T07:01:35Z from the same commit and bundling the Lite 2.3.0 Gateway
+sidecar. Lite release run `53102427040` and Desktop Preview run `53102427158`
+succeeded. The release adds M1 per-class TUN/native-WireGuard L3/L4 observation,
+payload-free flow evidence, IPv4/IPv6 forwarding proofs and shared Lite/Desktop
+profile inputs. Gateways remain Beta: WireGuard RC is opt-in and SingBox Beta
+remains the default/fallback. Community macOS artifacts remain unsigned / not
+Developer ID signed / not notarized; Desktop Preview is not a stable/GA claim.
+
+**Published release evidence (2027-01-01):**
+[`docs/release-2.3.0-preview2.md`](release-2.3.0-preview2.md) records exact tags, runs,
+asset names and SHA-256 values. All 13 Lite assets and the Desktop Preview
+archive/checksum/manifest are bound to the two tags above. Historical 2.2.0,
+2.1.1 and earlier releases remain immutable and are not rewritten by this
+release.
 
 **FULLTEST final closure (2027-01-01):** MIN-85 / T14 passed the owner-attested root
 gate with exit 0, 12/12 checks PASS and `BLOCKERS=0`; shared-storage `proxybot-*` residue
@@ -69,7 +73,7 @@ Minimal CI `52969369822` and main@618f500 Minimal trial `52969319604` were
 in progress at closeout; main@236fb43 Minimal CI `52964030073`, Minimal trial
 `52964473601`, Desktop trial `52964482642` and Pages `52964030084` succeeded.
 
-**Published 2.2.0 (2026-12-27):** `minimal-v2.2.0` is live as an unsigned
+**Historical published 2.2.0 (2026-12-27):** `minimal-v2.2.0` remains an unsigned
 community release (GitHub Release `ProxyBot CLI v2.2.0`, published
 2026-12-27T13:31:49Z; tag `minimal-v2.2.0`), with `minimal/Cargo.toml`/
 `Cargo.lock`/CHANGELOG at **2.2.0** and the Rust WireGuard Gateway RC opt-in
@@ -81,13 +85,18 @@ Historical 2.1.1 assets/records remain unchanged and predate Gateway.
 ## Status vocabulary
 
 - **Published release** — current assets attached to GitHub release
-  `minimal-v2.2.0` (2026-12-27T13:31:49Z; annotated tag `minimal-v2.2.0`):
+  `minimal-v2.3.0` (2027-01-01T06:58:33Z; annotated tag `minimal-v2.3.0`):
   macOS arm64/x64 archives, Windows x64 ZIP, SHA-256 files, `install.sh`,
   `uninstall.sh`, `release-manifest.json` and unsigned community signing
-  reports. Historical `minimal-v2.1.1` (2026-12-26; release run `51890630390`)
-  remains published/unchanged and predates Gateway; `minimal-v2.0.0` remains
+  reports. The current Desktop is unsigned prerelease
+  `desktop-v0.0.2-preview.2` from the same commit. Historical `minimal-v2.2.0`
+  and `minimal-v2.1.1` remain published/unchanged; 2.1.1 (release run
+  `51890630390`) predates Gateway; `minimal-v2.0.0` remains
   published; the pushed `minimal-v2.1.0` tag has no GitHub Release.
-- **Hosted CI passed** — GitHub Actions on hosted runners: 2.1.1 run
+- **Hosted CI passed** — GitHub Actions on hosted runners: 2.3.0 release run
+  `53102427040` and Desktop Preview 2 run `53102427158` succeeded from commit
+  `b2e2b32`; Minimal CI passed macOS/Windows tests, package and supply-chain
+  checks before tagging. Historical 2.1.1 run
   `51889312128` on `5eba36e` passed macOS and Windows jobs; Pages run
   `51889312113` succeeded. Historical 2.0.0 run `41450530110` passed
   macOS/Windows tests, package build/manifest/checksum and Windows web

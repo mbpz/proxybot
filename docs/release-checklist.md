@@ -6,10 +6,12 @@ The pushed `minimal-v2.1.0` tag is preserved but produced no GitHub Release:
 release run `51887485377` passed validate/Windows x64/macOS x64, while the arm64
 `macos-14` build was cancelled twice before runner allocation and publish was
 skipped. This checklist covers historical 2.1.1 release evidence (the pushed 2.1.0 tag remains
-unreleased) and the **published 2.2.0 section below**. Latest published release is **2.2.0**
-(`minimal-v2.2.0`, 2026-12-27T13:31:49Z); 2.1.1 and 2.0.0 historic releases remain unchanged.
-Source version is **2.2.0** and includes the Rust WireGuard Gateway RC; historical 2.1.1
-assets/notes are unchanged.
+unreleased) and the **published 2.3.0 / Desktop Preview 2 sections below**.
+Latest published Lite release is **2.3.0** (`minimal-v2.3.0`, 2027-01-01T06:58:33Z);
+the current Desktop is unsigned prerelease `desktop-v0.0.2-preview.2` from the
+same commit. Historical 2.2.0, 2.1.1 and 2.0.0 releases remain unchanged.
+Source version is **2.3.0** and includes the M1 coverage foundations, shared
+Lite/Desktop profile inputs and the Rust WireGuard Gateway RC.
 
 Gateway is Beta. The items below are the evidence/release gates, not a wish
 list; normally every blocking gate must pass before a general-availability
@@ -31,7 +33,33 @@ items below are historical/scoped release evidence; the current closure policy
 and MIN-23/MIN-24/MIN-26/MIN-15 decisions are recorded in ADR-0020 and
 `docs/status/2026-12-27-gateway-opensource-closure.md`.
 
-## 2.2.0 release — published `minimal-v2.2.0` (2026-12-27T13:31:49Z)
+## 2.3.0 release — published `minimal-v2.3.0` and `desktop-v0.0.2-preview.2`
+
+- [x] **One final commit / two channels:** annotated `minimal-v2.3.0` and
+  `desktop-v0.0.2-preview.2` both point at
+  `b2e2b32e5c995b45b88d2e93606af96cfc68c04b`; Lite version/lock is `2.3.0`,
+  Desktop version/lock is `0.0.2` with Preview number 2.
+- [x] **Pre-tag validation:** PR #117 Minimal CI passed macOS and Windows tests,
+  packaging and supply-chain checks. Release inventory/SBOM/notices were
+  regenerated for 2.3.0 and `--check` passed.
+- [x] **Lite publication:** GitHub Actions run `53102427040` succeeded and
+  published non-draft/non-prerelease `minimal-v2.3.0` at
+  2027-01-01T06:58:33Z with 13 assets. Downloaded archive SHA-256 values were
+  verified for macOS arm64 (`97094abf…081f`), macOS x64 (`addc6dd9…b914`) and
+  Windows x64 (`f986564f…01df`).
+- [x] **Desktop Preview publication:** GitHub Actions run `53102427158`
+  succeeded and published unsigned prerelease
+  `desktop-v0.0.2-preview.2` at 2027-01-01T07:01:35Z. The archive SHA-256 is
+  `673a0ac1…a070f69c`, and its bundled arm64 sidecar is Lite 2.3.0. Windows x64
+  remains compile-only with no Desktop Preview asset.
+- [x] **Final recovery/signoff:** owner-attested root gate passed 12/12 checks
+  with `BLOCKERS=0`; Linear MIN-85/T14 and parent MIN-71 are Done.
+- [x] **Truthful boundaries:** signed/notarized Desktop stable remains absent
+  and fail-closed; no physical Windows/Intel device acceptance or real-phone
+  IPv6 is claimed by these CI artifacts. Exact release evidence is in
+  [2027-01-01 release report](release-2.3.0-preview2.md).
+
+## Historical 2.2.0 release — published `minimal-v2.2.0` (2026-12-27T13:31:49Z)
 
 This section is the authoritative checklist for the **unsigned open-source community
 2.2.0 release**, now published at GitHub Release `ProxyBot CLI v2.2.0` / tag
@@ -491,6 +519,10 @@ separate and unchanged.
 - [x] **Tag/version/commit:** annotated `desktop-vX.Y.Z-preview.N` tag points at
   the validated commit; version matches `desktop/Cargo.toml`/`Cargo.lock`;
   publish re-checks the tag/commit. No stable/GA tag, no Release move.
+  `desktop-v0.0.2-preview.2` was published by run `53102427158` from commit
+  `b2e2b32`; its archive SHA-256 is
+  `673a0ac1849d4ac950b010ff20a49c043dd887474ff448ca2b8d4830a070f69c`
+  and it bundles Lite 2.3.0. The prior
   `desktop-v0.0.2-preview.1` was approved by the owner, annotated on commit
   `3cb4e40`, accepted by GitHub Actions run `52921276279`, and published only
   by the CI-only workflow as an unsigned prerelease. Its archive SHA-256 is

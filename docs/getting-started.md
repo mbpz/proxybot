@@ -14,26 +14,28 @@ rights and does not change the computer's routing.
 
 | Platform | Latest published release | Release verification | Physical-device acceptance |
 | --- | --- | --- | --- |
-| macOS arm64/x64 | **2.2.0** archives in `minimal-v2.2.0` | `minimal-v2.2.0` published 2026-12-27T13:31:49Z (GitHub Release `ProxyBot CLI v2.2.0`; macOS arm64/x64, Windows x64 ZIP, checksums, install/uninstall, manifest and unsigned reports present). Historical 2.1.1 CI run `51889312128` / release run `51890630390` remains recorded below. | Historical 2.1.1 evidence: hosted clean ARM64 VM install/System-keychain trust **PASS=87/0** (not a physical Mac); local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32; real Mi 10 explicit-proxy with user CA/Chrome and MIUI limitation. 2.2.0 physical-device matrix was not re-run; physical-Mac interactive Gateway remains open; unsigned community artifacts (no Apple signing/Gatekeeper claim); Intel physical lane Canceled (MIN-10, not passed). |
-| Windows x64 | **2.2.0** ZIP in `minimal-v2.2.0` | `minimal-v2.2.0` includes `proxybot-min-x86_64-pc-windows-msvc.zip` and `.sha256` (unsigned community, no Authenticode claim). Historical 2.1.1 CI run `51889312128` passed tests, package, web UI/CA/HTTP smoke. | Canceled — hardware unavailable (MIN-9, not passed); no physical Windows device proxy/CA/firewall checks, and 2.2.0 was not physically tested on Windows. |
+| macOS arm64/x64 | **2.3.0** archives in `minimal-v2.3.0` | `minimal-v2.3.0` published 2027-01-01T06:58:33Z (GitHub Release `ProxyBot CLI v2.3.0`; macOS arm64/x64, Windows x64 ZIP, checksums, install/uninstall, manifest and unsigned reports present). Historical 2.1.1 CI run `51889312128` / release run `51890630390` remains recorded below. | Historical 2.1.1 evidence: hosted clean ARM64 VM install/System-keychain trust **PASS=87/0** (not a physical Mac); local isolated 0.1.13→2.1.1 upgrade 100/100 + fresh 32/32; real Mi 10 explicit-proxy with user CA/Chrome and MIUI limitation. 2.3.0 physical-device matrix was not re-run; physical-Mac interactive Gateway remains open; unsigned community artifacts (no Apple signing/Gatekeeper claim); Intel physical lane Canceled (MIN-10, not passed). |
+| Windows x64 | **2.3.0** ZIP in `minimal-v2.3.0` | `minimal-v2.3.0` includes `proxybot-min-x86_64-pc-windows-msvc.zip` and `.sha256` (unsigned community, no Authenticode claim). Historical 2.1.1 CI run `51889312128` passed tests, package, web UI/CA/HTTP smoke. | Canceled — hardware unavailable (MIN-9, not passed); no physical Windows device proxy/CA/firewall checks, and 2.3.0 was not physically tested on Windows. |
 
-**2.2.0 is the latest published release** as `minimal-v2.2.0` (GitHub Release
-`ProxyBot CLI v2.2.0`, published 2026-12-27T13:31:49Z; annotated tag
-`minimal-v2.2.0` -> `5dfe93c`) for macOS arm64/x64 and Windows x64. It is an
-unsigned open-source community build that includes the Rust WireGuard Gateway
+**2.3.0 is the latest published release** as `minimal-v2.3.0` (GitHub Release
+`ProxyBot CLI v2.3.0`, published 2027-01-01T06:58:33Z; annotated tag
+`minimal-v2.3.0` -> `b2e2b32`) for macOS arm64/x64 and Windows x64. It is an
+unsigned open-source community build that includes M1 per-class L3/L4 flow
+evidence, shared Lite/Desktop profile inputs and the Rust WireGuard Gateway
 Release Candidate opt-in; Gateway remains Beta with SingBox Beta
 default/fallback; the physical iPhone/Android/desktop WireGuard matrix is
 incomplete; no Apple Developer ID/notarization/Gatekeeper claim is made.
 Historical **2.1.1** (`minimal-v2.1.1` -> `5eba36e`) predates the Rust WireGuard
 Gateway code and remains immutable; its release notes are
 `docs/status/2026-12-26-release-2.1.1.md`. Hosted CI and physical acceptance of
-2.1.1 are historical evidence, not a claim that the 2.2.0 physical matrix was
+2.1.1 are historical evidence, not a claim that the 2.3.0 physical matrix was
 re-run.
 
-The published **2.2.0** artifacts above are the Lite CLI. The Desktop
-`desktop-v0.0.2-preview.1` is a separate **unsigned Preview** GitHub prerelease
+The published **2.3.0** artifacts above are the Lite CLI. The Desktop
+`desktop-v0.0.2-preview.2` is a separate **unsigned Preview** GitHub prerelease
 (ad-hoc integrity signature only; not Developer ID signed, not notarized, not
-stable/GA and not Apple-trusted).
+stable/GA and not Apple-trusted) that bundles the same-commit Lite 2.3.0
+Gateway sidecar.
 
 Hosted CI runs on hosted runners; it does not replace physical-device acceptance.
 
@@ -41,7 +43,7 @@ Hosted CI runs on hosted runners; it does not replace physical-device acceptance
 
 ```bash
 curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot --version                     # expected: proxybot 2.2.0
+proxybot --version                     # expected: proxybot 2.3.0
 ```
 
 The installer verifies the release archive checksum and installs to
@@ -52,13 +54,13 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-Pin `PROXYBOT_VERSION=2.2.0` if a reproducible version is preferred:
+Pin `PROXYBOT_VERSION=2.3.0` if a reproducible version is preferred:
 
 ```bash
-PROXYBOT_VERSION=2.2.0 sh minimal/install.sh
+PROXYBOT_VERSION=2.3.0 sh minimal/install.sh
 ```
 
-From a checkout (source version 2.2.0 includes the Rust WireGuard Gateway RC):
+From a checkout (source version 2.3.0 includes the Rust WireGuard Gateway RC):
 
 ```bash
 sh minimal/package.sh
@@ -78,10 +80,10 @@ Gatekeeper may warn or block depending on download path/policy. See
 
 ## Install on Windows x64
 
-The published **2.2.0** CLI release (`minimal-v2.2.0`) includes
+The published **2.3.0** CLI release (`minimal-v2.3.0`) includes
 `proxybot-min-x86_64-pc-windows-msvc.zip` and its `.sha256` file (unsigned
 community, no Authenticode claim). The physical Windows x64 lane (MIN-9) was
-canceled because hardware is unavailable — not passed and not pending; 2.2.0
+canceled because hardware is unavailable — not passed and not pending; 2.3.0
 was not physically tested on Windows. In PowerShell:
 
 ```powershell
@@ -234,7 +236,7 @@ kept only as an explicit advanced/developer opt-in outside ordinary onboarding;
 it does not require root/TUN/pf/sing-box. The default `gateway start` remains
 the transparent SingBox path (Beta), and WireGuard is selected only with
 `--transport wireguard`. No GA, default switch, or physical-device acceptance
-is claimed. Published `minimal-v2.2.0` includes the Gateway code; historical
+is claimed. Published `minimal-v2.3.0` includes the Gateway code; historical
 2.1.1 predates it. See [Gateway Beta](gateway-beta.md) and
 [Gateway release notes](gateway-release-notes.md).
 

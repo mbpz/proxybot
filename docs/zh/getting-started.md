@@ -13,23 +13,23 @@
 
 | 平台 | 最新已发布版本 | 发布验证 | 实机验收 |
 | --- | --- | --- | --- |
-| macOS arm64/x64 | **2.2.0** 归档（`minimal-v2.2.0`） | `minimal-v2.2.0` 于 2026-12-27T13:31:49Z 发布（GitHub Release `ProxyBot CLI v2.2.0`；含 macOS arm64/x64、Windows x64 ZIP、校验和、install/uninstall、manifest 与 unsigned 报告）。历史 2.1.1 CI run `51889312128` / release run `51890630390` 记录仍保留。 | 2.1.1 历史证据：GitHub-hosted 干净 ARM64 VM 安装/系统钥匙串信任 **PASS=87/0**（非物理 Mac）；隔离本机 0.1.13→2.1.1 升级 100/100 + fresh 32/32；真实 Mi 10 显式代理（用户 CA/Chrome，MIUI 限制保留）。2.2.0 未重新执行物理设备矩阵；物理 Mac 交互 Gateway 仍待验证；社区包 unsigned（不声称 Apple 签名/Gatekeeper）；Intel 实机线 Canceled（MIN-10，未通过）。 |
-| Windows x64 | **2.2.0** ZIP（`minimal-v2.2.0`） | `minimal-v2.2.0` 包含 `proxybot-min-x86_64-pc-windows-msvc.zip` 及 `.sha256`（unsigned 社区版，不声称 Authenticode）。历史 2.1.1 CI run `51889312128` 通过测试、打包、Web/CA/HTTP 冒烟。 | Canceled — 硬件不可用（MIN-9，未通过）；未做实机代理/CA/防火墙检查，2.2.0 未在 Windows 实机测试。 |
+| macOS arm64/x64 | **2.3.0** 归档（`minimal-v2.3.0`） | `minimal-v2.3.0` 于 2027-01-01T06:58:33Z 发布（GitHub Release `ProxyBot CLI v2.3.0`；含 macOS arm64/x64、Windows x64 ZIP、校验和、install/uninstall、manifest 与 unsigned 报告）。历史 2.1.1 CI run `51889312128` / release run `51890630390` 记录仍保留。 | 2.1.1 历史证据：GitHub-hosted 干净 ARM64 VM 安装/系统钥匙串信任 **PASS=87/0**（非物理 Mac）；隔离本机 0.1.13→2.1.1 升级 100/100 + fresh 32/32；真实 Mi 10 显式代理（用户 CA/Chrome，MIUI 限制保留）。2.3.0 未重新执行物理设备矩阵；物理 Mac 交互 Gateway 仍待验证；社区包 unsigned（不声称 Apple 签名/Gatekeeper）；Intel 实机线 Canceled（MIN-10，未通过）。 |
+| Windows x64 | **2.3.0** ZIP（`minimal-v2.3.0`） | `minimal-v2.3.0` 包含 `proxybot-min-x86_64-pc-windows-msvc.zip` 及 `.sha256`（unsigned 社区版，不声称 Authenticode）。历史 2.1.1 CI run `51889312128` 通过测试、打包、Web/CA/HTTP 冒烟。 | Canceled — 硬件不可用（MIN-9，未通过）；未做实机代理/CA/防火墙检查，2.3.0 未在 Windows 实机测试。 |
 
-**最新已发布版本是 2.2.0**（`minimal-v2.2.0`，GitHub Release `ProxyBot CLI v2.2.0`，
-2026-12-27T13:31:49Z 发布；annotated tag `minimal-v2.2.0` -> `5dfe93c`），提供
-macOS arm64/x64 与 Windows x64 包。它是包含 Rust WireGuard Gateway Release
-Candidate opt-in 的未签名开源社区版；Gateway 保持 Beta，旧默认/回退为 SingBox
+**最新已发布版本是 2.3.0**（`minimal-v2.3.0`，GitHub Release `ProxyBot CLI v2.3.0`，
+2027-01-01T06:58:33Z 发布；annotated tag `minimal-v2.3.0` -> `b2e2b32`），提供
+macOS arm64/x64 与 Windows x64 包。它是包含 M1 逐类 L3/L4 流证据、Lite/Desktop
+共享 profile 和 Rust WireGuard Gateway Release Candidate opt-in 的未签名开源社区版；Gateway 保持 Beta，旧默认/回退为 SingBox
 Beta 兼容；物理 iPhone/Android/桌面 WireGuard 矩阵未完成；不声称 Apple Developer
 ID、公证或 Gatekeeper。历史 **2.1.1**（`minimal-v2.1.1` -> `5eba36e`）早于 Rust
 WireGuard Gateway 代码并保持不变；发布说明见
 `docs/status/2026-12-26-release-2.1.1.md`。2.1.1 的托管 CI 与实机验收属于历史
-证据，不代表 2.2.0 物理矩阵已重新执行。
+证据，不代表 2.3.0 物理矩阵已重新执行。
 
-上述已发布 **2.2.0** 产物是 Lite CLI。Desktop
-`desktop-v0.0.2-preview.1` 是独立的 **unsigned Preview** GitHub prerelease（只有
+上述已发布 **2.3.0** 产物是 Lite CLI。Desktop
+`desktop-v0.0.2-preview.2` 是独立的 **unsigned Preview** GitHub prerelease（只有
 ad-hoc 完整性签名；未 Developer ID 签名、未公证，不是 stable/GA，也不声称 Apple
-信任）。
+信任），并内置同一提交的 Lite 2.3.0 Gateway sidecar。
 
 托管 CI 运行在托管 runner 上，不等同于实机验收。
 
@@ -37,7 +37,7 @@ ad-hoc 完整性签名；未 Developer ID 签名、未公证，不是 stable/GA�
 
 ```bash
 curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
-proxybot --version                     # 预期：proxybot 2.2.0
+proxybot --version                     # 预期：proxybot 2.3.0
 ```
 
 安装脚本会校验发布归档 SHA-256，默认安装到 `~/.local/bin`。如需加入 PATH：
@@ -47,13 +47,13 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-需要可复现版本时可固定 `PROXYBOT_VERSION=2.2.0`：
+需要可复现版本时可固定 `PROXYBOT_VERSION=2.3.0`：
 
 ```bash
-PROXYBOT_VERSION=2.2.0 sh minimal/install.sh
+PROXYBOT_VERSION=2.3.0 sh minimal/install.sh
 ```
 
-从源码构建（源码版本 2.2.0 包含 Rust WireGuard Gateway RC）：
+从源码构建（源码版本 2.3.0 包含 Rust WireGuard Gateway RC）：
 
 ```bash
 sh minimal/package.sh
@@ -72,10 +72,10 @@ macOS 社区产物均为 **unsigned / 未 Developer ID 签名 / 未公证**（AD
 
 ## Windows x64 安装
 
-已发布 **2.2.0**（`minimal-v2.2.0`）包含
+已发布 **2.3.0**（`minimal-v2.3.0`）包含
 `proxybot-min-x86_64-pc-windows-msvc.zip` 及 `.sha256`（unsigned 社区版，不声称
 Authenticode）。Windows x64 实机线（MIN-9）因硬件不可用已取消——未通过且不再列为
-待做；2.2.0 未在 Windows 实机测试。用 PowerShell：
+待做；2.3.0 未在 Windows 实机测试。用 PowerShell：
 
 ```powershell
 $zip = 'proxybot-min-x86_64-pc-windows-msvc.zip'
@@ -185,7 +185,7 @@ WireGuard 是 VPN 协议，**不是** Wi‑Fi-only 网关：手机必须运行 W
 导入 peer 配置/QR 并启用 VPN 隧道。它仅作为普通流程之外的明确高级/开发者 opt-in
 保留；不需要 root/TUN/pf/sing-box。默认 `gateway start` 仍是透明 SingBox 路径
 （Beta），只有显式 `--transport wireguard` 才选择 WireGuard。不声称 GA、默认切换或
-物理设备验收。已发布 `minimal-v2.2.0` 包含 Gateway 代码；历史 2.1.1 早于它。详见
+物理设备验收。已发布 `minimal-v2.3.0` 包含 Gateway 代码；历史 2.1.1 早于它。详见
 [Gateway Beta EN](../gateway-beta.md)、[Gateway 社区发布说明](../gateway-release-notes.md)。
 
 ## 更新/卸载

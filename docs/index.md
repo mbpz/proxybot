@@ -2,13 +2,18 @@
 
 **A lightweight MITM traffic debugger for mobile developers.**
 
-The latest **published** CLI is **2.2.0** as **`minimal-v2.2.0`** (GitHub Release
-`ProxyBot CLI v2.2.0`, published 2026-12-27T13:31:49Z; annotated tag
-`minimal-v2.2.0` -> `5dfe93c`) for macOS arm64/x64 and Windows x64 with unsigned
+The latest **published** CLI is **2.3.0** as **`minimal-v2.3.0`** (GitHub Release
+`ProxyBot CLI v2.3.0`, published 2027-01-01T06:58:33Z; annotated tag
+`minimal-v2.3.0` -> `b2e2b32`) for macOS arm64/x64 and Windows x64 with unsigned
 community artifacts, checksums, install/uninstall, release manifest and unsigned
-status reports. It includes the Rust WireGuard Gateway Release Candidate opt-in;
+status reports. It includes M1 per-class L3/L4 observation, payload-free flow
+evidence, shared Lite/Desktop profile inputs and the Rust WireGuard Gateway
+Release Candidate opt-in;
 Gateway remains Beta/legacy SingBox Beta default; physical matrix is incomplete;
-no Apple signing/notarization/Gatekeeper claim is made. Historical **2.1.1**
+no Apple signing/notarization/Gatekeeper claim is made. The separate
+`desktop-v0.0.2-preview.2` (published 2027-01-01T07:01:35Z) is the current
+unsigned Desktop prerelease and bundles the same-commit Lite 2.3.0 sidecar.
+Historical **2.1.1**
 (`minimal-v2.1.1` -> `5eba36e`, published 2026-12-26T03:49:54Z) predates the
 Gateway code and remains unchanged; its 10 assets matched `.sha256` and GitHub
 API digests, hosted CI run `51889312128` passed macOS/Windows tests, Pages run
@@ -33,8 +38,8 @@ longer release blockers or claimed; published and future community macOS
 archives are checksum-verified **unsigned / not Developer ID signed / not
 notarized** (arm64 linker ad-hoc signature may exist; not Apple signing).
 Historical 2.1.1 predates the Rust WireGuard Gateway code; published
-`minimal-v2.2.0` (source version 2.2.0) and current source/local unsigned builds
-are the Gateway RC path.
+`minimal-v2.3.0` (source version 2.3.0), current source and the Preview 2
+sidecar are the current Gateway RC path.
 
 ProxyBot is one Rust CLI plus a local web UI. It starts an explicit HTTP proxy,
 terminates TLS with a local CA, records HTTP/HTTPS/WebSocket traffic, and can
@@ -60,7 +65,7 @@ optionally run a Gateway Beta for full-device TCP testing.
 
     ProxyBot is MIT-licensed. Gateway Beta uses a separately installed, unmodified GPL-3.0
     sing-box that ProxyBot does not bundle or modify; the operator supplies it and is responsible
-    for GPL compliance. Published 2.0.0/2.1.1/2.2.0 community macOS
+    for GPL compliance. Published 2.0.0/2.1.1/2.2.0/2.3.0 community macOS
     archives are checksum-verified **unsigned / not Developer ID signed / not
     notarized**; no Apple signing/Gatekeeper acceptance is claimed (arm64 linker
     ad-hoc signature is not Apple signing). Gatekeeper behavior depends on download
@@ -130,9 +135,11 @@ public CA QR → public CA page → download `ca.crt` → manual install/trust. 
 - App/source classification from SNI/host rules.
 - Gateway source metadata: `source_type`, `client_ip`, `peer_ip`,
   `identity_source`, `confidence`.
+- Gateway M1 per-class L3/L4 observations and payload-free flow evidence.
 
-UDP/QUIC/DNS are **not** decrypted in this release. HTTP/80 identity remains
-unknown, and certificate-pinned apps can refuse interception.
+UDP/QUIC/DNS are **not** decrypted in this release. Conditional HTTP(S)/WSS
+cleartext requires user-CA trust and no pinning; pinned or untrusted traffic is
+metadata-only. HTTP/80 identity may remain unknown.
 
 ## Commands
 

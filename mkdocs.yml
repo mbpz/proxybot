@@ -66,6 +66,7 @@ plugins:
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - Current Release: release-2.3.0-preview2.md
   - Shared Profile: profile-sharing.md
   - Gateway Beta: gateway-beta.md
   - Status: status.md
