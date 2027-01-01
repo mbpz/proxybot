@@ -1,0 +1,60 @@
+# ProxyBot Android final physical evidence (sanitized)
+
+artifact_run=52964473601
+artifact_head=236fb43e7cd91ac35c8e13ca2724ef0c923a23f5
+artifact_sha256=c4bbf533eba3e8e92054d6ef1b733c1c3fb35639d285c425b5eafa6fec0bc174
+binary_sha256=3c2363a2bc3aa83ed08f627794a8095907be8c6cc8f9ec3b61d7fd101e420808
+
+## Gateway captured requests
+id    client_ip     peer_ip   source_type  identity_source  confidence  scheme         host                           path                   status  response_bytes  resp_truncated  error
+--  -------------  ---------  -----------  ---------------  ----------  ------  -------------------  --------------------------------------  ------  --------------  --------------  -----
+ 6  192.168.3.235  127.0.0.1  gateway      tun_source_ip    inferred    https   example.com          /?proxybot_gateway_http=20261231           200             577               0
+ 8  192.168.3.235  127.0.0.1  gateway      tun_source_ip    inferred    https   neverssl.com         /?proxybot_gateway_plain_http=20261231     200            6365               0
+10  192.168.3.235  127.0.0.1  gateway      tun_source_ip    inferred    https   example.com          /?proxybot_gateway_https=20261231          200             577               0
+11  192.168.3.235  127.0.0.1  gateway      tun_source_ip    inferred    https   example.com          /s.js                                      304               0               0
+14  192.168.3.235  127.0.0.1  gateway      tun_source_ip    inferred    https   cloudflare-quic.com  /?proxybot_gateway_quic=20261231           200          125961               0
+23  192.168.3.235  127.0.0.1  gateway      tun_source_ip    inferred    https   cloudflare-quic.com  /?proxybot_gateway_blockquic=20261231      200          125961               0
+
+## Gateway WSS frames
+id         host          client_ip  direction  opcode  size  encoding          payload           truncated
+--  -------------------  ---------  ---------  ------  ----  --------  ------------------------  ---------
+ 1  ws.postman-echo.com  127.0.0.1  c2s             1    24  utf8      proxybot-gw-wss-20261231          0
+ 2  ws.postman-echo.com  127.0.0.1  s2c             1    24  utf8      proxybot-gw-wss-20261231          0
+ 3  ws.postman-echo.com  127.0.0.1  c2s             8     0  utf8                                        0
+ 4  ws.postman-echo.com  127.0.0.1  s2c             8     0  utf8                                        0
+
+## Device identity
+  source_ip    transport  identity_source  confidence  status              network               session_count
+-------------  ---------  ---------------  ----------  ------  --------------------------------  -------------
+192.168.3.235  singbox    tun_source_ip    inferred    active  en1/192.168.3.207/192.168.3.0/24             64
+192.168.3.235  singbox    tun_source_ip    inferred    active  en1/192.168.3.207/192.168.3.0/24             30
+
+## Traffic observations
+default_policy=http=captured/inspected https=captured/inspected tcp_other=direct/uninspected dns=direct/uninspected udp=direct/uninspected quic=direct/uninspected
+block_quic_policy=quic=blocked/uninspected
+tcp_8080=portquiz page reached and reported port 8080; TUN aggregate l3_packets 1087->1264, l4_flows 129->149
+udp_stun=reflexive candidate observed; policy udp=direct/uninspected
+dns_udp53=outbound datagram to 1.1.1.1:53 observed in TUN aggregate; policy dns=direct/uninspected
+quic_udp443=controlled datagram observed as new TUN L4 flow; policy default direct/uninspected
+icmp=1.1.1.1 ping 3/3; TUN l3_packets +6 while l4 counts unchanged
+block_quic=cloudflare-quic HTTPS 200 captured with full 125961-byte response; policy quic=blocked/uninspected
+ipv6=wlan0 table 1030 has only fe80::/64; ping6 returned Network is unreachable; phone-level IPv6 not testable
+
+## Recovery
+phone_public_proxy=null
+phone_always_on_vpn_app=null
+phone_wireguard_package=absent
+phone_user_ca_proxybot_count=0 (standard Settings UI before cleanup=3; after cleanup=0)
+phone_downloaded_proxybot_files=0
+phone_wifi_ip_assignment=DHCP
+phone_wifi_ip=192.168.3.235/24
+phone_default_gateway=192.168.3.1
+phone_wifi_state=VALIDATED NOT_VPN
+phone_direct_https=example.com loaded successfully in Chrome
+host_gateway_stop=success
+host_launchd_service=uninstalled; plist absent
+host_tun9=absent
+host_forwarding_ipv4=0
+host_forwarding_ipv6=0
+host_proxybot_processes=none
+host_test_listeners=none

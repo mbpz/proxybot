@@ -54,8 +54,8 @@
 ## 3. 明确 UNEXECUTED / 受限项（不写 PASS）
 
 1. **真实手机 IPv6 / 双栈 / 仅 IPv6：** 当前 LAN 无 global/ULA IPv6 前缀（主机 `cidr6=""`、`ipv6_routing_active=false`；手机 Wi‑Fi 仅链路本地），普通用户 UI 无法产生真实 IPv6 流量。产品隔离 IPv6 TUN/pf/观测与生产 sing-box IPv6 UDP 转发已由 root 证明，但“真实 IPv6 LAN 上手机 IPv6 数据面”仍未执行。若验收必须包含该格，需先提供带 IPv6 前缀的 LAN 再补真机烟测。
-2. **真实手机 15 类逐项矩阵：** MIN-77 真机工件早于 per-class 合并且未再跑 per-class 真机轮；`per_class` 的分类正确性/聚合不变式/UI 由 core/engine/JS 单测与 root flow_state_check 覆盖，但不能写成“已在真机逐格验证”。当前保留 MIN-86 的 Done 建议以 §1 的自动化/真实 IPv4 证据为准。
-3. **TCP 非 80/443、IPv4 ICMP、IPv6 TCP/ICMPv6 的逐类生产 outcome 探针：** 未全部实现；产品策略、逐类计数与边界已实现/测试，但 outcome 逐类真值标记 UNEXECUTED，未用推断写成 forwarded/dropped。
+2. **真实手机 15 类逐项矩阵：** 历史 Xiaomi 9 真机轮（main `236fb43`、trial `52964473601`；[报告与脱敏结果](2026-12-31-android-final-physical-validation.md) 已随本 PR 收录）实测了 HTTPS/WSS、默认 QUIC、`--block-quic` 回退、TCP 非 80/443（portquiz:8080）、UDP/53、其他 UDP（WebRTC STUN）、ICMP（ping 3/3、L3 +6）与恢复，但早于 per-class 合并且使用聚合计数；MIN-77 真机轮（`618f500`）同样早于 per-class。未再跑 per-class 真机轮（按监督要求不再扰动已恢复手机；曾准备 metadata-only 烟测但用户跳过并已清理）。`per_class` 的分类正确性/聚合不变式/UI 由 core/engine/JS 单测与 root flow_state_check 覆盖，但不能写成“已在真机逐格验证 per_class 数值”。当前保留 MIN-86 的 Done 建议以 §1 的自动化/最终 root/历史真机证据为准。
+3. **TCP 非 80/443、IPv4 ICMP、IPv6 TCP/ICMPv6 的逐类生产 outcome 探针：** 历史真机轮已验证 TCP 非 80/443 与 ICMP 的可达/聚合计数（见上），但最终代码上逐类生产 forwarded/dropped 探针未全部实现；产品策略、逐类计数与边界已实现/测试，outcome 逐类真值标记 UNEXECUTED，未用推断写成 forwarded/dropped。
 4. **DNS/QUIC 明文：** 按 M1 只做 L3/L4 元数据，不承诺解密；UDP/53 与 UDP/443 的转发/阻断行为已测，不声称 QUIC/DNS 内容可读。
 5. **手机/宿主最终签收：** 归 MIN-85/T14；见 [2027-01-01 T14 清理检查点](2027-01-01-t14-cleanup-checkpoint.md)。当前 host-only 预检 formal_profile/temp_sensitive/profile_lease/forwarding/host_network PASS，仍缺 root 完整门禁与机主 attestation/依赖账本最终化。
 
