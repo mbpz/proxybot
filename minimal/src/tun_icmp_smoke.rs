@@ -69,6 +69,7 @@ pub fn run(args: TunIcmpSmokeArgs) -> Result<()> {
 
 struct Cleanup {
     token: Option<PathBuf>,
+    route: Option<(String, String)>,
 }
 
 impl Drop for Cleanup {
@@ -78,6 +79,12 @@ impl Drop for Cleanup {
             .status();
         if let Some(conf) = self.token.take() {
             let _ = std::fs::remove_file(conf);
+        }
+        if let Some((address, interface)) = self.route.take() {
+            let _ = Command::new("route")
+                .args(["-n", "delete", "-host", &address, "-interface", &interface])
+                .status();
+            println!("TUN_ICMP_SMOKE: cleanup_route host={address} interface={interface}");
         }
         println!("TUN_ICMP_SMOKE: cleanup anchor={ANCHOR}");
     }
@@ -384,14 +391,51 @@ fn run_inner(args: TunIcmpSmokeArgs) -> Result<()> {
     println!(
         "TUN_ICMP_SMOKE: source_tun interface={source_name} local={source_address} peer={source_peer} cidr={source_cidr} destination={destination}"
     );
+    let route_get = Command::new("route")
+        .args(["-n", "get", &inject_source.to_string()])
+        .output()
+        .context("query route for injected source")?;
+    let route_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&route_get.stdout),
+        String::from_utf8_lossy(&route_get.stderr)
+    );
+    let route_points_to_source = route_text.contains(&format!("interface: {source_name}"));
+    println!(
+        "TUN_ICMP_SMOKE: route_before get_inject_source status={} points_to_source={route_points_to_source}",
+        if route_get.status.success() { "ok" } else { "error" }
+    );
+    let mut cleanup = Cleanup {
+        token: None,
+        route: None,
+    };
+    if !route_points_to_source {
+        let add = Command::new("route")
+            .args([
+                "-n",
+                "add",
+                "-host",
+                &inject_source.to_string(),
+                "-interface",
+                &source_name,
+            ])
+            .output()
+            .context("add route for injected source")?;
+        if !add.status.success() {
+            bail!(
+                "route add -host {inject_source} -interface {source_name} failed: {}",
+                String::from_utf8_lossy(&add.stderr)
+            );
+        }
+        cleanup.route = Some((inject_source.to_string(), source_name.clone()));
+        println!("TUN_ICMP_SMOKE: route_added host={inject_source} interface={source_name}");
+    }
 
     let conf =
         std::env::temp_dir().join(format!("proxybot-icmp-smoke-{}.conf", std::process::id()));
     let rules = forward_rules(&source_name, &source_cidr, &args.target_tun, target_peer);
     std::fs::write(&conf, &rules).context("write temporary pf ICMP rules")?;
-    let mut cleanup = Cleanup {
-        token: Some(conf.clone()),
-    };
+    cleanup.token = Some(conf.clone());
     let check = Command::new("pfctl")
         .args(["-n", "-f", conf.to_str().unwrap_or_default()])
         .output()
