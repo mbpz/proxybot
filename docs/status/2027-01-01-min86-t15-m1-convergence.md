@@ -1,0 +1,66 @@
+# MIN-86 / T15 M1 收敛报告：逐类 L3/L4 观测、路由结果、条件明文与真实/环境证据（2027-01-01）
+
+**结论（建议）：在已批准的 M1 范围下，MIN-86/T15 的产品能力与可自动化/真实 IPv4 烟测证据已闭环，建议监督层复核后签收 Done。** M1 定义（owner 2026-12-31 已生效，不再是待裁决项）：范围内流量至少具备 L3/L4 元数据；仅客户端信任用户 CA 且不 pinning 时提供 HTTP/HTTPS 条件明文；pinned/E2E 仅元数据；蜂窝、同 LAN、组播/广播、发往 VPN 端点、未到网关为明示排除。**本报告不把 UNEXECUTED 写成 PASS：** 当前测试 LAN 无可用 global/ULA IPv6 前缀，真实手机 IPv6/双栈/仅 IPv6 流量无法在普通用户 UI 下产生；真实手机完整 15 类逐项矩阵也没有在 per-class 上线后再跑一轮（按监督要求不再扰动已恢复的手机；曾准备 metadata-only 烟测但用户跳过，隔离环境已清理）。这些是环境/取舍受限的 UNEXECUTED，不是产品能力已证明失败；若监督要求必须在有 IPv6 前缀 LAN 上补真机 IPv6 一格，则 MIN-86 应保持 In Progress 而非 Done。
+
+- 最终代码基线：`origin/main` `ab49346`（PR #105 合并 `e395289`、PR #104 合并 `3f8888c`、PR #106 依赖账本更新；此前 PR #87/#90/#91/#98/#99/#100/#101/#102/#103 均已合并）。文档提交不改变产品代码。
+- 本轮未本地 release build/package，未改 Linear；root 证据均来自 GitHub-hosted macOS root workflow。
+
+## 1. M1 能力与逐项证据
+
+### 1.1 逐类 L3/L4 元数据（WP3–WP5）
+
+- `proxybot-core`/engine 实现 15 个稳定 `FlowClass` 的 payload-free 聚合计数：IPv4/IPv6 × TCP 80/443/other、UDP 53/443/other、IPv4 other、IPv6 ICMPv6/other。未知协议/分片/缺端口保守归 `*_other`；未知 IP version 返回无类别；收到有效包后 per_class 各键显式为 0，unavailable 时为空 unknown，不伪造零；逐类包/字节之和等于 L3 总数。
+- 投影到 Gateway state / core view / Lite Web / Desktop 面板；不记录端点、逐流、payload 或应用明文。[PR #91 已合并 `9a8ada3`；报告](2026-12-31-min86-flow-class-counters.md)
+- root 脚本 `flow_state_check` 校验 `per_class` 仅含允许类别与 `packets/bytes`（null 或非负整数）；root runs `52968324435`、`52969406498` 通过。
+- 真实 Xiaomi 9（MIN-77 工件 `618f500`）**早于 PR #91**，其 state 无 `per_class`；该轮确有 9 条请求、226 条 TLS attempt、3 条 WSS 帧与 L3/L4 聚合（live `l3_packets=129/l3_bytes=40753/l4_flows=15` 增长到停止时 `3904/819535/498`），但逐类真实手机数值仍见 §3 UNEXECUTED。
+
+### 1.2 路由结果 forwarded/relayed/dropped（WP3）
+
+通过生产外部 `sing-box 1.14.4`（未修改 GPL-3.0、`with_gvisor`）与真实生产 TUN/pf 的 root 探针证明；探针只用临时 source utun + 临时 pf anchor，不改生产 anchor/forwarding/handoff：
+
+| 类别/策略 | 证据（root artifact） | 结果 |
+| --- | --- | --- |
+| IPv4 UDP other → forwarded | run `53031377488`（PR #98 前序 head `af518bc`）`PASS=242/FAIL=0`；before l3=3/1552 → after 4/2952，`ipv4_udp_other` 0→1 包/0→1400B；listener marker=1、`source_is_synthetic=false`；PF route-to `Packets: 1 Bytes: 1400` | **PASS** |
+| IPv4 UDP/53 (DNS 元数据) → forwarded | run `53063174308`（PR #98 head `6d5a5b3`，`PASS=277/FAIL=0`）；`ipv4_udp_53` 0→1 包/0→1400B；listener 收到 marker、非 synthetic | **PASS** |
+| IPv4 UDP/443 (QUIC) 默认策略 → forwarded | run `53065892573`（PR #104 head `2aebb5c`，`PASS=278/FAIL=0`）；`ipv4_udp_443` 0→1 包/0→1400B；listener 收到 marker、非 synthetic | **PASS** |
+| IPv4 UDP/443 `--block-quic` → dropped | run `53063174308` D2 阶段 `PASS=277/FAIL=0`；Gateway state `block_quic=true`、status `quic=blocked/uninspected`；`ipv4_udp_443` 1 包/1400B 进入 TUN，但 host listener `packets=0/marker=0`（8s 含 500ms 静默等待）；仅入 TUN 且未交付 | **PASS** |
+| IPv6 UDP other → forwarded through production sing-box | run `53068538860`（PR #105 最终 head `3474a04`，`PASS=279/FAIL=0`）；root 内新增确定本地 ULA alias `fd52:726f:7879::1/128` 到 lo0，listener 绑该地址；生产 `ipv6_udp_other` 1→2 包/1400→2800B、l3 3→4 包/1632→3032B；listener marker=1、非 synthetic；PF route-to `Packets: 1 Bytes: 1400`；alias 精确移除 | **PASS** |
+| TCP 80/443 HTTP/HTTPS/WSS | 真实 Xiaomi 9 透明路径：HTTPS/WSS 经用户 CA 捕获并入库；见 §1.3 与 MIN-77 报告 | **PASS（条件明文）** |
+| TCP 非 80/443、IPv4 ICMP/其他、IPv6 TCP/ICMPv6 的实际最终 outcome | 产品策略 final direct（TCP other/UDP/IPv4 other）或按 IPv6 路由；逐类计数/分类已有单测与 root 校验，但未对每一类都做“生产 sing-box 转发/丢弃”探针 | **UNEXECUTED（outcome 逐类探针）**；不得写成全部已证明 forwarded/dropped |
+
+历史失败保留：PR #105 head `94bc6c3` 的 root run `53067200810` 为 `PASS=278/FAIL=1`：`::1` 回环目的 IPv6 包在到达生产 TUN 前未使计数增长，listener packets=0。根因是 macOS 对回环目的 IPv6 的特殊处理，不是 sing-box 收到后丢弃；最终 head 改为非回环本机 ULA alias 后 `3474a04` root `53068538860` PASS=279/0。旧 `5e20662`/`8777a41` 的 run 因 `peer6` 字段错误被取消/未记 PASS；`peer6` 修正有回归测试覆盖（IPv4 `peer` 正确但 IPv6 `peer6` 错误时必须拒绝）。
+
+### 1.3 条件明文、pinning/E2E 与真实 Xiaomi 9（WP6/WP7）
+
+真实 Xiaomi 9 `f1a524f0`，CI trial `52969319604`/commit `618f500`（含 PF 修复）：[MIN-77 真机报告与 12 文件 MANIFEST](2026-12-31-min77-gateway-mi9-smoke.md)。
+
+- 产品 `gateway start` 真实运行（显式空闲 `utun7`；主机已有系统 `utun6` 保留），产品自启 PF/anchor、forwarding=1；stop 后 PF Disabled、anchor 空、utun7 移除、系统 utun6 保留、forwarding 0/0。
+- 信任用户 CA 的 Chrome：`example.com` HTTPS 200/577B、`neverssl.com` HTTPS 200/6365B，`source_type=gateway`、`client_ip=192.168.3.235`、`identity_source=tun_source_ip`、`confidence=inferred`；WSS `echo.websocket.org` 捕获 3 帧（s2c 32B、c2s 18B 测试文本、s2c 回显），TLS `passthrough=0`。
+- 不信任用户 CA / 可能 pinning 的 MIUI 后台应用：大量 TLS 握手 `CertificateUnknown` 失败，没有产生对应 HTTP/HTTPS 明文请求行；只有 TLS attempt 与 L3/L4 元数据，未绕过警告/pinning。这支持“仅信任用户 CA 且不 pinning 才条件明文，其余仅元数据”的边界。
+- 已知身份缺口（不冒充）：系统浏览器纯 HTTP 请求 `client_ip=NULL`/`unknown`；`ws_frames.client_ip=127.0.0.1` 是 handoff peer 而非手机身份；后台 APP pinned 失败不产生应用明文。M1 元数据覆盖不依赖明文，但这些缺口限制逐请求身份/帧归属声明，后续产品修复项。
+
+### 1.4 真机暴露并已修复的产品缺陷
+
+- PR #100（merge `259332a`，root `53031998402` success）：默认 TUN 自动选择空闲接口（优先 utun6）、拒绝复用/修改已有接口；修复真实主机系统 utun6 占用导致 `resource busy`/地址污染的问题。
+- PR #102（merge `46022eb`，root `53032225414` success）：`quic-policy` 写入遵循 `PROXYBOT_DATA_DIR`，修复隔离测试污染正式 profile、导致 T14 formal_profile 基线偏差的问题。
+- 两项均有单元测试与真实主机清理/恢复证据；具体真机验证见 MIN-77 报告。
+
+## 2. 最终 main 验证
+
+- 合并 PR #105 的最终代码等价 head `3474a04`：root run `53068538860` **success**，`PASS=279 FAIL=0`、`TEST COMPLETE PASS=22 FAIL=0`、`VALIDATION_RESULT: PASS`、`exported_files=96`、`recorded_pass_lines=304`，含 IPv4 UDP other/53/443 direct、UDP/443 blocked-quic、IPv6 UDP other forwarded、真实 PF/TUN/stop/crash/外部 PF owner/peer matrix/IPv6 ingress 全部通过。
+- PR #105 检查：Minimal CLI（macOS/Windows）、Supply-chain、Desktop trial 全绿；PR #104 检查与 root 亦全绿（merge `3f8888c`）。
+- 直接 main root run `53069517590` 在本文撰写时已派发（head `ab49346`，代码等价 `3474a04`），完成后以该结果为准；不以 PR head 结果替代 main 最终证据。
+
+## 3. 明确 UNEXECUTED / 受限项（不写 PASS）
+
+1. **真实手机 IPv6 / 双栈 / 仅 IPv6：** 当前 LAN 无 global/ULA IPv6 前缀（主机 `cidr6=""`、`ipv6_routing_active=false`；手机 Wi‑Fi 仅链路本地），普通用户 UI 无法产生真实 IPv6 流量。产品隔离 IPv6 TUN/pf/观测与生产 sing-box IPv6 UDP 转发已由 root 证明，但“真实 IPv6 LAN 上手机 IPv6 数据面”仍未执行。若验收必须包含该格，需先提供带 IPv6 前缀的 LAN 再补真机烟测。
+2. **真实手机 15 类逐项矩阵：** MIN-77 真机工件早于 per-class 合并且未再跑 per-class 真机轮；`per_class` 的分类正确性/聚合不变式/UI 由 core/engine/JS 单测与 root flow_state_check 覆盖，但不能写成“已在真机逐格验证”。当前保留 MIN-86 的 Done 建议以 §1 的自动化/真实 IPv4 证据为准。
+3. **TCP 非 80/443、IPv4 ICMP、IPv6 TCP/ICMPv6 的逐类生产 outcome 探针：** 未全部实现；产品策略、逐类计数与边界已实现/测试，但 outcome 逐类真值标记 UNEXECUTED，未用推断写成 forwarded/dropped。
+4. **DNS/QUIC 明文：** 按 M1 只做 L3/L4 元数据，不承诺解密；UDP/53 与 UDP/443 的转发/阻断行为已测，不声称 QUIC/DNS 内容可读。
+5. **手机/宿主最终签收：** 归 MIN-85/T14；见 [2027-01-01 T14 清理检查点](2027-01-01-t14-cleanup-checkpoint.md)。当前 host-only 预检 formal_profile/temp_sensitive/profile_lease/forwarding/host_network PASS，仍缺 root 完整门禁与机主 attestation/依赖账本最终化。
+
+## 4. 状态建议
+
+- **MIN-86/T15：** 产品能力与可自动化/真实 IPv4 证据已覆盖 M1（逐类观测 + 代表性 UDP/IPv6 转发、block-quic 丢弃、条件明文、pinning 仅元数据）；**建议 Done**，并保留 §3 的 UNEXECUTED 环境/范围边界。若监督坚持“真实 IPv6 LAN 手机数据面”或“15 类真机逐格”为强制签收条件，则保持 In Progress（原因仅为当前环境无法提供 IPv6 前缀/未再扰动手机），不是未实现产品观测/转发能力。
+- **MIN-85/T14：** 待机主 attestation/截图、更新依赖账本（MIN-86 状态）、root 完整 `t14_final_gate.py` 后才可 Done。注意门禁脚本的 `DEFAULT_REQUIRED_ISSUES` 包含 MIN-71：最终 root gate 前依赖账本必须把 MIN-71 记 Done（建议在 MIN-86 Done 且仅剩 T14 时由监督确认该总纲状态），否则会在依赖项上 fail-closed；本报告不修改 gate 或 Linear。
+- **MIN-71：** 保持 In Progress，等 MIN-85/T14 真正完成后收口。
