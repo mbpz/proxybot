@@ -1,117 +1,172 @@
-# ProxyBot 用户手册
+# ProxyBot 新手使用指南
 
-这是面向普通用户的精简手册。先选 **Desktop 或 Lite**，再选 **HTTP 代理或 Gateway**。
-被测试的手机或电脑不需要安装 ProxyBot、VPN 客户端或额外 Agent。
+ProxyBot 只安装在一台**主机电脑**上。手机、平板和其他电脑都作为客户端，不需要安装
+ProxyBot。
 
-客户端侧只需要**下载并信任公开 CA**以及**修改系统自带的网络/代理设置**。Windows 的
-代理入口可能位于“网络和 Internet → 代理”，Linux 的证书信任可能使用系统或浏览器证书库；
-这些仍是操作系统自带步骤，不需要再安装额外软件。
+第一次使用请先走 **HTTP 代理**流程：只需要在客户端填写一个代理地址。应用不读取系统
+代理、或者需要观察整台设备时，再使用文末的 Gateway 流程。
 
-## 1. 任选一个版本
+## 1. 选择 Desktop 或 Lite
 
-Desktop 和 Lite 是两个独立的版本。任选其一即可完成下面两种普通模式；使用其中一个
-不需要另外安装另一个。
+两个版本任选一个，不需要同时安装。
 
-| 版本 | 适合谁 | 当前已发布的宿主平台 |
+| 你的情况 | 安装哪个 | 能作为 Gateway 主机吗 |
 | --- | --- | --- |
-| **Lite** | 喜欢小型 CLI + 浏览器 UI | macOS arm64/x64、Windows x64 |
-| **Desktop** | 喜欢原生 macOS 应用 | macOS arm64 未签名 Preview |
+| macOS Apple Silicon，希望打开应用就能操作 | **Desktop Preview** | 可以，当前仍有限制 |
+| macOS，愿意使用终端 | **Lite** | 可以 |
+| Windows x64 | **Lite** | 当前不可以，只支持 HTTP 代理主机 |
+| Linux | 不需要安装主机版 | Linux 可以作为客户端接入主机；Gateway 客户端只接入 macOS 主机 |
 
-Desktop 自带引擎和内置的 Gateway 控制 sidecar，不需要为 Desktop 再安装一份 Lite。
-Lite 是独立二进制，也不依赖 Desktop。在 macOS 上，任选一个版本都能使用本手册中的
-两种普通模式。当前 Desktop 是未签名 Preview，不是签名稳定版；当前没有 Linux 宿主包，
-下文 Linux 指接入 Lite/Desktop 主机的**客户端设备**。
+Desktop 当前是未签名 Preview。正式安装包签名和自动升级尚未完成，这是 Desktop 还不能
+作为普通消费软件直接分发的主要缺口。
 
-如果同时安装两者，它们可以共用默认 profile；独占 profile 锁会阻止同时写入，因此切换前
-关闭另一个即可。这只是同时安装时的便利行为，不表示两个版本互相依赖。
+## 2. 安装并启动主机
 
-## 2. 启动主机并确认两个值
+### Desktop：macOS Apple Silicon
 
-1. 让主机和客户端连接到同一个 Wi-Fi/局域网。
-2. 启动任选版本：
-   - Lite HTTP 代理：运行 `proxybot start`。
-   - Desktop HTTP 代理：打开 **Traffic**，若本地代理尚未运行则启动它。
-   - Gateway：在 Lite 中执行 `gateway start`，或在 Desktop 的 **Gateway** 页面启动。
-     普通 Wi-Fi-only Gateway 当前要求 **macOS 主机**、管理员权限/TUN/pf，以及操作者
-     自行安装且未修改的 GPL-3.0 `sing-box`（启用 `with_gvisor`）。ProxyBot 不捆绑该
-     程序，也不会静默提权。
-3. 从应用画面读取：
-   - **主机 IP**，例如 `192.168.1.20`。
-   - **HTTP 代理端口**，通常为 `8088`。
+1. 打开 [Desktop 当前版本](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2)，
+   下载 `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz` 和同名的 `.sha256` 文件。
+2. 打开“终端”，执行：
 
-公开 CA 页面地址为 `http://<主机 IP>:8090/`。只下载/分发公开的 `ca.crt`；不要复制、
-分享或安装 `ca.key`。
+   ```bash
+   cd ~/Downloads
+   shasum -a 256 -c proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz.sha256
+   tar -xzf proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz
+   ```
 
-## 3. 下载并信任公开 CA（两种模式共用）
+   第一行必须显示 `OK`。不是 `OK` 时删除下载文件并重新下载。
 
-普通 HTTP 可以不做证书步骤；要检查 HTTPS 明文，客户端必须信任 ProxyBot CA，并且该
-应用不能固定证书或拒绝用户 CA。
+3. 把解压得到的 `ProxyBot.app` 拖进“应用程序”。
+4. 直接打开 `ProxyBot.app`。当前 Preview 未签名，如果 macOS 因下载隔离阻止启动，在确认
+   校验值正确后，只对这个应用执行：
 
-| 客户端 | 核心步骤 |
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/ProxyBot.app
+   open /Applications/ProxyBot.app
+   ```
+
+   不要关闭整个系统的 Gatekeeper。
+
+5. 打开左栏 **Traffic**。本地代理没有运行时，点击启动。
+6. 记下页面显示的 **主机 IP**（例如 `192.168.1.20`）和端口（通常 `8088`）。
+
+### Lite：macOS 或 Windows
+
+**macOS：**打开“终端”，执行：
+
+```bash
+curl -fsSL https://github.com/mbpz/proxybot/releases/latest/download/install.sh | sh
+proxybot --version
+proxybot start
+```
+
+`proxybot start` 会启动 HTTP 代理并打开浏览器控制页。保持这个终端窗口运行。
+
+**Windows x64：**从 [Lite 当前版本](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.0)
+下载 `proxybot-min-x86_64-pc-windows-msvc.zip` 和 `.sha256` 文件。打开 PowerShell，进入下载
+目录后执行：
+
+```powershell
+$zip = 'proxybot-min-x86_64-pc-windows-msvc.zip'
+$expected = (Get-Content "$zip.sha256").Split(' ')[0]
+$actual = (Get-FileHash -Algorithm SHA256 $zip).Hash
+if ($expected -ne $actual) { throw 'ProxyBot checksum mismatch' }
+Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs\ProxyBot" -Force
+& "$env:LOCALAPPDATA\Programs\ProxyBot\proxybot.exe" start
+```
+
+Windows 防火墙询问时，只允许**专用网络**。保持 PowerShell 窗口运行。
+
+主机和客户端必须连接同一个 Wi-Fi 或局域网。记下主机画面显示的 **主机 IP**；HTTP 代理
+端口通常是 `8088`，CA 页面是 `http://<主机 IP>:8090/`。不要把 VPN、TUN 或
+`198.18.x.x` 地址填给客户端。
+
+## 3. 客户端安装并信任 ProxyBot CA
+
+只检查普通 HTTP 时可以跳过这一步。要查看 HTTPS 明文，每个客户端只需做一次：
+
+1. 让客户端与主机连接同一个网络。
+2. 在主机 **Setup** 页面用客户端扫描公开 CA 二维码。电脑无法扫码时，直接打开
+   `http://<主机 IP>:8090/`。
+3. 下载公开证书 `proxybot-ca.crt`。不要复制或分享 `ca.key` 或任何私钥。
+4. 按客户端系统完成安装和信任：
+
+| 客户端 | 安装并信任公开 CA |
 | --- | --- |
-| **Android** | 浏览器打开 `http://<主机 IP>:8090/` → **下载 CA 证书** → 设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书 → 选择下载的 `proxybot-ca.crt`。MIUI 常在：设置 → 安全 → 更多安全设置 → 加密与凭据。 |
-| **iOS** | Safari 打开 CA 页面 → 允许下载 → 设置 → 通用 → VPN 与设备管理 → 安装描述文件 → 设置 → 通用 → 关于本机 → 证书信任设置 → 对 **ProxyBot Local CA** 开启完全信任。 |
-| **Windows** | 打开 CA 页面 → 下载 `proxybot-ca.crt` → 双击打开 → 安装证书 → 当前用户（或本地计算机）→ **受信任的根证书颁发机构** → 完成。 |
-| **macOS 客户端** | 打开 CA 页面 → 下载 `proxybot-ca.crt` → 在“钥匙串访问”中打开 → 加入“系统”或登录钥匙串 → 打开该证书 → 信任 → **始终信任**。 |
-| **Linux** | 打开 CA 页面 → 下载 `proxybot-ca.crt` → 使用发行版/桌面证书管理器导入。Debian/Ubuntu 可执行：`sudo cp proxybot-ca.crt /usr/local/share/ca-certificates/proxybot.crt && sudo update-ca-certificates`；Fedora 可执行：`sudo trust anchor --store proxybot-ca.crt`。Firefox/Chrome 可能还需要把证书导入浏览器自己的信任库。 |
+| **Android** | 打开下载的证书 → 按系统提示安装为 **CA 证书**。MIUI：设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书。 |
+| **iPhone / iPad** | Safari 打开 CA 页面并允许下载 → 设置 → 通用 → VPN 与设备管理 → 安装描述文件 → 设置 → 通用 → 关于本机 → 证书信任设置 → 为 **ProxyBot Local CA** 开启完全信任。 |
+| **Windows** | 双击 `proxybot-ca.crt` → 安装证书 → 当前用户 → 将证书放入 **受信任的根证书颁发机构**。 |
+| **macOS 客户端** | 双击 `proxybot-ca.crt` 加入登录钥匙串 → 打开该证书 → 信任 → **始终信任**。 |
+| **Linux** | 用发行版证书管理器导入。Debian/Ubuntu：`sudo cp proxybot-ca.crt /usr/local/share/ca-certificates/proxybot.crt && sudo update-ca-certificates`；Fedora：`sudo trust anchor --store proxybot-ca.crt`。浏览器使用独立证书库时还要导入浏览器。 |
 
-Linux 没有一个覆盖所有发行版的内置 Wi-Fi/证书界面，因此可能需要证书命令或浏览器证书库
-导入；不能宣称所有 Linux 发行版都只靠同一个 Wi-Fi 设置页完成。
+不信任 CA 的应用、固定证书的应用和部分系统工具即使完成上述步骤，也可能拒绝 HTTPS
+检查。不要为了抓包关闭 TLS 安全检查。
 
-## 4. 模式一：HTTP 代理
+## 4. 客户端设置 HTTP 代理
 
-这是最简单的模式。客户端保持 DHCP/自动 IP、网关和 DNS 不变，只把代理设为
-`<主机 IP>:8088`；HTTPS 检查再完成上面的 CA 信任。
+这是首次使用的默认方式。**只改代理，IP、子网掩码、路由器和 DNS 全部保持自动。**
 
-| 客户端 | 设置位置 | 核心步骤 |
+客户端填写的主机统一是 `<主机 IP>`，端口统一是 `8088`。
+
+| 客户端 | 在哪里设置 | 填写内容 |
 | --- | --- | --- |
-| **Android** | 当前 Wi-Fi 详情 | Wi-Fi → 当前网络 → 编辑/修改网络 → 高级/代理 → 手动 → 主机名 `<主机 IP>`、端口 `8088` → 保存。IP 设置保持 DHCP。 |
-| **iOS** | 当前 Wi-Fi 详情 | 设置 → Wi-Fi → 网络右侧 ⓘ → 配置代理 → 手动 → 服务器 `<主机 IP>`、端口 `8088` → 存储。配置 IP 保持自动。 |
-| **Windows** | 网络与 Internet 设置 | 设置 → 网络和 Internet → 代理 → 手动设置代理 → 打开 → 地址 `<主机 IP>`、端口 `8088` → 保存。Wi-Fi 网卡保持自动获取 IP/DNS。Windows 此处是用户/系统代理设置，不一定只作用于单个 Wi-Fi。 |
-| **macOS 客户端** | 网络/Wi-Fi 详情 | 系统设置 → 网络/Wi-Fi → 详细信息 → 代理 → 打开 **网页代理（HTTP）** 与 **安全网页代理（HTTPS）** → 服务器 `<主机 IP>`、端口 `8088` → 好。TCP/IP 保持自动。 |
-| **Linux** | 桌面网络设置 | GNOME：设置 → 网络/Wi-Fi → 当前连接设置 → 代理 → 手动 → HTTP/HTTPS 代理 `<主机 IP>:8088`。KDE：系统设置 → 网络 → Wi-Fi 连接 → 代理 → 手动。有些桌面把它实现为全局代理而非单个 Wi-Fi 配置；IP/DNS 保持自动。 |
+| **Android** | 当前 Wi-Fi → 修改网络 → 高级 → 代理 → 手动 | 主机名 `<主机 IP>`，端口 `8088` |
+| **iPhone / iPad** | 设置 → Wi-Fi → 当前网络 ⓘ → 配置代理 → 手动 | 服务器 `<主机 IP>`，端口 `8088` |
+| **Windows** | 设置 → 网络和 Internet → 代理 → 手动设置代理 | 地址 `<主机 IP>`，端口 `8088`，打开“使用代理服务器” |
+| **macOS 客户端** | 系统设置 → 网络 → Wi-Fi → 详细信息 → 代理 | 同时打开网页代理和安全网页代理；服务器 `<主机 IP>`，端口 `8088` |
+| **Linux** | GNOME/KDE 当前网络连接的代理设置 | HTTP 和 HTTPS 代理都填 `<主机 IP>:8088` |
 
-## 5. 模式二：Wi-Fi-only 透明 Gateway
+Android 和 iPhone 关闭该公司 Wi-Fi 上的 VPN。Windows 的系统代理可能影响所有网络，
+测试结束后务必关闭。
 
-此模式让客户端把普通流量交给主机，不需要逐应用代理。先确认主机 **Gateway →
-WiFi-only/SingBox** 已运行且健康；再在客户端关闭 HTTP 代理，把主机 Mac 设为 IPv4
-网关。客户端不需要安装 ProxyBot App 或 VPN 客户端。
+## 5. 确认成功并停止
 
-在客户端所在网段选择一个未占用地址，例如路由器 `192.168.1.1`、主机 `192.168.1.20`
-时可选 `192.168.1.50`。DNS 填原路由器下发的值。完成后，该 Wi-Fi 的 IPv4 流量会经
-主机 Gateway。
+1. 在客户端打开 `https://example.com`。
+2. 在 Desktop 的 **Traffic** 或 Lite 的浏览器界面中应出现 `example.com` 请求。
+3. 看到请求即表示代理链路成功。HTTPS 显示为 TLS 握手失败时，先检查客户端是否真正信任
+   CA，以及应用是否固定证书。
 
-| 客户端 | Wi-Fi/网络核心步骤 |
+测试结束后按原路恢复：
+
+1. 客户端把 HTTP 代理改回“关闭”或“无”。
+2. 在 Desktop 或 Lite 中停止 HTTP 代理；Lite 终端窗口可以随后关闭。
+3. 以后不再检查 HTTPS 时，从客户端删除 `ProxyBot Local CA`。
+
+HTTP 代理没有出现任何请求时，依次检查：客户端与主机是否在同一网络；填写的是否为电脑的
+局域网 IP；主机防火墙是否允许 `8088`。小米/MIUI 关闭代理后仍无法联网时，重启手机一次。
+
+## Gateway：仅在应用不读取代理时使用
+
+如果 HTTP 代理已经能收到请求，不要使用 Gateway。只有以下情况才需要它：
+
+- App 不读取系统 HTTP 代理，代理记录为空。
+- 需要观察一台测试设备上多个应用的 IPv4 HTTP/HTTPS 活动。
+- 电视、机顶盒或其他设备没有代理设置，但可以把默认网关改为电脑。
+
+**当前限制：**普通 Gateway 只支持 macOS 主机 Preview，需要管理员权限，并要求操作者
+另外安装外部 `sing-box`。Desktop 尚未把该组件内置，因此目前不能把 Gateway 作为小白
+用户的开箱即用流程。普通客户端只需要改 Wi‑Fi 设置，不需要安装 ProxyBot 或 VPN。
+
+### Gateway 三个核心步骤
+
+1. 在 macOS 主机的 Desktop **Gateway** 页面启动普通 Wi‑Fi Gateway；Lite 使用
+   `proxybot gateway` 系列命令。当前必须先运行兼容性检查并准备好外部 `sing-box`。
+2. 在客户端关闭 HTTP 代理和 VPN，把 IPv4 设置为手动：IP 填同一网段中未占用的地址，
+   路由器/默认网关填 **主机 IP**，DNS 继续填原路由器 DNS。
+3. 验证完成后，把客户端 IPv4 改回 DHCP/自动，并停止主机 Gateway。
+
+| 客户端 | Gateway 只改这几项 |
 | --- | --- |
-| **Android** | 设置 → Wi-Fi → 当前网络 → 编辑/修改 → IP 设置 → **静态** → IP `<同网段未占用地址>`、网关/路由器 `<主机 IP>`、DNS `<路由器 DNS>` → 代理 **无/关闭** → 保存，VPN 关闭。 |
-| **iOS** | 设置 → Wi-Fi → 网络右侧 ⓘ → 配置 IP → **手动** → IP 地址 `<同网段未占用地址>`、子网掩码 `<同网段掩码>`、路由器 `<主机 IP>`、DNS `<路由器 DNS>` → 配置代理 → **关闭** → 存储，VPN 关闭。 |
-| **Windows** | 设置 → 网络和 Internet → Wi-Fi → 硬件属性/适配器属性 → Internet 协议版本 4 (TCP/IPv4) → 属性 → **使用下面的 IP 地址**：IP `<未占用地址>`、子网掩码 `<同网段掩码>`、默认网关 `<主机 IP>` → **使用下面的 DNS 服务器地址** `<路由器 DNS>` → 确定。Windows 手动代理设为关闭。 |
-| **macOS 客户端** | 系统设置 → 网络/Wi-Fi → 详细信息 → TCP/IP → 配置 IPv4 → **手动** → IP 地址 `<未占用地址>`、子网掩码 `<同网段掩码>`、路由器 `<主机 IP>` → DNS `<路由器 DNS>` → 好。在“代理”中关闭 HTTP/HTTPS 代理。 |
-| **Linux** | GNOME：设置 → Wi-Fi → 当前连接设置 → IPv4 → **手动** → 地址 `<未占用地址>`、子网掩码/前缀 `<同网段>`、网关 `<主机 IP>` → DNS `<路由器 DNS>` → 应用。KDE：网络 → Wi-Fi 连接 → IPv4 → 手动 → 添加地址/网关/DNS。将桌面代理设为关闭/系统禁用。个别发行版的图形界面可能不提供逐 Wi-Fi 网关栏，需要使用该发行版的 NetworkManager 连接编辑器。 |
+| **Android** | Wi-Fi 修改网络 → IP 设置 **静态** → IP `<未占用同网段地址>`，网关 `<主机 IP>`，DNS `<原路由器 DNS>`；代理关闭，VPN 关闭。 |
+| **iPhone / iPad** | Wi-Fi ⓘ → 配置 IP → **手动** → IP `<未占用地址>`，子网掩码 `<同网段掩码>`，路由器 `<主机 IP>`，DNS `<原路由器 DNS>`；配置代理关闭，VPN 关闭。 |
+| **Windows** | 当前 Wi-Fi 的 IPv4 属性 → **使用下面的 IP 地址** → IP `<未占用地址>`，默认网关 `<主机 IP>`，DNS `<原路由器 DNS>`；关闭手动代理。 |
+| **macOS 客户端** | Wi-Fi 详细信息 → TCP/IP → IPv4 **手动** → IP `<未占用地址>`，路由器 `<主机 IP>`，DNS `<原路由器 DNS>`；关闭 HTTP/HTTPS 代理。 |
+| **Linux** | 当前连接的 IPv4 改为手动 → 地址 `<未占用同网段地址>`，网关 `<主机 IP>`，DNS `<原路由器 DNS>`；关闭系统代理。 |
 
-## 6. 验证与恢复
+Gateway 只保证把发往主机的 IPv4 默认路由流量送入电脑，不代表所有内容都能查看。当前
+ProxyBot 只检查 IPv4 TCP 80/443 上的 HTTP/HTTPS；其他端口、UDP、QUIC 和 DNS 默认只
+转发、不检查，IPv6 也不能作为完整覆盖承诺。WireGuard 不属于新手主流程，见
+[Gateway 详细说明](../gateway-beta.md)。
 
-1. 客户端打开 `https://example.com`。CA 已信任且应用不固定证书时，请求应出现在 Lite
-   浏览器 UI 或 Desktop 的 Traffic 页面。只有 TLS 行不代表已经解密 HTTPS 明文。
-2. 普通 HTTP 按显式代理或 Gateway 转发；UDP、QUIC、DNS 不解密；固定证书或不信任
-   用户 CA 的应用可能拒绝 HTTPS 检查。
-3. 测试后立即恢复客户端：
-   - HTTP 代理：把代理改回关闭/无；IP/DNS 原本没有改。
-   - Gateway：把 IPv4 改回 DHCP/自动，确认路由器/DNS 自动、代理/VPN 均关闭。
-4. 不再测试时，从客户端移除 **ProxyBot Local CA**，并删除下载的 `proxybot-ca.crt`。
-   MIUI 若关闭代理后仍缓存旧代理，正常重启一次。
-5. 停止主机代理或 Gateway；Gateway 停止后会恢复主机 TUN/PF/路由。
-
-## 7. 常见问题
-
-- **没有请求：** 确认客户端和主机在同一局域网、应用显示的主机 IP 正确、主机防火墙允许
-  `8088`/`8090`（HTTP 代理），或允许转发流量（Gateway）。
-- **出现证书警告：** 该客户端没有信任 CA，或应用固定/忽略用户 CA。不要关闭安全检查，
-  不要绕过警告。
-- **找不到 Gateway 设置：** 当前普通 Gateway 需要 macOS 主机、root/TUN/pf 和外部
-  `sing-box`；不支持该能力的宿主平台应使用 HTTP 代理模式。
-- **设备无法上网：** Gateway 模式下恢复 DHCP/自动并停止 Gateway；HTTP 模式下关闭客户端
-  手动代理。
-
-高级 WireGuard VPN 是需要设备安装 WireGuard 客户端/VPN 的开发者 opt-in，不属于这份
-普通用户两种模式手册。
+完整测试、兼容性、WireGuard 和恢复边界见 [Gateway Beta 文档](../gateway-beta.md)
+和 [兼容、迁移与回滚矩阵](../gateway-compatibility-migration.md)。
