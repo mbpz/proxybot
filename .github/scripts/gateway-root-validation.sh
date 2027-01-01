@@ -459,6 +459,28 @@ forward_gateway_block_quic_check() {
     "UDP/443 metadata dropped by --block-quic policy"
 }
 
+forward_gateway_ipv6_check() {
+  local phase="$1" target_tun
+  target_tun="$(state_field tun 2>/dev/null || true)"
+  if [ -z "$target_tun" ]; then
+    fail "$phase: production TUN name unavailable for IPv6 forward probe"
+    return
+  fi
+  if run_timeout 30 "$BIN" tun-ipv6-smoke \
+    --target-tun "$target_tun" --target-peer fd50:726f:7879::2 \
+    --forward-check --destination6 fd52:726f:7879::1 \
+    --listen-address6 fd52:726f:7879::1 --state-file "$STATE_FILE" --timeout-ms 8000 \
+    >"$LOG_DIR/forward-gateway-ipv6.log" 2>&1 \
+    && grep -q '^TUN_IPV6_SMOKE_RESULT: PASS$' "$LOG_DIR/forward-gateway-ipv6.log"; then
+    pass "$phase: IPv6 UDP metadata datagram forwarded through production sing-box to local IPv6 listener on $target_tun"
+  else
+    fail "$phase: IPv6 UDP forward probe failed (see forward-gateway-ipv6.log)"
+    if [ -f "$LOG_DIR/forward-gateway-ipv6.log" ]; then
+      tail -n 40 "$LOG_DIR/forward-gateway-ipv6.log"
+    fi
+  fi
+}
+
 start_singbox_profile() {
   local phase="$1"
   run_timeout 120 env PROXYBOT_DATA_DIR="$PROFILE_DIR" PROXYBOT_SINGBOX_BIN="$SINGBOX" \
@@ -1199,6 +1221,7 @@ fi
 start_singbox_profile "pf-heartbeat"
 assert_running_healthy "pf-heartbeat"
 ipv6_gateway_inject_check "pf-heartbeat"
+forward_gateway_ipv6_check "pf-heartbeat"
 forward_gateway_inject_check "pf-heartbeat"
 forward_gateway_dns_check "pf-heartbeat"
 forward_gateway_quic_direct_check "pf-heartbeat"

@@ -35,6 +35,7 @@ ALLOWED_SOURCE_FILES = frozenset(
         "forward-gateway-block-quic.log",
         "forward-gateway-dns.log",
         "forward-gateway-inject.log",
+        "forward-gateway-ipv6.log",
         "forward-gateway-quic-direct.log",
         "gateway-launchd-test.out",
         "initial-forwarding",
