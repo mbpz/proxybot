@@ -1228,6 +1228,42 @@ pub fn start(options: StartOptions) -> Result<GatewayStartOutcome> {
     }
     let mut warnings = Vec::new();
     if crate::gateway::launchd::service_installed() {
+        // The installed service runs with the arguments baked into its plist.
+        // A delegated start therefore applies the rule preset (block_quic /
+        // per-device file) only when the installed arguments already match the
+        // requested options. Never silently ignore a requested preset.
+        let default_policy_requested = !options.block_quic && options.devices.is_none();
+        match crate::gateway::launchd::installed_service_policy() {
+            Some(policy) => {
+                if !policy.matches(options.block_quic, options.devices.as_deref()) {
+                    bail!(
+                        "launchd service is installed with a different gateway policy \
+                         (block_quic={}, devices={:?}); requested block_quic={}, devices={:?}; \
+                         reinstall or update the background service so the rule preset takes effect",
+                        policy.block_quic,
+                        policy.devices,
+                        options.block_quic,
+                        options.devices
+                    );
+                }
+            }
+            None if !default_policy_requested => {
+                bail!(
+                    "launchd service is installed but its configured policy could not be verified; \
+                     refusing to start with block_quic={} / devices={:?} because the requested \
+                     rule preset would not be guaranteed to apply",
+                    options.block_quic,
+                    options.devices
+                );
+            }
+            None => {
+                warnings.push(
+                    "launchd service is installed but its configured policy could not be verified; \
+                     delegating with the default policy"
+                        .into(),
+                );
+            }
+        }
         warnings
             .push("launchd service is installed; delegating to its configured arguments".into());
         let outcome = crate::gateway::launchd::start_service()?;

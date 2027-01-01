@@ -61,6 +61,14 @@ pub fn ensure_profile_rules(
 #[derive(Debug, Clone, Default)]
 pub struct Rules {
     document: RulesDocument,
+    /// Runtime-only capture setting set by the host adapter (Desktop rule
+    /// preset "only metadata"). It is deliberately **not** part of
+    /// `rules/apps.yaml`: the YAML file stays the shared app-classification
+    /// document, and `to_yaml`/`save` never persist this flag.
+    ///
+    /// `false` preserves the historical behavior (the HTTP capture handler
+    /// stores request/response bodies up to its size cap).
+    metadata_only: bool,
 }
 
 fn internal(error: impl std::fmt::Display) -> CoreError {
@@ -75,7 +83,10 @@ impl Rules {
             serde_yaml::from_str(yaml).map_err(|_| CoreError::InvalidRules {
                 message: "parse rules YAML".into(),
             })?;
-        Ok(Self { document })
+        Ok(Self {
+            document,
+            metadata_only: false,
+        })
     }
 
     /// Load user rules from `path`; fall back to the embedded defaults if the
@@ -116,6 +127,25 @@ impl Rules {
     pub fn classify(&self, host: &str) -> Option<(String, &'static str)> {
         self.document.classify(host)
     }
+
+    /// Enable or disable metadata-only capture for the capture handler that
+    /// shares this `Rules` value. When enabled, the HTTP capture handler does
+    /// not buffer or persist request bodies, response bodies or WebSocket
+    /// payloads; it still stores method, URL, headers, status and timing.
+    ///
+    /// This is runtime-only state. It is not written to `rules/apps.yaml` and
+    /// a fresh `Rules::parse`/`load_or_default`/`default` starts with `false`
+    /// (existing behavior). Callers must keep sharing the same
+    /// `Arc<RwLock<Rules>>` with the capture runtime after changing it.
+    pub fn set_metadata_only(&mut self, metadata_only: bool) {
+        self.metadata_only = metadata_only;
+    }
+
+    /// True when the capture handler sharing this `Rules` value must not
+    /// persist bodies/content. Defaults to `false`.
+    pub fn metadata_only(&self) -> bool {
+        self.metadata_only
+    }
 }
 
 #[cfg(test)]
@@ -143,6 +173,37 @@ mod tests {
         assert!(matches!(error, CoreError::InvalidRules { .. }));
         assert_eq!(error.kind(), proxybot_core::CoreErrorKind::InvalidInput);
         assert_eq!(error.to_string(), "invalid rules: parse rules YAML");
+    }
+
+    #[test]
+    fn metadata_only_defaults_off_and_never_leaks_into_yaml() {
+        let rules = Rules::default();
+        assert!(!rules.metadata_only());
+
+        let parsed = Rules::parse("apps: []\n").unwrap();
+        assert!(!parsed.metadata_only());
+
+        let mut rules = parsed;
+        rules.set_metadata_only(true);
+        assert!(rules.metadata_only());
+        // The runtime-only capture switch is not part of the YAML document.
+        let yaml = rules.to_yaml();
+        assert!(!yaml.contains("metadata"));
+        let reparsed: RulesDocument = serde_yaml::from_str(&yaml).unwrap();
+        assert!(reparsed.apps.is_empty());
+        // Reloading the shared classification document resets to the default.
+        assert!(!Rules::parse(&yaml).unwrap().metadata_only());
+        // Classification still works while metadata-only is active.
+        rules.set_metadata_only(true);
+        let classified =
+            Rules::parse("apps:\n  - app: Example\n    domains:\n      - example.test\n").unwrap();
+        assert!(!classified.metadata_only());
+        let mut classified = classified;
+        classified.set_metadata_only(true);
+        assert_eq!(
+            classified.classify("api.example.test"),
+            Some(("Example".into(), "rule"))
+        );
     }
 
     #[test]
