@@ -14,6 +14,9 @@ on:
       - 'desktop/Cargo.toml'
       - 'desktop/Cargo.git.toml'
       - 'desktop/Cargo.lock'
+      - 'desktop/src/**'
+      - 'crates/proxybot-core/src/**'
+      - 'crates/proxybot-engine/src/**'
       - 'desktop/THIRD_PARTY_NOTICES.md'
       - 'desktop/licenses/**'
       - 'desktop/scripts/**'
@@ -28,6 +31,9 @@ on:
       - 'desktop/Cargo.toml'
       - 'desktop/Cargo.git.toml'
       - 'desktop/Cargo.lock'
+      - 'desktop/src/**'
+      - 'crates/proxybot-core/src/**'
+      - 'crates/proxybot-engine/src/**'
       - 'desktop/THIRD_PARTY_NOTICES.md'
       - 'desktop/licenses/**'
       - 'desktop/scripts/**'
@@ -135,3 +141,17 @@ jobs:
           name: desktop-stable-sign-fake-negative-report
           if-no-files-found: error
           path: ${{ runner.temp }}/stable-sign-fake-tools-report.json
+
+  desktop-host-service-lifecycle-unit:
+    name: Desktop host-service lifecycle unit regression
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fetch locked Desktop inputs
+        run: cargo fetch --locked --manifest-path desktop/Cargo.toml
+      - name: Run host-service upgrade/recovery/uninstall unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path desktop/Cargo.toml host_service::tests
