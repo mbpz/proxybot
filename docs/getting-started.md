@@ -11,8 +11,8 @@ ordinary workflow.
 
 | Edition | Current published download | Notes |
 | --- | --- | --- |
-| **Lite** | [`minimal-v2.3.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.0) | Small CLI + browser UI; macOS arm64/x64 and Windows x64 |
-| **Desktop** | [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2) | Native macOS arm64 unsigned Preview; engine and Gateway sidecar are included |
+| **Lite** | [`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1) | Small CLI + browser UI; macOS arm64/x64 and Windows x64 |
+| **Desktop** | [`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3) | Native macOS arm64 unsigned Preview; engine and Gateway sidecar are included |
 
 Do not install Lite separately to complete Desktop. Lite does not require
 Desktop. Current Desktop is an unsigned community Preview, not a signed stable
@@ -63,9 +63,9 @@ testing.
 
 ## Release status and support boundaries
 
-The current published Lite release is **2.3.0**, an unsigned open-source
-community build. Current Desktop is the unsigned **0.0.2 Preview 2**
-prerelease and bundles the Lite 2.3.0 Gateway sidecar. See the
-[current release page](release-2.3.0-preview2.md), [status](status.md) and
+The current published Lite release is **2.3.1**, an unsigned open-source
+community build. Current Desktop is the unsigned **0.0.2 Preview 3**
+prerelease and bundles the Lite 2.3.1 Gateway sidecar. See the
+[current release page](release-2.3.1-preview3.md), [status](status.md) and
 [release checklist](release-checklist.md) for exact evidence and platform
 boundaries. Hosted CI is not physical-device acceptance.

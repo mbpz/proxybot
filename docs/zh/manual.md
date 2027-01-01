@@ -24,7 +24,7 @@ Desktop 当前是未签名 Preview。正式安装包签名和自动升级尚未�
 
 ### Desktop：macOS Apple Silicon
 
-1. 打开 [Desktop 当前版本](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2)，
+1. 打开 [Desktop 当前版本](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)，
    下载 `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz` 和同名的 `.sha256` 文件。
 2. 打开“终端”，执行：
 
@@ -62,7 +62,7 @@ proxybot start
 
 `proxybot start` 会启动 HTTP 代理并打开浏览器控制页。保持这个终端窗口运行。
 
-**Windows x64：**从 [Lite 当前版本](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.0)
+**Windows x64：**从 [Lite 当前版本](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)
 下载 `proxybot-min-x86_64-pc-windows-msvc.zip` 和 `.sha256` 文件。打开 PowerShell，进入下载
 目录后执行：
 
