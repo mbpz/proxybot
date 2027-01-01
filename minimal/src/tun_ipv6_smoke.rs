@@ -153,10 +153,10 @@ fn read_forward_v6_snapshot(
             value["tun"].as_str()
         );
     }
-    if value["peer"].as_str() != Some(peer) {
+    if value["peer6"].as_str() != Some(peer) {
         bail!(
-            "gateway state peer {:?} does not match target peer {peer}",
-            value["peer"].as_str()
+            "gateway state peer6 {:?} does not match target IPv6 peer {peer}",
+            value["peer6"].as_str()
         );
     }
     if value["flow_evidence"]["freshness"].as_str() != Some("live") {
@@ -882,4 +882,48 @@ fn ensure_root() -> Result<()> {
         bail!("tun-ipv6-smoke requires root: sudo proxybot tun-ipv6-smoke ...");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state_text(peer6: &str, peer: &str) -> String {
+        format!(
+            r#"{{"state":"running","tun":"utun6","peer":"{peer}","peer6":"{peer6}",
+            "flow_evidence":{{"freshness":"live","counters":{{"l3_packets":4,"l3_bytes":2168,
+            "per_class":{{"ipv6_udp_other":{{"packets":1,"bytes":1400}}}}}}}}}}"#
+        )
+    }
+
+    fn write_state(name: &str, text: &str) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "proxybot-ipv6-forward-{name}-{}.json",
+            std::process::id()
+        ));
+        std::fs::write(&path, text).expect("write temporary state");
+        path
+    }
+
+    #[test]
+    fn forward_v6_snapshot_checks_ipv6_peer6_not_ipv4_peer() {
+        let peer6 = TUN_IPV6_PEER;
+        let good = write_state("good", &state_text(peer6, "10.255.0.2"));
+        let snapshot =
+            read_forward_v6_snapshot(&good, "utun6", peer6).expect("matching peer6 accepted");
+        assert_eq!(snapshot.l3_packets, Some(4));
+        assert_eq!(snapshot.l3_bytes, Some(2168));
+        assert_eq!(snapshot.class_packets, Some(1));
+        assert_eq!(snapshot.class_bytes, Some(1400));
+        let _ = std::fs::remove_file(&good);
+
+        // IPv4 `peer` still matches, but the IPv6 peer is wrong: reject.
+        let bad = write_state("bad", &state_text("fd50:726f:7879::9", "10.255.0.2"));
+        let error = read_forward_v6_snapshot(&bad, "utun6", peer6).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("peer6"),
+            "unexpected error: {error:#}"
+        );
+        let _ = std::fs::remove_file(&bad);
+    }
 }
