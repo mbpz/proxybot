@@ -1,9 +1,9 @@
 {
   "schema": "t14-dependency-ledger/v1",
-  "linear_snapshot_at": "2027-01-01T02:40:00Z",
-  "linear_snapshot_source": "Codex supervisor verified MIN-86 Done under approved M1; Linear remains authoritative and final T14 attestation/root-gate signoff is still pending.",
-  "updated_at": "2027-01-01T10:40:00+08:00",
-  "updated_by": "Codex supervisor (MIN-86 M1 signoff; T14 remains pending owner attestation and full root gate)",
+  "linear_snapshot_at": "2027-01-01T06:30:01Z",
+  "linear_snapshot_source": "Codex supervisor verified final root gate PASS, owner attestation, and Linear MIN-85/MIN-71 Done; Mini team has no active issues.",
+  "updated_at": "2027-01-01T14:30:01+08:00",
+  "updated_by": "Codex supervisor (MIN-85/T14 final signoff; parent MIN-71 closed after T14)",
   "all_required_done": true,
   "issues": {
     "MIN-68": {
@@ -16,9 +16,9 @@
     },
     "MIN-71": {
       "title": "FULLTEST master ledger (Wi-Fi-only phone transparent Gateway)",
-      "status": "In Progress",
-      "linear_updated_at": "2026-12-31T07:06:33.943Z",
-      "evidence": "docs/status/2026-12-31-min71-closeout-ledger.md; PR #95/#97/#103; remaining MIN-86/MIN-85/MIN-71; not Done until prerequisites actually complete.",
+      "status": "Done",
+      "linear_updated_at": "2027-01-01T06:30:01.111Z",
+      "evidence": "docs/status/2027-01-01-t14-final-signoff.md; MIN-85 final root gate PASS; all Mini team issues closed.",
       "blocks_t14": false,
       "verified_at": "2027-01-01"
     },
@@ -116,6 +116,14 @@
       "linear_updated_at": "2026-12-31T08:14:54.321Z",
       "evidence": "docs/status/2026-12-31-min84-t13-closeout.md; PR #88 merge 02842e5; Linear Done.",
       "blocks_t14": true,
+      "verified_at": "2027-01-01"
+    },
+    "MIN-85": {
+      "title": "T14 final recovery, sensitive temporary-data cleanup, and signoff",
+      "status": "Done",
+      "linear_updated_at": "2027-01-01T06:29:58.625Z",
+      "evidence": "docs/status/2027-01-01-t14-final-signoff.md; PR #114 merge 0411e8a; owner-attested root gate exit 0 with BLOCKERS=0 and all 12 checks PASS.",
+      "blocks_t14": false,
       "verified_at": "2027-01-01"
     },
     "MIN-86": {
