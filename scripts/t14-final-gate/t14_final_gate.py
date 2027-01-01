@@ -1123,16 +1123,38 @@ class Gate:
                 blockers.append(
                     f"/sdcard/Download still contains proxybot artifact(s): {proxybot_files}"
                 )
+        shared_storage_files: list[str] = []
+        for pattern in ("proxybot*", "pb-*"):
+            shared_scan = self._adb(
+                serial,
+                ["shell", "find", "-L", "/sdcard", "-maxdepth", "3", "-iname", pattern, "-print"],
+                timeout=40,
+            )
+            if shared_scan.rc != 0:
+                blockers.append(
+                    f"cannot scan shared storage for {pattern!r}: {shared_scan.err.strip()}"
+                )
+                continue
+            shared_storage_files.extend(
+                line.strip() for line in shared_scan.out.splitlines() if line.strip()
+            )
+        evidence["shared_storage_proxybot_files"] = sorted(set(shared_storage_files))
+        if shared_storage_files:
+            blockers.append(
+                "shared storage still contains proxybot/pb test artifact(s): "
+                f"{sorted(set(shared_storage_files))}"
+            )
         return Check(
             "phone_state",
             not blockers,
-            "Xiaomi 9 proxy off, DHCP/auto active, no VPN, Wi-Fi validated, no proxybot downloads",
+            "Xiaomi 9 proxy off, DHCP/auto active, no VPN, Wi-Fi validated, no proxybot shared-storage artifacts",
             blockers=blockers,
             notes=notes,
             evidence=evidence,
             remediation=(
                 "Use ONLY standard phone UI or normal reboot to restore Wi-Fi proxy=off / "
-                "IP=DHCP / VPN off and delete proxybot download files. Do not use ADB/root to "
+                "IP=DHCP / VPN off and delete proxybot/pb test artifacts from shared storage. "
+                "Do not use ADB/root to "
                 "modify network or trust. Owner must repeat normal reboot if stale proxy cache "
                 "remains, then re-run the gate."
             ),
