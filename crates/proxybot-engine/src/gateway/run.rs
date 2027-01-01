@@ -9,7 +9,8 @@ use crate::gateway::transport::{
     GatewayStatus, TrafficObservability, TrafficPolicy, TransportCapabilities, TransportId,
 };
 use crate::gateway::tun_addresses::{
-    ifconfig_ipv6_args, ipv6_pf_rules, TUN_IPV4_LOCAL, TUN_IPV4_PEER, TUN_IPV6_LOCAL, TUN_IPV6_PEER,
+    ifconfig_ipv6_args, ipv6_pf_rules, resolve_tun, tun_exists, TUN_IPV4_LOCAL, TUN_IPV4_PEER,
+    TUN_IPV6_LOCAL, TUN_IPV6_PEER,
 };
 use crate::gateway::tun_capture::{
     unavailable_snapshot as unavailable_flow_snapshot, TunContextResolver, TunFlowHandle,
@@ -1065,7 +1066,9 @@ pub struct StartOptions {
     pub host_program: PathBuf,
     pub block_quic: bool,
     pub singbox: Option<PathBuf>,
-    pub tun: String,
+    /// `None` auto-selects a free utun (prefers `utun6`); `Some(name)` is
+    /// explicit and is rejected if that interface already exists.
+    pub tun: Option<String>,
     pub client_ip: Option<String>,
     pub devices: Option<PathBuf>,
 }
@@ -1279,6 +1282,7 @@ pub fn start(options: StartOptions) -> Result<GatewayStartOutcome> {
     if !proxyport_open() {
         bail!("ProxyBot is not listening on 127.0.0.1:8088; start `proxybot start` first");
     }
+    let tun = resolve_tun(options.tun.as_deref())?;
     let bin = find_singbox(options.singbox.as_deref())?;
     write_policy(options.block_quic);
     let instance = format!("{}-{}", now_ms(), std::process::id());
@@ -1289,7 +1293,7 @@ pub fn start(options: StartOptions) -> Result<GatewayStartOutcome> {
         &options.host_program,
         &instance,
         &bin,
-        &options.tun,
+        &tun,
         options.client_ip.as_deref(),
         options.devices.as_deref(),
         options.block_quic,
@@ -1392,6 +1396,13 @@ pub struct SuperviseOptions {
 pub fn supervise(args: SuperviseOptions) -> Result<()> {
     if !is_root() {
         bail!("gateway supervise requires root");
+    }
+    if tun_exists(&args.tun) {
+        bail!(
+            "TUN interface {} already exists; refusing to reuse or modify it; \
+             choose a different free --tun <name> or omit --tun to auto-select one",
+            args.tun
+        );
     }
     let dir = instance_dir(&args.instance);
     fs::create_dir_all(&dir)?;
@@ -1599,6 +1610,25 @@ pub fn supervise(args: SuperviseOptions) -> Result<()> {
             &format!("TUN health check failed: {error}"),
         );
         return finish_supervisor_recovery(&mut state, &dir, errors);
+    }
+    // `wait_tun` only proves that an interface with this name exists. Because
+    // the supervisor verified the name was free before spawning sing-box, an
+    // interface that appears now is assumed to be sing-box's. If sing-box has
+    // already failed (for example a concurrent process created the same name),
+    // stop before writing ProxyBot addresses onto somebody else's interface.
+    if let Ok(Some(status)) = child.try_wait() {
+        state.exit_code = status.code();
+        state.exit_reason = Some("healthcheck_failed".into());
+        log_line(
+            &dir,
+            "supervisor.log",
+            &format!(
+                "sing-box exited before TUN address configuration (status {status}); \
+                 refusing to reuse existing interface {}",
+                args.tun
+            ),
+        );
+        return finish_supervisor_recovery(&mut state, &dir, Vec::new());
     }
     if let Err(error) = run(
         "ifconfig",
@@ -2678,7 +2708,7 @@ mod tests {
             host_program: PathBuf::new(),
             block_quic: false,
             singbox: None,
-            tun: "utun6".into(),
+            tun: None,
             client_ip: None,
             devices: None,
         })
@@ -2900,7 +2930,7 @@ mod tests {
             host_program: PathBuf::from("/bin/true"),
             block_quic: false,
             singbox: None,
-            tun: "utun6".into(),
+            tun: None,
             client_ip: None,
             devices: None,
         }

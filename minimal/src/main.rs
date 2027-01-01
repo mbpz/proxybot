@@ -180,9 +180,9 @@ enum GatewayCommand {
         /// sing-box binary.
         #[arg(long)]
         singbox: Option<std::path::PathBuf>,
-        /// TUN interface name.
-        #[arg(long, default_value = "utun6")]
-        tun: String,
+        /// TUN interface name (default: auto-select a free utun; prefers utun6).
+        #[arg(long)]
+        tun: Option<String>,
         /// Single-device metadata IP.
         #[arg(long, conflicts_with = "devices")]
         client_ip: Option<String>,

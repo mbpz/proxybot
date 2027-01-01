@@ -1348,7 +1348,7 @@ fn gateway_control_provider(data_dir: PathBuf) -> proxybot_engine::GatewayContro
                     host_program: host_program.clone(),
                     block_quic: false,
                     singbox: std::env::var_os("PROXYBOT_SINGBOX_PROGRAM").map(PathBuf::from),
-                    tun: "utun6".into(),
+                    tun: None,
                     client_ip: None,
                     devices: None,
                 };

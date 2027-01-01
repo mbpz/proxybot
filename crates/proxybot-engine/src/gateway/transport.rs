@@ -164,7 +164,9 @@ pub trait GatewayTransport: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct SingBoxOptions {
     pub singbox: Option<PathBuf>,
-    pub tun: String,
+    /// `None` auto-selects a free utun (prefers `utun6`); an explicit name
+    /// that already exists is rejected instead of reused.
+    pub tun: Option<String>,
     pub client_ip: Option<String>,
     pub devices: Option<PathBuf>,
     /// Host/sidecar executable implementing `gateway supervise`/`service`.
@@ -177,7 +179,7 @@ impl Default for SingBoxOptions {
     fn default() -> Self {
         Self {
             singbox: None,
-            tun: "utun6".into(),
+            tun: None,
             client_ip: None,
             devices: None,
             host_program: PathBuf::new(),
@@ -624,7 +626,7 @@ mod tests {
         assert_eq!(LEGACY_DEFAULT_TRANSPORT, TransportId::SingBox);
         let transport = SingBoxTransport::default();
         assert_eq!(transport.id(), TransportId::SingBox);
-        assert_eq!(transport.options.tun, "utun6");
+        assert_eq!(transport.options.tun, None);
         let caps = transport.capabilities();
         for expected in [
             Capability::RequiresRoot,

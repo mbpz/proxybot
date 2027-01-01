@@ -6,8 +6,73 @@
 //! transport address for packets routed into the TUN; it is not advertised to
 //! the phone and does not claim phone-level IPv6 gateway reachability.
 
+use anyhow::{bail, Result};
+use std::process::Command;
+
 pub const TUN_IPV4_LOCAL: &str = "10.255.0.1";
 pub const TUN_IPV4_PEER: &str = "10.255.0.2";
+
+/// Preferred TUN name when it is free. It is not a fixed requirement: hosts
+/// commonly already have system utun interfaces, so `gateway start` resolves
+/// a free name and never reuses an existing interface.
+pub const DEFAULT_TUN_NAME: &str = "utun6";
+
+const TUN_SCAN_LIMIT: u32 = 64;
+
+fn interface_exists(name: &str) -> bool {
+    Command::new("ifconfig")
+        .arg(name)
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
+}
+
+/// Side-effect-free check whether an interface name currently exists.
+pub fn tun_exists(name: &str) -> bool {
+    interface_exists(name)
+}
+
+fn choose_free_tun_with<F>(requested: Option<&str>, exists: F) -> Result<String>
+where
+    F: Fn(&str) -> bool,
+{
+    if let Some(name) = requested {
+        let name = name.trim();
+        if name.is_empty() {
+            bail!("--tun requires a non-empty interface name");
+        }
+        if exists(name) {
+            bail!(
+                "TUN interface {name} already exists; refusing to reuse or modify it; \
+                 pass a different free --tun <name> or omit --tun to auto-select one"
+            );
+        }
+        return Ok(name.to_string());
+    }
+    if !exists(DEFAULT_TUN_NAME) {
+        return Ok(DEFAULT_TUN_NAME.to_string());
+    }
+    for index in 0..TUN_SCAN_LIMIT {
+        let candidate = format!("utun{index}");
+        if !exists(&candidate) {
+            return Ok(candidate);
+        }
+    }
+    bail!(
+        "no free utun interface in utun0..utun{}; pass --tun <free-name>",
+        TUN_SCAN_LIMIT - 1
+    )
+}
+
+/// Resolve the TUN interface name for a new Gateway instance.
+///
+/// `requested=Some(name)` is explicit: an existing interface is rejected so
+/// the supervisor never writes ProxyBot addresses onto a pre-existing system
+/// TUN. `requested=None` auto-selects: prefer [`DEFAULT_TUN_NAME`] when free,
+/// otherwise the first free `utun0..utun63`.
+pub fn resolve_tun(requested: Option<&str>) -> Result<String> {
+    choose_free_tun_with(requested, interface_exists)
+}
 
 /// Dedicated ULA pair for the ProxyBot TUN (fd50:726f:7879::/126).
 pub const TUN_IPV6_LOCAL: &str = "fd50:726f:7879::1";
@@ -82,5 +147,38 @@ mod tests {
         assert!(route.contains("inet6 from 2001:db8:1::/64 to ! 2001:db8:1::/64"));
         assert!(!route.contains("from any"));
         assert!(!route.contains("to any"));
+    }
+
+    #[test]
+    fn explicit_existing_tun_is_rejected_instead_of_reused() {
+        let error = choose_free_tun_with(Some("utun6"), |_| true).unwrap_err();
+        assert!(error.to_string().contains("refusing to reuse or modify"));
+        assert!(choose_free_tun_with(Some("utun9"), |_| false).is_ok());
+        assert!(choose_free_tun_with(Some("  "), |_| false).is_err());
+    }
+
+    #[test]
+    fn auto_tun_prefers_utun6_when_free() {
+        assert_eq!(
+            choose_free_tun_with(None, |_| false).unwrap(),
+            DEFAULT_TUN_NAME
+        );
+    }
+
+    #[test]
+    fn auto_tun_skips_every_existing_interface() {
+        let occupied = |name: &str| {
+            matches!(
+                name,
+                "utun0" | "utun1" | "utun2" | "utun3" | "utun4" | "utun5" | "utun6"
+            )
+        };
+        assert_eq!(choose_free_tun_with(None, occupied).unwrap(), "utun7");
+    }
+
+    #[test]
+    fn auto_tun_fails_clearly_when_scan_is_exhausted() {
+        let error = choose_free_tun_with(None, |_| true).unwrap_err();
+        assert!(error.to_string().contains("no free utun interface"));
     }
 }
