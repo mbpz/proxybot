@@ -87,8 +87,14 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             desktop/target
-          key: desktop-stable-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock') }}
+          key: desktop-stable-${{ runner.os }}-arm64-${{ hashFiles('desktop/Cargo.lock', 'minimal/Cargo.lock') }}
           restore-keys: desktop-stable-${{ runner.os }}-arm64-
+      - name: Fetch locked crate inputs without secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo fetch --locked --manifest-path desktop/Cargo.toml
+          cargo fetch --locked --manifest-path minimal/Cargo.toml
       - name: Check MIN-47 Rune pin/lock/license inputs
         shell: bash
         run: python3 -I desktop/scripts/check_rune_pin.py --no-source
@@ -98,6 +104,58 @@ jobs:
           set -euo pipefail
           unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
           cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
+      - name: Build bundled arm64 Lite CLI Gateway host sidecar
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --release --locked --target aarch64-apple-darwin \
+            --manifest-path minimal/Cargo.toml --target-dir desktop/target
+      - name: Setup pinned Go for the bundled sing-box runtime
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.10'
+          cache: false
+      - name: Build pinned GPL-3.0 sing-box runtime and corresponding source
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/sing-box-src"
+          rm -rf "$src"
+          git init -q "$src"
+          git -C "$src" remote add origin https://github.com/SagerNet/sing-box.git
+          git -C "$src" fetch --depth 1 origin refs/tags/v1.14.4:refs/tags/v1.14.4
+          git -C "$src" checkout -q --detach refs/tags/v1.14.4
+          actual="$(git -C "$src" rev-parse HEAD)"
+          expected="c005f35300ce76427dc285481ec5695f5b179cd2"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "sing-box tag v1.14.4 resolved to $actual, expected $expected" >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/bundled-runtime/bin"
+          (
+            cd "$src"
+            CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=true \
+              -tags "with_gvisor,with_quic" \
+              -ldflags "-s -w -X github.com/sagernet/sing-box/constant.Version=1.14.4 -X github.com/sagernet/sing-box/constant.Revision=$expected" \
+              -o "$RUNNER_TEMP/bundled-runtime/bin/sing-box" ./cmd/sing-box
+          )
+          "$RUNNER_TEMP/bundled-runtime/bin/sing-box" version
+          git -C "$src" archive --format=tar --prefix="sing-box-1.14.4/" "$expected" | gzip -n > "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz"
+          shasum -a 256 "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz"
+      - name: Generate bundled runtime manifest (pin/version/arch/SHA-256)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 desktop/scripts/check_bundled_runtime.py pin
+          mkdir -p "$RUNNER_TEMP/bundled-runtime/bin"
+          cp desktop/target/aarch64-apple-darwin/release/proxybot \
+            "$RUNNER_TEMP/bundled-runtime/bin/proxybot"
+          chmod 0755 "$RUNNER_TEMP/bundled-runtime/bin/proxybot"
+          python3 desktop/scripts/check_bundled_runtime.py generate \
+            --gateway-host-program "$RUNNER_TEMP/bundled-runtime/bin/proxybot" \
+            --singbox-program "$RUNNER_TEMP/bundled-runtime/bin/sing-box" \
+            --output "$RUNNER_TEMP/bundled-runtime/bundled-runtime.manifest.json" \
+            --desktop-version "${{ needs.validate.outputs.version }}"
       - name: Generate + enforce license/notice closure gate (fail closed; no secrets)
         shell: bash
         run: |
@@ -130,6 +188,10 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/desktop_stable_sign.py sign \
             --binary "desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike" \
+            --gateway-host-program "desktop/target/aarch64-apple-darwin/release/proxybot" \
+            --singbox-program "$RUNNER_TEMP/bundled-runtime/bin/sing-box" \
+            --runtime-manifest "$RUNNER_TEMP/bundled-runtime/bundled-runtime.manifest.json" \
+            --singbox-source-archive "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz" \
             --inventory-dir "$RUNNER_TEMP/desktop-inventory" \
             --tag "${{ needs.validate.outputs.tag }}" \
             --version "${{ needs.validate.outputs.version }}" \
@@ -155,3 +217,55 @@ jobs:
             ${{ runner.temp }}/desktop-stable-dist/release-manifest.json
             ${{ runner.temp }}/desktop-stable-dist/stable-signing-receipt.json
             ${{ runner.temp }}/desktop-stable-dist/RELEASE-STATUS.txt
+
+  publish-stable:
+    name: Publish verified signed stable release
+    needs: [validate, stable-dry-run]
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.commit }}
+          fetch-depth: 0
+      - name: Download verified stable artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: desktop-stable-dry-run-not-published
+          path: release-assets
+      - name: Re-verify signed bytes and ensure the tag did not move
+        shell: bash
+        env:
+          TAG: ${{ needs.validate.outputs.tag }}
+          EXPECTED: ${{ needs.validate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          actual="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          if [[ "$actual" != "$EXPECTED" ]]; then
+            echo "stable tag moved: expected $EXPECTED, got $actual" >&2
+            exit 1
+          fi
+          python3 .github/scripts/desktop_stable_sign.py verify \
+            --artifact-dir release-assets \
+            --tag "$TAG" \
+            --version "${{ needs.validate.outputs.version }}" \
+            --commit "$EXPECTED"
+      - name: Publish verified stable installation archive
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.validate.outputs.tag }}
+          target_commitish: ${{ needs.validate.outputs.commit }}
+          name: "ProxyBot Desktop v${{ needs.validate.outputs.version }}"
+          prerelease: false
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          body: |
+            Developer ID signed, notarized, stapled and Gatekeeper verified by GitHub Actions.
+            The attached archive is the macOS arm64 installation artifact. Its manifest,
+            checksum, signing receipt and bundled GPL-3.0 notices/source-offer materials
+            are verified before publication.
+          files: |
+            release-assets/proxybot-desktop-*-stable-macos-arm64.tar.gz
+            release-assets/*.sha256

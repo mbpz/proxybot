@@ -93,7 +93,7 @@ shasum -a 256 -c proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz.sha256
 
 ## 5. 仍需外部门禁 / Codex 复核步骤
 
-1. **签名/公证**：本 dry-run 工件为 ad-hoc 签名 workflow artifact，**不是** Developer ID 签名/公证/stapler/Gatekeeper 验证的稳定产品。给出 Apple Developer ID/notarization 凭据并完成 stable 门禁前，稳定发布结论保持 **BLOCKED**。
+1. **签名/公证**：本 dry-run 工件为 ad-hoc 签名 workflow artifact，**不是** Developer ID 签名/公证/stapler/Gatekeeper 验证的稳定产品。`desktop-stable-release.yml` 已补齐完整 App、Lite sidecar、pinned sing-box、runtime manifest、对应源码和许可证的构建输入，并逐层签嵌套组件；下载的稳定工件会在独立 `publish-stable` job 中重新验签，只有通过才发布。真实 Apple Developer ID/notarization 凭据和 cleared license inventory 仍缺失，所以正式签名执行和发布结论继续 **BLOCKED/UNEXECUTED**。
 2. **GPL-3.0 法律确认**：许可证文本、第三方声明、对应源码归档与源提供说明已随 dry-run 工件生成并核验；当前 Preview 发布 workflow 按 main 要求只挂安装归档，对应源码保留在 CI 工件/源提供说明中。合格法律审查仍 **BLOCKED**，需产品经理/监督者确认。
 3. **真实产品验收**：由 Codex 在干净 macOS（不安装 sing-box/WireGuard/开发工具）用 CI 工件执行三条旅程、升级/回滚、退出/崩溃恢复、卸载残留检查；与真实手机（Wi‑Fi 透明网关/证书信任）验收分开记录。
 4. **P1 状态**：可识别连接测试（唯一目标、重试、超时、失败不可手工推进）和网关设备选择器已实现并有自动化回归；仍待完成真实 SMAppService/Authorization Services + helper IPC/生命周期、真实网关规则端到端，以及签名/升级/卸载和干净 Mac/真机验收。

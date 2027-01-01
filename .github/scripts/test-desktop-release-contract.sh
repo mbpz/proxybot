@@ -2293,8 +2293,16 @@ for job_name, job in stable["jobs"].items():
             raise SystemExit(f"stable build/inventory/verify/upload step must not receive secrets: {job_name}/{step_name}")
 if len(secret_steps) != 2:
     raise SystemExit(f"stable workflow must have exactly two step-level secret steps (preflight + signing), got {secret_steps}")
-if "action-gh-release" in stable_text or "contents: write" in stable_text:
-    raise SystemExit("stable workflow must not publish or receive write permission")
+signing_job = stable["jobs"].get("stable-dry-run", {})
+if "action-gh-release" in yaml.safe_dump(signing_job, sort_keys=True) or "contents: write" in yaml.safe_dump(signing_job, sort_keys=True):
+    raise SystemExit("stable build/signing job must not publish or receive write permission")
+publish_stable = stable["jobs"].get("publish-stable", {})
+if publish_stable.get("permissions", {}).get("contents") != "write":
+    raise SystemExit("stable publish job must have narrowly scoped contents: write")
+if not any("action-gh-release" in str(s.get("uses", "")) for s in publish_stable.get("steps", [])):
+    raise SystemExit("stable workflow missing verified signed publish job")
+if not any("desktop_stable_sign.py verify" in str(s.get("run", "")) for s in publish_stable.get("steps", [])):
+    raise SystemExit("stable publish job must re-verify the downloaded signed artifact")
 if "desktop-signing-preflight.sh --require-stable" not in stable_text:
     raise SystemExit("stable workflow missing required signing preflight")
 if "desktop_stable_sign.py sign" not in stable_text or "desktop_stable_sign.py verify" not in stable_text:
@@ -2304,7 +2312,7 @@ if "--require-clear" not in stable_text:
 if "stable-gate" in stable_text and "--evidence" in stable_text:
     raise SystemExit("stable workflow must not retain an evidence bypass")
 if "desktop-stable-dry-run-not-published" not in stable_text:
-    raise SystemExit("stable workflow must stop at gated dry-run artifact, not publication")
+    raise SystemExit("stable workflow must hand the verified dry-run artifact to a separate publish job")
 if "--community-release-policy" in stable_text:
     raise SystemExit("stable workflow must retain strict --require-clear without community policy")
 contract_workflow_text = paths["contract"].read_text()
@@ -2377,7 +2385,7 @@ pkg_mod.validate_identity(synthetic_tag, "0.0.2", "preview")
 print(f"dry-run synthetic tag accepted by packager: {synthetic_tag}")
 print("workflow YAML/security assertions passed")
 PY
-pass "workflow YAML parse + preview unsigned/no-secrets + stable credential-gated step-scoped secrets/dry-run/no-publish semantics"
+pass "workflow YAML parse + preview unsigned/no-secrets + stable step-scoped secrets, full runtime signing inputs and separately verified publish job"
 pass "preview build-macos runs secret-free cargo fetch --locked after target/cache setup and before build/inventory metadata"
 pass "preview workflow builds the arm64 minimal CLI sidecar, passes it to the packager, and caches/locks both manifests"
 
