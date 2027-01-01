@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../brand/ProxyBot.svg" width="104" height="104" alt="ProxyBot logo">
+</p>
+
 # proxybot-core
 
 UI-free ProxyBot domain types and Lite behavior contracts (PB2-D1a / MIN-44; hardened by PB2-D1a-R / MIN-46).

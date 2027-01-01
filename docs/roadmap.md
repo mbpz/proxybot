@@ -1,3 +1,5 @@
+![ProxyBot logo](assets/brand/ProxyBot.svg)
+
 # Roadmap and status
 
 Current releases are CLI **2.3.1** (`minimal-v2.3.1`) and Desktop **0.0.2

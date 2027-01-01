@@ -16,6 +16,14 @@ function check(name, fn) {
   console.log(`ok - ${name}`);
 }
 
+check("Lite and public CA pages use the shared product mark", () => {
+  for (const page of [html, caHtml]) {
+    assert.ok(page.includes('<link rel="icon" type="image/svg+xml" href="/brand/ProxyBot.svg" />'));
+    assert.ok(page.includes('src="/brand/ProxyBot.svg"'));
+    assert.ok(page.includes('alt="" aria-hidden="true"'));
+  }
+});
+
 check("TLS panel does not hardcode the macOS passthrough path", () => {
   assert.ok(!html.includes("~/Library/Application Support/ProxyBot/rules/passthrough.txt"));
   assert.ok(html.includes('id="passthrough-path"'));

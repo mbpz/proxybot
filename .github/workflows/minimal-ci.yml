@@ -5,6 +5,7 @@ on:
     paths:
       - 'minimal/**'
       - 'crates/**'
+      - 'brand/**'
       - 'deny.toml'
       - '.github/scripts/**'
       - '.github/workflows/minimal-ci.yml'
@@ -14,6 +15,7 @@ on:
     paths:
       - 'minimal/**'
       - 'crates/**'
+      - 'brand/**'
       - 'deny.toml'
       - '.github/scripts/**'
       - '.github/workflows/minimal-ci.yml'
@@ -29,6 +31,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Validate shared ProxyBot brand assets
+        run: python3 .github/scripts/check-brand-assets.py
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable

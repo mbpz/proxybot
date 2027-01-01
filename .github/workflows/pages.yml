@@ -6,8 +6,15 @@ on:
       - main
     paths:
       - 'docs/**'
+      - 'brand/**'
       - 'mkdocs.yml'
       - 'requirements-docs.txt'
+      - '.github/scripts/check-brand-assets.py'
+      - 'desktop/assets/ProxyBot.svg'
+      - 'desktop/src/components.rs'
+      - 'minimal/web/**'
+      - 'minimal/src/web.rs'
+      - '**/README*.md'
       - 'scripts/t10_platform_matrix.py'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -30,6 +37,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Validate shared ProxyBot brand assets
+        run: python3 .github/scripts/check-brand-assets.py
 
       - name: Validate T10 platform coverage matrix
         run: python3 scripts/t10_platform_matrix.py check

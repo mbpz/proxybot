@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../brand/ProxyBot.svg" width="104" height="104" alt="ProxyBot logo">
+</p>
+
 # ProxyBot minimal (CLI + local web UI)
 
 The active lightweight ProxyBot implementation: **one binary**, a local web UI,

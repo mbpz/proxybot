@@ -16,6 +16,7 @@ on:
   pull_request:
     paths:
       - 'desktop/**'
+      - 'brand/**'
       - '.github/workflows/desktop-trial-build.yml'
   workflow_dispatch:
     inputs:
