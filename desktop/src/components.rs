@@ -3171,6 +3171,63 @@ fn rules_page(state: &AppState, tokens: &Tokens) -> El {
                 }),
             );
         }
+        if preset.id == "device_scope" && preset.supported {
+            let options = state.device_scope_options();
+            let all_selected = matches!(
+                state.rules_presets.device_scope,
+                crate::rules_presets::DeviceScope::All
+            );
+            row_builder = row_builder.child(
+                text(if options.is_empty() {
+                    "还没有可用于透明网关的设备。先让同一 Wi‑Fi 中的设备接入，再选择它的已注册地址。"
+                        .into()
+                } else {
+                    format!("选择设备归属（找到 {} 台可用设备）", options.len())
+                })
+                .key(format!("rules-device-scope-help-{index}"))
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+            );
+            row_builder = row_builder.child(
+                button_base(
+                    &format!("rules-device-scope-all-{index}"),
+                    if all_selected {
+                        "当前：整台设备"
+                    } else {
+                        "改为：整台设备"
+                    },
+                    tokens,
+                    all_selected,
+                    false,
+                )
+                .on_press(|s: &mut AppState, tx: &mut Tx| {
+                    s.note_input_event(tx.input_time());
+                    s.select_all_gateway_devices();
+                }),
+            );
+            for (device_index, option) in options.into_iter().enumerate() {
+                let id = option.id.clone();
+                let label = if option.selected {
+                    format!("已选择：{} · {}", option.label, option.source_ip)
+                } else {
+                    format!("选择：{} · {}", option.label, option.source_ip)
+                };
+                row_builder = row_builder.child(
+                    button_base(
+                        &format!("rules-device-scope-device-{index}-{device_index}"),
+                        &label,
+                        tokens,
+                        option.selected,
+                        false,
+                    )
+                    .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                        s.note_input_event(tx.input_time());
+                        s.toggle_gateway_device_scope(&id);
+                    }),
+                );
+            }
+        }
         content = content.child(row_builder);
     }
     content

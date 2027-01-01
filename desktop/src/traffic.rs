@@ -898,7 +898,7 @@ impl TrafficUiState {
         }
     }
 
-    fn alloc_request_id(&mut self) -> u64 {
+    pub(crate) fn alloc_request_id(&mut self) -> u64 {
         self.request_counter = self.request_counter.saturating_add(1);
         self.request_counter
     }

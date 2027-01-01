@@ -31,7 +31,10 @@ use crate::product::{
     UserIssue, issue_for_error, overview as product_overview, select_mode,
 };
 use crate::redaction::RedactedText;
-use crate::rules_presets::{ContentMode, PresetState, RuleTransport, RulesPresets};
+use crate::rules_presets::{
+    ContentMode, DeviceScope, DeviceTarget, PresetState, RuleTransport, RulesPresets,
+    gateway_devices_path,
+};
 use crate::traffic::{
     DEFAULT_TRAFFIC_PAGE_LIMIT, TrafficFilter, TrafficQueryKind, TrafficUiState, build_curl_command,
 };
@@ -39,14 +42,20 @@ use crate::wizard::{
     DeviceKind, WizardFacts, WizardState, WizardView, build_view as build_wizard_view,
     load_or_new as load_or_new_wizard,
 };
-use proxybot_core::TransportId;
+use proxybot_core::{DeviceTransport, TransportId};
 use rune::TextEdit;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const MAX_TOASTS: usize = 8;
+const CONNECTION_TEST_HOST: &str = "example.com";
+const CONNECTION_TEST_WINDOW: Duration = Duration::from_secs(15);
+const CONNECTION_TEST_RETRY: Duration = Duration::from_millis(350);
+const CONNECTION_TEST_QUERY_LIMIT: usize = 10;
+static CONNECTION_TEST_NONCE: AtomicU64 = AtomicU64::new(0);
 const INITIAL_DRAFT: &str = "你好，ProxyBot！\n第一行中文输入测试";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -341,6 +350,55 @@ pub struct LifecycleState {
     pub shutdown_report: Option<BridgeShutdownReport>,
 }
 
+/// One identifiable request target used to prove that a device really reached
+/// this ProxyBot instance. The nonce is not a credential; it only prevents
+/// unrelated background traffic from satisfying the connection test.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConnectionTestTarget {
+    pub host: String,
+    pub path: String,
+    pub url: String,
+}
+
+impl ConnectionTestTarget {
+    fn fresh() -> Self {
+        let epoch_ns = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos() as u64)
+            .unwrap_or(0);
+        let counter = CONNECTION_TEST_NONCE.fetch_add(1, Ordering::Relaxed);
+        let path = format!("/proxybot-test-{epoch_ns:016x}-{counter:08x}");
+        Self {
+            host: CONNECTION_TEST_HOST.into(),
+            url: format!("http://{CONNECTION_TEST_HOST}{path}"),
+            path,
+        }
+    }
+
+    /// Exact host/path matching is what prevents unrelated requests from
+    /// turning a failed journey into a pass.
+    fn observed_requests(&self, rows: &[crate::traffic::TrafficRow]) -> u64 {
+        rows.iter()
+            .filter(|row| {
+                row.host
+                    .trim()
+                    .trim_end_matches('.')
+                    .eq_ignore_ascii_case(&self.host)
+                    && row.path == self.path
+            })
+            .count() as u64
+    }
+}
+
+#[derive(Debug, Clone)]
+struct PendingConnectionTest {
+    target: ConnectionTestTarget,
+    query_request_id: Option<u64>,
+    next_query_at: Instant,
+    deadline: Instant,
+    attempts: u32,
+}
+
 impl LifecycleState {
     fn new() -> Self {
         Self {
@@ -411,6 +469,14 @@ pub struct RulePresetView {
     pub unavailable_reason: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceScopeOptionView {
+    pub id: String,
+    pub label: String,
+    pub source_ip: String,
+    pub selected: bool,
+}
+
 pub struct AppState {
     pub route: NavRoute,
     pub dark: bool,
@@ -479,8 +545,9 @@ pub struct AppState {
     /// Set while a real "停止并恢复" request is in flight; cleared by the real
     /// Connection Disconnected event (never optimistically).
     pub product_stop_pending: bool,
-    /// Baseline traffic total captured when a connection test starts.
-    pub product_test_baseline: u64,
+    /// Targeted, bounded connection-test state. Only an exact test host/path
+    /// match can complete it; refresh totals are deliberately not consulted.
+    connection_test: Option<PendingConnectionTest>,
     /// Persisted user-facing rule presets backed by real engine policy (MIN-99).
     pub rules_presets: RulesPresets,
     /// Honest load/save error for presets (shown on Rules page).
@@ -638,7 +705,7 @@ impl AppState {
             wizard: None,
             wizard_open: false,
             product_stop_pending: false,
-            product_test_baseline: 0,
+            connection_test: None,
             rules_presets,
             rules_presets_error,
             runtime_ready,
@@ -1278,8 +1345,10 @@ impl AppState {
         self.request_refresh()
     }
 
-    /// Real connection test: refresh and then judge by actually observed new
-    /// traffic. It never marks success without observed requests.
+    /// Start an identifiable connection test. The user opens the exact URL on
+    /// the device being verified; only a captured request with that exact host
+    /// and nonce path can pass. Polling tolerates delayed capture and stops at
+    /// a fixed deadline.
     pub fn run_connection_test(&mut self) -> bool {
         if self.is_closing() {
             self.record_rejection("关闭中：测试连接已拒绝");
@@ -1292,44 +1361,179 @@ impl AppState {
             self.add_toast(ToastKind::Warning, "测试连接失败：服务尚未连接");
             return false;
         }
-        self.product_test_baseline = self.traffic.total.max(self.traffic.rows.len() as u64);
-        self.product_test = TestState::Running;
-        self.product_issue = None;
-        let submitted = self.request_refresh();
-        if !submitted {
+        if self.bridge.is_none() {
             self.product_test = TestState::Failed {
-                reason: "无法发起测试请求",
+                reason: "测试服务不可用",
             };
+            self.add_toast(ToastKind::Warning, "测试连接失败：测试服务不可用");
+            return false;
+        }
+        let target = ConnectionTestTarget::fresh();
+        let target_url = target.url.clone();
+        let now = Instant::now();
+        self.connection_test = Some(PendingConnectionTest {
+            target,
+            query_request_id: None,
+            next_query_at: now,
+            deadline: now + CONNECTION_TEST_WINDOW,
+            attempts: 0,
+        });
+        self.product_test = TestState::Running {
+            target_url: target_url.clone(),
+        };
+        self.product_issue = None;
+        if let Some(wizard) = self.wizard.as_mut() {
+            wizard.test_completed = None;
+        }
+        let submitted = self.submit_connection_test_query(now);
+        self.add_toast(
+            ToastKind::Info,
+            format!("请在设备上打开测试地址：{target_url}"),
+        );
+        self.diagnostics
+            .push(DiagLevel::Info, "identifiable connection test started");
+        submitted
+    }
+
+    pub fn connection_test_target(&self) -> Option<&str> {
+        self.connection_test
+            .as_ref()
+            .map(|pending| pending.target.url.as_str())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn install_connection_test_for_test(
+        &mut self,
+        target: ConnectionTestTarget,
+        now: Instant,
+        query_request_id: u64,
+    ) {
+        self.product_test = TestState::Running {
+            target_url: target.url.clone(),
+        };
+        self.connection_test = Some(PendingConnectionTest {
+            target,
+            query_request_id: Some(query_request_id),
+            next_query_at: now,
+            deadline: now + CONNECTION_TEST_WINDOW,
+            attempts: 1,
+        });
+    }
+
+    fn submit_connection_test_query(&mut self, now: Instant) -> bool {
+        let Some(pending) = self.connection_test.as_ref() else {
+            return false;
+        };
+        if pending.query_request_id.is_some() || pending.attempts >= 32 {
+            return false;
+        }
+        if self.bridge.is_none() {
+            return false;
+        }
+        let request_id = self.traffic.alloc_request_id();
+        let request = crate::traffic::TrafficQueryRequest {
+            request_id,
+            generation: self.traffic.generation,
+            kind: TrafficQueryKind::ManualRefresh,
+            filter: TrafficFilter {
+                host: pending.target.host.clone(),
+                path: pending.target.path.clone(),
+                ..TrafficFilter::default()
+            },
+            limit: CONNECTION_TEST_QUERY_LIMIT,
+            cursor: None,
+        };
+        let submitted = self
+            .bridge
+            .as_ref()
+            .is_some_and(|bridge| bridge.submit(BridgeCommand::TrafficQuery(request)).is_ok());
+        if let Some(pending) = self.connection_test.as_mut() {
+            pending.next_query_at = now + CONNECTION_TEST_RETRY;
+            if submitted {
+                pending.query_request_id = Some(request_id);
+                pending.attempts = pending.attempts.saturating_add(1);
+            }
         }
         submitted
     }
 
-    fn evaluate_connection_test(&mut self) {
-        if self.product_test != TestState::Running {
+    /// Called from the UI poll. A live bridge event wakes the UI promptly; the
+    /// deadline is still driven here so a missing response can never leave the
+    /// UI stuck in "正在测试".
+    pub fn advance_connection_test(&mut self) {
+        self.advance_connection_test_at(Instant::now());
+    }
+
+    pub(crate) fn advance_connection_test_at(&mut self, now: Instant) {
+        let Some(pending) = self.connection_test.as_ref() else {
+            return;
+        };
+        if !matches!(self.product_test, TestState::Running { .. }) {
             return;
         }
-        let now_total = self.traffic.total.max(self.traffic.rows.len() as u64);
-        let observed = now_total.saturating_sub(self.product_test_baseline);
+        if now >= pending.deadline {
+            self.fail_connection_test("等待 15 秒后仍未观察到测试地址");
+            return;
+        }
+        if pending.query_request_id.is_none() && now >= pending.next_query_at {
+            let _ = self.submit_connection_test_query(now);
+        }
+    }
+
+    fn handle_connection_test_response(
+        &mut self,
+        response: &crate::traffic::TrafficQueryResponse,
+    ) -> bool {
+        let observed = self
+            .connection_test
+            .as_ref()
+            .map(|pending| {
+                response
+                    .data
+                    .as_ref()
+                    .map(|data| pending.target.observed_requests(&data.rows))
+                    .unwrap_or(0)
+            })
+            .unwrap_or(0);
         if observed > 0 {
             self.product_test = TestState::Passed {
                 observed_requests: observed,
             };
+            self.connection_test = None;
             self.add_toast(
                 ToastKind::Success,
-                format!("测试连接通过：观察到 {observed} 条新请求"),
+                format!("测试连接通过：已捕获测试地址 {observed} 次"),
             );
-        } else {
-            self.product_test = TestState::Failed {
-                reason: "没有观察到新请求",
-            };
-            self.add_toast(
-                ToastKind::Warning,
-                "没有看到预期流量：请确认设备代理/VPN 已生效，并产生一次访问后再试",
+            self.diagnostics.push(
+                DiagLevel::Success,
+                format!("connection test passed: exact_target_observed={observed}"),
             );
+            return true;
+        }
+        if let Some(pending) = self.connection_test.as_mut() {
+            pending.query_request_id = None;
+            pending.next_query_at = Instant::now() + CONNECTION_TEST_RETRY;
         }
         self.diagnostics.push(
             DiagLevel::Info,
-            format!("connection test finished: observed={observed}"),
+            format!(
+                "connection test poll: exact_target_observed=0 error={}",
+                response.error.is_some()
+            ),
+        );
+        true
+    }
+
+    fn fail_connection_test(&mut self, reason: &'static str) {
+        self.product_test = TestState::Failed { reason };
+        self.connection_test = None;
+        self.add_toast(
+            ToastKind::Warning,
+            format!("测试连接失败：{reason}。请确认设备使用 ProxyBot 并重新打开测试地址"),
+        );
+        self.diagnostics.push(
+            DiagLevel::Warning,
+            format!("connection test failed: {reason}"),
         );
     }
 
@@ -1390,10 +1594,6 @@ impl AppState {
 
     pub fn product_test_label_is_passed(&self) -> bool {
         matches!(self.product_test, TestState::Passed { .. })
-            || self
-                .wizard
-                .as_ref()
-                .is_some_and(|wizard| wizard.test_completed == Some(true))
     }
 
     /// Rule transport currently selected by the product mode.
@@ -1414,10 +1614,9 @@ impl AppState {
             .into_iter()
             .map(|preset| {
                 let id = preset.id.as_str().to_string();
-                // The device-scope preset is backed by the engine, but this UI
-                // has no device picker yet. Never render a toggle that would
-                // reject every click: show it as configuration-only instead.
-                let device_scope_unavailable = id == "device_scope" && preset.toggleable;
+                // Device scope uses the dedicated device picker below rather
+                // than the generic boolean toggle.
+                let dedicated_picker = id == "device_scope";
                 RulePresetView {
                     id,
                     name: preset.name,
@@ -1425,17 +1624,128 @@ impl AppState {
                     scope: preset.scope,
                     limits: preset.limitation,
                     supported: preset.supported,
-                    toggleable: preset.toggleable && !device_scope_unavailable,
+                    toggleable: preset.toggleable && !dedicated_picker,
                     enabled: matches!(preset.state, PresetState::On | PresetState::FixedOn),
                     state_label: preset.current,
-                    unavailable_reason: if device_scope_unavailable {
-                        "设备归属范围可通过规则配置文件指定；当前界面尚未提供设备选择器".into()
-                    } else {
-                        preset.reason.unwrap_or_default()
-                    },
+                    unavailable_reason: preset.reason.unwrap_or_default(),
                 }
             })
             .collect()
+    }
+
+    fn gateway_device_targets(&self) -> Vec<DeviceTarget> {
+        self.d5_devices
+            .rows()
+            .iter()
+            .filter(|row| {
+                row.registered
+                    && !row.revoked
+                    && row.transport == Some(DeviceTransport::SingBox)
+                    && row
+                        .source_ip
+                        .as_deref()
+                        .and_then(|value| value.parse::<std::net::Ipv4Addr>().ok())
+                        .is_some_and(|ip| {
+                            !ip.is_unspecified() && !ip.is_loopback() && !ip.is_multicast()
+                        })
+            })
+            .filter_map(|row| {
+                row.source_ip
+                    .as_ref()
+                    .map(|ip| DeviceTarget::new(row.id.clone(), ip.clone()))
+            })
+            .collect()
+    }
+
+    pub fn device_scope_options(&self) -> Vec<DeviceScopeOptionView> {
+        if self.rule_transport() != RuleTransport::GatewaySingBox {
+            return Vec::new();
+        }
+        let selected = match &self.rules_presets.device_scope {
+            DeviceScope::All => &[][..],
+            DeviceScope::Selected { device_ids } => device_ids.as_slice(),
+        };
+        self.gateway_device_targets()
+            .into_iter()
+            .filter_map(|target| {
+                let row = self
+                    .d5_devices
+                    .rows()
+                    .iter()
+                    .find(|row| row.id == target.device_id)?;
+                Some(DeviceScopeOptionView {
+                    selected: selected.iter().any(|id| id == &target.device_id),
+                    id: target.device_id,
+                    label: row.display_name.clone(),
+                    source_ip: target.source_ip,
+                })
+            })
+            .collect()
+    }
+
+    fn commit_device_scope(&mut self, candidate: RulesPresets) -> bool {
+        if self.is_closing() {
+            self.record_rejection("关闭中：设备范围修改已拒绝");
+            return false;
+        }
+        let previous = self.rules_presets.clone();
+        let path = gateway_devices_path(&self.config.data_dir);
+        let targets = self.gateway_device_targets();
+        if let Err(error) =
+            candidate.write_gateway_devices_file(RuleTransport::GatewaySingBox, &targets, &path)
+        {
+            self.rules_presets_error = Some(format!("设备范围无法生效：{error}"));
+            self.add_toast(ToastKind::Warning, "设备范围未修改：所选设备地址不可用");
+            return false;
+        }
+        if let Err(error) = candidate.save(&self.config.data_dir) {
+            let _ =
+                previous.write_gateway_devices_file(RuleTransport::GatewaySingBox, &targets, &path);
+            self.rules_presets_error = Some(format!("规则配置保存失败：{error}"));
+            self.record_rejection("规则配置保存失败");
+            return false;
+        }
+        self.rules_presets = candidate;
+        self.rules_presets_error = None;
+        let _ = self.request_refresh();
+        self.add_toast(
+            ToastKind::Info,
+            "设备范围已保存；开始或重启局域网网关后生效",
+        );
+        true
+    }
+
+    pub fn select_all_gateway_devices(&mut self) -> bool {
+        let mut candidate = self.rules_presets.clone();
+        candidate.device_scope = DeviceScope::All;
+        self.commit_device_scope(candidate)
+    }
+
+    pub fn toggle_gateway_device_scope(&mut self, device_id: &str) -> bool {
+        if !self
+            .gateway_device_targets()
+            .iter()
+            .any(|target| target.device_id == device_id)
+        {
+            self.record_rejection("该设备没有可用于透明网关的地址");
+            return false;
+        }
+        let mut candidate = self.rules_presets.clone();
+        let mut ids = match &candidate.device_scope {
+            DeviceScope::All => Vec::new(),
+            DeviceScope::Selected { device_ids } => device_ids.clone(),
+        };
+        if let Some(index) = ids.iter().position(|id| id == device_id) {
+            ids.remove(index);
+        } else {
+            ids.push(device_id.to_string());
+        }
+        candidate.device_scope = if ids.is_empty() {
+            DeviceScope::All
+        } else {
+            DeviceScope::Selected { device_ids: ids }
+        };
+        self.commit_device_scope(candidate)
     }
 
     pub fn toggle_rule_preset(&mut self, id: &str) -> bool {
@@ -1471,6 +1781,9 @@ impl AppState {
             return false;
         }
         self.rules_presets_error = None;
+        if id == "content_mode" && self.operation.pending_kind().is_none() {
+            let _ = self.request_refresh();
+        }
         let text = RedactedText::from_trusted_safe(format!("rule preset toggled: {id}"));
         self.last_event = text.clone();
         self.diagnostics.push(DiagLevel::Info, text.as_str());
@@ -2865,9 +3178,6 @@ impl AppState {
                     if kind == OperationKind::ClearTraffic {
                         self.traffic.clear_after_clear_captures();
                     }
-                    if kind == OperationKind::Refresh && self.product_test == TestState::Running {
-                        self.evaluate_connection_test();
-                    }
                     self.operation = OperationState::Completed {
                         kind,
                         message: message.clone(),
@@ -2914,11 +3224,14 @@ impl AppState {
                 }
             },
             BridgeEvent::TrafficQuery(response) => {
-                let changed = self.traffic.apply_query_response(*response);
-                if self.product_test == TestState::Running && self.traffic.active_request.is_none()
+                if self
+                    .connection_test
+                    .as_ref()
+                    .is_some_and(|pending| pending.query_request_id == Some(response.request_id))
                 {
-                    self.evaluate_connection_test();
+                    return self.handle_connection_test_response(&response);
                 }
+                let changed = self.traffic.apply_query_response(*response);
                 if changed {
                     self.event_count = self.event_count.saturating_add(1);
                     if let Some(error) = self.traffic.error.clone() {

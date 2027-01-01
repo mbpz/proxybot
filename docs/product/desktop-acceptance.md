@@ -60,7 +60,7 @@ shasum -a 256 -c proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz.sha256
 
 | 命令 | 结果 |
 | --- | --- |
-| `cargo test --locked --manifest-path desktop/Cargo.toml` | **163 passed, 0 failed**（bin）+ **8 passed**（harness） |
+| `cargo test --locked --manifest-path desktop/Cargo.toml` | **174 passed, 0 failed**（2 suites；包含唯一测试地址、超时、设备选择器持久化和真实 devices 文件回归） |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib helper_service` | **15 passed** |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib rules::tests` | **4 passed** |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib metadata_only_rule_switch` | **1 passed**（真实捕获运行时：仅元数据不保存请求/响应体、转发不变） |
@@ -76,7 +76,7 @@ shasum -a 256 -c proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz.sha256
 
 | 旅程 | 自动化/模型证据 | 干净 macOS + 真实设备/最终稳定工件 | 结论 |
 | --- | --- | --- | --- |
-| A. 调试网页/App 请求（HTTP 代理） | headless：首页目标选择→自动选 HTTP 代理→四步向导→测试连接（仅真实观察到新请求才通过）→停止并恢复（真实 Disconnect 后才显示已停止）；desktop 163+8 测试通过 | 已核验 CI dry-run 工件包含应用/运行时并可启动校验；但**未在干净 macOS 上按用户旅程手动执行**（安装、信任 CA、浏览器/API 走代理、捕获、恢复） | 自动化 PASS；真实旅程 **UNEXECUTED/BLOCKED** |
+| A. 调试网页/App 请求（HTTP 代理） | headless：首页目标选择→自动选 HTTP 代理→四步向导→测试连接（每轮生成唯一 `http://example.com/proxybot-test-*` 地址，只在捕获到相同 host/path 时通过；350ms 重试、15s 超时；无关后台流量不得通过）→停止并恢复（真实 Disconnect 后才显示已停止） | 已核验 CI dry-run 工件包含应用/运行时并可启动校验；但**未在干净 macOS 上按用户旅程手动执行**（安装、信任 CA、浏览器/API 走代理、捕获、恢复） | 自动化 PASS；真实旅程 **UNEXECUTED/BLOCKED** |
 | B. 不读取代理的 App/整台设备（局域网透明网关） | 向导授权/运行时门禁模型 PASS；规则预设拒绝/生效矩阵 PASS；host_service 状态机/恢复/卸载假系统测试 42 passed | 工件含 pinned sing-box 与 gateway sidecar；**未在真实 Mac 上以 root/TUN/pf + 真实手机验收**；真实系统授权未链接 | 自动化 PASS；真实旅程 **BLOCKED** |
 | C. 跨网络接入（WireGuard） | 向导客户端要求/握手未知不显示成功 PASS；helper 协议 15 passed | 工件含 gateway sidecar (WireGuard daemon)；**未用真实手机导入配置/握手/捕获验收** | 自动化 PASS；真机 **BLOCKED** |
 
@@ -96,15 +96,15 @@ shasum -a 256 -c proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz.sha256
 1. **签名/公证**：本 dry-run 工件为 ad-hoc 签名 workflow artifact，**不是** Developer ID 签名/公证/stapler/Gatekeeper 验证的稳定产品。给出 Apple Developer ID/notarization 凭据并完成 stable 门禁前，稳定发布结论保持 **BLOCKED**。
 2. **GPL-3.0 法律确认**：许可证文本、第三方声明、对应源码归档与源提供说明已随 dry-run 工件生成并核验；当前 Preview 发布 workflow 按 main 要求只挂安装归档，对应源码保留在 CI 工件/源提供说明中。合格法律审查仍 **BLOCKED**，需产品经理/监督者确认。
 3. **真实产品验收**：由 Codex 在干净 macOS（不安装 sing-box/WireGuard/开发工具）用 CI 工件执行三条旅程、升级/回滚、退出/崩溃恢复、卸载残留检查；与真实手机（Wi‑Fi 透明网关/证书信任）验收分开记录。
-4. **P1 顺序（后续轮次）**：真实 SMAppService/Authorization Services + helper IPC/生命周期；连接测试改为可识别请求且失败不可手工绕过；设备选择器与真实规则；签名/升级/卸载和干净 Mac/真机验收。
+4. **P1 状态**：可识别连接测试（唯一目标、重试、超时、失败不可手工推进）和网关设备选择器已实现并有自动化回归；仍待完成真实 SMAppService/Authorization Services + helper IPC/生命周期、真实网关规则端到端，以及签名/升级/卸载和干净 Mac/真机验收。
 5. 当前未合并、未创建/修改 Preview 或稳定版 tag/Release；由 Codex 审核 PR #122 后决定合并与发布。
 
 ## 6. 已知限制与风险
 
 - 本地开发树（非打包）没有 `Resources/runtime-manifest.json` 与内置组件，因此 `runtime_ready=false`，首页显示“需要修复安装”是诚实结果；正式验收必须用 CI 打包工件。
 - `RealHostSystem` 的 SMAppService/Authorization Services 桥接、真实 helper IPC/特权清理尚未链接；用户点击“授权后台服务”会被如实提示当前构建未接入系统授权，不会伪造成功。
-- 设备归属范围（Selected devices）已由引擎支持并生成真实 `--devices` 文件，但桌面界面尚无设备选择器，规则页显示为“可通过配置文件指定”，不提供会失败的假开关。
-- `block_quic`/设备范围修改在下次开始网关时生效；`content_mode`（仅元数据）对后续新请求即时生效，历史已保存内容不自动删除。
+- 设备归属范围可由规则页的设备选择器设置；保存时从真实注册设备生成 `--devices` 文件，没有有效 IPv4 地址的设备不会被列出。范围只决定归属，不是拦截名单，开始或重启局域网网关后生效。
+- `block_quic`/设备范围修改在下次开始网关时生效；`content_mode`（仅元数据）等待正在进行的捕获读锁释放后应用到后续请求，不再因 `try_write` 竞争而静默保留旧策略。历史已保存内容不自动删除。
 - 透明网关/WireGuard 的 L3/L4 流证据固定仅元数据；HTTP/HTTPS 请求/响应体是否保存由“仅元数据”开关控制，HTTPS 明文仍依赖用户信任证书且无证书固定。
 - `sing-box` 版本固定 1.14.4 / revision `c005f353…`；gateway sidecar 版本随 `minimal/Cargo.toml`（当前 2.3.1）并在 pin 中显式记录，`validate_pin` 会在漂移时失败。
 - dry-run 工件保留 7 天（workflow artifact），过期后需重新触发 CI；未在仓库提交任何生成二进制/工件/临时文件。

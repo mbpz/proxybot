@@ -3,7 +3,8 @@
 //! `cfg(test)` mock/custom backends exist only for deterministic injection tests.
 
 use crate::app::{
-    AppConfig, AppState, OperationState, Phase, SnapshotState, ToastKind, TrafficFilterDraft,
+    AppConfig, AppState, ConnectionTestTarget, OperationState, Phase, SnapshotState, ToastKind,
+    TrafficFilterDraft,
 };
 use crate::bridge::{
     AppSnapshot, BackendErrorKind, BridgeBackend, BridgeBackendError, BridgeCommand, BridgeConfig,
@@ -12,12 +13,13 @@ use crate::bridge::{
 };
 use crate::lifecycle;
 use crate::navigation::NavRoute;
+use crate::product::TestState;
 use crate::rune_ui::RuneUi;
 use crate::traffic::{
     DETAIL_BODY_MAX_BYTES, DETAIL_CACHE_MAX_BYTES, DETAIL_CACHE_MAX_ENTRIES,
     MAX_TRAFFIC_LIVE_BATCH_ROWS, TrafficFilter, TrafficQueryKind, TrafficRow, TrafficUiState,
 };
-use proxybot_core::{RequestSummary, TransportId};
+use proxybot_core::{DeviceRecord, DeviceStatus, DeviceTransport, RequestSummary, TransportId};
 use proxybot_engine::store::{Captured, WsFrameInput};
 use proxybot_engine::{Engine, ProfileError, ProfileLease};
 use rune::{ClipboardContent, Env, Ime, Key, KeyEvent, QuitReason, Runtime, TextEdit};
@@ -3027,7 +3029,6 @@ fn headless_wizard_first_open_prompt_modal_and_page_entries() {
         "设置设备",
         "测试连接",
         "停止并恢复",
-        "这一步完成了",
     ] {
         assert!(wizard_tree.contains(expected), "wizard missing {expected}");
     }
@@ -4075,6 +4076,160 @@ fn rules_page_only_shows_real_toggles_and_persists_content_mode() {
     assert!(reloaded.block_quic);
     // Unsupported toggle is rejected honestly, never reported as success.
     assert!(!rt.state.toggle_rule_preset("app_classification"));
+}
+
+fn connection_test_row(id: u64, host: &str, path: &str) -> TrafficRow {
+    TrafficRow {
+        id,
+        ts_ms: 1,
+        time_label: "00:00:00".into(),
+        method: "GET".into(),
+        status: Some(404),
+        host: host.into(),
+        path: path.into(),
+        source: "proxy".into(),
+        protocol: "http".into(),
+        duration_ms: Some(1),
+        error: None,
+        app: String::new(),
+        client_ip: "192.0.2.10".into(),
+        identity_source: "unknown".into(),
+        confidence: "unknown".into(),
+    }
+}
+
+fn connection_test_response(request_id: u64, rows: Vec<TrafficRow>) -> BridgeEvent {
+    BridgeEvent::TrafficQuery(Box::new(TrafficQueryResponse {
+        request_id,
+        generation: 1,
+        kind: TrafficQueryKind::ManualRefresh,
+        filter: TrafficFilter::default(),
+        data: Some(TrafficQueryData {
+            total: rows.len() as u64,
+            rows,
+            next_cursor: None,
+            total_exact: true,
+            scan_limited: false,
+        }),
+        error: None,
+    }))
+}
+
+#[test]
+fn connection_test_requires_exact_host_and_nonce_path_not_any_new_traffic() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    let now = Instant::now();
+    let target = ConnectionTestTarget {
+        host: "example.com".into(),
+        path: "/proxybot-test-unit-nonce".into(),
+        url: "http://example.com/proxybot-test-unit-nonce".into(),
+    };
+    state.install_connection_test_for_test(target.clone(), now, 41);
+
+    // Unrelated background traffic must not satisfy the test.
+    state.apply_bridge_event(connection_test_response(
+        41,
+        vec![connection_test_row(1, "example.com", "/another-request")],
+    ));
+    assert!(matches!(state.product_test, TestState::Running { .. }));
+    assert_eq!(
+        state.connection_test_target(),
+        Some("http://example.com/proxybot-test-unit-nonce")
+    );
+
+    // Retry with the exact expected request. Host matching is case-insensitive,
+    // while the nonce path remains exact.
+    state.install_connection_test_for_test(target.clone(), now, 42);
+    state.apply_bridge_event(connection_test_response(
+        42,
+        vec![connection_test_row(2, "EXAMPLE.COM.", &target.path)],
+    ));
+    assert_eq!(
+        state.product_test,
+        TestState::Passed {
+            observed_requests: 1
+        }
+    );
+    assert!(state.connection_test_target().is_none());
+}
+
+#[test]
+fn connection_test_times_out_without_the_expected_request() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    let now = Instant::now();
+    state.install_connection_test_for_test(
+        ConnectionTestTarget {
+            host: "example.com".into(),
+            path: "/proxybot-test-timeout".into(),
+            url: "http://example.com/proxybot-test-timeout".into(),
+        },
+        now,
+        7,
+    );
+    state.advance_connection_test_at(now + Duration::from_secs(15));
+    assert_eq!(
+        state.product_test,
+        TestState::Failed {
+            reason: "等待 15 秒后仍未观察到测试地址"
+        }
+    );
+    assert!(state.connection_test_target().is_none());
+}
+
+#[test]
+fn rules_device_scope_picker_persists_selection_and_real_gateway_devices_file() {
+    let profile = TempProfile::new("rules-device-scope");
+    let mut state = AppState::with_backend(profile.config(64), MockEngineBackend::new(0));
+    state.product_mode = crate::product::AccessMode::LanGateway;
+    let record = DeviceRecord {
+        device_id: "singbox:tun:lan:phone-1".into(),
+        transport: DeviceTransport::SingBox,
+        identity_source: "dhcp".into(),
+        confidence: "confirmed".into(),
+        public_key: None,
+        tunnel_addr: None,
+        source_ip: Some("192.168.3.77".parse().unwrap()),
+        display_name: "Test phone".into(),
+        notes: String::new(),
+        status: DeviceStatus::Active,
+        network: Some("lan".into()),
+        generation: Some(1),
+        instance_id: Some("inst".into()),
+        first_seen_at_ms: 1,
+        last_seen_at_ms: 2,
+        last_session_at_ms: Some(2),
+        session_count: 1,
+        revoked_at_ms: None,
+        created_at_ms: 1,
+        updated_at_ms: 2,
+    };
+    state.d5_devices.apply_updated(&record);
+    let options = state.device_scope_options();
+    assert_eq!(options.len(), 1);
+    assert_eq!(options[0].label, "Test phone");
+    assert_eq!(options[0].source_ip, "192.168.3.77");
+    assert!(!options[0].selected);
+
+    assert!(state.toggle_gateway_device_scope(&record.device_id));
+    let saved = crate::rules_presets::RulesPresets::load(&profile.dir).unwrap();
+    assert_eq!(
+        saved.device_scope,
+        crate::rules_presets::DeviceScope::Selected {
+            device_ids: vec![record.device_id.clone()]
+        }
+    );
+    let devices_file = crate::rules_presets::gateway_devices_path(&profile.dir);
+    let rendered = std::fs::read_to_string(&devices_file).unwrap();
+    assert!(rendered.contains("192.168.3.77/32"));
+    assert!(rendered.contains("\"device_key\":\"d1\""));
+
+    assert!(state.select_all_gateway_devices());
+    let saved = crate::rules_presets::RulesPresets::load(&profile.dir).unwrap();
+    assert_eq!(saved.device_scope, crate::rules_presets::DeviceScope::All);
+    assert!(
+        !devices_file.exists(),
+        "All must remove the stale devices file"
+    );
 }
 
 fn tree_contains(tree: &str, needle: &str) -> bool {

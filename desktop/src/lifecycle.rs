@@ -80,6 +80,13 @@ pub fn poll(state: &mut AppState, _dt: f64, tx: &mut Tx) -> bool {
         PageRevealStep::FullFrame => changed = true,
         PageRevealStep::Idle => {}
     }
+    if state.connection_test_target().is_some() {
+        state.advance_connection_test();
+        // Poll retries and the deadline do not depend on an unrelated bridge
+        // event arriving, so keep the UI awake at a bounded cadence.
+        tx.wake_after(std::time::Duration::from_millis(250));
+        changed = true;
+    }
     let batch = state.config.bridge.poll_batch.max(1);
     if state.apply_bridge_events(batch) {
         changed = true;

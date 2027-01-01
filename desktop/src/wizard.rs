@@ -563,9 +563,9 @@ fn step_content(
                     "没有看到预期流量：{reason}。请检查代理是否生效、证书是否已信任，以及该 App 是否固定了证书。"
                 ))
             } else if facts.test == TestState::NotRun {
-                Some("点击“测试连接”，或确认已在设备上产生访问后选择“这一步完成了”。".into())
-            } else if facts.test == TestState::Running {
-                Some("正在等待捕获结果…".into())
+                Some("点击“测试连接”，然后在设备上打开应用生成并显示的唯一测试地址。".into())
+            } else if matches!(facts.test, TestState::Running { .. }) {
+                Some("正在等待设备打开唯一测试地址；普通后台流量不会让测试通过。".into())
             } else if state.test_completed == Some(false) {
                 Some("没有看到效果：请确认设备代理地址与端口正确、证书已信任，然后重试。".into())
             } else {
@@ -648,7 +648,9 @@ fn step_content(
                     "没有看到预期流量：{reason}。请确认设备网关与 DNS 正确、证书已信任，并检查是否只有 UDP/QUIC 流量。"
                 ))
             } else if facts.test == TestState::NotRun {
-                Some("点击“测试连接”，或确认设备已产生访问后选择“这一步完成了”。".into())
+                Some("点击“测试连接”，然后在设备上打开应用显示的唯一测试地址。".into())
+            } else if matches!(facts.test, TestState::Running { .. }) {
+                Some("正在等待设备打开唯一测试地址；只比较流量总量不会让测试通过。".into())
             } else {
                 None
             };
@@ -721,7 +723,9 @@ fn step_content(
                     "没有看到预期流量：{reason}。请确认 VPN 已启用，并检查是否只有 UDP/QUIC 流量。"
                 ))
             } else if facts.test == TestState::NotRun {
-                Some("点击“测试连接”，或确认已验证请求进入网络活动后选择“这一步完成了”。".into())
+                Some("点击“测试连接”，然后在设备上打开应用显示的唯一测试地址。".into())
+            } else if matches!(facts.test, TestState::Running { .. }) {
+                Some("正在等待设备打开唯一测试地址；握手在线不等于测试通过。".into())
             } else {
                 None
             };

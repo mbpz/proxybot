@@ -345,7 +345,9 @@ impl UserAction {
 pub enum TestState {
     #[default]
     NotRun,
-    Running,
+    Running {
+        target_url: String,
+    },
     Passed {
         observed_requests: u64,
     },
@@ -358,7 +360,9 @@ impl TestState {
     pub fn label(&self) -> String {
         match self {
             Self::NotRun => "尚未测试".into(),
-            Self::Running => "正在测试…".into(),
+            Self::Running { target_url } => {
+                format!("正在等待设备打开 {target_url}")
+            }
             Self::Passed { observed_requests } => {
                 format!("已通过（观察到 {observed_requests} 条请求）")
             }

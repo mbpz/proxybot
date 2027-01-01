@@ -132,9 +132,12 @@ impl EngineResources {
         let Ok(presets) = crate::rules_presets::RulesPresets::load(&self.data_dir) else {
             return;
         };
-        if let Ok(mut guard) = rules.try_write() {
-            presets.apply_capture_policy(&mut guard);
-        }
+        // This method runs on the dedicated backend worker thread, never in a
+        // Tokio runtime context. Waiting for an in-flight capture read is
+        // required: skipping a contended `try_write` would let the UI claim
+        // "metadata only" while later requests still persisted bodies.
+        let mut guard = rules.blocking_write();
+        presets.apply_capture_policy(&mut guard);
     }
 
     fn shutdown(&mut self) {
@@ -1590,12 +1593,11 @@ fn apply_capture_policy_to_shared_rules(
     shared_rules: &SharedRuntimeRules,
     presets: &crate::rules_presets::RulesPresets,
 ) {
-    let Ok(slot) = shared_rules.lock() else {
-        return;
-    };
-    if let Some(rules) = slot.as_ref()
-        && let Ok(mut guard) = rules.try_write()
-    {
+    let slot = shared_rules
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(rules) = slot.as_ref() {
+        let mut guard = rules.blocking_write();
         presets.apply_capture_policy(&mut guard);
     }
 }
