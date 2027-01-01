@@ -51,6 +51,17 @@ pub struct TunIpv6SmokeArgs {
     /// Destination IPv6 address outside the source prefix.
     #[arg(long, default_value = "2001:db8:6::1")]
     pub destination6: String,
+    /// With `--target-tun`: prove the production sing-box forwards the
+    /// injected IPv6/UDP packet to a local IPv6 listener (for example `::1`)
+    /// and the production observer increases `ipv6_udp_other` plus L3 counts.
+    #[arg(long)]
+    pub forward_check: bool,
+    /// Local IPv6 listener address for `--forward-check`.
+    #[arg(long, default_value = "::1")]
+    pub listen_address6: String,
+    /// Gateway state file whose IPv6 class counters must increase.
+    #[arg(long, default_value = "/tmp/proxybot-gateway/state.json")]
+    pub state_file: PathBuf,
 }
 
 pub fn run(args: TunIpv6SmokeArgs) -> Result<()> {
@@ -96,6 +107,88 @@ impl Drop for SmokeCleanup {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+struct ForwardV6Snapshot {
+    l3_packets: Option<u64>,
+    l3_bytes: Option<u64>,
+    class_packets: Option<u64>,
+    class_bytes: Option<u64>,
+}
+
+impl ForwardV6Snapshot {
+    fn describe(&self) -> String {
+        fn show(value: Option<u64>) -> String {
+            value
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "unknown".into())
+        }
+        format!(
+            "l3_packets={} l3_bytes={} class=ipv6_udp_other class_packets={} class_bytes={}",
+            show(self.l3_packets),
+            show(self.l3_bytes),
+            show(self.class_packets),
+            show(self.class_bytes)
+        )
+    }
+}
+
+fn read_forward_v6_snapshot(
+    path: &std::path::Path,
+    tun: &str,
+    peer: &str,
+) -> Result<ForwardV6Snapshot> {
+    let text = std::fs::read_to_string(path)
+        .with_context(|| format!("read gateway state {}", path.display()))?;
+    let value: serde_json::Value =
+        serde_json::from_str(&text).context("parse gateway state JSON")?;
+    if value["state"].as_str() != Some("running") {
+        bail!(
+            "gateway state is {:?}, expected running",
+            value["state"].as_str()
+        );
+    }
+    if value["tun"].as_str() != Some(tun) {
+        bail!(
+            "gateway state tun {:?} does not match target TUN {tun}",
+            value["tun"].as_str()
+        );
+    }
+    if value["peer"].as_str() != Some(peer) {
+        bail!(
+            "gateway state peer {:?} does not match target peer {peer}",
+            value["peer"].as_str()
+        );
+    }
+    if value["flow_evidence"]["freshness"].as_str() != Some("live") {
+        bail!(
+            "production TUN observer freshness is {:?}, expected live",
+            value["flow_evidence"]["freshness"].as_str()
+        );
+    }
+    let counters = &value["flow_evidence"]["counters"];
+    let class = &counters["per_class"]["ipv6_udp_other"];
+    Ok(ForwardV6Snapshot {
+        l3_packets: counters["l3_packets"].as_u64(),
+        l3_bytes: counters["l3_bytes"].as_u64(),
+        class_packets: class["packets"].as_u64(),
+        class_bytes: class["bytes"].as_u64(),
+    })
+}
+
+fn forward_v6_increased(before: &ForwardV6Snapshot, after: &ForwardV6Snapshot) -> bool {
+    fn increased(before: Option<u64>, after: Option<u64>) -> bool {
+        match (before, after) {
+            (Some(before), Some(after)) => after > before,
+            (None, Some(after)) => after > 0,
+            _ => false,
+        }
+    }
+    increased(before.l3_packets, after.l3_packets)
+        && increased(before.l3_bytes, after.l3_bytes)
+        && increased(before.class_packets, after.class_packets)
+        && increased(before.class_bytes, after.class_bytes)
+}
+
 fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     ensure_root()?;
     let source_address: Ipv6Addr = args
@@ -109,6 +202,21 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         .context("parse --inject-source6")?;
     let destination: Ipv6Addr = args.destination6.parse().context("parse --destination6")?;
     let target_peer: Ipv6Addr = args.target_peer.parse().context("parse --target-peer")?;
+    if args.forward_check && args.target_tun.is_none() {
+        bail!("--forward-check requires --target-tun (a running production Gateway)");
+    }
+    let listen_address: Option<Ipv6Addr> = if args.forward_check {
+        let address: Ipv6Addr = args
+            .listen_address6
+            .parse()
+            .context("parse --listen-address6")?;
+        if address.is_unspecified() || address.is_multicast() {
+            bail!("--listen-address6 must be a concrete local IPv6 address");
+        }
+        Some(address)
+    } else {
+        None
+    };
     if source_address == destination {
         bail!("source and destination IPv6 addresses must differ");
     }
@@ -117,6 +225,9 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     }
     if in_cidr(destination, source_cidr) {
         bail!("--destination6 must be outside --source-cidr6 for the route-to smoke");
+    }
+    if listen_address.is_some_and(|address| in_cidr(address, source_cidr)) {
+        bail!("--listen-address6 must be outside --source-cidr6");
     }
     if !in_cidr(inject_source, source_cidr) {
         bail!("--inject-source6 is outside --source-cidr6");
@@ -264,6 +375,36 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     print_pf_info("before_inject");
     print_pf_rules("before_inject");
 
+    let mut forward_listener = if let Some(address) = listen_address {
+        let socket = UdpSocket::bind((address, 0))
+            .with_context(|| format!("bind IPv6 UDP listener on [{address}]:0"))?;
+        socket
+            .set_read_timeout(Some(Duration::from_millis(50)))
+            .context("set IPv6 listener read timeout")?;
+        let port = socket
+            .local_addr()
+            .context("read IPv6 listener address")?
+            .port();
+        println!(
+            "TUN_IPV6_SMOKE: forward_listener address=[{address}]:{port} expect_class=ipv6_udp_other"
+        );
+        Some((socket, port))
+    } else {
+        None
+    };
+    let forward_port = forward_listener.as_ref().map(|(_, port)| *port);
+    let forward_before = if args.forward_check {
+        let snapshot =
+            read_forward_v6_snapshot(&args.state_file, &target_name, &target_peer.to_string())?;
+        println!(
+            "TUN_IPV6_SMOKE: forward_state_before {}",
+            snapshot.describe()
+        );
+        Some(snapshot)
+    } else {
+        None
+    };
+
     let resolver = TunContextResolver::new("", Some(&args.inject_source6), None)
         .with_ipv6_lan(&args.source_cidr6);
     let mut source_handle = if args.target_tun.is_none() {
@@ -276,7 +417,8 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         None
     };
     let mut handle = if args.target_tun.is_none() {
-        let context = resolver.context_for(&build_packet(inject_source, destination)?, 1_000);
+        let context =
+            resolver.context_for(&build_packet(inject_source, destination, 9_999)?, 1_000);
         let direction_ok = context.direction == proxybot_core::FlowDirection::DeviceToRemote;
         let identity_ok = context.identity_source
             == Some(proxybot_core::IdentitySource::TunSourceIp)
@@ -301,7 +443,7 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
     };
 
     // Build a 1400-byte IPv6/UDP packet with a recognizable payload marker.
-    let packet = build_packet(inject_source, destination)?;
+    let packet = build_packet(inject_source, destination, forward_port.unwrap_or(9_999))?;
     let mut frame = 30u32.to_be_bytes().to_vec();
     frame.extend_from_slice(&packet);
     let write = source_device.write_all(&frame);
@@ -309,13 +451,19 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         "TUN_IPV6_SMOKE: inject source_write={}",
         if write.is_ok() { "ok" } else { "error" }
     );
-    let mut socket_result = "not_sent";
+    let mut socket_result = if args.forward_check {
+        "skipped_forward_check"
+    } else {
+        "not_sent"
+    };
     let payload = &packet[48..];
-    if let Ok(socket) = UdpSocket::bind("[::]:0") {
-        match socket.send_to(payload, (destination, 9_999)) {
-            Ok(bytes) if bytes == payload.len() => socket_result = "ok",
-            Ok(_) => socket_result = "short_write",
-            Err(_) => socket_result = "error",
+    if !args.forward_check {
+        if let Ok(socket) = UdpSocket::bind("[::]:0") {
+            match socket.send_to(payload, (destination, 9_999)) {
+                Ok(bytes) if bytes == payload.len() => socket_result = "ok",
+                Ok(_) => socket_result = "short_write",
+                Err(_) => socket_result = "error",
+            }
         }
     }
     println!("TUN_IPV6_SMOKE: inject udp6_socket={socket_result}");
@@ -429,6 +577,84 @@ fn run_inner(args: TunIpv6SmokeArgs) -> Result<()> {
         {
             bail!("IPv6 capture stop was not prompt/stale");
         }
+    } else if args.forward_check {
+        let (socket, _port) = forward_listener
+            .as_mut()
+            .context("forward-check listener missing")?;
+        let before = forward_before
+            .as_ref()
+            .context("forward-check state-before snapshot missing")?;
+        let deadline = Instant::now() + Duration::from_millis(args.timeout_ms);
+        let mut buffer = [0u8; 65_536];
+        let mut packets = 0u64;
+        let mut marker_packets = 0u64;
+        let mut synthetic_received = false;
+        let mut after = before.clone();
+        let mut last_error = String::new();
+        loop {
+            match socket.recv_from(&mut buffer) {
+                Ok((length, from)) => {
+                    packets = packets.saturating_add(1);
+                    let source = match from {
+                        std::net::SocketAddr::V6(address) => *address.ip(),
+                        std::net::SocketAddr::V4(_) => Ipv6Addr::UNSPECIFIED,
+                    };
+                    if source == inject_source {
+                        synthetic_received = true;
+                    } else if buffer[..length].starts_with(PAYLOAD_MARKER.as_bytes()) {
+                        marker_packets = marker_packets.saturating_add(1);
+                    }
+                }
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) => {}
+                Err(error) => {
+                    last_error = format!("listener error: {error}");
+                }
+            }
+            match read_forward_v6_snapshot(&args.state_file, &target_name, &target_peer.to_string())
+            {
+                Ok(snapshot) => after = snapshot,
+                Err(error) => last_error = format!("{error:#}"),
+            }
+            if synthetic_received
+                || (marker_packets > 0 && forward_v6_increased(before, &after))
+                || Instant::now() >= deadline
+            {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        println!("TUN_IPV6_SMOKE: forward_state_after {}", after.describe());
+        println!(
+            "TUN_IPV6_SMOKE: forward_listener_received={} marker_packets={marker_packets} packets={packets} source_is_synthetic={synthetic_received}",
+            marker_packets > 0 || synthetic_received
+        );
+        if !last_error.is_empty() {
+            println!("TUN_IPV6_SMOKE: forward_state_error={last_error}");
+        }
+        if synthetic_received {
+            bail!(
+                "injected IPv6 packet was delivered locally from the synthetic source; route-to did not steer it into target TUN {target_name}"
+            );
+        }
+        if marker_packets == 0 {
+            bail!(
+                "local IPv6 listener did not receive the forwarded marker payload (packets={packets})"
+            );
+        }
+        if !forward_v6_increased(before, &after) {
+            bail!(
+                "production TUN observer did not increase l3_packets/l3_bytes/ipv6_udp_other (before={} after={})",
+                before.describe(),
+                after.describe()
+            );
+        }
+        println!(
+            "TUN_IPV6_SMOKE: forward target_tun={target_name} target_peer={target_peer} class=ipv6_udp_other listener_marker_packets={marker_packets}"
+        );
     } else {
         std::thread::sleep(Duration::from_millis(500));
         println!(
@@ -557,7 +783,7 @@ fn print_ip6_stats(label: &str) {
     }
 }
 
-fn build_packet(source: Ipv6Addr, destination: Ipv6Addr) -> Result<Vec<u8>> {
+fn build_packet(source: Ipv6Addr, destination: Ipv6Addr, destination_port: u16) -> Result<Vec<u8>> {
     let udp_len = PACKET_LEN - 40;
     let payload_len = udp_len - 8;
     let mut payload = vec![0u8; payload_len];
@@ -573,7 +799,7 @@ fn build_packet(source: Ipv6Addr, destination: Ipv6Addr) -> Result<Vec<u8>> {
     packet[8..24].copy_from_slice(&source.octets());
     packet[24..40].copy_from_slice(&destination.octets());
     packet[40..42].copy_from_slice(&49_152u16.to_be_bytes());
-    packet[42..44].copy_from_slice(&9_999u16.to_be_bytes());
+    packet[42..44].copy_from_slice(&destination_port.to_be_bytes());
     packet[44..46].copy_from_slice(&(udp_len as u16).to_be_bytes());
     packet[48..].copy_from_slice(&payload);
     let checksum = ipv6_udp_checksum(source, destination, &packet[40..]);
