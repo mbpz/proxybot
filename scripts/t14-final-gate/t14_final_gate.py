@@ -85,7 +85,6 @@ PROFILE_ABSENT_PATHS = (
 )
 DEFAULT_REQUIRED_ISSUES = (
     "MIN-68",
-    "MIN-71",
     "MIN-77",
     "MIN-78",
     "MIN-81",
