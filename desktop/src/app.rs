@@ -21,8 +21,11 @@ use crate::diagnostics::{
 };
 use crate::engine_backend::{EngineBackend, EngineBackendOptions};
 use crate::host_service::{
-    HostServiceAction, HostServiceController, HostServiceEvent, HostServiceState, HostServiceView,
-    HostUiAction, ServiceFacts, reconcile_facts,
+    DetailedProbeOutcome, HELPER_TRANSPARENT_PORT, HelperPaths, HostServiceAction,
+    HostServiceController, HostServiceEvent, HostServiceExecutor, HostServicePorts,
+    HostServiceState, HostServiceView, HostUiAction, QuitBehavior, RealHostSystem, RecoveryTrigger,
+    ServiceFacts, ServiceOperationOutcome, default_bundled_versions, probe_host_service_detailed,
+    reconcile_facts,
 };
 use crate::lan::usable_lan_ip;
 use crate::navigation::NavRoute;
@@ -624,6 +627,7 @@ impl AppState {
             };
         let host_service = {
             let mut controller = HostServiceController::new();
+            let bundled = default_bundled_versions();
             let facts = ServiceFacts {
                 platform_supported: cfg!(target_os = "macos"),
                 installed: false,
@@ -633,8 +637,8 @@ impl AppState {
                 installed_protocol_version: None,
                 installed_helper_version: None,
                 installed_runtime_version: None,
-                bundled_helper_version: env!("CARGO_PKG_VERSION").to_string(),
-                bundled_runtime_version: env!("CARGO_PKG_VERSION").to_string(),
+                bundled_helper_version: bundled.helper_version,
+                bundled_runtime_version: bundled.runtime_version,
                 residual: Default::default(),
             };
             let _ = reconcile_facts(&facts);
@@ -712,6 +716,12 @@ impl AppState {
             runtime_error,
             host_service,
         };
+        // Production startup probes the real SMAppService registration/helper
+        // socket. Development/test executables not inside a `.app` bundle keep
+        // the conservative initial state (no ObjC system call outside a bundle).
+        if !cfg!(test) && state.in_app_bundle() {
+            state.refresh_host_service();
+        }
         state.diagnostics.push(
             DiagLevel::Info,
             "Rune shell initialized (real proxybot-engine backend)",
@@ -1541,35 +1551,288 @@ impl AppState {
         self.host_service.view()
     }
 
+    fn in_app_bundle(&self) -> bool {
+        std::env::current_exe()
+            .ok()
+            .is_some_and(|exe| exe.to_string_lossy().contains(".app/Contents/MacOS/"))
+    }
+
+    fn host_service_paths(&self) -> HelperPaths {
+        let bundle = std::env::current_exe()
+            .ok()
+            .and_then(|exe| {
+                exe.parent()
+                    .and_then(std::path::Path::parent)
+                    .and_then(std::path::Path::parent)
+                    .map(std::path::Path::to_path_buf)
+            })
+            .unwrap_or_else(|| std::path::PathBuf::from("/Applications/ProxyBot.app"));
+        HelperPaths::for_app_bundle(bundle)
+    }
+
+    fn host_service_ports(&self) -> HostServicePorts {
+        HostServicePorts::new(HELPER_TRANSPARENT_PORT)
+    }
+
+    /// Probe the real SMAppService registration, launchd job and helper socket
+    /// and apply the verified state. Outside a `.app` bundle this is skipped
+    /// (no Objective-C system call without a bundle).
+    pub fn refresh_host_service(&mut self) {
+        if !self.in_app_bundle() {
+            return;
+        }
+        let bundled = default_bundled_versions();
+        let paths = self.host_service_paths();
+        let ports = self.host_service_ports();
+        let host = RealHostSystem::with_bundled(&self.config.data_dir, &bundled);
+        let outcome = probe_host_service_detailed(&host, &paths, &bundled, ports);
+        let _ = self.host_service.apply_detailed_probe(outcome);
+    }
+
+    fn record_host_service_outcome(&mut self, context: &str, outcome: &ServiceOperationOutcome) {
+        match outcome {
+            ServiceOperationOutcome::Completed { .. } => {
+                self.add_toast(ToastKind::Info, "后台服务操作已完成");
+                self.diagnostics.push(
+                    DiagLevel::Info,
+                    format!("host service {context} completed and verified"),
+                );
+            }
+            ServiceOperationOutcome::NeedsAuthorization { detail } => {
+                self.add_toast(
+                    ToastKind::Warning,
+                    "请在系统设置中允许 ProxyBot 的后台服务，然后重试",
+                );
+                self.diagnostics.push(
+                    DiagLevel::Warning,
+                    format!("host service {context} needs authorization: {detail}"),
+                );
+            }
+            ServiceOperationOutcome::AuthorizationDenied => {
+                self.add_toast(
+                    ToastKind::Warning,
+                    "系统授权已取消或拒绝，后台服务未完成设置",
+                );
+                self.diagnostics.push(
+                    DiagLevel::Warning,
+                    format!("host service {context} authorization denied"),
+                );
+            }
+            ServiceOperationOutcome::Failed { step, detail, .. } => {
+                self.add_toast(ToastKind::Warning, "后台服务操作失败，请查看高级诊断");
+                self.diagnostics.push(
+                    DiagLevel::Error,
+                    format!("host service {context} failed at {step}: {detail}"),
+                );
+            }
+            ServiceOperationOutcome::Blocked { detail } => {
+                self.add_toast(ToastKind::Warning, "当前环境无法完成后台服务操作");
+                self.diagnostics.push(
+                    DiagLevel::Warning,
+                    format!("host service {context} blocked: {detail}"),
+                );
+            }
+        }
+        self.last_event =
+            RedactedText::from_trusted_safe(format!("host service {context} finished"));
+    }
+
+    fn run_host_install(&mut self) {
+        if !self.in_app_bundle() {
+            let _ = self
+                .host_service
+                .apply(HostServiceEvent::AuthorizationCompleted { granted: false });
+            self.add_toast(
+                ToastKind::Warning,
+                "当前不是完整应用包，无法准备后台服务；请修复安装",
+            );
+            return;
+        }
+        let bundled = default_bundled_versions();
+        let paths = self.host_service_paths();
+        let ports = self.host_service_ports();
+        let host = RealHostSystem::with_bundled(&self.config.data_dir, &bundled);
+        let outcome = HostServiceExecutor::new(&host).install(&paths, &bundled, ports);
+        self.record_host_service_outcome("install", &outcome);
+        self.refresh_host_service();
+    }
+
+    fn run_host_upgrade(&mut self) {
+        if !self.in_app_bundle() {
+            let _ = self.host_service.apply(HostServiceEvent::ProbeFailed {
+                detail: "not running from an app bundle; cannot upgrade background service".into(),
+            });
+            self.add_toast(
+                ToastKind::Warning,
+                "当前不是完整应用包，无法更新后台服务；请修复安装",
+            );
+            return;
+        }
+        let bundled = default_bundled_versions();
+        let paths = self.host_service_paths();
+        let ports = self.host_service_ports();
+        let host = RealHostSystem::with_bundled(&self.config.data_dir, &bundled);
+        let outcome = HostServiceExecutor::new(&host).upgrade(&paths, &bundled, ports);
+        self.record_host_service_outcome("upgrade", &outcome);
+        self.refresh_host_service();
+    }
+
+    fn run_host_stop_and_restore(&mut self) {
+        if !self.in_app_bundle() {
+            let _ = self.stop_product_service();
+            return;
+        }
+        let bundled = default_bundled_versions();
+        let paths = self.host_service_paths();
+        let ports = self.host_service_ports();
+        let host = RealHostSystem::with_bundled(&self.config.data_dir, &bundled);
+        let outcome = HostServiceExecutor::new(&host).stop_idempotent(&paths, &bundled, ports);
+        match &outcome {
+            ServiceOperationOutcome::Completed { facts, .. } => {
+                let _ = self.host_service.apply(HostServiceEvent::StopCompleted {
+                    residual: facts.residual.clone(),
+                });
+            }
+            ServiceOperationOutcome::Failed {
+                step,
+                detail,
+                residual,
+            } if *step == "cleanup-network" || *step == "verify-stop" => {
+                let _ = self.host_service.apply(HostServiceEvent::StopCompleted {
+                    residual: residual.clone(),
+                });
+                let _ = detail;
+            }
+            ServiceOperationOutcome::Failed { detail, .. } => {
+                let _ = self.host_service.apply(HostServiceEvent::ProbeFailed {
+                    detail: detail.clone(),
+                });
+            }
+            _ => {}
+        }
+        self.record_host_service_outcome("stop", &outcome);
+        let _ = self.stop_product_service();
+        self.refresh_host_service();
+    }
+
+    fn run_host_recovery(&mut self, trigger: RecoveryTrigger) {
+        if !self.in_app_bundle() {
+            return;
+        }
+        let bundled = default_bundled_versions();
+        let paths = self.host_service_paths();
+        let ports = self.host_service_ports();
+        let host = RealHostSystem::with_bundled(&self.config.data_dir, &bundled);
+        let outcome = HostServiceExecutor::new(&host).recover(trigger, &paths, &bundled, ports);
+        match outcome {
+            crate::host_service::RecoveryOutcome::Recovered {
+                facts,
+                registration,
+                ..
+            } => {
+                let _ = self
+                    .host_service
+                    .apply(HostServiceEvent::ProbeWithRegistration {
+                        facts,
+                        registration,
+                    });
+            }
+            crate::host_service::RecoveryOutcome::NeedsAuthorization { detail, report } => {
+                let _ = self
+                    .host_service
+                    .apply_detailed_probe(DetailedProbeOutcome::Observed(report));
+                self.diagnostics.push(
+                    DiagLevel::Warning,
+                    format!("host recovery needs authorization: {detail}"),
+                );
+            }
+            crate::host_service::RecoveryOutcome::Observed { report } => {
+                let _ = self
+                    .host_service
+                    .apply_detailed_probe(DetailedProbeOutcome::Observed(report));
+            }
+            crate::host_service::RecoveryOutcome::Failed { step, detail, .. } => {
+                let _ = self.host_service.apply(HostServiceEvent::ProbeFailed {
+                    detail: detail.clone(),
+                });
+                self.diagnostics.push(
+                    DiagLevel::Error,
+                    format!("host recovery failed at {step}: {detail}"),
+                );
+            }
+        }
+    }
+
     /// Map a host-service UI action onto the product flows. Real system
     /// authorization/install is only considered if the platform bridge
     /// confirms it; without it the state stays honest (no fake success).
     pub fn host_service_ui_action(&mut self, action: HostUiAction) -> bool {
         match action {
             HostUiAction::None => false,
-            HostUiAction::Start => self.start_product_service(),
+            HostUiAction::Start => {
+                if matches!(
+                    self.host_service.state(),
+                    HostServiceState::Installed | HostServiceState::Uninstalled
+                ) && self.in_app_bundle()
+                {
+                    let _ = self.host_service.apply(HostServiceEvent::StartRequested);
+                    let bundled = default_bundled_versions();
+                    let host = RealHostSystem::with_bundled(&self.config.data_dir, &bundled);
+                    match host.request_start_gateway() {
+                        Ok(()) => {
+                            let _ = self
+                                .host_service
+                                .apply(HostServiceEvent::GatewayStartedVerified);
+                            self.refresh_host_service();
+                        }
+                        Err(detail) => {
+                            let _ = self.host_service.apply(HostServiceEvent::ProbeFailed {
+                                detail: detail.clone(),
+                            });
+                            self.add_toast(
+                                ToastKind::Warning,
+                                "无法启动局域网透明网关，请查看高级诊断",
+                            );
+                            self.diagnostics.push(
+                                DiagLevel::Error,
+                                format!("host service start failed: {detail}"),
+                            );
+                        }
+                    }
+                    true
+                } else {
+                    self.start_product_service()
+                }
+            }
             HostUiAction::Authorize => {
                 let _ = self
                     .host_service
                     .apply(HostServiceEvent::AuthorizationRequested);
-                let denied = self
-                    .host_service
-                    .apply(HostServiceEvent::AuthorizationCompleted { granted: false });
-                let _ = denied;
-                let text = "需要系统授权：当前构建尚未接入系统授权桥接，后台服务未安装";
-                self.add_toast(ToastKind::Warning, text);
-                self.diagnostics.push(DiagLevel::Warning, text);
-                self.last_event =
-                    RedactedText::from_trusted_safe("host service authorization blocked");
+                self.run_host_install();
                 true
             }
-            HostUiAction::StopAndRestore => self.stop_product_service(),
-            HostUiAction::Repair => self.repair_product_service(),
+            HostUiAction::StopAndRestore => {
+                let _ = self.host_service.apply(HostServiceEvent::StopRequested);
+                self.run_host_stop_and_restore();
+                true
+            }
+            HostUiAction::Repair => {
+                let action = self
+                    .host_service
+                    .apply(HostServiceEvent::RepairRequested)
+                    .action;
+                match action {
+                    HostServiceAction::UpgradeService => self.run_host_upgrade(),
+                    HostServiceAction::RepairService => self.run_host_install(),
+                    _ => {
+                        let _ = self.repair_product_service();
+                    }
+                }
+                true
+            }
             HostUiAction::Upgrade => {
                 let _ = self.host_service.apply(HostServiceEvent::UpgradeRequested);
-                let text = "后台服务更新需要系统授权；当前构建尚未接入系统授权桥接";
-                self.add_toast(ToastKind::Warning, text);
-                self.last_event = RedactedText::from_trusted_safe("host service upgrade blocked");
+                self.run_host_upgrade();
                 true
             }
             HostUiAction::Retry => self.request_refresh(),
@@ -1589,7 +1852,24 @@ impl AppState {
     /// upgrade) to the pure state machine; real system effects are wired by
     /// the host-service executor on macOS and reported honestly when blocked.
     pub fn apply_host_service_event(&mut self, event: HostServiceEvent) -> HostServiceAction {
-        self.host_service.apply(event).action
+        let trigger = match &event {
+            HostServiceEvent::SystemWake => Some(RecoveryTrigger::SystemWake),
+            HostServiceEvent::NetworkChanged(change) => {
+                Some(RecoveryTrigger::NetworkChanged(*change))
+            }
+            HostServiceEvent::HelperCrashed => Some(RecoveryTrigger::HelperCrashed),
+            HostServiceEvent::UncleanShutdownDetected => Some(RecoveryTrigger::UncleanShutdown),
+            _ => None,
+        };
+        let app_exiting = matches!(event, HostServiceEvent::AppExiting);
+        let action = self.host_service.apply(event).action;
+        if app_exiting && action == HostServiceAction::StopGatewayAndCleanup {
+            self.run_host_stop_and_restore();
+        }
+        if let Some(trigger) = trigger {
+            self.run_host_recovery(trigger);
+        }
+        action
     }
 
     pub fn product_test_label_is_passed(&self) -> bool {
@@ -2896,7 +3176,16 @@ impl AppState {
             }
             D5BridgeEvent::GatewayStatus(event) => match event {
                 D5GatewayStatusEvent::Status(status) => {
+                    let host_was_running = self.host_service.state() == HostServiceState::Running;
+                    let gateway_unhealthy = status.health != "running";
                     self.d5_gateway.apply_status(&status, ui_now_ms());
+                    if host_was_running && gateway_unhealthy {
+                        // The privileged gateway died or was stopped outside the
+                        // app: reconcile owned pf/route/DNS/listener state and
+                        // report the verified result instead of assuming success.
+                        let _ = self
+                            .apply_host_service_event(HostServiceEvent::UncleanShutdownDetected);
+                    }
                     self.last_event = RedactedText::from_trusted_safe("gateway status updated");
                     true
                 }
@@ -3296,6 +3585,13 @@ impl AppState {
     }
 
     pub fn shutdown_bridge(&mut self) -> Option<BridgeShutdownReport> {
+        if self.host_service.state() == HostServiceState::Running
+            && self.host_service.preferences().quit_behavior == QuitBehavior::StopOnExit
+        {
+            // Honour the default "stop and restore on exit" preference on the
+            // real privileged path before the bridge/process exits.
+            let _ = self.apply_host_service_event(HostServiceEvent::AppExiting);
+        }
         self.traffic.clear_sensitive();
         self.clear_d5_sensitive();
         let mut bridge = self.bridge.take()?;

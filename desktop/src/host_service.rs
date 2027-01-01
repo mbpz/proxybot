@@ -23,7 +23,9 @@
 //! 5. Unit tests.
 
 use proxybot_engine::gateway::helper_service::{
-    GatewayCleanupFacts, HELPER_PROTOCOL_VERSION, HelperServiceStatus,
+    GatewayCleanupFacts, HELPER_PROTOCOL_VERSION, HELPER_WIRE_MAX_BYTES, HelperEnvelope,
+    HelperIdentity, HelperOperation, HelperOutcome, HelperRequest, HelperSecret,
+    HelperServiceStatus, HelperWireResponse,
 };
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -52,6 +54,20 @@ pub const LEGACY_GATEWAY_PLIST: &str = "/Library/LaunchDaemons/com.proxybot.gate
 /// Gateway supervisor state directory/file written by the engine.
 pub const GATEWAY_STATE_DIR: &str = "/tmp/proxybot-gateway";
 pub const GATEWAY_STATE_FILE: &str = "/tmp/proxybot-gateway/state.json";
+/// Fixed Unix-domain IPC socket exposed by the app-managed helper. The helper
+/// creates the parent directory root-owned and the socket as 0666; every
+/// request is still authenticated with the per-user pairing secret.
+pub const HELPER_SOCKET_PATH: &str = "/Library/Application Support/ProxyBot/helper.sock";
+/// Pairing-secret file inside the desktop profile directory. Created by the
+/// app with mode 0600 before registering the helper; the root helper reads it
+/// for the connecting peer's uid and verifies the HMAC on every request.
+pub const HELPER_KEY_FILE: &str = "helper.key";
+/// Maximum IPC response accepted from the helper.
+pub const HELPER_IPC_MAX_RESPONSE: usize = HELPER_WIRE_MAX_BYTES;
+/// Read/write timeout for one helper IPC request.
+pub const HELPER_IPC_TIMEOUT_MS: u64 = 10_000;
+/// Fixed transparent-gateway listener checked by helper cleanup verification.
+pub const HELPER_TRANSPARENT_PORT: u16 = 8089;
 /// pf anchors used by ProxyBot's gateway (checked for residue).
 pub const PF_ANCHORS: [&str; 4] = [
     "com.apple/proxybot",
@@ -253,6 +269,21 @@ pub enum ProbeOutcome {
     },
 }
 
+/// Verified facts plus the SMAppService registration state. The registration
+/// distinguishes "not installed" from "registered but waiting for the user's
+/// approval" even though the daemon is not loaded yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostServiceProbeReport {
+    pub facts: ServiceFacts,
+    pub registration: ServiceRegistration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DetailedProbeOutcome {
+    Observed(HostServiceProbeReport),
+    Unknown { detail: String },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NetworkChange {
     WifiWiredSwitch,
@@ -263,6 +294,11 @@ pub enum NetworkChange {
 pub enum HostServiceEvent {
     /// Authoritative probe result.
     Probe(ServiceFacts),
+    /// Authoritative probe result with SMAppService registration detail.
+    ProbeWithRegistration {
+        facts: ServiceFacts,
+        registration: ServiceRegistration,
+    },
     /// Probe could not establish facts.
     ProbeFailed {
         detail: String,
@@ -448,6 +484,21 @@ impl HostServiceController {
         }
     }
 
+    /// Apply a detailed probe including SMAppService registration state.
+    pub fn apply_detailed_probe(&mut self, outcome: DetailedProbeOutcome) -> HostServiceTransition {
+        match outcome {
+            DetailedProbeOutcome::Observed(report) => {
+                self.apply(HostServiceEvent::ProbeWithRegistration {
+                    facts: report.facts,
+                    registration: report.registration,
+                })
+            }
+            DetailedProbeOutcome::Unknown { detail } => {
+                self.apply(HostServiceEvent::ProbeFailed { detail })
+            }
+        }
+    }
+
     pub fn apply(&mut self, event: HostServiceEvent) -> HostServiceTransition {
         let from = self.state;
         let mut to = from;
@@ -459,6 +510,36 @@ impl HostServiceController {
             HostServiceEvent::Probe(facts) => {
                 to = reconcile_facts(&facts);
                 issue = Some(issue_for_facts(&facts, to));
+                if matches!(from, HostServiceState::RepairNeeded)
+                    && matches!(to, HostServiceState::Installed | HostServiceState::Running)
+                {
+                    notice = Some("已修复");
+                } else if from == HostServiceState::Recovering
+                    && matches!(self.issue, HostServiceIssue::RepairingService)
+                    && matches!(to, HostServiceState::Installed | HostServiceState::Running)
+                {
+                    notice = Some("已修复");
+                } else if from == HostServiceState::Recovering
+                    && matches!(self.issue, HostServiceIssue::PreparingService)
+                    && matches!(to, HostServiceState::Installed | HostServiceState::Running)
+                {
+                    notice = Some("后台服务已准备好");
+                } else if from == HostServiceState::Upgrading
+                    && matches!(to, HostServiceState::Installed | HostServiceState::Running)
+                {
+                    notice = Some("后台服务已更新");
+                } else if from == HostServiceState::Authorizing
+                    && matches!(to, HostServiceState::Installed | HostServiceState::Running)
+                {
+                    notice = Some("后台服务已准备好");
+                }
+            }
+            HostServiceEvent::ProbeWithRegistration {
+                facts,
+                registration,
+            } => {
+                to = reconcile_facts_with_registration(&facts, &registration);
+                issue = Some(issue_for_facts_with_registration(&facts, to, &registration));
                 if matches!(from, HostServiceState::RepairNeeded)
                     && matches!(to, HostServiceState::Installed | HostServiceState::Running)
                 {
@@ -944,6 +1025,67 @@ fn issue_for_facts(facts: &ServiceFacts, state: HostServiceState) -> HostService
     HostServiceIssue::None
 }
 
+/// Reconcile facts together with the verified SMAppService registration state.
+///
+/// A registered daemon awaiting approval is `NeedsAuthorization` even though
+/// launchd has not loaded it yet. An unknown registration is `RepairNeeded`,
+/// and a loaded launchd job that is not registered through the app's
+/// SMAppService domain is a conflict (also `RepairNeeded`) rather than success.
+pub fn reconcile_facts_with_registration(
+    facts: &ServiceFacts,
+    registration: &ServiceRegistration,
+) -> HostServiceState {
+    if !facts.platform_supported {
+        return HostServiceState::NotInstalled;
+    }
+    match registration {
+        ServiceRegistration::RequiresApproval => HostServiceState::NeedsAuthorization,
+        ServiceRegistration::Unknown(_) => HostServiceState::RepairNeeded,
+        ServiceRegistration::Enabled => {
+            let mut facts = facts.clone();
+            facts.installed = true;
+            reconcile_facts(&facts)
+        }
+        ServiceRegistration::NotRegistered | ServiceRegistration::NotFound => {
+            if facts.loaded || facts.gateway_running {
+                HostServiceState::RepairNeeded
+            } else {
+                let mut facts = facts.clone();
+                facts.installed = false;
+                reconcile_facts(&facts)
+            }
+        }
+    }
+}
+
+fn issue_for_facts_with_registration(
+    facts: &ServiceFacts,
+    state: HostServiceState,
+    registration: &ServiceRegistration,
+) -> HostServiceIssue {
+    match registration {
+        ServiceRegistration::RequiresApproval => HostServiceIssue::None,
+        ServiceRegistration::Unknown(detail) => HostServiceIssue::ProbeUncertain(format!(
+            "SMAppService registration is unknown: {detail}"
+        )),
+        _ => {
+            if state == HostServiceState::RepairNeeded
+                && matches!(
+                    registration,
+                    ServiceRegistration::NotRegistered | ServiceRegistration::NotFound
+                )
+                && (facts.loaded || facts.gateway_running)
+            {
+                HostServiceIssue::ProbeUncertain(
+                    "service is loaded but not registered through the app".into(),
+                )
+            } else {
+                issue_for_facts(facts, state)
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Service plan / plist generation
 // ---------------------------------------------------------------------------
@@ -990,6 +1132,27 @@ impl BundledVersions {
             runtime_version: runtime_version.into(),
         }
     }
+}
+
+/// Compile-time helper/runtime versions. CI packaging may pass
+/// `PROXYBOT_HELPER_VERSION` / `PROXYBOT_RUNTIME_VERSION` to both the app and
+/// helper builds so the authenticated protocol stays aligned; local debug
+/// builds default to the package version. These are fixed build inputs, not
+/// environment variables read at runtime.
+pub fn default_bundled_versions() -> BundledVersions {
+    let helper = option_env!("PROXYBOT_HELPER_VERSION")
+        .unwrap_or(env!("CARGO_PKG_VERSION"))
+        .to_string();
+    let runtime = option_env!("PROXYBOT_RUNTIME_VERSION")
+        .unwrap_or(env!("CARGO_PKG_VERSION"))
+        .to_string();
+    BundledVersions::new(helper, runtime)
+}
+
+/// Helper identity used by the privileged helper executable.
+pub fn build_helper_identity() -> HelperIdentity {
+    let bundled = default_bundled_versions();
+    HelperIdentity::new(bundled.helper_version, bundled.runtime_version)
 }
 
 /// Controlled macOS system authorization request: SMAppService daemon
@@ -1152,6 +1315,7 @@ fn xml_escape(value: &str) -> String {
 pub fn render_helper_plist() -> String {
     let label = xml_escape(HELPER_LABEL);
     let program = xml_escape(HELPER_PROGRAM_RELATIVE);
+    let log = xml_escape(HELPER_LOG_PATH);
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -1161,21 +1325,328 @@ pub fn render_helper_plist() -> String {
     <string>{label}</string>
     <key>BundleProgram</key>
     <string>{program}</string>
-    <key>MachServices</key>
-    <dict>
-        <key>{label}</key>
-        <true/>
-    </dict>
     <key>RunAtLoad</key>
-    <false/>
+    <true/>
     <key>KeepAlive</key>
-    <false/>
+    <true/>
     <key>ProcessType</key>
     <string>Interactive</string>
+    <key>ThrottleInterval</key>
+    <integer>5</integer>
+    <key>StandardOutPath</key>
+    <string>{log}</string>
+    <key>StandardErrorPath</key>
+    <string>{log}</string>
 </dict>
 </plist>
 "#
     )
+}
+
+// ---------------------------------------------------------------------------
+// Pairing secret and authenticated IPC client
+// ---------------------------------------------------------------------------
+
+/// Per-profile pairing secret file. Only the desktop user can read it (mode
+/// 0600); the root helper resolves the same file from the connecting peer's
+/// uid and never exposes the key through IPC or logs.
+pub fn helper_key_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(HELPER_KEY_FILE)
+}
+
+fn validate_pairing_secret(bytes: &[u8]) -> Result<HelperSecret, String> {
+    HelperSecret::from_slice(bytes).map_err(|_| "helper pairing key is invalid".into())
+}
+
+/// Load the pairing secret without creating it. Missing/invalid is an error,
+/// never a reason to generate a throwaway key that would not match the helper.
+pub fn load_helper_secret(data_dir: &Path) -> Result<HelperSecret, String> {
+    let path = helper_key_path(data_dir);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let metadata = std::fs::symlink_metadata(&path)
+            .map_err(|error| format!("helper pairing key is unavailable: {error}"))?;
+        if !metadata.file_type().is_file() {
+            return Err("helper pairing key is not a regular file".into());
+        }
+        if metadata.permissions().mode() & 0o077 != 0 {
+            return Err("helper pairing key permissions are too broad".into());
+        }
+    }
+    let bytes = std::fs::read(&path)
+        .map_err(|error| format!("helper pairing key is unavailable: {error}"))?;
+    validate_pairing_secret(&bytes)
+}
+
+/// Create the pairing secret with mode 0600 if absent, otherwise load and
+/// validate the existing one. Never overwrites an existing key (that would
+/// silently unpair an installed helper).
+pub fn load_or_create_helper_secret(data_dir: &Path) -> Result<HelperSecret, String> {
+    std::fs::create_dir_all(data_dir)
+        .map_err(|error| format!("cannot create profile directory: {error}"))?;
+    let path = helper_key_path(data_dir);
+    if path.exists() {
+        return load_helper_secret(data_dir);
+    }
+    let secret = HelperSecret::generate().map_err(|_| "helper OS random source unavailable")?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    match options.open(&path) {
+        Ok(mut file) => {
+            use std::io::Write as _;
+            // Write the raw 32 key bytes; HelperSecret never renders them.
+            let bytes = secret.to_raw_bytes();
+            file.write_all(&bytes)
+                .and_then(|_| file.sync_all())
+                .map_err(|error| format!("cannot write helper pairing key: {error}"))?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+                    .map_err(|error| format!("cannot secure helper pairing key: {error}"))?;
+            }
+            Ok(secret)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            load_helper_secret(data_dir)
+        }
+        Err(error) => Err(format!("cannot create helper pairing key: {error}")),
+    }
+}
+
+/// Resolve the pairing secret for a connecting peer uid on macOS. The helper
+/// only reads the fixed profile path for that user; requests cannot supply a
+/// path, home directory or key.
+#[cfg(target_os = "macos")]
+pub fn helper_data_dir_for_peer_uid(uid: u32) -> Result<PathBuf, String> {
+    #[repr(C)]
+    struct Passwd {
+        pw_name: *mut std::ffi::c_char,
+        pw_passwd: *mut std::ffi::c_char,
+        pw_uid: u32,
+        pw_gid: u32,
+        pw_change: i64,
+        pw_class: *mut std::ffi::c_char,
+        pw_gecos: *mut std::ffi::c_char,
+        pw_dir: *mut std::ffi::c_char,
+        pw_shell: *mut std::ffi::c_char,
+        pw_expire: i64,
+        pw_fields: i32,
+    }
+    unsafe extern "C" {
+        fn getpwuid(uid: u32) -> *mut Passwd;
+    }
+    let home = {
+        let entry = unsafe { getpwuid(uid) };
+        if entry.is_null() {
+            return Err("cannot resolve helper peer account".into());
+        }
+        let dir = unsafe { (*entry).pw_dir };
+        if dir.is_null() {
+            return Err("helper peer account has no home directory".into());
+        }
+        let cstr = unsafe { std::ffi::CStr::from_ptr(dir) };
+        use std::os::unix::ffi::OsStrExt;
+        PathBuf::from(std::ffi::OsStr::from_bytes(cstr.to_bytes()))
+    };
+    Ok(home
+        .join("Library")
+        .join("Application Support")
+        .join("ProxyBot"))
+}
+
+#[cfg(target_os = "macos")]
+pub fn helper_secret_for_peer_uid(uid: u32) -> Result<HelperSecret, String> {
+    load_helper_secret(&helper_data_dir_for_peer_uid(uid)?)
+}
+
+/// Typed IPC failure: stable code (same codes as the protocol model), optional
+/// helper identity snapshot for version mismatch diagnostics, and a technical
+/// detail that never contains the pairing key or auth token.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelperIpcFailure {
+    pub code: String,
+    pub detail: String,
+    pub status: Option<HelperServiceStatus>,
+}
+
+impl HelperIpcFailure {
+    fn transport(detail: String) -> Self {
+        Self {
+            code: "helper_ipc_unavailable".into(),
+            detail,
+            status: None,
+        }
+    }
+
+    fn protocol(detail: &str) -> Self {
+        Self {
+            code: "helper_ipc_protocol_error".into(),
+            detail: detail.to_string(),
+            status: None,
+        }
+    }
+
+    pub fn is_version_mismatch(&self) -> bool {
+        matches!(
+            self.code.as_str(),
+            "helper_version_mismatch"
+                | "helper_runtime_version_mismatch"
+                | "helper_protocol_mismatch"
+        )
+    }
+}
+
+/// Versions the desktop app expects the helper to match.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelperClientVersions {
+    pub helper_version: String,
+    pub runtime_version: String,
+    pub app_version: String,
+}
+
+impl HelperClientVersions {
+    pub fn new(
+        helper_version: impl Into<String>,
+        runtime_version: impl Into<String>,
+        app_version: impl Into<String>,
+    ) -> Self {
+        Self {
+            helper_version: helper_version.into(),
+            runtime_version: runtime_version.into(),
+            app_version: app_version.into(),
+        }
+    }
+
+    pub fn bundled(bundled: &BundledVersions) -> Self {
+        Self {
+            helper_version: bundled.helper_version.clone(),
+            runtime_version: bundled.runtime_version.clone(),
+            app_version: env!("CARGO_PKG_VERSION").to_string(),
+        }
+    }
+}
+
+fn helper_request_id(now_ms: i64) -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    format!(
+        "req-{}-{}-{}",
+        std::process::id(),
+        now_ms,
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// Current Unix time in milliseconds for request issue times.
+pub fn current_unix_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Send one authenticated, version-bound request over the helper Unix socket
+/// and verify the signed response. Transport/protocol failures map to
+/// [`HelperIpcFailure`]; version mismatches keep the helper's own identity
+/// snapshot so the probe can report "needs upgrade" instead of "unknown".
+#[cfg(unix)]
+pub fn helper_ipc_call_at(
+    socket_path: &Path,
+    secret: &HelperSecret,
+    operation: HelperOperation,
+    versions: &HelperClientVersions,
+    now_ms: i64,
+) -> Result<HelperOutcome, HelperIpcFailure> {
+    use std::io::{Read as _, Write as _};
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+
+    let request_id = helper_request_id(now_ms);
+    let request = HelperRequest::new(
+        operation,
+        versions.helper_version.clone(),
+        versions.runtime_version.clone(),
+        versions.app_version.clone(),
+        request_id.clone(),
+        now_ms,
+    );
+    let envelope = HelperEnvelope::sign(secret, request)
+        .map_err(|_| HelperIpcFailure::protocol("cannot sign helper request"))?;
+    let mut payload = envelope
+        .encode_json()
+        .map_err(|_| HelperIpcFailure::protocol("cannot encode helper request"))?
+        .into_bytes();
+    payload.push(b'\n');
+
+    let mut stream = UnixStream::connect(socket_path).map_err(|error| {
+        HelperIpcFailure::transport(format!("helper IPC connect failed: {error}"))
+    })?;
+    let timeout = Duration::from_millis(HELPER_IPC_TIMEOUT_MS);
+    stream.set_read_timeout(Some(timeout)).map_err(|error| {
+        HelperIpcFailure::transport(format!("helper IPC timeout setup: {error}"))
+    })?;
+    stream.set_write_timeout(Some(timeout)).map_err(|error| {
+        HelperIpcFailure::transport(format!("helper IPC timeout setup: {error}"))
+    })?;
+    stream.write_all(&payload).map_err(|error| {
+        HelperIpcFailure::transport(format!("helper IPC write failed: {error}"))
+    })?;
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+
+    let mut response_bytes = Vec::new();
+    stream
+        .take((HELPER_IPC_MAX_RESPONSE + 1) as u64)
+        .read_to_end(&mut response_bytes)
+        .map_err(|error| HelperIpcFailure::transport(format!("helper IPC read failed: {error}")))?;
+    if response_bytes.len() > HELPER_IPC_MAX_RESPONSE {
+        return Err(HelperIpcFailure::protocol("helper response is too large"));
+    }
+    let text = std::str::from_utf8(&response_bytes)
+        .map_err(|_| HelperIpcFailure::protocol("helper response is not UTF-8"))?
+        .trim();
+    if text.is_empty() {
+        return Err(HelperIpcFailure::protocol("helper returned no response"));
+    }
+    let response = HelperWireResponse::decode_json(text)
+        .map_err(|_| HelperIpcFailure::protocol("helper response is malformed"))?;
+    response
+        .verify(secret)
+        .map_err(|_| HelperIpcFailure::protocol("helper response authentication failed"))?;
+    if response.request_id.as_deref() != Some(request_id.as_str()) {
+        return Err(HelperIpcFailure::protocol(
+            "helper response is bound to a different request",
+        ));
+    }
+    if let Some(error) = &response.error {
+        return Err(HelperIpcFailure {
+            code: error.code.clone(),
+            detail: format!("helper reported {}", error.code),
+            status: response.status.clone(),
+        });
+    }
+    response
+        .outcome(secret)
+        .map_err(|_| HelperIpcFailure::protocol("helper response outcome is invalid"))
+}
+
+#[cfg(not(unix))]
+pub fn helper_ipc_call_at(
+    _socket_path: &Path,
+    _secret: &HelperSecret,
+    _operation: HelperOperation,
+    _versions: &HelperClientVersions,
+    _now_ms: i64,
+) -> Result<HelperOutcome, HelperIpcFailure> {
+    Err(HelperIpcFailure::transport(
+        "helper IPC is only supported on macOS".into(),
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -1243,6 +1714,11 @@ pub enum AuthorizationOutcome {
     Unavailable {
         detail: String,
     },
+    /// The system bridge exists but the operation failed; the detail is a
+    /// technical code/stage and never a privilege escalation hint.
+    Failed {
+        detail: String,
+    },
 }
 
 /// Narrow host boundary. All system effects are injected through this trait so
@@ -1253,23 +1729,312 @@ pub trait HostSystem {
     fn read_text(&self, path: &Path) -> Result<Option<String>, String>;
     fn path_exists(&self, path: &Path) -> Result<bool, String>;
     fn helper_status(&self) -> Result<HelperServiceStatus, String>;
+    /// Detailed helper probe used by the state machine. The default adapts the
+    /// simple `helper_status` so existing fake hosts keep working; the real host
+    /// preserves version-mismatch identity and transport error codes.
+    fn helper_probe(&self) -> Result<HelperServiceStatus, HelperProbeError> {
+        self.helper_status().map_err(|detail| HelperProbeError {
+            code: "helper_ipc_unavailable".into(),
+            detail,
+            status: None,
+        })
+    }
     fn request_system_authorization(
         &self,
         action: SystemAuthorizationAction,
     ) -> AuthorizationOutcome;
+    /// SMAppService registration state. Default `NotRegistered` for old fakes;
+    /// `RealHostSystem` queries the actual ServiceManagement status on macOS.
+    fn service_registration(&self) -> Result<ServiceRegistration, String> {
+        Ok(ServiceRegistration::NotRegistered)
+    }
+    /// Create/validate the per-user pairing key before registering the helper.
+    fn prepare_helper_pairing(&self) -> Result<(), String> {
+        Ok(())
+    }
+    /// True only when `stop_gateway` performs and verifies privileged cleanup
+    /// through the authenticated helper. The app's own unprivileged residual
+    /// reads may then be `Unknown` (permission), but definite residue still
+    /// fails the stop. Fakes default to false so their residual checks remain
+    /// authoritative.
+    fn helper_performs_privileged_cleanup(&self) -> bool {
+        false
+    }
     fn stop_gateway(&self) -> Result<GatewayStopReport, String>;
     fn remove_path(&self, path: &Path) -> Result<(), String>;
 }
 
+/// Verified SMAppService registration state (macOS) or a conservative unknown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ServiceRegistration {
+    /// Registered with launchd but not loaded; starting will load it.
+    NotRegistered,
+    /// Registered and enabled.
+    Enabled,
+    /// Registered but waiting for the user's approval in System Settings.
+    RequiresApproval,
+    /// No daemon plist with this name exists in the signed app bundle.
+    NotFound,
+    /// The registration could not be determined; never treated as success.
+    Unknown(String),
+}
+
+impl ServiceRegistration {
+    pub fn is_enabled(&self) -> bool {
+        matches!(self, Self::Enabled)
+    }
+
+    pub fn requires_approval(&self) -> bool {
+        matches!(self, Self::RequiresApproval)
+    }
+
+    pub fn is_installed(&self) -> bool {
+        matches!(self, Self::Enabled | Self::RequiresApproval)
+    }
+}
+
+/// Error from a detailed helper probe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelperProbeError {
+    pub code: String,
+    pub detail: String,
+    pub status: Option<HelperServiceStatus>,
+}
+
+impl HelperProbeError {
+    pub fn is_version_mismatch(&self) -> bool {
+        matches!(
+            self.code.as_str(),
+            "helper_version_mismatch"
+                | "helper_runtime_version_mismatch"
+                | "helper_protocol_mismatch"
+        )
+    }
+}
+
+/// Thin Objective-C runtime bridge to `SMAppService` (ServiceManagement).
+///
+/// Only the three fixed daemon operations are exposed. There is no generic
+/// message send, no shell, no `sudo`, no LaunchDaemon bootstrap fallback. A
+/// nil/denied/failed ObjC result maps to an explicit failure so the caller can
+/// never present "installed" without a verified probe.
+#[cfg(target_os = "macos")]
+mod macos_bridge {
+    use super::ServiceRegistration;
+    use std::ffi::{CString, c_char, c_void};
+    use std::ptr;
+
+    type Obj = *mut c_void;
+    type MsgSendNoArgStatus = unsafe extern "C" fn(Obj, Obj) -> isize;
+    type MsgSendId = unsafe extern "C" fn(Obj, Obj, Obj) -> Obj;
+    type MsgSendCString = unsafe extern "C" fn(Obj, Obj, *const c_char) -> Obj;
+    type MsgSendBoolErr = unsafe extern "C" fn(Obj, Obj, *mut Obj) -> i8;
+
+    #[link(name = "objc")]
+    unsafe extern "C" {
+        fn objc_getClass(name: *const c_char) -> Obj;
+        fn sel_registerName(name: *const c_char) -> Obj;
+        fn objc_msgSend();
+    }
+
+    #[link(name = "Foundation", kind = "framework")]
+    unsafe extern "C" {}
+    #[link(name = "ServiceManagement", kind = "framework")]
+    unsafe extern "C" {}
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(super) struct BridgeFailure {
+        pub(super) stage: &'static str,
+        pub(super) code: isize,
+    }
+
+    fn selector(name: &str) -> Obj {
+        let c = CString::new(name).expect("static selector");
+        unsafe { sel_registerName(c.as_ptr()) }
+    }
+
+    fn class(name: &str) -> Obj {
+        let c = CString::new(name).expect("static class");
+        unsafe { objc_getClass(c.as_ptr()) }
+    }
+
+    unsafe fn send_id(receiver: Obj, sel: Obj, arg: Obj) -> Obj {
+        let send: MsgSendId = unsafe { std::mem::transmute(objc_msgSend as *const () as usize) };
+        unsafe { send(receiver, sel, arg) }
+    }
+
+    unsafe fn send_cstring(receiver: Obj, sel: Obj, arg: *const c_char) -> Obj {
+        let send: MsgSendCString =
+            unsafe { std::mem::transmute(objc_msgSend as *const () as usize) };
+        unsafe { send(receiver, sel, arg) }
+    }
+
+    unsafe fn send_status(receiver: Obj, sel: Obj) -> isize {
+        let send: MsgSendNoArgStatus =
+            unsafe { std::mem::transmute(objc_msgSend as *const () as usize) };
+        unsafe { send(receiver, sel) }
+    }
+
+    unsafe fn send_bool_error(receiver: Obj, sel: Obj, error: *mut Obj) -> i8 {
+        let send: MsgSendBoolErr =
+            unsafe { std::mem::transmute(objc_msgSend as *const () as usize) };
+        unsafe { send(receiver, sel, error) }
+    }
+
+    unsafe fn daemon_service(plist_name: &'static str) -> Result<Obj, BridgeFailure> {
+        let service_class = class("SMAppService");
+        let string_class = class("NSString");
+        if service_class.is_null() || string_class.is_null() {
+            return Err(BridgeFailure {
+                stage: "objc_class",
+                code: 0,
+            });
+        }
+        let plist = CString::new(plist_name).map_err(|_| BridgeFailure {
+            stage: "plist_name",
+            code: 0,
+        })?;
+        let name = unsafe {
+            send_cstring(
+                string_class,
+                selector("stringWithUTF8String:"),
+                plist.as_ptr(),
+            )
+        };
+        if name.is_null() {
+            return Err(BridgeFailure {
+                stage: "nsstring",
+                code: 0,
+            });
+        }
+        let service =
+            unsafe { send_id(service_class, selector("daemonServiceWithPlistName:"), name) };
+        if service.is_null() {
+            Err(BridgeFailure {
+                stage: "daemon_service",
+                code: 0,
+            })
+        } else {
+            Ok(service)
+        }
+    }
+
+    pub(super) fn registration_status(
+        plist_name: &'static str,
+    ) -> Result<ServiceRegistration, String> {
+        let service = unsafe { daemon_service(plist_name) }
+            .map_err(|failure| format!("SMAppService {} setup failed", failure.stage))?;
+        let raw = unsafe { send_status(service, selector("status")) };
+        Ok(match raw {
+            0 => ServiceRegistration::NotRegistered,
+            1 => ServiceRegistration::Enabled,
+            2 => ServiceRegistration::RequiresApproval,
+            3 => ServiceRegistration::NotFound,
+            other => {
+                ServiceRegistration::Unknown(format!("unrecognised SMAppService status {other}"))
+            }
+        })
+    }
+
+    fn error_code(error: Obj) -> isize {
+        if error.is_null() {
+            0
+        } else {
+            unsafe { send_status(error, selector("code")) }
+        }
+    }
+
+    pub(super) fn register_daemon(plist_name: &'static str) -> Result<(), BridgeFailure> {
+        let service = unsafe { daemon_service(plist_name) }.map_err(|failure| failure)?;
+        let mut error: Obj = ptr::null_mut();
+        let ok =
+            unsafe { send_bool_error(service, selector("registerAndReturnError:"), &mut error) };
+        if ok != 0 {
+            Ok(())
+        } else {
+            Err(BridgeFailure {
+                stage: "register",
+                code: error_code(error),
+            })
+        }
+    }
+
+    pub(super) fn unregister_daemon(plist_name: &'static str) -> Result<(), BridgeFailure> {
+        let service = unsafe { daemon_service(plist_name) }.map_err(|failure| failure)?;
+        let mut error: Obj = ptr::null_mut();
+        let ok =
+            unsafe { send_bool_error(service, selector("unregisterAndReturnError:"), &mut error) };
+        if ok != 0 {
+            Ok(())
+        } else {
+            Err(BridgeFailure {
+                stage: "unregister",
+                code: error_code(error),
+            })
+        }
+    }
+}
+
 /// Real host. It never runs `sudo`, a terminal, or an arbitrary privileged
-/// shell. Probes use allowlisted read-only/system commands; system
-/// authorization/helper IPC honestly return `BLOCKED` until the macOS bridge
-/// is implemented.
-pub struct RealHostSystem;
+/// shell. Probes use allowlisted read-only/system commands; privileged state
+/// changes go through SMAppService and the authenticated helper IPC only.
+pub struct RealHostSystem {
+    data_dir: PathBuf,
+    socket_path: PathBuf,
+    versions: HelperClientVersions,
+}
 
 impl RealHostSystem {
     pub fn new() -> Self {
-        Self
+        Self::with_data_dir(proxybot_engine::platform::data_dir())
+    }
+
+    pub fn with_data_dir(data_dir: impl Into<PathBuf>) -> Self {
+        Self::with_bundled(data_dir, &default_bundled_versions())
+    }
+
+    pub fn with_bundled(data_dir: impl Into<PathBuf>, bundled: &BundledVersions) -> Self {
+        Self {
+            data_dir: data_dir.into(),
+            socket_path: PathBuf::from(HELPER_SOCKET_PATH),
+            versions: HelperClientVersions::bundled(bundled),
+        }
+    }
+
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
+    }
+
+    pub fn helper_socket_path(&self) -> &Path {
+        &self.socket_path
+    }
+
+    /// Ask the installed helper to start the transparent gateway through the
+    /// authenticated protocol. Returns only on success; any transport/version/
+    /// operation failure is an error the caller reports without claiming start.
+    pub fn request_start_gateway(&self) -> Result<(), String> {
+        #[cfg(unix)]
+        {
+            let secret = load_helper_secret(&self.data_dir)?;
+            match helper_ipc_call_at(
+                &self.socket_path,
+                &secret,
+                HelperOperation::StartTransparentGateway,
+                &self.versions,
+                current_unix_ms(),
+            ) {
+                Ok(HelperOutcome::Started) | Ok(HelperOutcome::AlreadyRunning) => Ok(()),
+                Ok(_) => Err("helper returned an unexpected start outcome".into()),
+                Err(failure) => Err(format!(
+                    "helper start failed ({}): {}",
+                    failure.code, failure.detail
+                )),
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            Err("gateway start is only supported on macOS".into())
+        }
     }
 }
 
@@ -1320,33 +2085,167 @@ impl HostSystem for RealHostSystem {
     }
 
     fn helper_status(&self) -> Result<HelperServiceStatus, String> {
-        Err(BLOCKED_HELPER_IPC.to_string())
+        self.helper_probe()
+            .map_err(|error| format!("{}: {}", error.code, error.detail))
+    }
+
+    fn helper_probe(&self) -> Result<HelperServiceStatus, HelperProbeError> {
+        let secret = load_helper_secret(&self.data_dir).map_err(|detail| HelperProbeError {
+            code: "helper_pairing_unavailable".into(),
+            detail,
+            status: None,
+        })?;
+        let now_ms = current_unix_ms();
+        match helper_ipc_call_at(
+            &self.socket_path,
+            &secret,
+            HelperOperation::QueryStatus,
+            &self.versions,
+            now_ms,
+        ) {
+            Ok(HelperOutcome::Status(status)) => Ok(status),
+            Ok(_) => Err(HelperProbeError {
+                code: "helper_ipc_protocol_error".into(),
+                detail: "helper returned a non-status outcome for a status query".into(),
+                status: None,
+            }),
+            Err(failure) => Err(HelperProbeError {
+                code: failure.code,
+                detail: failure.detail,
+                status: failure.status,
+            }),
+        }
+    }
+
+    fn service_registration(&self) -> Result<ServiceRegistration, String> {
+        #[cfg(target_os = "macos")]
+        {
+            macos_bridge::registration_status(HELPER_PLIST_NAME)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            Ok(ServiceRegistration::NotFound)
+        }
+    }
+
+    fn prepare_helper_pairing(&self) -> Result<(), String> {
+        load_or_create_helper_secret(&self.data_dir).map(|_| ())
+    }
+
+    fn helper_performs_privileged_cleanup(&self) -> bool {
+        cfg!(unix)
     }
 
     fn request_system_authorization(
         &self,
         action: SystemAuthorizationAction,
     ) -> AuthorizationOutcome {
-        AuthorizationOutcome::Unavailable {
-            detail: format!(
-                "{BLOCKED_SYSTEM_AUTHORIZATION} (action={})",
-                action.internal_name()
-            ),
+        #[cfg(target_os = "macos")]
+        {
+            let status = match macos_bridge::registration_status(HELPER_PLIST_NAME) {
+                Ok(status) => status,
+                Err(detail) => {
+                    return AuthorizationOutcome::Failed {
+                        detail: format!("{} ({detail})", action.internal_name()),
+                    };
+                }
+            };
+            if matches!(status, ServiceRegistration::Unknown(_)) {
+                return AuthorizationOutcome::Failed {
+                    detail: format!("{} (registration status unknown)", action.internal_name()),
+                };
+            }
+            let bridge_failure = |failure: macos_bridge::BridgeFailure| {
+                if failure.code == 1 || failure.code == 2 {
+                    AuthorizationOutcome::Denied
+                } else {
+                    AuthorizationOutcome::Failed {
+                        detail: format!(
+                            "SMAppService {} failed (stage={}, code={})",
+                            action.internal_name(),
+                            failure.stage,
+                            failure.code
+                        ),
+                    }
+                }
+            };
+            match action {
+                SystemAuthorizationAction::RegisterDaemon => match status {
+                    ServiceRegistration::Enabled => AuthorizationOutcome::Authorized,
+                    ServiceRegistration::RequiresApproval => {
+                        AuthorizationOutcome::UserInteractionRequired
+                    }
+                    ServiceRegistration::NotRegistered | ServiceRegistration::NotFound => {
+                        match macos_bridge::register_daemon(HELPER_PLIST_NAME) {
+                            Ok(()) => AuthorizationOutcome::Authorized,
+                            Err(failure) => bridge_failure(failure),
+                        }
+                    }
+                    ServiceRegistration::Unknown(_) => AuthorizationOutcome::Failed {
+                        detail: format!("{} (registration status unknown)", action.internal_name()),
+                    },
+                },
+                SystemAuthorizationAction::UpgradeDaemon => {
+                    // Never unregister the working old daemon before the new
+                    // registration succeeds: a failed/denied upgrade must leave
+                    // the previously usable helper registered. `register`
+                    // refreshes the existing registration on success.
+                    match macos_bridge::register_daemon(HELPER_PLIST_NAME) {
+                        Ok(()) => AuthorizationOutcome::Authorized,
+                        Err(failure) => bridge_failure(failure),
+                    }
+                }
+                SystemAuthorizationAction::UnregisterDaemon => match status {
+                    ServiceRegistration::Enabled | ServiceRegistration::RequiresApproval => {
+                        match macos_bridge::unregister_daemon(HELPER_PLIST_NAME) {
+                            Ok(()) => AuthorizationOutcome::Authorized,
+                            Err(failure) => bridge_failure(failure),
+                        }
+                    }
+                    ServiceRegistration::NotRegistered | ServiceRegistration::NotFound => {
+                        AuthorizationOutcome::Authorized
+                    }
+                    ServiceRegistration::Unknown(_) => AuthorizationOutcome::Failed {
+                        detail: format!("{} (registration status unknown)", action.internal_name()),
+                    },
+                },
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = action;
+            AuthorizationOutcome::Unavailable {
+                detail: format!(
+                    "{BLOCKED_SYSTEM_AUTHORIZATION} (action={})",
+                    action.internal_name()
+                ),
+            }
         }
     }
 
     fn stop_gateway(&self) -> Result<GatewayStopReport, String> {
-        #[cfg(target_os = "macos")]
+        #[cfg(unix)]
         {
-            use proxybot_engine::gateway::run::{GatewayStopOutcome, stop};
-            match stop() {
-                Ok(GatewayStopOutcome::NotRunning) => Ok(GatewayStopReport::NotRunning),
-                Ok(GatewayStopOutcome::AlreadyStopped) => Ok(GatewayStopReport::AlreadyStopped),
-                Ok(GatewayStopOutcome::Stopped { .. }) => Ok(GatewayStopReport::Stopped),
-                Err(error) => Err(format!("{error:#}")),
+            let secret = load_helper_secret(&self.data_dir).map_err(|detail| {
+                format!("privileged stop requires the installed helper: {detail}")
+            })?;
+            match helper_ipc_call_at(
+                &self.socket_path,
+                &secret,
+                HelperOperation::StopTransparentGateway,
+                &self.versions,
+                current_unix_ms(),
+            ) {
+                Ok(HelperOutcome::Stopped) => Ok(GatewayStopReport::Stopped),
+                Ok(HelperOutcome::AlreadyStopped) => Ok(GatewayStopReport::AlreadyStopped),
+                Ok(_) => Err("helper returned an unexpected stop outcome".into()),
+                Err(failure) => Err(format!(
+                    "privileged stop failed ({}): {}",
+                    failure.code, failure.detail
+                )),
             }
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(unix))]
         {
             Err("gateway stop is only supported on macOS".into())
         }
@@ -2262,37 +3161,46 @@ pub fn collect_residual_report(
 // Probe
 // ---------------------------------------------------------------------------
 
-/// Probe installation/runtime facts using the injected host.
+/// Probe installation/runtime facts including SMAppService registration.
 ///
-/// A missing launchctl job is `installed = false`. A launchctl failure that is
-/// not a definite "not found" is `Unknown`. The helper status query failing
-/// means `helper_reachable = false` (never "assume current"); residual checks
-/// run only when the gateway is not reported running.
-pub fn probe_host_service(
+/// A missing launchctl job with no registration is `installed = false`. A
+/// launchctl failure that is not a definite "not found" is `Unknown`. The
+/// helper status query failing means `helper_reachable = false`; a version
+/// mismatch keeps the helper's own identity snapshot so the state is
+/// `NeedsUpgrade`, not `Unknown`. Residual checks run only when the helper is
+/// loaded or the gateway is reported running.
+pub fn probe_host_service_detailed(
     host: &dyn HostSystem,
     _paths: &HelperPaths,
     bundled: &BundledVersions,
     ports: HostServicePorts,
-) -> ProbeOutcome {
+) -> DetailedProbeOutcome {
     if !host.is_macos() {
-        return ProbeOutcome::Observed(ServiceFacts {
-            platform_supported: false,
-            installed: false,
-            loaded: false,
-            helper_reachable: false,
-            gateway_running: false,
-            installed_protocol_version: None,
-            installed_helper_version: None,
-            installed_runtime_version: None,
-            bundled_helper_version: bundled.helper_version.clone(),
-            bundled_runtime_version: bundled.runtime_version.clone(),
-            residual: ResidualReport::clean(),
+        return DetailedProbeOutcome::Observed(HostServiceProbeReport {
+            facts: ServiceFacts {
+                platform_supported: false,
+                installed: false,
+                loaded: false,
+                helper_reachable: false,
+                gateway_running: false,
+                installed_protocol_version: None,
+                installed_helper_version: None,
+                installed_runtime_version: None,
+                bundled_helper_version: bundled.helper_version.clone(),
+                bundled_runtime_version: bundled.runtime_version.clone(),
+                residual: ResidualReport::clean(),
+            },
+            registration: ServiceRegistration::NotFound,
         });
     }
 
+    let registration = match host.service_registration() {
+        Ok(registration) => registration,
+        Err(detail) => return DetailedProbeOutcome::Unknown { detail },
+    };
     let loaded = match launchctl_loaded(host, HELPER_LABEL) {
         Ok(loaded) => loaded,
-        Err(detail) => return ProbeOutcome::Unknown { detail },
+        Err(detail) => return DetailedProbeOutcome::Unknown { detail },
     };
 
     let (
@@ -2302,7 +3210,7 @@ pub fn probe_host_service(
         installed_runtime_version,
         gateway_running,
     ) = if loaded {
-        match host.helper_status() {
+        match host.helper_probe() {
             Ok(status) => (
                 true,
                 Some(status.protocol_version),
@@ -2310,14 +3218,25 @@ pub fn probe_host_service(
                 Some(status.runtime_version),
                 status.gateway_running,
             ),
+            Err(error) if error.is_version_mismatch() => match error.status {
+                Some(status) => (
+                    true,
+                    Some(status.protocol_version),
+                    Some(status.helper_version),
+                    Some(status.runtime_version),
+                    status.gateway_running,
+                ),
+                None => (false, None, None, None, false),
+            },
             Err(_) => (false, None, None, None, false),
         }
     } else {
         (false, None, None, None, false)
     };
 
+    let installed = loaded || registration.is_installed();
     // Residual checks are only meaningful/owned when the helper service is
-    // installed (or the gateway reports running). On a fresh Mac the app is not
+    // loaded (or the gateway reports running). On a fresh Mac the app is not
     // privileged to read pf state, and treating an unreadable pf as residue
     // would misreport a first-run install as "needs repair". Stop/uninstall
     // execute the explicit residual report before probing.
@@ -2327,19 +3246,37 @@ pub fn probe_host_service(
         collect_residual_report(host, ResidualScope::StopGateway, ports)
     };
 
-    ProbeOutcome::Observed(ServiceFacts {
-        platform_supported: true,
-        installed: loaded,
-        loaded,
-        helper_reachable,
-        gateway_running,
-        installed_protocol_version,
-        installed_helper_version,
-        installed_runtime_version,
-        bundled_helper_version: bundled.helper_version.clone(),
-        bundled_runtime_version: bundled.runtime_version.clone(),
-        residual,
+    DetailedProbeOutcome::Observed(HostServiceProbeReport {
+        facts: ServiceFacts {
+            platform_supported: true,
+            installed,
+            loaded,
+            helper_reachable,
+            gateway_running,
+            installed_protocol_version,
+            installed_helper_version,
+            installed_runtime_version,
+            bundled_helper_version: bundled.helper_version.clone(),
+            bundled_runtime_version: bundled.runtime_version.clone(),
+            residual,
+        },
+        registration,
     })
+}
+
+/// Legacy/plain probe used by existing callers and tests; keeps only facts.
+/// New code that drives the controller should use `probe_host_service_detailed`
+/// so `RequiresApproval` is distinguished from "not installed".
+pub fn probe_host_service(
+    host: &dyn HostSystem,
+    paths: &HelperPaths,
+    bundled: &BundledVersions,
+    ports: HostServicePorts,
+) -> ProbeOutcome {
+    match probe_host_service_detailed(host, paths, bundled, ports) {
+        DetailedProbeOutcome::Observed(report) => ProbeOutcome::Observed(report.facts),
+        DetailedProbeOutcome::Unknown { detail } => ProbeOutcome::Unknown { detail },
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2396,6 +3333,7 @@ pub fn data_items(data_dir: &Path) -> Vec<DataItem> {
         item(DataCategory::History, "history.sqlite-shm"),
         item(DataCategory::Configuration, "gateway.json"),
         item(DataCategory::Configuration, "quic-policy"),
+        item(DataCategory::Configuration, HELPER_KEY_FILE),
     ]
 }
 
@@ -2451,6 +3389,39 @@ pub struct UninstallOutcome {
     pub data: DataDisposition,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecoveryTrigger {
+    SystemWake,
+    NetworkChanged(NetworkChange),
+    HelperCrashed,
+    UncleanShutdown,
+}
+
+/// Result of a real recovery attempt. `Recovered` maps onto the controller's
+/// `RecoveryCompleted` event, `Observed`/`NeedsAuthorization` onto a detailed
+/// probe, and `Failed` onto `ProbeFailed` (never an optimistic Running).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RecoveryOutcome {
+    Recovered {
+        gateway_running: bool,
+        residual: ResidualReport,
+        facts: ServiceFacts,
+        registration: ServiceRegistration,
+    },
+    NeedsAuthorization {
+        detail: String,
+        report: HostServiceProbeReport,
+    },
+    Observed {
+        report: HostServiceProbeReport,
+    },
+    Failed {
+        step: &'static str,
+        detail: String,
+        residual: ResidualReport,
+    },
+}
+
 pub struct HostServiceExecutor<'a> {
     host: &'a dyn HostSystem,
 }
@@ -2469,19 +3440,28 @@ impl<'a> HostServiceExecutor<'a> {
         probe_host_service(self.host, paths, bundled, ports)
     }
 
-    pub fn residual_report(&self, scope: ResidualScope, ports: HostServicePorts) -> ResidualReport {
-        collect_residual_report(self.host, scope, ports)
-    }
-
-    fn probe_observed(
+    pub fn probe_detailed(
         &self,
         paths: &HelperPaths,
         bundled: &BundledVersions,
         ports: HostServicePorts,
-    ) -> Result<ServiceFacts, ServiceOperationOutcome> {
-        match self.probe(paths, bundled, ports) {
-            ProbeOutcome::Observed(facts) => Ok(facts),
-            ProbeOutcome::Unknown { detail } => Err(ServiceOperationOutcome::Failed {
+    ) -> DetailedProbeOutcome {
+        probe_host_service_detailed(self.host, paths, bundled, ports)
+    }
+
+    pub fn residual_report(&self, scope: ResidualScope, ports: HostServicePorts) -> ResidualReport {
+        collect_residual_report(self.host, scope, ports)
+    }
+
+    fn probe_observed_detailed(
+        &self,
+        paths: &HelperPaths,
+        bundled: &BundledVersions,
+        ports: HostServicePorts,
+    ) -> Result<HostServiceProbeReport, ServiceOperationOutcome> {
+        match self.probe_detailed(paths, bundled, ports) {
+            DetailedProbeOutcome::Observed(report) => Ok(report),
+            DetailedProbeOutcome::Unknown { detail } => Err(ServiceOperationOutcome::Failed {
                 step: "probe",
                 detail,
                 residual: self.residual_report(ResidualScope::StopGateway, ports),
@@ -2508,6 +3488,11 @@ impl<'a> HostServiceExecutor<'a> {
             AuthorizationOutcome::Unavailable { detail } => {
                 Some(ServiceOperationOutcome::Blocked { detail })
             }
+            AuthorizationOutcome::Failed { detail } => Some(ServiceOperationOutcome::Failed {
+                step: "system-authorization",
+                detail,
+                residual: ResidualReport::clean(),
+            }),
         }
     }
 
@@ -2517,10 +3502,11 @@ impl<'a> HostServiceExecutor<'a> {
         bundled: &BundledVersions,
         ports: HostServicePorts,
     ) -> Option<(HostServiceState, ServiceFacts)> {
-        let facts = match self.probe(paths, bundled, ports) {
-            ProbeOutcome::Observed(facts) => facts,
-            ProbeOutcome::Unknown { .. } => return None,
+        let report = match self.probe_detailed(paths, bundled, ports) {
+            DetailedProbeOutcome::Observed(report) => report,
+            DetailedProbeOutcome::Unknown { .. } => return None,
         };
+        let facts = report.facts;
         if !facts.installed
             || !facts.helper_reachable
             || !facts.residual.is_clean()
@@ -2528,7 +3514,7 @@ impl<'a> HostServiceExecutor<'a> {
         {
             return None;
         }
-        let state = reconcile_facts(&facts);
+        let state = reconcile_facts_with_registration(&facts, &report.registration);
         if matches!(
             state,
             HostServiceState::Installed | HostServiceState::Running
@@ -2546,14 +3532,19 @@ impl<'a> HostServiceExecutor<'a> {
         ports: HostServicePorts,
         step: &'static str,
     ) -> ServiceOperationOutcome {
-        match self.probe(paths, bundled, ports) {
-            ProbeOutcome::Observed(facts) => {
-                let state = reconcile_facts(&facts);
+        match self.probe_detailed(paths, bundled, ports) {
+            DetailedProbeOutcome::Observed(report) => {
+                let facts = report.facts;
+                let state = reconcile_facts_with_registration(&facts, &report.registration);
                 if matches!(
                     state,
                     HostServiceState::Installed | HostServiceState::Running
                 ) {
                     ServiceOperationOutcome::Completed { state, facts }
+                } else if state == HostServiceState::NeedsAuthorization {
+                    ServiceOperationOutcome::NeedsAuthorization {
+                        detail: "macOS is waiting for the user to allow the background service in System Settings".into(),
+                    }
                 } else {
                     let residual = facts.residual.clone();
                     ServiceOperationOutcome::Failed {
@@ -2566,7 +3557,7 @@ impl<'a> HostServiceExecutor<'a> {
                     }
                 }
             }
-            ProbeOutcome::Unknown { detail } => ServiceOperationOutcome::Failed {
+            DetailedProbeOutcome::Unknown { detail } => ServiceOperationOutcome::Failed {
                 step,
                 detail,
                 residual: self.residual_report(ResidualScope::StopGateway, ports),
@@ -2609,11 +3600,25 @@ impl<'a> HostServiceExecutor<'a> {
         bundled: &BundledVersions,
         ports: HostServicePorts,
     ) -> ServiceOperationOutcome {
+        if let Err(detail) = self.host.prepare_helper_pairing() {
+            return ServiceOperationOutcome::Failed {
+                step: "prepare-helper-pairing",
+                detail,
+                residual: ResidualReport::clean(),
+            };
+        }
         if let Some(failed) = self.verify_bundled(paths) {
             return failed;
         }
         if let Some((state, facts)) = self.verify_installed_current(paths, bundled, ports) {
             return ServiceOperationOutcome::Completed { state, facts };
+        }
+        if let DetailedProbeOutcome::Observed(report) = self.probe_detailed(paths, bundled, ports) {
+            if report.registration.requires_approval() {
+                return ServiceOperationOutcome::NeedsAuthorization {
+                    detail: "macOS is waiting for the user to allow the background service in System Settings".into(),
+                };
+            }
         }
         match self.stop_idempotent(paths, bundled, ports) {
             ServiceOperationOutcome::Completed { .. } => {}
@@ -2636,13 +3641,21 @@ impl<'a> HostServiceExecutor<'a> {
         bundled: &BundledVersions,
         ports: HostServicePorts,
     ) -> ServiceOperationOutcome {
+        if let Err(detail) = self.host.prepare_helper_pairing() {
+            return ServiceOperationOutcome::Failed {
+                step: "prepare-helper-pairing",
+                detail,
+                residual: ResidualReport::clean(),
+            };
+        }
         if let Some(failed) = self.verify_bundled(paths) {
             return failed;
         }
-        let facts = match self.probe_observed(paths, bundled, ports) {
-            Ok(facts) => facts,
+        let report = match self.probe_observed_detailed(paths, bundled, ports) {
+            Ok(report) => report,
             Err(outcome) => return outcome,
         };
+        let facts = report.facts;
         if !facts.installed {
             return ServiceOperationOutcome::Failed {
                 step: "verify-installed",
@@ -2650,16 +3663,21 @@ impl<'a> HostServiceExecutor<'a> {
                 residual: facts.residual,
             };
         }
+        let state = reconcile_facts_with_registration(&facts, &report.registration);
         if facts.helper_reachable
             && facts.residual.is_clean()
             && facts.versions_match()
             && matches!(
-                reconcile_facts(&facts),
+                state,
                 HostServiceState::Installed | HostServiceState::Running
             )
         {
-            let state = reconcile_facts(&facts);
             return ServiceOperationOutcome::Completed { state, facts };
+        }
+        if report.registration.requires_approval() {
+            return ServiceOperationOutcome::NeedsAuthorization {
+                detail: "macOS is waiting for the user to allow the background service in System Settings".into(),
+            };
         }
         match self.stop_idempotent(paths, bundled, ports) {
             ServiceOperationOutcome::Completed { .. } => {}
@@ -2683,6 +3701,23 @@ impl<'a> HostServiceExecutor<'a> {
         bundled: &BundledVersions,
         ports: HostServicePorts,
     ) -> ServiceOperationOutcome {
+        let pre_stop = self.probe_detailed(paths, bundled, ports);
+        // Fresh install path: the helper is not registered, the gateway is not
+        // running and no gateway state exists, so there is nothing of ours to
+        // clean. Unprivileged pf reads on a fresh Mac would otherwise report
+        // "unknown" (chicken-and-egg before the helper exists).
+        if let DetailedProbeOutcome::Observed(report) = &pre_stop {
+            if !report.facts.installed
+                && !report.facts.gateway_running
+                && matches!(read_gateway_state(self.host), GatewayStateRead::Absent)
+            {
+                let state = reconcile_facts_with_registration(&report.facts, &report.registration);
+                return ServiceOperationOutcome::Completed {
+                    state,
+                    facts: report.facts.clone(),
+                };
+            }
+        }
         if let Err(detail) = self.host.stop_gateway() {
             return ServiceOperationOutcome::Failed {
                 step: "stop-gateway",
@@ -2690,21 +3725,10 @@ impl<'a> HostServiceExecutor<'a> {
                 residual: self.residual_report(ResidualScope::StopGateway, ports),
             };
         }
-        // Fresh install path: the helper is not registered, the gateway is not
-        // running and no gateway state exists, so there is nothing of ours to
-        // clean. Unprivileged pf reads on a fresh Mac would otherwise report
-        // "unknown" (chicken-and-egg before the helper exists).
-        if let ProbeOutcome::Observed(facts) = self.probe(paths, bundled, ports) {
-            if !facts.installed
-                && !facts.gateway_running
-                && matches!(read_gateway_state(self.host), GatewayStateRead::Absent)
-            {
-                let state = reconcile_facts(&facts);
-                return ServiceOperationOutcome::Completed { state, facts };
-            }
-        }
         let residual = self.residual_report(ResidualScope::StopGateway, ports);
-        if !residual.is_clean() {
+        let trusted_helper_cleanup =
+            self.host.helper_performs_privileged_cleanup() && residual.present_count() == 0;
+        if !residual.is_clean() && !trusted_helper_cleanup {
             return ServiceOperationOutcome::Failed {
                 step: "cleanup-network",
                 detail: "network settings are still present or could not be verified after stop"
@@ -2712,14 +3736,20 @@ impl<'a> HostServiceExecutor<'a> {
                 residual,
             };
         }
-        match self.probe(paths, bundled, ports) {
-            ProbeOutcome::Observed(facts) => {
+        match self.probe_detailed(paths, bundled, ports) {
+            DetailedProbeOutcome::Observed(report) => {
+                let mut facts = report.facts;
                 if facts.gateway_running {
                     return ServiceOperationOutcome::Failed {
                         step: "verify-stop",
                         detail: "gateway still reports running after stop".into(),
                         residual: facts.residual.clone(),
                     };
+                }
+                if trusted_helper_cleanup && facts.residual.present_count() == 0 {
+                    // Root helper verified owned-state cleanup; the app's
+                    // unprivileged reads may be Unknown (permission only).
+                    facts.residual = ResidualReport::clean();
                 }
                 if !facts.residual.is_clean() {
                     return ServiceOperationOutcome::Failed {
@@ -2728,10 +3758,10 @@ impl<'a> HostServiceExecutor<'a> {
                         residual: facts.residual.clone(),
                     };
                 }
-                let state = reconcile_facts(&facts);
+                let state = reconcile_facts_with_registration(&facts, &report.registration);
                 ServiceOperationOutcome::Completed { state, facts }
             }
-            ProbeOutcome::Unknown { detail } => ServiceOperationOutcome::Failed {
+            DetailedProbeOutcome::Unknown { detail } => ServiceOperationOutcome::Failed {
                 step: "verify-stop",
                 detail,
                 residual,
@@ -2769,6 +3799,31 @@ impl<'a> HostServiceExecutor<'a> {
             };
         }
         let residual = self.residual_report(ResidualScope::UninstallService, ports);
+        let trusted_helper_cleanup =
+            self.host.helper_performs_privileged_cleanup() && residual.present_count() == 0;
+        match self.host.service_registration() {
+            Ok(ServiceRegistration::NotRegistered) | Ok(ServiceRegistration::NotFound) => {}
+            Ok(ServiceRegistration::Enabled) | Ok(ServiceRegistration::RequiresApproval) => {
+                return UninstallOutcome {
+                    service: ServiceOperationOutcome::Failed {
+                        step: "verify-uninstall",
+                        detail: "background service is still registered with the system".into(),
+                        residual,
+                    },
+                    data: DataDisposition::not_applied(policy),
+                };
+            }
+            Ok(ServiceRegistration::Unknown(detail)) | Err(detail) => {
+                return UninstallOutcome {
+                    service: ServiceOperationOutcome::Failed {
+                        step: "verify-uninstall",
+                        detail,
+                        residual,
+                    },
+                    data: DataDisposition::not_applied(policy),
+                };
+            }
+        }
         match launchctl_loaded(self.host, HELPER_LABEL) {
             Ok(false) => {}
             Ok(true) => {
@@ -2792,7 +3847,7 @@ impl<'a> HostServiceExecutor<'a> {
                 };
             }
         }
-        if !residual.is_clean() {
+        if !residual.is_clean() && !trusted_helper_cleanup {
             return UninstallOutcome {
                 service: ServiceOperationOutcome::Failed {
                     step: "verify-uninstall",
@@ -2813,15 +3868,15 @@ impl<'a> HostServiceExecutor<'a> {
                 data,
             };
         }
-        match self.probe(paths, bundled, ports) {
-            ProbeOutcome::Observed(facts) => UninstallOutcome {
+        match self.probe_detailed(paths, bundled, ports) {
+            DetailedProbeOutcome::Observed(report) => UninstallOutcome {
                 service: ServiceOperationOutcome::Completed {
                     state: HostServiceState::Uninstalled,
-                    facts,
+                    facts: report.facts,
                 },
                 data,
             },
-            ProbeOutcome::Unknown { detail } => UninstallOutcome {
+            DetailedProbeOutcome::Unknown { detail } => UninstallOutcome {
                 service: ServiceOperationOutcome::Failed {
                     step: "verify-uninstall",
                     detail,
@@ -2877,6 +3932,178 @@ impl<'a> HostServiceExecutor<'a> {
             }
         }
     }
+
+    /// Real recovery wiring for sleep/wake, network (including LAN IP) changes,
+    /// helper crashes and unclean app/helper shutdown. The helper process is
+    /// kept alive by launchd (`KeepAlive`); this method waits for the verified
+    /// probe rather than assuming restart, and never falls back to sudo/terminal.
+    pub fn recover(
+        &self,
+        trigger: RecoveryTrigger,
+        paths: &HelperPaths,
+        bundled: &BundledVersions,
+        ports: HostServicePorts,
+    ) -> RecoveryOutcome {
+        let report = match self.probe_observed_detailed(paths, bundled, ports) {
+            Ok(report) => report,
+            Err(ServiceOperationOutcome::Failed {
+                step,
+                detail,
+                residual,
+                ..
+            }) => {
+                return RecoveryOutcome::Failed {
+                    step,
+                    detail,
+                    residual,
+                };
+            }
+            Err(ServiceOperationOutcome::Blocked { detail }) => {
+                return RecoveryOutcome::Failed {
+                    step: "recovery-blocked",
+                    detail,
+                    residual: ResidualReport::clean(),
+                };
+            }
+            Err(_) => {
+                return RecoveryOutcome::Failed {
+                    step: "probe",
+                    detail: "unexpected probe outcome during recovery".into(),
+                    residual: ResidualReport::clean(),
+                };
+            }
+        };
+        let state = reconcile_facts_with_registration(&report.facts, &report.registration);
+        let healthy = matches!(
+            state,
+            HostServiceState::Installed | HostServiceState::Running
+        ) && report.facts.helper_reachable
+            && report.facts.residual.is_clean()
+            && report.facts.versions_match();
+
+        match trigger {
+            RecoveryTrigger::HelperCrashed => {
+                if healthy {
+                    RecoveryOutcome::Recovered {
+                        gateway_running: report.facts.gateway_running,
+                        residual: ResidualReport::clean(),
+                        facts: report.facts,
+                        registration: report.registration,
+                    }
+                } else if state == HostServiceState::NeedsAuthorization {
+                    RecoveryOutcome::NeedsAuthorization {
+                        detail: "background service is waiting for system approval".into(),
+                        report,
+                    }
+                } else {
+                    RecoveryOutcome::Failed {
+                        step: "helper-restart",
+                        detail: format!(
+                            "helper did not become reachable after its crash (observed state {})",
+                            state.internal_name()
+                        ),
+                        residual: ResidualReport::clean(),
+                    }
+                }
+            }
+            RecoveryTrigger::SystemWake | RecoveryTrigger::NetworkChanged(_) => match state {
+                HostServiceState::Installed | HostServiceState::Running if healthy => {
+                    RecoveryOutcome::Recovered {
+                        gateway_running: report.facts.gateway_running,
+                        residual: ResidualReport::clean(),
+                        facts: report.facts,
+                        registration: report.registration,
+                    }
+                }
+                HostServiceState::NeedsAuthorization => RecoveryOutcome::NeedsAuthorization {
+                    detail: "background service is waiting for system approval".into(),
+                    report,
+                },
+                HostServiceState::NeedsUpgrade => RecoveryOutcome::Observed { report },
+                _ if report.facts.gateway_running || !report.facts.residual.is_clean() => {
+                    match self.stop_idempotent(paths, bundled, ports) {
+                        ServiceOperationOutcome::Completed { facts, .. } => {
+                            RecoveryOutcome::Recovered {
+                                gateway_running: false,
+                                residual: facts.residual.clone(),
+                                facts,
+                                registration: report.registration,
+                            }
+                        }
+                        ServiceOperationOutcome::Failed {
+                            step,
+                            detail,
+                            residual,
+                        } => RecoveryOutcome::Failed {
+                            step,
+                            detail,
+                            residual,
+                        },
+                        ServiceOperationOutcome::NeedsAuthorization { detail } => {
+                            RecoveryOutcome::NeedsAuthorization { detail, report }
+                        }
+                        ServiceOperationOutcome::Blocked { detail } => RecoveryOutcome::Failed {
+                            step: "recovery-blocked",
+                            detail,
+                            residual: ResidualReport::clean(),
+                        },
+                        ServiceOperationOutcome::AuthorizationDenied => RecoveryOutcome::Failed {
+                            step: "recovery-authorization",
+                            detail: "system authorization was denied".into(),
+                            residual: ResidualReport::clean(),
+                        },
+                    }
+                }
+                _ => RecoveryOutcome::Observed { report },
+            },
+            RecoveryTrigger::UncleanShutdown => match state {
+                HostServiceState::Installed | HostServiceState::Running if healthy => {
+                    RecoveryOutcome::Recovered {
+                        gateway_running: report.facts.gateway_running,
+                        residual: ResidualReport::clean(),
+                        facts: report.facts,
+                        registration: report.registration,
+                    }
+                }
+                HostServiceState::NeedsAuthorization => RecoveryOutcome::NeedsAuthorization {
+                    detail: "background service is waiting for system approval".into(),
+                    report,
+                },
+                _ => match self.stop_idempotent(paths, bundled, ports) {
+                    ServiceOperationOutcome::Completed { facts, .. } => {
+                        RecoveryOutcome::Recovered {
+                            gateway_running: false,
+                            residual: facts.residual.clone(),
+                            facts,
+                            registration: report.registration,
+                        }
+                    }
+                    ServiceOperationOutcome::Failed {
+                        step,
+                        detail,
+                        residual,
+                    } => RecoveryOutcome::Failed {
+                        step,
+                        detail,
+                        residual,
+                    },
+                    ServiceOperationOutcome::NeedsAuthorization { detail } => {
+                        RecoveryOutcome::NeedsAuthorization { detail, report }
+                    }
+                    ServiceOperationOutcome::Blocked { detail } => RecoveryOutcome::Failed {
+                        step: "recovery-blocked",
+                        detail,
+                        residual: ResidualReport::clean(),
+                    },
+                    ServiceOperationOutcome::AuthorizationDenied => RecoveryOutcome::Failed {
+                        step: "recovery-authorization",
+                        detail: "system authorization was denied".into(),
+                        residual: ResidualReport::clean(),
+                    },
+                },
+            },
+        }
+    }
 }
 
 impl fmt::Debug for HostServiceExecutor<'_> {
@@ -2904,6 +4131,10 @@ mod tests {
         texts: RefCell<HashMap<String, Result<Option<String>, String>>>,
         paths: RefCell<HashMap<String, Result<bool, String>>>,
         helper: RefCell<Result<HelperServiceStatus, String>>,
+        registration: RefCell<ServiceRegistration>,
+        helper_probe_error: RefCell<Option<HelperProbeError>>,
+        unregister_registration: RefCell<Option<ServiceRegistration>>,
+        privileged_cleanup: Cell<bool>,
         authorization: RefCell<AuthorizationOutcome>,
         authorized_helper: RefCell<Option<HelperServiceStatus>>,
         unregister_command: RefCell<Option<Result<CommandOutput, String>>>,
@@ -2971,6 +4202,10 @@ mod tests {
                 texts: RefCell::new(HashMap::new()),
                 paths: RefCell::new(HashMap::new()),
                 helper: RefCell::new(Err(BLOCKED_HELPER_IPC.to_string())),
+                registration: RefCell::new(ServiceRegistration::NotRegistered),
+                helper_probe_error: RefCell::new(None),
+                unregister_registration: RefCell::new(None),
+                privileged_cleanup: Cell::new(false),
                 authorization: RefCell::new(AuthorizationOutcome::Unavailable {
                     detail: BLOCKED_SYSTEM_AUTHORIZATION.to_string(),
                 }),
@@ -3041,9 +4276,11 @@ mod tests {
                     Some(status) => *self.helper.borrow_mut() = Ok(status),
                     None => *self.helper.borrow_mut() = Err(BLOCKED_HELPER_IPC.to_string()),
                 }
+                *self.registration.borrow_mut() = ServiceRegistration::Enabled;
             } else {
                 self.set_command(&launchctl_key(HELPER_LABEL), not_found(HELPER_LABEL));
                 *self.helper.borrow_mut() = Err(BLOCKED_HELPER_IPC.to_string());
+                *self.registration.borrow_mut() = ServiceRegistration::NotRegistered;
             }
         }
 
@@ -3116,6 +4353,29 @@ mod tests {
             self.helper.borrow().clone()
         }
 
+        fn service_registration(&self) -> Result<ServiceRegistration, String> {
+            Ok(self.registration.borrow().clone())
+        }
+
+        fn helper_probe(&self) -> Result<HelperServiceStatus, HelperProbeError> {
+            if let Some(error) = self.helper_probe_error.borrow().clone() {
+                return Err(error);
+            }
+            self.helper_status().map_err(|detail| HelperProbeError {
+                code: "helper_ipc_unavailable".into(),
+                detail,
+                status: None,
+            })
+        }
+
+        fn prepare_helper_pairing(&self) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn helper_performs_privileged_cleanup(&self) -> bool {
+            self.privileged_cleanup.get()
+        }
+
         fn request_system_authorization(
             &self,
             action: SystemAuthorizationAction,
@@ -3132,6 +4392,7 @@ mod tests {
                                 ok_cmd("service = {\n\tstate = running\n}\n"),
                             );
                             *self.helper.borrow_mut() = Ok(status);
+                            *self.registration.borrow_mut() = ServiceRegistration::Enabled;
                         }
                     }
                     SystemAuthorizationAction::UnregisterDaemon => {
@@ -3141,6 +4402,11 @@ mod tests {
                         };
                         self.set_command(&launchctl_key(HELPER_LABEL), result);
                         *self.helper.borrow_mut() = Err(BLOCKED_HELPER_IPC.to_string());
+                        *self.registration.borrow_mut() = self
+                            .unregister_registration
+                            .borrow()
+                            .clone()
+                            .unwrap_or(ServiceRegistration::NotRegistered);
                     }
                 }
             }
@@ -3677,10 +4943,17 @@ mod tests {
         assert!(xml.contains(&format!(
             "<key>BundleProgram</key>\n    <string>{HELPER_PROGRAM_RELATIVE}</string>"
         )));
-        assert!(xml.contains("<key>MachServices</key>"));
-        assert!(xml.contains("<key>RunAtLoad</key>\n    <false/>"));
-        assert!(xml.contains("<key>KeepAlive</key>\n    <false/>"));
+        assert!(!xml.contains("<key>MachServices</key>"));
+        assert!(xml.contains("<key>RunAtLoad</key>\n    <true/>"));
+        assert!(xml.contains("<key>KeepAlive</key>\n    <true/>"));
+        assert!(xml.contains(&format!(
+            "<key>StandardOutPath</key>\n    <string>{HELPER_LOG_PATH}</string>"
+        )));
+        assert!(xml.contains(&format!(
+            "<key>StandardErrorPath</key>\n    <string>{HELPER_LOG_PATH}</string>"
+        )));
         assert!(!xml.contains("ProgramArguments"));
+        assert!(!xml.contains("MachServices"));
         assert!(!xml.contains("sudo"));
         assert!(!xml.contains("/bin/sh"));
         assert_eq!(xml, render_helper_plist());
@@ -4403,5 +5676,408 @@ mod tests {
             other => panic!("expected observed unsupported, got {other:?}"),
         }
         assert!(fake.command_calls().is_empty());
+    }
+
+    // ---------- registration / pairing / rollback / recovery tests ----------
+
+    #[test]
+    fn registration_requires_approval_and_unknown_are_distinguished_from_not_installed() {
+        let paths = test_paths();
+        let fake = FakeHost::healthy(&paths);
+        *fake.registration.borrow_mut() = ServiceRegistration::RequiresApproval;
+        let report = match probe_host_service_detailed(
+            &fake,
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        ) {
+            DetailedProbeOutcome::Observed(report) => report,
+            other => panic!("expected observed, got {other:?}"),
+        };
+        assert!(report.facts.installed);
+        assert_eq!(
+            reconcile_facts_with_registration(&report.facts, &report.registration),
+            HostServiceState::NeedsAuthorization
+        );
+        let mut controller = HostServiceController::new();
+        let transition = controller.apply_detailed_probe(DetailedProbeOutcome::Observed(report));
+        assert_eq!(transition.to, HostServiceState::NeedsAuthorization);
+        assert_eq!(
+            transition.view.primary.as_ref().map(|button| button.label),
+            Some("授权后台服务")
+        );
+
+        let fake = FakeHost::healthy(&paths);
+        *fake.registration.borrow_mut() =
+            ServiceRegistration::Unknown("status query failed".into());
+        let report = match probe_host_service_detailed(
+            &fake,
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        ) {
+            DetailedProbeOutcome::Observed(report) => report,
+            other => panic!("expected observed, got {other:?}"),
+        };
+        assert_eq!(
+            reconcile_facts_with_registration(&report.facts, &report.registration),
+            HostServiceState::RepairNeeded
+        );
+        let mut controller = HostServiceController::new();
+        let transition = controller.apply_detailed_probe(DetailedProbeOutcome::Observed(report));
+        assert_eq!(transition.to, HostServiceState::RepairNeeded);
+        assert!(transition.view.message.contains("无法确认后台服务状态"));
+    }
+
+    #[test]
+    fn probe_version_mismatch_identity_maps_to_needs_upgrade_without_fake_success() {
+        let paths = test_paths();
+        let fake = FakeHost::healthy(&paths);
+        let mut old = ok_status(false);
+        old.helper_version = "0.9.0".into();
+        fake.set_loaded(true, Some(old.clone()));
+        *fake.helper_probe_error.borrow_mut() = Some(HelperProbeError {
+            code: "helper_version_mismatch".into(),
+            detail: "helper reported helper_version_mismatch".into(),
+            status: Some(old),
+        });
+        let report = match probe_host_service_detailed(
+            &fake,
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        ) {
+            DetailedProbeOutcome::Observed(report) => report,
+            other => panic!("expected observed, got {other:?}"),
+        };
+        assert!(report.facts.helper_reachable);
+        assert_eq!(
+            report.facts.installed_helper_version.as_deref(),
+            Some("0.9.0")
+        );
+        assert_eq!(
+            reconcile_facts_with_registration(&report.facts, &report.registration),
+            HostServiceState::NeedsUpgrade
+        );
+
+        let outcome = HostServiceExecutor::new(&fake).install(
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        );
+        assert!(
+            !matches!(outcome, ServiceOperationOutcome::Completed { .. }),
+            "version-mismatched helper must never be reported as installed/current"
+        );
+    }
+
+    #[test]
+    fn pairing_key_is_created_once_private_and_reloads() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "proxybot-helper-pairing-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).expect("temp dir");
+        let first = load_or_create_helper_secret(&temp_dir).expect("create secret");
+        let second = load_or_create_helper_secret(&temp_dir).expect("reload secret");
+        assert_eq!(first, second);
+        let path = helper_key_path(&temp_dir);
+        assert_eq!(
+            std::fs::read(&path).expect("key bytes"),
+            first.to_raw_bytes()
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&path)
+                .expect("metadata")
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mode, 0o600);
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644))
+                .expect("loosen for test");
+            assert!(load_helper_secret(&temp_dir).is_err());
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+                .expect("restore");
+        }
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn upgrade_denied_keeps_old_helper_registered_and_usable() {
+        let paths = test_paths();
+        let fake = FakeHost::healthy(&paths);
+        let mut old = ok_status(false);
+        old.helper_version = "0.9.0".into();
+        fake.set_loaded(true, Some(old));
+        fake.set_authorization(AuthorizationOutcome::Denied);
+        *fake.authorized_helper.borrow_mut() = Some(ok_status(false));
+        let outcome = HostServiceExecutor::new(&fake).upgrade(
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        );
+        assert_eq!(outcome, ServiceOperationOutcome::AuthorizationDenied);
+        assert_eq!(fake.auth_call_count(), 1);
+        assert_eq!(*fake.registration.borrow(), ServiceRegistration::Enabled);
+        let report = match probe_host_service_detailed(
+            &fake,
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        ) {
+            DetailedProbeOutcome::Observed(report) => report,
+            other => panic!("expected observed, got {other:?}"),
+        };
+        assert!(report.facts.helper_reachable);
+        assert_eq!(
+            report.facts.installed_helper_version.as_deref(),
+            Some("0.9.0")
+        );
+        assert_eq!(
+            reconcile_facts_with_registration(&report.facts, &report.registration),
+            HostServiceState::NeedsUpgrade
+        );
+    }
+
+    #[test]
+    fn upgrade_verification_failure_keeps_old_helper_and_reports_failure() {
+        let paths = test_paths();
+        let fake = FakeHost::healthy(&paths);
+        let mut old = ok_status(false);
+        old.helper_version = "0.9.0".into();
+        fake.set_loaded(true, Some(old.clone()));
+        fake.set_authorization(AuthorizationOutcome::Authorized);
+        // The system registration call "succeeds" but the old helper is still
+        // the one answering (upgrade not actually applied).
+        *fake.authorized_helper.borrow_mut() = Some(old);
+        let outcome = HostServiceExecutor::new(&fake).upgrade(
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        );
+        match outcome {
+            ServiceOperationOutcome::Failed { step, detail, .. } => {
+                assert_eq!(step, "verify-upgrade");
+                assert!(detail.contains("not confirmed"));
+            }
+            other => panic!("expected failed verification, got {other:?}"),
+        }
+        assert_eq!(*fake.registration.borrow(), ServiceRegistration::Enabled);
+        let report = match probe_host_service_detailed(
+            &fake,
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        ) {
+            DetailedProbeOutcome::Observed(report) => report,
+            other => panic!("expected observed, got {other:?}"),
+        };
+        assert!(report.facts.helper_reachable);
+        assert_eq!(
+            report.facts.installed_helper_version.as_deref(),
+            Some("0.9.0")
+        );
+        assert_eq!(
+            reconcile_facts_with_registration(&report.facts, &report.registration),
+            HostServiceState::NeedsUpgrade
+        );
+    }
+
+    #[test]
+    fn helper_crash_recovery_requires_verified_helper() {
+        let paths = test_paths();
+        let fake = FakeHost::healthy(&paths);
+        fake.set_loaded(true, None);
+        let outcome = HostServiceExecutor::new(&fake).recover(
+            RecoveryTrigger::HelperCrashed,
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        );
+        match outcome {
+            RecoveryOutcome::Failed { step, .. } => assert_eq!(step, "helper-restart"),
+            other => panic!("expected failed helper restart, got {other:?}"),
+        }
+
+        fake.set_loaded(true, Some(ok_status(true)));
+        let outcome = HostServiceExecutor::new(&fake).recover(
+            RecoveryTrigger::HelperCrashed,
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        );
+        match outcome {
+            RecoveryOutcome::Recovered {
+                gateway_running, ..
+            } => assert!(gateway_running),
+            other => panic!("expected recovered after restart, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn wake_and_lan_ip_change_recovery_keeps_running_gateway_honest() {
+        let paths = test_paths();
+        for trigger in [
+            RecoveryTrigger::SystemWake,
+            RecoveryTrigger::NetworkChanged(NetworkChange::WifiWiredSwitch),
+            RecoveryTrigger::NetworkChanged(NetworkChange::LanIpChanged),
+        ] {
+            let fake = FakeHost::healthy(&paths);
+            fake.set_loaded(true, Some(ok_status(true)));
+            let outcome = HostServiceExecutor::new(&fake).recover(
+                trigger,
+                &paths,
+                &bundled(),
+                HostServicePorts::new(8089),
+            );
+            match outcome {
+                RecoveryOutcome::Recovered {
+                    gateway_running,
+                    residual,
+                    ..
+                } => {
+                    assert!(gateway_running);
+                    assert!(residual.is_clean());
+                }
+                other => panic!("expected recovered running, got {other:?}"),
+            }
+
+            let fake = FakeHost::healthy(&paths);
+            fake.set_loaded(true, Some(ok_status(false)));
+            let outcome = HostServiceExecutor::new(&fake).recover(
+                trigger,
+                &paths,
+                &bundled(),
+                HostServicePorts::new(8089),
+            );
+            match outcome {
+                RecoveryOutcome::Recovered {
+                    gateway_running, ..
+                } => assert!(!gateway_running),
+                other => panic!("expected recovered stopped, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn unclean_shutdown_recovery_cleans_or_reports_failure() {
+        let paths = test_paths();
+        let fake = FakeHost::healthy(&paths);
+        fake.set_loaded(true, Some(ok_status(false)));
+        let outcome = HostServiceExecutor::new(&fake).recover(
+            RecoveryTrigger::UncleanShutdown,
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        );
+        assert!(matches!(
+            outcome,
+            RecoveryOutcome::Recovered {
+                gateway_running: false,
+                ..
+            }
+        ));
+
+        let fake = FakeHost::healthy(&paths);
+        fake.set_loaded(true, Some(ok_status(false)));
+        fake.set_state_json(r#"{"previous_forwarding":"0","pf_active":false}"#);
+        fake.set_command("/usr/sbin/sysctl -n net.inet.ip.forwarding", ok_cmd("1\n"));
+        let outcome = HostServiceExecutor::new(&fake).recover(
+            RecoveryTrigger::UncleanShutdown,
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        );
+        match outcome {
+            RecoveryOutcome::Failed { step, residual, .. } => {
+                assert_eq!(step, "cleanup-network");
+                assert!(!residual.is_clean());
+            }
+            other => panic!("expected failed cleanup, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn privileged_helper_stop_trusts_root_verified_cleanup_only_without_residue() {
+        let paths = test_paths();
+        let fake = FakeHost::healthy(&paths);
+        fake.set_loaded(true, Some(ok_status(true)));
+        fake.set_stop(Ok(GatewayStopReport::Stopped));
+        fake.privileged_cleanup.set(true);
+        for anchor in PF_ANCHORS {
+            fake.set_command(
+                &format!("/sbin/pfctl -a {anchor} -s rules"),
+                failed_cmd("pfctl: /dev/pf: Permission denied"),
+            );
+        }
+        fake.set_command(
+            "/usr/sbin/sysctl -n net.inet.ip.forwarding",
+            failed_cmd("sysctl: permission denied"),
+        );
+        let outcome = HostServiceExecutor::new(&fake).stop_idempotent(
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        );
+        match outcome {
+            ServiceOperationOutcome::Completed { state, facts } => {
+                assert_eq!(state, HostServiceState::Installed);
+                assert!(facts.residual.is_clean());
+            }
+            other => panic!("expected helper-verified clean stop, got {other:?}"),
+        }
+
+        // Definite residue (not merely an unreadable pfctl) still fails even
+        // when the helper claims privileged cleanup.
+        let fake = FakeHost::healthy(&paths);
+        fake.set_loaded(true, Some(ok_status(true)));
+        fake.set_stop(Ok(GatewayStopReport::Stopped));
+        fake.privileged_cleanup.set(true);
+        fake.set_state_json(r#"{"previous_forwarding":"0","pf_active":false}"#);
+        fake.set_command("/usr/sbin/sysctl -n net.inet.ip.forwarding", ok_cmd("1\n"));
+        let outcome = HostServiceExecutor::new(&fake).stop_idempotent(
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+        );
+        assert!(matches!(
+            outcome,
+            ServiceOperationOutcome::Failed {
+                step: "cleanup-network",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn uninstall_registration_verification_failure_does_not_delete_data() {
+        let paths = test_paths();
+        let temp_dir = std::env::temp_dir().join(format!(
+            "proxybot-host-service-test-reg-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).expect("temp dir");
+        let fake = FakeHost::healthy(&paths);
+        fake.set_loaded(true, Some(ok_status(false)));
+        fake.set_authorization(AuthorizationOutcome::Authorized);
+        *fake.unregister_registration.borrow_mut() = Some(ServiceRegistration::Enabled);
+        let outcome = HostServiceExecutor::new(&fake).uninstall(
+            &paths,
+            &bundled(),
+            HostServicePorts::new(8089),
+            &temp_dir,
+            DataRetentionPolicy::DeleteData,
+        );
+        match outcome.service {
+            ServiceOperationOutcome::Failed { step, .. } => assert_eq!(step, "verify-uninstall"),
+            other => panic!("expected verify failure, got {other:?}"),
+        }
+        assert!(!outcome.data.applied);
+        assert!(fake.removed.borrow().is_empty());
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

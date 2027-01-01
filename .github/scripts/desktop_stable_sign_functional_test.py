@@ -44,7 +44,7 @@ IDENTITY = "Developer ID Application: ProxyBot Fake (FAKE123456)"
 TAG = "desktop-v0.0.2"
 VERSION = "0.0.2"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
-NESTED_NAMES = ("proxybot", "sing-box")
+NESTED_NAMES = ("proxybot", "sing-box", "ProxyBotHelper")
 
 FAKE_TOOLS = {
     "security": r'''#!/usr/bin/env python3
@@ -252,9 +252,11 @@ def build_fixtures(work: Path) -> dict[str, Path]:
     synthetic_arm64_executable(binary, b"desktop-fixture\n")
     host_program = work / "bin/proxybot"
     singbox_program = work / "bin/sing-box"
+    helper_program = work / "bin/ProxyBotHelper"
     host_program.parent.mkdir(parents=True, exist_ok=True)
     synthetic_arm64_executable(host_program, b"gateway-host-fixture\n")
     synthetic_arm64_executable(singbox_program, b"singbox-fixture\n")
+    synthetic_arm64_executable(helper_program, b"privileged-helper-fixture\n")
     runtime_manifest = work / "bundled-runtime.manifest.json"
     gen = run([sys.executable, str(RUNTIME_CHECKER), "generate",
                "--gateway-host-program", str(host_program),
@@ -271,7 +273,8 @@ def build_fixtures(work: Path) -> dict[str, Path]:
         info.size = len(data)
         archive.addfile(info, io.BytesIO(data))
     return {"inventory": inv_dir, "binary": binary, "host": host_program,
-            "singbox": singbox_program, "manifest": runtime_manifest,
+            "singbox": singbox_program, "helper": helper_program,
+            "manifest": runtime_manifest,
             "source_archive": source_archive}
 
 
@@ -291,6 +294,7 @@ def sign_phase(args: argparse.Namespace) -> int:
                     "--binary", str(fixtures["binary"]),
                     "--gateway-host-program", str(fixtures["host"]),
                     "--singbox-program", str(fixtures["singbox"]),
+                    "--helper-program", str(fixtures["helper"]),
                     "--runtime-manifest", str(fixtures["manifest"]),
                     "--singbox-source-archive", str(fixtures["source_archive"]),
                     "--inventory-dir", str(fixtures["inventory"]),
@@ -303,7 +307,7 @@ def sign_phase(args: argparse.Namespace) -> int:
         events = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines() if line]
         signs = [Path(e["path"]).name if not Path(e["path"]).name.endswith(".app") else BUNDLE_NAME
                  for e in events if e["op"] == "sign"]
-        expected_order = ["proxybot", "sing-box", BUNDLE_NAME]
+        expected_order = ["proxybot", "sing-box", "ProxyBotHelper", BUNDLE_NAME]
         require(signs == expected_order, f"codesign sign order {signs} != {expected_order}")
 
         manifest = json.loads((out_dir / "release-manifest.json").read_text(encoding="utf-8"))
@@ -328,11 +332,53 @@ def sign_phase(args: argparse.Namespace) -> int:
             members = tar.getmembers()
             require(all(m.isreg() for m in members), "archive contains non-regular entry")
             tar.extractall(extract, filter="data")
+        archive_modes = {m.name: m.mode for m in members}
+        for executable_rel in (
+            f"{BUNDLE_NAME}/Contents/MacOS/ProxyBot",
+            f"{BUNDLE_NAME}/Contents/Resources/bin/proxybot",
+            f"{BUNDLE_NAME}/Contents/Resources/bin/sing-box",
+            f"{BUNDLE_NAME}/Contents/Library/HelperTools/ProxyBotHelper",
+        ):
+            require(bool(archive_modes.get(executable_rel, 0) & 0o111),
+                    f"archive lost executable mode: {executable_rel}")
         resources = extract / BUNDLE_NAME / "Contents/Resources"
         signed_host = (resources / "bin/proxybot").read_bytes()
         signed_singbox = (resources / "bin/sing-box").read_bytes()
+        signed_helper = (
+            extract / BUNDLE_NAME / "Contents/Library/HelperTools/ProxyBotHelper"
+        ).read_bytes()
         require(b"FAKE_CODESIGN_SIGNATURE" in signed_host and b"FAKE_CODESIGN_SIGNATURE" in signed_singbox,
                 "nested binaries were not signed before archiving")
+        require(b"FAKE_CODESIGN_SIGNATURE" in signed_helper,
+                "privileged helper was not signed before archiving")
+        helper_plist_path = (
+            extract
+            / BUNDLE_NAME
+            / "Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist"
+        )
+        require(helper_plist_path.is_file(), "helper LaunchDaemon plist missing from signed bundle")
+        helper_plist_text = helper_plist_path.read_text(encoding="utf-8")
+        require(
+            "com.proxybot.desktop.helper" in helper_plist_text
+            and "Contents/Library/HelperTools/ProxyBotHelper" in helper_plist_text
+            and "<key>RunAtLoad</key>" in helper_plist_text
+            and "<key>KeepAlive</key>" in helper_plist_text,
+            "helper LaunchDaemon plist content differs from the fixed contract",
+        )
+        helper_meta = manifest["bundle"].get("helperProgram") or {}
+        require(
+            helper_meta.get("path")
+            == f"{BUNDLE_NAME}/Contents/Library/HelperTools/ProxyBotHelper"
+            and helper_meta.get("plistPath")
+            == f"{BUNDLE_NAME}/Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist"
+            and helper_meta.get("kind") == "bundled-privileged-helper"
+            and helper_meta.get("sha256") == sha256_bytes(signed_helper)
+            and helper_meta.get("bytes") == len(signed_helper)
+            and helper_meta.get("executable") is True
+            and helper_meta.get("plistSha256") == sha256_file(helper_plist_path)
+            and helper_meta.get("plistBytes") == helper_plist_path.stat().st_size,
+            f"release manifest helper metadata binding invalid: {helper_meta!r}",
+        )
         runtime_manifest_path = resources / "runtime/bundled-runtime.manifest.json"
         runtime_manifest = json.loads(runtime_manifest_path.read_text(encoding="utf-8"))
         by_name = {item["name"]: item for item in runtime_manifest["components"]}
@@ -364,7 +410,7 @@ def sign_phase(args: argparse.Namespace) -> int:
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(json.dumps({"phase": "sign", "passed": True, **metadata},
                                               indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        print("DESKTOP_STABLE_FUNCTIONAL_SIGN_OK nested_order=proxybot,sing-box,app "
+        print("DESKTOP_STABLE_FUNCTIONAL_SIGN_OK nested_order=proxybot,sing-box,ProxyBotHelper,app "
               "runtime_manifest_regenerated=true tamper_suite=phase2 fake_tools_only=true")
         return 0
     finally:
@@ -476,6 +522,17 @@ def verify_downloaded_phase(args: argparse.Namespace) -> int:
             p = root / BUNDLE_NAME / "Contents/Resources/bin/sing-box"
             p.write_bytes(p.read_bytes() + b"tampered")
         expect_fail("nested-binary-inner-tamper", "bundled runtime", lambda d: rewrite_archive_and_bindings(d, nested_binary_tamper))
+
+        def helper_binary_tamper(root: Path) -> None:
+            p = root / BUNDLE_NAME / "Contents/Library/HelperTools/ProxyBotHelper"
+            p.write_bytes(p.read_bytes() + b"tampered-helper")
+        expect_fail("helper-binary-inner-tamper", "privileged helper", lambda d: rewrite_archive_and_bindings(d, helper_binary_tamper))
+
+        def helper_plist_tamper(root: Path) -> None:
+            p = root / BUNDLE_NAME / "Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist"
+            p.write_text(p.read_text(encoding="utf-8").replace("<key>KeepAlive</key>", "<key>Disabled</key>"),
+                         encoding="utf-8")
+        expect_fail("helper-plist-inner-tamper", "helper plist", lambda d: rewrite_archive_and_bindings(d, helper_plist_tamper))
 
         def gpl_tamper(root: Path) -> None:
             for rel in ("licenses/SING-BOX-GPL-3.0.txt",

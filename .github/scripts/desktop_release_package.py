@@ -58,6 +58,15 @@ SINGBOX_BUNDLE_PATH = f"{APP_NAME}.app/Contents/Resources/bin/sing-box"
 SINGBOX_KIND = "bundled-sing-box-runtime"
 SINGBOX_SOURCE_ARCHIVE_KIND = "bundled-sing-box-source"
 SINGBOX_FIXTURE_KIND = "contract-test-only-fixture"
+HELPER_LABEL = "com.proxybot.desktop.helper"
+HELPER_PLIST_NAME = "com.proxybot.desktop.helper.plist"
+HELPER_PROGRAM_RELATIVE = "Contents/Library/HelperTools/ProxyBotHelper"
+HELPER_PLIST_RELATIVE = f"Contents/Library/LaunchDaemons/{HELPER_PLIST_NAME}"
+HELPER_BUNDLE_PATH = f"{APP_NAME}.app/{HELPER_PROGRAM_RELATIVE}"
+HELPER_PLIST_BUNDLE_PATH = f"{APP_NAME}.app/{HELPER_PLIST_RELATIVE}"
+HELPER_KIND = "bundled-privileged-helper"
+HELPER_FIXTURE_KIND = "contract-test-only-fixture"
+HELPER_LOG_PATH = "/Library/Logs/ProxyBot/helper.log"
 RUNTIME_PIN_PATH = DESKTOP / "runtime" / "bundled-runtime.pin.json"
 RUNTIME_MANIFEST_RESOURCE_PATH = "runtime/bundled-runtime.manifest.json"
 RUNTIME_MANIFEST_BUNDLE_PATH = f"{APP_NAME}.app/Contents/Resources/{RUNTIME_MANIFEST_RESOURCE_PATH}"
@@ -108,6 +117,8 @@ REQUIRED_APP = [
     f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}",
     f"{APP_NAME}.app/Contents/_CodeSignature/CodeResources",
     GATEWAY_HOST_BUNDLE_PATH,
+    HELPER_BUNDLE_PATH,
+    HELPER_PLIST_BUNDLE_PATH,
     f"{APP_NAME}.app/Contents/Resources/LICENSE",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_NOTICES.md",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_LICENSES.md",
@@ -147,11 +158,48 @@ def allowed_singbox_kinds() -> set[str]:
     return kinds
 
 
+def allowed_helper_kinds() -> set[str]:
+    kinds = {HELPER_KIND}
+    if os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1":
+        kinds.add(HELPER_FIXTURE_KIND)
+    return kinds
+
+
 def allowed_source_archive_kinds() -> set[str]:
     kinds = {SINGBOX_SOURCE_ARCHIVE_KIND}
     if os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1":
         kinds.add(SINGBOX_FIXTURE_KIND)
     return kinds
+
+
+def render_helper_plist() -> bytes:
+    """Fixed helper LaunchDaemon plist, byte-identical to
+    desktop/src/host_service.rs::render_helper_plist()."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+        '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        '<plist version="1.0">\n'
+        "<dict>\n"
+        "    <key>Label</key>\n"
+        f"    <string>{HELPER_LABEL}</string>\n"
+        "    <key>BundleProgram</key>\n"
+        f"    <string>{HELPER_PROGRAM_RELATIVE}</string>\n"
+        "    <key>RunAtLoad</key>\n"
+        "    <true/>\n"
+        "    <key>KeepAlive</key>\n"
+        "    <true/>\n"
+        "    <key>ProcessType</key>\n"
+        "    <string>Interactive</string>\n"
+        "    <key>ThrottleInterval</key>\n"
+        "    <integer>5</integer>\n"
+        "    <key>StandardOutPath</key>\n"
+        f"    <string>{HELPER_LOG_PATH}</string>\n"
+        "    <key>StandardErrorPath</key>\n"
+        f"    <string>{HELPER_LOG_PATH}</string>\n"
+        "</dict>\n"
+        "</plist>\n"
+    ).encode("utf-8")
 
 
 def load_runtime_pin() -> dict:
@@ -181,7 +229,7 @@ def adhoc_sign_preview_bundle(app: Path) -> str:
         if not codesign_path.is_file():
             fail("macOS Preview requires /usr/bin/codesign for ad-hoc bundle signing")
         sign = subprocess.run(
-            [str(codesign_path), "--force", "--sign", "-", "--identifier", EXPECTED_BUNDLE_ID,
+            [str(codesign_path), "--force", "--deep", "--sign", "-", "--identifier", EXPECTED_BUNDLE_ID,
              "--timestamp=none", str(app)],
             capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
         )
@@ -427,6 +475,7 @@ def make_deterministic_tar(archive: Path, root: Path, names: list[str]) -> None:
                             f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}",
                             GATEWAY_HOST_BUNDLE_PATH,
                             SINGBOX_BUNDLE_PATH,
+                            HELPER_BUNDLE_PATH,
                         }
                         else 0o644
                     )
@@ -591,6 +640,34 @@ def package(args: argparse.Namespace) -> int:
             "(arm64 pinned sing-box runtime at Resources/bin/sing-box)"
         )
     singbox_bytes = singbox_bundle.read_bytes()
+    helper_arg = getattr(args, "helper_program", None)
+    helper_bundle = output / HELPER_BUNDLE_PATH
+    helper_bundle.parent.mkdir(parents=True, exist_ok=True)
+    if helper_arg:
+        helper_source = Path(helper_arg)
+        if not helper_source.is_file():
+            fail(f"bundled privileged helper program not found: {helper_source}")
+        validate_macho_arm64(helper_source, "bundled privileged helper")
+        copy_file(helper_source, helper_bundle, mode=0o755)
+        helper_kind = HELPER_KIND
+    elif fake_mode:
+        # Contract-test-only arm64 Mach-O header fixture.
+        helper_bundle.write_bytes(
+            struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 0, 0, 0, 0)
+        )
+        helper_bundle.chmod(0o755)
+        helper_kind = HELPER_FIXTURE_KIND
+    else:
+        fail(
+            "macOS Preview packaging requires --helper-program "
+            "(arm64 privileged ProxyBotHelper at Contents/Library/HelperTools/ProxyBotHelper)"
+        )
+    helper_bytes = helper_bundle.read_bytes()
+    helper_plist_bytes = render_helper_plist()
+    helper_plist_path = output / HELPER_PLIST_BUNDLE_PATH
+    helper_plist_path.parent.mkdir(parents=True, exist_ok=True)
+    helper_plist_path.write_bytes(helper_plist_bytes)
+    helper_plist_path.chmod(0o644)
     copy_file(REPO / "LICENSE", output / "LICENSE")
     copy_file(REPO / "LICENSE", resources / "LICENSE")
     inventory_dir = Path(args.inventory_dir)
@@ -769,6 +846,16 @@ def package(args: argparse.Namespace) -> int:
                 "sha256": sha256_bytes(singbox_bytes),
                 "bytes": len(singbox_bytes),
                 "executable": True,
+            },
+            "helperProgram": {
+                "path": HELPER_BUNDLE_PATH,
+                "kind": helper_kind,
+                "sha256": sha256_bytes(helper_bytes),
+                "bytes": len(helper_bytes),
+                "executable": True,
+                "plistPath": HELPER_PLIST_BUNDLE_PATH,
+                "plistSha256": sha256_bytes(helper_plist_bytes),
+                "plistBytes": len(helper_plist_bytes),
             },
             "bundledRuntime": {
                 "manifest": RUNTIME_MANIFEST_BUNDLE_PATH,
@@ -1038,6 +1125,28 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
     host_bytes = host_meta["bytes"]
     runtime_pin = load_runtime_pin()
     runtime_meta = validate_bundled_runtime_metadata(bundle, runtime_pin, version)
+    helper_meta = bundle.get("helperProgram")
+    if (
+        not isinstance(helper_meta, dict)
+        or helper_meta.get("path") != HELPER_BUNDLE_PATH
+        or helper_meta.get("kind") not in allowed_helper_kinds()
+        or helper_meta.get("executable") is not True
+        or not isinstance(helper_meta.get("bytes"), int)
+        or helper_meta.get("bytes", 0) <= 0
+        or not isinstance(helper_meta.get("sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", helper_meta["sha256"])
+        or helper_meta.get("plistPath") != HELPER_PLIST_BUNDLE_PATH
+        or not isinstance(helper_meta.get("plistSha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", helper_meta["plistSha256"])
+        or not isinstance(helper_meta.get("plistBytes"), int)
+        or helper_meta.get("plistBytes", 0) <= 0
+    ):
+        fail("manifest privileged helper metadata is missing or invalid")
+    helper_kind = helper_meta["kind"]
+    helper_sha256 = helper_meta["sha256"]
+    helper_bytes = helper_meta["bytes"]
+    helper_plist_sha256 = helper_meta["plistSha256"]
+    helper_plist_bytes = helper_meta["plistBytes"]
     icon_meta = manifest.get("icon")
     if not isinstance(icon_meta, dict):
         fail("manifest missing app icon metadata")
@@ -1202,6 +1311,57 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
             fail("manifest file record for bundled Gateway host sidecar is missing or mismatched")
         if host_kind == GATEWAY_HOST_KIND:
             validate_macho_arm64(host_path, "bundled Gateway host sidecar")
+        helper_path = root / HELPER_BUNDLE_PATH
+        if not helper_path.is_file():
+            fail("bundled privileged helper missing from archive")
+        helper_stat = helper_path.stat()
+        if not stat.S_ISREG(helper_stat.st_mode) or not (helper_stat.st_mode & 0o111):
+            fail("bundled privileged helper is not executable after extraction")
+        if not (archive_modes.get(HELPER_BUNDLE_PATH, 0) & 0o111):
+            fail("archive privileged helper lost its executable mode")
+        if helper_stat.st_size != helper_bytes or sha256_file(helper_path) != helper_sha256:
+            fail("bundled privileged helper bytes/hash differs from manifest")
+        helper_record = next(
+            (
+                record
+                for record in records
+                if record.get("path") == HELPER_BUNDLE_PATH
+            ),
+            None,
+        )
+        if (
+            helper_record is None
+            or helper_record.get("sha256") != helper_sha256
+            or helper_record.get("bytes") != helper_bytes
+        ):
+            fail("manifest file record for bundled privileged helper is missing or mismatched")
+        if helper_kind == HELPER_KIND:
+            validate_macho_arm64(helper_path, "bundled privileged helper")
+        helper_plist_path = root / HELPER_PLIST_BUNDLE_PATH
+        if not helper_plist_path.is_file():
+            fail("bundled helper LaunchDaemon plist missing from archive")
+        helper_plist_actual = helper_plist_path.read_bytes()
+        if helper_plist_actual != render_helper_plist():
+            fail("bundled helper LaunchDaemon plist differs from the fixed helper contract")
+        if (
+            len(helper_plist_actual) != helper_plist_bytes
+            or sha256_bytes(helper_plist_actual) != helper_plist_sha256
+        ):
+            fail("bundled helper LaunchDaemon plist bytes/hash differs from manifest")
+        helper_plist_record = next(
+            (
+                record
+                for record in records
+                if record.get("path") == HELPER_PLIST_BUNDLE_PATH
+            ),
+            None,
+        )
+        if (
+            helper_plist_record is None
+            or helper_plist_record.get("sha256") != helper_plist_sha256
+            or helper_plist_record.get("bytes") != helper_plist_bytes
+        ):
+            fail("manifest file record for bundled helper plist is missing or mismatched")
         # Info.plist identity/version checks.
         info_path = root / f"{APP_NAME}.app/Contents/Info.plist"
         info = plistlib.loads(info_path.read_bytes())
@@ -1429,6 +1589,10 @@ def main() -> int:
     pkg.add_argument(
         "--singbox-program",
         help="arm64 pinned GPL-3.0 sing-box bundled at ProxyBot.app/Contents/Resources/bin/sing-box",
+    )
+    pkg.add_argument(
+        "--helper-program",
+        help="arm64 privileged ProxyBotHelper bundled at ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper",
     )
     pkg.add_argument(
         "--runtime-manifest",

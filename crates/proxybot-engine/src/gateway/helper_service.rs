@@ -52,6 +52,8 @@ const MAX_TOKEN_LEN: usize = 8 + 96;
 const MAX_FIELD_CHARS: usize = 128;
 const MAX_ENVELOPE_BYTES: usize = 4096;
 const MAX_SEEN_REQUESTS: usize = 1024;
+/// Maximum accepted size of a JSON-encoded helper wire response.
+pub const HELPER_WIRE_MAX_BYTES: usize = 4096;
 
 /// Shared secret used to authenticate desktop -> helper requests.
 ///
@@ -82,6 +84,12 @@ impl HelperSecret {
         let mut secret = [0u8; HELPER_SECRET_LEN];
         secret.copy_from_slice(bytes);
         Ok(Self(secret))
+    }
+
+    /// Copy the raw key bytes for writing the pairing file inside the profile
+    /// directory (mode 0600). Callers must never log or send these bytes.
+    pub fn to_raw_bytes(&self) -> [u8; HELPER_SECRET_LEN] {
+        self.0
     }
 
     fn key(&self) -> aws_lc_rs::hmac::Key {
@@ -128,6 +136,11 @@ pub enum HelperError {
     OperationNotAllowed,
     Replayed,
     ClockSkew,
+    /// The authenticated operation was accepted but its host effect failed.
+    /// The operation name is a closed static value, never request input.
+    OperationFailed {
+        operation: &'static str,
+    },
 }
 
 impl HelperError {
@@ -155,6 +168,7 @@ impl HelperError {
             Self::OperationNotAllowed => "helper_operation_not_allowed",
             Self::Replayed => "helper_replayed_request",
             Self::ClockSkew => "helper_clock_skew",
+            Self::OperationFailed { .. } => "helper_operation_failed",
         }
     }
 }
@@ -184,6 +198,9 @@ impl fmt::Display for HelperError {
             Self::OperationNotAllowed => f.write_str("helper operation is not allowed"),
             Self::Replayed => f.write_str("helper request was already used"),
             Self::ClockSkew => f.write_str("helper request is outside the allowed clock skew"),
+            Self::OperationFailed { operation } => {
+                write!(f, "helper operation failed: {operation}")
+            }
         }
     }
 }
@@ -354,6 +371,17 @@ impl HelperEnvelope {
         Ok(envelope)
     }
 
+    /// Encode the envelope for IPC. The auth token is part of the wire request
+    /// (never logged); callers must not write this JSON to diagnostics.
+    pub fn encode_json(&self) -> Result<String, HelperError> {
+        let json = serde_json::to_string(self)
+            .map_err(|_| HelperError::MalformedEnvelope("cannot encode helper request"))?;
+        if json.len() > MAX_ENVELOPE_BYTES {
+            return Err(HelperError::MalformedEnvelope("envelope is too large"));
+        }
+        Ok(json)
+    }
+
     /// Token-free log summary; safe to write to logs and diagnostics.
     pub fn log_summary(&self) -> String {
         format!(
@@ -424,6 +452,92 @@ pub struct HelperResponse {
     pub outcome: HelperOutcome,
 }
 
+/// Result of a typed host operation requested by an authenticated app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HelperStartOutcome {
+    Started,
+    AlreadyRunning,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HelperStopOutcome {
+    Stopped,
+    AlreadyStopped,
+}
+
+/// Failure of a host effect. Deliberately carries only the closed operation
+/// name: no command, path, secret or raw OS error can reach the caller.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelperBackendError {
+    pub operation: &'static str,
+}
+
+impl HelperBackendError {
+    pub fn new(operation: &'static str) -> Self {
+        Self { operation }
+    }
+}
+
+/// Narrow, typed boundary between the authenticated protocol runtime and the
+/// privileged host effects. Implementations may only perform the fixed
+/// operations below; there is no command, argument, path or environment
+/// parameter anywhere in the interface. Implementations must be idempotent,
+/// verify their own cleanup and fail closed with [`HelperBackendError`].
+pub trait HelperBackend {
+    fn start_gateway(&mut self) -> Result<HelperStartOutcome, HelperBackendError>;
+    /// Stop the gateway. Implementations must be idempotent and must not return
+    /// success when the gateway could not be stopped.
+    fn stop_gateway(&mut self) -> Result<HelperStopOutcome, HelperBackendError>;
+    /// Clean up only ProxyBot-owned pf/forwarding/routing/DNS/listener state and
+    /// verify the residual report is clean. Must be safe to repeat.
+    fn cleanup_network_state(&mut self) -> Result<(), HelperBackendError>;
+    fn probe_gateway_running(&mut self) -> Result<bool, HelperBackendError>;
+    /// Authorize an app-performed daemon upgrade. The helper process cannot
+    /// unregister itself through SMAppService; the app performs and verifies
+    /// that system change after this authenticated request.
+    fn authorize_upgrade(&mut self) -> Result<(), HelperBackendError> {
+        Ok(())
+    }
+    /// Authorize an app-performed daemon uninstall (see `authorize_upgrade`).
+    fn authorize_uninstall(&mut self) -> Result<(), HelperBackendError> {
+        Ok(())
+    }
+}
+
+/// In-memory backend preserved for protocol tests and non-privileged contexts.
+/// It never touches the real Mac; production uses the macOS helper backend.
+struct ModelBackend {
+    gateway_running: bool,
+}
+
+impl HelperBackend for ModelBackend {
+    fn start_gateway(&mut self) -> Result<HelperStartOutcome, HelperBackendError> {
+        if self.gateway_running {
+            Ok(HelperStartOutcome::AlreadyRunning)
+        } else {
+            self.gateway_running = true;
+            Ok(HelperStartOutcome::Started)
+        }
+    }
+
+    fn stop_gateway(&mut self) -> Result<HelperStopOutcome, HelperBackendError> {
+        if self.gateway_running {
+            self.gateway_running = false;
+            Ok(HelperStopOutcome::Stopped)
+        } else {
+            Ok(HelperStopOutcome::AlreadyStopped)
+        }
+    }
+
+    fn cleanup_network_state(&mut self) -> Result<(), HelperBackendError> {
+        Ok(())
+    }
+
+    fn probe_gateway_running(&mut self) -> Result<bool, HelperBackendError> {
+        Ok(self.gateway_running)
+    }
+}
+
 /// Helper-side request processor. Holds the shared secret and the last accepted
 /// request ids (bounded replay cache).
 pub struct HelperRuntime {
@@ -431,15 +545,33 @@ pub struct HelperRuntime {
     secret: HelperSecret,
     gateway_running: bool,
     seen: VecDeque<String>,
+    backend: Box<dyn HelperBackend>,
 }
 
 impl HelperRuntime {
     pub fn new(identity: HelperIdentity, secret: HelperSecret) -> Self {
+        Self::with_backend(
+            identity,
+            secret,
+            Box::new(ModelBackend {
+                gateway_running: false,
+            }),
+        )
+    }
+
+    /// Runtime wired to real host effects. `gateway_running` is probed from the
+    /// backend before it is reported; it is never assumed from a prior request.
+    pub fn with_backend(
+        identity: HelperIdentity,
+        secret: HelperSecret,
+        backend: Box<dyn HelperBackend>,
+    ) -> Self {
         Self {
             identity,
             secret,
             gateway_running: false,
             seen: VecDeque::new(),
+            backend,
         }
     }
 
@@ -504,32 +636,326 @@ impl HelperRuntime {
         }
         self.seen.push_back(request.request_id.clone());
 
+        let operation_name = operation.as_str();
         let outcome = match operation {
-            HelperOperation::StartTransparentGateway => {
-                if self.gateway_running {
-                    HelperOutcome::AlreadyRunning
-                } else {
+            HelperOperation::StartTransparentGateway => match self.backend.start_gateway() {
+                Ok(HelperStartOutcome::Started) => {
                     self.gateway_running = true;
                     HelperOutcome::Started
                 }
-            }
+                Ok(HelperStartOutcome::AlreadyRunning) => {
+                    self.gateway_running = true;
+                    HelperOutcome::AlreadyRunning
+                }
+                Err(_) => {
+                    return Err(HelperError::OperationFailed {
+                        operation: operation_name,
+                    });
+                }
+            },
             HelperOperation::StopTransparentGateway => {
-                if self.gateway_running {
-                    self.gateway_running = false;
-                    HelperOutcome::Stopped
-                } else {
-                    HelperOutcome::AlreadyStopped
+                let stop = match self.backend.stop_gateway() {
+                    Ok(stop) => stop,
+                    Err(_) => {
+                        return Err(HelperError::OperationFailed {
+                            operation: operation_name,
+                        });
+                    }
+                };
+                // The gateway is stopped even if owned-state cleanup fails; the
+                // reported error prevents the app from claiming a clean stop.
+                self.gateway_running = false;
+                if self.backend.cleanup_network_state().is_err() {
+                    return Err(HelperError::OperationFailed {
+                        operation: "cleanup_network_state",
+                    });
+                }
+                match stop {
+                    HelperStopOutcome::Stopped => HelperOutcome::Stopped,
+                    HelperStopOutcome::AlreadyStopped => HelperOutcome::AlreadyStopped,
                 }
             }
-            HelperOperation::CleanupNetworkState => HelperOutcome::Cleaned,
-            HelperOperation::QueryStatus => HelperOutcome::Status(self.status()),
-            HelperOperation::UpgradeService => HelperOutcome::UpgradeAuthorized,
-            HelperOperation::UninstallService => HelperOutcome::UninstallAuthorized,
+            HelperOperation::CleanupNetworkState => {
+                if self.backend.cleanup_network_state().is_err() {
+                    return Err(HelperError::OperationFailed {
+                        operation: operation_name,
+                    });
+                }
+                HelperOutcome::Cleaned
+            }
+            HelperOperation::QueryStatus => match self.backend.probe_gateway_running() {
+                Ok(running) => {
+                    self.gateway_running = running;
+                    HelperOutcome::Status(self.status())
+                }
+                Err(_) => {
+                    return Err(HelperError::OperationFailed {
+                        operation: operation_name,
+                    });
+                }
+            },
+            HelperOperation::UpgradeService => {
+                if self.backend.authorize_upgrade().is_err() {
+                    return Err(HelperError::OperationFailed {
+                        operation: operation_name,
+                    });
+                }
+                HelperOutcome::UpgradeAuthorized
+            }
+            HelperOperation::UninstallService => {
+                if self.backend.authorize_uninstall().is_err() {
+                    return Err(HelperError::OperationFailed {
+                        operation: operation_name,
+                    });
+                }
+                HelperOutcome::UninstallAuthorized
+            }
         };
         Ok(HelperResponse {
             request_id: request.request_id.clone(),
             outcome,
         })
+    }
+}
+
+fn outcome_wire_name(outcome: &HelperOutcome) -> &'static str {
+    match outcome {
+        HelperOutcome::Started => "started",
+        HelperOutcome::AlreadyRunning => "already_running",
+        HelperOutcome::Stopped => "stopped",
+        HelperOutcome::AlreadyStopped => "already_stopped",
+        HelperOutcome::Cleaned => "cleaned",
+        HelperOutcome::Status(_) => "status",
+        HelperOutcome::UpgradeAuthorized => "upgrade_authorized",
+        HelperOutcome::UninstallAuthorized => "uninstall_authorized",
+    }
+}
+
+fn outcome_from_wire(
+    name: &str,
+    status: Option<&HelperServiceStatus>,
+) -> Result<HelperOutcome, HelperError> {
+    match name {
+        "started" => Ok(HelperOutcome::Started),
+        "already_running" => Ok(HelperOutcome::AlreadyRunning),
+        "stopped" => Ok(HelperOutcome::Stopped),
+        "already_stopped" => Ok(HelperOutcome::AlreadyStopped),
+        "cleaned" => Ok(HelperOutcome::Cleaned),
+        "status" => {
+            status
+                .cloned()
+                .map(HelperOutcome::Status)
+                .ok_or(HelperError::MalformedEnvelope(
+                    "status outcome is missing its status",
+                ))
+        }
+        "upgrade_authorized" => Ok(HelperOutcome::UpgradeAuthorized),
+        "uninstall_authorized" => Ok(HelperOutcome::UninstallAuthorized),
+        _ => Err(HelperError::MalformedEnvelope(
+            "unknown helper outcome in wire response",
+        )),
+    }
+}
+
+fn response_signing_input(response: &HelperWireResponse) -> String {
+    let request_id = response.request_id.as_deref().unwrap_or("");
+    let outcome = response.outcome.as_deref().unwrap_or("");
+    let (code, upgrade) = match &response.error {
+        Some(error) => (error.code.as_str(), error.upgrade_required),
+        None => ("", false),
+    };
+    let status = match &response.status {
+        Some(status) => format!(
+            "{}|{}|{}|{}",
+            status.protocol_version,
+            status.helper_version,
+            status.runtime_version,
+            status.gateway_running
+        ),
+        None => "-".to_string(),
+    };
+    format!(
+        "{}\nresponse\n{}\n{}\n{}\n{}\n{}\n{}",
+        HELPER_TOKEN_PREFIX, request_id, response.ok, outcome, code, upgrade, status
+    )
+}
+
+/// One wire-level error in a helper response. Contains only the stable error
+/// code and upgrade hint, never a token or raw OS error.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HelperWireError {
+    pub code: String,
+    pub upgrade_required: bool,
+}
+
+/// Authenticated JSON response sent over the helper IPC socket. The `auth`
+/// field is `pbh1.<base64url(HMAC-SHA256(secret, canonical response))>` using
+/// the same pairing secret as requests, so a local impostor cannot spoof the
+/// helper's status or a successful operation.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HelperWireResponse {
+    #[serde(default)]
+    pub request_id: Option<String>,
+    pub ok: bool,
+    #[serde(default)]
+    pub outcome: Option<String>,
+    #[serde(default)]
+    pub status: Option<HelperServiceStatus>,
+    #[serde(default)]
+    pub error: Option<HelperWireError>,
+    pub auth: String,
+}
+
+impl fmt::Debug for HelperWireResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HelperWireResponse")
+            .field("request_id", &self.request_id)
+            .field("ok", &self.ok)
+            .field("outcome", &self.outcome)
+            .field("status", &self.status)
+            .field("error", &self.error)
+            .field("auth", &"<redacted>")
+            .finish()
+    }
+}
+
+impl HelperWireResponse {
+    fn sign(mut self, secret: &HelperSecret) -> Result<Self, HelperError> {
+        if let Some(request_id) = &self.request_id {
+            if request_id.chars().count() > MAX_FIELD_CHARS
+                || !request_id.chars().all(|ch| ch.is_ascii_graphic())
+            {
+                return Err(HelperError::InvalidRequest(
+                    "request_id contains invalid characters",
+                ));
+            }
+        }
+        let key = secret.key();
+        let tag = aws_lc_rs::hmac::sign(&key, response_signing_input(&self).as_bytes());
+        let encoded = URL_SAFE_NO_PAD.encode(tag.as_ref());
+        self.auth = format!("{HELPER_TOKEN_PREFIX}.{encoded}");
+        Ok(self)
+    }
+
+    /// Authenticated success response. `Status` outcomes carry the reported
+    /// status in the top-level `status` field.
+    pub fn success(
+        request_id: &str,
+        outcome: &HelperOutcome,
+        secret: &HelperSecret,
+    ) -> Result<Self, HelperError> {
+        let status = match outcome {
+            HelperOutcome::Status(status) => Some(status.clone()),
+            _ => None,
+        };
+        Self {
+            request_id: Some(request_id.to_string()),
+            ok: true,
+            outcome: Some(outcome_wire_name(outcome).to_string()),
+            status,
+            error: None,
+            auth: String::new(),
+        }
+        .sign(secret)
+    }
+
+    /// Authenticated failure response. `status` is the helper's own identity
+    /// snapshot and is included for version-mismatch diagnostics, never for
+    /// authentication failures.
+    pub fn failure(
+        request_id: Option<&str>,
+        error: &HelperError,
+        status: Option<&HelperServiceStatus>,
+        secret: &HelperSecret,
+    ) -> Result<Self, HelperError> {
+        Self {
+            request_id: request_id.map(str::to_string),
+            ok: false,
+            outcome: None,
+            status: status.cloned(),
+            error: Some(HelperWireError {
+                code: error.code().to_string(),
+                upgrade_required: error.requires_upgrade(),
+            }),
+            auth: String::new(),
+        }
+        .sign(secret)
+    }
+
+    /// Build the wire response for a runtime `handle` result.
+    pub fn from_result(
+        request_id: Option<&str>,
+        result: Result<HelperResponse, HelperError>,
+        status_snapshot: Option<&HelperServiceStatus>,
+        secret: &HelperSecret,
+    ) -> Result<Self, HelperError> {
+        match result {
+            Ok(response) => {
+                let id = request_id.unwrap_or(response.request_id.as_str());
+                Self::success(id, &response.outcome, secret)
+            }
+            Err(error) => {
+                let snapshot = if error.requires_upgrade() {
+                    status_snapshot
+                } else {
+                    None
+                };
+                Self::failure(request_id, &error, snapshot, secret)
+            }
+        }
+    }
+
+    pub fn verify(&self, secret: &HelperSecret) -> Result<(), HelperError> {
+        let tag = decode_token(&self.auth)?;
+        let key = secret.key();
+        aws_lc_rs::hmac::verify(&key, response_signing_input(self).as_bytes(), &tag)
+            .map_err(|_| HelperError::Unauthenticated)
+    }
+
+    /// Verify and decode the typed outcome. Error responses yield their stable
+    /// code through [`HelperWireResponse::error_code`] instead of a fabricated
+    /// outcome.
+    pub fn outcome(&self, secret: &HelperSecret) -> Result<HelperOutcome, HelperError> {
+        self.verify(secret)?;
+        if !self.ok || self.error.is_some() {
+            return Err(HelperError::OperationFailed {
+                operation: "wire_error_response",
+            });
+        }
+        let name = self
+            .outcome
+            .as_deref()
+            .ok_or(HelperError::MalformedEnvelope(
+                "response is missing an outcome",
+            ))?;
+        outcome_from_wire(name, self.status.as_ref())
+    }
+
+    pub fn error_code(&self) -> Option<&str> {
+        self.error.as_ref().map(|error| error.code.as_str())
+    }
+
+    pub fn encode_json(&self) -> Result<String, HelperError> {
+        let json = serde_json::to_string(self)
+            .map_err(|_| HelperError::MalformedEnvelope("cannot encode helper response"))?;
+        if json.len() > HELPER_WIRE_MAX_BYTES {
+            return Err(HelperError::MalformedEnvelope(
+                "helper response is too large",
+            ));
+        }
+        Ok(json)
+    }
+
+    pub fn decode_json(json: &str) -> Result<Self, HelperError> {
+        if json.len() > HELPER_WIRE_MAX_BYTES {
+            return Err(HelperError::MalformedEnvelope(
+                "helper response is too large",
+            ));
+        }
+        serde_json::from_str(json)
+            .map_err(|_| HelperError::MalformedEnvelope("invalid helper response JSON"))
     }
 }
 
@@ -1038,5 +1464,282 @@ mod tests {
             GatewayCleanupFacts::parse_state_json(&without_token.to_string()).expect("parse");
         assert!(!facts.pf_enable_token_present);
         assert!(GatewayCleanupFacts::parse_state_json("not json").is_err());
+    }
+
+    #[derive(Default)]
+    struct RecordingBackend {
+        running: bool,
+        start_calls: usize,
+        stop_calls: usize,
+        cleanup_calls: usize,
+        probe_calls: usize,
+        fail_start: bool,
+        fail_stop: bool,
+        fail_cleanup: bool,
+        fail_probe: bool,
+    }
+
+    impl HelperBackend for RecordingBackend {
+        fn start_gateway(&mut self) -> Result<HelperStartOutcome, HelperBackendError> {
+            self.start_calls += 1;
+            if self.fail_start {
+                return Err(HelperBackendError::new("start_transparent_gateway"));
+            }
+            if self.running {
+                Ok(HelperStartOutcome::AlreadyRunning)
+            } else {
+                self.running = true;
+                Ok(HelperStartOutcome::Started)
+            }
+        }
+
+        fn stop_gateway(&mut self) -> Result<HelperStopOutcome, HelperBackendError> {
+            self.stop_calls += 1;
+            if self.fail_stop {
+                return Err(HelperBackendError::new("stop_transparent_gateway"));
+            }
+            if self.running {
+                self.running = false;
+                Ok(HelperStopOutcome::Stopped)
+            } else {
+                Ok(HelperStopOutcome::AlreadyStopped)
+            }
+        }
+
+        fn cleanup_network_state(&mut self) -> Result<(), HelperBackendError> {
+            self.cleanup_calls += 1;
+            if self.fail_cleanup {
+                Err(HelperBackendError::new("cleanup_network_state"))
+            } else {
+                Ok(())
+            }
+        }
+
+        fn probe_gateway_running(&mut self) -> Result<bool, HelperBackendError> {
+            self.probe_calls += 1;
+            if self.fail_probe {
+                Err(HelperBackendError::new("query_status"))
+            } else {
+                Ok(self.running)
+            }
+        }
+    }
+
+    fn signed_call(
+        runtime: &mut HelperRuntime,
+        operation: HelperOperation,
+        id: &str,
+        now: i64,
+    ) -> Result<HelperResponse, HelperError> {
+        let envelope = HelperEnvelope::sign(&secret(), request(operation, id, now)).expect("sign");
+        runtime.handle(&envelope, now)
+    }
+
+    #[test]
+    fn backend_executor_transitions_are_verified_and_idempotent() {
+        let mut runtime = HelperRuntime::with_backend(
+            identity(),
+            secret(),
+            Box::new(RecordingBackend::default()),
+        );
+        let now = 20_000_000;
+        assert_eq!(
+            signed_call(
+                &mut runtime,
+                HelperOperation::StartTransparentGateway,
+                "b-1",
+                now
+            )
+            .expect("start")
+            .outcome,
+            HelperOutcome::Started
+        );
+        assert_eq!(
+            signed_call(
+                &mut runtime,
+                HelperOperation::StartTransparentGateway,
+                "b-2",
+                now
+            )
+            .expect("start again")
+            .outcome,
+            HelperOutcome::AlreadyRunning
+        );
+        assert!(runtime.status().gateway_running);
+
+        // Stop runs stop plus owned-state cleanup and verifies cleanup success.
+        assert_eq!(
+            signed_call(
+                &mut runtime,
+                HelperOperation::StopTransparentGateway,
+                "b-3",
+                now
+            )
+            .expect("stop")
+            .outcome,
+            HelperOutcome::Stopped
+        );
+        assert!(!runtime.status().gateway_running);
+        assert_eq!(
+            signed_call(
+                &mut runtime,
+                HelperOperation::StopTransparentGateway,
+                "b-4",
+                now
+            )
+            .expect("stop again")
+            .outcome,
+            HelperOutcome::AlreadyStopped
+        );
+        assert_eq!(
+            signed_call(&mut runtime, HelperOperation::QueryStatus, "b-5", now)
+                .expect("status")
+                .outcome,
+            HelperOutcome::Status(HelperServiceStatus {
+                protocol_version: HELPER_PROTOCOL_VERSION,
+                helper_version: "1.2.0".into(),
+                runtime_version: "0.9.0".into(),
+                gateway_running: false,
+            })
+        );
+    }
+
+    #[test]
+    fn backend_failure_is_reported_and_never_claims_success() {
+        let mut runtime = HelperRuntime::with_backend(
+            identity(),
+            secret(),
+            Box::new(RecordingBackend {
+                fail_start: true,
+                ..Default::default()
+            }),
+        );
+        let now = 21_000_000;
+        assert_eq!(
+            signed_call(
+                &mut runtime,
+                HelperOperation::StartTransparentGateway,
+                "f-1",
+                now
+            ),
+            Err(HelperError::OperationFailed {
+                operation: "start_transparent_gateway"
+            })
+        );
+        assert!(!runtime.status().gateway_running);
+
+        let mut runtime = HelperRuntime::with_backend(
+            identity(),
+            secret(),
+            Box::new(RecordingBackend {
+                running: true,
+                fail_cleanup: true,
+                ..Default::default()
+            }),
+        );
+        // Stop succeeds, cleanup fails: the error is reported and the gateway
+        // is no longer reported running (no optimistic clean stop).
+        assert_eq!(
+            signed_call(
+                &mut runtime,
+                HelperOperation::StopTransparentGateway,
+                "f-2",
+                now
+            ),
+            Err(HelperError::OperationFailed {
+                operation: "cleanup_network_state"
+            })
+        );
+        assert!(!runtime.status().gateway_running);
+        assert_eq!(
+            signed_call(
+                &mut runtime,
+                HelperOperation::CleanupNetworkState,
+                "f-3",
+                now
+            ),
+            Err(HelperError::OperationFailed {
+                operation: "cleanup_network_state"
+            })
+        );
+
+        let mut runtime = HelperRuntime::with_backend(
+            identity(),
+            secret(),
+            Box::new(RecordingBackend {
+                fail_probe: true,
+                ..Default::default()
+            }),
+        );
+        assert_eq!(
+            signed_call(&mut runtime, HelperOperation::QueryStatus, "f-4", now),
+            Err(HelperError::OperationFailed {
+                operation: "query_status"
+            })
+        );
+    }
+
+    #[test]
+    fn wire_response_roundtrip_is_authenticated_and_redacted() {
+        let now = 22_000_000;
+        let response = HelperResponse {
+            request_id: "w-1".into(),
+            outcome: HelperOutcome::Status(HelperServiceStatus {
+                protocol_version: HELPER_PROTOCOL_VERSION,
+                helper_version: "1.2.0".into(),
+                runtime_version: "0.9.0".into(),
+                gateway_running: true,
+            }),
+        };
+        let wire = HelperWireResponse::from_result(Some("w-1"), Ok(response), None, &secret())
+            .expect("wire");
+        wire.verify(&secret()).expect("verified");
+        let json = wire.encode_json().expect("json");
+        let decoded = HelperWireResponse::decode_json(&json).expect("decode");
+        assert_eq!(
+            decoded.outcome(&secret()).expect("outcome"),
+            HelperOutcome::Status(HelperServiceStatus {
+                protocol_version: HELPER_PROTOCOL_VERSION,
+                helper_version: "1.2.0".into(),
+                runtime_version: "0.9.0".into(),
+                gateway_running: true,
+            })
+        );
+        assert!(!format!("{decoded:?}").contains(&secret_token_fragment(&decoded)));
+        let other = HelperSecret::from_slice(&[9u8; 32]).unwrap();
+        assert_eq!(decoded.verify(&other), Err(HelperError::Unauthenticated));
+
+        let mut tampered = decoded.clone();
+        tampered.ok = true;
+        tampered.outcome = Some("already_running".into());
+        assert_eq!(
+            tampered.verify(&secret()),
+            Err(HelperError::Unauthenticated)
+        );
+
+        let error = HelperError::HelperVersionMismatch {
+            expected: "1.2.0".into(),
+            got: "1.1.0".into(),
+        };
+        let identity_status = HelperServiceStatus {
+            protocol_version: HELPER_PROTOCOL_VERSION,
+            helper_version: "1.2.0".into(),
+            runtime_version: "0.9.0".into(),
+            gateway_running: false,
+        };
+        let failure =
+            HelperWireResponse::failure(Some("w-2"), &error, Some(&identity_status), &secret())
+                .expect("failure");
+        assert!(failure.verify(&secret()).is_ok());
+        assert_eq!(failure.error_code(), Some("helper_version_mismatch"));
+        assert!(failure.error.as_ref().is_some_and(|e| e.upgrade_required));
+        assert!(failure.outcome(&secret()).is_err());
+        let _encoded = failure.encode_json().expect("json");
+        assert!(!format!("{failure:?}").contains(&secret_token_fragment(&failure)));
+        let _ = now;
+    }
+
+    fn secret_token_fragment(response: &HelperWireResponse) -> String {
+        response.auth.split('.').nth(1).unwrap_or("").to_string()
     }
 }

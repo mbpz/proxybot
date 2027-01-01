@@ -104,6 +104,12 @@ jobs:
           set -euo pipefail
           unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
           cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml
+      - name: Build bundled arm64 privileged ProxyBot helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset RUNE_BUILD_REV RUNE_DYLIB_ABI_FINGERPRINT
+          cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml --bin ProxyBotHelper
       - name: Build bundled arm64 Lite CLI Gateway host sidecar
         shell: bash
         run: |
@@ -153,6 +159,7 @@ jobs:
           chmod 0755 "$RUNNER_TEMP/bundled-runtime/bin/proxybot"
           python3 desktop/scripts/check_bundled_runtime.py generate \
             --gateway-host-program "$RUNNER_TEMP/bundled-runtime/bin/proxybot" \
+            --helper-program "desktop/target/aarch64-apple-darwin/release/ProxyBotHelper" \
             --singbox-program "$RUNNER_TEMP/bundled-runtime/bin/sing-box" \
             --output "$RUNNER_TEMP/bundled-runtime/bundled-runtime.manifest.json" \
             --desktop-version "${{ needs.validate.outputs.version }}"
@@ -189,6 +196,7 @@ jobs:
           python3 .github/scripts/desktop_stable_sign.py sign \
             --binary "desktop/target/aarch64-apple-darwin/release/proxybot-desktop-spike" \
             --gateway-host-program "desktop/target/aarch64-apple-darwin/release/proxybot" \
+            --helper-program "desktop/target/aarch64-apple-darwin/release/ProxyBotHelper" \
             --singbox-program "$RUNNER_TEMP/bundled-runtime/bin/sing-box" \
             --runtime-manifest "$RUNNER_TEMP/bundled-runtime/bundled-runtime.manifest.json" \
             --singbox-source-archive "$RUNNER_TEMP/sing-box-1.14.4-source.tar.gz" \

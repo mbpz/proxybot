@@ -1349,15 +1349,52 @@ assert any(r["path"] == host_rel
 assert any(r["path"] == "ProxyBot.app/Contents/Resources/ProxyBot.icns"
            and r["sha256"] == manifest["icon"]["sha256"]
            and r["bytes"] == manifest["icon"]["bytes"] for r in manifest["files"])
+helper_rel = "ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper"
+helper_plist_rel = "ProxyBot.app/Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist"
+helper_file = out / helper_rel
+helper_plist = out / helper_plist_rel
+helper_meta = manifest["bundle"]["helperProgram"]
+assert helper_meta == {
+    "path": helper_rel,
+    "kind": "contract-test-only-fixture",
+    "sha256": hashlib.sha256(helper_file.read_bytes()).hexdigest(),
+    "bytes": helper_file.stat().st_size,
+    "executable": True,
+    "plistPath": helper_plist_rel,
+    "plistSha256": hashlib.sha256(helper_plist.read_bytes()).hexdigest(),
+    "plistBytes": helper_plist.stat().st_size,
+}, helper_meta
+assert helper_file.stat().st_mode & 0o111
+assert helper_file.read_bytes()[:4] == b"\xcf\xfa\xed\xfe"
+assert helper_file.read_bytes()[4:8] == (0x0100000C).to_bytes(4, "little")
+assert helper_plist.stat().st_mode & 0o111 == 0
+helper_plist_doc = plistlib.loads(helper_plist.read_bytes())
+assert helper_plist_doc["Label"] == "com.proxybot.desktop.helper"
+assert helper_plist_doc["BundleProgram"] == "Contents/Library/HelperTools/ProxyBotHelper"
+assert helper_plist_doc["RunAtLoad"] is True and helper_plist_doc["KeepAlive"] is True
+assert helper_plist_doc["StandardOutPath"] == "/Library/Logs/ProxyBot/helper.log"
+assert helper_plist_doc["StandardErrorPath"] == "/Library/Logs/ProxyBot/helper.log"
+assert any(r["path"] == helper_rel
+           and r["sha256"] == helper_meta["sha256"]
+           and r["bytes"] == helper_meta["bytes"] for r in manifest["files"])
+assert any(r["path"] == helper_plist_rel
+           and r["sha256"] == helper_meta["plistSha256"]
+           and r["bytes"] == helper_meta["plistBytes"] for r in manifest["files"])
 with tarfile.open(out / manifest["archive"]["name"], "r:gz") as archive:
     members = {m.name: m for m in archive.getmembers()}
     names = set(members)
     binary_header = archive.extractfile(members["ProxyBot.app/Contents/MacOS/ProxyBot"]).read(32)
     host_member = members[host_rel]
     host_header = archive.extractfile(host_member).read(32)
+    helper_member = members[helper_rel]
+    helper_header = archive.extractfile(helper_member).read(32)
+    assert helper_plist_rel in members
 assert binary_header[:4] == b"\xcf\xfa\xed\xfe"
 assert binary_header[4:8] == (0x0100000C).to_bytes(4, "little")
 assert host_member.mode & 0o111, "tar must preserve the sidecar executable bit"
+assert helper_member.mode & 0o111, "tar must preserve the privileged helper executable bit"
+assert helper_header[:4] == b"\xcf\xfa\xed\xfe"
+assert helper_header[4:8] == (0x0100000C).to_bytes(4, "little")
 assert host_header[:4] == b"\xcf\xfa\xed\xfe"
 assert host_header[4:8] == (0x0100000C).to_bytes(4, "little")
 for required in [
@@ -1435,7 +1472,8 @@ pass "contract-test-only sidecar fixture works only in fake mode; production ver
 for case_name in no-singbox no-runtime-manifest no-source-archive; do
   args=(--binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT"
     --channel preview --output-dir "$TMP/prod-runtime-$case_name" --inventory-dir "$TMP/inventory"
-    --gateway-host-program "$TMP/fake-desktop-binary")
+    --gateway-host-program "$TMP/fake-desktop-binary"
+    --helper-program "$TMP/fake-desktop-binary")
   if [ "$case_name" != "no-singbox" ]; then
     args+=(--singbox-program "$TMP/fake-desktop-binary")
   fi
@@ -1471,11 +1509,24 @@ assert proc.returncode == 0 and "BUNDLED_RUNTIME_MANIFEST_OK" in proc.stdout, pr
 print(proc.stdout.strip())
 PY
 printf 'contract-test-only sing-box corresponding source\n' > "$TMP/sing-box-1.14.4-source.tar.gz"
+if env -u D6H_ALLOW_FAKE_ADHOC python3 "$PACKAGE" package \
+  --binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
+  --channel preview --output-dir "$TMP/prod-no-helper" --inventory-dir "$TMP/inventory" \
+  --gateway-host-program "$TMP/fake-desktop-binary" \
+  --singbox-program "$TMP/fake-desktop-binary" \
+  --runtime-manifest "$TMP/runtime-manifest.json" \
+  --singbox-source-archive "$TMP/sing-box-1.14.4-source.tar.gz" \
+  > "$TMP/prod-no-helper.out" 2>&1; then
+  fail "production package accepted a missing privileged ProxyBot helper"
+fi
+grep -q 'requires --helper-program' "$TMP/prod-no-helper.out" || fail "production missing-helper diagnostic missing"
+pass "production packaging requires --helper-program for the bundled privileged helper"
 PACKAGE_RUNTIME_OUT="$TMP/package-runtime-out"
 python3 "$PACKAGE" package \
   --binary "$TMP/fake-desktop-binary" --tag "$TAG" --version "$VERSION" --commit "$COMMIT" \
   --channel preview --output-dir "$PACKAGE_RUNTIME_OUT" --inventory-dir "$TMP/inventory" \
   --gateway-host-program "$TMP/fake-desktop-binary" \
+  --helper-program "$TMP/fake-desktop-binary" \
   --singbox-program "$TMP/fake-desktop-binary" \
   --runtime-manifest "$TMP/runtime-manifest.json" \
   --singbox-source-archive "$TMP/sing-box-1.14.4-source.tar.gz" \
@@ -1523,6 +1574,20 @@ if env -u D6H_ALLOW_FAKE_ADHOC python3 "$PACKAGE" verify \
   fail "production verify accepted contract-test-only sing-box fixture"
 fi
 grep -q 'bundled sing-box runtime metadata' "$TMP/prod-runtime-fixture.out" || fail "production sing-box fixture diagnostic missing"
+cp -R "$PACKAGE_RUNTIME_OUT" "$TMP/helper-fixture-out"
+python3 - "$TMP/helper-fixture-out/release-manifest.json" <<'PY'
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+doc = json.loads(p.read_text())
+doc["bundle"]["helperProgram"]["kind"] = "contract-test-only-fixture"
+p.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+PY
+if env -u D6H_ALLOW_FAKE_ADHOC python3 "$PACKAGE" verify \
+  --artifact-dir "$TMP/helper-fixture-out" --channel preview > "$TMP/prod-helper-fixture.out" 2>&1; then
+  fail "production verify accepted contract-test-only privileged helper fixture"
+fi
+grep -q 'privileged helper metadata' "$TMP/prod-helper-fixture.out" || fail "production helper fixture diagnostic missing"
 pass "bundled sing-box runtime, runtime manifest, GPL source archive and license material are packaged and verified; fixture kinds rejected in production"
 
 # Rebuilding the same fake binary/tag/version/commit/inventory must produce
@@ -1693,6 +1758,8 @@ def regular(name: str, data: bytes, mode_override: int | None = None):
             in {
                 "ProxyBot.app/Contents/MacOS/ProxyBot",
                 "ProxyBot.app/Contents/Resources/bin/proxybot",
+                "ProxyBot.app/Contents/Resources/bin/sing-box",
+                "ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper",
             }
             else 0o644
         )
@@ -2124,6 +2191,11 @@ build_indices = [
     if "cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml"
     in str(step.get("run", ""))
 ]
+helper_build_indices = [
+    i for i, step in enumerate(build_steps)
+    if "cargo build --release --locked --target aarch64-apple-darwin --manifest-path desktop/Cargo.toml --bin ProxyBotHelper"
+    in str(step.get("run", ""))
+]
 inventory_indices = [
     i for i, step in enumerate(build_steps)
     if "desktop_release_inventory.py" in str(step.get("run", ""))
@@ -2143,6 +2215,10 @@ if len(fetch_indices) != 1:
 fetch_index = fetch_indices[0]
 if not build_indices or not inventory_indices:
     raise SystemExit("preview build-macos missing build or inventory gate step")
+if len(helper_build_indices) != 1:
+    raise SystemExit("preview build-macos must build exactly one arm64 ProxyBotHelper release binary")
+if not (build_indices[0] < helper_build_indices[0] < inventory_indices[0]):
+    raise SystemExit("preview ProxyBotHelper build must run after the desktop build and before the inventory gate")
 if not (target_index < fetch_index):
     raise SystemExit("preview build-macos fetch must run after Setup Rust/Add target")
 if cache_indices and not (cache_indices[0] < fetch_index):
@@ -2222,6 +2298,8 @@ for required in (
         raise SystemExit(f"preview runtime manifest step missing: {required}")
 package_run = str(build_steps[package_indices[0]].get("run", ""))
 for required in (
+    "--helper-program",
+    "desktop/target/aarch64-apple-darwin/release/ProxyBotHelper",
     "--singbox-program",
     "--runtime-manifest",
     "--singbox-source-archive",
@@ -2307,6 +2385,10 @@ if "desktop-signing-preflight.sh --require-stable" not in stable_text:
     raise SystemExit("stable workflow missing required signing preflight")
 if "desktop_stable_sign.py sign" not in stable_text or "desktop_stable_sign.py verify" not in stable_text:
     raise SystemExit("stable workflow missing credential-gated signing/verification script")
+if "--bin ProxyBotHelper" not in stable_text or "--helper-program" not in stable_text:
+    raise SystemExit("stable workflow must build and pass ProxyBotHelper/helper plist inputs")
+if "desktop/target/aarch64-apple-darwin/release/ProxyBotHelper" not in stable_text:
+    raise SystemExit("stable workflow must pass the arm64 ProxyBotHelper release path")
 if "--require-clear" not in stable_text:
     raise SystemExit("stable workflow missing license/notice closure gate")
 if "stable-gate" in stable_text and "--evidence" in stable_text:
@@ -2377,6 +2459,8 @@ for required in (
     "actions/upload-artifact@v7",
     "desktop_release_package.py package",
     "desktop_release_package.py verify",
+    "--bin ProxyBotHelper",
+    "--helper-program",
     "check_bundled_runtime.py pin",
     "check_bundled_runtime.py generate",
     "--singbox-source-archive",
