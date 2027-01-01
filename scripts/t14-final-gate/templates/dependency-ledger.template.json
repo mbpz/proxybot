@@ -6,7 +6,7 @@
   "all_required_done": false,
   "issues": {
     "MIN-68": {"title": "Device matrix (Lite/Desktop × proxy/gateway, CA QR/manual)", "status": "<TODO>", "evidence": "", "blocks_t14": true},
-    "MIN-71": {"title": "FULLTEST master ledger", "status": "<TODO>", "evidence": "", "blocks_t14": true},
+    "MIN-71": {"title": "FULLTEST master ledger (parent; closes after T14)", "status": "<TODO>", "evidence": "", "blocks_t14": false},
     "MIN-72": {"title": "T01 final tree CI/static gates", "status": "<TODO>", "evidence": "", "blocks_t14": false},
     "MIN-73": {"title": "T02 Desktop automation/arm64 gates", "status": "<TODO>", "evidence": "", "blocks_t14": false},
     "MIN-74": {"title": "T03 Lite CLI/Web/package smoke", "status": "<TODO>", "evidence": "", "blocks_t14": false},

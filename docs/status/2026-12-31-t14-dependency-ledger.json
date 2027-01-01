@@ -19,7 +19,7 @@
       "status": "In Progress",
       "linear_updated_at": "2026-12-31T07:06:33.943Z",
       "evidence": "docs/status/2026-12-31-min71-closeout-ledger.md; PR #95/#97/#103; remaining MIN-86/MIN-85/MIN-71; not Done until prerequisites actually complete.",
-      "blocks_t14": true,
+      "blocks_t14": false,
       "verified_at": "2027-01-01"
     },
     "MIN-72": {

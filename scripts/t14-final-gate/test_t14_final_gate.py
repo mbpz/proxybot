@@ -520,6 +520,22 @@ class GateTests(unittest.TestCase):
             self.assertFalse(check.ok)
             self.assertTrue(any("evidence is empty" in b for b in check.blockers))
 
+    def test_min71_parent_ledger_is_not_a_required_t14_dependency(self):
+        self.assertNotIn("MIN-71", gate.DEFAULT_REQUIRED_ISSUES)
+        with tempfile.TemporaryDirectory() as td:
+            env = make_env(Path(td))
+            data = json.loads(env.deps.read_text())
+            data["issues"]["MIN-71"] = {
+                "status": "In Progress",
+                "evidence": "master ledger closes after T14",
+                "blocks_t14": False,
+            }
+            data["all_required_done"] = True
+            env.deps.write_text(json.dumps(data))
+            check = gate.Gate(env.cfg, env.runner, euid=0).check_dependencies()
+            self.assertTrue(check.ok, check.blockers)
+            self.assertNotIn("MIN-71", check.evidence["required_issues"])
+
     def test_host_network_failure(self):
         def handler(argv):
             if argv[0] == "curl" and "https://example.com" in argv[-1] and len(argv) > 4:
