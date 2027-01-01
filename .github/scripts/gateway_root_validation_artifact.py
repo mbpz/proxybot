@@ -32,6 +32,8 @@ ALLOWED_SOURCE_FILES = frozenset(
         "crates-test.log",
         "default-route.log",
         "final-status.log",
+        "forward-gateway-block-quic.log",
+        "forward-gateway-dns.log",
         "forward-gateway-inject.log",
         "gateway-launchd-test.out",
         "initial-forwarding",

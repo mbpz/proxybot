@@ -85,6 +85,14 @@ class ArtifactExportTests(unittest.TestCase):
                 "TUN_FORWARD_SMOKE: PASS\nTUN_FORWARD_SMOKE_RESULT: PASS\n",
                 encoding="utf-8",
             )
+            (source / "forward-gateway-dns.log").write_text(
+                "TUN_FORWARD_SMOKE: PASS\nTUN_FORWARD_SMOKE_RESULT: PASS\n",
+                encoding="utf-8",
+            )
+            (source / "forward-gateway-block-quic.log").write_text(
+                "TUN_FORWARD_SMOKE: PASS\nTUN_FORWARD_SMOKE_RESULT: PASS\n",
+                encoding="utf-8",
+            )
             (source / "initial-forwarding6").write_text("0\n", encoding="utf-8")
             (source / "recovery-stop-first.log").write_text(
                 "injected stop failed as expected\n", encoding="utf-8"
@@ -131,6 +139,8 @@ class ArtifactExportTests(unittest.TestCase):
                 exported,
                 [
                     "cleanup.log",
+                    "forward-gateway-block-quic.log",
+                    "forward-gateway-dns.log",
                     "forward-gateway-inject.log",
                     "gateway-launchd-test.out",
                     "initial-forwarding6",
@@ -315,9 +325,13 @@ class ArtifactExportTests(unittest.TestCase):
             REPO_ROOT / ".github/workflows/gateway-root-validation.yml"
         ).read_text(encoding="utf-8")
         self.assertIn("forward_gateway_inject_check()", script)
+        self.assertIn("forward_gateway_dns_check()", script)
+        self.assertIn("forward_gateway_block_quic_check()", script)
         self.assertIn('target_tun="$(state_field tun 2>/dev/null || true)"', script)
         self.assertIn('--target-tun "$target_tun" --target-peer 10.255.0.2', script)
         self.assertIn("forward-gateway-inject.log", script)
+        self.assertIn("forward-gateway-dns.log", script)
+        self.assertIn("forward-gateway-block-quic.log", script)
         self.assertIn("com.apple/proxybot-forward-smoke", script)
         self.assertIn("com.apple/proxybot-forward-smoke", workflow)
         self.assertLess(
@@ -327,6 +341,16 @@ class ArtifactExportTests(unittest.TestCase):
         self.assertLess(
             script.index('ipv6_gateway_inject_check "pf-heartbeat"'),
             script.index('forward_gateway_inject_check "pf-heartbeat"'),
+        )
+        self.assertLess(
+            script.index('forward_gateway_inject_check "pf-heartbeat"'),
+            script.index('forward_gateway_dns_check "pf-heartbeat"'),
+        )
+        self.assertIn("start_singbox_block_quic_profile", script)
+        self.assertIn('--block-quic \\', script)
+        self.assertLess(
+            script.index('forward_gateway_block_quic_check "block-quic"'),
+            script.index('section "E. PF enable reference ownership'),
         )
 
 

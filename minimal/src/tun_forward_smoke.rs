@@ -1,11 +1,19 @@
-//! Root-only IPv4 UDP forwarding smoke for MIN-86 WP3.
+//! Root-only IPv4 UDP forwarding/drop smoke for MIN-86 WP3/WP4.
 //!
 //! Injects a payload-marked IPv4/UDP datagram from a synthetic source utun
 //! through a temporary pf `route-to` anchor into the already-running production
 //! Gateway utun. A local UDP listener on the host LAN address only accepts the
 //! datagram when the production external sing-box process has actually
 //! forwarded it; the probe also requires the production TUN observer aggregate
-//! in state.json to show an `ipv4_udp_other` and L3 counter increase.
+//! in state.json to show the expected UDP class and L3 counter increase.
+//!
+//! Two modes are supported:
+//! - `direct`: the datagram must arrive at the host LAN listener. With the
+//!   default ephemeral listener port this proves the `ipv4_udp_other` class;
+//!   `--listen-port 53` proves the `ipv4_udp_53` (DNS metadata) class.
+//! - `blocked-quic`: requires a production Gateway started with `--block-quic`.
+//!   A UDP/443 datagram must NOT reach the host LAN listener, while the
+//!   `ipv4_udp_443` class and L3 counters still increase after entering the TUN.
 //!
 //! The probe owns only its temporary source utun and temporary pf anchor. It
 //! never modifies the production anchor, forwarding sysctl, handoff key or
@@ -28,13 +36,21 @@ const IPV4_HEADER_LEN: usize = 20;
 const UDP_HEADER_LEN: usize = 8;
 const INJECT_SOURCE_PORT: u16 = 49_152;
 const DEFAULT_STATE_FILE: &str = "/tmp/proxybot-gateway/state.json";
-const TARGET_CLASS: &str = "ipv4_udp_other";
 
 #[derive(clap::Args)]
 pub struct TunForwardSmokeArgs {
     /// Maximum wait for the forwarded datagram and observer state increase.
     #[arg(long, default_value_t = 8000)]
     pub timeout_ms: u64,
+    /// Probe mode: `direct` expects the forwarded datagram at the host
+    /// listener; `blocked-quic` expects a `--block-quic` Gateway to drop
+    /// UDP/443 (requires `--listen-port 443`).
+    #[arg(long, default_value = "direct")]
+    pub mode: String,
+    /// Fixed local UDP listen/destination port (0 = ephemeral). Use 53 to
+    /// exercise the `ipv4_udp_53` class and 443 with `blocked-quic`.
+    #[arg(long, default_value_t = 0)]
+    pub listen_port: u16,
     /// Already-running production Gateway utun to inject into.
     #[arg(long)]
     pub target_tun: String,
@@ -134,6 +150,8 @@ struct ForwardState {
     #[serde(default)]
     peer: String,
     #[serde(default)]
+    block_quic: bool,
+    #[serde(default)]
     flow_evidence: ForwardFlowEvidence,
 }
 
@@ -167,19 +185,19 @@ struct ForwardClassCounter {
 struct Observation {
     l3_packets: Option<u64>,
     l3_bytes: Option<u64>,
-    ipv4_udp_other_packets: Option<u64>,
-    ipv4_udp_other_bytes: Option<u64>,
+    class_packets: Option<u64>,
+    class_bytes: Option<u64>,
 }
 
 impl ForwardState {
-    fn observation(&self) -> Observation {
+    fn observation(&self, target_class: &str) -> Observation {
         let counters = &self.flow_evidence.counters;
-        let class = counters.per_class.get(TARGET_CLASS);
+        let class = counters.per_class.get(target_class);
         Observation {
             l3_packets: counters.l3_packets,
             l3_bytes: counters.l3_bytes,
-            ipv4_udp_other_packets: class.and_then(|counter| counter.packets),
-            ipv4_udp_other_bytes: class.and_then(|counter| counter.bytes),
+            class_packets: class.and_then(|counter| counter.packets),
+            class_bytes: class.and_then(|counter| counter.bytes),
         }
     }
 }
@@ -197,8 +215,8 @@ fn observation_increased(before: &Observation, after: &Observation) -> bool {
     }
     increased(before.l3_packets, after.l3_packets)
         && increased(before.l3_bytes, after.l3_bytes)
-        && increased(before.ipv4_udp_other_packets, after.ipv4_udp_other_packets)
-        && increased(before.ipv4_udp_other_bytes, after.ipv4_udp_other_bytes)
+        && increased(before.class_packets, after.class_packets)
+        && increased(before.class_bytes, after.class_bytes)
 }
 
 fn count_text(value: Option<u64>) -> String {
@@ -207,14 +225,31 @@ fn count_text(value: Option<u64>) -> String {
         .unwrap_or_else(|| "unknown".into())
 }
 
-fn describe_observation(observation: &Observation) -> String {
+fn describe_observation(observation: &Observation, target_class: &str) -> String {
     format!(
-        "l3_packets={} l3_bytes={} ipv4_udp_other_packets={} ipv4_udp_other_bytes={}",
+        "l3_packets={} l3_bytes={} class={} class_packets={} class_bytes={}",
         count_text(observation.l3_packets),
         count_text(observation.l3_bytes),
-        count_text(observation.ipv4_udp_other_packets),
-        count_text(observation.ipv4_udp_other_bytes)
+        target_class,
+        count_text(observation.class_packets),
+        count_text(observation.class_bytes)
     )
+}
+
+fn parse_forward_mode(mode: &str) -> Result<bool> {
+    match mode {
+        "direct" => Ok(false),
+        "blocked-quic" => Ok(true),
+        other => bail!("--mode must be `direct` or `blocked-quic`, got {other:?}"),
+    }
+}
+
+fn udp_class_for_port(port: u16) -> &'static str {
+    match port {
+        53 => "ipv4_udp_53",
+        443 => "ipv4_udp_443",
+        _ => "ipv4_udp_other",
+    }
 }
 
 fn read_forward_state(path: &std::path::Path) -> Result<ForwardState> {
@@ -225,6 +260,11 @@ fn read_forward_state(path: &std::path::Path) -> Result<ForwardState> {
 
 fn run_inner(args: TunForwardSmokeArgs) -> Result<()> {
     ensure_root()?;
+    let expect_drop = parse_forward_mode(&args.mode)?;
+    if expect_drop && args.listen_port != 443 {
+        bail!("--mode blocked-quic requires --listen-port 443");
+    }
+    let target_class = udp_class_for_port(args.listen_port);
     let source_address: Ipv4Addr = args
         .source_address
         .parse()
@@ -317,10 +357,20 @@ fn run_inner(args: TunForwardSmokeArgs) -> Result<()> {
             before_state.flow_evidence.freshness
         );
     }
-    let before = before_state.observation();
+    if expect_drop && !before_state.block_quic {
+        bail!(
+            "--mode blocked-quic requires a production Gateway started with --block-quic \
+             (state.block_quic=false)"
+        );
+    }
+    if !expect_drop && before_state.block_quic && target_class == "ipv4_udp_443" {
+        bail!("direct UDP/443 requires a production Gateway without --block-quic");
+    }
+    let before = before_state.observation(target_class);
     println!(
-        "TUN_FORWARD_SMOKE: state_before {}",
-        describe_observation(&before)
+        "TUN_FORWARD_SMOKE: mode={} state_before {}",
+        args.mode,
+        describe_observation(&before, target_class)
     );
 
     let source_config = smoke_tun_config(source_address, source_peer)?;
@@ -332,9 +382,9 @@ fn run_inner(args: TunForwardSmokeArgs) -> Result<()> {
         "TUN_FORWARD_SMOKE: source_tun interface={source_name} local={source_address} peer={source_peer} cidr={source_cidr}"
     );
 
-    let listener_addr = SocketAddrV4::new(listen_ip, 0);
+    let listener_addr = SocketAddrV4::new(listen_ip, args.listen_port);
     let listener = UdpSocket::bind(listener_addr)
-        .with_context(|| format!("bind UDP listener on {listen_ip}:0"))?;
+        .with_context(|| format!("bind UDP listener on {listen_ip}:{}", args.listen_port))?;
     let listen_port = listener
         .local_addr()
         .context("read listener address")?
@@ -342,7 +392,9 @@ fn run_inner(args: TunForwardSmokeArgs) -> Result<()> {
     listener
         .set_read_timeout(Some(Duration::from_millis(50)))
         .context("set listener read timeout")?;
-    println!("TUN_FORWARD_SMOKE: listener_bound scope=host_lan port={listen_port}");
+    println!(
+        "TUN_FORWARD_SMOKE: listener_bound scope=host_lan port={listen_port} class={target_class} expect_drop={expect_drop}"
+    );
 
     let conf = std::env::temp_dir().join(format!(
         "proxybot-forward-smoke-{}.conf",
@@ -409,6 +461,7 @@ fn run_inner(args: TunForwardSmokeArgs) -> Result<()> {
     let mut listener_bypass = false;
     let mut source_is_synthetic = false;
     let mut source_is_host_local = false;
+    let mut drop_ready_at: Option<Instant> = None;
     let mut buffer = [0u8; 65_536];
 
     loop {
@@ -460,12 +513,21 @@ fn run_inner(args: TunForwardSmokeArgs) -> Result<()> {
                 last_state_error = format!("{error:#}");
             }
         }
-        let after = after_state.observation();
-        if listener_ok
-            && observation_increased(&before, &after)
+        let after = after_state.observation(target_class);
+        let counters_ready = observation_increased(&before, &after)
             && after_state.state == "running"
-            && after_state.flow_evidence.freshness == "live"
-        {
+            && after_state.flow_evidence.freshness == "live";
+        if expect_drop {
+            // Keep listening for a quiet grace period after the observer
+            // counters prove ingress, so a wrongly forwarded packet would
+            // still be caught before we call this a drop.
+            if counters_ready {
+                let ready_at = *drop_ready_at.get_or_insert_with(Instant::now);
+                if ready_at.elapsed() >= Duration::from_millis(500) {
+                    break;
+                }
+            }
+        } else if listener_ok && counters_ready {
             break;
         }
         if Instant::now() >= deadline {
@@ -474,10 +536,11 @@ fn run_inner(args: TunForwardSmokeArgs) -> Result<()> {
         std::thread::sleep(Duration::from_millis(100));
     }
 
-    let after = after_state.observation();
+    let after = after_state.observation(target_class);
     println!(
-        "TUN_FORWARD_SMOKE: state_after {}",
-        describe_observation(&after)
+        "TUN_FORWARD_SMOKE: mode={} state_after {}",
+        args.mode,
+        describe_observation(&after, target_class)
     );
     println!(
         "TUN_FORWARD_SMOKE: listener_received={} marker_packets={} packets={} bytes={} source_is_synthetic={source_is_synthetic} source_is_host_local={source_is_host_local}",
@@ -497,11 +560,6 @@ fn run_inner(args: TunForwardSmokeArgs) -> Result<()> {
             args.target_tun
         );
     }
-    if !listener_ok {
-        bail!(
-            "local listener on host_lan:{listen_port} did not receive the forwarded marker payload (packets={listener_packets} bytes={listener_bytes})"
-        );
-    }
     if after_state.state != "running" {
         bail!(
             "gateway state after injection is {:?}, expected running",
@@ -516,15 +574,35 @@ fn run_inner(args: TunForwardSmokeArgs) -> Result<()> {
     }
     if !observation_increased(&before, &after) {
         bail!(
-            "production TUN observer did not increase l3_packets/l3_bytes/ipv4_udp_other after injection (before={} after={})",
-            describe_observation(&before),
-            describe_observation(&after)
+            "production TUN observer did not increase l3_packets/l3_bytes/{target_class} after injection (before={} after={})",
+            describe_observation(&before, target_class),
+            describe_observation(&after, target_class)
         );
     }
-    println!(
-        "TUN_FORWARD_SMOKE: forwarded target_tun={} target_peer={target_peer} listener_marker_packets={listener_marker_packets}",
-        args.target_tun
-    );
+    if expect_drop {
+        if listener_ok || listener_marker_packets > 0 || listener_bypass {
+            bail!(
+                "expected blocked-quic drop for UDP/443 but the host listener received the marker payload (packets={listener_packets} marker_packets={listener_marker_packets})"
+            );
+        }
+        if !after_state.block_quic {
+            bail!("production Gateway state.block_quic is false; cannot claim a blocked-quic drop");
+        }
+        println!(
+            "TUN_FORWARD_SMOKE: blocked target_tun={} target_peer={target_peer} class={target_class} listener_marker_packets=0",
+            args.target_tun
+        );
+    } else {
+        if !listener_ok {
+            bail!(
+                "local listener on host_lan:{listen_port} did not receive the forwarded marker payload (packets={listener_packets} bytes={listener_bytes})"
+            );
+        }
+        println!(
+            "TUN_FORWARD_SMOKE: forwarded target_tun={} target_peer={target_peer} class={target_class} listener_marker_packets={listener_marker_packets}",
+            args.target_tun
+        );
+    }
 
     // Explicit cleanup before the guard drops so success evidence is printed
     // before the final cleanup marker; Drop remains the failure fallback.
@@ -733,7 +811,7 @@ mod tests {
         let mut per_class = BTreeMap::new();
         if class_packets.is_some() || class_bytes.is_some() {
             per_class.insert(
-                TARGET_CLASS.to_string(),
+                "ipv4_udp_other".to_string(),
                 ForwardClassCounter {
                     packets: class_packets,
                     bytes: class_bytes,
@@ -744,6 +822,7 @@ mod tests {
             state: "running".into(),
             tun: "utun6".into(),
             peer: TUN_IPV4_PEER.into(),
+            block_quic: false,
             flow_evidence: ForwardFlowEvidence {
                 counters: ForwardCounters {
                     l3_packets,
@@ -765,33 +844,45 @@ mod tests {
     }
 
     #[test]
-    fn observation_increase_requires_l3_and_ipv4_udp_other_packets_and_bytes() {
-        let absent = state_with(None, None, None, None).observation();
-        let first = state_with(Some(1), Some(1400), Some(1), Some(1400)).observation();
+    fn observation_increase_requires_l3_and_class_packets_and_bytes() {
+        let class = "ipv4_udp_other";
+        let absent = state_with(None, None, None, None).observation(class);
+        let first = state_with(Some(1), Some(1400), Some(1), Some(1400)).observation(class);
         assert!(observation_increased(&absent, &first));
 
-        let baseline = state_with(Some(4), Some(5600), Some(1), Some(1400)).observation();
+        let baseline = state_with(Some(4), Some(5600), Some(1), Some(1400)).observation(class);
         assert!(!observation_increased(&baseline, &baseline));
         assert!(!observation_increased(
             &baseline,
-            &state_with(Some(5), Some(7000), Some(1), Some(1400)).observation()
+            &state_with(Some(5), Some(7000), Some(1), Some(1400)).observation(class)
         ));
         assert!(!observation_increased(
             &baseline,
-            &state_with(Some(4), Some(5600), Some(2), Some(2800)).observation()
+            &state_with(Some(4), Some(5600), Some(2), Some(2800)).observation(class)
         ));
         assert!(observation_increased(
             &baseline,
-            &state_with(Some(5), Some(7000), Some(2), Some(2800)).observation()
+            &state_with(Some(5), Some(7000), Some(2), Some(2800)).observation(class)
         ));
         assert!(!observation_increased(
             &baseline,
-            &state_with(Some(5), Some(7000), None, None).observation()
+            &state_with(Some(5), Some(7000), None, None).observation(class)
         ));
         assert!(!observation_increased(
             &baseline,
-            &state_with(None, None, None, None).observation()
+            &state_with(None, None, None, None).observation(class)
         ));
+    }
+
+    #[test]
+    fn forward_mode_and_udp_class_selection_cover_dns_quic_and_other() {
+        assert!(!parse_forward_mode("direct").unwrap());
+        assert!(parse_forward_mode("blocked-quic").unwrap());
+        assert!(parse_forward_mode("unknown-mode").is_err());
+        assert_eq!(udp_class_for_port(53), "ipv4_udp_53");
+        assert_eq!(udp_class_for_port(443), "ipv4_udp_443");
+        assert_eq!(udp_class_for_port(0), "ipv4_udp_other");
+        assert_eq!(udp_class_for_port(40_000), "ipv4_udp_other");
     }
 
     #[test]
