@@ -7172,7 +7172,7 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "proxybot-min@2.2.0",
+      "bom-ref": "proxybot-min@2.3.0",
       "licenses": [
         {
           "license": {
@@ -7182,12 +7182,12 @@
       ],
       "name": "proxybot-min",
       "type": "application",
-      "version": "2.2.0"
+      "version": "2.3.0"
     },
     "properties": [
       {
         "name": "proxybot:lockfile_sha256",
-        "value": "fb5c0c7feb0555bd219116d0894e6791d2aac4d74e1c969ba8afd5d1fa4abd92"
+        "value": "50d851db86576e92b184cfe1c67e83a8a8c4cceb34df481943296ac6eeb9b90f"
       },
       {
         "name": "proxybot:release_targets",

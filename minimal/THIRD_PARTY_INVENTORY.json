@@ -3865,7 +3865,7 @@
       "checksum": null,
       "direct": false,
       "inReleaseGraph": true,
-      "key": "proxybot-min@2.2.0",
+      "key": "proxybot-min@2.3.0",
       "license": "MIT",
       "license_files": [],
       "license_status": "declared",
@@ -3878,7 +3878,7 @@
         "x86_64-apple-darwin",
         "x86_64-pc-windows-msvc"
       ],
-      "version": "2.2.0",
+      "version": "2.3.0",
       "workspace": true
     },
     {
@@ -6557,7 +6557,7 @@
     "edges": "normal,build (dev-dependencies and unreachable target crates excluded from release graph)",
     "legal_advice": false,
     "lockfile": "minimal/Cargo.lock",
-    "lockfile_sha256": "fb5c0c7feb0555bd219116d0894e6791d2aac4d74e1c969ba8afd5d1fa4abd92",
+    "lockfile_sha256": "50d851db86576e92b184cfe1c67e83a8a8c4cceb34df481943296ac6eeb9b90f",
     "manifest": "minimal/Cargo.toml",
     "package": "proxybot-min",
     "release_targets": [
@@ -6565,7 +6565,7 @@
       "x86_64-apple-darwin",
       "x86_64-pc-windows-msvc"
     ],
-    "version": "2.2.0"
+    "version": "2.3.0"
   },
   "summary": {
     "external_locked_packages": 297,

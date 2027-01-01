@@ -1684,7 +1684,7 @@ dependencies = [
 
 [[package]]
 name = "proxybot-min"
-version = "2.2.0"
+version = "2.3.0"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
