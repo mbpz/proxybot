@@ -1140,9 +1140,8 @@ mod authority_tests {
                                 Ok(Ok(n)) => n,
                             };
                             request.extend_from_slice(&chunk[..n]);
-                            if let Some(pos) = request
-                                .windows(4)
-                                .position(|window| window == b"\r\n\r\n")
+                            if let Some(pos) =
+                                request.windows(4).position(|window| window == b"\r\n\r\n")
                             {
                                 if request.len() >= pos + 4 + 12 {
                                     break;
@@ -1163,7 +1162,11 @@ mod authority_tests {
             addr
         }
 
-        async fn proxy_post(proxy: std::net::SocketAddr, upstream: std::net::SocketAddr, path: &str) -> String {
+        async fn proxy_post(
+            proxy: std::net::SocketAddr,
+            upstream: std::net::SocketAddr,
+            path: &str,
+        ) -> String {
             let mut stream = TcpStream::connect(proxy).await.unwrap();
             let request = format!(
                 "POST http://{upstream}{path} HTTP/1.1\r\nHost: {upstream}\r\nContent-Type: text/plain\r\nContent-Length: 12\r\nConnection: close\r\n\r\nrequest-body"
@@ -1186,10 +1189,7 @@ mod authority_tests {
             String::from_utf8_lossy(&response).into_owned()
         }
 
-        async fn wait_row(
-            engine: &crate::Engine,
-            path: &str,
-        ) -> proxybot_core::RequestSummary {
+        async fn wait_row(engine: &crate::Engine, path: &str) -> proxybot_core::RequestSummary {
             for _ in 0..400 {
                 if let Ok(QueryResponse::Requests(page)) = engine.query(Query::ListRequests {
                     filter: ListFilter::default(),
@@ -1290,7 +1290,10 @@ mod authority_tests {
             Some("request-body")
         );
         assert_eq!(
-            full_detail.resp_body.as_ref().map(|body| body.text.as_str()),
+            full_detail
+                .resp_body
+                .as_ref()
+                .map(|body| body.text.as_str()),
             Some("upstream-ok-body")
         );
 

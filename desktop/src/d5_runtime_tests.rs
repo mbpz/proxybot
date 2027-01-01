@@ -510,8 +510,16 @@ fn device_fixture_view(viewport: (f32, f32)) {
     assert!(rendered.contains("已移除"));
     assert!(rendered.contains("未识别来源"));
     assert!(rendered.contains("2 个未识别来源"));
-    for forbidden in ["confirmed (WireGuard", "inferred (TUN", "unknown sources=", "GLOBAL evidence"] {
-        assert!(!rendered.contains(forbidden), "devices page leaked {forbidden:?}");
+    for forbidden in [
+        "confirmed (WireGuard",
+        "inferred (TUN",
+        "unknown sources=",
+        "GLOBAL evidence",
+    ] {
+        assert!(
+            !rendered.contains(forbidden),
+            "devices page leaked {forbidden:?}"
+        );
     }
 
     rt.click("d5-devices-filter-confirmed");

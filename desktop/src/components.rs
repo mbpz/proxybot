@@ -1336,7 +1336,7 @@ fn traffic_list(state: &AppState, tokens: &Tokens, narrow_with_fixed_height: boo
                             .items_center()
                             .px(6.0)
                             .child(
-                                text(format!("{index:05} · 加载中 · Traffic 虚拟列表"))
+                                text(format!("{index:05} · 加载中…"))
                                     .font(row_style)
                                     .color(secondary_color)
                                     .truncate_fade(),
@@ -1468,7 +1468,11 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
             row.display_name,
             transport_label,
             evidence_label,
-            if row.revoked { "已移除" } else { "使用中" },
+            if row.revoked {
+                "已移除"
+            } else {
+                "使用中"
+            },
             row.session_count,
             row.id
         );
@@ -1567,7 +1571,11 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
                             crate::d5_models::DeviceEvidence::Inferred => "可能在线",
                             crate::d5_models::DeviceEvidence::Unknown => "状态未知",
                         },
-                        if detail.revoked_at_ms.is_some() { "已移除" } else { "使用中" }
+                        if detail.revoked_at_ms.is_some() {
+                            "已移除"
+                        } else {
+                            "使用中"
+                        }
                     ))
                     .key("d5-device-detail-summary")
                     .font(tokens.font_body)
