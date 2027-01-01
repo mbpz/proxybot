@@ -92,6 +92,7 @@ DEFAULT_REQUIRED_ISSUES = (
     "MIN-84",
     "MIN-86",
 )
+PARENT_LEDGER_ISSUES = frozenset({"MIN-71"})
 
 FORBIDDEN_PROCESS_NAMES = {
     "sing-box",
@@ -257,7 +258,11 @@ class Gate:
     @property
     def required_issue_ids(self) -> list[str]:
         if self.baseline and isinstance(self.baseline.get("required_issue_ids"), list):
-            return [str(item) for item in self.baseline["required_issue_ids"]]
+            return [
+                str(item)
+                for item in self.baseline["required_issue_ids"]
+                if str(item) not in PARENT_LEDGER_ISSUES
+            ]
         return list(DEFAULT_REQUIRED_ISSUES)
 
     # ------------------------------------------------------------------ checks
@@ -1305,12 +1310,15 @@ class Gate:
             blockers.append("ledger issues mapping missing")
             issues = {}
         required = sorted(
-            set(self.required_issue_ids)
-            | {
-                key
-                for key, value in issues.items()
-                if isinstance(value, dict) and value.get("blocks_t14") is True
-            }
+            (
+                set(self.required_issue_ids)
+                | {
+                    key
+                    for key, value in issues.items()
+                    if isinstance(value, dict) and value.get("blocks_t14") is True
+                }
+            )
+            - PARENT_LEDGER_ISSUES
         )
         statuses: dict[str, str] = {}
         for issue_id in required:

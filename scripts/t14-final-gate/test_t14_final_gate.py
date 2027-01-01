@@ -536,6 +536,24 @@ class GateTests(unittest.TestCase):
             self.assertTrue(check.ok, check.blockers)
             self.assertNotIn("MIN-71", check.evidence["required_issues"])
 
+    def test_legacy_baseline_and_ledger_cannot_require_parent_min71(self):
+        with tempfile.TemporaryDirectory() as td:
+            env = make_env(Path(td))
+            baseline = json.loads(env.baseline.read_text())
+            baseline["required_issue_ids"].append("MIN-71")
+            env.baseline.write_text(json.dumps(baseline))
+            data = json.loads(env.deps.read_text())
+            data["issues"]["MIN-71"] = {
+                "status": "In Progress",
+                "evidence": "master ledger closes after T14",
+                "blocks_t14": True,
+            }
+            data["all_required_done"] = True
+            env.deps.write_text(json.dumps(data))
+            check = gate.Gate(env.cfg, env.runner, euid=0).check_dependencies()
+            self.assertTrue(check.ok, check.blockers)
+            self.assertNotIn("MIN-71", check.evidence["required_issues"])
+
     def test_host_network_failure(self):
         def handler(argv):
             if argv[0] == "curl" and "https://example.com" in argv[-1] and len(argv) > 4:

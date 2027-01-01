@@ -95,7 +95,8 @@ python3 -m unittest discover -s scripts/t14-final-gate -p 'test_*.py'
     （MIN-68、MIN-77、MIN-78、MIN-81、MIN-82、MIN-84、MIN-86）与账本中
     `blocks_t14=true` 的项必须全部 `status=Done` 且有证据；`all_required_done=true`
     必须与计算一致。**MIN-71 是父级总纲账本，应在 T14 签收之后收口，不是本 gate 的前置依赖**；
-    它应保持 `blocks_t14=false`，不得为了通过门禁提前把 MIN-71 标 Done。
+    它应保持 `blocks_t14=false`，不得为了通过门禁提前把 MIN-71 标 Done。为兼容旧 baseline
+    或旧依赖账本，即使其中仍包含 MIN-71，gate 也忽略该父级条目作为前置依赖。
 
 ## 限制与边界
 
