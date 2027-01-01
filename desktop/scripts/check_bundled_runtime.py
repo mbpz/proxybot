@@ -50,7 +50,7 @@ REQUIRED_COMPONENTS = {
 }
 HOST_COMPONENT = "proxybot-gateway-host"
 SINGBOX_COMPONENT = "sing-box"
-HOST_VERSION_SOURCE = "desktop-package"
+HOST_VERSION_SOURCE = "minimal-package"
 REQUIRED_SINGBOX_TAGS = ("with_gvisor", "with_quic")
 EXPECTED_PLATFORM = "macos"
 EXPECTED_ARCH = "arm64"
@@ -76,6 +76,21 @@ def sha256_bytes(data: bytes) -> str:
 
 def sha256_file(path: Path) -> str:
     return sha256_bytes(path.read_bytes())
+
+
+def minimal_package_version() -> str:
+    """Version reported by the bundled Lite CLI sidecar (`proxybot --version`)."""
+    import tomllib
+
+    path = ROOT / "minimal" / "Cargo.toml"
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        fail(f"cannot read minimal/Cargo.toml for gateway host version: {error}")
+    version = (data.get("package") or {}).get("version")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        fail("minimal/Cargo.toml package.version is missing or not X.Y.Z")
+    return version
 
 
 def is_safe_relative(value: str) -> bool:
@@ -182,7 +197,15 @@ def validate_pin(pin: dict) -> None:
             fail("gateway host sidecar license text must be the bundled LICENSE")
         if name == HOST_COMPONENT:
             if component.get("versionSource") != HOST_VERSION_SOURCE:
-                fail("gateway host sidecar versionSource must be desktop-package")
+                fail("gateway host sidecar versionSource must be minimal-package")
+            version = component.get("version")
+            if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+                fail("gateway host sidecar pin version must be X.Y.Z")
+            if version != minimal_package_version():
+                fail(
+                    "gateway host sidecar pin version "
+                    f"{version} differs from minimal/Cargo.toml {minimal_package_version()}"
+                )
             if license_info.get("id") != "MIT":
                 fail("gateway host sidecar license must be MIT")
         else:
@@ -345,7 +368,9 @@ def _component_manifest_entry(
     name = component["name"]
     kind = component["kind"]
     if component.get("versionSource") == HOST_VERSION_SOURCE:
-        version = desktop_version
+        # The sidecar is the Lite CLI binary; its version tracks minimal/Cargo.toml
+        # (validated equal to the pin), not the Desktop package version.
+        version = component["version"]
     else:
         version = component["version"]
     require_regular_executable(path, f"bundled runtime component {name}")
@@ -413,8 +438,9 @@ def write_runtime_manifest(manifest: dict, output: Path) -> None:
 
 
 def _expected_version(component: dict, desktop_version: str) -> str:
-    if component.get("versionSource") == HOST_VERSION_SOURCE:
-        return desktop_version
+    # The gateway host sidecar reports the Lite CLI version (minimal/Cargo.toml),
+    # not the Desktop package version; the pin records the expected value and
+    # validate_pin keeps it equal to minimal/Cargo.toml.
     return component["version"]
 
 

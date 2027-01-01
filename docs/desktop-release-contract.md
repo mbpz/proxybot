@@ -667,6 +667,13 @@ template files to bundle. The source pin is
 `desktop/scripts/check_bundled_runtime.py`; the Rust model/validator is
 `desktop/src/bundled_runtime.rs`.
 
+The gateway host sidecar is the Lite CLI binary, so its reported
+`proxybot --version` tracks `minimal/Cargo.toml` (currently `2.3.0`), not the
+Desktop package version (`0.0.2`). The runtime pin records that explicit
+version with `versionSource: minimal-package`; `validate_pin` fails if the pin
+and `minimal/Cargo.toml` drift. The runtime manifest and packaged-artifact
+verification compare the sidecar against this pinned version.
+
 ### Runtime resolution/validation (ordinary Desktop path)
 
 - Components are resolved relative to the executable:

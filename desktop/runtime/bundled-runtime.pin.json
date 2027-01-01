@@ -8,7 +8,7 @@
     {
       "name": "proxybot-gateway-host",
       "kind": "gateway-host-sidecar",
-      "versionSource": "desktop-package",
+      "versionSource": "minimal-package",
       "arch": "arm64",
       "path": "bin/proxybot",
       "executable": true,
@@ -21,7 +21,8 @@
         "wireguard-daemon",
         "capture-runtime",
         "ca-service"
-      ]
+      ],
+      "version": "2.3.0"
     },
     {
       "name": "sing-box",
