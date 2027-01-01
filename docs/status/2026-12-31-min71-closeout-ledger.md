@@ -1,5 +1,11 @@
 # MIN-71 / FULLTEST 总纲收口账本（2026-12-31）
 
+> **最终签收（2027-01-01）**：本文下方是签收前的阶段快照。机主 `zeng doug` 已在
+> Xiaomi 9 `f1a524f0` 完成确认，root gate 于 14:29:35 CST 返回 `PASS`、退出码 0、
+> `BLOCKERS=0`，12 项全部通过；随后 Linear `MIN-85` 与父项 `MIN-71` 均置 Done，Mini team
+> 无任何 active issue。最终证据与哈希见 [T14 最终签收](2027-01-01-t14-final-signoff.md)。
+> 下文所有“剩余/In Progress/BLOCKED/等待机主材料”文字均为历史阶段记录。
+
 本报告是 MIN-71 总纲的阶段账本，**不是最终签收**。当前 `origin/main` 为 `d472eb4`（PR #111 T14 账本更新合并；此前 0f4e2bd PR #110 T14 父级依赖修复、a506916 PR #109 IPv4 ICMP 探针、084aa31 PR #108、82a6648 PR #107 MIN-86 收敛、e395289 PR #105 IPv6 转发探针、3f8888c PR #104 QUIC 直接转发等均已合并）。剩余 Linear 项为 **MIN-85、MIN-71（2 项）**；MIN-68、MIN-77、MIN-78、MIN-81、MIN-84、MIN-86 已 Done。总纲仍保持 In Progress：MIN-85/T14 的机主 attestation/截图与 root 完整门禁未完成；只有 T14 真正签收后才可建议总纲 Done。
 
 ## 1. 剩余 8 项状态（本线证据与建议）

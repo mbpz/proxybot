@@ -15,6 +15,12 @@ community Preview; Gateway open-source closure itself created no tag/release; th
 published, and the pushed `minimal-v2.1.0` tag produced no GitHub Release; both
 are superseded by 2.1.1)
 
+**FULLTEST final closure (2027-01-01):** MIN-85 / T14 passed the owner-attested root
+gate with exit 0, 12/12 checks PASS and `BLOCKERS=0`; shared-storage `proxybot-*` residue
+found during final review was deleted and the gate coverage fix merged in PR #114
+(`0411e8a`). MIN-85 and parent MIN-71 are Done; the Mini team has no active Linear issues.
+Evidence: `docs/status/2027-01-01-t14-final-signoff.md`.
+
 This is the single status overview. Phase records live under `docs/status/`.
 Evidence levels stay separate: published assets, hosted CI results, local
 verification, and physical-device/root-isolated acceptance. Hosted CI is not
