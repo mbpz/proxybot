@@ -10,15 +10,15 @@ operating system's own network settings.
 
 | Edition | Current release | Use it for |
 | --- | --- | --- |
-| **Lite** | [`minimal-v2.3.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.0) | Small CLI + browser UI; macOS arm64/x64 and Windows x64 |
-| **Desktop** | [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2) | Native macOS arm64 unsigned Preview; engine and Gateway sidecar included |
+| **Lite** | [`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1) | Small CLI + browser UI; macOS arm64/x64 and Windows x64 |
+| **Desktop** | [`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3) | Native macOS arm64 unsigned Preview; engine and Gateway sidecar included |
 
 Either edition provides the complete ordinary workflow on macOS. Desktop does
 not require a separately installed Lite, and Lite does not require Desktop.
 
 [User manual](manual.md){ .md-button .md-button--primary }
 [Quick start](getting-started.md){ .md-button }
-[Current release](release-2.3.0-preview2.md){ .md-button }
+[Current release](release-2.3.1-preview3.md){ .md-button }
 
 ## Use in four steps
 
@@ -36,7 +36,7 @@ not require a separately installed Lite, and Lite does not require Desktop.
 
 The [User Manual](manual.md) gives separate Android, iOS, Windows, macOS and
 Linux steps for both modes. Linux is supported here as a client; published
-Desktop/Lite host packages in 2.3.0 target macOS, plus Windows x64 for Lite.
+Desktop/Lite host packages in 2.3.1 target macOS, plus Windows x64 for Lite.
 
 ## Capabilities and limits
 

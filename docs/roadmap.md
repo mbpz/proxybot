@@ -1,25 +1,21 @@
 # Roadmap and status
 
-Current CLI release: **2.3.0**, published as `minimal-v2.3.0` on 2027-01-01
-(GitHub Release `ProxyBot CLI v2.3.0`; annotated tag `minimal-v2.3.0` ->
-`b2e2b32`) for macOS arm64/x64 and Windows x64 with verified checksums; it is
-an unsigned open-source community build including M1 per-class TUN/native-
-WireGuard L3/L4 observation, payload-free flow evidence, IPv4/IPv6 forwarding
-proofs, shared Lite/Desktop profile inputs and the Rust WireGuard Gateway
-Release Candidate opt-in. The Desktop `desktop-v0.0.2-preview.2` is a separate
-unsigned Preview GitHub prerelease (ad-hoc integrity signature only; not
-Developer ID signed/notarized, not stable/GA/Apple-trusted); it bundles the
-same-commit Lite 2.3.0 Gateway sidecar. Historical **2.2.0**, **2.1.1** and
+Current source is prepared for CLI **2.3.1** (`minimal-v2.3.1`) and Desktop
+**0.0.2 Preview 3** (`desktop-v0.0.2-preview.3`). Both tags must point at the
+same final release-prep commit; publication and exact run/checksum evidence
+are recorded in the release report after GitHub Actions completes. The
+Desktop package bundles the same-commit Lite 2.3.1 Gateway sidecar. Historical
+**2.3.0**, **2.2.0**, **2.1.1** and
 `minimal-v2.0.0` remain published
 and unchanged; hosted CI is not physical-device acceptance. Explicit HTTP
 proxy is the supported Core mode on macOS; Windows x64 physical-device (MIN-9)
 and macOS Intel physical-device (MIN-10) lanes were canceled by the user because
 hardware is unavailable — not passed and not pending. Gateway is macOS Beta.
 
-The current release closes the final FULLTEST/T14 recovery gate with the
-owner-attested root gate reporting `PASS`, 12/12 checks and `BLOCKERS=0`.
+The 2.3.1 / Preview 3 patch keeps the 2.3.0 protocol and coverage behavior and
+simplifies beginner onboarding in Desktop, Lite and the Chinese manual.
 Release evidence is recorded in
-[`2027-01-01 release 2.3.0 / Preview 2`](release-2.3.0-preview2.md).
+[`2027-01-01 release 2.3.1 / Preview 3`](release-2.3.1-preview3.md).
 The installed products are two independent GitHub Releases from one commit:
 Lite is the stable-named unsigned community CLI release; Desktop remains an
 explicitly unsigned prerelease because signed/notarized stable distribution
@@ -40,7 +36,7 @@ and GitHub API digests. See `docs/status/2026-12-26-release-2.1.1.md` and
 ## Verified
 
 The bullets below retain historical 2.0.0/2.1.1 acceptance records. Current
-2.3.0 evidence is the release report linked above; historical release notes do
+2.3.1 evidence is the release report linked above; historical release notes do
 not imply that every older manual device lane was rerun.
 
 - HTTP/HTTPS capture through an explicit proxy with local CA.
@@ -98,7 +94,7 @@ not imply that every older manual device lane was rerun.
   explicit proxy only, not Gateway.
 - Open-source community distribution (ADR-0020, 2026-12-27): Apple App Store,
   Developer ID signing, notarization, stapling and Gatekeeper acceptance are
-  **no longer release blockers or claimed**. Published 2.0.0/2.1.1/2.2.0/2.3.0 and future
+  **no longer release blockers or claimed**. Published 2.0.0/2.1.1/2.2.0/2.3.1 and future
   community macOS artifacts are checksum-verified **unsigned / not Developer ID
   signed / not notarized**; the release workflow has no Apple secrets/signing
   gate, rejects forged signed claims, and emits unsigned-community status
@@ -140,10 +136,10 @@ not imply that every older manual device lane was rerun.
 
 ## Next
 
-1. Published `minimal-v2.3.0` now provides downloadable **unsigned community**
+1. Published `minimal-v2.3.1` now provides downloadable **unsigned community**
    assets including the M1 flow-evidence/forwarding foundations, shared profile
-   inputs and Rust WireGuard Gateway RC; `desktop-v0.0.2-preview.2` packages the
-   same-commit Lite 2.3.0 sidecar. Future code changes still need a new
+   inputs and Rust WireGuard Gateway RC; `desktop-v0.0.2-preview.3` packages the
+   same-commit Lite 2.3.1 sidecar. Future code changes still need a new
    tag/Release owned by the maintainer.
 2. Optional future GA/physical work (not a community Preview blocker): complete
    physical iPhone/Android/desktop WireGuard matrix (MIN-24), interactive

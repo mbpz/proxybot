@@ -1,5 +1,12 @@
 # Gateway Release (Rust WireGuard-first) — community release notes
 
+> **Prepared patch release `minimal-v2.3.1`:** keeps the Gateway and WireGuard
+> behavior described below and adds beginner onboarding simplification in Lite
+> and Desktop. The tag workflow creates the unsigned community GitHub Release;
+> exact publication evidence is recorded in
+> [the 2.3.1 / Preview 3 report](release-2.3.1-preview3.md). The 2.3.0 material
+> below remains historical release documentation.
+
 - **Status:** **PUBLISHED AS `minimal-v2.3.0` (unsigned open-source community
   release, source version 2.3.0; GitHub Release published 2027-01-01T06:58:33Z).**
   No Apple signing/notarization/Gatekeeper claim is made.

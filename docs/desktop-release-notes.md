@@ -1,17 +1,19 @@
 # ProxyBot Desktop — open-source community Preview release notes
 
-- **Date:** 2027-01-01 (current 0.0.2 Preview 2 update)
+- **Date:** 2027-01-01 (0.0.2 Preview 3 release preparation)
 - **Status:** **OPEN-SOURCE COMMUNITY PREVIEW — UNSIGNED, NOT DEVELOPER ID
   SIGNED, NOT NOTARIZED, NOT STAPLED.** This is not a stable/GA release and is
   not submitted to the App Store. No Apple trust, Gatekeeper acceptance,
   signing, notarization, clean-external-Mac or Windows runtime claim is made.
-- **Current published Preview:**
+- **Current prepared Preview:**
+  `desktop-v0.0.2-preview.3`. The tag workflow publishes an unsigned GitHub
+  prerelease from the final release-prep commit and bundles the same-commit
+  Lite 2.3.1 Gateway sidecar. Publication evidence is added only after the
+  workflow and downloaded-asset verification succeed. It is not Developer ID
+  signed, not notarized, not stapled, not Gatekeeper accepted and not
+  stable/GA/Apple-trusted.
   [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2)
-  (unsigned GitHub prerelease with an ad-hoc integrity signature only, published
-  2027-01-01T07:01:35Z at commit `b2e2b32`). It bundles the same-commit Lite
-  2.3.0 Gateway sidecar and uses the shared Lite/Desktop profile inputs. It is
-  not Developer ID signed, not notarized, not stapled,
-  not Gatekeeper accepted and not stable/GA/Apple-trusted.
+  remains immutable and bundled Lite 2.3.0.
   `desktop-v0.0.2-preview.1` (2026-12-31, commit `3cb4e40`) remains immutable;
   it bundled Lite 2.2.0 and was used for the verified `0.0.1` → `0.0.2` upgrade.
   `desktop-v0.0.1-preview.5` (2026-12-29, commit `acb8f2b`) is the prior published
@@ -25,6 +27,19 @@
 - **Source mapping:** use the GitHub Release's exact tag, version and commit
   and its `release-manifest.json` / checksum sidecar; never substitute another
   commit or artifact.
+
+## 0.0.2 Preview 3 update
+
+Preview 3 keeps the 0.0.2 GUI and same shared engine/profile behavior while
+bundling Lite 2.3.1. The visible product change is the beginner onboarding:
+the in-app guide opens with five live-state HTTP-proxy steps, keeps Gateway as
+a conditional choice for apps that ignore the proxy, and leaves WireGuard and
+internal diagnostics in advanced product pages. The Chinese beginner manual
+matches the in-app flow.
+
+The package remains an unsigned community Preview. Exact annotated tag commit,
+release run, archive SHA-256 and downloaded-asset verification are recorded in
+[the 2.3.1 / Preview 3 release report](release-2.3.1-preview3.md).
 
 ## 0.0.2 Preview 2 update
 

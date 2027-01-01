@@ -326,11 +326,15 @@ jobs:
             It is **not** submitted to the App Store, is **not** a stable/GA release, and makes no Apple
             Developer ID signing, notarization, stapler, Gatekeeper, Apple trust, clean-external-Mac,
             Windows real-runtime, physical-device or D3-D5 completion claim. Gatekeeper may block first launch.
-            Verify the SHA-256 before use and see `desktop/README.md` and `docs/desktop-release-notes.md`
-            for download/verify/install steps and the source-build alternative. The release includes the
-            complete license/notice/SBOM bundle; `rune-a11y` remains UNKNOWN with its notice texts preserved.
+            GitHub Actions verifies the installer archive before publication. Only the installation
+            archive is attached to this Release; manifests, checksums, SBOM and unsigned signing
+            reports remain internal CI verification artifacts. See `desktop/README.md` and
+            `docs/desktop-release-notes.md` for installation steps and the source-build alternative.
+            Required license/notice material stays inside the installer archive; `rune-a11y` remains
+            UNKNOWN with its notice texts preserved.
             This is not a stable/GA release; see `docs/desktop-release-contract.md` and the
             MIN-38 report/evidence in the source commit `${{ needs.validate.outputs.commit }}`.
             Windows x64 is recorded as compile-only boundary evidence; no Windows Preview artifact
             or Windows signing is claimed.
-          files: release-assets/*
+          files: |
+            release-assets/proxybot-desktop-*-preview-*.tar.gz

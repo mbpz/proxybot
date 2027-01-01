@@ -10,7 +10,7 @@ ProxyBot。
 
 | 你的情况 | 选择 |
 | --- | --- |
-| macOS Apple Silicon | 优先使用 **Desktop Preview**（当前为 [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2)） |
+| macOS Apple Silicon | 优先使用 **Desktop Preview**（当前为 [`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)） |
 | macOS 或其他支持 Lite 的平台，愿意使用终端 | 使用 **Lite** |
 | 第一次使用 | 先使用 **HTTP 代理** |
 | HTTP 代理没有任何记录，App 不读取系统代理 | 再考虑 **Gateway** |
