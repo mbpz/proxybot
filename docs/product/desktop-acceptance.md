@@ -1,10 +1,12 @@
 # Desktop Productization 验收报告（MIN-100 / 产品化-07）
 
 状态：**CI-only 完整打包 dry-run PASS；最终稳定发行物/签名/公证/真机/干净环境用户旅程仍 BLOCKED**
-报告更新：2027-01-01（第 2 轮，MIN-93 P0 集成与真实工件）
+报告更新：2027-01-01（第 3 轮，连接测试/设备范围/稳定流水线复核）
 范围：MIN-94..99 收口验收。原则：只用 **GitHub Actions 产出的工件** 做验收；本地只做源码、调试测试、格式检查和已有工件的只读核对。未执行项明确写 `BLOCKED`/`UNEXECUTED`，不以未签名 Preview 或源码树运行冒充正式产品。
 
 ## 1. 本轮完成情况（P0 闭环）
+
+> 本节保留前两轮已下载并核验的具体 run/commit/hash 作为历史 P0 证据。代码每前进一次都会由同一 dry-run workflow 重建；最终 head 对应的 CI run 与工件的身份以 Draft PR #122 的 checks、run metadata 和 Linear 复核评论为准，不用旧 run 冒充新提交的工件。
 
 ### 1.1 分支整合与 PR
 

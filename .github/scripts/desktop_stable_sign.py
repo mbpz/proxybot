@@ -468,7 +468,7 @@ def verify_bundled_runtime(resources: Path, version: str) -> dict:
         [sys.executable, str(checker), "verify", "--resources-dir", str(resources),
          "--desktop-version", version],
         capture_output=True, text=True, check=False,
-        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        env={**sanitized_tool_env(), "PYTHONDONTWRITEBYTECODE": "1"},
     )
     output = (result.stdout or "") + (result.stderr or "")
     require(result.returncode == 0 and "BUNDLED_RUNTIME_VERIFY_OK" in output,
