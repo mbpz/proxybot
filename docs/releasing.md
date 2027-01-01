@@ -1,10 +1,10 @@
 # Releasing ProxyBot CLI
 
-> **Current release preparation:** `minimal/Cargo.toml`, `minimal/Cargo.lock`
-> and `minimal/CHANGELOG.md` are set to **2.3.1**. Publish it with annotated
-> tag `minimal-v2.3.1`; Desktop Preview 3 uses
-> `desktop-v0.0.2-preview.3` at the same final commit. The 2.3.0 commands and
-> evidence below remain as the previous published example.
+> **Current published release:** `minimal-v2.3.1` was published on
+> 2027-01-01T09:38:38Z by run `53118834055`; Desktop Preview 3 uses
+> `desktop-v0.0.2-preview.3` at the same final commit and was published by run
+> `53118833962`. Public Releases contain only installation archives. The 2.3.0
+> commands and evidence below remain as the previous published example.
 
 The minimal CLI is released only by `minimal-release.yml` when a
 `minimal-vX.Y.Z` tag is pushed. There is no manual publish dispatch. A manual
@@ -16,8 +16,8 @@ builds workflow artifacts without any tag, release, or write permission.
 `minimal/Cargo.toml` is the single CLI version source. Keep
 `minimal/Cargo.lock` (`proxybot-min`) and `minimal/CHANGELOG.md` in sync. The
 annotated tag `minimal-v<version>` must point at a commit whose Cargo.toml and
-Cargo.lock carry that same version. **Current source version is 2.3.1**
-(`minimal-v2.3.1` prepared for publication). The latest previously published version is 2.3.0 (`minimal-v2.3.0`
+Cargo.lock carry that same version. **Current source and latest published version is 2.3.1**
+(`minimal-v2.3.1` published 2027-01-01T09:38:38Z by run `53118834055`). The previous published version is 2.3.0 (`minimal-v2.3.0`
 published 2027-01-01T06:58:33Z as an unsigned community release; tag
 `minimal-v2.3.0`).
 

@@ -1,17 +1,20 @@
 # ProxyBot Desktop — open-source community Preview release notes
 
-- **Date:** 2027-01-01 (0.0.2 Preview 3 release preparation)
+- **Date:** 2027-01-01 (0.0.2 Preview 3 published)
 - **Status:** **OPEN-SOURCE COMMUNITY PREVIEW — UNSIGNED, NOT DEVELOPER ID
   SIGNED, NOT NOTARIZED, NOT STAPLED.** This is not a stable/GA release and is
   not submitted to the App Store. No Apple trust, Gatekeeper acceptance,
   signing, notarization, clean-external-Mac or Windows runtime claim is made.
-- **Current prepared Preview:**
-  `desktop-v0.0.2-preview.3`. The tag workflow publishes an unsigned GitHub
-  prerelease from the final release-prep commit and bundles the same-commit
-  Lite 2.3.1 Gateway sidecar. Publication evidence is added only after the
-  workflow and downloaded-asset verification succeed. It is not Developer ID
-  signed, not notarized, not stapled, not Gatekeeper accepted and not
-  stable/GA/Apple-trusted.
+- **Current published Preview:**
+  [`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)
+  was published as an unsigned GitHub prerelease on 2027-01-01T09:44:47Z by
+  run `53118833962`, peeling to commit
+  `8b198bfe64dd522fab857a9bf60aa1d65d67a693`. It bundles the same-commit Lite
+  2.3.1 Gateway sidecar. The only public Release asset is
+  `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz`, SHA-256
+  `731d3cff001e81586ef1a325db6d743049eca8a4c70e9baefd60d522c7400c78`.
+  It is not Developer ID signed, not notarized, not stapled, not Gatekeeper
+  accepted and not stable/GA/Apple-trusted.
   [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2)
   remains immutable and bundled Lite 2.3.0.
   `desktop-v0.0.2-preview.1` (2026-12-31, commit `3cb4e40`) remains immutable;
@@ -24,9 +27,10 @@
 - **Channel / tag:** `desktop-vX.Y.Z-preview.N` (Preview prerelease only).
   Stable `desktop-vX.Y.Z` and the D6-K
   credential-gated signed dry-run remain separate and fail closed.
-- **Source mapping:** use the GitHub Release's exact tag, version and commit
-  and its `release-manifest.json` / checksum sidecar; never substitute another
-  commit or artifact.
+- **Source mapping:** CI verifies the internal release manifest, checksums,
+  license/SBOM policy and tag commit before publishing only the installation
+  archive. Exact evidence is recorded in the release report; never substitute
+  another commit or artifact.
 
 ## 0.0.2 Preview 3 update
 

@@ -16,12 +16,16 @@ Release Candidate（opt-in）和默认/回退的 SingBox Beta 兼容后端；后
 ProxyBot 是不上架 Apple App Store 的开源社区版；macOS 社区产物均为 **unsigned /
 未 Developer ID 签名 / 未公证**（ADR-0020）。
 
-**发布状态：** 当前源码已准备发布 **ProxyBot CLI 2.3.1**（`minimal-v2.3.1`）和
-**ProxyBot Desktop 0.0.2 Preview 3**（`desktop-v0.0.2-preview.3`）。Desktop
-内置同一提交的 Lite 2.3.1 Gateway sidecar。正式下载包只通过推送这两个 tag 触发
-GitHub Actions 构建和发布；实际 run 与工件证据会在发布后写入版本报告。两者均为
-不上架 App Store 的未签名开源社区构建，不声称 Apple Developer ID 签名、公证或
-Gatekeeper 通过；已发布的 2.3.0 和 Preview 2 保持不变。
+**发布状态：** **ProxyBot CLI 2.3.1** 已发布到
+[`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)，
+**ProxyBot Desktop 0.0.2 Preview 3** 已作为未签名 prerelease 发布到
+[`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)。
+两个 tag 均指向提交 `8b198bfe64dd522fab857a9bf60aa1d65d67a693`，GitHub Actions
+run `53118834055` 与 `53118833962` 均成功。Desktop 内置同一提交的 Lite 2.3.1
+Gateway sidecar。对外 Release 合计只包含四个安装归档（Lite 三个、Desktop 一个），
+具体摘要与验证证据见[版本报告](docs/release-2.3.1-preview3.md)。两者均为不上架
+App Store 的未签名开源社区构建，不声称 Apple Developer ID 签名、公证或 Gatekeeper
+通过；已发布的 2.3.0 和 Preview 2 保持不变。
 
 请仅在你拥有或获准测试的设备、应用和网络上使用 ProxyBot。抓包流量、私钥和
 证书均属于敏感信息。
