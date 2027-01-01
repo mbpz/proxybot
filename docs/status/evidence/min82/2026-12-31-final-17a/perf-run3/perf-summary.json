@@ -1,0 +1,181 @@
+{
+  "binary": "/private/tmp/proxybot-min82-final-17a-desktop/proxybot-desktop-trial-macos-arm64",
+  "backend": "proxybot-engine",
+  "fixture_rows": 10000,
+  "budgets": {
+    "setup_ms_max": 500.0,
+    "first_poll_ms_max": 1000.0,
+    "idle_marginal_cpu_s_max": 0.1,
+    "idle_total_cpu_s_max": 1.0,
+    "idle_rss_max_bytes": 314572800,
+    "idle_rss_growth_max_bytes": 8388608,
+    "input_p95_ms_max": 16.67,
+    "input_max_ms_max": 33.34,
+    "headless_light_first_frame_ms_max": 100.0,
+    "frame_p95_ms_max": 16.67,
+    "over_budget_frames_max": 0,
+    "headless_rss_max_bytes": 268435456,
+    "binary_bytes_max": 83886080,
+    "scroll_mounted_rows_max": 64
+  },
+  "results": {
+    "binary_bytes": {
+      "actual": 59073936,
+      "budget": 83886080,
+      "pass": true
+    },
+    "headless_light_first_frame_ms": {
+      "actual": 43.49,
+      "budget": 100.0,
+      "pass": true
+    },
+    "scripted_frame_p95_ms": {
+      "actual": 1.765,
+      "budget": 16.67,
+      "pass": true
+    },
+    "scripted_over_budget_frames": {
+      "actual": 0,
+      "budget": 0,
+      "pass": true
+    },
+    "scripted_rss_bytes": {
+      "actual": 150061056,
+      "budget": 268435456,
+      "pass": true
+    },
+    "scroll_frame_p95_ms": {
+      "actual": 0.009,
+      "budget": 16.67,
+      "pass": true
+    },
+    "scroll_over_budget_frames": {
+      "actual": 0,
+      "budget": 0,
+      "pass": true
+    },
+    "scroll_rss_bytes": {
+      "actual": 139116544,
+      "budget": 268435456,
+      "pass": true
+    },
+    "scroll_mounted_rows": {
+      "actual": 12,
+      "budget": 64,
+      "pass": true
+    },
+    "setup_ms_max": {
+      "actual": 95,
+      "budget": 500.0,
+      "pass": true
+    },
+    "first_poll_ms_max": {
+      "actual": 139,
+      "budget": 1000.0,
+      "pass": true
+    },
+    "idle_marginal_cpu_s": {
+      "actual": 0.0,
+      "budget": 0.1,
+      "pass": true
+    },
+    "idle_total_cpu_s_16": {
+      "actual": 0.27,
+      "budget": 1.0,
+      "pass": true
+    },
+    "idle_rss_bytes_16": {
+      "actual": 200507392,
+      "budget": 314572800,
+      "pass": true
+    },
+    "idle_rss_growth_bytes": {
+      "actual": -262144,
+      "budget": 8388608,
+      "pass": true
+    },
+    "idle_heartbeat_ms": {
+      "actual": 0,
+      "budget": 0,
+      "pass": true
+    },
+    "idle_heartbeat_events": {
+      "actual": 2,
+      "budget": 2,
+      "pass": true
+    },
+    "idle_produced": {
+      "actual": 3,
+      "budget": 3,
+      "pass": true
+    },
+    "idle_backend_real": {
+      "actual": "proxybot-engine",
+      "budget": "proxybot-engine",
+      "pass": true
+    },
+    "idle_cleanup_joined": {
+      "actual": true,
+      "budget": true,
+      "pass": true
+    },
+    "idle_listener_ports_freed": {
+      "actual": true,
+      "budget": true,
+      "pass": true
+    },
+    "input_samples": {
+      "actual": 25,
+      "budget": ">=10",
+      "pass": true
+    },
+    "input_p95_ms": {
+      "actual": 7.984,
+      "budget": 16.67,
+      "pass": true
+    },
+    "input_max_ms": {
+      "actual": 8.898,
+      "budget": 33.34,
+      "pass": true
+    },
+    "window_perf_cleanup": {
+      "actual": true,
+      "budget": true,
+      "pass": true
+    },
+    "window_perf_backend_real": {
+      "actual": "proxybot-engine",
+      "budget": "proxybot-engine",
+      "pass": true
+    },
+    "window_perf_listener_ports_freed": {
+      "actual": true,
+      "budget": true,
+      "pass": true
+    },
+    "d0_baseline_release": {
+      "note": "M4 macOS arm64 baseline pinned-revision release spike before shell refactor (retained under docs/status/evidence/min34/baseline-release)",
+      "cold_setup_ms_max": 64,
+      "cold_first_poll_ms_max": 106,
+      "idle_16s_setup_ms": 60,
+      "idle_16s_first_poll_ms": 96,
+      "idle_8000_cpu_s": 0.14,
+      "idle_16000_cpu_s": 0.16,
+      "idle_16000_rss_bytes": 173178880,
+      "idle_marginal_cpu_s": 0.02,
+      "idle_rss_growth_bytes": 65536,
+      "headless_light_first_frame_ms": 36.92,
+      "headless_light_p95_ms": 0.03,
+      "headless_light_rss_bytes": 119734272,
+      "headless_scroll_frames": 97,
+      "scroll_frame_p95_ms": 0.68,
+      "scroll_over_budget_frames": 0,
+      "headless_scroll_rss_bytes": 124026880,
+      "scripted_frame_p95_ms": 0.89,
+      "scripted_rss_bytes_old_script": 122961920,
+      "binary_size_approx_mib": 44
+    }
+  },
+  "failures": []
+}
