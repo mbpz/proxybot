@@ -140,6 +140,32 @@ check("Setup uses Wi-Fi-only onboarding and keeps WireGuard as advanced opt-in o
   assert.ok(html.includes('id="wireguard-advanced"'));
 });
 
+check("Setup opens with the five-step HTTP guide and keeps diagnostics collapsed", () => {
+  const quickAt = html.indexOf('id="quick-start"');
+  const advancedAt = html.indexOf('id="advanced-setup"');
+  assert.ok(quickAt > 0 && advancedAt > quickAt, "beginner guide must precede advanced setup");
+  const quick = html.slice(quickAt, advancedAt);
+  for (const needle of [
+    "新手快速开始：先用 HTTP 代理",
+    "第一次使用只做这五步",
+    "安装 CA（只在需要查看 HTTPS 时做）",
+    "IP、路由器和 DNS 全部保持自动",
+    "在客户端打开 <code>https://example.com</code>",
+    "把客户端 HTTP 代理改回“关闭/无”",
+    "只有 App 不读取代理时，再用 Gateway",
+    'id="quick-proxy-addr"',
+    'id="quick-ca-page"',
+    'id="quick-gateway-addr"',
+  ]) {
+    assert.ok(quick.includes(needle), `beginner guide missing ${needle}`);
+  }
+  assert.ok(!quick.includes("compatibility doctor"), "doctor details leaked into beginner guide");
+  assert.ok(
+    html.slice(advancedAt, html.indexOf('id="gateway-setup"')).includes("高级设置与诊断（普通用户不需要）"),
+    "advanced diagnostics label missing"
+  );
+});
+
 check("Gateway helpers keep confirmed, inferred, unknown and policy semantics distinct", () => {
   assert.equal(gatewayUi.identityLabel({ confidence: "confirmed" }), "WireGuard confirmed");
   assert.equal(gatewayUi.identityLabel({ confidence: "inferred" }), "TUN inferred");

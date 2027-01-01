@@ -1,61 +1,40 @@
 # 快速开始
 
-ProxyBot 安装在一台**主机电脑**上。被测试设备不需要安装 ProxyBot 应用，只需要用浏览器
-下载公开 CA，并在系统自带的网络设置里完成代理或 Gateway 配置。Android、iOS、
-Windows、macOS、Linux 的两种模式步骤见[用户手册](manual.md)。
+第一次使用只需要在一台电脑安装 ProxyBot。手机和其他电脑作为客户端，不需要安装
+ProxyBot。
 
-## 1. 任选 Lite 或 Desktop
+完整步骤、安装命令和 Android、iPhone、Windows、macOS、Linux 的客户端设置统一放在
+[新手使用指南](manual.md)。
 
-两个版本彼此独立，任选一个即可完成普通用户的完整流程。
+## 先做这个选择
 
-| 版本 | 当前已发布下载 | 说明 |
-| --- | --- | --- |
-| **Lite** | [`minimal-v2.3.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.0) | 小型 CLI + 浏览器 UI；macOS arm64/x64、Windows x64 |
-| **Desktop** | [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2) | 原生 macOS arm64 未签名 Preview；内置引擎和 Gateway sidecar |
+| 你的情况 | 选择 |
+| --- | --- |
+| macOS Apple Silicon | 优先使用 **Desktop Preview**（当前为 [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2)） |
+| macOS 或其他支持 Lite 的平台，愿意使用终端 | 使用 **Lite** |
+| 第一次使用 | 先使用 **HTTP 代理** |
+| HTTP 代理没有任何记录，App 不读取系统代理 | 再考虑 **Gateway** |
 
-使用 Desktop 不需要另外安装 Lite；使用 Lite 也不需要 Desktop。当前 Desktop 是未签名
-开源社区 Preview，不是签名稳定版。当前没有 Linux 宿主包。
+Desktop 和 Lite 是两个独立版本，任选一个即可，不需要同时安装。Windows 当前只支持
+Lite HTTP 代理主机；Gateway 主机当前只有 macOS 版本。Linux 当前作为客户端接入。
 
-## 2. 启动主机
+## 新手主流程
 
-让主机与客户端设备处于同一 Wi-Fi/局域网：
+1. 安装并打开 Desktop，或在终端运行 Lite 的 `proxybot start`。
+2. 在主机界面记下 **主机 IP**；代理端口通常为 `8088`。
+3. 在客户端扫码下载并信任 ProxyBot 公开 CA。只检查普通 HTTP 时可以跳过。
+4. 客户端只设置 HTTP 代理：服务器 `<主机 IP>`，端口 `8088`。IP 和 DNS 保持自动。
+5. 打开 `https://example.com`，在 Desktop **Traffic** 或 Lite 浏览器界面看到请求即成功。
+6. 测试结束后关闭客户端代理，再停止主机 ProxyBot。
 
-- Lite HTTP 代理：运行 `proxybot start`。
-- Desktop HTTP 代理：打开 **Traffic**，必要时启动本地代理。
-- Gateway：在 Desktop 的 **Gateway** 页面或 Lite 的 `gateway start` 启动普通
-  WiFi-only Gateway。当前要求 macOS 主机、管理员权限/TUN/pf，以及操作者自行安装的
-  外部 GPL-3.0 `sing-box`（启用 `with_gvisor`）；ProxyBot 不捆绑该程序。
+## 当前产品边界
 
-从应用画面确认 **主机 IP** 和 HTTP 代理端口（通常 `8088`）。
+- Desktop 当前是未签名 Preview，仍需要手动校验和安装，尚不是签名后的正式消费软件。
+- 普通 Gateway 当前是 macOS Beta，需要管理员权限和外部 `sing-box`，还没有成为
+  Desktop 内置的开箱即用功能。
+- WireGuard 是高级接入路径，不属于新手主流程。
+- 被检查设备不需要安装 ProxyBot。HTTP 代理只需设置代理；Gateway 只适用于能够修改
+  默认网关的设备。
 
-## 3. 配置客户端
-
-两种模式共用同一步 CA 准备：
-
-1. 浏览器打开 `http://<主机 IP>:8090/`，下载 `proxybot-ca.crt`。
-2. 在客户端的系统凭据设置中信任它。Android/iOS 使用系统 CA/描述文件流程；
-   Windows/macOS/Linux 使用系统证书管理器或浏览器信任库。
-
-然后二选一：
-
-| 模式 | 客户端只改什么 | 核心设置 |
-| --- | --- | --- |
-| **HTTP 代理** | 只改代理 | 主机 `<主机 IP>`、端口 `8088`；IP 与 DNS 保持自动 |
-| **Wi-Fi-only Gateway** | 改 IPv4 网关 | 同网段未占用静态 IP、路由器/网关 `<主机 IP>`、DNS `<路由器 DNS>`、代理/VPN 关闭；测后恢复 DHCP |
-
-各操作系统的具体入口见[用户手册](manual.md)。Linux 没有覆盖所有发行版的统一
-Wi-Fi/CA 界面，手册给出 GNOME/KDE 入口和证书说明。
-
-## 4. 验证与恢复
-
-客户端打开 `https://example.com`。CA 已信任且应用不固定证书时，请求应出现在 Lite Web UI
-或 Desktop Traffic。UDP、QUIC、DNS 不解密。
-
-测试结束后关闭代理或恢复 DHCP/自动，停止主机代理或 Gateway；如果不再测试，移除
-ProxyBot CA 并删除下载的证书。
-
-## 当前版本与边界
-
-当前 Lite 为 **2.3.0** 未签名开源社区版；Desktop 为未签名 **0.0.2 Preview 2**，内置
-Lite 2.3.0 Gateway sidecar。准确发布证据和平台边界见[当前版本](release-2.3.0-preview2.md)、
-[状态](status.md)与[发布检查清单](release-checklist.md)。托管 CI 不等同于实机验收。
+具体操作见[新手使用指南](manual.md)，Gateway 和高级路径见
+[Gateway 文档](../gateway-beta.md)。
