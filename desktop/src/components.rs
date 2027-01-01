@@ -2586,10 +2586,6 @@ fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
         },
     );
     let proxy_compact = guide.proxy_prompt_line();
-    let gateway_compact = format!(
-        "Gateway {} · {}",
-        guide.gateway_transport, guide.gateway_state
-    );
     col()
         .key("guide-prompt")
         .w_full()
@@ -2617,14 +2613,6 @@ fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
                         .key("guide-prompt-proxy")
                         .font(tokens.font_label)
                         .color(tokens.base.text)
-                        .min_w(0.0)
-                        .truncate_fade(),
-                )
-                .child(
-                    text(gateway_compact)
-                        .key("guide-prompt-gateway")
-                        .font(tokens.font_caption)
-                        .color(tokens.base.text_secondary)
                         .min_w(0.0)
                         .truncate_fade(),
                 )
@@ -2665,7 +2653,7 @@ fn guide_page_entry(tokens: &Tokens, page: &str) -> El {
         .fill(tokens.base.card)
         .border(2.0, tokens.accent)
         .child(
-            text("第一次使用？打开应用内使用指南：HTTP 代理+CA / WireGuard Gateway Beta/RC / SingBox 限制 / 排障与卸载")
+            text("第一次使用？打开新手指南：安装 CA、设置代理、验证和停止")
                 .key(format!("guide-entry-{page}-text"))
                 .font(tokens.font_label)
                 .color(tokens.base.text)
@@ -2753,158 +2741,90 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
         .fill(tokens.base.bg)
         .border(1.0, tokens.base.card_border)
         .child(
-            text(format!(
-                "当前状态：连接 {} · profile {} · 平台 {}",
-                guide.connection, guide.profile_label, guide.platform
-            ))
-            .key("guide-dynamic-connection")
-            .font(tokens.font_label)
-            .color(tokens.base.text)
-            .wrap(),
-        )
-        .child(
-            text(guide.proxy_line())
+            text(guide.quick_host_line())
                 .key("guide-dynamic-http")
                 .font(tokens.font_label)
                 .color(tokens.base.text)
                 .wrap(),
         )
         .child(
-            text(guide.ca_page_line())
+            text(guide.quick_ca_line())
                 .key("guide-dynamic-ca")
                 .font(tokens.font_label)
                 .color(tokens.base.text)
                 .wrap(),
         )
         .child(
-            text(guide.gateway_line())
-                .key("guide-dynamic-gateway")
-                .font(tokens.font_label)
-                .color(tokens.base.text)
-                .wrap(),
-        )
-        .child(
-            text("以上地址/端口/状态来自当前真实 Engine 设置与快照；若显示“读取中”，等待连接恢复后会自动更新。")
+            text("以上地址来自当前主机设置；若显示“读取中”，连接恢复后会自动更新。")
                 .key("guide-dynamic-note")
                 .font(tokens.font_caption)
                 .color(tokens.base.text_secondary)
                 .wrap(),
         );
 
-    let http_section = guide_section(
+    let quick_http_steps = guide.quick_http_steps();
+    let mut quick_http_lines = Vec::new();
+    for (index, step) in quick_http_steps.into_iter().enumerate() {
+        quick_http_lines.push(guide_text(
+            tokens,
+            &format!("guide-quick-http-{}", index + 1),
+            step,
+            false,
+        ));
+        if index == 1 {
+            quick_http_lines.push(public_ca_qr_panel("guide", &guide.public_ca, tokens));
+        }
+    }
+    let quick_http_section = guide_section(
         tokens,
         "guide-section-http",
-        "1. 推荐：通过 Wi‑Fi 设置接入（HTTP 代理 + 公开 CA 二维码）",
-        vec![
-            guide_text(tokens, "guide-http-step-1", guide.ca_install_step(), false),
-            public_ca_qr_panel("guide", &guide.public_ca, tokens),
-            guide_text(
-                tokens,
-                "guide-android-ca-note",
-                guide.android_ca_note(),
-                false,
-            ),
-            guide_text(tokens, "guide-http-step-2", guide.proxy_step(), false),
-            guide_text(tokens, "guide-http-step-3", guide.verify_step(), false),
-            guide_text(tokens, "guide-http-step-4", guide.cleanup_step(), false),
-            guide_text(
-                tokens,
-                "guide-http-note",
-                "说明：只对 HTTP 代理流量解密 HTTPS；应用证书固定（pinning）或非 HTTP(S) 流量可能看不到；不要在未授权设备上使用。",
-                false,
-            ),
-        ],
+        "1. 新手先用 HTTP 代理：按这 5 步做",
+        quick_http_lines,
     );
-    let mut wifi_gateway_lines = vec![guide_text(
-        tokens,
-        "guide-wifi-gateway-note",
-        WIFI_ONLY_GATEWAY_NOTE,
-        false,
-    )];
-    for (index, step) in guide.wifi_only_gateway_steps().iter().enumerate() {
-        let key = format!("guide-singbox-step-{}", index + 1);
-        wifi_gateway_lines.push(guide_text(tokens, key.as_str(), step.clone(), false));
+
+    let mut quick_gateway_lines = Vec::new();
+    for (index, step) in guide.quick_gateway_steps().into_iter().enumerate() {
+        quick_gateway_lines.push(guide_text(
+            tokens,
+            &format!("guide-quick-gateway-{}", index + 1),
+            step,
+            false,
+        ));
     }
-    let wifi_gateway_section = guide_section(
+    let quick_gateway_section = guide_section(
         tokens,
         "guide-section-singbox",
-        "2. 普通网关（Wi‑Fi-only）：SingBox 透明网关（macOS Beta，需 root/TUN/pf + 外部 sing-box）",
-        wifi_gateway_lines,
+        "2. 只有 App 不读取代理时，才使用 Gateway",
+        quick_gateway_lines,
     );
-    let mut wireguard_lines = vec![guide_text(
-        tokens,
-        "guide-wireguard-advanced-note",
-        WIREGUARD_ADVANCED_NOTE,
-        false,
-    )];
-    for (index, step) in guide.advanced_wireguard_steps().iter().enumerate() {
-        let key = format!("guide-wireguard-step-{}", index + 1);
-        wireguard_lines.push(guide_text(tokens, key.as_str(), step.clone(), false));
-    }
-    let wireguard_section = guide_section(
-        tokens,
-        "guide-section-wireguard",
-        "3. 高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）",
-        wireguard_lines,
-    );
-    let pages_section = guide_section(
-        tokens,
-        "guide-section-pages",
-        "4. 页面说明（Traffic / Devices / Gateway / Setup）",
-        vec![
-            guide_text(
-                tokens,
-                "guide-page-traffic",
-                "Traffic · 流量：实时/历史请求列表、筛选、点击行看详情（Headers/Body/TLS）、暂停 UI 更新（捕获仍在继续）、导出 HAR、清除流量（危险操作二次确认）。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-page-devices",
-                "Devices · 设备：已确认/推断/未知/已撤销设备，重命名、备注、撤销/删除（二次确认）；不展示私钥。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-page-gateway",
-                "Gateway · 网关：普通 Wi‑Fi-only 网关仅支持 SingBox 透明网关（需 macOS root/TUN/pf + 外部 GPL-3.0 sing-box，Desktop 不自提权；不可用/未知时回退 HTTP 代理）；WireGuard 仅作为高级/开发者 opt-in（需 WireGuard 客户端/VPN，不属于普通流程）；实际监听/健康/计数器/恢复/启动停止均需确认。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-page-setup",
-                "Setup · 设置与诊断：真实端口、公开 CA 二维码/显示复制/清理、高级 WireGuard peers/一次性配置/QR（opt-in）、脱敏诊断；离开会清理一次性 secret。",
-                false,
-            ),
-        ],
-    );
-    let safety_section = guide_section(
+
+    let help_section = guide_section(
         tokens,
         "guide-section-safety",
-        "5. 敏感信息、停止/卸载与最低排障",
+        "3. 还不通时先检查",
         vec![
             guide_text(
                 tokens,
                 "guide-safety-1",
-                "敏感信息：公开 CA 证书可安装，但 ca.key/私钥、Traffic 抓包内容、peer 配置/QR、Token 都不要发给别人或上传公共位置；一次性 peer 配置/QR 只用一次，清理/离开页面后需重新签发。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-stop-uninstall",
-                "停止/卸载：退出应用会停止捕获并释放 profile/端口；卸载 Preview 版可退出后把 ProxyBot.app 移到废纸篓。默认不会自动删除 profile/CA/抓包数据；如需彻底清理，先在 Setup 核对当前 profile，再删除其数据目录，并在系统钥匙串/设备上移除 ProxyBot CA、恢复手机 Wi‑Fi 的代理/网关为自动；不要误删他人数据。",
+                "没有请求：确认客户端和 Mac 在同一个 Wi‑Fi；客户端填写的是上方显示的局域网 IP 和端口；客户端代理已打开；主机防火墙允许 8088。",
                 false,
             ),
             guide_text(
                 tokens,
                 "guide-troubleshooting",
-                "最低排障：① 看不到流量→确认同一 Wi‑Fi、手机只在 Wi‑Fi 设置填上面的 HTTP 代理地址/端口、通过公开 CA 二维码安装并信任 CA、未暂停/筛选/清空；② 公开 CA 二维码打不开→确认 Setup/指南显示后端真实绑定的公开 CA 页面 URL、无防火墙/AP 隔离，或临时改用 Setup 的显示/复制 CA 证书；③ TLS 失败→确认信任 CA，部分 pinning 应用/非 HTTP 流量不支持；④ 普通 Wi‑Fi-only 网关异常→检查是否 macOS、root/TUN/pf + 外部 GPL-3.0 sing-box 是否满足、Gateway 可用性状态/错误（Xiaomi/MIUI 需在 Wi‑Fi 详情 → IP 设置 → 静态 填同网段手机 IP/网关/DNS）；未知或失败时回退 HTTP 代理，不要把高级 WireGuard opt-in 当作普通网关；⑤ profile busy→关闭占用同一数据目录的另一个实例；⑥ 显式代理清理→把 Wi‑Fi HTTP 代理恢复“关闭/自动”后，若 Xiaomi/MIUI 仍把网络验证/流量发往旧代理（仅切换 Wi‑Fi 可能无效），重启手机清除缓存代理并确认联网恢复，再判定清理成功（不要关闭或绕过 TLS 安全警告）。",
+                "出现证书警告：重新安装并信任公开 CA。固定证书或不信任用户 CA 的 App 可能无法检查 HTTPS；不要关闭 TLS 安全检查。",
                 false,
             ),
             guide_text(
                 tokens,
-                "guide-release-boundary",
-                "发布边界：开源社区 Preview 为 unsigned/未 notarized；不声称 Apple Developer ID、公证、stapling 或 Gatekeeper；Gateway 仍为 Beta，WireGuard 仅高级/开发者 opt-in，不声称物理设备验收；以上信息不是法律意见。",
+                "guide-stop-uninstall",
+                "客户端无法联网：先把 HTTP 代理改回“关闭/无”，Gateway 则把 IPv4 改回“自动/DHCP”，然后停止主机 ProxyBot。小米/MIUI 仍异常时重启客户端。",
+                false,
+            ),
+            guide_text(
+                tokens,
+                "guide-advanced-note",
+                "WireGuard、端口、密钥和运行诊断属于高级功能，新手不需要设置。需要时再打开 Gateway 或 Setup 页面；只分享公开证书 ca.crt，绝不要分享 ca.key、peer 配置或抓包内容。",
                 false,
             ),
         ],
@@ -2938,11 +2858,9 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
         .px(tokens.gap_lg)
         .py(tokens.gap_md)
         .child(status_card)
-        .child(http_section)
-        .child(wifi_gateway_section)
-        .child(wireguard_section)
-        .child(pages_section)
-        .child(safety_section);
+        .child(quick_http_section)
+        .child(quick_gateway_section)
+        .child(help_section);
     let scroll = col()
         .key("guide-scroll")
         .w_full()

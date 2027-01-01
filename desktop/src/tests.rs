@@ -2948,7 +2948,6 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
         "guide-prompt-dismiss",
         "guide-prompt-proxy",
         "guide-prompt-ca",
-        "guide-prompt-gateway",
     ] {
         assert!(rt.find(key).is_some(), "missing first-open guide key {key}");
     }
@@ -2974,85 +2973,61 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
         "guide-dynamic",
         "guide-dynamic-http",
         "guide-dynamic-ca",
-        "guide-dynamic-gateway",
+        "guide-dynamic-note",
         "guide-section-http",
-        "guide-section-wireguard",
         "guide-section-singbox",
-        "guide-section-pages",
         "guide-section-safety",
-        "guide-http-step-1",
-        "guide-http-step-2",
-        "guide-http-step-3",
+        "guide-quick-http-1",
+        "guide-quick-http-2",
+        "guide-quick-http-3",
+        "guide-quick-http-4",
+        "guide-quick-http-5",
         "guide-ca-qr-panel",
         "guide-ca-qr-title",
         "guide-ca-qr-instructions",
         "guide-ca-qr-unavailable",
-        "guide-android-ca-note",
-        "guide-http-step-4",
-        "guide-wifi-gateway-note",
-        "guide-singbox-step-1",
-        "guide-singbox-step-2",
-        "guide-singbox-step-3",
-        "guide-singbox-step-4",
-        "guide-wireguard-advanced-note",
-        "guide-wireguard-step-1",
-        "guide-wireguard-step-2",
-        "guide-wireguard-step-3",
-        "guide-wireguard-step-4",
-        "guide-wireguard-step-5",
-        "guide-page-traffic",
-        "guide-page-devices",
-        "guide-page-gateway",
-        "guide-page-setup",
+        "guide-quick-gateway-1",
+        "guide-quick-gateway-2",
+        "guide-quick-gateway-3",
+        "guide-quick-gateway-4",
         "guide-safety-1",
         "guide-stop-uninstall",
         "guide-troubleshooting",
+        "guide-advanced-note",
     ] {
         assert!(rt.find(key).is_some(), "missing guide modal key {key}");
     }
     let guide_tree = format!("{:?}", rt.elements());
-    assert!(guide_tree.contains(&format!(":{proxy_port}")));
-    assert!(guide_tree.contains("推荐：通过 Wi‑Fi 设置接入（HTTP 代理 + 公开 CA 二维码）"));
-    assert!(guide_tree.contains("普通网关（Wi‑Fi-only）：SingBox 透明网关"));
-    assert!(guide_tree.contains("高级/开发者 opt-in：WireGuard RC"));
-    assert!(guide_tree.contains("不属于普通 Wi‑Fi-only 网关主流程"));
-    assert!(guide_tree.contains("Traffic / Devices / Gateway / Setup"));
-    assert!(guide_tree.contains("最低排障"));
-    assert!(guide_tree.contains("停止/卸载"));
-    assert!(guide_tree.contains("ca.key"));
-    assert!(guide_tree.contains("显示 CA 证书"));
-    assert!(guide_tree.contains("Android HTTPS / 用户 CA 说明"));
-    assert!(guide_tree.contains("信任的凭据 → 用户"));
-    assert!(guide_tree.contains("小米/MIUI 自带浏览器"));
-    assert!(guide_tree.contains("并非来自可信的授权中心"));
-    assert!(guide_tree.contains("curl --cacert"));
-    assert!(guide_tree.contains("仅用于排查"));
-    assert!(guide_tree.contains("退出 60"));
-    assert!(guide_tree.contains("不会自动安装为系统根 CA"));
-    assert!(guide_tree.contains("不要关闭或忽略安全警告"));
-    assert!(guide_tree.contains("隔空投送"));
-    assert!(guide_tree.contains("系统文件"));
-    assert!(guide_tree.contains("只传公开 CA 证书（ca.crt）"));
-    assert!(guide_tree.contains("绝不要传 ca.key"));
-    assert!(guide_tree.contains("WireGuard RC opt-in 不需要管理员权限"));
-    assert!(guide_tree.contains("手机只通过 Wi‑Fi 设置接入"));
-    assert!(guide_tree.contains("不需要安装 WireGuard 客户端，也不需要手机 VPN"));
-    assert!(guide_tree.contains("需要 root/管理员权限、TUN/pf"));
-    assert!(guide_tree.contains("外部 GPL-3.0 sing-box"));
-    assert!(guide_tree.contains("IP 设置 → 静态"));
-    assert!(guide_tree.contains("DNS=原路由器/DHCP 下发的值"));
-    assert!(guide_tree.contains("VPN=关闭"));
-    assert!(guide_tree.contains("改回 DHCP/自动"));
-    assert!(guide_tree.contains("重启手机清除缓存代理"));
-    assert!(guide_tree.contains("ProxyBot 不下载、不捆绑、不分发 sing-box"));
-    assert!(guide_tree.contains("Desktop 不自提权"));
-    assert!(guide_tree.contains("回退 HTTP 代理") || guide_tree.contains("改用第 1 节 HTTP 代理"));
-    assert!(guide_tree.contains("手机必须安装 WireGuard 客户端、导入 peer 配置/QR 并启用 VPN"));
-    assert!(guide_tree.contains("只改手机 Wi‑Fi 网关或 HTTP 代理无法完成 WireGuard 握手"));
-    assert!(!guide_tree.contains("用设备 WireGuard 客户端扫码/导入"));
-    assert!(!guide_tree.contains("设备开启 WireGuard VPN 后访问"));
-    assert!(!guide_tree.contains("需要 macOS 与管理员权限"));
-    assert!(!guide_tree.contains("只有第 3 节 SingBox Beta 高级兼容路径需要本机管理员权限"));
+    for expected in [
+        "1. 新手先用 HTTP 代理：按这 5 步做",
+        "2. 只有 App 不读取代理时，才使用 Gateway",
+        "3. 还不通时先检查",
+        "保持 ProxyBot 打开",
+        "安装 CA",
+        "设置 HTTP 代理",
+        "在 Traffic 中看到 example.com",
+        "停止 ProxyBot",
+        "普通 Gateway 当前只支持 macOS Beta",
+        "Desktop 尚未内置该组件",
+        "IPv4 TCP 80/443",
+        "只分享公开证书 ca.crt",
+    ] {
+        assert!(
+            guide_tree.contains(expected),
+            "beginner guide missing: {expected}"
+        );
+    }
+    for hidden_detail in [
+        "高级/开发者 opt-in：WireGuard RC",
+        "Traffic / Devices / Gateway / Setup",
+        "最低排障",
+        "compatibility doctor",
+    ] {
+        assert!(
+            !guide_tree.contains(hidden_detail),
+            "beginner guide still exposes debug detail: {hidden_detail}"
+        );
+    }
 
     // Escape closes the guide without touching the first-open prompt state.
     rt.key(KeyEvent::from(Key::Escape));
@@ -3138,14 +3113,17 @@ fn headless_guide_narrow_window_readable_and_closed_guide_does_not_block_core_co
     assert!(rt.find("guide-scroll").is_some());
     let narrow_tree = format!("{:?}", rt.elements());
     for text in [
-        "推荐：通过 Wi‑Fi 设置接入（HTTP 代理 + 公开 CA 二维码）",
-        "普通网关（Wi‑Fi-only）：SingBox 透明网关",
-        "高级/开发者 opt-in：WireGuard RC",
-        "最低排障",
+        "1. 新手先用 HTTP 代理：按这 5 步做",
+        "2. 只有 App 不读取代理时，才使用 Gateway",
+        "3. 还不通时先检查",
         "关闭指南",
     ] {
         assert!(narrow_tree.contains(text), "narrow guide missing {text}");
     }
+    assert!(
+        !narrow_tree.contains("高级/开发者 opt-in：WireGuard RC"),
+        "narrow beginner guide should not expose developer details"
+    );
     rt.click("guide-close-button");
     rt.frame(1.0 / 60.0);
     assert!(!rt.state.guide_open);
@@ -3185,7 +3163,8 @@ fn headless_guide_renders_live_setup_ca_page_url_when_setup_reports_one() {
     assert!(tree.contains(&format!("192.168.3.207:{proxy_port}")));
     assert!(tree.contains("http://192.168.3.207:18090/"));
     assert!(!tree.contains("198.18.0.1"));
-    assert!(tree.contains("在设备浏览器打开"));
+    assert!(tree.contains("安装 CA（只在需要查看 HTTPS 时做）"));
+    assert!(tree.contains("设置 HTTP 代理"));
     assert!(tree.contains("公开 CA 二维码"));
     assert!(tree.contains("扫码先打开公开 CA 页面"));
     assert!(rt.find("guide-dynamic-ca").is_some());
@@ -3262,7 +3241,8 @@ fn headless_setup_prompt_and_guide_share_reachable_lan_and_ca_urls() {
     let guide_tree = format!("{:?}", rt.elements());
     assert!(guide_tree.contains(&format!("HTTP 代理：192.168.3.207:{proxy_port}")));
     assert!(guide_tree.contains("http://192.168.3.207:18090/"));
-    assert!(guide_tree.contains("在设备浏览器打开"));
+    assert!(guide_tree.contains("安装 CA（只在需要查看 HTTPS 时做）"));
+    assert!(guide_tree.contains("设置 HTTP 代理"));
     assert!(guide_tree.contains("公开 CA 二维码"));
     assert!(!guide_tree.contains("198.18.0.1"));
     assert!(rt.find("guide-dynamic-http").is_some());
@@ -3334,10 +3314,10 @@ fn headless_no_reachable_lan_is_honest_and_never_shows_tun_198_18_as_phone_addre
     rt.frame(1.0 / 60.0);
     let guide_tree = format!("{:?}", rt.elements());
     assert!(guide_tree.contains("未检测到可用局域网地址"));
-    assert!(guide_tree.contains("PROXYBOT_LAN_IP"));
-    assert!(guide_tree.contains("隔空投送"));
+    assert!(guide_tree.contains("先连接可用的 Wi‑Fi 或以太网"));
+    assert!(guide_tree.contains("请到 Setup 查看或导出公开证书"));
     assert!(!guide_tree.contains("198.18.0.1"));
-    assert!(rt.find("guide-http-step-3").is_some());
+    assert!(rt.find("guide-quick-http-3").is_some());
     assert!(rt.find("guide-ca-qr-unavailable").is_some());
     assert!(rt.find("guide-ca-qr-image").is_none());
 }

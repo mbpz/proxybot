@@ -225,7 +225,41 @@
   </section>
 
   <section id="view-setup" class="hidden">
-    <div class="panel">
+    <div class="panel" id="quick-start">
+      <h2>新手快速开始：先用 HTTP 代理</h2>
+      <p><strong>第一次使用只做这五步。</strong>客户端不需要安装 ProxyBot；如果 HTTP 代理已经能收到请求，就不用设置 Gateway。</p>
+      <ol class="steps">
+        <li><strong>启动主机：</strong>保持 ProxyBot 运行，让客户端和主机连接同一个 Wi-Fi。主机代理地址：<code id="quick-proxy-addr">…</code>。</li>
+        <li><strong>安装 CA（只在需要查看 HTTPS 时做）：</strong>用手机扫描本页二维码，下载 <code>ca.crt</code>，再按系统提示安装并信任。Android 安装为 CA 证书；iPhone 安装描述文件后，还要在“证书信任设置”中开启完全信任。公开 CA 页面：<code id="quick-ca-page">…</code>。</li>
+        <li><strong>设置客户端代理：</strong>打开当前 Wi-Fi 的代理设置，选择“手动”；服务器填主机 IP，端口填 <code>8088</code>。IP、路由器和 DNS 全部保持自动，VPN 关闭。</li>
+        <li><strong>验证：</strong>在客户端打开 <code>https://example.com</code>，在 Live 中看到 <code>example.com</code> 就表示成功。</li>
+        <li><strong>停止：</strong>把客户端 HTTP 代理改回“关闭/无”，再停止主机 ProxyBot。以后不再检查 HTTPS 时，删除客户端上的 ProxyBot Local CA。</li>
+      </ol>
+      <div class="row">
+        <div style="flex:1 1 360px">
+          <p><strong>没有请求时先检查：</strong>客户端与主机是否在同一个 Wi‑Fi；服务器是否为上面的主机 IP；端口是否为 <code>8088</code>；主机防火墙是否允许 <code>8088</code>。</p>
+          <p class="muted">出现证书警告时，先确认 CA 已安装并被信任。固定证书或不信任用户 CA 的 App 可能拒绝 HTTPS 检查；不要关闭 TLS 安全警告。</p>
+        </div>
+        <div class="qr" id="quick-qr-wrap">
+          <img id="quick-qr" alt="ProxyBot 公开 CA 页面二维码" src="/api/qr.svg" />
+          <p class="muted">手机扫码 → 下载 <code>ca.crt</code> → 手动安装并信任。只分享公开证书，绝不分享 <code>ca.key</code>。</p>
+        </div>
+      </div>
+
+      <div class="gateway-block" id="quick-gateway">
+        <h2>只有 App 不读取代理时，再用 Gateway</h2>
+        <p>HTTP 代理已经能收到请求时不用 Gateway。它只用于代理记录为空，或者需要观察整台测试设备的情况。</p>
+        <ol class="steps">
+          <li><strong>当前条件：</strong>普通 Gateway 只支持 macOS 主机 Beta，需要管理员权限，并且操作员还要另外安装外部 <code>sing-box</code>。ProxyBot 目前尚未把该组件内置到 Lite 安装包。</li>
+          <li><strong>设置客户端：</strong>关闭 HTTP 代理和 VPN，把 IPv4 改为手动；填写同网段未使用地址，路由器/默认网关填 <code id="quick-gateway-addr">…</code>，DNS 继续填原路由器 DNS。</li>
+          <li><strong>验证并恢复：</strong>测试结束后把 IPv4 改回“自动/DHCP”，再停止主机 Gateway。当前只检查 IPv4 TCP 80/443 的 HTTP/HTTPS，其他流量不保证可查看。</li>
+        </ol>
+      </div>
+      <p class="muted">WireGuard、端口、密钥和诊断信息属于高级功能，普通用户不需要设置。需要排查时再展开下方的“高级设置与诊断”。</p>
+    </div>
+
+    <details class="panel compat" id="advanced-setup">
+      <summary><strong>高级设置与诊断（普通用户不需要）</strong></summary>
       <h2>Connect a device — Wi-Fi only</h2>
       <p class="muted">Ordinary phone setup changes only the phone's Wi-Fi settings; it does not require a WireGuard client or VPN app. Scan the public CA QR code to open the LAN CA page, download <code>ca.crt</code>, and install it manually.</p>
       <div class="row">
@@ -295,7 +329,7 @@ sudo proxybot gateway stop</code></pre>
       </div>
       <h3 style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:20px">Current values</h3>
       <div class="kv" id="setup-kv"></div>
-    </div>
+    </details>
   </section>
 
   <section id="view-ws" class="hidden">
@@ -1060,6 +1094,14 @@ async function loadSetup() {
   if (!response.ok) return;
   state.setup = await response.json();
   const setup = state.setup;
+  $("quick-proxy-addr").textContent = `${setup.lan_ip}:${setup.proxy_port}`;
+  $("quick-ca-page").textContent = setup.ca_page_url;
+  const quickGateway = $("quick-gateway");
+  if (quickGateway) quickGateway.classList.toggle("hidden", !setup.gateway_supported);
+  const quickGatewayAddr = $("quick-gateway-addr");
+  if (quickGatewayAddr) quickGatewayAddr.textContent = setup.lan_ip || "Mac 的局域网地址";
+  const quickQr = $("quick-qr");
+  if (quickQr) quickQr.src = "/api/qr.svg?data=" + encodeURIComponent(setup.ca_page_url);
   $("proxy-addr").textContent = `${setup.lan_ip}:${setup.proxy_port}`;
   $("ca-page").textContent = setup.ca_page_url;
   const caUrl = $("ca-url");

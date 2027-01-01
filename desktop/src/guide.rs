@@ -225,6 +225,89 @@ impl GuideModel {
         }
     }
 
+    /// One-line host identity for the compact beginner guide.
+    pub fn quick_host_line(&self) -> String {
+        if self.lan_available {
+            format!(
+                "HTTP 代理：{} · 主机地址：{}（端口 {}）",
+                self.proxy_endpoint, self.lan_ip, self.proxy_port
+            )
+        } else if self.snapshot_ready {
+            format!(
+                "未检测到可用局域网地址；请连接 Wi-Fi 或以太网（当前代理端口 {}）",
+                self.proxy_port
+            )
+        } else {
+            format!("正在读取主机地址（代理端口 {}）", self.proxy_port)
+        }
+    }
+
+    /// Short CA status used by the first screen; technical binding details stay
+    /// in Setup and the diagnostic views.
+    pub fn quick_ca_line(&self) -> String {
+        if self.public_ca.available {
+            format!(
+                "公开 CA 页面：{}（手机扫码后下载 ca.crt 并手动信任）",
+                self.public_ca.ca_page_url
+            )
+        } else {
+            self.ca_prompt_line()
+        }
+    }
+
+    /// The default path for a new user: five complete actions with no backend
+    /// terminology. Addresses and availability still come from live state.
+    pub fn quick_http_steps(&self) -> Vec<String> {
+        let start = format!(
+            "① 启动主机：保持 ProxyBot 打开，让客户端和这台 Mac 连接同一个 Wi‑Fi。{}",
+            self.quick_host_line()
+        );
+        let ca = if self.public_ca.available {
+            "② 安装 CA（只在需要查看 HTTPS 时做）：用手机扫描下方二维码，下载 ca.crt，再按系统提示安装并信任。Android 安装为 CA 证书；iPhone 安装描述文件后，还要在“证书信任设置”中开启完全信任。".into()
+        } else {
+            format!(
+                "② 安装 CA（只在需要查看 HTTPS 时做）：公开 CA 二维码暂不可用（{}）。请到 Setup 查看或导出公开证书；只传 ca.crt，绝不传 ca.key。",
+                self.public_ca.unavailable_reason
+            )
+        };
+        let proxy = if self.lan_available {
+            format!(
+                "③ 设置 HTTP 代理：在客户端当前 Wi‑Fi 的代理设置中选择“手动”，服务器填 {}，端口填 {}。IP、路由器和 DNS 都保持自动，VPN 关闭。",
+                self.lan_ip, self.proxy_port
+            )
+        } else if self.snapshot_ready {
+            "③ 设置 HTTP 代理：先连接可用的 Wi‑Fi 或以太网，让主机界面显示局域网地址后再填写；不要把 TUN、VPN 或回环地址填给客户端。".into()
+        } else {
+            "③ 设置 HTTP 代理：等待主机地址读取完成，再填写界面显示的主机 IP 和端口。".into()
+        };
+        vec![
+            start,
+            ca,
+            proxy,
+            "④ 验证：在客户端打开 https://example.com，在 Traffic 中看到 example.com 就表示代理成功。TLS 失败时先检查 CA 是否被信任、应用是否固定证书。".into(),
+            "⑤ 停止：把客户端 HTTP 代理改回“关闭/无”，然后停止 ProxyBot。以后不再检查 HTTPS 时，再删除客户端上的 ProxyBot Local CA。".into(),
+        ]
+    }
+
+    /// Gateway is deliberately conditional. These lines explain the user
+    /// outcome first and keep current runtime prerequisites visible without
+    /// exposing counters, leases or doctor check identifiers.
+    pub fn quick_gateway_steps(&self) -> Vec<String> {
+        let host = if self.lan_available {
+            format!("Mac 当前局域网地址是 {}。", self.lan_ip)
+        } else {
+            "主机尚未检测到可用局域网地址。".into()
+        };
+        vec![
+            "① 先确认需要：只有 HTTP 代理没有任何记录、App 不读取系统代理，或需要观察整台测试设备时才用 Gateway；HTTP 代理已经能收到请求时不用切换。".into(),
+            format!(
+                "② 启动网关：普通 Gateway 当前只支持 macOS Beta，需要管理员权限，并要求操作员另装外部 sing-box；Desktop 尚未内置该组件。{host}"
+            ),
+            "③ 设置客户端：关闭 HTTP 代理和 VPN，把 IPv4 改为手动；IP 填同网段未使用地址，路由器/默认网关填 Mac 的主机地址，DNS 继续填原路由器 DNS。".into(),
+            "④ 验证并恢复：打开 https://example.com，在 Gateway/Traffic 页面确认状态；测试后把客户端 IPv4 改回“自动/DHCP”，再停止主机 Gateway。当前只检查 IPv4 TCP 80/443 的 HTTP/HTTPS，其他流量不保证可查看。".into(),
+        ]
+    }
+
     fn ca_fallback_tail(&self) -> String {
         "临时仍可在 Setup 的 CA 卡片点“显示 CA 证书”/“复制 CA 证书”，用隔空投送或系统文件传到手机；只传公开 CA 证书（ca.crt），绝不要传 ca.key/私钥。".into()
     }
@@ -708,6 +791,58 @@ mod tests {
         assert!(gateway[1].contains("改用第 1 节 HTTP 代理"));
         assert!(gateway[3].contains("改回 DHCP/自动"));
         assert!(gateway[3].contains("移除 “ProxyBot Local CA”"));
+    }
+
+    #[test]
+    fn beginner_quick_start_is_short_dynamic_and_keeps_gateway_conditional() {
+        let mut state = state();
+        state.snapshot = SnapshotState::Ready(Box::new(snapshot("192.168.3.207", 8088, 0)));
+        state.d5_setup.apply_setup(&SetupInfo {
+            platform: "macos".into(),
+            data_dir: "/tmp/unused".into(),
+            passthrough_path: "/tmp/unused/passthrough.txt".into(),
+            gateway_supported: true,
+            lan_ip: "192.168.3.207".into(),
+            quic_policy: "direct".into(),
+            proxy_port: 18088,
+            transparent_port: 18089,
+            web_port: 18899,
+            ca_port: 18090,
+            ca_url: "http://192.168.3.207:18090/ca.crt".into(),
+            ca_page_url: "http://192.168.3.207:18090/".into(),
+            gateway_active: false,
+        });
+        let guide = GuideModel::from_state(&state);
+
+        let http = guide.quick_http_steps();
+        assert_eq!(http.len(), 5);
+        for (step, prefix) in http.iter().zip([
+            "① 启动主机",
+            "② 安装 CA",
+            "③ 设置 HTTP 代理",
+            "④ 验证",
+            "⑤ 停止",
+        ]) {
+            assert!(step.starts_with(prefix), "unexpected beginner step: {step}");
+        }
+        assert!(http.join("\n").contains("192.168.3.207"));
+        assert!(http.join("\n").contains("18088"));
+        assert!(http.join("\n").contains("ca.crt"));
+
+        let gateway = guide.quick_gateway_steps();
+        assert_eq!(gateway.len(), 4);
+        assert!(gateway[0].contains("HTTP 代理没有任何记录"));
+        assert!(gateway[1].contains("Desktop 尚未内置该组件"));
+        assert!(gateway[1].contains("192.168.3.207"));
+        assert!(gateway[3].contains("IPv4 TCP 80/443"));
+
+        let beginner = http.join("\n") + "\n" + &gateway.join("\n");
+        for internal in ["lease", "flow counter", "compatibility doctor", "peer"] {
+            assert!(
+                !beginner.contains(internal),
+                "internal term leaked: {internal}"
+            );
+        }
     }
 
     #[test]
