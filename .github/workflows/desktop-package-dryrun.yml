@@ -318,8 +318,16 @@ jobs:
           (out / "DRY-RUN-METADATA.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
           files = {}
           for path in sorted(out.rglob("*")):
-              if path.is_file() and path.name not in {"DRY-RUN-CHECKSUMS.sha256"}:
-                  files[path.relative_to(out).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+              if not path.is_file():
+                  continue
+              rel = path.relative_to(out).as_posix()
+              # The extracted ProxyBot.app directory is an intermediate build
+              # product that is inside the installer archive and is NOT uploaded
+              # as top-level workflow artifact files. Exclude it so every line
+              # in DRY-RUN-CHECKSUMS.sha256 corresponds to an uploaded file.
+              if rel == "DRY-RUN-CHECKSUMS.sha256" or rel.startswith("ProxyBot.app/"):
+                  continue
+              files[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
           lines = [f"{digest}  {rel}" for rel, digest in sorted(files.items())]
           (out / "DRY-RUN-CHECKSUMS.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
           PY

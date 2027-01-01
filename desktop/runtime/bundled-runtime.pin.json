@@ -57,6 +57,6 @@
     "upstream": "https://github.com/SagerNet/sing-box",
     "tag": "v1.14.4",
     "revision": "c005f35300ce76427dc285481ec5695f5b179cd2",
-    "note": "Complete upstream source at the pinned revision, generated with `git archive --format=tar --prefix=sing-box-1.14.4/ v1.14.4 | gzip -n`. Published next to the unsigned Preview artifact and hashed in release-manifest.json."
+    "note": "Complete upstream source at the pinned revision, generated with `git archive --format=tar --prefix=sing-box-1.14.4/ v1.14.4 | gzip -n`. Generated in the same CI packaging run, uploaded in the CI-only dry-run artifact, and hashed in release-manifest.json."
   }
 }

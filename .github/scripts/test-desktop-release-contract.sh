@@ -2352,6 +2352,8 @@ for required in (
     "--singbox-source-archive",
     "sing-box-1.14.4-source.tar.gz",
     "DRY-RUN-NOTICE.txt",
+    'rel.startswith("ProxyBot.app/")',
+    "DRY-RUN-CHECKSUMS.sha256",
 ):
     if required not in dryrun_text:
         raise SystemExit(f"dry-run workflow missing required packaging/verification input: {required}")
