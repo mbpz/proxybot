@@ -308,7 +308,7 @@ fn forward_rules(
     format!(
         "pass in quick on {source} inet from {source_cidr} to 224.0.0.0/4 keep state\n\
          pass in quick on {source} inet from {source_cidr} to 255.255.255.255/32 keep state\n\
-         pass in quick on {source} route-to ({target_tun} {target_peer}) inet from {source_cidr} to ! {source_cidr}\n"
+         pass in quick on {source} route-to ({target_tun} {target_peer}) inet from {source_cidr} to ! {source_cidr} no state\n"
     )
 }
 
@@ -582,5 +582,6 @@ mod tests {
         // reverse echo reply back into the production TUN. The rule must stay
         // stateless so the reply is delivered to the source utun.
         assert!(!route.contains("keep state"));
+        assert!(route.ends_with(" no state"));
     }
 }
