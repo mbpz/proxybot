@@ -376,16 +376,18 @@ jobs:
             It is **not** submitted to the App Store, is **not** a stable/GA release, and makes no Apple
             Developer ID signing, notarization, stapler, Gatekeeper, Apple trust, clean-external-Mac,
             Windows real-runtime, physical-device or D3-D5 completion claim. Gatekeeper may block first launch.
-            Verify the SHA-256 before use and see `desktop/README.md` and `docs/desktop-release-notes.md`
-            for download/verify/install steps and the source-build alternative. The release includes the
-            complete license/notice/SBOM bundle; `rune-a11y` remains UNKNOWN with its notice texts preserved.
-            This Preview bundles GPL-3.0 sing-box v1.14.4 as the built-in transparent-gateway runtime;
-            its full GPL-3.0 text, source offer and the exact corresponding-source tarball
-            (`sing-box-1.14.4-source.tar.gz`) are published with this release and hashed in
-            `release-manifest.json`. Legal review of the GPL-3.0 distribution path is still
-            BLOCKED/not claimed (see `docs/legal/sing-box.md`).
+            GitHub Actions verifies the installer archive before publication. Only the installation
+            archive is attached to this Release; manifests, checksums, SBOM, unsigned signing reports
+            and the GPL corresponding-source tarball remain internal CI verification artifacts. See
+            `desktop/README.md` and `docs/desktop-release-notes.md` for installation steps and the
+            source-build alternative. Required license/notice material (including the GPL-3.0 text,
+            notices and corresponding-source offer for the bundled sing-box v1.14.4) stays inside the
+            installer archive; `rune-a11y` remains UNKNOWN with its notice texts preserved. Legal
+            review of the GPL-3.0 distribution path is still BLOCKED/not claimed
+            (see `docs/legal/sing-box.md`).
             This is not a stable/GA release; see `docs/desktop-release-contract.md` and the
             MIN-38 report/evidence in the source commit `${{ needs.validate.outputs.commit }}`.
             Windows x64 is recorded as compile-only boundary evidence; no Windows Preview artifact
             or Windows signing is claimed.
-          files: release-assets/*
+          files: |
+            release-assets/proxybot-desktop-*-preview-*.tar.gz

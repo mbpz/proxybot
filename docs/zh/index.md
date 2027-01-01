@@ -9,15 +9,15 @@ ProxyBot 安装在一台主机电脑上，提供两个独立版本。被测试�
 
 | 版本 | 当前发布 | 适用方式 |
 | --- | --- | --- |
-| **Lite** | [`minimal-v2.3.0`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.0) | 小型 CLI + 浏览器 UI；macOS arm64/x64、Windows x64 |
-| **Desktop** | [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2) | 原生 macOS arm64 未签名 Preview；内置引擎与 Gateway sidecar |
+| **Lite** | [`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1) | 小型 CLI + 浏览器 UI；macOS arm64/x64、Windows x64 |
+| **Desktop** | [`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3) | 原生 macOS arm64 未签名 Preview；内置引擎与 Gateway sidecar |
 
 在 macOS 上，任选一个版本都能完成普通完整流程。Desktop 不需要另外安装 Lite，Lite 也
 不依赖 Desktop。
 
 [用户手册](manual.md){ .md-button .md-button--primary }
 [快速开始](getting-started.md){ .md-button }
-[当前版本](../release-2.3.0-preview2.md){ .md-button }
+[当前版本](../release-2.3.1-preview3.md){ .md-button }
 
 ## 四步使用
 
@@ -33,7 +33,7 @@ ProxyBot 安装在一台主机电脑上，提供两个独立版本。被测试�
 4. **打开 `https://example.com` 验证**，结束后恢复客户端并停止主机服务。
 
 [用户手册](manual.md)分别列出 Android、iOS、Windows、macOS、Linux 在两种模式下的步骤。
-Linux 在这里是客户端；2.3.0 已发布的主机包支持 macOS，Lite 另有 Windows x64。
+Linux 在这里是客户端；2.3.1 已发布的主机包支持 macOS，Lite 另有 Windows x64。
 
 ## 功能和边界
 

@@ -2088,6 +2088,16 @@ if with_block.get("prerelease") is not True:
     raise SystemExit("preview release must set prerelease: true")
 if "Preview" not in str(with_block.get("name", "")) or "UNSIGNED" not in str(with_block.get("name", "")):
     raise SystemExit("preview release title must say Preview and UNSIGNED")
+published = [
+    line.strip()
+    for line in str(with_block.get("files", "")).splitlines()
+    if line.strip()
+]
+if published != ["release-assets/proxybot-desktop-*-preview-*.tar.gz"]:
+    raise SystemExit(
+        "public Desktop Release must contain only the installation archive: "
+        f"{published!r}"
+    )
 release_body = str(with_block.get("body", ""))
 for required_body_text in [
     "OPEN-SOURCE COMMUNITY PREVIEW",

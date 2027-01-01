@@ -237,35 +237,27 @@ dry-run; no stable/GA claim is made here.
 1. Open the GitHub Releases page for ProxyBot and select a published
    `desktop-vX.Y.Z-preview.N` **pre-release** (this document does not create a
    tag or Release).
-2. Download
-   `proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz`,
-   `proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz.sha256`,
-   `release-manifest.json`, `THIRD_PARTY_INVENTORY.json`,
-   `THIRD_PARTY_SBOM.cdx.json`, `THIRD_PARTY_NOTICES.md`,
-   `THIRD_PARTY_LICENSES.md`, `RELEASE-STATUS.txt` and the `licenses/` directory
-   from that Release.
-3. Verify the download before extracting:
-
-   ```bash
-   shasum -a 256 -c proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz.sha256
-   ```
-
-4. Extract the archive and read `RELEASE-STATUS.txt`, the notices/licenses and
+2. Download only the installation archive
+   `proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz` from that Release.
+   GitHub Actions verifies the archive internally before publication. Checksum
+   sidecars, manifest, SBOM, license reports and signing reports stay in CI and
+   are not published as separate downloads.
+3. Extract the archive and read `RELEASE-STATUS.txt`, the notices/licenses and
    the SBOM:
 
    ```bash
    tar -xzf proxybot-desktop-X.Y.Z-preview-macos-arm64.tar.gz
    ```
 
-5. Run `ProxyBot.app` from the extracted folder, or move it to `/Applications`.
+4. Run `ProxyBot.app` from the extracted folder, or move it to `/Applications`.
    Because the community Preview is **unsigned and not notarized**, macOS
    Gatekeeper may block or warn on first launch. If you choose to proceed after
-   reviewing the source, checksum and notices, use Finder's explicit Open
+   reviewing the source, CI verification and notices, use Finder's explicit Open
    confirmation or System Settings > Privacy & Security's "Open Anyway". This
    is a user decision on an unsigned build, not a claim that Gatekeeper or
    Apple trusts it. If you are not comfortable with that, build from source
    below.
-6. To remove it, move `ProxyBot.app` to the Trash and remove the Desktop
+5. To remove it, move `ProxyBot.app` to the Trash and remove the Desktop
    profile/data directory you configured only if you explicitly want to delete
    product data: the default is the shared Lite/Desktop product profile
    (`~/Library/Application Support/ProxyBot` on macOS,

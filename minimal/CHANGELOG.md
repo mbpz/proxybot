@@ -1,5 +1,34 @@
 # ProxyBot minimal changelog
 
+## [2.3.1] — 2027-01-01
+
+**Unsigned open-source community patch release.** The `minimal-v2.3.1` tag and
+GitHub Actions publication use this source entry; the existing
+`minimal-v2.3.0` tag and release remain immutable.
+
+### Changed
+
+- **Beginner onboarding:** Lite Setup now opens with a five-step Chinese HTTP
+  proxy quick start, live host address, CA QR guidance, verification and
+  restore instructions. Gateway is presented only when an app does not honor
+  the proxy; existing Gateway, WireGuard and diagnostic details remain under a
+  collapsed advanced section.
+- **Desktop guide:** the in-app guide now starts with the same five-step
+  HTTP-proxy flow using live host state. WireGuard, counters, leases and doctor
+  terminology are kept out of the beginner view and remain available in the
+  advanced product pages.
+- **Documentation and tests:** the Chinese beginner manual and quick start
+  match the in-app flows. Desktop unit tests and Lite Web UI regressions cover
+  the simplified flow, dynamic addresses and advanced-content separation.
+
+### Notes
+
+- No protocol or capture behavior changed relative to 2.3.0.
+- `desktop-v0.0.2-preview.3` is the matching unsigned Desktop prerelease and
+  bundles the same-commit Lite 2.3.1 Gateway sidecar.
+- macOS community artifacts remain unsigned / not Developer ID signed / not
+  notarized. Hosted CI is not physical-device acceptance.
+
 ## [2.3.0] — 2027-01-01
 
 **Unsigned open-source community build.** Prepared for the `minimal-v2.3.0`
