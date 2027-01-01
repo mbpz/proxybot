@@ -61,6 +61,13 @@ python3 scripts/t14-final-gate/t14_final_gate.py \
 ## 4. 剩余步骤（不冒充 PASS）
 
 1. ~~清理临时敏感残留~~（已完成；`temp_sensitive` 复跑 PASS）。
-2. MIN-86 剩余 M1 工作完成（条件明文/pinning、真实 IPv6 LAN/手机 IPv6、sing-box IPv6 outbound、逐类真机矩阵等），并让最终代码的 root/CI 全绿；监督层更新 Linear。
-3. 机主在标准 UI 完成最终检查与 attestation/截图（用户 CA 列表为空、Wi‑Fi DHCP/proxy NONE、Chrome example.com 正常、下载物清理），证据放仓库外；更新 `docs/status/2026-12-31-t14-dependency-ledger.json` 为所有 required issues Done 且 evidence 非空。
+2. ~~MIN-86 剩余 M1 工作~~（已完成：监督于 2027-01-01 按 M1 将 MIN-86 置 Done；PR #107/#109 证据与 main/PR root 记录见 [MIN-86 收敛报告](2027-01-01-min86-t15-m1-convergence.md)；UNEXECUTED 环境边界不写 PASS）。
+3. 依赖账本已由监督 PR #111 更新为 `all_required_done=true`（MIN-86 Done、MIN-71 保持 In Progress 且不阻塞 T14，PR #110 修复父级循环依赖）；**仅剩机主在标准 UI 完成最终检查与 attestation/截图（用户 CA 列表为空、Wi‑Fi DHCP/proxy NONE、Chrome example.com 正常、下载物清理），证据放仓库外。这是当前明确外部 BLOCKED 项，本线不伪造/代签。**
 4. 机主在非沙箱终端执行 root 完整 `t14_final_gate.py`（带 `--attestation --deps --serial f1a524f0 --host-lan-ip 192.168.3.207`），只有 rc=0 且证据可审计后，监督层才可签收 MIN-85/T14 并收口 MIN-71。
+
+## 5. 2027-01-01 后续账本与门禁更新
+
+- **PR #110（merge `0f4e2bd`）已修复父级循环依赖**：T14 gate 的 `DEFAULT_REQUIRED_ISSUES` 不再包含 MIN-71（它是应在 T14 之后收口的总纲）；模板与当前账本将其 `blocks_t14` 设为 `false`；新增回归测试证明 MIN-71 保持 In Progress 时，只要真实前置项 Done 且证据非空，依赖检查可通过（18 个 gate 单测通过）。
+- **监督 PR #111（merge `d472eb4`）更新依赖账本**：`all_required_done=true`，MIN-68/77/78/81/82/84/86 均 Done 且有证据；MIN-71 保持 In Progress、`blocks_t14=false`；MIN-86 由监督于 2027-01-01 按已批准 M1 签收 Done。
+- **MIN-86 最终证据**：PR #107 收敛报告与 PR #109 IPv4 ICMP 探针合并；PR #109 最终 head `846d5c4` root `53075650377` 为 `PASS=280/FAIL=0`。main `d472eb4` 直接 root run `53097979622` 已 **success**：`PASS=280/FAIL=0`、`TEST COMPLETE 22/0`、`VALIDATION_RESULT PASS`、`exported_files=97`、`recorded_pass_lines=305`、`recorded_fail_lines=0`。
+- **T14 仍为外部 BLOCKED**：机主 attestation 与 4 张脱敏截图（用户 CA before/after、Wi‑Fi DHCP/代理无、下载物清理）尚未提供；本线不伪造、不代签。清理与只读项已 PASS：正式 profile/lease/forwarding/temp_sensitive/host_network、非 root 完整门禁 `phone_state=PASS`；剩余 root-only 检查（进程/监听/PF/launchd）与依赖账本已就绪，只待机主材料后由 root 完整执行 `t14_final_gate.py`。
