@@ -78,12 +78,12 @@ impl Cleanup {
             return Ok(());
         };
         let delete = Command::new("route")
-            .args(route_delete_args(&address, &interface))
+            .args(route_delete_args(&address))
             .output()
             .context("delete temporary route for injected source")?;
         if !delete.status.success() {
             bail!(
-                "route delete -host {address} {interface} failed: {}",
+                "route delete -host {address} failed: {}",
                 String::from_utf8_lossy(&delete.stderr).trim()
             );
         }
@@ -123,8 +123,8 @@ impl Drop for Cleanup {
     }
 }
 
-fn route_delete_args<'a>(address: &'a str, interface: &'a str) -> [&'a str; 5] {
-    ["-n", "delete", "-host", address, interface]
+fn route_delete_args(address: &str) -> [&str; 4] {
+    ["-n", "delete", "-host", address]
 }
 
 fn route_points_to_interface(route_text: &str, interface: &str) -> bool {
@@ -674,10 +674,10 @@ mod tests {
     }
 
     #[test]
-    fn temporary_host_route_delete_uses_interface_as_gateway() {
+    fn temporary_host_route_delete_targets_destination_only() {
         assert_eq!(
-            route_delete_args("198.19.0.2", "utun4"),
-            ["-n", "delete", "-host", "198.19.0.2", "utun4"]
+            route_delete_args("198.19.0.2"),
+            ["-n", "delete", "-host", "198.19.0.2"]
         );
         assert!(route_points_to_interface(
             "route to: 198.19.0.2\ninterface: utun4\n",
