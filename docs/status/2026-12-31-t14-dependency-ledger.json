@@ -2,23 +2,25 @@
   "schema": "t14-dependency-ledger/v1",
   "linear_snapshot_at": "2026-12-31T08:14:00Z",
   "linear_snapshot_source": "Linear RetrieveEntities read-only snapshot by DSH session D15; Linear remains authoritative and this file is not a signoff.",
-  "updated_at": "2026-12-31T16:20:00+08:00",
-  "updated_by": "DSH D15 read-only snapshot; Codex main agent owns final ledger maintenance",
+  "updated_at": "2027-01-01T09:11:00+08:00",
+  "updated_by": "DSH lead agent (Linear statuses verified 2027-01-01; Codex supervisor owns final ledger/signoff)",
   "all_required_done": false,
   "issues": {
     "MIN-68": {
       "title": "Device matrix (Lite/Desktop × proxy/gateway, CA QR/manual)",
-      "status": "In Progress",
+      "status": "Done",
       "linear_updated_at": "2026-12-31T08:14:54.968Z",
-      "evidence": "",
-      "blocks_t14": true
+      "evidence": "docs/status/2026-12-31-min68-onboarding-closeout.md; PR #89 merge dc9d228; Linear Done verified 2027-01-01.",
+      "blocks_t14": true,
+      "verified_at": "2027-01-01"
     },
     "MIN-71": {
       "title": "FULLTEST master ledger (Wi-Fi-only phone transparent Gateway)",
       "status": "In Progress",
       "linear_updated_at": "2026-12-31T07:06:33.943Z",
-      "evidence": "",
-      "blocks_t14": true
+      "evidence": "docs/status/2026-12-31-min71-closeout-ledger.md; PR #95/#97/#103; remaining MIN-86/MIN-85/MIN-71; not Done until prerequisites actually complete.",
+      "blocks_t14": true,
+      "verified_at": "2027-01-01"
     },
     "MIN-72": {
       "title": "T01 final tree build/static/release-contract/CI green",
@@ -57,17 +59,19 @@
     },
     "MIN-77": {
       "title": "T06 Xiaomi 9 Wi-Fi-only transparent Gateway IPv4 TCP 80/443",
-      "status": "In Progress",
+      "status": "Done",
       "linear_updated_at": "2026-12-31T08:14:03.511Z",
-      "evidence": "",
-      "blocks_t14": true
+      "evidence": "docs/status/2026-12-31-min77-gateway-mi9-smoke.md + docs/status/evidence/min77-gateway-20261231/MANIFEST.sha256 (PR #99/#101); product fixes PR #100/#102; Linear Done 2027-01-01.",
+      "blocks_t14": true,
+      "verified_at": "2027-01-01"
     },
     "MIN-78": {
       "title": "T07 Gateway control/policy/recovery + advanced WireGuard matrix",
-      "status": "In Progress",
+      "status": "Done",
       "linear_updated_at": "2026-12-31T08:14:04.141Z",
-      "evidence": "",
-      "blocks_t14": true
+      "evidence": "docs/status/2026-12-31-min78-t07-closeout.md; PR #94 merge 561ebf0; Linear Done.",
+      "blocks_t14": true,
+      "verified_at": "2027-01-01"
     },
     "MIN-79": {
       "title": "T08 Desktop unsigned arm64 Preview packaging/install/upgrade/uninstall",
@@ -85,17 +89,19 @@
     },
     "MIN-81": {
       "title": "T10 platform and browser coverage matrix",
-      "status": "In Progress",
+      "status": "Done",
       "linear_updated_at": "2026-12-31T08:14:05.988Z",
-      "evidence": "",
-      "blocks_t14": true
+      "evidence": "docs/status/2026-12-31-t10-platform-browser-coverage-matrix.md; PR #96 merge e68f292; Linear Done.",
+      "blocks_t14": true,
+      "verified_at": "2027-01-01"
     },
     "MIN-82": {
       "title": "T11 performance/concurrency/soak/resource limits",
-      "status": "In Progress",
+      "status": "Done",
       "linear_updated_at": "2026-12-31T08:14:51.832Z",
-      "evidence": "",
-      "blocks_t14": true
+      "evidence": "docs/status/2026-12-31-min82-final-17a-perf.md; docs/status/2026-12-31-min82-fixed-artifact-soak.md; Linear Done verified 2027-01-01.",
+      "blocks_t14": true,
+      "verified_at": "2027-01-01"
     },
     "MIN-83": {
       "title": "T12 security/privacy/redaction/license regression",
@@ -106,17 +112,19 @@
     },
     "MIN-84": {
       "title": "T13 error/recovery/a11y/narrow window/docs consistency",
-      "status": "In Progress",
+      "status": "Done",
       "linear_updated_at": "2026-12-31T08:14:54.321Z",
-      "evidence": "",
-      "blocks_t14": true
+      "evidence": "docs/status/2026-12-31-min84-t13-closeout.md; PR #88 merge 02842e5; Linear Done.",
+      "blocks_t14": true,
+      "verified_at": "2027-01-01"
     },
     "MIN-86": {
       "title": "T15 full-traffic scope gap and bypass acceptance",
       "status": "In Progress",
       "linear_updated_at": "2026-12-31T08:14:50.977Z",
-      "evidence": "",
-      "blocks_t14": true
+      "evidence": "docs/status/2026-12-31-min86-t15-closeout.md; PR #87/#91/#98/#104 merged; PR #105 IPv6 forward probe pending final root; real IPv6 LAN/phone IPv6 and remaining M1 evidence not complete.",
+      "blocks_t14": true,
+      "verified_at": "2027-01-01"
     }
   }
 }
