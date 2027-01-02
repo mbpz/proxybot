@@ -6557,7 +6557,7 @@
     "edges": "normal,build (dev-dependencies and unreachable target crates excluded from release graph)",
     "legal_advice": false,
     "lockfile": "minimal/Cargo.lock",
-    "lockfile_sha256": "c2d6bb4c07af393ecadb2135867c4bc7335de721d8122531c6066480b578ba70",
+    "lockfile_sha256": "bf40c5ccfdf48b27c3e0220012d9328f96dbcd34bed522115961e1086e75db03",
     "manifest": "minimal/Cargo.toml",
     "package": "proxybot-min",
     "release_targets": [

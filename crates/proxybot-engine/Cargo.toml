@@ -26,6 +26,7 @@ smoltcp = { version = "0.14.0", default-features = false, features = ["std", "me
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 tracing = "0.1"
 webpki-roots = "0.26"
+x509-parser = "0.18"
 zeroize = "1"
 
 [target.'cfg(unix)'.dependencies]
