@@ -19,6 +19,7 @@ mod guide;
 mod host_service;
 mod lan;
 mod lifecycle;
+mod macos_events;
 mod navigation;
 mod product;
 mod redaction;

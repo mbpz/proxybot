@@ -28,6 +28,9 @@ use crate::host_service::{
     reconcile_facts,
 };
 use crate::lan::usable_lan_ip;
+use crate::macos_events::{
+    HostRecoveryCoordinator, HostRecoveryEvent, HostRecoveryEventSource, HostRecoveryRuntime,
+};
 use crate::navigation::NavRoute;
 use crate::product::{
     AccessMode, ModeCapabilities, ProductOverview, ProductSignals, TestState, UserAction, UserGoal,
@@ -561,6 +564,17 @@ pub struct AppState {
     pub runtime_error: Option<String>,
     /// App-managed helper/background service state machine (MIN-97).
     pub host_service: HostServiceController,
+    /// Production macOS host-recovery event source + debounce/merge
+    /// coordinator (MIN-97 T3); tests inject a fake source.
+    pub(crate) recovery_events: Option<HostRecoveryRuntime>,
+    /// Test-only record of recovery triggers dispatched through
+    /// `apply_host_service_event`.
+    #[cfg(test)]
+    pub(crate) recovery_dispatch_log: Vec<RecoveryTrigger>,
+    /// Test-only count of verified refreshes triggered by a helper
+    /// re-registration observation.
+    #[cfg(test)]
+    pub(crate) recovery_refresh_count: u64,
 }
 
 /// Result of advancing a pending one-frame page reveal (see [`AppState::advance_page_reveal`]).
@@ -715,6 +729,11 @@ impl AppState {
             runtime_ready,
             runtime_error,
             host_service,
+            recovery_events: None,
+            #[cfg(test)]
+            recovery_dispatch_log: Vec::new(),
+            #[cfg(test)]
+            recovery_refresh_count: 0,
         };
         // Production startup probes the real SMAppService registration/helper
         // socket. Development/test executables not inside a `.app` bundle keep
@@ -1551,7 +1570,7 @@ impl AppState {
         self.host_service.view()
     }
 
-    fn in_app_bundle(&self) -> bool {
+    pub(crate) fn in_app_bundle(&self) -> bool {
         std::env::current_exe()
             .ok()
             .is_some_and(|exe| exe.to_string_lossy().contains(".app/Contents/MacOS/"))
@@ -1867,9 +1886,86 @@ impl AppState {
             self.run_host_stop_and_restore();
         }
         if let Some(trigger) = trigger {
+            #[cfg(test)]
+            self.recovery_dispatch_log.push(trigger);
             self.run_host_recovery(trigger);
         }
         action
+    }
+
+    /// Install an injectable recovery event source. Production installs the
+    /// platform source from `lifecycle::setup`; tests inject a fake channel.
+    pub(crate) fn set_recovery_event_source(&mut self, source: Box<dyn HostRecoveryEventSource>) {
+        self.recovery_events = Some(HostRecoveryRuntime::new(
+            source,
+            HostRecoveryCoordinator::DEFAULT_DEBOUNCE,
+        ));
+    }
+
+    /// Production startup: install the platform macOS observer source. Only
+    /// called from `lifecycle::setup` inside a real app bundle and outside
+    /// tests, so unit tests never touch NSWorkspace/SMAppService.
+    #[cfg(not(test))]
+    pub(crate) fn install_platform_recovery_events(&mut self) {
+        if self.recovery_events.is_some() {
+            return;
+        }
+        let host = RealHostSystem::with_bundled(&self.config.data_dir, &default_bundled_versions());
+        self.set_recovery_event_source(Box::new(
+            crate::macos_events::PlatformHostRecoverySource::start(host),
+        ));
+    }
+
+    pub(crate) fn has_recovery_event_source(&self) -> bool {
+        self.recovery_events.is_some()
+    }
+
+    /// UI-thread poll: drain raw source events into the debounce/merge
+    /// coordinator and dispatch at most one merged event through
+    /// `apply_host_service_event` (the fail-closed recovery path).
+    pub(crate) fn poll_host_recovery_events(&mut self) -> bool {
+        self.poll_host_recovery_events_at(Instant::now())
+    }
+
+    pub(crate) fn poll_host_recovery_events_at(&mut self, now: Instant) -> bool {
+        let Some(runtime) = self.recovery_events.as_mut() else {
+            return false;
+        };
+        let raw = runtime.source.drain_events();
+        if !raw.is_empty() {
+            runtime.coordinator.ingest_all(raw, now);
+        }
+        let Some(event) = runtime.coordinator.take_due(now) else {
+            return false;
+        };
+        let changed = self.dispatch_host_recovery_event(event);
+        if let Some(runtime) = self.recovery_events.as_mut() {
+            runtime.coordinator.finish();
+        }
+        changed
+    }
+
+    fn dispatch_host_recovery_event(&mut self, event: HostRecoveryEvent) -> bool {
+        self.diagnostics.push(
+            DiagLevel::Info,
+            format!("host recovery event observed: {}", event.label()),
+        );
+        match event.host_service_event() {
+            Some(host_event) => {
+                let _ = self.apply_host_service_event(host_event);
+            }
+            None => {
+                // Re-registration is verified through the real probe; never
+                // synthesize a success event from the observation alone.
+                #[cfg(test)]
+                {
+                    self.recovery_refresh_count = self.recovery_refresh_count.saturating_add(1);
+                }
+                self.refresh_host_service();
+                self.last_event = RedactedText::from_trusted_safe("helper registration refreshed");
+            }
+        }
+        true
     }
 
     pub fn product_test_label_is_passed(&self) -> bool {

@@ -25,6 +25,13 @@ pub fn elapsed_ms() -> u64 {
 pub fn setup(state: &mut AppState, waker: Waker) {
     state.lifecycle.setup_ms = elapsed_ms();
     state.lifecycle.phase = Phase::Running;
+    // Real app bundles install the macOS NSWorkspace/SystemConfiguration
+    // recovery observers here (main thread). Tests inject a fake source;
+    // `cargo test` builds never touch real system notification centers.
+    #[cfg(not(test))]
+    if state.in_app_bundle() {
+        state.install_platform_recovery_events();
+    }
     if let Err(error) = state.start_bridge(Some(waker.clone())) {
         let message = RedactedText::new(format!("bridge start failed: {error}"));
         state.last_error = Some(message.clone());
@@ -69,6 +76,16 @@ pub fn poll(state: &mut AppState, _dt: f64, tx: &mut Tx) -> bool {
     }
     if state.lifecycle.exit_requested || state.is_closing() {
         return changed;
+    }
+    if state.has_recovery_event_source() {
+        if state.poll_host_recovery_events() {
+            changed = true;
+        }
+        // Observer threads publish raw events and the coordinator debounces
+        // them on the UI thread; keep polling at a bounded cadence so wake /
+        // network / helper transitions are consumed without waiting for an
+        // unrelated bridge event.
+        tx.wake_after(std::time::Duration::from_millis(250));
     }
     // Route-change progressive reveal: keep the input's encoded frame to the cheap
     // shell, schedule the immediate follow-up frame, then build the full page body.
