@@ -28,7 +28,7 @@ ProxyBot 分为 **两种流量模式** 和 **两种产品形态**。
 | 历史、HAR 与 cURL | 可用，具体能力依平台而定 | 回看或分享抓到的证据 |
 | 规则与直通 | 可用 | 归类流量，让证书固定的应用绕过拦截 |
 
-当前已发布 **ProxyBot Lite 2.3.1**（[`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)）和 **ProxyBot Desktop 0.0.2 Preview 3**（[`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)）。Lite 支持 macOS arm64/x64 和 Windows x64；Desktop 是 macOS arm64 的未签名社区 Preview。两者共用产品 profile、CA、历史和规则，同一时刻只允许一端写入。
+当前已发布 **ProxyBot Lite 2.3.1**（[`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)）和 **ProxyBot Desktop 0.0.3 Preview 1**（[`desktop-v0.0.3-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.3-preview.1)）。Lite 支持 macOS arm64/x64 和 Windows x64；Desktop 是 macOS arm64 的未签名社区 Preview。两者共用产品 profile、CA、历史和规则，同一时刻只允许一端写入。
 
 ## Beta 与 Preview 范围
 

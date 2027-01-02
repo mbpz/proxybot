@@ -31,7 +31,7 @@ The product form determines how you start and operate the host. Choose one; Lite
 | Form | Best for | Current host platform |
 | --- | --- | --- |
 | **ProxyBot Lite** | A small CLI + browser UI; terminal workflows | macOS arm64/x64 and Windows x64, CLI 2.3.1 |
-| **ProxyBot Desktop** | A native app with Traffic, Devices, Gateway and Setup pages | macOS arm64, Desktop 0.0.2 Preview 3, unsigned Preview |
+| **ProxyBot Desktop** | A native app with Traffic, Devices, Gateway and Setup pages | macOS arm64, Desktop 0.0.3 Preview 1, unsigned Preview |
 
 Both forms share the CA, history, rules and profile. Only one can use that profile at a time. Desktop includes its engine and Gateway control component, so installing Lite beside it is unnecessary.
 

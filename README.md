@@ -40,7 +40,7 @@ A product form determines how you start and operate ProxyBot on the host. **Choo
 | Product form | Choose it when | Current release and host platforms |
 | --- | --- | --- |
 | **ProxyBot Lite** (CLI + browser UI) | You prefer the terminal or use Windows; you want a small standalone host program | [CLI 2.3.1](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1); macOS arm64/x64 and Windows x64 |
-| **ProxyBot Desktop** (native desktop app) | You want to operate Traffic, Devices, Gateway and Setup directly in a macOS app | [Desktop 0.0.2 Preview 3](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3); macOS arm64, unsigned Preview |
+| **ProxyBot Desktop** (native desktop app) | You want to operate Traffic, Devices, Gateway and Setup directly in a macOS app | [Desktop 0.0.3 Preview 1](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.3-preview.1); macOS arm64, unsigned Preview |
 
 On macOS either form provides the ordinary HTTP proxy workflow; Gateway Beta still has the host and dependency requirements above. Desktop includes its engine and Gateway control component, so it needs no separate Lite install. Both forms use the same CA, history, rules and profile, but only one can own that profile at a time.
 

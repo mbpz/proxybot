@@ -29,7 +29,7 @@ Choose either Lite or Desktop; they do not need to be installed together. They s
 
 ### Desktop on macOS Apple Silicon
 
-1. Open the [current Desktop release](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3) and download `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz`.
+1. Open the [current Desktop release](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.3-preview.1) and download `proxybot-desktop-0.0.3-preview-macos-arm64.tar.gz`.
 2. Extract it and move `ProxyBot.app` to Applications.
 3. Open the app. This Preview is unsigned. If macOS blocks it because of the download quarantine, and you have confirmed the file came from that Release, apply this only to that app:
 

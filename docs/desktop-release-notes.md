@@ -32,6 +32,16 @@
   archive. Exact evidence is recorded in the release report; never substitute
   another commit or artifact.
 
+## 0.0.3 Preview 1 update
+
+This is the next unsigned open-source community Preview. It packages the
+productized Rune Desktop shell, task-oriented setup flow, bundled Gateway
+sidecar/helper/sing-box materials, and the refreshed English/Chinese user
+documentation. The package remains ad-hoc/unsigned and is not notarized or
+Gatekeeper accepted. The Preview workflow publishes the arm64 installation
+archive generated from the annotated tag commit; its exact run and SHA-256 are
+recorded by the hosted release job rather than inferred from an older build.
+
 ## 0.0.2 Preview 3 update
 
 Preview 3 keeps the 0.0.2 GUI and same shared engine/profile behavior while

@@ -28,7 +28,7 @@ The mode answers “how does client traffic reach ProxyBot?” The form answers 
 | History, HAR and cURL | Available with documented platform differences | Revisit or share captured evidence |
 | Rules and passthrough | Available | Classify traffic and exclude certificate-pinned apps from interception |
 
-Current published builds are **ProxyBot Lite 2.3.1** ([`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)) and **ProxyBot Desktop 0.0.2 Preview 3** ([`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)). Lite is available for macOS arm64/x64 and Windows x64. Desktop is a macOS arm64 unsigned community Preview. Both share the same product profile, CA, history and rules, with one writer at a time.
+Current published builds are **ProxyBot Lite 2.3.1** ([`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)) and **ProxyBot Desktop 0.0.3 Preview 1** ([`desktop-v0.0.3-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.3-preview.1)). Lite is available for macOS arm64/x64 and Windows x64. Desktop is a macOS arm64 unsigned community Preview. Both share the same product profile, CA, history and rules, with one writer at a time.
 
 ## Beta and Preview work
 
