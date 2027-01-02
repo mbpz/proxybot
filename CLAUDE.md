@@ -38,6 +38,35 @@ Claude, and others) and must be followed across sessions and worktrees:
 - `.github/workflows/minimal-release.yml`: tag-push macOS tarball and Windows ZIP release.
 - `.github/workflows/minimal-trial-build.yml`: manual read-only trial builds that never publish.
 
+## Public documentation structure
+
+Keep the user-facing product model consistent across README, GitHub Pages and
+the manuals:
+
+- **Two traffic modes** are the top level: HTTP proxy mode is the recommended
+  supported core; Gateway mode is the macOS Beta fallback. WireGuard is an
+  advanced experimental transport inside Gateway, not a third user-facing mode.
+- **Two product forms** are separate from the modes: Lite is the CLI plus
+  browser UI, and Desktop is the macOS Preview. Do not present them as modes.
+- `README.md` and `README.zh-CN.md` are product entry pages. `docs/index.md` and
+  `docs/zh/index.md` are the GitHub Pages entry pages. Keep both at the same
+  product level: mode choice, product-form choice, user value, short first-test
+  path, then links to detailed procedures.
+- `docs/manual.md` and `docs/zh/manual.md` are the canonical beginner manuals.
+  Organize each around choosing a mode first, then give each mode one complete
+  procedure with prerequisites, verification and recovery. The
+  `getting-started` pages are short pointers to the manual; do not duplicate
+  another set of steps there.
+- `docs/roadmap.md` and `docs/zh/roadmap.md` describe user-facing product state,
+  Beta/Preview boundaries and uncommitted direction. Put release evidence,
+  internal item IDs and exact verification ledgers in `docs/status.md`,
+  `docs/status/`, release reports or the release checklist.
+- `docs/gateway-beta.md` is the detailed Gateway reference, not onboarding.
+  User pages should link to the manual for normal setup and use the Gateway
+  reference only for prerequisites, compatibility, coverage and recovery.
+- Update the English and Chinese entry pages, manual and roadmap together when
+  the product model or published support boundary changes.
+
 ## Local checks
 
 ```bash

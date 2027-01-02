@@ -143,7 +143,7 @@ toolkit only via a new ADR) if any of these occur:
 
 ## Evidence
 
-Full detail and caveats are in [`desktop/README.md`](../../desktop/README.md). All
+Full detail and caveats are in [`desktop/README.md`](https://github.com/mbpz/proxybot/blob/main/desktop/README.md). All
 measurements below are **debug** builds; no release measurement is claimed.
 
 - **Pin/build:** `python3 -I desktop/scripts/check_rune_pin.py` → 7,594 pinned git blobs
