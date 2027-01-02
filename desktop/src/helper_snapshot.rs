@@ -13,9 +13,7 @@
 //!   direct engine backend rebuilds/removes `rules/gateway-devices.json` from
 //!   the immutable snapshot; no second read of the snapshot file happens.
 
-use crate::rules_presets::{
-    DeviceScope, GatewayStartInputs, RuleTransport, RulesPresets, gateway_devices_path,
-};
+use crate::rules_presets::{DeviceScope, GatewayStartInputs, RulesPresets, gateway_devices_path};
 use proxybot_engine::device_registry::DeviceRegistry;
 use proxybot_engine::gateway::device_snapshot::{
     self, DeviceRegistrySnapshot, DeviceSnapshotError, read_secure,
@@ -552,5 +550,56 @@ mod tests {
             Err(HelperSnapshotError::Presets(_)) | Err(HelperSnapshotError::DevicesFile(_))
         ));
         assert!(!devices_path.exists());
+    }
+
+    #[test]
+    fn helper_guard_rejects_symlink_and_world_writable_devices_path_without_following() {
+        let dir = temp_dir("devices-path");
+        let engine = Engine::open(&dir.join("history.sqlite")).unwrap();
+        let device = observe_phone(&engine, "192.168.3.190");
+        selected_presets(&device.device_id).save(&dir).unwrap();
+        let secret = secret();
+        let uid = current_uid(&dir);
+        let guard = HelperSnapshotGuard::new(uid, dir.join("helper-state"), secret.clone());
+        proxybot_engine::gateway::device_snapshot::write_live_snapshot(&dir, &secret).unwrap();
+        let devices_path = gateway_devices_path(&dir);
+        let target = dir.join("symlink-target.json");
+        fs::write(&target, b"must-not-be-followed\n").unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+        std::os::unix::fs::symlink(&target, &devices_path).unwrap();
+
+        assert!(matches!(
+            guard.prepare_gateway_inputs(&dir),
+            Err(HelperSnapshotError::DevicesFile(_))
+        ));
+        assert!(
+            !devices_path.exists(),
+            "crafted devices symlink must be removed"
+        );
+        assert_eq!(
+            fs::read_to_string(&target).unwrap(),
+            "must-not-be-followed\n",
+            "helper must never write through a devices-path symlink"
+        );
+
+        fs::write(
+            &devices_path,
+            b"{\"devices\":[{\"device_key\":\"d1\",\"source_ip_cidr\":\"192.168.9.9/32\",\"client_ip\":\"192.168.9.9\"}]}\n",
+        )
+        .unwrap();
+        fs::set_permissions(&devices_path, fs::Permissions::from_mode(0o666)).unwrap();
+        assert!(matches!(
+            guard.prepare_gateway_inputs(&dir),
+            Err(HelperSnapshotError::DevicesFile(_))
+        ));
+        assert!(!devices_path.exists());
+
+        // The same snapshot is still accepted after the unsafe paths are gone.
+        guard.prepare_gateway_inputs(&dir).unwrap();
+        assert!(
+            fs::read_to_string(&devices_path)
+                .unwrap()
+                .contains("192.168.3.190/32")
+        );
     }
 }

@@ -2024,7 +2024,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
 
         // Stale snapshot after an address change without refreshing snapshot.
-        let (dir, engine, device, secret) = snapshot_profile("snapshot-stale");
+        let (dir, _engine, device, secret) = snapshot_profile("snapshot-stale");
         write_presets(&dir, &selected_presets_json(&device.device_id, true));
         proxybot_engine::gateway::device_snapshot::write_live_snapshot(&dir, &secret).unwrap();
         let captured = Arc::new(Mutex::new(Vec::new()));
