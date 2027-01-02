@@ -371,3 +371,86 @@ cargo test --locked --manifest-path desktop/Cargo.toml        # 55 passed + 183 
 - `logs/`：`round4-driver.log`、`round4-metadata.txt`、`checksums.log`、`runtime-verify.log`、`codesign-verify.log`、`codesign-dv-app.log`、`codesign-dv-helper.log`、`helper-version.{out,err}`、`helper-noargs.{out,err}`、`helper-help.{out,err}`、`helper-plist.txt`、`DRY-RUN-METADATA.json`、`RELEASE-STATUS.txt`
 - `scripts/`：`round4-driver.py`
 - 原始临时目录：`/tmp/min95-96-round4-1798808760`（可丢弃；durable 副本在上述证据目录）
+
+## 10. 第 6 轮 W5 最终工件只读核验（run 53226852663，head cdc5731）
+
+状态：**最终 head `cdc5731` 的 CI-only dry-run 工件已完成只读核验——身份一致、229/229 checksum OK、归档 sha256/sidecar/manifest 一致、归档成员与权限符合预期、helper/plist 哈希与 manifest 一致、runtime verify PASS、ad-hoc `codesign --verify --deep --strict` PASS、helper 非 root/参数拒绝行为 PASS。真实 Apple 签名/公证/真实签名 App 权限/干净外部 Mac/手机仍 BLOCKED/UNEXECUTED（本章不改变该结论）。**
+验收时间：2027-01-02 09:17–09:25（Asia/Shanghai）；主机同 §1（macOS 27.3.1 Build 26C91 arm64）。仍遵守 CI-only 策略：只读 `gh run download` 到全新 `/tmp/min95-96-round6-1798852631`（与历史轮次目录独立）、未本地构建/打包、未改源码、未提交 git、未注册 launchd/未授权。
+
+> 说明：本轮 W5 任务范围是**只读工件核验**（run/artifact/commit、checksum、归档与权限、哈希、runtime、ad-hoc 签名、helper 行为）。**打包应用 UI/键盘/向导等实机驱动在本轮 UNEXECUTED**；§9 的 UI 实机结果仅对应旧 head `f3ecc50` / run `53139436613`，不代表 head `cdc5731` 已做 UI 实机验收，不用于冒充本轮结果。
+
+### 10.1 工件身份与 run/artifact/commit 一致性
+
+| 项目 | 值 |
+| --- | --- |
+| run | **`53226852663`**（SUCCESS；workflow_dispatch；branch `dsh-continue-min93`；workflow `Desktop package dry-run (CI-only, no publish)`；created 2027-01-02T01:03:31Z / updated 2027-01-02T01:17:01Z；URL https://github.com/mbpz/proxybot/actions/runs/53226852663） |
+| head commit（run） | `cdc5731dce89943da46f3f3fe2b8080b97a80a91`（`fix(desktop): require helper protocol v2 before start/stop/uninstall`） |
+| `DRY-RUN-METADATA.json` | `commit=cdc5731dce89943da46f3f3fe2b8080b97a80a91`、`runId=53226852663`、`runUrl=…/runs/53226852663`、`repository=mbpz/proxybot`、`syntheticTag=desktop-v0.0.2-preview.9999`、`version=0.0.2`、`kind=desktop-package-dryrun-ci-only`、`published=false`、`tagCreated=false`、`signing=unsigned-not-notarized-workflow-artifact` |
+| `RELEASE-STATUS.txt` | `tag=desktop-v0.0.2-preview.9999 version=0.0.2 commit=cdc5731dce89943da46f3f3fe2b8080b97a80a91 channel=preview preview=9999`；明确 UNSIGNED PREVIEW（ad-hoc integrity only）、`NOT DEVELOPER ID SIGNED/NOT NOTARIZED/NOT STAPLED/NOT GATEKEEPER-VERIFIED`、非 stable/GA |
+| `release-manifest.json` | `release={tag:desktop-v0.0.2-preview.9999, version:0.0.2, preview:true, previewNumber:9999, channel:preview, commit:cdc5731dce89943da46f3f3fe2b8080b97a80a91}`；`source.commit` 同上、`source.repository=mbpz/proxybot`、`source.version=0.0.2`；`bundle.bundleId=com.proxybot.desktop`、`version=0.0.2`；`signing={adHocSigned:true, developerIdSigned:false, notarized:false, stapled:false, gatekeeper:false, status:"unsigned-preview-not-notarized", unsigned:true}` |
+| artifact 1 | `desktop-package-dryrun-macos-arm64`，id **`18436904123`**，**48,523,719 bytes**，created 2027-01-02T01:16:53Z，digest `sha256:755545b7f5948d58a4a9d924fd015ed41b26e5e6db7657eb3d80394618319eb8` |
+| artifact 2 | `desktop-package-dryrun-supply-chain`，id **`18436292415`**，539,164 bytes，created 2027-01-02T01:04:30Z，digest `sha256:0e0013152abf85f4d16c98188a319f4f26632f0b9b1aa2ab462b31637f524354` |
+| 未使用的 cancelled/旧 run | 旧 run `53224401546`、`53225703682`、`53225813787`、`53226292509` 均被 cancelled（不作为证据）；上一轮 head `f3ecc50` / run `53139436613` 的工件**未被复用冒充**本 head |
+
+一致性结论：run head = `DRY-RUN-METADATA.commit` = `release-manifest.release.commit` = `release-manifest.source.commit` = `cdc5731dce89943da46f3f3fe2b8080b97a80a91`；artifact 创建时间均在 run 完成前、run 为 SUCCESS；工件来自且仅来自本次 run。
+
+### 10.2 checksum、归档 sha256 / sidecar / manifest
+
+| 项目 | 结果 |
+| --- | --- |
+| `DRY-RUN-CHECKSUMS.sha256` | **PASS：229 条**；`shasum -a 256 -c` exit 0，`ok=229`，`failed=0`（`logs/checksums.log`、`logs/verify-output.log`） |
+| 安装归档 | `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz`，**46,097,007 bytes**，SHA-256 **`8ae4cce6ff326f804f5717cbdf589ec8a066747604e5f413077a43f7fb9c4c17`**；与 `.sha256` sidecar 文件、`release-manifest.json.archive.sha256` 三者一致 |
+| release-manifest | `archive={bytes:46097007, name:proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz, sha256:8ae4cce6…}`；`files_count=455`（与 `tarfile` `entries_total=455` 一致） |
+| runtime 清单 | 解包 `Contents/Resources/runtime/bundled-runtime.manifest.json` SHA-256 **`e268a7f80be752c22e19754dfd38856ecd6231cdadf25e77474a165c0612d30a`** = `bundle.bundledRuntime.manifestSha256` |
+| 组件 `proxybot-gateway-host` | version `2.3.1`、arm64、bytes `10463072`、sha256 **`3db994b474af93380a7d673f874519b9b81eb358c370a767e50283c1eb3cd71d`**（manifest 与解包 `shasum` 一致）；clean env `proxybot --version` → `proxybot 2.3.1` |
+| 组件 `sing-box` | version `1.14.4`、revision `c005f35300ce76427dc285481ec5695f5b179cd2`、tags `with_gvisor,with_quic`、arm64、bytes `41099074`、sha256 `c2ddaa009338f7900a472eadeb6189040aa65b996a5291276bea87aa2c52e634`（未变）；clean env `sing-box version` → 1.14.4 / go1.26.10 darwin/arm64 / with_gvisor,with_quic |
+| `bundle.helperProgram` | `kind=bundled-privileged-helper`、path `ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper`、bytes **4,464,096**、executable=true、sha256 **`2f1e50077a39bcdb660d812347d30781f45150a1f94c4a3b4ac1287e39581ca8`**；plistPath `ProxyBot.app/Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist`、plistBytes `717`、plistSha256 **`fa7be707fb66ae086b82ef53aff18cb7e97b7d5fe7278e841c5abec0ed331d42`**；两者均在 `files` 列表中且解包实测哈希一致 |
+| runtime verify | `python3 desktop/scripts/check_bundled_runtime.py verify --resources-dir <extracted>/ProxyBot.app/Contents/Resources --desktop-version 0.0.2` → **`BUNDLED_RUNTIME_VERIFY_OK: components=2 arch=arm64`**（`logs/runtime-verify.log`） |
+
+### 10.3 归档成员与权限（tar 元数据 + 解包实测）
+
+`tar -tzf`/`tarfile`：**entries_total=455，全部为普通文件（files=455、dirs=0、symlinks=0）**；无绝对路径、无 `..`（`bad_paths=[]`）；**无 group/world 可写文件**（`group_or_world_writable_files=[]`）；成员属主 uid=0 gid=0（tar 元数据）；4 个可执行 Mach-O 均为 `0755`，plist/Info.plist/CodeResources 为 `0644`。
+
+| 归档成员 | tar 模式 | 大小 (bytes) | 解包实测/类型 |
+| --- | --- | --- | --- |
+| `ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper` | **`0755`**（`-rwxr-xr-x`） | **4,464,096** | `-rwxr-xr-x`；`Mach-O 64-bit executable arm64`；sha256 `2f1e5007…` |
+| `ProxyBot.app/Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist` | **`0644`**（`-rw-r--r--`） | **717** | `-rw-r--r--`；`plutil -p` 合法；Label `com.proxybot.desktop.helper`、BundleProgram `Contents/Library/HelperTools/ProxyBotHelper`、RunAtLoad=true、KeepAlive=true、ProcessType=Interactive、StandardOut/Err=/Library/Logs/ProxyBot/helper.log、ThrottleInterval=5；sha256 `fa7be707…` |
+| `ProxyBot.app/Contents/MacOS/ProxyBot` | **`0755`**（`-rwxr-xr-x`） | **59,442,640** | `-rwxr-xr-x`；`Mach-O 64-bit executable arm64` |
+| `ProxyBot.app/Contents/Resources/bin/proxybot` | **`0755`**（`-rwxr-xr-x`） | **10,463,072** | `-rwxr-xr-x`；`Mach-O 64-bit executable arm64`；sha256 `3db994b4…` |
+| `ProxyBot.app/Contents/Resources/bin/sing-box` | **`0755`**（`-rwxr-xr-x`） | **41,099,074** | `-rwxr-xr-x`；`Mach-O 64-bit executable arm64`；sha256 `c2ddaa00…` |
+| `ProxyBot.app/Contents/Info.plist` | `0644`（`-rw-r--r--`） | 889 | `-rw-r--r--` |
+| `ProxyBot.app/Contents/_CodeSignature/CodeResources` | `0644`（`-rw-r--r--`） | 84,813 | `-rw-r--r--` |
+
+### 10.4 ad-hoc 签名与 helper 行为（只读，不注册 launchd/不授权）
+
+| 检查 | 结果 | 摘要 |
+| --- | --- | --- |
+| 整包深签 | **PASS（ad-hoc）** | `codesign --verify --deep --strict --verbose=2 ProxyBot.app` → `valid on disk` / `satisfies its Designated Requirement`，exit 0；`codesign -dv`：`Identifier=com.proxybot.desktop`、`Format=app bundle with Mach-O thin (arm64)`、`flags=0x2(adhoc)`、`Signature=adhoc`、`TeamIdentifier=not set`、`Sealed Resources version=2 rules=13 files=229`、`Total signatures=1` |
+| 嵌套 helper 签名 | **PASS（ad-hoc, linker-signed）** | 单独 `codesign --verify --strict --verbose=2 …/ProxyBotHelper` → `valid on disk` + `satisfies its Designated Requirement`，exit 0；`codesign -dv`：`Identifier=ProxyBotHelper`、`Format=Mach-O thin (arm64)`、`flags=0x20002(adhoc,linker-signed)`、`Signature=adhoc`、`TeamIdentifier=not set`、`Sealed Resources=none` |
+| Gatekeeper / 公证 / stapler | **如预期被拒（非稳定签名）** | `spctl --assess --type execute --verbose=4` → `rejected`（exit 3）；`xcrun stapler validate` → `does not have a ticket stapled to it` |
+| helper `--version` / `--help`（任意参数） | **PASS：拒绝命令行参数** | clean env（`env -i HOME=/tmp PATH=/usr/bin:/bin`，非 root）：`ProxyBotHelper --version` → **exit 2**，stdout 空，stderr `ProxyBotHelper: arguments are not accepted`；`--help` 同样 exit 2（`logs/helper-version.{out,err}`、`logs/helper-help.err`） |
+| helper 无参数、非 root | **PASS：拒绝启动** | `env -i HOME=/tmp PATH=/usr/bin:/bin ProxyBotHelper`（uid 501）→ **exit 1**，stderr `ProxyBotHelper: must be launched by launchd as root`（`logs/helper-noargs.{out,err}`）；未产生 stdout |
+| 未注册 launchd / 未建 socket | **确认** | `/Library/LaunchDaemons/com.proxybot.desktop.helper.plist` 不存在；`/Library/Application Support/ProxyBot/helper.sock` 不存在（本轮未安装/注册/授权/启动任何系统服务） |
+
+### 10.5 仍 BLOCKED / UNEXECUTED（保留，不因本轮只读核验改变）
+
+| 项目 | 状态 | 说明 |
+| --- | --- | --- |
+| 真实 Apple Developer ID 签名、公证（notarytool）、stapler、Gatekeeper 通过 | **BLOCKED** | 无 Apple 凭据；本 dry-run 工件为 ad-hoc（`spctl rejected`、无 stapler ticket）；`release-manifest.signing.developerIdSigned=false/notarized=false/stapled=false/gatekeeper=false`。真实稳定发行签名流程仍是独立门禁 |
+| 真实签名 App 的系统权限行为（SMAppService/Authorization Services/LaunchDaemon 注册与授权、helper 以 root 实际启动、Unix-socket 认证/协议 v2 与网关控制/卸载清理） | **BLOCKED / UNEXECUTED** | 按本轮只读核验要求未注册 launchd、未授权、未以 root 启动 helper；仅验证 helper 二进制打包/签名/参数拒绝/非 root 拒绝。真实签名 App 权限与 root helper 生命周期需签名凭据与独立验收环境 |
+| 干净外部 Mac（无开发工具/无外部 sing-box/无本机残留）上的端到端用户旅程 | **UNEXECUTED** | 本轮未在外部干净机器执行；此前 §4/§9 的 clean-env headless 结果仅属于旧 head，不代表本轮 `cdc5731` |
+| 真实手机/浏览器 HTTP 代理、CA 安装与信任、HTTPS 解密、真实 Wi‑Fi 透明网关（root/TUN/pf）、WireGuard 真实握手/手机 VPN | **UNEXECUTED / BLOCKED** | 本轮未执行；需真实第二设备/root/网络环境与系统授权 |
+| 打包应用 UI 实机/键盘/向导复验（head `cdc5731`） | **UNEXECUTED** | 本轮 W5 范围仅只读工件核验；§9 UI 实机结果对应旧 head `f3ecc50`，不冒充本轮 |
+| Windows 打包产物 | **未提供** | 本 workflow 仍不产出 Windows artifact（release-manifest platforms.windows.artifact=null 语义不变） |
+
+### 10.6 第 6 轮证据索引
+
+`docs/product/evidence/min95-96-round6/`（共 16 个文件）：
+- `logs/verify-output.log`：完整只读核验输出（元数据、checksum、归档成员权限、哈希、plist、runtime verify、版本、codesign、helper 行为）
+- `logs/round6-metadata.txt`：本轮 run/artifact/digest/commit/哈希/权限/结果摘要
+- `logs/checksums.log`（229 OK）、`logs/runtime-verify.log`（BUNDLED_RUNTIME_VERIFY_OK）
+- `logs/codesign-verify.log`、`logs/codesign-dv-app.log`、`logs/codesign-dv-helper.log`
+- `logs/helper-version.{out,err}`、`logs/helper-help.{out,err}`、`logs/helper-noargs.{out,err}`
+- `logs/DRY-RUN-METADATA.json`、`logs/RELEASE-STATUS.txt`
+- `scripts/round6-verify.sh`：本轮只读核验脚本（不含下载/构建步骤；下载命令为 `gh run download 53226852663 -n desktop-package-dryrun-macos-arm64 -D <dir>/app` 与 `-n desktop-package-dryrun-supply-chain -D <dir>/sc`）
+- 原始临时目录：`/tmp/min95-96-round6-1798852631`（可丢弃；durable 副本在上述证据目录）。旧轮证据 `docs/product/evidence/min95-96/`（round 3）与 `docs/product/evidence/min95-96-round4/`（round 4）保留为历史，不用于本轮身份。
