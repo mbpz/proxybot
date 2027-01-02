@@ -61,7 +61,7 @@ an external program or set an environment variable:
 
 | Component | Bundle path | Version | License | Material |
 | --- | --- | --- | --- | --- |
-| ProxyBot gateway host sidecar | `bin/proxybot` | desktop package version (`0.0.2` at this change) | MIT | ProxyBot's own Lite CLI build; root `LICENSE` also ships at `Contents/Resources/LICENSE` |
+| ProxyBot gateway host sidecar | `bin/proxybot` | desktop package version (`0.0.3` at this change) | MIT | ProxyBot's own Lite CLI build; root `LICENSE` also ships at `Contents/Resources/LICENSE` |
 | sing-box capture runtime | `bin/sing-box` | `1.14.4` (upstream tag `v1.14.4`, commit `c005f35300ce76427dc285481ec5695f5b179cd2`, tags `with_gvisor,with_quic`) | **GPL-3.0-only** | `licenses/SING-BOX-GPL-3.0.txt`, `licenses/SING-BOX-NOTICES.md`, `licenses/SING-BOX-SOURCE-OFFER.md` |
 | Runtime manifest | `runtime/bundled-runtime.manifest.json` | schema 1 | — | records component name/kind, version/revision/build tags, architecture, byte size, SHA-256, relative path, executable flag and license references |
 
