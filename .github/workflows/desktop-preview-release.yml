@@ -299,7 +299,10 @@ jobs:
   publish-preview:
     name: Publish Desktop Preview prerelease (unsigned)
     needs: [validate, supply-chain, build-macos, windows-compile-boundary]
-    runs-on: ubuntu-latest
+    # The publisher re-verifies the downloaded bundle with the packager's
+    # bundled-runtime version probes, which execute the arm64 macOS sidecar and
+    # sing-box binaries. They must run on macOS, not an x86 Linux runner.
+    runs-on: macos-latest
     permissions:
       contents: write
     steps:
