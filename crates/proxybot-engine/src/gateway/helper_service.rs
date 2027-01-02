@@ -40,7 +40,14 @@ use std::fmt;
 use zeroize::Zeroize;
 
 /// Protocol revision shared by the desktop app and the helper.
-pub const HELPER_PROTOCOL_VERSION: u32 = 1;
+/// Protocol revision shared by the desktop app and the helper.
+///
+/// Version 2 adds the helper process instance identity (and authenticated
+/// uninstall-state cleanup). Legacy protocol-1 helpers can still have their
+/// signed status responses verified by the new client (rolling-upgrade
+/// diagnostics), but they are rejected as NeedsUpgrade before start/stop/
+/// uninstall until the helper is upgraded.
+pub const HELPER_PROTOCOL_VERSION: u32 = 2;
 /// Prefix of the `auth` field in [`HelperEnvelope`].
 pub const HELPER_TOKEN_PREFIX: &str = "pbh1";
 /// Maximum accepted clock difference between request issue time and helper time.
@@ -1804,22 +1811,22 @@ mod tests {
     fn legacy_four_field_status_fixture_verifies_and_version_is_not_trusted_before_auth() {
         let secret = secret();
         let status = HelperServiceStatus {
-            protocol_version: HELPER_PROTOCOL_VERSION,
+            protocol_version: 1,
             helper_version: "0.9.0".into(),
             runtime_version: "0.5.0".into(),
             gateway_running: false,
             helper_instance_id: None,
         };
-        let error = HelperError::HelperVersionMismatch {
-            expected: "1.0.0".into(),
-            got: "0.9.0".into(),
+        let error = HelperError::UnsupportedProtocol {
+            expected: 1,
+            got: HELPER_PROTOCOL_VERSION,
         };
         let mut response =
             HelperWireResponse::failure(Some("legacy-req"), &error, Some(&status), &secret)
                 .expect("old helper failure response");
         // Independently compute the exact old-helper 4-field canonical HMAC.
         let legacy_input = format!(
-            "{}\nresponse\nlegacy-req\nfalse\n\nhelper_version_mismatch\ntrue\n1|0.9.0|0.5.0|false",
+            "{}\nresponse\nlegacy-req\nfalse\n\nhelper_protocol_mismatch\ntrue\n1|0.9.0|0.5.0|false",
             HELPER_TOKEN_PREFIX
         );
         let key = secret.key();
@@ -1832,7 +1839,7 @@ mod tests {
         response
             .verify(&secret)
             .expect("new client must authenticate legacy 4-field helper response");
-        assert_eq!(response.error_code(), Some("helper_version_mismatch"));
+        assert_eq!(response.error_code(), Some("helper_protocol_mismatch"));
         assert!(response.error.as_ref().unwrap().upgrade_required);
         let parsed = response.status.clone().expect("old helper identity");
         assert_eq!(parsed.helper_version, "0.9.0");

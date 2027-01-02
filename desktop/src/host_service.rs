@@ -6462,16 +6462,16 @@ mod tests {
             let text = std::str::from_utf8(&bytes).unwrap().trim();
             let envelope = HelperEnvelope::decode_json(text).unwrap();
             let old_status = HelperServiceStatus {
-                protocol_version: HELPER_PROTOCOL_VERSION,
+                protocol_version: 1,
                 helper_version: "0.9.0".into(),
                 runtime_version: "0.5.0".into(),
                 gateway_running: false,
                 helper_instance_id: None,
             };
             let error =
-                proxybot_engine::gateway::helper_service::HelperError::HelperVersionMismatch {
-                    expected: "1.0.0".into(),
-                    got: "0.9.0".into(),
+                proxybot_engine::gateway::helper_service::HelperError::UnsupportedProtocol {
+                    expected: 1,
+                    got: HELPER_PROTOCOL_VERSION,
                 };
             let response = HelperWireResponse::failure(
                 Some(&envelope.request.request_id),
@@ -6495,13 +6495,32 @@ mod tests {
         .expect_err("old helper must report an upgrade gate");
         server.join().unwrap();
         assert_eq!(
-            failure.code, "helper_version_mismatch",
-            "new client must authenticate legacy 4-field response and surface version mismatch"
+            failure.code, "helper_protocol_mismatch",
+            "new client must authenticate legacy 4-field response and surface protocol upgrade gate"
         );
         assert!(failure.is_version_mismatch());
         let old = failure.status.expect("old helper identity snapshot");
         assert_eq!(old.helper_version, "0.9.0");
         assert_eq!(old.helper_instance_id, None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn same_semantic_version_old_protocol_helper_is_needs_upgrade_not_compatible() {
+        let mut old = facts(true, true, false);
+        old.installed_protocol_version = Some(HELPER_PROTOCOL_VERSION - 1);
+        old.installed_helper_version = Some(old.bundled_helper_version.clone());
+        old.installed_runtime_version = Some(old.bundled_runtime_version.clone());
+        assert!(
+            !old.versions_match(),
+            "same semantic helper/runtime versions with old protocol must not be treated as compatible"
+        );
+        let mut controller = HostServiceController::new();
+        let transition = controller.apply(HostServiceEvent::Probe(old));
+        assert_eq!(transition.to, HostServiceState::NeedsUpgrade);
+        assert_eq!(
+            transition.view.primary.as_ref().map(|button| button.label),
+            Some("更新后台服务")
+        );
     }
 }
