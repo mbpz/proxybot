@@ -162,12 +162,16 @@ impl HostRecoveryEventSource for ChannelRecoveryEventSource {
 // Independent helper presence observation (injectable adapter)
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HelperHealthSample {
     /// The authenticated helper IPC answered a status query.
     pub reachable: bool,
     /// SMAppService reports the daemon registration as enabled.
     pub registered: bool,
+    /// Opaque identity of the helper process that answered this sample. Used
+    /// to detect a launchd crash/restart that happened entirely between two
+    /// "reachable" samples.
+    pub instance_id: Option<String>,
 }
 
 /// Injectable helper-health adapter. The production adapter uses the existing
@@ -191,7 +195,10 @@ impl<'a> HostSystemHealthAdapter<'a> {
 
 impl HelperHealthAdapter for HostSystemHealthAdapter<'_> {
     fn sample(&mut self) -> HelperHealthSample {
-        let reachable = self.host.helper_probe().is_ok();
+        let (reachable, instance_id) = match self.host.helper_probe() {
+            Ok(status) => (true, status.helper_instance_id),
+            Err(_) => (false, None),
+        };
         let registered = matches!(
             self.host.service_registration(),
             Ok(registration) if registration.is_enabled()
@@ -199,6 +206,7 @@ impl HelperHealthAdapter for HostSystemHealthAdapter<'_> {
         HelperHealthSample {
             reachable,
             registered,
+            instance_id,
         }
     }
 }
@@ -218,13 +226,24 @@ impl HelperPresenceMonitor {
     }
 
     pub fn observe(&mut self, sample: HelperHealthSample) -> Vec<HostRecoveryEvent> {
-        let Some(previous) = self.last else {
+        let Some(previous) = self.last.take() else {
             self.last = Some(sample);
             return Vec::new();
         };
-        self.last = Some(sample);
         let mut events = Vec::new();
-        if previous.reachable && !sample.reachable {
+        let identity_changed = previous.reachable
+            && sample.reachable
+            && previous.instance_id != sample.instance_id
+            && (previous.instance_id.is_some() || sample.instance_id.is_some());
+        if identity_changed {
+            // The old helper instance exited and launchd already brought up a
+            // new one between two samples. Both are reachable, but the
+            // identity change is an observed crash/restart edge.
+            events.push(HostRecoveryEvent::HelperExited);
+            if sample.registered || previous.registered {
+                events.push(HostRecoveryEvent::HelperRegistered);
+            }
+        } else if previous.reachable && !sample.reachable {
             events.push(HostRecoveryEvent::HelperExited);
         } else if !previous.reachable && sample.reachable {
             // A helper that comes back (launchd restart) or a registration that
@@ -237,6 +256,7 @@ impl HelperPresenceMonitor {
         } else if !previous.registered && sample.registered && sample.reachable {
             events.push(HostRecoveryEvent::HelperRegistered);
         }
+        self.last = Some(sample);
         events
     }
 
@@ -507,7 +527,7 @@ mod tests {
     impl ScriptedHealthAdapter {
         fn new(samples: &[HelperHealthSample]) -> Self {
             Self {
-                samples: Arc::new(Mutex::new(samples.iter().copied().collect())),
+                samples: Arc::new(Mutex::new(samples.iter().cloned().collect())),
             }
         }
 
@@ -530,6 +550,7 @@ mod tests {
         HelperHealthSample {
             reachable: true,
             registered: true,
+            instance_id: Some("helper-instance-a".into()),
         }
     }
 
@@ -537,6 +558,7 @@ mod tests {
         HelperHealthSample {
             reachable: false,
             registered: true,
+            instance_id: None,
         }
     }
 
@@ -715,6 +737,7 @@ mod tests {
         let unregistered = HelperHealthSample {
             reachable: true,
             registered: false,
+            instance_id: Some("helper-instance-a".into()),
         };
         let samples = [
             healthy(),
@@ -761,6 +784,35 @@ mod tests {
         assert_eq!(
             monitor.sample(&mut adapter),
             vec![HostRecoveryEvent::HelperRegistered]
+        );
+    }
+
+    #[test]
+    fn helper_presence_identity_change_between_reachable_samples_detects_restart() {
+        let old_helper = HelperHealthSample {
+            reachable: true,
+            registered: true,
+            instance_id: Some("pid-100-start-1".into()),
+        };
+        let new_helper = HelperHealthSample {
+            reachable: true,
+            registered: true,
+            instance_id: Some("pid-200-start-2".into()),
+        };
+        let mut adapter = ScriptedHealthAdapter::new(&[old_helper, new_helper.clone(), new_helper]);
+        let mut monitor = HelperPresenceMonitor::new();
+        assert!(monitor.sample(&mut adapter).is_empty(), "baseline old pid");
+        assert_eq!(
+            monitor.sample(&mut adapter),
+            vec![
+                HostRecoveryEvent::HelperExited,
+                HostRecoveryEvent::HelperRegistered
+            ],
+            "both samples can be reachable while the helper instance identity changed"
+        );
+        assert!(
+            monitor.sample(&mut adapter).is_empty(),
+            "steady state of the new instance emits nothing"
         );
     }
 

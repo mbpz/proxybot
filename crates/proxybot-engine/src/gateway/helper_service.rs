@@ -426,6 +426,11 @@ pub struct HelperServiceStatus {
     pub helper_version: String,
     pub runtime_version: String,
     pub gateway_running: bool,
+    /// Opaque per-helper-process instance identity (e.g. pid + startup time).
+    /// Used by the desktop health monitor to detect a crash/restart even when
+    /// launchd brings the helper back between two "reachable" samples.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub helper_instance_id: Option<String>,
 }
 
 /// Result of an authenticated operation.
@@ -544,6 +549,7 @@ pub struct HelperRuntime {
     identity: HelperIdentity,
     secret: HelperSecret,
     gateway_running: bool,
+    helper_instance_id: Option<String>,
     seen: VecDeque<String>,
     backend: Box<dyn HelperBackend>,
 }
@@ -570,6 +576,7 @@ impl HelperRuntime {
             identity,
             secret,
             gateway_running: false,
+            helper_instance_id: None,
             seen: VecDeque::new(),
             backend,
         }
@@ -579,12 +586,17 @@ impl HelperRuntime {
         &self.identity
     }
 
+    pub fn set_helper_instance_id(&mut self, instance_id: Option<String>) {
+        self.helper_instance_id = instance_id;
+    }
+
     pub fn status(&self) -> HelperServiceStatus {
         HelperServiceStatus {
             protocol_version: self.identity.protocol_version,
             helper_version: self.identity.helper_version.clone(),
             runtime_version: self.identity.runtime_version.clone(),
             gateway_running: self.gateway_running,
+            helper_instance_id: self.helper_instance_id.clone(),
         }
     }
 
@@ -766,11 +778,12 @@ fn response_signing_input(response: &HelperWireResponse) -> String {
     };
     let status = match &response.status {
         Some(status) => format!(
-            "{}|{}|{}|{}",
+            "{}|{}|{}|{}|{}",
             status.protocol_version,
             status.helper_version,
             status.runtime_version,
-            status.gateway_running
+            status.gateway_running,
+            status.helper_instance_id.as_deref().unwrap_or("")
         ),
         None => "-".to_string(),
     };
@@ -1083,6 +1096,7 @@ mod tests {
                 helper_version: "1.2.0".into(),
                 runtime_version: "0.9.0".into(),
                 gateway_running: false,
+                helper_instance_id: None,
             })
         );
 
@@ -1600,6 +1614,7 @@ mod tests {
                 helper_version: "1.2.0".into(),
                 runtime_version: "0.9.0".into(),
                 gateway_running: false,
+                helper_instance_id: None,
             })
         );
     }
@@ -1689,6 +1704,7 @@ mod tests {
                 helper_version: "1.2.0".into(),
                 runtime_version: "0.9.0".into(),
                 gateway_running: true,
+                helper_instance_id: None,
             }),
         };
         let wire = HelperWireResponse::from_result(Some("w-1"), Ok(response), None, &secret())
@@ -1703,6 +1719,7 @@ mod tests {
                 helper_version: "1.2.0".into(),
                 runtime_version: "0.9.0".into(),
                 gateway_running: true,
+                helper_instance_id: None,
             })
         );
         assert!(!format!("{decoded:?}").contains(&secret_token_fragment(&decoded)));
@@ -1726,6 +1743,7 @@ mod tests {
             helper_version: "1.2.0".into(),
             runtime_version: "0.9.0".into(),
             gateway_running: false,
+            helper_instance_id: None,
         };
         let failure =
             HelperWireResponse::failure(Some("w-2"), &error, Some(&identity_status), &secret())

@@ -1044,6 +1044,25 @@ impl RulesPresets {
         self.reconcile_gateway_devices_file(transport, records, &devices_path)?;
         self.gateway_start_inputs(transport, &devices_path)
     }
+
+    /// Pure in-memory validation/normalization of the `--devices` payload for
+    /// one registry snapshot. No filesystem write/remove is performed. The
+    /// helper uses this and writes the resulting bytes only into its own
+    /// root-owned state directory; the non-privileged app uses the same
+    /// renderer when maintaining its profile `gateway-devices.json`.
+    pub fn render_gateway_devices_for_records(
+        &self,
+        transport: RuleTransport,
+        records: &[DeviceRecord],
+    ) -> Result<Option<String>, PresetsError> {
+        let applied = self.apply(transport)?;
+        let DeviceScope::Selected { device_ids } = &applied.device_scope else {
+            return Ok(None);
+        };
+        debug_assert_eq!(transport, RuleTransport::GatewaySingBox);
+        let targets = DeviceTarget::from_device_records(records);
+        render_gateway_devices_json(device_ids, &targets).map(Some)
+    }
 }
 
 fn render_gateway_devices_json(

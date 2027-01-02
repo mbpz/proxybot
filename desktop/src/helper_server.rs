@@ -23,6 +23,7 @@ use proxybot_engine::gateway::helper_service::{
 use std::collections::HashMap;
 use std::io::{Read as _, Write as _};
 use std::os::fd::AsRawFd as _;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -68,6 +69,169 @@ pub struct PeerCredentials {
 /// is created and before any backend is constructed.
 pub trait PeerAuthorizer: Send + Sync {
     fn authorize(&self, peer: PeerCredentials) -> Result<(), String>;
+}
+
+/// Root-verifiable binding of the helper to one installation/console user.
+/// Code-signature authorization alone would let any local user who can run
+/// the same signed app drive the global root gateway. The binding requires
+/// the peer UID to be the active console user and records that UID in a
+/// root-owned state file on first authorization; later connections from any
+/// other UID are rejected before pairing key loading, runtime creation or any
+/// backend construction.
+pub trait UidBinding: Send + Sync {
+    fn authorize(&self, peer: PeerCredentials) -> Result<(), String>;
+}
+
+pub struct ConsoleUidBinding {
+    state_dir: PathBuf,
+    console_uid: Arc<dyn Fn() -> Result<u32, String> + Send + Sync>,
+}
+
+impl ConsoleUidBinding {
+    pub fn production() -> Self {
+        Self {
+            state_dir: helper_state_dir_default(),
+            console_uid: Arc::new(system_console_uid),
+        }
+    }
+
+    #[cfg(test)]
+    fn with_console_uid(state_dir: impl Into<PathBuf>, uid: u32) -> Self {
+        Self {
+            state_dir: state_dir.into(),
+            console_uid: Arc::new(move || Ok(uid)),
+        }
+    }
+
+    fn binding_file(&self) -> PathBuf {
+        self.state_dir.join("authorized-uid")
+    }
+
+    fn ensure_state_dir(&self) -> Result<(), String> {
+        use std::os::unix::fs::MetadataExt as _;
+        use std::os::unix::fs::PermissionsExt as _;
+        let is_default = self.state_dir == helper_state_dir_default();
+        match std::fs::symlink_metadata(&self.state_dir) {
+            Ok(metadata) => {
+                if metadata.file_type().is_symlink() || !metadata.file_type().is_dir() {
+                    return Err("helper state directory is not a real directory".into());
+                }
+                if is_default && (metadata.uid() != 0 || metadata.mode() & 0o077 != 0) {
+                    return Err("production helper state directory must be root-owned 0700".into());
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                std::fs::create_dir_all(&self.state_dir)
+                    .map_err(|_| "cannot create helper state directory".to_string())?;
+                std::fs::set_permissions(&self.state_dir, std::fs::Permissions::from_mode(0o700))
+                    .map_err(|_| "cannot secure helper state directory".to_string())?;
+            }
+            Err(_) => return Err("cannot inspect helper state directory".into()),
+        }
+        Ok(())
+    }
+
+    fn read_or_record_uid(&self, uid: u32) -> Result<(), String> {
+        use std::os::unix::fs::MetadataExt as _;
+        self.ensure_state_dir()?;
+        let path = self.binding_file();
+        match std::fs::symlink_metadata(&path) {
+            Ok(metadata) => {
+                if metadata.file_type().is_symlink()
+                    || !metadata.file_type().is_file()
+                    || metadata.mode() & 0o077 != 0
+                    || metadata.len() > 32
+                {
+                    return Err("authorized UID binding file is invalid".into());
+                }
+                let text = std::fs::read_to_string(&path)
+                    .map_err(|_| "cannot read authorized UID binding".to_string())?;
+                let authorized = text
+                    .trim()
+                    .parse::<u32>()
+                    .map_err(|_| "authorized UID binding is corrupt".to_string())?;
+                if authorized != uid {
+                    return Err("peer UID is not the authorized installation user".into());
+                }
+                Ok(())
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let nanos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|duration| duration.as_nanos())
+                    .unwrap_or(0);
+                let temp = self.state_dir.join(format!(
+                    ".authorized-uid.tmp-{}-{nanos}",
+                    std::process::id()
+                ));
+                let mut file = std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(&temp)
+                    .map_err(|_| "cannot create authorized UID binding".to_string())?;
+                let result = (|| -> std::io::Result<()> {
+                    use std::io::Write as _;
+                    file.write_all(format!("{uid}\n").as_bytes())?;
+                    file.sync_all()?;
+                    drop(file);
+                    std::fs::rename(&temp, &path)?;
+                    if let Ok(directory) = std::fs::File::open(&self.state_dir) {
+                        let _ = directory.sync_all();
+                    }
+                    Ok(())
+                })();
+                if let Err(error) = result {
+                    let _ = std::fs::remove_file(&temp);
+                    return Err(format!("cannot persist authorized UID binding: {error}"));
+                }
+                Ok(())
+            }
+            Err(_) => Err("cannot inspect authorized UID binding".into()),
+        }
+    }
+}
+
+impl UidBinding for ConsoleUidBinding {
+    fn authorize(&self, peer: PeerCredentials) -> Result<(), String> {
+        if peer.uid == 0 {
+            return Err("root UID is never accepted as a console desktop user".into());
+        }
+        let console_uid = (self.console_uid)()?;
+        if console_uid == 0 || console_uid == u32::MAX || peer.uid != console_uid {
+            return Err("peer UID is not the active console user".into());
+        }
+        self.read_or_record_uid(peer.uid)
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[link(name = "SystemConfiguration", kind = "framework")]
+unsafe extern "C" {
+    fn SCDynamicStoreCopyConsoleUser(
+        store: *const std::ffi::c_void,
+        uid: *mut u32,
+        gid: *mut u32,
+    ) -> *const std::ffi::c_void;
+}
+
+#[cfg(target_os = "macos")]
+fn system_console_uid() -> Result<u32, String> {
+    let mut uid: u32 = u32::MAX;
+    let mut gid: u32 = u32::MAX;
+    let user = unsafe { SCDynamicStoreCopyConsoleUser(std::ptr::null(), &mut uid, &mut gid) };
+    // SCDynamicStoreCopyConsoleUser follows the Create rule: wrap it so every
+    // return path releases the retained CF object exactly once.
+    let _owned_user = CfOwned(user);
+    if user.is_null() || uid == 0 || uid == u32::MAX {
+        return Err("no active console user is available".into());
+    }
+    Ok(uid)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn system_console_uid() -> Result<u32, String> {
+    Err("console user binding is only available on macOS".into())
 }
 
 fn peer_uid(stream: &UnixStream) -> Result<u32, String> {
@@ -754,13 +918,69 @@ impl HelperServerConfig {
 struct HelperServerDependencies {
     identity: HelperIdentity,
     authorizer: Arc<dyn PeerAuthorizer>,
+    uid_binding: Arc<dyn UidBinding>,
+    instance_id: Option<String>,
     secret_for_uid: Arc<dyn Fn(u32) -> Result<HelperSecret, String> + Send + Sync>,
     backend_for_uid: Arc<dyn Fn(u32) -> Result<Box<dyn HelperBackend>, String> + Send + Sync>,
 }
 
-struct QueuedConnection {
+struct CompleteConnection {
     stream: UnixStream,
+    request_bytes: Vec<u8>,
     deadline: Instant,
+}
+
+struct PendingConnection {
+    stream: UnixStream,
+    buffer: Vec<u8>,
+    deadline: Instant,
+}
+
+enum ReadAvailable {
+    Complete(Vec<u8>),
+    Incomplete,
+    Closed,
+}
+
+/// Nonblocking bounded request read used by the fair accept/poll loop. Slow
+/// half-requests only occupy a bounded pending slot and never a worker thread,
+/// so completed authorized status requests cannot be starved by incomplete
+/// connections.
+fn read_available_request(stream: &mut UnixStream, buffer: &mut Vec<u8>) -> ReadAvailable {
+    loop {
+        if buffer.len() > MAX_REQUEST_BYTES {
+            return ReadAvailable::Closed;
+        }
+        if let Some(position) = buffer.iter().position(|byte| *byte == b'\n') {
+            return ReadAvailable::Complete(buffer[..position].to_vec());
+        }
+        let remaining = MAX_REQUEST_BYTES + 1 - buffer.len();
+        let mut chunk = [0u8; 1024];
+        let limit = remaining.min(chunk.len());
+        match stream.read(&mut chunk[..limit]) {
+            Ok(0) => {
+                return if buffer.is_empty() {
+                    ReadAvailable::Closed
+                } else {
+                    ReadAvailable::Complete(buffer.clone())
+                };
+            }
+            Ok(count) => {
+                buffer.extend_from_slice(&chunk[..count]);
+                if buffer.len() > MAX_REQUEST_BYTES {
+                    return ReadAvailable::Closed;
+                }
+                if let Some(position) = buffer.iter().position(|byte| *byte == b'\n') {
+                    return ReadAvailable::Complete(buffer[..position].to_vec());
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                return ReadAvailable::Incomplete;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return ReadAvailable::Closed,
+        }
+    }
 }
 
 /// Resolve the session for an already-authorized peer. The key file is loaded
@@ -781,7 +1001,8 @@ fn session_for_uid(
         return Ok(existing.clone());
     }
     let backend = (deps.backend_for_uid)(uid)?;
-    let runtime = HelperRuntime::with_backend(deps.identity.clone(), secret.clone(), backend);
+    let mut runtime = HelperRuntime::with_backend(deps.identity.clone(), secret.clone(), backend);
+    runtime.set_helper_instance_id(deps.instance_id.clone());
     let session = Arc::new(HelperSession {
         secret,
         runtime: Mutex::new(runtime),
@@ -815,6 +1036,7 @@ fn handle_connection_at(
     // backend construction.
     let credentials = peer_credentials(&stream)?;
     deps.authorizer.authorize(credentials)?;
+    deps.uid_binding.authorize(credentials)?;
 
     // Bound and finish the request read before taking the per-uid runtime
     // mutex, so a slow sender cannot hold up other requests for the same uid.
@@ -830,8 +1052,47 @@ fn handle_connection_at(
     )
 }
 
+fn handle_connection_bytes_at(
+    mut stream: UnixStream,
+    request_bytes: Vec<u8>,
+    deadline: Instant,
+    now_ms: i64,
+    io_timeout: Duration,
+    deps: &HelperServerDependencies,
+    sessions: &SessionRegistry,
+) -> Result<(), String> {
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return Err("helper connection expired".into());
+    }
+    let io_timeout = io_timeout.min(remaining);
+    if io_timeout.is_zero() {
+        return Err("helper connection expired".into());
+    }
+    stream
+        .set_write_timeout(Some(io_timeout))
+        .map_err(|_| "cannot configure helper connection timeouts".to_string())?;
+
+    // Authorization is strictly before key loading, runtime creation and any
+    // backend construction. A completed request was read by the fair poll
+    // loop; this worker never blocks on a slow half-request.
+    let credentials = peer_credentials(&stream)?;
+    deps.authorizer.authorize(credentials)?;
+    deps.uid_binding.authorize(credentials)?;
+    let session = session_for_uid(credentials.uid, deps, sessions)?;
+    let mut runtime = lock_unpoisoned(&session.runtime);
+    handle_helper_request_bytes(
+        &mut stream,
+        &request_bytes,
+        &mut runtime,
+        &session.secret,
+        now_ms,
+    )
+}
+
 /// Accept one connection from a blocking listener and handle it. Used by the
-/// legacy protocol tests; the real server uses the bounded worker pool below.
+/// legacy protocol tests; the real server uses the event-driven read stage and
+/// bounded processing workers below.
 fn accept_one(
     listener: &UnixListener,
     deps: &HelperServerDependencies,
@@ -882,7 +1143,7 @@ fn run_helper_server_with(
         .map_err(|error| format!("cannot configure helper listener: {error}"))?;
 
     let sessions: SessionRegistry = Arc::new(Mutex::new(HashMap::new()));
-    let (sender, receiver) = sync_channel::<QueuedConnection>(config.queue_capacity);
+    let (sender, receiver) = sync_channel::<CompleteConnection>(config.queue_capacity);
     let receiver = Arc::new(Mutex::new(receiver));
 
     let mut workers = Vec::with_capacity(config.worker_count);
@@ -898,8 +1159,9 @@ fn run_helper_server_with(
                     Err(_) => break,
                 };
                 let now_ms = crate::host_service::current_unix_ms();
-                let _ = handle_connection_at(
+                let _ = handle_connection_bytes_at(
                     connection.stream,
+                    connection.request_bytes,
                     connection.deadline,
                     now_ms,
                     config.io_timeout,
@@ -910,29 +1172,106 @@ fn run_helper_server_with(
         }));
     }
 
+    // Read stage: incomplete half-requests live only in this bounded pending
+    // vector. A completed request (newline or EOF) goes straight to the
+    // processing queue, even when the pending slow-connection slots are full;
+    // this is the reserved/fair path for normal UI status requests.
+    let max_pending = config.queue_capacity.max(1);
+    let mut pending: Vec<PendingConnection> = Vec::new();
     while !shutdown.load(Ordering::Relaxed) {
-        match listener.accept() {
-            Ok((stream, _)) => {
-                if stream.set_nonblocking(false).is_err() {
-                    continue;
-                }
-                let deadline = Instant::now() + config.connection_deadline;
-                match sender.try_send(QueuedConnection { stream, deadline }) {
-                    Ok(()) => {}
-                    Err(TrySendError::Full(connection)) => {
-                        let _ = connection.stream.shutdown(std::net::Shutdown::Both);
+        let mut disconnected = false;
+        loop {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    if stream.set_nonblocking(true).is_err() {
+                        continue;
                     }
-                    Err(TrySendError::Disconnected(_)) => break,
+                    let deadline = Instant::now() + config.connection_deadline;
+                    let mut buffer = Vec::new();
+                    match read_available_request(&mut stream, &mut buffer) {
+                        ReadAvailable::Complete(request_bytes) => {
+                            match sender.try_send(CompleteConnection {
+                                stream,
+                                request_bytes,
+                                deadline,
+                            }) {
+                                Ok(()) => {}
+                                Err(TrySendError::Full(connection)) => {
+                                    let _ = connection.stream.shutdown(std::net::Shutdown::Both);
+                                }
+                                Err(TrySendError::Disconnected(_)) => {
+                                    disconnected = true;
+                                    break;
+                                }
+                            }
+                        }
+                        ReadAvailable::Incomplete => {
+                            if pending.len() < max_pending {
+                                pending.push(PendingConnection {
+                                    stream,
+                                    buffer,
+                                    deadline,
+                                });
+                            } else {
+                                let _ = stream.shutdown(std::net::Shutdown::Both);
+                            }
+                        }
+                        ReadAvailable::Closed => {}
+                    }
                 }
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                std::thread::sleep(config.accept_poll_interval);
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(_) => {
-                std::thread::sleep(config.accept_poll_interval);
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => break,
             }
         }
+        if disconnected {
+            break;
+        }
+        let mut index = 0usize;
+        while index < pending.len() {
+            let outcome = {
+                let entry = &mut pending[index];
+                read_available_request(&mut entry.stream, &mut entry.buffer)
+            };
+            match outcome {
+                ReadAvailable::Complete(request_bytes) => {
+                    let connection = pending.swap_remove(index);
+                    match sender.try_send(CompleteConnection {
+                        stream: connection.stream,
+                        request_bytes,
+                        deadline: connection.deadline,
+                    }) {
+                        Ok(()) => {}
+                        Err(TrySendError::Full(connection)) => {
+                            let _ = connection.stream.shutdown(std::net::Shutdown::Both);
+                        }
+                        Err(TrySendError::Disconnected(_)) => {
+                            disconnected = true;
+                            break;
+                        }
+                    }
+                }
+                ReadAvailable::Closed => {
+                    pending.swap_remove(index);
+                }
+                ReadAvailable::Incomplete => {
+                    if Instant::now() >= pending[index].deadline {
+                        let connection = pending.swap_remove(index);
+                        let _ = connection.stream.shutdown(std::net::Shutdown::Both);
+                    } else {
+                        index += 1;
+                    }
+                }
+            }
+        }
+        if disconnected {
+            break;
+        }
+        std::thread::sleep(config.accept_poll_interval);
+    }
+    // Close pending sockets before joining workers.
+    for connection in pending {
+        let _ = connection.stream.shutdown(std::net::Shutdown::Both);
     }
     drop(sender);
     for worker in workers {
@@ -952,6 +1291,12 @@ pub fn run_helper_server(socket_path: &Path) -> Result<(), String> {
     let deps = HelperServerDependencies {
         identity: build_helper_identity(),
         authorizer: Arc::new(SystemPeerAuthorizer),
+        uid_binding: Arc::new(ConsoleUidBinding::production()),
+        instance_id: Some(format!(
+            "pid-{}-{}",
+            std::process::id(),
+            crate::host_service::current_unix_ms()
+        )),
         secret_for_uid: Arc::new(|uid| helper_secret_for_peer_uid(uid)),
         backend_for_uid: Arc::new(|uid| {
             RealHelperBackend::for_uid(uid)
@@ -982,6 +1327,14 @@ mod tests {
     struct AllowAllAuthorizer;
 
     impl PeerAuthorizer for AllowAllAuthorizer {
+        fn authorize(&self, _peer: PeerCredentials) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    struct AllowAnyUidBinding;
+
+    impl UidBinding for AllowAnyUidBinding {
         fn authorize(&self, _peer: PeerCredentials) -> Result<(), String> {
             Ok(())
         }
@@ -1055,6 +1408,8 @@ mod tests {
         HelperServerDependencies {
             identity: identity.clone(),
             authorizer,
+            uid_binding: Arc::new(AllowAnyUidBinding),
+            instance_id: None,
             secret_for_uid: Arc::new(move |_uid| Ok(secret.clone())),
             backend_for_uid,
         }
@@ -1248,6 +1603,7 @@ mod tests {
                     helper_version: "1.0.0".into(),
                     runtime_version: "0.5.0".into(),
                     gateway_running: false,
+                    helper_instance_id: None,
                 }
             )
         );
@@ -1360,6 +1716,7 @@ mod tests {
                 helper_version,
                 runtime_version,
                 gateway_running: false,
+                helper_instance_id: None,
                 ..
             })) if helper_version == "1.0.0" && runtime_version == "0.5.0"
         ));
@@ -1481,6 +1838,8 @@ mod tests {
         let deps = HelperServerDependencies {
             identity: identity.clone(),
             authorizer: Arc::new(DenyAllAuthorizer),
+            uid_binding: Arc::new(AllowAnyUidBinding),
+            instance_id: None,
             secret_for_uid: Arc::new(move |_uid| {
                 loader_calls_for_deps.fetch_add(1, Ordering::SeqCst);
                 Ok(valid_secret.clone())
@@ -1601,6 +1960,81 @@ mod tests {
     }
 
     #[test]
+    fn console_uid_binding_rejects_second_uid_even_when_signature_authorizer_allows_both() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let root = temp_profile("console-binding");
+        let state = root.join("state");
+        let uid = std::fs::metadata(&root).unwrap().uid();
+        let first = ConsoleUidBinding::with_console_uid(&state, uid);
+        first
+            .authorize(PeerCredentials { uid, pid: 1 })
+            .expect("first authorized console UID");
+        let binding = state.join("authorized-uid");
+        let binding_metadata = std::fs::symlink_metadata(&binding).unwrap();
+        assert_eq!(binding_metadata.mode() & 0o077, 0);
+        assert_eq!(
+            std::fs::read_to_string(&binding).unwrap().trim(),
+            uid.to_string()
+        );
+
+        // Signature policy alone allows both UIDs; the root-owned installation
+        // binding must still reject the second UID before key/runtime/backend.
+        let second_uid = uid.wrapping_add(1);
+        assert!(
+            AllowAllAuthorizer
+                .authorize(PeerCredentials {
+                    uid: second_uid,
+                    pid: 2
+                })
+                .is_ok()
+        );
+        let second = ConsoleUidBinding::with_console_uid(&state, second_uid);
+        let error = second
+            .authorize(PeerCredentials {
+                uid: second_uid,
+                pid: 2,
+            })
+            .expect_err("second UID must not inherit the first UID's authorization");
+        assert!(error.contains("authorized installation user"));
+
+        // A symlinked or group/world-accessible binding file fails closed.
+        let stolen = root.join("stolen-binding");
+        std::fs::write(&stolen, format!("{second_uid}\n")).unwrap();
+        std::fs::remove_file(&binding).unwrap();
+        std::os::unix::fs::symlink(&stolen, &binding).unwrap();
+        assert!(
+            ConsoleUidBinding::with_console_uid(&state, uid)
+                .authorize(PeerCredentials { uid, pid: 3 })
+                .is_err()
+        );
+        std::fs::remove_file(&binding).unwrap();
+        std::fs::write(&binding, format!("{uid}\n")).unwrap();
+        std::fs::set_permissions(&binding, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(
+            ConsoleUidBinding::with_console_uid(&state, uid)
+                .authorize(PeerCredentials { uid, pid: 3 })
+                .is_err()
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn console_user_cf_wrapper_releases_owned_objects_and_is_null_safe() {
+        // SAFETY: null is explicitly allowed by our Drop implementation.
+        drop(CfOwned(std::ptr::null()));
+        for _ in 0..64 {
+            // SAFETY: helper text is a valid UTF-8 C string; cf_string returns
+            // a Create-rule CFString wrapped for release on drop.
+            let text = unsafe { cf_string("console-user-wrapper") }.expect("cf string");
+            drop(text);
+        }
+        // Repeated real console-user lookups must release their result and
+        // stay safe even in a headless test session.
+        let _ = system_console_uid();
+        let _ = system_console_uid();
+    }
+
+    #[test]
     fn pairing_key_change_after_session_is_rejected() {
         let secret_a = HelperSecret::from_slice(&[21u8; 32]).unwrap();
         let secret_b = HelperSecret::from_slice(&[22u8; 32]).unwrap();
@@ -1610,6 +2044,8 @@ mod tests {
         let deps = HelperServerDependencies {
             identity: identity.clone(),
             authorizer: Arc::new(AllowAllAuthorizer),
+            uid_binding: Arc::new(AllowAnyUidBinding),
+            instance_id: None,
             secret_for_uid: Arc::new(move |_uid| {
                 Ok(loader_current.lock().expect("current key").clone())
             }),
@@ -1685,7 +2121,7 @@ mod tests {
     }
 
     #[test]
-    fn full_connection_capacity_rejects_quickly_and_recovers_after_release() {
+    fn saturated_slow_connections_are_bounded_and_authorized_status_is_served() {
         let secret = HelperSecret::from_slice(&[13u8; 32]).unwrap();
         let identity = HelperIdentity::new("1.0.0", "0.5.0");
         let deps = test_dependencies(
@@ -1709,22 +2145,23 @@ mod tests {
             .expect("slow two write");
         std::thread::sleep(Duration::from_millis(100));
 
+        // The over-limit slow connection is closed quickly, but a complete
+        // authorized status request bypasses the pending slow slots and is
+        // processed by the free worker.
         let started = Instant::now();
-        let rejected = helper_ipc_call_at(
+        let served = helper_ipc_call_at(
             &socket,
             &secret,
             HelperOperation::QueryStatus,
             &versions,
             crate::host_service::current_unix_ms(),
-        );
-        let rejected_after = started.elapsed();
+        )
+        .expect("authorized status must not be starved by slow half-requests");
+        let served_after = started.elapsed();
+        assert!(matches!(served, HelperOutcome::Status(_)));
         assert!(
-            rejected.is_err(),
-            "over-capacity connection must not be served: {rejected:?}"
-        );
-        assert!(
-            rejected_after < Duration::from_millis(750),
-            "over-capacity rejection took {rejected_after:?}"
+            served_after < Duration::from_secs(1),
+            "authorized status took {served_after:?} while slow slots were saturated"
         );
 
         drop(slow_one);
@@ -1751,6 +2188,42 @@ mod tests {
             recovered,
             "helper did not recover after slow connections were released"
         );
+        stop_test_server(&socket, shutdown, handle);
+    }
+
+    #[test]
+    fn four_slow_connections_never_occupy_the_authorized_processing_workers() {
+        let secret = HelperSecret::from_slice(&[15u8; 32]).unwrap();
+        let identity = HelperIdentity::new("1.0.0", "0.5.0");
+        let deps = test_dependencies(
+            &identity,
+            Arc::new(AllowAllAuthorizer),
+            secret.clone(),
+            test_backend_for_uid(),
+        );
+        let (socket, shutdown, handle) =
+            start_test_server("four-slow", test_server_config(4, 16), deps);
+        let mut slow = Vec::new();
+        for _ in 0..4 {
+            let mut stream = UnixStream::connect(&socket).expect("slow connect");
+            stream.write_all(b"{\"request\":").expect("half write");
+            slow.push(stream);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        for _ in 0..4 {
+            let started = Instant::now();
+            let outcome = helper_ipc_call_at(
+                &socket,
+                &secret,
+                HelperOperation::QueryStatus,
+                &HelperClientVersions::new("1.0.0", "0.5.0", "0.0.2"),
+                crate::host_service::current_unix_ms(),
+            )
+            .expect("authorized status during four slow connections");
+            assert!(matches!(outcome, HelperOutcome::Status(_)));
+            assert!(started.elapsed() < Duration::from_secs(1));
+        }
+        drop(slow);
         stop_test_server(&socket, shutdown, handle);
     }
 
@@ -1911,9 +2384,14 @@ mod tests {
         (dir, engine, device, secret)
     }
 
+    fn snapshot_state_dir(name: &str) -> PathBuf {
+        temp_profile(&format!("state-{name}")).join("state")
+    }
+
     fn snapshot_test_backend(
         dir: &Path,
         secret: &HelperSecret,
+        state_dir: &Path,
         captured: Arc<Mutex<Vec<proxybot_engine::gateway::run::StartOptions>>>,
     ) -> RealHelperBackend {
         let uid = std::fs::metadata(dir).unwrap().uid();
@@ -1929,18 +2407,24 @@ mod tests {
             dir.to_path_buf(),
             uid,
             secret.clone(),
-            dir.join("helper-state"),
+            state_dir.to_path_buf(),
             starter,
         )
     }
 
     #[test]
     fn helper_backend_start_path_uses_verified_snapshot_shared_reconcile_and_fake_starter() {
-        let (dir, engine, device, secret) = snapshot_profile("snapshot-start");
+        let (dir, _engine, device, secret) = snapshot_profile("snapshot-start");
+        let state_dir = snapshot_state_dir("start");
+        let uid = std::fs::metadata(&dir).unwrap().uid();
+        let state_devices = crate::helper_snapshot::state_devices_path(&state_dir, uid);
         write_presets(&dir, &selected_presets_json(&device.device_id, true));
         proxybot_engine::gateway::device_snapshot::write_live_snapshot(&dir, &secret).unwrap();
+        let profile_devices = crate::rules_presets::gateway_devices_path(&dir);
+        std::fs::write(&profile_devices, b"user-owned-sentinel\n").unwrap();
+        std::fs::set_permissions(&profile_devices, std::fs::Permissions::from_mode(0o644)).unwrap();
         let captured = Arc::new(Mutex::new(Vec::new()));
-        let mut backend = snapshot_test_backend(&dir, &secret, captured.clone());
+        let mut backend = snapshot_test_backend(&dir, &secret, &state_dir, captured.clone());
         assert_eq!(
             backend.start_gateway().unwrap(),
             HelperStartOutcome::Started
@@ -1950,8 +2434,7 @@ mod tests {
             assert_eq!(calls.len(), 1);
             let options = &calls[0];
             assert!(options.block_quic);
-            let devices_path = crate::rules_presets::gateway_devices_path(&dir);
-            assert_eq!(options.devices.as_deref(), Some(devices_path.as_path()));
+            assert_eq!(options.devices.as_deref(), Some(state_devices.as_path()));
             assert_eq!(
                 options.host_program,
                 PathBuf::from("/fake/Contents/Resources/bin/proxybot")
@@ -1960,16 +2443,30 @@ mod tests {
                 options.singbox,
                 Some(PathBuf::from("/fake/Contents/Resources/bin/sing-box"))
             );
-            assert!(
-                std::fs::read_to_string(&devices_path)
-                    .unwrap()
-                    .contains("192.168.3.190/32")
-            );
+            let loaded = proxybot_engine::gateway::singbox_config::load_devices(
+                options.devices.as_deref().unwrap(),
+            )
+            .unwrap();
+            assert_eq!(loaded[0].source_ip_cidr, "192.168.3.190/32");
         }
+        assert_eq!(
+            std::fs::read_to_string(&profile_devices).unwrap(),
+            "user-owned-sentinel\n"
+        );
 
-        // Address change through the persistent registry + a fresh signed
-        // snapshot: the helper's public start path rewrites the devices file
-        // and the fake starter receives the new /32 only.
+        // The validated records are in a root-owned state path; replacing the
+        // user-owned path afterwards cannot change what the supervisor loads.
+        std::fs::write(
+            &profile_devices,
+            b"{\"devices\":[{\"device_key\":\"d1\",\"source_ip_cidr\":\"192.168.9.9/32\",\"client_ip\":\"192.168.9.9\"}]}\n",
+        )
+        .unwrap();
+        let still_validated =
+            proxybot_engine::gateway::singbox_config::load_devices(&state_devices).unwrap();
+        assert_eq!(still_validated[0].source_ip_cidr, "192.168.3.190/32");
+        // Restore user sentinel for the rest of this test.
+        std::fs::write(&profile_devices, b"user-owned-sentinel\n").unwrap();
+
         let connection = rusqlite::Connection::open(dir.join("history.sqlite")).unwrap();
         connection
             .execute(
@@ -1982,13 +2479,15 @@ mod tests {
             backend.start_gateway().unwrap(),
             HelperStartOutcome::Started
         );
-        let devices_path = crate::rules_presets::gateway_devices_path(&dir);
-        let text = std::fs::read_to_string(&devices_path).unwrap();
+        let text = std::fs::read_to_string(&state_devices).unwrap();
         assert!(text.contains("192.168.3.201/32"));
         assert!(!text.contains("192.168.3.190"));
         assert_eq!(captured.lock().unwrap().len(), 2);
+        assert_eq!(
+            std::fs::read_to_string(&profile_devices).unwrap(),
+            "user-owned-sentinel\n"
+        );
 
-        // All removes a stale file and passes no --devices.
         write_presets(&dir, &all_presets_json(false));
         proxybot_engine::gateway::device_snapshot::write_live_snapshot(&dir, &secret).unwrap();
         assert_eq!(
@@ -1999,36 +2498,53 @@ mod tests {
         assert_eq!(calls.len(), 3);
         assert!(!calls[2].block_quic);
         assert!(calls[2].devices.is_none());
-        assert!(!devices_path.exists());
-        let _ = engine;
+        assert!(!state_devices.exists());
+        assert_eq!(
+            std::fs::read_to_string(&profile_devices).unwrap(),
+            "user-owned-sentinel\n"
+        );
         let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(state_dir);
     }
 
     #[test]
     fn helper_backend_start_path_rejects_revoked_stale_tampered_symlink_and_invalid_presets_without_starter()
      {
-        // Revoked selected device with a fresh live snapshot.
         let (dir, engine, device, secret) = snapshot_profile("snapshot-revoked");
+        let state_dir = snapshot_state_dir("revoked");
+        let uid = std::fs::metadata(&dir).unwrap().uid();
+        let state_devices = crate::helper_snapshot::state_devices_path(&state_dir, uid);
         write_presets(&dir, &selected_presets_json(&device.device_id, true));
         proxybot_engine::gateway::device_snapshot::write_live_snapshot(&dir, &secret).unwrap();
+        let profile_devices = crate::rules_presets::gateway_devices_path(&dir);
+        std::fs::write(&profile_devices, b"user-owned-sentinel\n").unwrap();
         let _ = engine
             .device_registry()
             .revoke_device(&device.device_id)
             .unwrap();
         proxybot_engine::gateway::device_snapshot::write_live_snapshot(&dir, &secret).unwrap();
         let captured = Arc::new(Mutex::new(Vec::new()));
-        let mut backend = snapshot_test_backend(&dir, &secret, captured.clone());
+        let mut backend = snapshot_test_backend(&dir, &secret, &state_dir, captured.clone());
         assert!(backend.start_gateway().is_err());
         assert_eq!(captured.lock().unwrap().len(), 0);
-        assert!(!crate::rules_presets::gateway_devices_path(&dir).exists());
+        assert!(!state_devices.exists());
+        assert_eq!(
+            std::fs::read_to_string(&profile_devices).unwrap(),
+            "user-owned-sentinel\n"
+        );
         let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&state_dir);
 
-        // Stale snapshot after an address change without refreshing snapshot.
         let (dir, _engine, device, secret) = snapshot_profile("snapshot-stale");
+        let state_dir = snapshot_state_dir("stale");
+        let uid = std::fs::metadata(&dir).unwrap().uid();
+        let state_devices = crate::helper_snapshot::state_devices_path(&state_dir, uid);
         write_presets(&dir, &selected_presets_json(&device.device_id, true));
         proxybot_engine::gateway::device_snapshot::write_live_snapshot(&dir, &secret).unwrap();
+        let profile_devices = crate::rules_presets::gateway_devices_path(&dir);
+        std::fs::write(&profile_devices, b"user-owned-sentinel\n").unwrap();
         let captured = Arc::new(Mutex::new(Vec::new()));
-        let mut backend = snapshot_test_backend(&dir, &secret, captured.clone());
+        let mut backend = snapshot_test_backend(&dir, &secret, &state_dir, captured.clone());
         assert_eq!(
             backend.start_gateway().unwrap(),
             HelperStartOutcome::Started
@@ -2043,22 +2559,19 @@ mod tests {
             .unwrap();
         assert!(backend.start_gateway().is_err());
         assert_eq!(captured.lock().unwrap().len(), 0);
-        let devices_path = crate::rules_presets::gateway_devices_path(&dir);
-        assert!(!devices_path.exists());
-        // A fresh snapshot works again through the same public start path.
+        assert!(!state_devices.exists());
         proxybot_engine::gateway::device_snapshot::write_live_snapshot(&dir, &secret).unwrap();
         assert_eq!(
             backend.start_gateway().unwrap(),
             HelperStartOutcome::Started
         );
         assert!(
-            std::fs::read_to_string(&devices_path)
+            std::fs::read_to_string(&state_devices)
                 .unwrap()
                 .contains("192.168.3.202/32")
         );
         captured.lock().unwrap().clear();
 
-        // Tampered snapshot bytes.
         let snapshot_file = proxybot_engine::gateway::device_snapshot::snapshot_path(&dir);
         let text = std::fs::read_to_string(&snapshot_file).unwrap();
         std::fs::write(
@@ -2069,9 +2582,8 @@ mod tests {
         std::fs::set_permissions(&snapshot_file, std::fs::Permissions::from_mode(0o600)).unwrap();
         assert!(backend.start_gateway().is_err());
         assert_eq!(captured.lock().unwrap().len(), 0);
-        assert!(!devices_path.exists());
+        assert!(!state_devices.exists());
 
-        // Snapshot symlink is rejected and never followed.
         proxybot_engine::gateway::device_snapshot::write_live_snapshot(&dir, &secret).unwrap();
         let real = dir.join("rules/real-snapshot.json");
         std::fs::rename(&snapshot_file, &real).unwrap();
@@ -2081,10 +2593,14 @@ mod tests {
         std::fs::remove_file(&snapshot_file).unwrap();
         std::fs::rename(&real, &snapshot_file).unwrap();
 
-        // Invalid presets with a structurally valid signed snapshot fail closed.
         write_presets(&dir, "not json");
         assert!(backend.start_gateway().is_err());
         assert_eq!(captured.lock().unwrap().len(), 0);
+        assert_eq!(
+            std::fs::read_to_string(&profile_devices).unwrap(),
+            "user-owned-sentinel\n"
+        );
         let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(state_dir);
     }
 }

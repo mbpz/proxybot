@@ -4278,6 +4278,7 @@ mod tests {
             helper_version: "1.0.0".into(),
             runtime_version: "0.5.0".into(),
             gateway_running,
+            helper_instance_id: None,
         }
     }
 
@@ -5370,6 +5371,7 @@ mod tests {
                 helper_version: "0.1.0".into(),
                 runtime_version: "0.5.0".into(),
                 gateway_running: false,
+                helper_instance_id: None,
             }),
         );
         let executor = HostServiceExecutor::new(&fake);
