@@ -1461,6 +1461,7 @@ dependencies = [
 name = "proxybot-desktop-spike"
 version = "0.0.3"
 dependencies = [
+	"libc",
  "proxybot-core",
  "proxybot-engine",
  "qrcode",
