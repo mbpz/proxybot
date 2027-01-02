@@ -75,7 +75,7 @@
   through an exclusive single-writer profile. Preview 2 bundles the same-commit
   Lite 2.3.0 sidecar.
 - Explicit HTTP proxy / local web UI / CA / capture history and platform limits
-  documented in [status](status.md) and [minimal README](../minimal/README.md).
+  documented in [status](status.md) and the [minimal README](https://github.com/mbpz/proxybot/blob/main/minimal/README.md).
 - **MIN-26 decision:** Gateway stays **Beta**; WireGuard stays **RC opt-in**;
   explicit `--transport singbox` remains fallback/rollback; no GA or default
   switch is claimed. See ADR-0020.

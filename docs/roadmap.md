@@ -1,154 +1,63 @@
 ![ProxyBot logo](assets/brand/ProxyBot.svg)
 
-# Roadmap and status
+# Product roadmap
 
-Current releases are CLI **2.3.1** (`minimal-v2.3.1`) and Desktop **0.0.2
-Preview 3** (`desktop-v0.0.2-preview.3`), both published from commit
-`8b198bfe64dd522fab857a9bf60aa1d65d67a693`. Exact run/checksum/download
-evidence is recorded in the release report. The Desktop package bundles the
-same-commit Lite 2.3.1 Gateway sidecar. Historical
-**2.3.0**, **2.2.0**, **2.1.1** and
-`minimal-v2.0.0` remain published
-and unchanged; hosted CI is not physical-device acceptance. Explicit HTTP
-proxy is the supported Core mode on macOS; Windows x64 physical-device (MIN-9)
-and macOS Intel physical-device (MIN-10) lanes were canceled by the user because
-hardware is unavailable — not passed and not pending. Gateway is macOS Beta.
+This roadmap describes the product in user terms. It is not a dated release promise. Exact verification evidence, known gaps and platform support remain authoritative in [status](status.md) and the [release checklist](release-checklist.md).
 
-The 2.3.1 / Preview 3 patch keeps the 2.3.0 protocol and coverage behavior and
-simplifies beginner onboarding in Desktop, Lite and the Chinese manual.
-Release evidence is recorded in
-[`2027-01-01 release 2.3.1 / Preview 3`](release-2.3.1-preview3.md).
-The installed products are two independent GitHub Releases from one commit:
-Lite is the stable-named unsigned community CLI release; Desktop remains an
-explicitly unsigned prerelease because signed/notarized stable distribution
-credentials and physical OS runtime coverage are not part of the current gate.
+## Product structure
 
-Historical **2.1.1** combined the 2.1 quality work with the P1
-stability/hardening batch and fixed the macOS arm64 runner label; the earlier
-2.0.1 candidate was never published. The pushed `minimal-v2.1.0` tag is
-preserved but produced no GitHub
-Release: release run `51887485377` passed validate/Windows x64/macOS x64, while
-the arm64 `macos-14` build was cancelled twice before runner allocation and
-publish was skipped. 2.1.1 superseded it; its
-release run `51890630390` completed successfully after one arm64 queue
-cancellation and same-job rerun, and all 10 downloaded assets matched `.sha256`
-and GitHub API digests. See `docs/status/2026-12-26-release-2.1.1.md` and
-`docs/release-checklist.md` for evidence and remaining gates.
+ProxyBot has **two traffic modes** and **two product forms**.
 
-## Verified
+| Layer | Choice | Job |
+| --- | --- | --- |
+| Mode | **HTTP proxy** | Send proxy-aware browser and app traffic to ProxyBot on the host |
+| Mode | **Gateway** | Send ordinary IPv4 traffic to the host from an app or device that cannot use the HTTP proxy |
+| Form | **Lite** | Run the host through a small CLI and browser UI |
+| Form | **Desktop** | Operate the host through a native macOS app |
 
-The bullets below retain historical 2.0.0/2.1.1 acceptance records. Current
-2.3.1 evidence is the release report linked above; historical release notes do
-not imply that every older manual device lane was rerun.
+The mode answers “how does client traffic reach ProxyBot?” The form answers “how do I run ProxyBot on the host?” They are separate decisions. A product form does not create a third traffic mode.
 
-- HTTP/HTTPS capture through an explicit proxy with local CA.
-- WebSocket frames, SQLite history, HAR export, rules.
-- Gateway TUN/sing-box/Hudsucker path with HTTP/80 adapter and QUIC policy.
-- Supervisor start/stop/status, launchd service, stale/orphan recovery.
-- Two-device source-IP routing without identity crossover.
-- Source/unknown filtering UI and offset pagination (2.0, browser verified);
-  cursor pagination and filtered live updates are 2.1 local tests.
-- Sleep/wake, Wi-Fi loss/reconnect, cross-network stale detection and cleanup.
-- 2.1.1 release verification (non-root macOS arm64): safe per-argument copy-as-cURL,
-  Gateway recovery failure/retry fault injection, tag-commit-bound release
-  workflow, merged 2.1 code/tests, package smoke. These are local results, not
-  hosted CI or physical-device acceptance.
-- 2.1.1 isolated upgrade (local Apple M4, macOS 27.3.1 arm64, uid 501 non-root,
-  temp HOME/CA/prefix/data-dir): 0.1.13→2.1.1 PASS=100/100 and fresh 2.1.1+purge
-  PASS=32/32; old history/rules/passthrough/CA remains usable; new HTTP/HTTPS,
-  HAR, integrity and uninstall retention recorded. Not external clean Mac or
-  macOS system-keychain trust.
-- 2.1.1 real Xiaomi Mi 10 (Android 13, same LAN) explicit proxy evidence: Chrome
-  with Android user CA completed HTTP/HTTPS MITM/decryption; MIUI built-in
-  browser HTTPS rejects user CA (documented limitation). Not Gateway phone path
-  or macOS system trust.
-- 2.1.1 hosted ephemeral macOS 26.7.3 ARM64 VM root Gateway subset (run
-  `51898438567`): capability PASS, launchd PASS=22 FAIL=0, recovery failure/retry
-  and crash-after-uninstall PASS; total PASS=54 FAIL=0. Not physical Mac;
-  interactive sleep/wake, Wi-Fi/CIDR and real-phone Gateway remain uncovered.
-- 2.1.1 external clean-host and macOS System-keychain trust path: hosted
-  ephemeral macOS 26.7.3 ARM64 VM run `51904935024` on `main@c40bde2`,
-  **PASS=87 FAIL=0**. Published arm64 install assets/digests verified; clean
-  temporary install; explicit HTTP/HTTPS; dashboard/CA; SecureTransport curl
-  untrusted→200 after System-keychain trust; ProxyBot decrypted capture;
-  default uninstall retained data/CA; product `--purge --yes` removed cert,
-  admin trust and data with residual check PASS. Evidence:
-  `docs/status/2026-12-26-min11-clean-host-validation.md`. Not a physical Mac.
+## Available now
 
-## Gated / not verified
+| User capability | Current state | What it is for |
+| --- | --- | --- |
+| **HTTP proxy mode** | **Supported core path** | Inspect proxy-aware browser and app requests without changing the client's IP, gateway or DNS |
+| Live traffic workbench | Available | Find a request and inspect its method, URL, status, timing, headers and body when HTTPS inspection is allowed |
+| HTTPS inspection | Available with client CA trust | View cleartext for apps that accept the public CA and do not pin certificates |
+| WebSocket inspection | Available in the supported capture path | Review captured frames by host |
+| History, HAR and cURL | Available with documented platform differences | Revisit or share captured evidence |
+| Rules and passthrough | Available | Classify traffic and exclude certificate-pinned apps from interception |
 
-- Automatic network reconfiguration on Wi-Fi/IP change (currently reports stale
-  and requires explicit restart; launchd manages process existence only).
-- Exact TUN ingress-to-request connection correlation and multiple devices
-  behind one source IP/NAT (`connection_id` is proxy-side only; adapter deferred
-  with triggers in ADR-0013).
-- UDP/QUIC/DNS decryption and full DNS policy.
-- More than two device tests.
-- Certificate-pinned apps.
-- External clean ARM64 published-install and macOS System-keychain trust are
-  covered on a disposable hosted VM (`51904935024`, PASS=87/0), not on a
-  physical Mac. Isolated local arm64 validation of published 2.0.0 assets is
-  PARTIAL PASS (`docs/status/device-validation-2026-12-25.md`: 60/60 clean
-  install/proxy/retention, 66/66 0.1.13→2.0.0); 2.1.1 isolated upgrade is
-  100/100 plus fresh 32/32 (`docs/status/2026-12-26-upgrade-0.1.13-to-2.1.1.md`).
-- Interactive sleep/wake, Wi-Fi/CIDR switching, real-phone Gateway routing and
-  physical-Mac Gateway validation remain unverified; the Mi 10 evidence is
-  explicit proxy only, not Gateway.
-- Open-source community distribution (ADR-0020, 2026-12-27): Apple App Store,
-  Developer ID signing, notarization, stapling and Gatekeeper acceptance are
-  **no longer release blockers or claimed**. Published 2.0.0/2.1.1/2.2.0/2.3.1 and future
-  community macOS artifacts are checksum-verified **unsigned / not Developer ID
-  signed / not notarized**; the release workflow has no Apple secrets/signing
-  gate, rejects forged signed claims, and emits unsigned-community status
-  reports. Arm64 linker ad-hoc signature is disclosed as non-Apple toolchain
-  behavior; Gatekeeper may warn/block. Qualified GPL-3.0 review and six
-  license-text `UNKNOWN` crates remain disclosed/not legal clearance (ADR-0014
-  GPL boundary retained).
-- Windows x64 physical-device lane (MIN-9) and macOS Intel physical-device lane
-  (MIN-10) were canceled by the user due unavailable hardware — not passed and
-  not pending; published ZIP/CI are not device acceptance.
-- Automated non-interactive root macOS Gateway subset for 2.1.1 (launchd/pf/TUN/
-  forwarding/recovery/crash-after-uninstall) passed hosted ephemeral run
-  `51898438567` (`PASS=54 FAIL=0`); interactive sleep/Wi-Fi/CIDR/phone and
-  physical-Mac validation remain outstanding. Tag publication and asset
-  checksum verification are complete in the 2.1.1 release notes.
+Current published builds are **ProxyBot Lite 2.3.1** ([`minimal-v2.3.1`](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)) and **ProxyBot Desktop 0.0.2 Preview 3** ([`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)). Lite is available for macOS arm64/x64 and Windows x64. Desktop is a macOS arm64 unsigned community Preview. Both share the same product profile, CA, history and rules, with one writer at a time.
 
-- **MIN-24 / GW-R9 acceptance matrix (2026-12-27, main@02f9467, NOT a Release):**
-  automated matrix and local evidence are recorded in
-  `docs/gateway-release-acceptance-matrix.md` /
-  `docs/status/evidence/min24/` (crates/minimal tests, gateway runtime/compat/
-  lease contracts, release build, Gateway CLI compat smoke 58 PASS, MIN-49 CLI
-  27 PASS, Lite runtime 27 PASS, rc-smoke PASS=25, cargo-deny/inventory/UI).
-  Device probe found no authorized Android (`adb devices -l` empty), no
-  iPhone/`devicectl`, and no standard desktop WireGuard app/`wg`; physical
-  iPhone/Android/desktop WG matrix is **BLOCKED/UNEXECUTED**. **Open-source
-  closure (ADR-0020):** MIN-24 physical acceptance is recommended
-  Canceled/non-blocking for community Preview, with evidence retained; no
-  physical acceptance is claimed and any future GA claim must complete it.
-- **MIN-26 decision (ADR-0020):** Gateway remains Beta; WireGuard remains RC
-  opt-in; legacy default remains SingBox Beta compatibility; explicit
-  `--transport singbox` is fallback/rollback; no GA/default switch/Release.
-  Recommended Done as explicit Beta/RC decision.
-- **MIN-23 closure (ADR-0020):** unsigned open-source community release
-  workflow/manifest/checks/tests pass; Apple signing blocker removed; six
-  license-text `UNKNOWN` crates disclosed (not legal clearance). Recommended
-  Done.
-- **MIN-15 cleanup:** MIN-23 closure + MIN-26 Beta/RC decision retire the
-  "must switch to GA" parent expectation; recommended Done/Canceled cleanup.
+## Beta and Preview work
 
-## Next
+| Area | Current promise | What is still incomplete |
+| --- | --- | --- |
+| **Gateway mode** | macOS Beta fallback; ordinary Wi-Fi Gateway uses the transparent SingBox/TUN/pf path | It requires administrator rights and external GPL-3.0 `sing-box`, which ProxyBot does not bundle. Network changes still need explicit restart. Real-phone Gateway, interactive sleep/Wi-Fi/CIDR switching and physical-Mac coverage are not complete acceptance claims. |
+| **Gateway coverage** | Inspects IPv4 TCP 80/443 HTTP/HTTPS forwarded through the host | UDP, QUIC, DNS, other ports, certificate-pinned apps and complete IPv6 inspection are outside the current coverage contract |
+| **WireGuard transport** | Advanced/developer opt-in inside Gateway, currently RC | The client needs a WireGuard app/config/VPN. Physical iPhone, Android and desktop matrix evidence is incomplete. It is not a beginner flow and is not positioned as a third core mode. |
+| **Desktop** | Unsigned macOS arm64 community Preview with the bundled Lite 2.3.1 sidecar | It is not a signed stable consumer release. Physical OS input/accessibility and privileged Gateway acceptance are not complete. |
 
-1. Published `minimal-v2.3.1` now provides downloadable **unsigned community**
-   assets including the M1 flow-evidence/forwarding foundations, shared profile
-   inputs and Rust WireGuard Gateway RC; `desktop-v0.0.2-preview.3` packages the
-   same-commit Lite 2.3.1 sidecar. Future code changes still need a new
-   tag/Release owned by the maintainer.
-2. Optional future GA/physical work (not a community Preview blocker): complete
-   physical iPhone/Android/desktop WireGuard matrix (MIN-24), interactive
-   sleep/wake/Wi-Fi/CIDR/real-phone Gateway checks, signing/notarization only if
-   owner later chooses a signed distribution, and qualified GPL-3.0/license
-   review before bundling/modifying/commercial distribution (ADR-0014/0020).
-3. Revisit the ingress adapter only if an ADR-0013 trigger is met (shared-NAT
-   attribution, per-connection ingress identity or stable device auth).
+These boundaries are part of the product contract. A Preview or Beta label means a normal user should be able to see what is ready and fall back to HTTP proxy when a prerequisite is missing.
 
-See [status](status.md) and [release checklist](release-checklist.md).
+## Next focus
+
+The following are candidate areas, ordered by user value. They have no committed version or date.
+
+1. **Make the two-mode path easier to trust.** Improve feedback and recovery around CA trust, Gateway readiness, changing networks and stopping a test. A failed or unknown Gateway check must continue to point back to HTTP proxy.
+2. **Complete optional higher-confidence validation.** Physical-device Gateway and WireGuard coverage, longer-running sessions, sleep/wake and network-change scenarios remain candidates for future GA or broader support claims. Community Preview does not require them today.
+3. **Harden Desktop from user feedback.** Fixes and clearer setup guidance have priority over adding more top-level surfaces. Windows runtime/package support, signed distribution and physical accessibility acceptance would need separate scoped work.
+4. **Explore capture extensions later.** Rule actions, rewrite, mock, replay and add-on hooks remain backlog ideas. They are not part of the supported two-mode workflow described here.
+
+An ingress adapter with stronger per-device or shared-NAT identity remains conditional on a concrete requirement. It is not scheduled.
+
+## No current commitment
+
+- No Gateway GA date or date for making Gateway the default.
+- No commitment to bundle `sing-box` or redistribute it as part of ProxyBot.
+- No promise to decrypt UDP, QUIC, DNS, pinned certificates or every application on a device.
+- No promise of a Linux host package, Windows Desktop runtime or signed/notarized macOS build unless that work is separately approved and verified.
+- No promise that every item in “Next focus” ships in the next release.
+
+For release-by-release evidence, read [status](status.md), the [current release report](release-2.3.1-preview3.md) and the [release checklist](release-checklist.md). For use, start with the [user manual](manual.md).

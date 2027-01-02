@@ -1,5 +1,9 @@
 # Gateway (Wi-Fi-only transparent Beta; WireGuard advanced opt-in)
 
+New to ProxyBot? Start with the [user manual](manual.md). This page is the
+detailed compatibility and administrator reference for Gateway mode, after
+HTTP proxy mode has been tried and the prerequisites are understood.
+
 Gateway is the macOS Beta feature that routes a test device's TCP traffic into
 ProxyBot. Per [ADR-0021](adr/0021-wifi-only-gateway-and-ca-onboarding.md),
 there are two explicitly separated paths:

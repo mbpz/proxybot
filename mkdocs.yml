@@ -1,6 +1,6 @@
 site_name: ProxyBot
 site_url: https://mbpz.github.io/proxybot/
-site_description: Lightweight macOS and Windows MITM traffic debugger (CLI + local web UI)
+site_description: Inspect HTTP/HTTPS traffic from phones and computers with HTTP proxy or Gateway mode
 
 # Archived historical records and one-off status snapshots are not part of the
 # published user documentation site.
@@ -31,7 +31,6 @@ theme:
   features:
     - navigation.tracking
     - navigation.sections
-    - navigation.expand
     - content.code.copy
 
 extra_css:
@@ -67,30 +66,54 @@ plugins:
           default: false
           name: 中文
           build: true
+          nav_translations:
+            Home: 首页
+            User Guide: 使用指南
+            User Manual: 使用手册
+            Roadmap: 产品路线图
+            Product and Releases: 产品与版本
+            Product Contract: 产品契约
+            Desktop Acceptance: 桌面验收
+            Current Release: 当前版本
+            Status and Known Limits: 状态与已知限制
+            Release Checklist: 发布检查清单
+            Reference: 详细参考
+            Gateway Beta Reference: Gateway Beta 详细说明
+            Shared Profile: 共享 Profile
+            Licensing: 许可与分发
+            Distribution and GPL boundary: 分发与 GPL 边界
+            Engineering: 工程资料
+            Architecture: 架构
+            Releasing: 发布流程
+            Architecture Decisions: 架构决策
+            Overview: 概览
 
 nav:
   - Home: index.md
-  - User Manual: manual.md
-  - Getting Started: getting-started.md
-  - Current Release: release-2.3.0-preview2.md
-  - Shared Profile: profile-sharing.md
-  - Gateway Beta: gateway-beta.md
-  - Status: status.md
-  - Architecture: architecture.md
-  - Roadmap: roadmap.md
-  - Product Contract: product/desktop-user-product-contract.md
-  - Desktop Acceptance: product/desktop-acceptance.md
-  - Release Checklist: release-checklist.md
-  - Releasing: releasing.md
-  - Licensing:
-      - Distribution, GPL-3.0 and signing: legal/sing-box.md
-  - Architecture Decisions:
-      - Overview: adr/README.md
-      - "0002 — Explicit proxy first": adr/0002-explicit-proxy-first.md
-      - "0007 — Lightweight positioning": adr/0007-lightweight-positioning.md
-      - "0009 — Gateway device identity": adr/0009-gateway-device-identity.md
-      - "0010 — Gateway Beta boundary": adr/0010-gateway-beta-boundary.md
-      - "0011 — launchd boundary": adr/0011-launchd-gateway-boundary.md
-      - "0012 — Minimal multiplatform release": adr/0012-minimal-multiplatform-release.md
-      - "0013 — Gateway ingress connection identity": adr/0013-gateway-ingress-connection-identity.md
-      - "0014 — Distribution licensing and macOS signing": adr/0014-distribution-licensing-and-macos-signing.md
+  - User Guide:
+      - User Manual: manual.md
+      - Roadmap: roadmap.md
+  - Product and Releases:
+      - Product Contract: product/desktop-user-product-contract.md
+      - Desktop Acceptance: product/desktop-acceptance.md
+      - Current Release: release-2.3.1-preview3.md
+      - Status and Known Limits: status.md
+      - Release Checklist: release-checklist.md
+  - Reference:
+      - Gateway Beta Reference: gateway-beta.md
+      - Shared Profile: profile-sharing.md
+      - Licensing:
+          - Distribution and GPL boundary: legal/sing-box.md
+  - Engineering:
+      - Architecture: architecture.md
+      - Releasing: releasing.md
+      - Architecture Decisions:
+          - Overview: adr/README.md
+          - "0002 — Explicit proxy first": adr/0002-explicit-proxy-first.md
+          - "0007 — Lightweight positioning": adr/0007-lightweight-positioning.md
+          - "0009 — Gateway device identity": adr/0009-gateway-device-identity.md
+          - "0010 — Gateway Beta boundary": adr/0010-gateway-beta-boundary.md
+          - "0011 — launchd boundary": adr/0011-launchd-gateway-boundary.md
+          - "0012 — Minimal multiplatform release": adr/0012-minimal-multiplatform-release.md
+          - "0013 — Gateway ingress connection identity": adr/0013-gateway-ingress-connection-identity.md
+          - "0014 — Distribution licensing and macOS signing": adr/0014-distribution-licensing-and-macos-signing.md
