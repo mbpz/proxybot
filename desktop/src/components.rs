@@ -1083,7 +1083,7 @@ fn traffic_export_card(state: &AppState, tokens: &Tokens) -> El {
 }
 
 fn traffic_detail_card(state: &AppState, tokens: &Tokens) -> El {
-    let card = col()
+    let mut card = col()
         .key("traffic-detail")
         .w_full()
         .min_w(0.0)
@@ -1233,76 +1233,92 @@ fn traffic_detail_card(state: &AppState, tokens: &Tokens) -> El {
         detail.truncated_by_ui,
         detail.approx_bytes
     );
+    card = card.h(440.0);
+    let content = col()
+        .key("traffic-detail-content")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .child(
+            text(format!(
+                "{} {}://{}{} · status={} · app={} · source={}",
+                detail.method,
+                detail.scheme,
+                detail.host,
+                detail.path,
+                status,
+                detail.app.as_deref().unwrap_or("–"),
+                detail.client_ip.as_deref().unwrap_or("–")
+            ))
+            .key("detail-summary")
+            .font(tokens.font_label)
+            .color(tokens.base.text)
+            .wrap_anywhere(),
+        )
+        .child(
+            text(body_line)
+                .key("detail-meta")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+        )
+        .child(
+            text(format!("SNI / TLS:\n{tls_text}"))
+                .key("detail-tls")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+        )
+        .child(
+            text(format!("WebSocket frames:\n{ws_text}"))
+                .key("detail-ws-frames")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+        )
+        .child(
+            text(format!(
+                "Request headers:\n{}",
+                headers_text(&detail.req_headers)
+            ))
+            .key("detail-req-headers")
+            .font(tokens.font_mono)
+            .color(tokens.base.text_secondary)
+            .wrap_anywhere(),
+        )
+        .child(
+            text(format!("Request body:\n{}", body_text(&detail.req_body)))
+                .key("detail-req-body")
+                .font(tokens.font_mono)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+        )
+        .child(
+            text(format!(
+                "Response headers:\n{}",
+                headers_text(&detail.resp_headers)
+            ))
+            .key("detail-resp-headers")
+            .font(tokens.font_mono)
+            .color(tokens.base.text_secondary)
+            .wrap_anywhere(),
+        )
+        .child(
+            text(format!("Response body:\n{}", body_text(&detail.resp_body)))
+                .key("detail-resp-body")
+                .font(tokens.font_mono)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+        );
     card.child(
-        text(format!(
-            "{} {}://{}{} · status={} · app={} · source={}",
-            detail.method,
-            detail.scheme,
-            detail.host,
-            detail.path,
-            status,
-            detail.app.as_deref().unwrap_or("–"),
-            detail.client_ip.as_deref().unwrap_or("–")
-        ))
-        .key("detail-summary")
-        .font(tokens.font_label)
-        .color(tokens.base.text)
-        .wrap_anywhere(),
-    )
-    .child(
-        text(body_line)
-            .key("detail-meta")
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap(),
-    )
-    .child(
-        text(format!("SNI / TLS:\n{tls_text}"))
-            .key("detail-tls")
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap_anywhere(),
-    )
-    .child(
-        text(format!("WebSocket frames:\n{ws_text}"))
-            .key("detail-ws-frames")
-            .font(tokens.font_caption)
-            .color(tokens.base.text_secondary)
-            .wrap_anywhere(),
-    )
-    .child(
-        text(format!(
-            "Request headers:\n{}",
-            headers_text(&detail.req_headers)
-        ))
-        .key("detail-req-headers")
-        .font(tokens.font_mono)
-        .color(tokens.base.text_secondary)
-        .wrap_anywhere(),
-    )
-    .child(
-        text(format!("Request body:\n{}", body_text(&detail.req_body)))
-            .key("detail-req-body")
-            .font(tokens.font_mono)
-            .color(tokens.base.text_secondary)
-            .wrap_anywhere(),
-    )
-    .child(
-        text(format!(
-            "Response headers:\n{}",
-            headers_text(&detail.resp_headers)
-        ))
-        .key("detail-resp-headers")
-        .font(tokens.font_mono)
-        .color(tokens.base.text_secondary)
-        .wrap_anywhere(),
-    )
-    .child(
-        text(format!("Response body:\n{}", body_text(&detail.resp_body)))
-            .key("detail-resp-body")
-            .font(tokens.font_mono)
-            .color(tokens.base.text_secondary)
-            .wrap_anywhere(),
+        col()
+            .key("traffic-detail-scroll")
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(content),
     )
 }
 

@@ -17,12 +17,8 @@ pub const MAX_TRAFFIC_ENGINE_PAGE: usize = 1_000;
 pub const MAX_TRAFFIC_SCAN_ROWS: usize = 4_096;
 pub const MAX_TRAFFIC_LIVE_BATCH_ROWS: usize = 256;
 pub const DETAIL_CACHE_MAX_ENTRIES: usize = 4;
-pub const DETAIL_CACHE_MAX_BYTES: usize = 512 * 1024;
-pub const DETAIL_BODY_MAX_BYTES: usize = 16 * 1024;
-pub const DETAIL_HEADER_MAX_ENTRIES: usize = 128;
-pub const DETAIL_HEADER_VALUE_MAX_BYTES: usize = 4 * 1024;
+pub const DETAIL_CACHE_MAX_BYTES: usize = 16 * 1024 * 1024;
 pub const DETAIL_WS_FRAME_LIMIT: usize = 100;
-pub const DETAIL_WS_PAYLOAD_MAX_BYTES: usize = 8 * 1024;
 pub const HAR_EXPORT_MAX_BYTES: usize = 2 * 1024 * 1024;
 pub const EXPORT_PREVIEW_MAX_BYTES: usize = 512;
 pub const MAX_TRAFFIC_ROWS_DEFAULT: usize = 10_000;
@@ -438,18 +434,16 @@ pub struct BodyPreview {
 
 impl BodyPreview {
     fn from_view(view: &BodyView) -> (Self, bool) {
-        let (text, cut) = truncate_utf8(&view.text, DETAIL_BODY_MAX_BYTES);
-        let ui_truncated = cut || view.truncated;
         (
             Self {
                 encoding: view.encoding.clone(),
-                text,
+                text: view.text.clone(),
                 size: view.size,
                 truncated: view.truncated,
-                ui_truncated,
+                ui_truncated: view.truncated,
                 note: view.note.clone(),
             },
-            cut,
+            false,
         )
     }
 
@@ -540,9 +534,9 @@ impl TrafficDetailView {
         ws_frames: &[WsFrameRecord],
     ) -> Self {
         let summary = &detail.summary;
-        let (req_headers, req_headers_cut) = cap_headers(&detail.req_headers);
-        let (resp_headers, resp_headers_cut) = cap_headers(&detail.resp_headers);
-        let mut truncated_by_ui = req_headers_cut || resp_headers_cut;
+        let req_headers = detail.req_headers.clone();
+        let resp_headers = detail.resp_headers.clone();
+        let mut truncated_by_ui = false;
         let req_body = detail.req_body.as_ref().map(|body| {
             let (preview, cut) = BodyPreview::from_view(body);
             truncated_by_ui |= cut;
@@ -572,27 +566,27 @@ impl TrafficDetailView {
                 frames: host.frames,
                 last_ts_ms: host.last_ts,
             });
+        let total_ws_frames = ws_host
+            .as_ref()
+            .map_or(0, |host| host.frames.max(0) as usize);
         let ws_frames: Vec<WsFrameView> = ws_frames
             .iter()
             .take(DETAIL_WS_FRAME_LIMIT)
-            .map(|frame| {
-                let (payload, cut) = truncate_utf8(&frame.payload, DETAIL_WS_PAYLOAD_MAX_BYTES);
-                truncated_by_ui |= cut;
-                WsFrameView {
-                    id: frame.id,
-                    ts_ms: frame.ts,
-                    host: frame.host.clone(),
-                    client_ip: frame.client_ip.clone(),
-                    direction: frame.direction.clone(),
-                    opcode: frame.opcode,
-                    size: frame.size,
-                    encoding: frame.encoding.clone(),
-                    payload,
-                    payload_ui_truncated: cut,
-                    truncated: frame.truncated,
-                }
+            .map(|frame| WsFrameView {
+                id: frame.id,
+                ts_ms: frame.ts,
+                host: frame.host.clone(),
+                client_ip: frame.client_ip.clone(),
+                direction: frame.direction.clone(),
+                opcode: frame.opcode,
+                size: frame.size,
+                encoding: frame.encoding.clone(),
+                payload: frame.payload.clone(),
+                payload_ui_truncated: false,
+                truncated: frame.truncated,
             })
             .collect();
+        truncated_by_ui |= total_ws_frames > ws_frames.len();
         let mut view = Self {
             id: summary.id.max(0) as u64,
             ts_ms: summary.ts,
@@ -1355,20 +1349,6 @@ enum InsertOutcome {
     Duplicate,
 }
 
-pub fn cap_headers(headers: &[(String, String)]) -> (Vec<(String, String)>, bool) {
-    let mut out = Vec::new();
-    let mut truncated = headers.len() > DETAIL_HEADER_MAX_ENTRIES;
-    for (name, value) in headers.iter().take(DETAIL_HEADER_MAX_ENTRIES) {
-        let (name, cut_name) = truncate_utf8(name, DETAIL_HEADER_VALUE_MAX_BYTES);
-        let (value, cut_value) = truncate_utf8(value, DETAIL_HEADER_VALUE_MAX_BYTES);
-        if cut_name || cut_value {
-            truncated = true;
-        }
-        out.push((name, value));
-    }
-    (out, truncated)
-}
-
 pub fn truncate_utf8(input: &str, max_bytes: usize) -> (String, bool) {
     if input.len() <= max_bytes {
         return (input.to_string(), false);
@@ -1441,9 +1421,6 @@ fn build_curl_argv(detail: &TrafficDetailView) -> Result<Vec<String>, String> {
     }
     if detail.scheme.is_empty() || detail.host.is_empty() {
         return Err("request URL is incomplete".into());
-    }
-    if detail.req_headers.len() >= DETAIL_HEADER_MAX_ENTRIES {
-        return Err("request headers were truncated by the UI cache limit; refusing to copy an incomplete command".into());
     }
     let host_headers: Vec<&str> = detail
         .req_headers

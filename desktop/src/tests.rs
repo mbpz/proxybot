@@ -16,8 +16,8 @@ use crate::navigation::NavRoute;
 use crate::product::TestState;
 use crate::rune_ui::RuneUi;
 use crate::traffic::{
-    DETAIL_BODY_MAX_BYTES, DETAIL_CACHE_MAX_BYTES, DETAIL_CACHE_MAX_ENTRIES,
-    MAX_TRAFFIC_LIVE_BATCH_ROWS, TrafficFilter, TrafficQueryKind, TrafficRow, TrafficUiState,
+    DETAIL_CACHE_MAX_BYTES, DETAIL_CACHE_MAX_ENTRIES, MAX_TRAFFIC_LIVE_BATCH_ROWS, TrafficFilter,
+    TrafficQueryKind, TrafficRow, TrafficUiState,
 };
 use proxybot_core::{DeviceRecord, DeviceStatus, DeviceTransport, RequestSummary, TransportId};
 use proxybot_engine::store::{Captured, WsFrameInput};
@@ -488,11 +488,21 @@ fn seed_d4_traffic_fixture(profile: &TempProfile) -> (Vec<RequestSummary>, u64) 
             duration_ms: Some(321),
             app: Some("WeChat".into()),
             app_source: Some("rule".into()),
-            req_headers: vec![
-                ("host".into(), "api.example.test".into()),
-                ("authorization".into(), "Bearer D4-HEADER-SECRET".into()),
-                ("x-inject".into(), "a'b\"$(echo PWNED)".into()),
-            ],
+            req_headers: {
+                let mut headers = vec![
+                    ("host".into(), "api.example.test".into()),
+                    ("authorization".into(), "Bearer D4-HEADER-SECRET".into()),
+                    ("x-inject".into(), "a'b\"$(echo PWNED)".into()),
+                ];
+                for index in 0..140 {
+                    headers.push((format!("x-extra-{index}"), format!("value-{index}")));
+                }
+                headers.push((
+                    "x-full-header".into(),
+                    format!("{}D4-HEADER-TAIL", "H".repeat(5_000)),
+                ));
+                headers
+            },
             req_body: Some(br#"{"secret":"D4-BODY-SECRET","quote":"'$(x)'"}"#.to_vec()),
             req_truncated: false,
             req_body_state: "complete".into(),
@@ -2284,15 +2294,25 @@ fn d4_traffic_detail_ws_tls_export_curl_and_sensitive_cleanup() {
             .as_ref()
             .is_some_and(|body| body.text.contains("D4-BODY-SECRET"))
     );
+    let response_body = detail
+        .resp_body
+        .as_ref()
+        .expect("large response body must be loaded");
+    assert_eq!(response_body.size, 30_014);
+    assert_eq!(response_body.text.len(), response_body.size);
+    assert!(response_body.text.starts_with("D4-RESP-SECRET"));
+    assert!(!response_body.ui_truncated);
+    assert!(!response_body.truncated);
+    assert_eq!(detail.req_headers.len(), 144);
     assert!(
         detail
-            .resp_body
-            .as_ref()
-            .is_some_and(|body| body.ui_truncated && body.text.len() <= DETAIL_BODY_MAX_BYTES + 64),
-        "large response body must be UI-truncated: {:?}",
-        detail.resp_body
+            .req_headers
+            .iter()
+            .any(|(name, value)| name == "x-full-header"
+                && value.len() > 5_000
+                && value.ends_with("D4-HEADER-TAIL"))
     );
-    assert!(detail.truncated_by_ui);
+    assert!(!detail.truncated_by_ui);
     assert!(
         detail
             .error
@@ -2319,6 +2339,7 @@ fn d4_traffic_detail_ws_tls_export_curl_and_sensitive_cleanup() {
     );
     for key in [
         "traffic-detail",
+        "traffic-detail-scroll",
         "detail-summary",
         "detail-meta",
         "detail-tls",
@@ -2334,6 +2355,7 @@ fn d4_traffic_detail_ws_tls_export_curl_and_sensitive_cleanup() {
     }
     let tree_detail = format!("{:?}", rt.elements());
     assert!(tree_detail.contains("D4-HEADER-SECRET"));
+    assert!(tree_detail.contains("D4-HEADER-TAIL"));
     assert!(tree_detail.contains("D4-RESP-SECRET"));
 
     // Explicit detail/export content must never enter ordinary status/diagnostics/toasts.
@@ -2347,6 +2369,7 @@ fn d4_traffic_detail_ws_tls_export_curl_and_sensitive_cleanup() {
     );
     for secret in [
         "D4-HEADER-SECRET",
+        "D4-HEADER-TAIL",
         "D4-BODY-SECRET",
         "D4-RESP-SECRET",
         "D4-WS-SECRET",
@@ -2404,6 +2427,7 @@ fn d4_traffic_detail_ws_tls_export_curl_and_sensitive_cleanup() {
     let tree_closed = format!("{:?}", rt.elements());
     for secret in [
         "D4-HEADER-SECRET",
+        "D4-HEADER-TAIL",
         "D4-BODY-SECRET",
         "D4-RESP-SECRET",
         "D4-WS-SECRET",
