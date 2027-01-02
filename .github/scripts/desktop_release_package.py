@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import importlib.util
 import json
 import os
 import plistlib
@@ -53,6 +54,39 @@ ICON_BUNDLE_PATH = f"{APP_NAME}.app/Contents/Resources/{ICON_RESOURCE_NAME}"
 GATEWAY_HOST_BUNDLE_PATH = f"{APP_NAME}.app/Contents/Resources/bin/proxybot"
 GATEWAY_HOST_KIND = "bundled-lite-cli-sidecar"
 GATEWAY_HOST_FIXTURE_KIND = "contract-test-only-fixture"
+SINGBOX_BUNDLE_PATH = f"{APP_NAME}.app/Contents/Resources/bin/sing-box"
+SINGBOX_KIND = "bundled-sing-box-runtime"
+SINGBOX_SOURCE_ARCHIVE_KIND = "bundled-sing-box-source"
+SINGBOX_FIXTURE_KIND = "contract-test-only-fixture"
+HELPER_LABEL = "com.proxybot.desktop.helper"
+HELPER_PLIST_NAME = "com.proxybot.desktop.helper.plist"
+HELPER_PROGRAM_RELATIVE = "Contents/Library/HelperTools/ProxyBotHelper"
+HELPER_PLIST_RELATIVE = f"Contents/Library/LaunchDaemons/{HELPER_PLIST_NAME}"
+HELPER_BUNDLE_PATH = f"{APP_NAME}.app/{HELPER_PROGRAM_RELATIVE}"
+HELPER_PLIST_BUNDLE_PATH = f"{APP_NAME}.app/{HELPER_PLIST_RELATIVE}"
+HELPER_KIND = "bundled-privileged-helper"
+HELPER_FIXTURE_KIND = "contract-test-only-fixture"
+HELPER_LOG_PATH = "/Library/Logs/ProxyBot/helper.log"
+RUNTIME_PIN_PATH = DESKTOP / "runtime" / "bundled-runtime.pin.json"
+RUNTIME_MANIFEST_RESOURCE_PATH = "runtime/bundled-runtime.manifest.json"
+RUNTIME_MANIFEST_BUNDLE_PATH = f"{APP_NAME}.app/Contents/Resources/{RUNTIME_MANIFEST_RESOURCE_PATH}"
+RUNTIME_LICENSE_FILES = [
+    "licenses/SING-BOX-GPL-3.0.txt",
+    "licenses/SING-BOX-SOURCE-OFFER.md",
+    "licenses/SING-BOX-NOTICES.md",
+]
+
+
+def _load_bundled_runtime_module():
+    script = REPO / "desktop" / "scripts" / "check_bundled_runtime.py"
+    spec = importlib.util.spec_from_file_location("check_bundled_runtime", script)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+BUNDLED_RUNTIME = _load_bundled_runtime_module()
 ICNS_REPRESENTATIVE_TYPES = {
     "16": {"icp4", "ic04"},
     "32": {"icp5", "ic05"},
@@ -76,18 +110,24 @@ REQUIRED_TOP_LEVEL = [
     "licenses/IBMPlexMono-LICENSE.txt",
     "licenses/RUNE-A11Y-THIRD_PARTY_NOTICES.md",
     "licenses/RUNE-SVG-LICENSE-BSD-3-CLAUSE.txt",
+    *RUNTIME_LICENSE_FILES,
 ]
 REQUIRED_APP = [
     f"{APP_NAME}.app/Contents/Info.plist",
     f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}",
     f"{APP_NAME}.app/Contents/_CodeSignature/CodeResources",
     GATEWAY_HOST_BUNDLE_PATH,
+    HELPER_BUNDLE_PATH,
+    HELPER_PLIST_BUNDLE_PATH,
     f"{APP_NAME}.app/Contents/Resources/LICENSE",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_NOTICES.md",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_LICENSES.md",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_INVENTORY.json",
     f"{APP_NAME}.app/Contents/Resources/THIRD_PARTY_SBOM.cdx.json",
     ICON_BUNDLE_PATH,
+    SINGBOX_BUNDLE_PATH,
+    RUNTIME_MANIFEST_BUNDLE_PATH,
+    *[f"{APP_NAME}.app/Contents/Resources/{rel}" for rel in RUNTIME_LICENSE_FILES],
 ]
 
 
@@ -111,6 +151,69 @@ def allowed_gateway_host_kinds() -> set[str]:
     return kinds
 
 
+def allowed_singbox_kinds() -> set[str]:
+    kinds = {SINGBOX_KIND}
+    if os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1":
+        kinds.add(SINGBOX_FIXTURE_KIND)
+    return kinds
+
+
+def allowed_helper_kinds() -> set[str]:
+    kinds = {HELPER_KIND}
+    if os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1":
+        kinds.add(HELPER_FIXTURE_KIND)
+    return kinds
+
+
+def allowed_source_archive_kinds() -> set[str]:
+    kinds = {SINGBOX_SOURCE_ARCHIVE_KIND}
+    if os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1":
+        kinds.add(SINGBOX_FIXTURE_KIND)
+    return kinds
+
+
+def render_helper_plist() -> bytes:
+    """Fixed helper LaunchDaemon plist, byte-identical to
+    desktop/src/host_service.rs::render_helper_plist()."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+        '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        '<plist version="1.0">\n'
+        "<dict>\n"
+        "    <key>Label</key>\n"
+        f"    <string>{HELPER_LABEL}</string>\n"
+        "    <key>BundleProgram</key>\n"
+        f"    <string>{HELPER_PROGRAM_RELATIVE}</string>\n"
+        "    <key>RunAtLoad</key>\n"
+        "    <true/>\n"
+        "    <key>KeepAlive</key>\n"
+        "    <true/>\n"
+        "    <key>ProcessType</key>\n"
+        "    <string>Interactive</string>\n"
+        "    <key>ThrottleInterval</key>\n"
+        "    <integer>5</integer>\n"
+        "    <key>StandardOutPath</key>\n"
+        f"    <string>{HELPER_LOG_PATH}</string>\n"
+        "    <key>StandardErrorPath</key>\n"
+        f"    <string>{HELPER_LOG_PATH}</string>\n"
+        "</dict>\n"
+        "</plist>\n"
+    ).encode("utf-8")
+
+
+def load_runtime_pin() -> dict:
+    try:
+        return BUNDLED_RUNTIME.load_pin(RUNTIME_PIN_PATH)
+    except BUNDLED_RUNTIME.BundledRuntimeError as error:
+        fail(f"bundled runtime pin invalid: {error}")
+    raise AssertionError("unreachable")
+
+
+def runtime_pin_components(pin: dict) -> dict[str, dict]:
+    return {component["name"]: component for component in pin["components"]}
+
+
 def adhoc_sign_preview_bundle(app: Path) -> str:
     """Apply a credential-free ad-hoc bundle signature; never claim Apple trust."""
     codesign_path = Path("/usr/bin/codesign")
@@ -126,7 +229,7 @@ def adhoc_sign_preview_bundle(app: Path) -> str:
         if not codesign_path.is_file():
             fail("macOS Preview requires /usr/bin/codesign for ad-hoc bundle signing")
         sign = subprocess.run(
-            [str(codesign_path), "--force", "--sign", "-", "--identifier", EXPECTED_BUNDLE_ID,
+            [str(codesign_path), "--force", "--deep", "--sign", "-", "--identifier", EXPECTED_BUNDLE_ID,
              "--timestamp=none", str(app)],
             capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
         )
@@ -371,6 +474,8 @@ def make_deterministic_tar(archive: Path, root: Path, names: list[str]) -> None:
                         in {
                             f"{APP_NAME}.app/Contents/MacOS/{EXECUTABLE}",
                             GATEWAY_HOST_BUNDLE_PATH,
+                            SINGBOX_BUNDLE_PATH,
+                            HELPER_BUNDLE_PATH,
                         }
                         else 0o644
                     )
@@ -460,6 +565,11 @@ def package(args: argparse.Namespace) -> int:
     inventory, sbom, inv_bytes, sbom_bytes = load_inventory(Path(args.inventory_dir), args.version)
     icon_source, icon_bytes, icon_info = load_icon_source()
     evidence = signing_evidence(args.signing_evidence, args.version, args.channel)
+    runtime_pin = load_runtime_pin()
+    fake_mode = os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1"
+    runtime_manifest_arg = getattr(args, "runtime_manifest", None)
+    singbox_arg = getattr(args, "singbox_program", None)
+    source_archive_arg = getattr(args, "singbox_source_archive", None)
     output.mkdir(parents=True, exist_ok=True)
 
     app = output / f"{APP_NAME}.app"
@@ -491,6 +601,73 @@ def package(args: argparse.Namespace) -> int:
             "(arm64 minimal CLI sidecar at Resources/bin/proxybot)"
         )
     gateway_host_bytes = gateway_host_bundle.read_bytes()
+    if not fake_mode:
+        if not singbox_arg:
+            fail(
+                "macOS Preview packaging requires --singbox-program "
+                "(arm64 pinned sing-box runtime at Resources/bin/sing-box)"
+            )
+        if not runtime_manifest_arg:
+            fail(
+                "macOS Preview packaging requires --runtime-manifest "
+                "(generated by desktop/scripts/check_bundled_runtime.py generate)"
+            )
+        if not source_archive_arg:
+            fail(
+                "macOS Preview packaging requires --singbox-source-archive "
+                f"({runtime_pin['sourceArchive']['name']}: complete pinned sing-box source "
+                "for GPL-3.0)"
+            )
+    singbox_bundle = output / SINGBOX_BUNDLE_PATH
+    singbox_bundle.parent.mkdir(parents=True, exist_ok=True)
+    if singbox_arg:
+        singbox_source = Path(singbox_arg)
+        if not singbox_source.is_file():
+            fail(f"bundled sing-box runtime not found: {singbox_source}")
+        validate_macho_arm64(singbox_source, "bundled sing-box runtime")
+        copy_file(singbox_source, singbox_bundle, mode=0o755)
+        singbox_kind = SINGBOX_KIND
+    elif fake_mode:
+        # Contract-test-only arm64 Mach-O header fixture.
+        singbox_bundle.write_bytes(
+            struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 0, 0, 0, 0)
+        )
+        singbox_bundle.chmod(0o755)
+        singbox_kind = SINGBOX_FIXTURE_KIND
+    else:
+        fail(
+            "macOS Preview packaging requires --singbox-program "
+            "(arm64 pinned sing-box runtime at Resources/bin/sing-box)"
+        )
+    singbox_bytes = singbox_bundle.read_bytes()
+    helper_arg = getattr(args, "helper_program", None)
+    helper_bundle = output / HELPER_BUNDLE_PATH
+    helper_bundle.parent.mkdir(parents=True, exist_ok=True)
+    if helper_arg:
+        helper_source = Path(helper_arg)
+        if not helper_source.is_file():
+            fail(f"bundled privileged helper program not found: {helper_source}")
+        validate_macho_arm64(helper_source, "bundled privileged helper")
+        copy_file(helper_source, helper_bundle, mode=0o755)
+        helper_kind = HELPER_KIND
+    elif fake_mode:
+        # Contract-test-only arm64 Mach-O header fixture.
+        helper_bundle.write_bytes(
+            struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 0, 0, 0, 0)
+        )
+        helper_bundle.chmod(0o755)
+        helper_kind = HELPER_FIXTURE_KIND
+    else:
+        fail(
+            "macOS Preview packaging requires --helper-program "
+            "(arm64 privileged ProxyBotHelper at Contents/Library/HelperTools/ProxyBotHelper)"
+        )
+    helper_bytes = helper_bundle.read_bytes()
+    helper_plist_bytes = render_helper_plist()
+    helper_plist_path = output / HELPER_PLIST_BUNDLE_PATH
+    helper_plist_path.parent.mkdir(parents=True, exist_ok=True)
+    helper_plist_path.write_bytes(helper_plist_bytes)
+    helper_plist_path.chmod(0o644)
     copy_file(REPO / "LICENSE", output / "LICENSE")
     copy_file(REPO / "LICENSE", resources / "LICENSE")
     inventory_dir = Path(args.inventory_dir)
@@ -502,6 +679,48 @@ def package(args: argparse.Namespace) -> int:
         rel = source.relative_to(inventory_dir / "licenses")
         copy_file(source, output / "licenses" / rel)
         copy_file(source, resources / "licenses" / rel)
+    for rel in RUNTIME_LICENSE_FILES:
+        source = DESKTOP / rel
+        if not source.is_file() or source.stat().st_size <= 0:
+            fail(f"bundled runtime license/source material missing: desktop/{rel}")
+        copy_file(source, output / rel, mode=0o644)
+        copy_file(source, resources / rel, mode=0o644)
+    try:
+        generated_runtime = BUNDLED_RUNTIME.generate_runtime_manifest(
+            runtime_pin,
+            args.version,
+            gateway_host_bundle,
+            singbox_bundle,
+            fake=fake_mode,
+        )
+    except BUNDLED_RUNTIME.BundledRuntimeError as error:
+        fail(f"bundled runtime validation failed: {error}")
+    if runtime_manifest_arg:
+        runtime_manifest_source = Path(runtime_manifest_arg)
+        if not runtime_manifest_source.is_file():
+            fail(f"bundled runtime manifest not found: {runtime_manifest_source}")
+        try:
+            provided_runtime = json.loads(runtime_manifest_source.read_text(encoding="utf-8"))
+            BUNDLED_RUNTIME.validate_runtime_manifest(provided_runtime, runtime_pin, args.version)
+        except (json.JSONDecodeError, BUNDLED_RUNTIME.BundledRuntimeError) as error:
+            fail(f"bundled runtime manifest is invalid: {error}")
+        if provided_runtime != generated_runtime:
+            fail(
+                "bundled runtime manifest does not match the packaged sidecar/sing-box "
+                "binaries, versions or pin"
+            )
+    elif not fake_mode:
+        fail(
+            "macOS Preview packaging requires --runtime-manifest "
+            "(generated by desktop/scripts/check_bundled_runtime.py generate)"
+        )
+    runtime_manifest_bytes = (
+        json.dumps(generated_runtime, indent=2, sort_keys=True) + "\n"
+    ).encode("utf-8")
+    runtime_manifest_path = output / RUNTIME_MANIFEST_BUNDLE_PATH
+    runtime_manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    runtime_manifest_path.write_bytes(runtime_manifest_bytes)
+    runtime_manifest_path.chmod(0o644)
     (output / "THIRD_PARTY_INVENTORY.json").write_bytes(inv_bytes)
     (output / "THIRD_PARTY_SBOM.cdx.json").write_bytes(sbom_bytes)
     (resources / "THIRD_PARTY_INVENTORY.json").write_bytes(inv_bytes)
@@ -541,6 +760,52 @@ def package(args: argparse.Namespace) -> int:
     sidecar = output / f"{archive_name}.sha256"
     sidecar.write_text(f"{archive_hash}  {archive_name}\n", encoding="utf-8")
 
+    # GPL-3.0 corresponding source: published next to the app archive (never
+    # inside it) and hashed in the release manifest. Production packaging must
+    # supply the exact pinned source tarball.
+    expected_source_name = runtime_pin["sourceArchive"]["name"]
+    if source_archive_arg:
+        source_archive_source = Path(source_archive_arg)
+        if not source_archive_source.is_file():
+            fail(f"sing-box corresponding source archive not found: {source_archive_source}")
+        if source_archive_source.name != expected_source_name:
+            fail(
+                "sing-box corresponding source archive must be named "
+                f"{expected_source_name!r} (got {source_archive_source.name!r})"
+            )
+        source_archive_data = source_archive_source.read_bytes()
+        source_archive_kind = SINGBOX_SOURCE_ARCHIVE_KIND
+    elif fake_mode:
+        source_archive_data = b"contract-test-only sing-box corresponding-source fixture\n"
+        source_archive_kind = SINGBOX_FIXTURE_KIND
+    else:
+        fail(
+            "macOS Preview packaging requires --singbox-source-archive "
+            f"({expected_source_name}: complete pinned sing-box source for GPL-3.0)"
+        )
+    if not source_archive_data:
+        fail("sing-box corresponding source archive is empty")
+    source_archive_dest = output / expected_source_name
+    source_archive_dest.write_bytes(source_archive_data)
+    source_archive_dest.chmod(0o644)
+
+    runtime_components = [
+        {
+            "name": entry["name"],
+            "kind": entry["kind"],
+            "version": entry["version"],
+            "revision": entry.get("revision"),
+            "buildTags": entry.get("buildTags"),
+            "arch": entry["arch"],
+            "sha256": entry["sha256"],
+            "bytes": entry["bytes"],
+            "path": f"{APP_NAME}.app/Contents/Resources/{entry['path']}",
+            "executable": True,
+            "license": entry["license"],
+        }
+        for entry in generated_runtime["components"]
+    ]
+
     file_records = []
     for name in names:
         path = output / name
@@ -574,6 +839,40 @@ def package(args: argparse.Namespace) -> int:
                 "sha256": sha256_bytes(gateway_host_bytes),
                 "bytes": len(gateway_host_bytes),
                 "executable": True,
+            },
+            "singboxRuntime": {
+                "path": SINGBOX_BUNDLE_PATH,
+                "kind": singbox_kind,
+                "sha256": sha256_bytes(singbox_bytes),
+                "bytes": len(singbox_bytes),
+                "executable": True,
+            },
+            "helperProgram": {
+                "path": HELPER_BUNDLE_PATH,
+                "kind": helper_kind,
+                "sha256": sha256_bytes(helper_bytes),
+                "bytes": len(helper_bytes),
+                "executable": True,
+                "plistPath": HELPER_PLIST_BUNDLE_PATH,
+                "plistSha256": sha256_bytes(helper_plist_bytes),
+                "plistBytes": len(helper_plist_bytes),
+            },
+            "bundledRuntime": {
+                "manifest": RUNTIME_MANIFEST_BUNDLE_PATH,
+                "manifestResourcePath": RUNTIME_MANIFEST_RESOURCE_PATH,
+                "manifestSha256": sha256_bytes(runtime_manifest_bytes),
+                "platform": runtime_pin["platform"],
+                "arch": runtime_pin["arch"],
+                "components": runtime_components,
+                "sourceArchive": {
+                    "name": expected_source_name,
+                    "sha256": sha256_bytes(source_archive_data),
+                    "bytes": len(source_archive_data),
+                    "revision": runtime_pin["sourceArchive"]["revision"],
+                    "upstream": runtime_pin["sourceArchive"]["upstream"],
+                    "kind": source_archive_kind,
+                },
+                "sourceOffer": "licenses/SING-BOX-SOURCE-OFFER.md",
             },
         },
         "icon": {
@@ -636,6 +935,10 @@ def package(args: argparse.Namespace) -> int:
             "unknownRegistryPackages": inventory["summary"]["unknown_registry_packages"],
             "unknownRunePackages": inventory["summary"]["unknown_rune_packages"],
             "noticeRequiredPackages": inventory["summary"]["notice_required_packages"],
+            "bundledRuntimeLicenseFiles": [
+                {"path": rel, "sha256": sha256_file(output / rel)}
+                for rel in RUNTIME_LICENSE_FILES
+            ],
         },
         "archive": {"name": archive_name, "bytes": archive.stat().st_size, "sha256": archive_hash},
         "files": file_records,
@@ -660,6 +963,104 @@ def validate_archive_entry_name(name: str) -> None:
     parts = name.split("/")
     if any(part in ("", ".", "..") for part in parts):
         fail(f"archive contains path traversal or non-canonical entry: {name!r}")
+
+
+def validate_bundled_runtime_metadata(bundle: dict, runtime_pin: dict, version: str) -> dict:
+    """Validate release-manifest runtime component/source/license metadata."""
+    singbox_meta = bundle.get("singboxRuntime")
+    if (
+        not isinstance(singbox_meta, dict)
+        or singbox_meta.get("path") != SINGBOX_BUNDLE_PATH
+        or singbox_meta.get("kind") not in allowed_singbox_kinds()
+        or singbox_meta.get("executable") is not True
+        or not isinstance(singbox_meta.get("bytes"), int)
+        or singbox_meta["bytes"] <= 0
+        or not isinstance(singbox_meta.get("sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", singbox_meta["sha256"])
+    ):
+        fail("manifest bundled sing-box runtime metadata is missing or invalid")
+    runtime_meta = bundle.get("bundledRuntime")
+    if not isinstance(runtime_meta, dict):
+        fail("manifest bundledRuntime metadata is missing")
+    if (
+        runtime_meta.get("manifest") != RUNTIME_MANIFEST_BUNDLE_PATH
+        or runtime_meta.get("manifestResourcePath") != RUNTIME_MANIFEST_RESOURCE_PATH
+    ):
+        fail("manifest bundledRuntime manifest path differs from Desktop contract")
+    if not isinstance(runtime_meta.get("manifestSha256"), str) or not re.fullmatch(
+        r"[0-9a-f]{64}", runtime_meta["manifestSha256"]
+    ):
+        fail("manifest bundledRuntime manifestSha256 is missing or invalid")
+    if (
+        runtime_meta.get("platform") != runtime_pin["platform"]
+        or runtime_meta.get("arch") != runtime_pin["arch"]
+    ):
+        fail("manifest bundledRuntime platform/arch differs from the pinned runtime")
+    if runtime_meta.get("sourceOffer") != "licenses/SING-BOX-SOURCE-OFFER.md":
+        fail("manifest bundledRuntime sourceOffer differs from Desktop contract")
+    components = runtime_meta.get("components")
+    if not isinstance(components, list):
+        fail("manifest bundledRuntime components are missing")
+    pinned_by_name = runtime_pin_components(runtime_pin)
+    entries: dict[str, dict] = {}
+    for component in components:
+        if not isinstance(component, dict):
+            fail("manifest bundledRuntime component must be an object")
+        name = component.get("name")
+        if not isinstance(name, str) or name not in pinned_by_name or name in entries:
+            fail(f"manifest bundledRuntime component name is missing/duplicate: {name!r}")
+        pinned = pinned_by_name[name]
+        expected_version = (
+            version
+            if pinned.get("versionSource") == "desktop-package"
+            else pinned["version"]
+        )
+        expected_license = {
+            key: value
+            for key, value in pinned["license"].items()
+            if key in ("id", "text", "sourceOffer", "notices")
+        }
+        if (
+            component.get("kind") != pinned["kind"]
+            or component.get("path")
+            != f"{APP_NAME}.app/Contents/Resources/{pinned['path']}"
+            or component.get("version") != expected_version
+            or component.get("arch") != runtime_pin["arch"]
+            or component.get("executable") is not True
+            or component.get("license") != expected_license
+            or not isinstance(component.get("sha256"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", component["sha256"])
+            or not isinstance(component.get("bytes"), int)
+            or component["bytes"] <= 0
+        ):
+            fail(f"manifest bundledRuntime component {name} metadata is invalid")
+        if name == "sing-box" and (
+            component.get("revision") != pinned["revision"]
+            or component.get("buildTags") != list(pinned["buildTags"])
+        ):
+            fail("manifest bundledRuntime sing-box revision/buildTags differ from the pin")
+        entries[name] = component
+    if set(entries) != set(pinned_by_name):
+        fail("manifest bundledRuntime components differ from the pinned component set")
+    # Cross-consistency between `bundledRuntime.components` and the
+    # `gatewayHostProgram`/`singboxRuntime` copies is enforced during
+    # extraction against the actual archive bytes (each metadata block must
+    # independently match the packaged file and the embedded runtime manifest).
+    source = runtime_meta.get("sourceArchive")
+    pinned_source = runtime_pin["sourceArchive"]
+    if (
+        not isinstance(source, dict)
+        or source.get("name") != pinned_source["name"]
+        or source.get("revision") != pinned_source["revision"]
+        or source.get("upstream") != pinned_source["upstream"]
+        or source.get("kind") not in allowed_source_archive_kinds()
+        or not isinstance(source.get("sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", source["sha256"])
+        or not isinstance(source.get("bytes"), int)
+        or source["bytes"] <= 0
+    ):
+        fail("manifest bundledRuntime sourceArchive metadata is missing or invalid")
+    return runtime_meta
 
 
 def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, expected_commit: str | None, signing_evidence_path: str | None) -> dict:
@@ -722,6 +1123,30 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
     host_kind = host_meta["kind"]
     host_sha256 = host_meta["sha256"]
     host_bytes = host_meta["bytes"]
+    runtime_pin = load_runtime_pin()
+    runtime_meta = validate_bundled_runtime_metadata(bundle, runtime_pin, version)
+    helper_meta = bundle.get("helperProgram")
+    if (
+        not isinstance(helper_meta, dict)
+        or helper_meta.get("path") != HELPER_BUNDLE_PATH
+        or helper_meta.get("kind") not in allowed_helper_kinds()
+        or helper_meta.get("executable") is not True
+        or not isinstance(helper_meta.get("bytes"), int)
+        or helper_meta.get("bytes", 0) <= 0
+        or not isinstance(helper_meta.get("sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", helper_meta["sha256"])
+        or helper_meta.get("plistPath") != HELPER_PLIST_BUNDLE_PATH
+        or not isinstance(helper_meta.get("plistSha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", helper_meta["plistSha256"])
+        or not isinstance(helper_meta.get("plistBytes"), int)
+        or helper_meta.get("plistBytes", 0) <= 0
+    ):
+        fail("manifest privileged helper metadata is missing or invalid")
+    helper_kind = helper_meta["kind"]
+    helper_sha256 = helper_meta["sha256"]
+    helper_bytes = helper_meta["bytes"]
+    helper_plist_sha256 = helper_meta["plistSha256"]
+    helper_plist_bytes = helper_meta["plistBytes"]
     icon_meta = manifest.get("icon")
     if not isinstance(icon_meta, dict):
         fail("manifest missing app icon metadata")
@@ -886,6 +1311,57 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
             fail("manifest file record for bundled Gateway host sidecar is missing or mismatched")
         if host_kind == GATEWAY_HOST_KIND:
             validate_macho_arm64(host_path, "bundled Gateway host sidecar")
+        helper_path = root / HELPER_BUNDLE_PATH
+        if not helper_path.is_file():
+            fail("bundled privileged helper missing from archive")
+        helper_stat = helper_path.stat()
+        if not stat.S_ISREG(helper_stat.st_mode) or not (helper_stat.st_mode & 0o111):
+            fail("bundled privileged helper is not executable after extraction")
+        if not (archive_modes.get(HELPER_BUNDLE_PATH, 0) & 0o111):
+            fail("archive privileged helper lost its executable mode")
+        if helper_stat.st_size != helper_bytes or sha256_file(helper_path) != helper_sha256:
+            fail("bundled privileged helper bytes/hash differs from manifest")
+        helper_record = next(
+            (
+                record
+                for record in records
+                if record.get("path") == HELPER_BUNDLE_PATH
+            ),
+            None,
+        )
+        if (
+            helper_record is None
+            or helper_record.get("sha256") != helper_sha256
+            or helper_record.get("bytes") != helper_bytes
+        ):
+            fail("manifest file record for bundled privileged helper is missing or mismatched")
+        if helper_kind == HELPER_KIND:
+            validate_macho_arm64(helper_path, "bundled privileged helper")
+        helper_plist_path = root / HELPER_PLIST_BUNDLE_PATH
+        if not helper_plist_path.is_file():
+            fail("bundled helper LaunchDaemon plist missing from archive")
+        helper_plist_actual = helper_plist_path.read_bytes()
+        if helper_plist_actual != render_helper_plist():
+            fail("bundled helper LaunchDaemon plist differs from the fixed helper contract")
+        if (
+            len(helper_plist_actual) != helper_plist_bytes
+            or sha256_bytes(helper_plist_actual) != helper_plist_sha256
+        ):
+            fail("bundled helper LaunchDaemon plist bytes/hash differs from manifest")
+        helper_plist_record = next(
+            (
+                record
+                for record in records
+                if record.get("path") == HELPER_PLIST_BUNDLE_PATH
+            ),
+            None,
+        )
+        if (
+            helper_plist_record is None
+            or helper_plist_record.get("sha256") != helper_plist_sha256
+            or helper_plist_record.get("bytes") != helper_plist_bytes
+        ):
+            fail("manifest file record for bundled helper plist is missing or mismatched")
         # Info.plist identity/version checks.
         info_path = root / f"{APP_NAME}.app/Contents/Info.plist"
         info = plistlib.loads(info_path.read_bytes())
@@ -924,6 +1400,91 @@ def verify_archive(artifact_dir: Path, channel: str, expected_tag: str | None, e
             fail("app icon manifest/file hash or bytes mismatch")
         # License/SBOM content checks.
         licenses_meta = manifest.get("licenses") or {}
+        # Bundled runtime: manifest, arm64 binaries, licenses and GPL source.
+        resources_dir = root / f"{APP_NAME}.app/Contents/Resources"
+        fake_mode = os.environ.get("D6H_ALLOW_FAKE_ADHOC") == "1"
+        try:
+            extracted_runtime = BUNDLED_RUNTIME.verify_bundle_resources(
+                resources_dir, runtime_pin, version, fake=fake_mode
+            )
+        except BUNDLED_RUNTIME.BundledRuntimeError as error:
+            fail(f"bundled runtime verification failed: {error}")
+        runtime_manifest_path = root / RUNTIME_MANIFEST_BUNDLE_PATH
+        if not runtime_manifest_path.is_file():
+            fail("bundled runtime manifest is missing from archive")
+        if sha256_file(runtime_manifest_path) != runtime_meta["manifestSha256"]:
+            fail("bundled runtime manifest checksum differs from release manifest")
+        records_by_path = {record["path"]: record for record in records}
+        runtime_manifest_record = records_by_path.get(RUNTIME_MANIFEST_BUNDLE_PATH)
+        if (
+            runtime_manifest_record is None
+            or runtime_manifest_record.get("sha256") != runtime_meta["manifestSha256"]
+            or runtime_manifest_record.get("bytes") != runtime_manifest_path.stat().st_size
+        ):
+            fail("manifest file record for bundled runtime manifest is missing or mismatched")
+        extracted_components = {
+            component["name"]: component for component in extracted_runtime["components"]
+        }
+        for component in runtime_meta["components"]:
+            bundle_path = component["path"]
+            component_path = root / bundle_path
+            if not component_path.is_file():
+                fail(f"manifest bundled runtime component missing from archive: {component['name']}")
+            if (
+                sha256_file(component_path) != component["sha256"]
+                or component_path.stat().st_size != component["bytes"]
+            ):
+                fail(f"bundled runtime component bytes/hash mismatch: {component['name']}")
+            record = records_by_path.get(bundle_path)
+            if (
+                record is None
+                or record.get("sha256") != component["sha256"]
+                or record.get("bytes") != component["bytes"]
+            ):
+                fail(
+                    "manifest file record for bundled runtime component is missing or "
+                    f"mismatched: {component['name']}"
+                )
+            extracted = extracted_components.get(component["name"])
+            if (
+                extracted is None
+                or extracted.get("sha256") != component["sha256"]
+                or extracted.get("bytes") != component["bytes"]
+                or extracted.get("version") != component["version"]
+            ):
+                fail(
+                    "release manifest bundledRuntime component differs from the packaged "
+                    f"runtime manifest: {component['name']}"
+                )
+        source_meta = runtime_meta["sourceArchive"]
+        source_path = artifact_dir / source_meta["name"]
+        if not source_path.is_file():
+            fail(
+                "missing bundled sing-box corresponding source archive "
+                f"{source_meta['name']}"
+            )
+        if (
+            source_path.stat().st_size != source_meta["bytes"]
+            or sha256_file(source_path) != source_meta["sha256"]
+        ):
+            fail("bundled sing-box corresponding source archive hash/bytes differs from manifest")
+        runtime_license_meta = licenses_meta.get("bundledRuntimeLicenseFiles")
+        if (
+            not isinstance(runtime_license_meta, list)
+            or [item.get("path") for item in runtime_license_meta] != RUNTIME_LICENSE_FILES
+        ):
+            fail("manifest bundledRuntimeLicenseFiles is missing or differs from Desktop contract")
+        for item in runtime_license_meta:
+            rel = item["path"]
+            root_license_path = root / rel
+            resources_license_path = resources_dir / rel
+            if not root_license_path.is_file() or not resources_license_path.is_file():
+                fail(f"bundled runtime license/source material missing: {rel}")
+            if (
+                sha256_file(root_license_path) != item.get("sha256")
+                or sha256_file(resources_license_path) != item.get("sha256")
+            ):
+                fail(f"bundled runtime license/source material tampered: {rel}")
         for item in licenses_meta.get("licenseFiles", []):
             path = root / item["path"]
             if not path.is_file() or sha256_file(path) != item["sha256"]:
@@ -1024,6 +1585,22 @@ def main() -> int:
     pkg.add_argument(
         "--gateway-host-program",
         help="arm64 minimal CLI sidecar bundled at ProxyBot.app/Contents/Resources/bin/proxybot",
+    )
+    pkg.add_argument(
+        "--singbox-program",
+        help="arm64 pinned GPL-3.0 sing-box bundled at ProxyBot.app/Contents/Resources/bin/sing-box",
+    )
+    pkg.add_argument(
+        "--helper-program",
+        help="arm64 privileged ProxyBotHelper bundled at ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper",
+    )
+    pkg.add_argument(
+        "--runtime-manifest",
+        help="runtime manifest generated by desktop/scripts/check_bundled_runtime.py generate",
+    )
+    pkg.add_argument(
+        "--singbox-source-archive",
+        help="complete pinned sing-box corresponding-source tarball published next to the app archive",
     )
     pkg.add_argument("--signing-evidence", help="rejected for preview; stable packaging is unconditionally blocked")
     pkg.set_defaults(func=package)

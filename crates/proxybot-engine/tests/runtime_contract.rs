@@ -78,6 +78,27 @@ async fn start_runtime(
     tls_port: u16,
     upstream_roots: Vec<Vec<u8>>,
 ) -> CaptureRuntime<NoHandoff> {
+    start_runtime_with_rules(
+        env,
+        engine,
+        proxy_port,
+        transparent_port,
+        tls_port,
+        upstream_roots,
+        Arc::new(RwLock::new(Rules::default())),
+    )
+    .await
+}
+
+async fn start_runtime_with_rules(
+    env: &TempEnv,
+    engine: Arc<Engine>,
+    proxy_port: u16,
+    transparent_port: u16,
+    tls_port: u16,
+    upstream_roots: Vec<Vec<u8>>,
+    rules: Arc<RwLock<Rules>>,
+) -> CaptureRuntime<NoHandoff> {
     let sink: Arc<dyn CaptureSink> = engine.clone();
     let control: Arc<dyn EngineControl> = engine.clone();
     let mut config = RuntimeConfig::new(
@@ -87,7 +108,7 @@ async fn start_runtime(
         &env.dir,
         sink,
         control,
-        Arc::new(RwLock::new(Rules::default())),
+        rules,
         Arc::new(RwLock::new(Vec::new())),
         NoHandoff,
     )
@@ -188,6 +209,84 @@ async fn proxy_http_get(proxy: SocketAddr, upstream: SocketAddr, path: &str) -> 
     let mut stream = TcpStream::connect(proxy).await.unwrap();
     let request = format!(
         "GET http://{upstream}{path} HTTP/1.1\r\nHost: {upstream}\r\nConnection: close\r\n\r\n"
+    );
+    stream.write_all(request.as_bytes()).await.unwrap();
+    read_to_end_async(&mut stream).await
+}
+
+/// Upstream that reads the full request body (Content-Length) and echoes it as
+/// the response body, so a client-side receive proves forwarding was intact.
+async fn spawn_http_echo_upstream() -> (SocketAddr, tokio::task::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let handle = tokio::spawn(async move {
+        loop {
+            let Ok((mut stream, _)) = listener.accept().await else {
+                break;
+            };
+            tokio::spawn(async move {
+                let mut buffer = Vec::new();
+                let mut chunk = [0u8; 4096];
+                let mut content_length = None;
+                loop {
+                    let n =
+                        match tokio::time::timeout(Duration::from_secs(5), stream.read(&mut chunk))
+                            .await
+                        {
+                            Ok(Ok(0)) | Ok(Err(_)) | Err(_) => break,
+                            Ok(Ok(n)) => n,
+                        };
+                    buffer.extend_from_slice(&chunk[..n]);
+                    if let Some(pos) = buffer.windows(4).position(|window| window == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&buffer[..pos]);
+                        content_length = Some(
+                            head.lines()
+                                .find_map(|line| {
+                                    let (name, value) = line.split_once(':')?;
+                                    if name.eq_ignore_ascii_case("content-length") {
+                                        value.trim().parse::<usize>().ok()
+                                    } else {
+                                        None
+                                    }
+                                })
+                                .unwrap_or(0),
+                        );
+                        if buffer.len() >= pos + 4 + content_length.unwrap_or(0) {
+                            break;
+                        }
+                    }
+                }
+                let head_end = buffer
+                    .windows(4)
+                    .position(|window| window == b"\r\n\r\n")
+                    .map(|pos| pos + 4)
+                    .unwrap_or(buffer.len());
+                let length = content_length.unwrap_or(0);
+                let body_bytes = &buffer[head_end..(head_end + length).min(buffer.len())];
+                let body = format!("echo:{}", String::from_utf8_lossy(body_bytes));
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(response.as_bytes()).await;
+                let _ = stream.shutdown().await;
+            });
+        }
+    });
+    (addr, handle)
+}
+
+async fn proxy_post_with_body(
+    proxy: SocketAddr,
+    upstream: SocketAddr,
+    path: &str,
+    body: &str,
+) -> String {
+    let mut stream = TcpStream::connect(proxy).await.unwrap();
+    let request = format!(
+        "POST http://{upstream}{path} HTTP/1.1\r\nHost: {upstream}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
     );
     stream.write_all(request.as_bytes()).await.unwrap();
     read_to_end_async(&mut stream).await
@@ -673,4 +772,259 @@ async fn runtime_tls_mitm_capture_and_restart_preserves_history() {
     assert_port_released(([127, 0, 0, 1], proxy_port).into());
     assert_port_released(([127, 0, 0, 1], transparent_port).into());
     http_upstream.abort();
+}
+
+/// MIN-99: with the runtime-only `Rules::set_metadata_only(true)` switch on,
+/// concurrent HTTP request/response bodies and WebSocket payloads are forwarded
+/// unchanged but never persisted. After flipping the shared `Rules` value off,
+/// newly captured bodies and WS payloads are persisted again. This drives the
+/// real Hudsucker proxy, capture handler, Engine store and WebSocket pipeline.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn metadata_only_concurrent_http_body_and_websocket_payloads_are_not_persisted() {
+    let env = TempEnv::new("metadata-concurrent");
+    let engine = open_engine(&env, 64);
+    let proxy_port = reserve_port();
+    let transparent_port = reserve_port();
+    let mut initial_rules = Rules::default();
+    initial_rules.set_metadata_only(true);
+    let rules = Arc::new(RwLock::new(initial_rules));
+    let mut runtime = start_runtime_with_rules(
+        &env,
+        engine.clone(),
+        proxy_port,
+        transparent_port,
+        443,
+        Vec::new(),
+        rules.clone(),
+    )
+    .await;
+
+    let http_count = 16usize;
+    let ws_count = 3usize;
+    let frames_per_ws = 12usize;
+    let (http_upstream_addr, http_upstream) = spawn_http_echo_upstream().await;
+    let mut ws_upstreams = Vec::new();
+    let mut ws_addrs = Vec::new();
+    for _ in 0..ws_count {
+        let (addr, handle) = spawn_ws_upstream().await;
+        ws_addrs.push(addr);
+        ws_upstreams.push(handle);
+    }
+
+    // Start all HTTP and WebSocket clients before awaiting any of them so
+    // requests, responses and WS frames overlap under metadata-only.
+    let mut http_tasks = Vec::new();
+    for index in 0..http_count {
+        let proxy = runtime.proxy_addr();
+        http_tasks.push(tokio::spawn(async move {
+            let path = format!("/meta-concurrent-{index}");
+            let body = format!("secret-request-body-{index}");
+            let response = proxy_post_with_body(proxy, http_upstream_addr, &path, &body).await;
+            (path, body, response)
+        }));
+    }
+    let mut ws_tasks = Vec::new();
+    for (conn, addr) in ws_addrs.iter().copied().enumerate() {
+        let proxy = runtime.proxy_addr();
+        ws_tasks.push(tokio::spawn(async move {
+            let mut ws = TcpStream::connect(proxy).await.unwrap();
+            let upgrade = format!(
+                "GET http://{addr}/ws-meta-{conn} HTTP/1.1\r\nHost: {addr}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+            );
+            ws.write_all(upgrade.as_bytes()).await.unwrap();
+            let head = read_async_http_head(&mut ws).await;
+            assert!(
+                head.starts_with("HTTP/1.1 101"),
+                "proxy refused websocket upgrade: {head}"
+            );
+            for index in 0..frames_per_ws {
+                let text = format!("meta-payload-{conn}-{index}");
+                ws.write_all(&masked_text_frame(&text)).await.unwrap();
+                let echoed = read_ws_text(&mut ws).await;
+                assert_eq!(
+                    echoed,
+                    format!("echo:{text}"),
+                    "websocket payload must be forwarded unchanged under metadata-only"
+                );
+            }
+            drop(ws);
+        }));
+    }
+
+    let mut expected_paths = Vec::new();
+    for task in http_tasks {
+        let (path, body, response) = task.await.unwrap();
+        assert!(
+            response.contains("200 OK"),
+            "HTTP forward failed under metadata-only: {response}"
+        );
+        assert!(
+            response.contains(&format!("echo:{body}")),
+            "request/response body must be forwarded unchanged under metadata-only: {response}"
+        );
+        expected_paths.push(path);
+    }
+    for task in ws_tasks {
+        task.await.unwrap();
+    }
+
+    let mut rows = Vec::new();
+    for path in &expected_paths {
+        rows.push(wait_for_row(&engine, path).await);
+    }
+    // Give any stray background persistence a moment to (not) land.
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    for row in &rows {
+        assert_eq!(row.status, Some(200));
+        let QueryResponse::Request(Some(detail)) =
+            engine.query(Query::RequestDetail { id: row.id }).unwrap()
+        else {
+            panic!("request detail {} missing", row.id);
+        };
+        assert!(
+            detail.req_body.is_none(),
+            "metadata-only must not persist a request body: {}",
+            detail.summary.path
+        );
+        assert!(
+            detail.resp_body.is_none(),
+            "metadata-only must not persist a response body: {}",
+            detail.summary.path
+        );
+        assert_eq!(detail.req_body_state, "unavailable");
+        assert!(detail
+            .resp_headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("content-type")));
+    }
+
+    let expected_frames = ws_count * frames_per_ws * 2;
+    let mut frames = Vec::new();
+    for _ in 0..1000 {
+        if let Ok(QueryResponse::WsFrames(found)) = engine.query(Query::WsFrames {
+            host: "127.0.0.1".to_string(),
+            limit: 2000,
+        }) {
+            // Size metadata comes from the real frame, so wait for every
+            // client->server and echoed server->client frame to be recorded.
+            let sized = found
+                .iter()
+                .filter(|frame| frame.size >= "meta-payload-0-0".len())
+                .count();
+            if sized >= expected_frames {
+                frames = found;
+                break;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(
+        frames
+            .iter()
+            .filter(|frame| frame.size >= "meta-payload-0-0".len())
+            .count()
+            >= expected_frames,
+        "expected at least {expected_frames} metadata-only WebSocket frames, got {}",
+        frames.len()
+    );
+    for frame in &frames {
+        assert_eq!(
+            frame.payload, "",
+            "metadata-only must not persist WebSocket payload: {frame:?}"
+        );
+        assert!(!frame.truncated);
+        assert_eq!(frame.opcode, 1);
+        assert_eq!(frame.encoding, "utf8");
+        assert!(frame.size >= "meta-payload-0-0".len());
+    }
+
+    // Flip the shared runtime setting off: default behavior restores body and
+    // WebSocket payload persistence for subsequent traffic without a restart.
+    rules.write().await.set_metadata_only(false);
+    let full_body = "full-request-body-after";
+    let response = proxy_post_with_body(
+        runtime.proxy_addr(),
+        http_upstream_addr,
+        "/full-after",
+        full_body,
+    )
+    .await;
+    assert!(response.contains(&format!("echo:{full_body}")));
+    let full_row = wait_for_row(&engine, "/full-after").await;
+    let mut full_detail = {
+        let QueryResponse::Request(detail) = engine
+            .query(Query::RequestDetail { id: full_row.id })
+            .unwrap()
+        else {
+            panic!("expected request detail");
+        };
+        detail.expect("detail")
+    };
+    for _ in 0..400 {
+        if let QueryResponse::Request(Some(detail)) = engine
+            .query(Query::RequestDetail { id: full_row.id })
+            .unwrap()
+        {
+            full_detail = detail;
+            if full_detail.resp_body.is_some() {
+                break;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(full_detail.req_body_state, "complete");
+    assert_eq!(
+        full_detail.req_body.as_ref().map(|body| body.text.as_str()),
+        Some(full_body)
+    );
+    assert_eq!(
+        full_detail.resp_body.as_ref().map(|body| body.text.clone()),
+        Some(format!("echo:{full_body}"))
+    );
+
+    let (ws_after_addr, ws_after_upstream) = spawn_ws_upstream().await;
+    let mut ws = TcpStream::connect(runtime.proxy_addr()).await.unwrap();
+    let upgrade = format!(
+        "GET http://{ws_after_addr}/ws-after HTTP/1.1\r\nHost: {ws_after_addr}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+    );
+    ws.write_all(upgrade.as_bytes()).await.unwrap();
+    let head = read_async_http_head(&mut ws).await;
+    assert!(head.starts_with("HTTP/1.1 101"), "{head}");
+    ws.write_all(&masked_text_frame("after-full-payload"))
+        .await
+        .unwrap();
+    assert_eq!(read_ws_text(&mut ws).await, "echo:after-full-payload");
+    drop(ws);
+    let mut persisted_frame = false;
+    for _ in 0..1000 {
+        if let Ok(QueryResponse::WsFrames(found)) = engine.query(Query::WsFrames {
+            host: "127.0.0.1".to_string(),
+            limit: 2000,
+        }) {
+            if found
+                .iter()
+                .any(|frame| frame.payload == "after-full-payload")
+                && found
+                    .iter()
+                    .any(|frame| frame.payload == "echo:after-full-payload")
+            {
+                persisted_frame = true;
+                break;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(
+        persisted_frame,
+        "after turning metadata-only off, WS payloads must be persisted again"
+    );
+
+    runtime.shutdown().await.unwrap();
+    let _ = engine.shutdown();
+    let _ = engine.join();
+    http_upstream.abort();
+    for handle in ws_upstreams {
+        handle.abort();
+    }
+    ws_after_upstream.abort();
 }

@@ -11,11 +11,13 @@ use crate::ca_qr::PublicCaQrModel;
 use crate::d5_models::{D5DangerousAction, DeviceFilter, GatewayTrafficModel};
 use crate::dialogs::{confirm_dialog_view, toasts_view};
 use crate::doctor::{GatewayDoctorReport, GatewayDoctorStatus, availability_text, overall_text};
-use crate::guide::{GuideModel, WIFI_ONLY_GATEWAY_NOTE, WIREGUARD_ADVANCED_NOTE};
-use crate::lan::{NO_LAN_HINT, usable_lan_ip};
+use crate::host_service::HostUiAction;
+use crate::lan::usable_lan_ip;
 use crate::navigation::NavRoute;
+use crate::product::{UserAction, UserGoal};
 use crate::redaction::RedactedText;
 use crate::theme::{ThemeMode, Tokens};
+use crate::wizard::DeviceKind;
 use proxybot_core::{GatewayFlowCountersView, TransportId};
 use rune::{Color, Cx, El, GrowthSpec, ScrollSpec, TextStyle, Tx, col, el, row, text, text_input};
 
@@ -31,7 +33,12 @@ fn brand_mark_pixels() -> &'static rune::Pixels {
     })
 }
 
-pub fn view(state: &AppState, _cx: &mut Cx<AppState>) -> El {
+pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
+    // WAI-ARIA Button pattern: Return activates the focused button just like
+    // Space and a click (Rune's AppKit default only sends Space to the focused
+    // control and reserves Return for a window default button). This applies
+    // window-wide, including the confirmation dialog and wizard controls.
+    cx.press_on_return();
     let tokens = Tokens::for_mode(if state.dark {
         ThemeMode::Dark
     } else {
@@ -60,16 +67,16 @@ pub fn view(state: &AppState, _cx: &mut Cx<AppState>) -> El {
     if !state.toasts.is_empty() {
         root = root.child(toasts_view(state, &tokens));
     }
-    if state.guide_open {
+    if state.guide_open || state.wizard_open {
         root = root
             .child(
-                el().key("guide-scrim")
+                el().key("wizard-scrim")
                     .pin(Some(0.0), Some(0.0), None, None)
                     .w_full()
                     .h_full()
                     .fill(tokens.overlay_scrim),
             )
-            .child(guide_dialog_view(state, &tokens));
+            .child(wizard_dialog_view(state, &tokens));
     }
     if let Some(dialog) = confirm_dialog_view(state, &tokens) {
         root = root
@@ -91,9 +98,9 @@ fn header_view(state: &AppState, tokens: &Tokens) -> El {
     } else {
         ThemeMode::Light
     };
-    let guide_button = button_base("guide-button", "使用指南", tokens, true, false)
+    let guide_button = button_base("guide-button", "开始使用", tokens, true, false)
         .role("button")
-        .label("打开使用指南（开始使用）")
+        .label("打开接入向导")
         .on_press(|s: &mut AppState, tx: &mut Tx| {
             s.note_input_event(tx.input_time());
             s.toggle_guide();
@@ -159,7 +166,7 @@ fn header_view(state: &AppState, tokens: &Tokens) -> El {
                         .pixels(brand_mark_pixels()),
                 )
                 .child(
-                    text("ProxyBot 原生客户端 · Rune 生产外壳")
+                    text("ProxyBot")
                         .key("app-title")
                         .font(tokens.font_title)
                         .color(tokens.base.text)
@@ -200,7 +207,7 @@ fn sidebar_view(state: &AppState, tokens: &Tokens) -> El {
                 .font(tokens.font_label)
                 .color(tokens.base.text_secondary),
         );
-    for route in NavRoute::ALL {
+    for route in NavRoute::PRIMARY {
         let selected = state.route == route;
         let fill = if selected {
             tokens.accent
@@ -236,20 +243,52 @@ fn sidebar_view(state: &AppState, tokens: &Tokens) -> El {
             );
         sidebar = sidebar.child(button);
     }
-    let stats = state.bridge_stats();
+    // Secondary, on-demand destination: advanced diagnostics is deliberately
+    // outside the five primary items.
+    let advanced_selected = state.route == NavRoute::Gateway;
+    let advanced_fill = if advanced_selected {
+        tokens.accent
+    } else {
+        tokens.base.card
+    };
+    let advanced_color = if advanced_selected {
+        tokens.accent_text
+    } else {
+        tokens.base.text_secondary
+    };
+    sidebar = sidebar
+        .child(
+            el().key("nav-advanced-divider")
+                .w_full()
+                .h(1.0)
+                .fill(tokens.base.card_border),
+        )
+        .child(
+            el().key(NavRoute::Gateway.nav_key())
+                .role("button")
+                .label("打开高级诊断（技术信息）")
+                .focusable(true)
+                .w_full()
+                .px(tokens.gap_sm)
+                .py(tokens.gap_sm)
+                .radius(tokens.radius_sm)
+                .fill(advanced_fill)
+                .border(1.0, tokens.base.card_border)
+                .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                    s.note_input_event(tx.input_time());
+                    s.navigate_to(NavRoute::Gateway);
+                })
+                .child(
+                    text("高级诊断")
+                        .font(tokens.font_body)
+                        .color(advanced_color)
+                        .truncate_fade(),
+                ),
+        );
+    let overview = state.product_overview();
     let status = format!(
-        "bridge: {} | events={} dropped={} coalesced={} peak={}\nconnection: {} | operation: {}",
-        if state.bridge_running() {
-            "running"
-        } else {
-            "stopped/closed"
-        },
-        stats.received,
-        stats.dropped_full,
-        stats.coalesced,
-        stats.peak_queue,
-        state.connection.label(),
-        state.operation.label(),
+        "服务状态：{}\n当前方式：{}",
+        overview.status_label, overview.mode_label
     );
     sidebar.child(
         text(status)
@@ -265,13 +304,15 @@ fn main_view(state: &AppState, tokens: &Tokens) -> El {
         page_reveal_shell(state, tokens)
     } else {
         match state.route {
+            NavRoute::Home => home_page(state, tokens),
             NavRoute::Traffic => traffic_page(state, tokens),
             NavRoute::Devices => devices_page(state, tokens),
+            NavRoute::Rules => rules_page(state, tokens),
             NavRoute::Gateway if state.gateway_primary_only() => {
                 gateway_page(state, tokens, GatewayPageStage::Primary)
             }
             NavRoute::Gateway => gateway_page(state, tokens, GatewayPageStage::Full),
-            NavRoute::Setup => setup_page(state, tokens),
+            NavRoute::Setup => settings_page(state, tokens),
         }
     };
     col()
@@ -1327,7 +1368,7 @@ fn traffic_list(state: &AppState, tokens: &Tokens, narrow_with_fixed_height: boo
                             .items_center()
                             .px(6.0)
                             .child(
-                                text(format!("{index:05} · 加载中 · Traffic 虚拟列表"))
+                                text(format!("{index:05} · 加载中…"))
                                     .font(row_style)
                                     .color(secondary_color)
                                     .truncate_fade(),
@@ -1344,18 +1385,49 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
         .w_full()
         .gap(tokens.gap_sm)
         .child(page_heading(state.route.title(), tokens))
+        .child(guide_page_entry(tokens, "devices"))
         .child(snapshot_banner(
             state,
             tokens,
             "devices",
             |_snapshot| {
                 format!(
-                    "{} 个设备（typed Devices 查询，含已撤销历史）",
+                    "{} 台设备（含已移除的历史记录）",
                     state.d5_devices.rows().len()
                 )
             },
-            "暂无设备（空状态）",
-        ));
+            "暂无设备；点击“添加设备”开始接入",
+        ))
+        .child(
+            row()
+                .key("devices-add-card")
+                .w_full()
+                .gap(tokens.gap_sm)
+                .items_center()
+                .justify_between()
+                .px(tokens.gap_md)
+                .py(tokens.gap_sm)
+                .radius(tokens.radius_md)
+                .fill(tokens.base.card)
+                .border(1.0, tokens.base.card_border)
+                .child(
+                    text("添加设备：选择接入目标后，应用会自动生成连接配置/二维码并处理设备密钥。")
+                        .key("devices-add-note")
+                        .font(tokens.font_label)
+                        .color(tokens.base.text)
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .wrap(),
+                )
+                .child(
+                    button_base("devices-add-button", "添加设备", tokens, true, false).on_press(
+                        |s: &mut AppState, tx: &mut Tx| {
+                            s.note_input_event(tx.input_time());
+                            s.open_wizard();
+                        },
+                    ),
+                ),
+        );
     if let Some(error) = state.d5_devices.last_error() {
         let error = RedactedText::new(error);
         content = content.child(
@@ -1368,7 +1440,7 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
     }
     content = content.child(
         text(format!(
-            "GLOBAL evidence view：{} 行 · unknown sources={} · 不显示私钥或 Peer 配置",
+            "共 {} 台设备 · {} 个未识别来源；不会在此显示私钥或连接密钥",
             state.d5_devices.rows().len(),
             state.d5_devices.unknown_source_count()
         ))
@@ -1385,10 +1457,10 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
         .flex_wrap();
     for (key, label, filter) in [
         ("all", "全部", DeviceFilter::All),
-        ("confirmed", "Confirmed", DeviceFilter::Confirmed),
-        ("inferred", "Inferred", DeviceFilter::Inferred),
-        ("unknown", "Unknown", DeviceFilter::Unknown),
-        ("revoked", "Revoked 历史", DeviceFilter::Revoked),
+        ("confirmed", "已确认", DeviceFilter::Confirmed),
+        ("inferred", "可能在线", DeviceFilter::Inferred),
+        ("unknown", "状态未知", DeviceFilter::Unknown),
+        ("revoked", "已移除", DeviceFilter::Revoked),
     ] {
         filters = filters.child(
             button_base(
@@ -1413,20 +1485,28 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
         .take(128)
     {
         let device_id = row.id.clone();
+        let transport_label = match row.transport.map(|transport| transport.as_str()) {
+            Some("singbox") => "局域网/代理",
+            Some("wireguard") => "WireGuard",
+            _ => "接入方式未知",
+        };
+        let evidence_label = match row.evidence {
+            crate::d5_models::DeviceEvidence::Confirmed => "已确认",
+            crate::d5_models::DeviceEvidence::Inferred => "可能在线",
+            crate::d5_models::DeviceEvidence::Unknown => "状态未知",
+        };
         let label = format!(
-            "{} · {} · {} · {} · {} · sessions={}",
+            "{} · {} · {} · {} · 最近活动记录 {} 次 · {}",
             row.display_name,
-            row.transport
-                .map(|transport| transport.as_str())
-                .unwrap_or("unknown"),
-            row.evidence.label(),
+            transport_label,
+            evidence_label,
             if row.revoked {
-                "revoked history"
+                "已移除"
             } else {
-                "active"
+                "使用中"
             },
-            row.id,
-            row.session_count
+            row.session_count,
+            row.id
         );
         let label_for_cell = label.clone();
         content = content.child(
@@ -1488,7 +1568,7 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
             s.request_d5_device_rename();
         });
         let revoke_id = device_id.clone();
-        let revoke = button_base("d5-device-revoke-button", "撤销设备", tokens, false, true)
+        let revoke = button_base("d5-device-revoke-button", "移除设备", tokens, false, true)
             .on_press(move |s: &mut AppState, tx: &mut Tx| {
                 s.note_input(tx.input_time());
                 s.open_d5_confirm(D5DangerousAction::RevokeDevice {
@@ -1515,15 +1595,19 @@ fn devices_page(state: &AppState, tokens: &Tokens) -> El {
                 .border(1.0, tokens.base.card_border)
                 .child(
                     text(format!(
-                        "详情 {} · {} · {} · status={} · identity={} · confidence={} · public_key_present={} · revoked_at={:?}",
-                        detail.device_id,
+                        "设备 {}（{}）· 识别：{} · 状态：{}",
                         detail.display_name,
-                        detail.evidence.label(),
-                        detail.status.as_str(),
-                        detail.identity_source,
-                        detail.confidence,
-                        detail.public_key_present,
-                        detail.revoked_at_ms
+                        detail.device_id,
+                        match detail.evidence {
+                            crate::d5_models::DeviceEvidence::Confirmed => "已确认",
+                            crate::d5_models::DeviceEvidence::Inferred => "可能在线",
+                            crate::d5_models::DeviceEvidence::Unknown => "状态未知",
+                        },
+                        if detail.revoked_at_ms.is_some() {
+                            "已移除"
+                        } else {
+                            "使用中"
+                        }
                     ))
                     .key("d5-device-detail-summary")
                     .font(tokens.font_body)
@@ -1681,9 +1765,10 @@ fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> E
             state,
             tokens,
             "gateway",
-            |_snapshot| "Gateway 状态（真实 Engine 查询）".into(),
-            "Gateway 未就绪",
-        ));
+            |_snapshot| "高级诊断状态（真实引擎查询）".into(),
+            "高级诊断尚未就绪",
+        ))
+        .child(peer_admin_card(state, tokens));
     if let Some(error) = state.d5_gateway.last_error() {
         let error = RedactedText::new(error);
         content = content.child(
@@ -1885,7 +1970,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> E
                 .wrap(),
         )
         .child(
-            text(WIFI_ONLY_GATEWAY_NOTE)
+            text("技术说明：局域网透明网关使用应用内置的网关运行组件（随安装包提供并校验），无需用户另行安装外部程序；首次使用可能需要在系统弹窗中授权后台服务。")
                 .key("gateway-wifi-prerequisites")
                 .font(tokens.font_caption)
                 .color(tokens.base.text)
@@ -1922,7 +2007,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> E
         wifi_card = wifi_card.child(checks);
     }
     wifi_card = wifi_card.child(
-        text("不可用/未知时回退：使用 HTTP 代理 + Setup/使用指南的公开 CA 二维码（不需要 root、TUN/pf 或外部 GPL-3.0 sing-box）。doctor 仅只读检查，不会启动/停止网关，也不会提权或输出密钥。")
+        text("不可用/未知时回退：使用 HTTP 代理，或修复安装后重试。doctor 仅只读检查，不会启动/停止网关，也不会提权或输出密钥。")
             .key("gateway-wifi-fallback")
             .font(tokens.font_caption)
             .color(tokens.base.text_secondary)
@@ -1951,7 +2036,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> E
                     .wrap(),
             )
             .child(
-                text(WIREGUARD_ADVANCED_NOTE)
+                text("技术说明：WireGuard 路径需要设备端安装 WireGuard 客户端并导入连接配置；正常使用不需要终端命令。")
                     .key("gateway-wireguard-advanced-note")
                     .font(tokens.font_caption)
                     .color(tokens.warning)
@@ -1980,7 +2065,7 @@ fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> E
             wireguard_advanced_card = wireguard_advanced_card.child(checks);
         }
         wireguard_advanced_card = wireguard_advanced_card.child(
-            text("高级 WireGuard 前置未满足时请回退 HTTP 代理 + 公开 CA 二维码；doctor 仅只读检查，不会启动/停止、提权或输出密钥。")
+            text("高级 WireGuard 前置未满足时请回退 HTTP 代理或修复安装；doctor 仅只读检查，不会启动/停止、提权或输出密钥。")
                 .key("gateway-wireguard-doctor-fallback")
                 .font(tokens.font_caption)
                 .color(tokens.base.text_secondary)
@@ -2040,7 +2125,10 @@ fn gateway_page(state: &AppState, tokens: &Tokens, stage: GatewayPageStage) -> E
             );
         }
     }
-    content = content.child(gateway_controls);
+    content = content
+        .child(profile_internals_card(state, tokens))
+        .child(diagnostics_card(state, tokens))
+        .child(gateway_controls);
     col()
         .key("gateway-scroll")
         .w_full()
@@ -2071,32 +2159,24 @@ fn flow_classes_text(counters: &GatewayFlowCountersView) -> String {
         .join(" ")
 }
 
-fn setup_page(state: &AppState, tokens: &Tokens) -> El {
+fn settings_page(state: &AppState, tokens: &Tokens) -> El {
     let mut content = col()
-        .key("setup-page")
+        .key("page-settings")
         .w_full()
         .gap(tokens.gap_sm)
         .child(page_heading(state.route.title(), tokens))
-        .child(guide_page_entry(tokens, "setup"))
+        .child(guide_page_entry(tokens, "settings"))
         .child(snapshot_banner(
             state,
             tokens,
-            "setup",
-            |snapshot| {
-                format!(
-                    "profile={} · schema generation={} min_reader={} max_writer={}",
-                    snapshot.profile.label,
-                    snapshot.profile.schema_generation,
-                    snapshot.profile.schema_min_reader,
-                    snapshot.profile.schema_max_writer
-                )
-            },
-            "设置加载中",
+            "settings",
+            |_snapshot| "设置已加载".into(),
+            "正在读取设置",
         ));
     if let Some(error) = state.d5_setup.last_error() {
-        let error = RedactedText::new(error);
+        let _ = error;
         content = content.child(
-            text(format!("Setup/Peer 错误（已脱敏）：{}", error.as_str()))
+            text("设置读取失败，请稍后重试；如仍失败请打开高级诊断查看原因。")
                 .key("d5-setup-error")
                 .font(tokens.font_label)
                 .color(tokens.danger)
@@ -2126,17 +2206,10 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
         .border(1.0, tokens.base.card_border)
         .child(
             text(format!(
-                "platform={} · proxy={} · transparent={} · web={} · ca={} · lan={}",
-                setup.platform,
+                "HTTP 代理端口 {} · 证书页面端口 {} · 局域网地址 {}",
                 setup.proxy_port,
-                setup.transparent_port,
-                if setup.web_port == 0 {
-                    "未监听".to_string()
-                } else {
-                    setup.web_port.to_string()
-                },
                 if setup.ca_port == 0 {
-                    "未监听".to_string()
+                    "未就绪".to_string()
                 } else {
                     setup.ca_port.to_string()
                 },
@@ -2146,61 +2219,25 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
             .font(tokens.font_label)
             .color(tokens.base.text)
             .wrap(),
+        )
+        .child(
+            text("这些地址来自正在运行的服务。需要修改端口时，请使用高级设置并在重启后生效。")
+                .key("settings-ports-note")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
         );
     if setup_lan.is_none() {
         setup_card = setup_card.child(
-            text(NO_LAN_HINT)
+            text("没有找到可用的局域网地址；请确认已连接 Wi‑Fi 或网线，或先使用 HTTP 代理。")
                 .key("setup-lan-hint")
                 .font(tokens.font_caption)
                 .color(tokens.danger)
                 .wrap(),
         );
     }
-    if let SnapshotState::Ready(snapshot) = &state.snapshot {
-        setup_card = setup_card
-            .child(
-                text(format!(
-                    "profile path={} · CA SHA-256={}",
-                    snapshot.profile.path,
-                    if snapshot.profile.ca_fingerprint_sha256.is_empty() {
-                        "unavailable"
-                    } else {
-                        snapshot.profile.ca_fingerprint_sha256.as_str()
-                    }
-                ))
-                .key("setup-profile-identity")
-                .font(tokens.font_caption)
-                .color(tokens.base.text_secondary)
-                .wrap_anywhere(),
-            )
-            .child(
-                text(snapshot.profile.ownership.clone())
-                    .key("profile-ownership")
-                    .font(tokens.font_caption)
-                    .color(tokens.base.text_secondary)
-                    .wrap(),
-            )
-            .child(
-                text(format!(
-                    "capabilities: {}",
-                    snapshot.capabilities.join(", ")
-                ))
-                .key("setup-capabilities")
-                .font(tokens.font_caption)
-                .color(tokens.base.text_secondary)
-                .wrap(),
-            );
-        for (index, notice) in snapshot.profile.notices.iter().enumerate() {
-            setup_card = setup_card.child(
-                text(format!("profile notice: {notice}"))
-                    .key(format!("setup-profile-notice-{index}"))
-                    .font(tokens.font_caption)
-                    .color(tokens.warning)
-                    .wrap_anywhere(),
-            );
-        }
-    }
     content = content.child(setup_card);
+
     let ca_visible = state.d5_setup.copy_ca_certificate().is_some();
     let mut ca_card = col()
         .key("d5-ca-card")
@@ -2213,8 +2250,13 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
         .border(1.0, tokens.base.card_border)
         .child(
             text(format!(
-                "CA：page={} · certificate_visible={}",
-                setup_ca_page_url, ca_visible
+                "证书：安装页面 {} · 证书已显示={}",
+                if setup_ca_page_url.is_empty() {
+                    "未就绪"
+                } else {
+                    setup_ca_page_url.as_str()
+                },
+                ca_visible
             ))
             .key("d5-ca-summary")
             .font(tokens.font_label)
@@ -2223,7 +2265,7 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
         );
     if setup_lan.is_none() {
         ca_card = ca_card.child(
-            text("CA 页面 URL 需要可用局域网地址；请先修复 LAN 地址/设置 PROXYBOT_LAN_IP，或使用下方“显示 CA 证书/复制 CA 证书”。")
+            text("安装证书前需要可用的局域网地址；请先连接 Wi‑Fi 或网线，或使用“显示 CA 证书”通过系统文件传递公开证书。")
                 .key("d5-ca-lan-hint")
                 .font(tokens.font_caption)
                 .color(tokens.danger)
@@ -2240,19 +2282,19 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                 .wrap_anywhere(),
         );
     }
-    let ca_show = button_base("d5-ca-show", "显示 CA 证书", tokens, false, false).on_press(
+    let ca_show = button_base("d5-ca-show", "显示证书", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
             s.note_input(tx.input_time());
             s.d5_show_ca_certificate();
         },
     );
-    let ca_copy = button_base("d5-ca-copy", "复制 CA 证书", tokens, false, false).on_press(
+    let ca_copy = button_base("d5-ca-copy", "复制证书", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
             s.note_input(tx.input_time());
             s.d5_copy_ca_to(tx);
         },
     );
-    let ca_clear = button_base("d5-ca-clear", "清理 CA 显示", tokens, false, true).on_press(
+    let ca_clear = button_base("d5-ca-clear", "清理证书显示", tokens, false, true).on_press(
         |s: &mut AppState, tx: &mut Tx| {
             s.note_input(tx.input_time());
             s.d5_clear_ca_certificate();
@@ -2269,6 +2311,87 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
     );
     content = content.child(ca_card);
 
+    // Bundled components + app-managed background service status (MIN-96/97).
+    let host_view = state.host_service_view();
+    let mut service_card = col()
+        .key("settings-service-card")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(1.0, tokens.base.card_border)
+        .child(
+            text(format!(
+                "内置组件：{} · 后台服务：{}",
+                if state.runtime_ready {
+                    "已就绪"
+                } else {
+                    "需要修复安装"
+                },
+                host_view.status_label
+            ))
+            .key("settings-runtime-status")
+            .font(tokens.font_label)
+            .color(if state.runtime_ready {
+                tokens.base.text
+            } else {
+                tokens.warning
+            })
+            .wrap(),
+        )
+        .child(
+            text(host_view.message.clone())
+                .key("settings-host-message")
+                .font(tokens.font_body)
+                .color(tokens.base.text)
+                .wrap(),
+        );
+    if let Some(primary) = host_view.primary.filter(|button| button.enabled) {
+        let action = primary.action;
+        service_card = service_card.child(
+            button_base("host-service-primary", primary.label, tokens, true, false).on_press(
+                move |s: &mut AppState, tx: &mut Tx| {
+                    s.note_input_event(tx.input_time());
+                    s.host_service_ui_action(action);
+                },
+            ),
+        );
+    }
+    if let Some(secondary) = host_view.secondary.filter(|button| button.enabled) {
+        let action = secondary.action;
+        service_card = service_card.child(
+            button_base(
+                "host-service-secondary",
+                secondary.label,
+                tokens,
+                false,
+                false,
+            )
+            .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                s.note_input_event(tx.input_time());
+                s.host_service_ui_action(action);
+            }),
+        );
+    }
+    content = content.child(service_card);
+
+    let advanced = button_base(
+        "settings-open-advanced",
+        "打开高级诊断",
+        tokens,
+        false,
+        false,
+    )
+    .on_press(|s: &mut AppState, tx: &mut Tx| {
+        s.note_input(tx.input_time());
+        s.navigate_to(NavRoute::Gateway);
+    });
+    content.child(advanced)
+}
+
+fn peer_admin_card(state: &AppState, tokens: &Tokens) -> El {
     let peer_input = text_input(&state.d5_peer_name, TextStyle::new(13.0, 400.0))
         .key("d5-peer-name-input")
         .label("新 WireGuard peer 名称")
@@ -2322,7 +2445,7 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
             .wrap(),
         )
         .child(
-            text(WIREGUARD_ADVANCED_NOTE)
+            text("技术说明：WireGuard 路径需要设备端安装 WireGuard 客户端并导入连接配置；正常使用不需要终端命令。")
                 .key("d5-peer-advanced-note")
                 .font(tokens.font_caption)
                 .color(tokens.warning)
@@ -2337,73 +2460,6 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                 .child(peer_add)
                 .child(rotate_server),
         );
-    for (index, peer) in state.d5_setup.peers().iter().take(64).enumerate() {
-        let peer_id_revoke = peer.id.clone();
-        let peer_id_reissue = peer.id.clone();
-        let peer_id_rotate = peer.id.clone();
-        let revoke = button_base(
-            &format!("d5-peer-revoke-{index}"),
-            "撤销",
-            tokens,
-            false,
-            true,
-        )
-        .on_press(move |s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
-            s.d5_peer_revoke(&peer_id_revoke);
-        });
-        let reissue = button_base(
-            &format!("d5-peer-reissue-{index}"),
-            "重新签发",
-            tokens,
-            false,
-            false,
-        )
-        .on_press(move |s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
-            s.d5_peer_reissue(&peer_id_reissue);
-        });
-        let rotate = button_base(
-            &format!("d5-peer-rotate-{index}"),
-            "轮换 key",
-            tokens,
-            false,
-            true,
-        )
-        .on_press(move |s: &mut AppState, tx: &mut Tx| {
-            s.note_input(tx.input_time());
-            s.d5_peer_rotate_key(&peer_id_rotate);
-        });
-        peer_card = peer_card.child(
-            col()
-                .key(format!("d5-peer-{index}"))
-                .w_full()
-                .gap(tokens.gap_xs)
-                .child(
-                    text(format!(
-                        "{} · {} · {:?} · tunnel={} · endpoint={} · generation={}",
-                        peer.id,
-                        peer.name,
-                        peer.status,
-                        peer.tunnel_ip,
-                        peer.issued_endpoint,
-                        peer.generation
-                    ))
-                    .font(tokens.font_body)
-                    .color(tokens.base.text)
-                    .wrap(),
-                )
-                .child(
-                    row()
-                        .gap(tokens.gap_xs)
-                        .items_center()
-                        .flex_wrap()
-                        .child(revoke)
-                        .child(reissue)
-                        .child(rotate),
-                ),
-        );
-    }
     let revealed = state.d5_setup.peer_secret_revealed();
     peer_card = peer_card.child(
         text(if revealed {
@@ -2472,8 +2528,77 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                 .wrap_anywhere(),
         );
     }
-    content = content.child(peer_card);
+    for (index, peer) in state.d5_setup.peers().iter().take(64).enumerate() {
+        let peer_id_revoke = peer.id.clone();
+        let peer_id_reissue = peer.id.clone();
+        let peer_id_rotate = peer.id.clone();
+        let revoke = button_base(
+            &format!("d5-peer-revoke-{index}"),
+            "撤销",
+            tokens,
+            false,
+            true,
+        )
+        .on_press(move |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_peer_revoke(&peer_id_revoke);
+        });
+        let reissue = button_base(
+            &format!("d5-peer-reissue-{index}"),
+            "重新签发",
+            tokens,
+            false,
+            false,
+        )
+        .on_press(move |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_peer_reissue(&peer_id_reissue);
+        });
+        let rotate = button_base(
+            &format!("d5-peer-rotate-{index}"),
+            "轮换 key",
+            tokens,
+            false,
+            true,
+        )
+        .on_press(move |s: &mut AppState, tx: &mut Tx| {
+            s.note_input(tx.input_time());
+            s.d5_peer_rotate_key(&peer_id_rotate);
+        });
+        peer_card = peer_card.child(
+            col()
+                .key(format!("d5-peer-{index}"))
+                .w_full()
+                .gap(tokens.gap_xs)
+                .child(
+                    text(format!(
+                        "{} · {} · {:?} · tunnel={} · endpoint={} · generation={}",
+                        peer.id,
+                        peer.name,
+                        peer.status,
+                        peer.tunnel_ip,
+                        peer.issued_endpoint,
+                        peer.generation
+                    ))
+                    .font(tokens.font_body)
+                    .color(tokens.base.text)
+                    .wrap(),
+                )
+                .child(
+                    row()
+                        .gap(tokens.gap_xs)
+                        .items_center()
+                        .flex_wrap()
+                        .child(revoke)
+                        .child(reissue)
+                        .child(rotate),
+                ),
+        );
+    }
+    peer_card
+}
 
+fn diagnostics_card(state: &AppState, tokens: &Tokens) -> El {
     let summary = state.diagnostics_summary();
     let diagnostics_card = col()
         .key("diagnostics-card")
@@ -2496,7 +2621,69 @@ fn setup_page(state: &AppState, tokens: &Tokens) -> El {
                 .color(tokens.base.text_secondary)
                 .wrap_anywhere(),
         );
-    content.child(diagnostics_card)
+    diagnostics_card
+}
+
+fn profile_internals_card(state: &AppState, tokens: &Tokens) -> El {
+    let mut card = col()
+        .key("setup-profile-card")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(1.0, tokens.base.card_border)
+        .child(
+            text("配置文件与运行能力（技术信息）")
+                .font(tokens.font_label)
+                .color(tokens.base.text),
+        );
+    if let SnapshotState::Ready(snapshot) = &state.snapshot {
+        card = card
+            .child(
+                text(format!(
+                    "profile path={} · CA SHA-256={}",
+                    snapshot.profile.path,
+                    if snapshot.profile.ca_fingerprint_sha256.is_empty() {
+                        "unavailable"
+                    } else {
+                        snapshot.profile.ca_fingerprint_sha256.as_str()
+                    }
+                ))
+                .key("setup-profile-identity")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap_anywhere(),
+            )
+            .child(
+                text(snapshot.profile.ownership.clone())
+                    .key("profile-ownership")
+                    .font(tokens.font_caption)
+                    .color(tokens.base.text_secondary)
+                    .wrap(),
+            )
+            .child(
+                text(format!(
+                    "capabilities: {}",
+                    snapshot.capabilities.join(", ")
+                ))
+                .key("setup-capabilities")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+            );
+        for (index, notice) in snapshot.profile.notices.iter().enumerate() {
+            card = card.child(
+                text(format!("profile notice: {notice}"))
+                    .key(format!("setup-profile-notice-{index}"))
+                    .font(tokens.font_caption)
+                    .color(tokens.warning)
+                    .wrap_anywhere(),
+            );
+        }
+    }
+    card
 }
 
 fn public_ca_qr_panel(prefix: &str, model: &PublicCaQrModel, tokens: &Tokens) -> El {
@@ -2599,11 +2786,11 @@ fn public_ca_qr_panel(prefix: &str, model: &PublicCaQrModel, tokens: &Tokens) ->
 }
 
 fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
-    let guide = GuideModel::from_state(state);
-    let open = button_base("guide-prompt-open", "打开使用指南", tokens, true, false).on_press(
+    let overview = state.product_overview();
+    let open = button_base("guide-prompt-open", "开始接入", tokens, true, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
             s.note_input_event(tx.input_time());
-            s.open_guide();
+            s.open_wizard();
         },
     );
     let dismiss = button_base("guide-prompt-dismiss", "收起", tokens, false, false).on_press(
@@ -2612,7 +2799,12 @@ fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
             s.dismiss_guide_prompt();
         },
     );
-    let proxy_compact = guide.proxy_prompt_line();
+    let facts = state.wizard_facts();
+    let address = if facts.lan_ip.trim().is_empty() {
+        "等待局域网地址".to_string()
+    } else {
+        format!("{}:{}", facts.lan_ip, facts.proxy_port)
+    };
     col()
         .key("guide-prompt")
         .w_full()
@@ -2636,10 +2828,18 @@ fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
                         .color(tokens.accent),
                 )
                 .child(
-                    text(proxy_compact)
+                    text(format!("{} · {address}", overview.mode_label))
                         .key("guide-prompt-proxy")
                         .font(tokens.font_label)
                         .color(tokens.base.text)
+                        .min_w(0.0)
+                        .truncate_fade(),
+                )
+                .child(
+                    text(overview.status_label)
+                        .key("guide-prompt-gateway")
+                        .font(tokens.font_caption)
+                        .color(tokens.base.text_secondary)
                         .min_w(0.0)
                         .truncate_fade(),
                 )
@@ -2647,25 +2847,29 @@ fn guide_prompt_card(state: &AppState, tokens: &Tokens) -> El {
                 .child(dismiss),
         )
         .child(
-            text(guide.ca_prompt_line())
-                .key("guide-prompt-ca")
-                .font(tokens.font_label)
-                .color(tokens.base.text)
-                .wrap(),
+            text(if facts.ca_available {
+                format!("证书页面：{}", facts.ca_page_url)
+            } else {
+                "证书页面尚未就绪；向导会等待后台返回真实地址。".into()
+            })
+            .key("guide-prompt-ca")
+            .font(tokens.font_label)
+            .color(tokens.base.text)
+            .wrap(),
         )
 }
 
 fn guide_page_entry(tokens: &Tokens, page: &str) -> El {
     let open = button_base(
         "guide-entry-open-button",
-        "打开使用指南",
+        "打开接入向导",
         tokens,
         true,
         false,
     )
     .on_press(|s: &mut AppState, tx: &mut Tx| {
         s.note_input_event(tx.input_time());
-        s.open_guide();
+        s.open_wizard();
     });
     row()
         .key(format!("guide-entry-{page}"))
@@ -2680,7 +2884,7 @@ fn guide_page_entry(tokens: &Tokens, page: &str) -> El {
         .fill(tokens.base.card)
         .border(2.0, tokens.accent)
         .child(
-            text("第一次使用？打开新手指南：安装 CA、设置代理、验证和停止")
+            text("第一次使用？打开接入向导：选择目标后按四步完成，无需终端或外部程序")
                 .key(format!("guide-entry-{page}-text"))
                 .font(tokens.font_label)
                 .color(tokens.base.text)
@@ -2691,41 +2895,356 @@ fn guide_page_entry(tokens: &Tokens, page: &str) -> El {
         .child(open)
 }
 
-fn guide_text(tokens: &Tokens, key: &str, value: impl Into<String>, heading: bool) -> El {
-    let value: String = value.into();
-    text(value)
-        .key(key)
-        .font(if heading {
-            tokens.font_heading
-        } else {
-            tokens.font_body
-        })
-        .color(if heading {
-            tokens.accent
-        } else {
-            tokens.base.text
-        })
-        .w_full()
-        .min_w(0.0)
-        .wrap()
-}
-
-fn guide_section(tokens: &Tokens, key: &str, title: &str, lines: Vec<El>) -> El {
-    let title_key = format!("{key}-title");
-    let mut section = col()
-        .key(key)
-        .w_full()
-        .min_w(0.0)
-        .gap(tokens.gap_xs)
-        .child(guide_text(tokens, title_key.as_str(), title, true));
-    for line in lines {
-        section = section.child(line);
+fn product_action_button(
+    key: &str,
+    label: &str,
+    tokens: &Tokens,
+    accent: bool,
+    enabled: bool,
+    on_primary: bool,
+) -> El {
+    if !enabled {
+        return text(label)
+            .key(key)
+            .font(tokens.font_label)
+            .color(tokens.base.text_secondary)
+            .wrap();
     }
-    section
+    button_base(key, label, tokens, accent, false).on_press(move |s: &mut AppState, tx: &mut Tx| {
+        s.note_input_event(tx.input_time());
+        if on_primary {
+            s.product_primary_action();
+        } else {
+            s.product_secondary_action();
+        }
+    })
 }
 
-fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
-    let guide = GuideModel::from_state(state);
+fn home_page(state: &AppState, tokens: &Tokens) -> El {
+    let overview = state.product_overview();
+    let mut content = col()
+        .key("page-home")
+        .w_full()
+        .gap(tokens.gap_md)
+        .child(page_heading(state.route.title(), tokens));
+
+    // Status card: one status, one primary action, at most one secondary.
+    let mut status_card = col()
+        .key("home-status-card")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(2.0, tokens.accent)
+        .child(
+            text(overview.status_label)
+                .key("home-status-label")
+                .font(tokens.font_title)
+                .color(tokens.base.text),
+        )
+        .child(
+            text(overview.summary.clone())
+                .key("home-status-summary")
+                .font(tokens.font_label)
+                .color(tokens.base.text)
+                .wrap(),
+        )
+        .child(
+            text(format!(
+                "当前方式：{} · {}",
+                overview.mode_label, overview.mode_explanation
+            ))
+            .key("home-mode")
+            .font(tokens.font_body)
+            .color(tokens.base.text)
+            .wrap(),
+        )
+        .child(
+            text(format!("适用范围：{}", overview.mode_requirements))
+                .key("home-mode-requirements")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+        )
+        .child(
+            text(format!(
+                "已连接设备 {} 台{} · 最近捕获：{} · 连接测试：{}",
+                overview.connected_devices,
+                if overview.device_names.is_empty() {
+                    String::new()
+                } else {
+                    format!("（{}）", overview.device_names.join("、"))
+                },
+                overview.last_capture_label,
+                overview.test.label()
+            ))
+            .key("home-facts")
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap(),
+        );
+    if let Some(issue) = overview.issue_message {
+        status_card = status_card.child(
+            text(format!(
+                "{issue} 下一步：{}",
+                overview.issue_next_action.unwrap_or("")
+            ))
+            .key("home-issue")
+            .font(tokens.font_label)
+            .color(tokens.danger)
+            .wrap(),
+        );
+    }
+    let primary = product_action_button(
+        overview.primary_action.key(),
+        overview.primary_action.label(),
+        tokens,
+        true,
+        overview.primary_enabled && overview.primary_action != UserAction::Wait,
+        true,
+    );
+    let mut actions = row()
+        .key("home-actions")
+        .gap(tokens.gap_sm)
+        .items_center()
+        .child(primary);
+    if let Some(secondary) = overview.secondary_action {
+        actions = actions.child(product_action_button(
+            secondary.key(),
+            secondary.label(),
+            tokens,
+            false,
+            true,
+            false,
+        ));
+    }
+    status_card = status_card.child(actions);
+    content = content.child(status_card);
+
+    // Goal chooser: the product selects the access mode automatically.
+    let mut goals = col()
+        .key("home-goal-card")
+        .w_full()
+        .gap(tokens.gap_xs)
+        .px(tokens.gap_md)
+        .py(tokens.gap_sm)
+        .radius(tokens.radius_md)
+        .fill(tokens.base.card)
+        .border(1.0, tokens.base.card_border)
+        .child(
+            text("你想做什么？")
+                .key("home-goal-title")
+                .font(tokens.font_heading)
+                .color(tokens.base.text),
+        )
+        .child(
+            text("选择目标后，产品会自动决定接入方式并给出四步引导。")
+                .key("home-goal-note")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+        );
+    for goal in UserGoal::ALL {
+        let selected = state.product_goal == Some(goal);
+        let key = format!("goal-{}", goal.id());
+        let label = if selected {
+            format!("{}（已选择）", goal.label())
+        } else {
+            goal.label().to_string()
+        };
+        let button = col()
+            .key(key)
+            .role("button")
+            .label(format!("选择目标：{}", goal.label()))
+            .focusable(true)
+            .w_full()
+            .min_w(0.0)
+            .px(tokens.gap_sm)
+            .py(tokens.gap_sm)
+            .radius(tokens.radius_sm)
+            .fill(if selected {
+                tokens.accent
+            } else {
+                tokens.base.bg
+            })
+            .border(1.0, tokens.base.card_border)
+            .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                s.note_input_event(tx.input_time());
+                s.select_product_goal(goal);
+            })
+            .child(
+                text(format!("{} · {}", label, goal.description()))
+                    .w_full()
+                    .min_w(0.0)
+                    .font(tokens.font_body)
+                    .color(if selected {
+                        tokens.accent_text
+                    } else {
+                        tokens.base.text
+                    })
+                    .wrap(),
+            );
+        goals = goals.child(button);
+    }
+    content = content.child(goals);
+
+    if !state.guide_prompt_dismissed && !state.guide_open && !state.wizard_open {
+        content = content.child(guide_prompt_card(state, tokens));
+    }
+    content
+}
+
+fn rules_page(state: &AppState, tokens: &Tokens) -> El {
+    let presets = state.rule_preset_views();
+    let mut content = col()
+        .key("page-rules")
+        .w_full()
+        .gap(tokens.gap_sm)
+        .child(page_heading(state.route.title(), tokens))
+        .child(
+            text("这里只提供当前运行时真正支持的规则；不支持的规则不会显示为可开启。")
+                .key("rules-note")
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+        );
+    for (index, preset) in presets.iter().enumerate() {
+        let mut row_builder = col()
+            .key(format!("rules-preset-{index}"))
+            .w_full()
+            .gap(tokens.gap_xs)
+            .px(tokens.gap_md)
+            .py(tokens.gap_sm)
+            .radius(tokens.radius_md)
+            .fill(tokens.base.card)
+            .border(1.0, tokens.base.card_border)
+            .child(
+                text(preset.name.clone())
+                    .key(format!("rules-preset-name-{index}"))
+                    .font(tokens.font_label)
+                    .color(tokens.base.text),
+            )
+            .child(
+                text(preset.description.clone())
+                    .key(format!("rules-preset-description-{index}"))
+                    .font(tokens.font_body)
+                    .color(tokens.base.text)
+                    .wrap(),
+            )
+            .child(
+                text(format!(
+                    "适用范围：{} · 限制：{}",
+                    preset.scope, preset.limits
+                ))
+                .key(format!("rules-preset-limits-{index}"))
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+            )
+            .child(
+                text(if preset.supported {
+                    format!("当前状态：{}", preset.state_label)
+                } else {
+                    format!("当前不可用：{}", preset.unavailable_reason)
+                })
+                .key(format!("rules-preset-state-{index}"))
+                .font(tokens.font_caption)
+                .color(if preset.supported {
+                    tokens.base.text_secondary
+                } else {
+                    tokens.warning
+                })
+                .wrap(),
+            );
+        if preset.supported && preset.toggleable {
+            let id = preset.id.clone();
+            let label = if preset.enabled {
+                format!("关闭：{}", preset.name)
+            } else {
+                format!("启用：{}", preset.name)
+            };
+            row_builder = row_builder.child(
+                button_base(
+                    &format!("rules-preset-toggle-{index}"),
+                    &label,
+                    tokens,
+                    false,
+                    false,
+                )
+                .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                    s.note_input_event(tx.input_time());
+                    s.toggle_rule_preset(&id);
+                }),
+            );
+        }
+        if preset.id == "device_scope" && preset.supported {
+            let options = state.device_scope_options();
+            let all_selected = matches!(
+                state.rules_presets.device_scope,
+                crate::rules_presets::DeviceScope::All
+            );
+            row_builder = row_builder.child(
+                text(if options.is_empty() {
+                    "还没有可用于透明网关的设备。先让同一 Wi‑Fi 中的设备接入，再选择它的已注册地址。"
+                        .into()
+                } else {
+                    format!("选择设备归属（找到 {} 台可用设备）", options.len())
+                })
+                .key(format!("rules-device-scope-help-{index}"))
+                .font(tokens.font_caption)
+                .color(tokens.base.text_secondary)
+                .wrap(),
+            );
+            row_builder = row_builder.child(
+                button_base(
+                    &format!("rules-device-scope-all-{index}"),
+                    if all_selected {
+                        "当前：整台设备"
+                    } else {
+                        "改为：整台设备"
+                    },
+                    tokens,
+                    all_selected,
+                    false,
+                )
+                .on_press(|s: &mut AppState, tx: &mut Tx| {
+                    s.note_input_event(tx.input_time());
+                    s.select_all_gateway_devices();
+                }),
+            );
+            for (device_index, option) in options.into_iter().enumerate() {
+                let id = option.id.clone();
+                let label = if option.selected {
+                    format!("已选择：{} · {}", option.label, option.source_ip)
+                } else {
+                    format!("选择：{} · {}", option.label, option.source_ip)
+                };
+                row_builder = row_builder.child(
+                    button_base(
+                        &format!("rules-device-scope-device-{index}-{device_index}"),
+                        &label,
+                        tokens,
+                        option.selected,
+                        false,
+                    )
+                    .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                        s.note_input_event(tx.input_time());
+                        s.toggle_gateway_device_scope(&id);
+                    }),
+                );
+            }
+        }
+        content = content.child(row_builder);
+    }
+    content
+}
+
+fn wizard_dialog_view(state: &AppState, tokens: &Tokens) -> El {
+    let Some(view) = state.wizard_view() else {
+        return col().key("wizard-missing");
+    };
     let win_w = if state.lifecycle.window_size.0 > 0.0 {
         state.lifecycle.window_size.0
     } else {
@@ -2745,120 +3264,19 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
     let modal_h = (win_h - 40.0).clamp(260.0, 660.0);
     let left = ((win_w - modal_w) / 2.0).max(0.0);
     let top = ((win_h - modal_h) / 2.0).max(0.0);
-
-    let close = button_base("guide-close-button", "关闭指南", tokens, false, false).on_press(
+    let close = button_base("wizard-close-button", "关闭", tokens, false, false).on_press(
         |s: &mut AppState, tx: &mut Tx| {
             s.note_input_event(tx.input_time());
-            s.close_guide();
+            if s.wizard_open {
+                s.close_wizard();
+            }
+            if s.guide_open {
+                s.close_guide();
+            }
         },
     );
-    let footer_close = button_base("guide-footer-close-button", "关闭指南", tokens, true, false)
-        .on_press(|s: &mut AppState, tx: &mut Tx| {
-            s.note_input_event(tx.input_time());
-            s.close_guide();
-        });
-    let status_card = col()
-        .key("guide-dynamic")
-        .w_full()
-        .min_w(0.0)
-        .gap(tokens.gap_xs)
-        .px(tokens.gap_md)
-        .py(tokens.gap_sm)
-        .radius(tokens.radius_md)
-        .fill(tokens.base.bg)
-        .border(1.0, tokens.base.card_border)
-        .child(
-            text(guide.quick_host_line())
-                .key("guide-dynamic-http")
-                .font(tokens.font_label)
-                .color(tokens.base.text)
-                .wrap(),
-        )
-        .child(
-            text(guide.quick_ca_line())
-                .key("guide-dynamic-ca")
-                .font(tokens.font_label)
-                .color(tokens.base.text)
-                .wrap(),
-        )
-        .child(
-            text("以上地址来自当前主机设置；若显示“读取中”，连接恢复后会自动更新。")
-                .key("guide-dynamic-note")
-                .font(tokens.font_caption)
-                .color(tokens.base.text_secondary)
-                .wrap(),
-        );
-
-    let quick_http_steps = guide.quick_http_steps();
-    let mut quick_http_lines = Vec::new();
-    for (index, step) in quick_http_steps.into_iter().enumerate() {
-        quick_http_lines.push(guide_text(
-            tokens,
-            &format!("guide-quick-http-{}", index + 1),
-            step,
-            false,
-        ));
-        if index == 1 {
-            quick_http_lines.push(public_ca_qr_panel("guide", &guide.public_ca, tokens));
-        }
-    }
-    let quick_http_section = guide_section(
-        tokens,
-        "guide-section-http",
-        "1. 新手先用 HTTP 代理：按这 5 步做",
-        quick_http_lines,
-    );
-
-    let mut quick_gateway_lines = Vec::new();
-    for (index, step) in guide.quick_gateway_steps().into_iter().enumerate() {
-        quick_gateway_lines.push(guide_text(
-            tokens,
-            &format!("guide-quick-gateway-{}", index + 1),
-            step,
-            false,
-        ));
-    }
-    let quick_gateway_section = guide_section(
-        tokens,
-        "guide-section-singbox",
-        "2. 只有 App 不读取代理时，才使用 Gateway",
-        quick_gateway_lines,
-    );
-
-    let help_section = guide_section(
-        tokens,
-        "guide-section-safety",
-        "3. 还不通时先检查",
-        vec![
-            guide_text(
-                tokens,
-                "guide-safety-1",
-                "没有请求：确认客户端和 Mac 在同一个 Wi‑Fi；客户端填写的是上方显示的局域网 IP 和端口；客户端代理已打开；主机防火墙允许 8088。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-troubleshooting",
-                "出现证书警告：重新安装并信任公开 CA。固定证书或不信任用户 CA 的 App 可能无法检查 HTTPS；不要关闭 TLS 安全检查。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-stop-uninstall",
-                "客户端无法联网：先把 HTTP 代理改回“关闭/无”，Gateway 则把 IPv4 改回“自动/DHCP”，然后停止主机 ProxyBot。小米/MIUI 仍异常时重启客户端。",
-                false,
-            ),
-            guide_text(
-                tokens,
-                "guide-advanced-note",
-                "WireGuard、端口、密钥和运行诊断属于高级功能，新手不需要设置。需要时再打开 Gateway 或 Setup 页面；只分享公开证书 ca.crt，绝不要分享 ca.key、peer 配置或抓包内容。",
-                false,
-            ),
-        ],
-    );
-
     let heading = row()
-        .key("guide-header")
+        .key("wizard-header")
         .w_full()
         .min_w(0.0)
         .gap(tokens.gap_sm)
@@ -2867,8 +3285,8 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
         .px(tokens.gap_lg)
         .py(tokens.gap_md)
         .child(
-            text("使用指南 · 开始使用")
-                .key("guide-title")
+            text(format!("开始使用 · {}", view.mode_label))
+                .key("wizard-title")
                 .font(tokens.font_title)
                 .color(tokens.base.text)
                 .grow(1.0)
@@ -2877,19 +3295,113 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
         )
         .child(close);
 
-    let content = col()
-        .key("guide-content")
+    let mut content = col()
+        .key("wizard-content")
         .w_full()
         .min_w(0.0)
         .gap(tokens.gap_md)
         .px(tokens.gap_lg)
         .py(tokens.gap_md)
-        .child(status_card)
-        .child(quick_http_section)
-        .child(quick_gateway_section)
-        .child(help_section);
+        .child(
+            text(format!(
+                "目标：{} · 第 {}/{} 步 · {}",
+                view.goal_label,
+                view.step_index + 1,
+                view.step_count,
+                view.footer_hint
+            ))
+            .key("wizard-summary")
+            .font(tokens.font_label)
+            .color(tokens.base.text)
+            .wrap(),
+        );
+
+    // Device selector for accurate per-device copy (Android/iOS/macOS/Windows).
+    let mut devices = row()
+        .key("wizard-devices")
+        .gap(tokens.gap_xs)
+        .items_center()
+        .flex_wrap();
+    for device in DeviceKind::ALL {
+        let selected = state
+            .wizard
+            .as_ref()
+            .is_some_and(|wizard| wizard.device == device);
+        let label = if selected {
+            format!("{}（已选择）", device.label())
+        } else {
+            device.label().to_string()
+        };
+        devices = devices.child(
+            button_base(
+                &format!("wizard-device-{}", device.id()),
+                &label,
+                tokens,
+                selected,
+                false,
+            )
+            .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                s.note_input_event(tx.input_time());
+                s.wizard_set_device(device);
+            }),
+        );
+    }
+    content = content.child(devices);
+
+    for step in &view.steps {
+        let mut card = col()
+            .key(step.key.clone())
+            .w_full()
+            .min_w(0.0)
+            .gap(tokens.gap_xs)
+            .px(tokens.gap_md)
+            .py(tokens.gap_sm)
+            .radius(tokens.radius_md)
+            .fill(tokens.base.card)
+            .border(1.0, tokens.base.card_border)
+            .child(
+                text(format!(
+                    "{}. {}（{}）",
+                    step.index + 1,
+                    step.title,
+                    step.status_label
+                ))
+                .key(format!("{}-title", step.key))
+                .font(tokens.font_label)
+                .color(tokens.base.text)
+                .wrap(),
+            );
+        for (line_index, line) in step.lines.iter().enumerate() {
+            card = card.child(
+                text(line.clone())
+                    .key(format!("{}-line-{line_index}", step.key))
+                    .font(tokens.font_body)
+                    .color(tokens.base.text)
+                    .wrap(),
+            );
+        }
+        if let Some(guidance) = &step.guidance {
+            card = card.child(
+                text(guidance.clone())
+                    .key(format!("{}-guidance", step.key))
+                    .font(tokens.font_caption)
+                    .color(tokens.warning)
+                    .wrap(),
+            );
+        }
+        content = content.child(card);
+    }
+
+    content = content.child(
+        text(view.sensitive_notice)
+            .key("wizard-sensitive-notice")
+            .font(tokens.font_caption)
+            .color(tokens.base.text_secondary)
+            .wrap(),
+    );
+
     let scroll = col()
-        .key("guide-scroll")
+        .key("wizard-scroll")
         .w_full()
         .grow(1.0)
         .min_w(0.0)
@@ -2898,18 +3410,159 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
             stick_bottom: false,
         })
         .child(content);
-    let footer = row()
-        .key("guide-footer")
+
+    let current_step = view.step_index;
+    let mut footer_row = row()
+        .key("wizard-footer")
         .w_full()
-        .justify_end()
+        .gap(tokens.gap_sm)
+        .items_center()
+        .flex_wrap()
         .px(tokens.gap_lg)
-        .py(tokens.gap_sm)
-        .child(footer_close);
+        .py(tokens.gap_sm);
+    if view.step_index > 0 && !view.finished {
+        footer_row = footer_row.child(
+            button_base("wizard-back", "上一步", tokens, false, false).on_press(
+                |s: &mut AppState, tx: &mut Tx| {
+                    s.note_input_event(tx.input_time());
+                    s.wizard_back();
+                },
+            ),
+        );
+    }
+    if !view.finished {
+        if view.paused {
+            footer_row = footer_row.child(
+                button_base("wizard-resume", "继续", tokens, true, false).on_press(
+                    |s: &mut AppState, tx: &mut Tx| {
+                        s.note_input_event(tx.input_time());
+                        s.wizard_resume();
+                    },
+                ),
+            );
+        } else {
+            footer_row = footer_row.child(
+                button_base("wizard-pause", "暂停", tokens, false, false).on_press(
+                    |s: &mut AppState, tx: &mut Tx| {
+                        s.note_input_event(tx.input_time());
+                        s.wizard_pause();
+                    },
+                ),
+            );
+        }
+        footer_row = footer_row.child(
+            button_base("wizard-retry", "重试", tokens, false, false).on_press(
+                |s: &mut AppState, tx: &mut Tx| {
+                    s.note_input_event(tx.input_time());
+                    s.wizard_retry();
+                },
+            ),
+        );
+        if current_step == 2 {
+            let test_label = if view.steps[2].primary_label == "测试连接" {
+                "测试连接"
+            } else {
+                "测试连接"
+            };
+            footer_row = footer_row.child(
+                button_base("wizard-test-primary", test_label, tokens, false, false).on_press(
+                    |s: &mut AppState, tx: &mut Tx| {
+                        s.note_input_event(tx.input_time());
+                        s.run_connection_test();
+                    },
+                ),
+            );
+            if state
+                .wizard
+                .as_ref()
+                .is_some_and(|wizard| wizard.test_completed != Some(false))
+            {
+                footer_row = footer_row.child(
+                    button_base("wizard-no-effect", "没有看到效果", tokens, false, false).on_press(
+                        |s: &mut AppState, tx: &mut Tx| {
+                            s.note_input_event(tx.input_time());
+                            s.wizard_report_no_effect();
+                        },
+                    ),
+                );
+            }
+        }
+        if current_step == 3 {
+            footer_row = footer_row.child(
+                button_base("wizard-stop-primary", "停止并恢复", tokens, true, false).on_press(
+                    |s: &mut AppState, tx: &mut Tx| {
+                        s.note_input_event(tx.input_time());
+                        s.product_primary_action();
+                    },
+                ),
+            );
+        }
+        if view.can_next {
+            let label = if current_step == 3 {
+                "完成"
+            } else {
+                view.steps[current_step].primary_label
+            };
+            footer_row = footer_row.child(
+                button_base("wizard-primary", label, tokens, true, false).on_press(
+                    |s: &mut AppState, tx: &mut Tx| {
+                        s.note_input_event(tx.input_time());
+                        s.wizard_next();
+                    },
+                ),
+            );
+        }
+        if current_step == 2 && state.product_test_label_is_passed() {
+            footer_row = footer_row.child(
+                button_base("wizard-step-done", "这一步完成了", tokens, true, false).on_press(
+                    |s: &mut AppState, tx: &mut Tx| {
+                        s.note_input_event(tx.input_time());
+                        if s.wizard_answer_test(true) {
+                            s.wizard_next();
+                        }
+                    },
+                ),
+            );
+        }
+    } else {
+        footer_row = footer_row.child(
+            button_base("wizard-finish", "完成", tokens, true, false).on_press(
+                |s: &mut AppState, tx: &mut Tx| {
+                    s.note_input_event(tx.input_time());
+                    if s.wizard_open {
+                        s.close_wizard();
+                    }
+                    if s.guide_open {
+                        s.close_guide();
+                    }
+                },
+            ),
+        );
+    }
+    footer_row = footer_row.child(
+        button_base(
+            "wizard-footer-close-button",
+            "稍后继续",
+            tokens,
+            false,
+            false,
+        )
+        .on_press(|s: &mut AppState, tx: &mut Tx| {
+            s.note_input_event(tx.input_time());
+            s.wizard_pause();
+            if s.wizard_open {
+                s.close_wizard();
+            }
+            if s.guide_open {
+                s.close_guide();
+            }
+        }),
+    );
 
     col()
-        .key("guide-modal")
+        .key("wizard-modal")
         .role("dialog")
-        .label("使用指南（开始使用）")
+        .label("接入向导")
         .w(modal_w)
         .h(modal_h)
         .min_w(0.0)
@@ -2920,9 +3573,14 @@ fn guide_dialog_view(state: &AppState, tokens: &Tokens) -> El {
         .border(2.0, tokens.accent)
         .pin(Some(left), Some(top), None, None)
         .modal(true, |s: &mut AppState| {
-            s.close_guide();
+            if s.wizard_open {
+                s.close_wizard();
+            }
+            if s.guide_open {
+                s.close_guide();
+            }
         })
         .child(heading)
         .child(scroll)
-        .child(footer)
+        .child(footer_row)
 }

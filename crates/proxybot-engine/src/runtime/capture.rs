@@ -436,12 +436,24 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
             }
 
             let (host, path, scheme) = request_target(&req);
-            let app = {
+            let (app, metadata_only) = {
                 let rules = state.rules.read().await;
-                rules.classify(&host)
+                (rules.classify(&host), rules.metadata_only())
             };
             let (head, body) = req.into_parts();
-            let (body, mut captured, mut truncated, mut req_body_state) =
+            let (body, mut captured, mut truncated, mut req_body_state) = if metadata_only {
+                // Metadata-only capture: never buffer, decode or persist the
+                // request body. Forward the original stream and headers
+                // untouched. `unavailable` is the honest state when the
+                // client declared (or may have sent) a body that the user
+                // chose not to store; `none` stays `none`.
+                let body_state = if request_body_may_exist(&head.headers, head.version) {
+                    "unavailable"
+                } else {
+                    "none"
+                };
+                (body, None, false, body_state)
+            } else {
                 match capture_body(body, &head.headers, head.version).await {
                     Ok(captured_body) => captured_body,
                     Err(error) => {
@@ -459,7 +471,8 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
                             .unwrap_or_else(|_| Response::new(Body::empty()));
                         return RequestOrResponse::Response(response);
                     }
-                };
+                }
+            };
             let mut headers = headers;
             if let Some(bytes) = captured.as_mut() {
                 if let Some(encoding) = content_encoding(&head.headers) {
@@ -547,6 +560,7 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
                 .get(CONTENT_TYPE)
                 .and_then(|value| value.to_str().ok())
                 .map(str::to_string);
+            let metadata_only = state.rules.read().await.metadata_only();
             let (parts, body) = res.into_parts();
             let response_encoding = content_encoding(&parts.headers);
 
@@ -554,10 +568,18 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
             // to MAX_BODY_BYTES for the inspector. This covers chunked responses
             // and unknown lengths without breaking large downloads. The one-shot
             // completion channel is bounded (capacity 1), matching the single
-            // final BodyCapture message TeeBody can send.
-            let (tx, mut rx) = mpsc::channel::<BodyCapture>(1);
-            let tee = TeeBody::new(body, MAX_BODY_BYTES, tx);
-            let res = Response::from_parts(parts, Body::from(tee.boxed()));
+            // final BodyCapture message TeeBody can send. In metadata-only
+            // mode the body is forwarded untouched and nothing is buffered.
+            let (res, mut body_rx) = if metadata_only {
+                (Response::from_parts(parts, body), None)
+            } else {
+                let (tx, rx) = mpsc::channel::<BodyCapture>(1);
+                let tee = TeeBody::new(body, MAX_BODY_BYTES, tx);
+                (
+                    Response::from_parts(parts, Body::from(tee.boxed())),
+                    Some(rx),
+                )
+            };
 
             let duration_ms = Some(pending.started.elapsed().as_millis() as u64);
             let captured = Captured {
@@ -590,31 +612,33 @@ impl<H: HandoffProvider> HttpHandler for CaptureHandler<H> {
             let stored_resp_headers = captured.resp_headers.clone();
             match state.store.record_request(&captured) {
                 Ok(summary) => {
-                    let store = state.store.clone();
-                    let mut headers = stored_resp_headers.clone();
-                    tokio::spawn(async move {
-                        if let Some(capture) = rx.recv().await {
-                            let mut bytes = capture.bytes;
-                            let mut truncated = capture.truncated;
-                            if let Some(encoding) = response_encoding.as_deref() {
-                                if let Some((decoded, decode_truncated)) =
-                                    decode_content(&bytes, encoding)
+                    if let Some(mut rx) = body_rx.take() {
+                        let store = state.store.clone();
+                        let mut headers = stored_resp_headers.clone();
+                        tokio::spawn(async move {
+                            if let Some(capture) = rx.recv().await {
+                                let mut bytes = capture.bytes;
+                                let mut truncated = capture.truncated;
+                                if let Some(encoding) = response_encoding.as_deref() {
+                                    if let Some((decoded, decode_truncated)) =
+                                        decode_content(&bytes, encoding)
+                                    {
+                                        bytes = decoded;
+                                        truncated |= decode_truncated;
+                                        headers.push((
+                                            "x-proxybot-decoded-from".into(),
+                                            encoding.to_string(),
+                                        ));
+                                    }
+                                }
+                                if let Err(error) = store
+                                    .update_response_body(summary.id, &bytes, truncated, &headers)
                                 {
-                                    bytes = decoded;
-                                    truncated |= decode_truncated;
-                                    headers.push((
-                                        "x-proxybot-decoded-from".into(),
-                                        encoding.to_string(),
-                                    ));
+                                    tracing::warn!(%error, "failed to persist response body");
                                 }
                             }
-                            if let Err(error) =
-                                store.update_response_body(summary.id, &bytes, truncated, &headers)
-                            {
-                                tracing::warn!(%error, "failed to persist response body");
-                            }
-                        }
-                    });
+                        });
+                    }
                 }
                 Err(error) => tracing::warn!(%error, "failed to persist captured request"),
             }
@@ -632,9 +656,15 @@ impl<H: HandoffProvider> WebSocketHandler for CaptureHandler<H> {
     ) -> impl std::future::Future<Output = Option<Message>> + Send {
         let state = self.state.clone();
         let meta = ws_meta(ctx);
-        let (opcode, size, encoding, payload, truncated) = ws_payload(&message);
+        let (opcode, size, encoding, mut payload, mut truncated) = ws_payload(&message);
 
         async move {
+            // Metadata-only: keep frame metadata (opcode, size, direction)
+            // but never persist the payload content.
+            if state.rules.read().await.metadata_only() {
+                payload.clear();
+                truncated = false;
+            }
             if let Some(meta) = meta {
                 let frame = WsFrameInput {
                     ts_ms: now_ms(),
@@ -889,21 +919,7 @@ async fn capture_body(
         .get(CONTENT_LENGTH)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse::<usize>().ok());
-    let has_content_length = headers.contains_key(CONTENT_LENGTH);
-    let has_transfer_encoding = headers.contains_key(TRANSFER_ENCODING);
-    // For HTTP/1.x, no Content-Length and no Transfer-Encoding means there is
-    // no message body. HTTP/2 can carry DATA without either header, so treat
-    // its body presence as unknown rather than claiming "no body".
-    let body_may_exist = match length {
-        Some(0) => false,
-        Some(_) => true,
-        None if has_content_length || has_transfer_encoding => true,
-        None => {
-            version != Version::HTTP_11
-                && version != Version::HTTP_10
-                && version != Version::HTTP_09
-        }
-    };
+    let body_may_exist = request_body_may_exist(headers, version);
     if !body_may_exist {
         return Ok((body, None, false, "none"));
     }
@@ -928,6 +944,29 @@ async fn capture_body(
             ))
         }
         Err(error) => Err(error.to_string()),
+    }
+}
+
+/// True when the request declares (or may carry) a message body. For
+/// HTTP/1.x, no Content-Length and no Transfer-Encoding means there is no
+/// body. HTTP/2 can carry DATA without either header, so its body presence is
+/// treated as unknown rather than claiming "no body".
+fn request_body_may_exist(headers: &hudsucker::hyper::HeaderMap, version: Version) -> bool {
+    let length = headers
+        .get(CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<usize>().ok());
+    let has_content_length = headers.contains_key(CONTENT_LENGTH);
+    let has_transfer_encoding = headers.contains_key(TRANSFER_ENCODING);
+    match length {
+        Some(0) => false,
+        Some(_) => true,
+        None if has_content_length || has_transfer_encoding => true,
+        None => {
+            version != Version::HTTP_11
+                && version != Version::HTTP_10
+                && version != Version::HTTP_09
+        }
     }
 }
 
@@ -1040,5 +1079,230 @@ mod authority_tests {
         let (decoded, truncated) = decode_content(&compressed, "gzip").unwrap();
         assert!(!truncated);
         assert_eq!(decoded, small);
+    }
+
+    #[test]
+    fn request_body_presence_detection_matches_http_semantics() {
+        let mut headers = hudsucker::hyper::HeaderMap::new();
+        assert!(!request_body_may_exist(&headers, Version::HTTP_11));
+        headers.insert(
+            CONTENT_LENGTH,
+            hudsucker::hyper::header::HeaderValue::from_static("0"),
+        );
+        assert!(!request_body_may_exist(&headers, Version::HTTP_11));
+        headers.insert(
+            CONTENT_LENGTH,
+            hudsucker::hyper::header::HeaderValue::from_static("5"),
+        );
+        assert!(request_body_may_exist(&headers, Version::HTTP_11));
+        // HTTP/2 may carry DATA without Content-Length/Transfer-Encoding.
+        assert!(request_body_may_exist(
+            &hudsucker::hyper::HeaderMap::new(),
+            Version::HTTP_2
+        ));
+    }
+
+    /// End-to-end proof that the runtime-only `Rules::set_metadata_only`
+    /// switch (set by the Desktop "only metadata" rule preset) is honored by
+    /// the real capture handler: traffic is forwarded normally, but request
+    /// and response bodies are not persisted while the switch is on, and are
+    /// persisted again (default behavior) after turning it off on the same
+    /// shared `Rules` value. WebSocket payload suppression is covered by the
+    /// metadata-only branch in `WebSocketHandler::handle_message`.
+    #[tokio::test]
+    async fn metadata_only_rule_switch_does_not_persist_bodies_but_forwards_traffic() {
+        use crate::runtime::handoff::NoHandoff;
+        use crate::runtime::server::{CaptureRuntime, EngineControl, RuntimeConfig};
+        use proxybot_core::{ListFilter, Query, QueryResponse};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::{TcpListener, TcpStream};
+
+        async fn spawn_upstream() -> std::net::SocketAddr {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            tokio::spawn(async move {
+                loop {
+                    let Ok((mut stream, _)) = listener.accept().await else {
+                        break;
+                    };
+                    tokio::spawn(async move {
+                        let mut request = Vec::new();
+                        let mut chunk = [0_u8; 2048];
+                        // Read until the request body arrives (Content-Length: 12).
+                        loop {
+                            let n = match tokio::time::timeout(
+                                std::time::Duration::from_secs(2),
+                                stream.read(&mut chunk),
+                            )
+                            .await
+                            {
+                                Ok(Ok(0)) | Ok(Err(_)) | Err(_) => break,
+                                Ok(Ok(n)) => n,
+                            };
+                            request.extend_from_slice(&chunk[..n]);
+                            if let Some(pos) =
+                                request.windows(4).position(|window| window == b"\r\n\r\n")
+                            {
+                                if request.len() >= pos + 4 + 12 {
+                                    break;
+                                }
+                            }
+                        }
+                        let body = "upstream-ok-body";
+                        let response = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        );
+                        let _ = stream.write_all(response.as_bytes()).await;
+                        let _ = stream.shutdown().await;
+                    });
+                }
+            });
+            addr
+        }
+
+        async fn proxy_post(
+            proxy: std::net::SocketAddr,
+            upstream: std::net::SocketAddr,
+            path: &str,
+        ) -> String {
+            let mut stream = TcpStream::connect(proxy).await.unwrap();
+            let request = format!(
+                "POST http://{upstream}{path} HTTP/1.1\r\nHost: {upstream}\r\nContent-Type: text/plain\r\nContent-Length: 12\r\nConnection: close\r\n\r\nrequest-body"
+            );
+            stream.write_all(request.as_bytes()).await.unwrap();
+            let mut response = Vec::new();
+            let mut chunk = [0_u8; 2048];
+            loop {
+                match tokio::time::timeout(
+                    std::time::Duration::from_millis(500),
+                    stream.read(&mut chunk),
+                )
+                .await
+                {
+                    Ok(Ok(0)) | Err(_) => break,
+                    Ok(Ok(n)) => response.extend_from_slice(&chunk[..n]),
+                    Ok(Err(_)) => break,
+                }
+            }
+            String::from_utf8_lossy(&response).into_owned()
+        }
+
+        async fn wait_row(engine: &crate::Engine, path: &str) -> proxybot_core::RequestSummary {
+            for _ in 0..400 {
+                if let Ok(QueryResponse::Requests(page)) = engine.query(Query::ListRequests {
+                    filter: ListFilter::default(),
+                    limit: 200,
+                    cursor: None,
+                }) {
+                    if let Some(row) = page.items.into_iter().find(|row| row.path == path) {
+                        return row;
+                    }
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            panic!("request path {path} was not captured");
+        }
+
+        fn detail(engine: &crate::Engine, id: i64) -> proxybot_core::RequestDetail {
+            match engine.query(Query::RequestDetail { id }) {
+                Ok(QueryResponse::Request(Some(detail))) => detail,
+                _ => panic!("request detail {id} missing"),
+            }
+        }
+
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!(
+            "proxybot-engine-metadata-capture-{}-{nanos}",
+            std::process::id()
+        ));
+        let db_path = base.with_extension("sqlite");
+        let ca_dir = base.with_extension("ca");
+        let upstream = spawn_upstream().await;
+        let engine = Arc::new(crate::Engine::open(&db_path).unwrap());
+        let sink: Arc<dyn CaptureSink> = engine.clone();
+        let control: Arc<dyn EngineControl> = engine.clone();
+        let mut initial_rules = Rules::default();
+        initial_rules.set_metadata_only(true);
+        let rules = Arc::new(RwLock::new(initial_rules));
+        let config = RuntimeConfig::new(
+            ([127, 0, 0, 1], 0).into(),
+            ([127, 0, 0, 1], 0).into(),
+            ([127, 0, 0, 1], 0).into(),
+            &ca_dir,
+            sink,
+            control,
+            rules.clone(),
+            Arc::new(RwLock::new(Vec::<String>::new())),
+            NoHandoff,
+        )
+        .with_join_timeout(std::time::Duration::from_secs(2));
+        let mut runtime = CaptureRuntime::start(config).await.unwrap();
+        let proxy = runtime.proxy_addr();
+
+        // 1. Metadata-only: bodies are forwarded but never stored.
+        let response = proxy_post(proxy, upstream, "/meta").await;
+        assert!(
+            response.contains("upstream-ok-body"),
+            "response body must still be forwarded: {response}"
+        );
+        let meta_row = wait_row(&engine, "/meta").await;
+        assert_eq!(meta_row.status, Some(200));
+        // Give any stray background persistence a moment to (not) land.
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        let meta_detail = detail(&engine, meta_row.id);
+        assert!(
+            meta_detail.req_body.is_none(),
+            "metadata-only must not persist the request body"
+        );
+        assert!(
+            meta_detail.resp_body.is_none(),
+            "metadata-only must not persist the response body"
+        );
+        assert_eq!(meta_detail.req_body_state, "unavailable");
+        // Headers remain metadata and are still stored.
+        assert!(meta_detail
+            .resp_headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("content-type")));
+
+        // 2. Flip the shared runtime setting off: default behavior restores
+        //    body persistence for subsequent requests without a restart.
+        rules.write().await.set_metadata_only(false);
+        let response = proxy_post(proxy, upstream, "/full").await;
+        assert!(response.contains("upstream-ok-body"));
+        let full_row = wait_row(&engine, "/full").await;
+        let mut full_detail = detail(&engine, full_row.id);
+        for _ in 0..200 {
+            full_detail = detail(&engine, full_row.id);
+            if full_detail.resp_body.is_some() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert_eq!(full_detail.req_body_state, "complete");
+        assert_eq!(
+            full_detail.req_body.as_ref().map(|body| body.text.as_str()),
+            Some("request-body")
+        );
+        assert_eq!(
+            full_detail
+                .resp_body
+                .as_ref()
+                .map(|body| body.text.as_str()),
+            Some("upstream-ok-body")
+        );
+
+        runtime.shutdown().await.unwrap();
+        let _ = engine.shutdown();
+        let _ = engine.join();
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", db_path.display()));
+        }
+        let _ = std::fs::remove_dir_all(&ca_dir);
     }
 }

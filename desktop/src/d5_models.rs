@@ -77,15 +77,21 @@ pub enum D5DangerousAction {
 impl D5DangerousAction {
     pub fn label(&self) -> String {
         match self {
-            Self::RevokeDevice { device_id } => format!("revoke device {device_id}"),
-            Self::DeleteDevice { device_id } => format!("delete device {device_id}"),
-            Self::GatewayStart { transport } => format!("start {}", transport.display_label()),
-            Self::GatewayStop { transport } => format!("stop {}", transport.display_label()),
-            Self::AddPeer { name } => format!("add WireGuard peer {name}"),
-            Self::RevokePeer { peer_id } => format!("revoke WireGuard peer {peer_id}"),
-            Self::ReissuePeer { peer_id } => format!("reissue WireGuard peer {peer_id}"),
-            Self::RotatePeerKey { peer_id } => format!("rotate WireGuard key for {peer_id}"),
-            Self::RotateServer => "rotate WireGuard server key".into(),
+            Self::RevokeDevice { device_id } => format!("移除设备 {device_id}"),
+            Self::DeleteDevice { device_id } => format!("删除设备记录 {device_id}"),
+            Self::GatewayStart { transport } => match transport {
+                TransportId::SingBox => "开始局域网透明网关".into(),
+                TransportId::WireGuard => "开始 WireGuard 接入".into(),
+            },
+            Self::GatewayStop { transport } => match transport {
+                TransportId::SingBox => "停止局域网透明网关".into(),
+                TransportId::WireGuard => "停止 WireGuard 接入".into(),
+            },
+            Self::AddPeer { name } => format!("添加设备连接 {name}"),
+            Self::RevokePeer { peer_id } => format!("移除设备连接 {peer_id}"),
+            Self::ReissuePeer { peer_id } => format!("重新连接设备 {peer_id}"),
+            Self::RotatePeerKey { peer_id } => format!("更新设备密钥 {peer_id}"),
+            Self::RotateServer => "更新服务端密钥".into(),
         }
     }
 }
@@ -223,7 +229,7 @@ impl DeviceRow {
     fn from_unknown_source(index: usize, source: &SourceSummary) -> Self {
         Self {
             id: format!("source:{index}:{}", source.source_type),
-            display_name: "Unregistered source".into(),
+            display_name: "未识别来源".into(),
             transport: None,
             identity_source: "unknown".into(),
             confidence: Some(Confidence::Unknown),

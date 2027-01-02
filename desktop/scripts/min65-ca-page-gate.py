@@ -177,6 +177,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--desktop-binary", type=Path)
     parser.add_argument("--gateway-host-program", type=Path)
+    parser.add_argument("--singbox-program", type=Path, help="arm64 pinned GPL-3.0 sing-box runtime")
+    parser.add_argument("--singbox-source-archive", type=Path, help="pinned sing-box corresponding-source tarball")
     parser.add_argument("--base-commit", required=True)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--tag", default="desktop-v0.0.1-preview.6")
@@ -225,9 +227,27 @@ def main() -> int:
             inventory = work / "inventory"
             inv = run([sys.executable, str(INVENTORY), "--output-dir", str(inventory), "--require-clear", "--community-release-policy", str(POLICY)], env=base_env)
             require(inv.returncode == 0 and "COMMUNITY_RELEASE_POLICY: PASS" in output(inv), f"inventory/community policy failed: {output(inv)}")
+            require(
+                args.singbox_program is not None and args.singbox_source_archive is not None,
+                "local packaging requires --singbox-program and --singbox-source-archive for the bundled runtime",
+            )
+            singbox_source = args.singbox_program.resolve()
+            source_archive = args.singbox_source_archive.resolve()
+            runtime_manifest = work / "bundled-runtime.manifest.json"
+            gen = run([
+                sys.executable, str(ROOT / "desktop/scripts/check_bundled_runtime.py"), "generate",
+                "--gateway-host-program", str(sidecar),
+                "--singbox-program", str(singbox_source),
+                "--output", str(runtime_manifest),
+                "--desktop-version", args.version,
+            ], env=base_env)
+            require(gen.returncode == 0 and "BUNDLED_RUNTIME_MANIFEST_OK" in output(gen),
+                    f"bundled runtime manifest generation failed: {output(gen)}")
             pkg = run([
                 sys.executable, str(PACKAGE), "package", "--binary", str(desktop),
                 "--gateway-host-program", str(sidecar), "--tag", args.tag, "--version", args.version,
+                "--singbox-program", str(singbox_source), "--runtime-manifest", str(runtime_manifest),
+                "--singbox-source-archive", str(source_archive),
                 "--commit", args.base_commit, "--channel", "preview", "--output-dir", str(artifact),
                 "--inventory-dir", str(inventory),
             ], env=base_env)

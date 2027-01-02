@@ -1,0 +1,23 @@
+{
+  "kind": "codex-supervisor-final-artifact-acceptance",
+  "artifactRunId": 53226852663,
+  "artifactCommit": "cdc5731dce89943da46f3f3fe2b8080b97a80a91",
+  "artifactName": "desktop-package-dryrun-macos-arm64",
+  "artifactDatabaseId": 18436904123,
+  "packagedApp": {
+    "passed": 40,
+    "failed": 0,
+    "driver": "docs/product/evidence/min95-96-round4/scripts/round4-driver.py"
+  },
+  "realDeviceHttpProxy": {
+    "model": "MI 9",
+    "android": "11",
+    "adbSerial": "f1a524f0",
+    "host": "192.168.3.207",
+    "port": 61936,
+    "beforeBrowserTrafficTotal": 2,
+    "afterBrowserTrafficTotal": 3,
+    "lastEvent": "traffic live: +1 inserted, 0 pending",
+    "phoneProxyRestored": ":0"
+  }
+}

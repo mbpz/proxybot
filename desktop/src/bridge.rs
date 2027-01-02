@@ -447,6 +447,10 @@ pub enum BridgeCommand {
     CancelOperation,
     Disconnect,
     Reconnect,
+    /// Stop the real capture/gateway runtime (restoring listeners/system state)
+    /// while keeping the UI alive; a later Reconnect reopens it. Added for the
+    /// user-facing "停止并恢复" primary action (MIN-95).
+    StopService,
     TrafficQuery(TrafficQueryRequest),
     TrafficDetail(TrafficDetailRequest),
     TrafficExport(TrafficExportRequest),
@@ -833,6 +837,13 @@ pub trait BridgeBackend: Send + 'static {
         }
     }
 
+    /// Stop the user-visible service (listeners/gateway/network state) while
+    /// keeping the backend object alive so a later reconnect can reopen it.
+    /// Must restore network state or return an honest error (never pretend).
+    fn stop_service(&mut self) -> Result<(), BridgeBackendError> {
+        Ok(())
+    }
+
     /// Explicitly stop/join backend resources (engine/runtime/lease guard) on
     /// the backend worker thread before the worker reports stopped.
     fn shutdown(&mut self) {}
@@ -914,6 +925,10 @@ impl<T: BridgeBackend + ?Sized> BridgeBackend for Box<T> {
         (**self).d5_peer_admin(command, confirmed)
     }
 
+    fn stop_service(&mut self) -> Result<(), BridgeBackendError> {
+        (**self).stop_service()
+    }
+
     fn shutdown(&mut self) {
         (**self).shutdown();
     }
@@ -925,6 +940,7 @@ enum BackendRequestKind {
     Refresh,
     Clear,
     Reconnect,
+    StopService,
     TrafficQuery(TrafficQueryRequest),
     TrafficDetail(TrafficDetailRequest),
     TrafficExport(TrafficExportRequest),
@@ -1030,6 +1046,16 @@ fn spawn_backend_worker<B: BridgeBackend>(
                         let _ = reply.send(BackendReply {
                             result: result.map(Some),
                             events,
+                            traffic: None,
+                            d5: None,
+                        });
+                    }
+                    BackendRequestKind::StopService => {
+                        let Some(b) = backend.as_mut() else { break };
+                        let result = b.stop_service();
+                        let _ = reply.send(BackendReply {
+                            result: result.map(|_| None),
+                            events: None,
                             traffic: None,
                             d5: None,
                         });
@@ -1595,6 +1621,11 @@ impl EngineBridge {
                 ConnectionState::Closing => return Err(BridgeSubmitError::Closing),
                 ConnectionState::Closed => return Err(BridgeSubmitError::Closed),
             },
+            BridgeCommand::StopService => {
+                if state != ConnectionState::Connected {
+                    return Err(BridgeSubmitError::NotConnected { state });
+                }
+            }
             BridgeCommand::CancelOperation => {
                 if self.pending_op.load(Ordering::SeqCst) == 0 {
                     return Err(BridgeSubmitError::NoOperationInProgress);
@@ -2255,6 +2286,36 @@ async fn bridge_task(
                         queue.push(BridgeEvent::D5(Box::new(
                             D5BridgeEvent::PeerAdmin(event),
                         )));
+                        wake();
+                    }
+                    BridgeCommand::StopService => {
+                        match call_backend(&backend_tx, BackendRequestKind::StopService).await {
+                            Ok(BackendReply { result: Ok(_), .. }) => {
+                                state.store(ConnectionState::Disconnected as u8, Ordering::SeqCst);
+                                queue.push(BridgeEvent::Connection {
+                                    state: ConnectionState::Disconnected,
+                                    reason: Some(RedactedText::from_trusted_safe("服务已停止")),
+                                });
+                            }
+                            Ok(BackendReply { result: Err(error), .. }) => {
+                                let message = backend_error_message(&error);
+                                queue.push(BridgeEvent::Connection {
+                                    state: ConnectionState::Connected,
+                                    reason: Some(RedactedText::new(format!(
+                                        "停止服务失败：{message}"
+                                    ))),
+                                });
+                            }
+                            Err(error) => {
+                                queue.push(BridgeEvent::Connection {
+                                    state: ConnectionState::Connected,
+                                    reason: Some(RedactedText::new(format!(
+                                        "停止服务失败：{}",
+                                        backend_error_message(&error)
+                                    ))),
+                                });
+                            }
+                        }
                         wake();
                     }
                     BridgeCommand::StressEvents { count } => {

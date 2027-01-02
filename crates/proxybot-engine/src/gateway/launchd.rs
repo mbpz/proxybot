@@ -25,6 +25,95 @@ pub struct ServiceOptions {
     pub devices: Option<PathBuf>,
 }
 
+/// Traffic policy configured into the installed launchd service plist.
+///
+/// The installed service runs with the arguments baked into its plist, so a
+/// gateway start that is delegated to launchd must compare the requested rule
+/// preset (`block_quic`, `--devices`) with what the service was installed
+/// with. Otherwise a user-facing preset would be silently ignored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstalledServicePolicy {
+    pub block_quic: bool,
+    pub devices: Option<PathBuf>,
+}
+
+impl InstalledServicePolicy {
+    /// True only when the installed service already runs with exactly the
+    /// requested policy fields.
+    pub fn matches(&self, block_quic: bool, devices: Option<&Path>) -> bool {
+        self.block_quic == block_quic && self.devices.as_deref() == devices
+    }
+}
+
+/// Parse the policy-relevant arguments from a rendered service plist.
+///
+/// Returns `None` when the plist has no parseable `ProgramArguments` array or
+/// is not the gateway service command. This is deliberately read-only and
+/// never rewrites the installed plist.
+pub fn policy_from_plist(text: &str) -> Option<InstalledServicePolicy> {
+    let args = program_arguments_from_plist(text)?;
+    // The ProgramArguments array starts with the host program path, followed
+    // by `gateway service ...`. Only the gateway service command advertises a
+    // gateway policy; any other program/command returns None.
+    let service_index = args
+        .windows(2)
+        .position(|pair| pair[0] == "gateway" && pair[1] == "service")?;
+    let mut block_quic = false;
+    let mut devices = None;
+    let mut iter = args.iter().skip(service_index + 2);
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--block-quic" => block_quic = true,
+            "--devices" => devices = iter.next().map(PathBuf::from),
+            _ => {}
+        }
+    }
+    Some(InstalledServicePolicy {
+        block_quic,
+        devices,
+    })
+}
+
+/// Extract the `<string>` entries of the plist's `ProgramArguments` array.
+fn program_arguments_from_plist(text: &str) -> Option<Vec<String>> {
+    let key = text.find("<key>ProgramArguments</key>")?;
+    let after_key = &text[key..];
+    let array_start = after_key.find("<array>")?;
+    let after_array = &after_key[array_start + "<array>".len()..];
+    let array_end = after_array.find("</array>")?;
+    let array = &after_array[..array_end];
+    let mut values = Vec::new();
+    let mut rest = array;
+    while let Some(start) = rest.find("<string>") {
+        let after_start = &rest[start + "<string>".len()..];
+        let end = after_start.find("</string>")?;
+        values.push(xml_unescape(&after_start[..end]));
+        rest = &after_start[end + "</string>".len()..];
+    }
+    if values.is_empty() {
+        None
+    } else {
+        Some(values)
+    }
+}
+
+fn xml_unescape(value: &str) -> String {
+    value
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
+}
+
+/// Read the policy configured into the installed launchd service. Returns
+/// `None` when no service is installed, the plist cannot be read, or its
+/// arguments cannot be parsed.
+pub fn installed_service_policy() -> Option<InstalledServicePolicy> {
+    let text = fs::read_to_string(PLIST_PATH).ok()?;
+    policy_from_plist(&text)
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct InstallServiceOptions {
     pub block_quic: bool,
@@ -479,6 +568,58 @@ mod tests {
                 "utun6",
             ]
         );
+    }
+
+    #[test]
+    fn installed_service_policy_is_parsed_from_rendered_plist_arguments() {
+        let args = ServiceOptions {
+            block_quic: true,
+            singbox: PathBuf::from("/opt/sing-box"),
+            tun: "utun9".into(),
+            client_ip: Some("192.0.2.10".into()),
+            devices: Some(PathBuf::from(
+                "/Users/test/profile/rules/gateway-devices.json",
+            )),
+        };
+        let plist = render_plist(Path::new("/opt/proxybot/bin/runed-cli-sidecar"), &args);
+        let parsed = policy_from_plist(&plist).expect("rendered plist parses");
+        assert!(parsed.block_quic);
+        assert_eq!(
+            parsed.devices.as_deref(),
+            Some(Path::new("/Users/test/profile/rules/gateway-devices.json"))
+        );
+        assert!(parsed.matches(
+            true,
+            Some(Path::new("/Users/test/profile/rules/gateway-devices.json"))
+        ));
+        assert!(!parsed.matches(
+            false,
+            Some(Path::new("/Users/test/profile/rules/gateway-devices.json"))
+        ));
+        assert!(!parsed.matches(true, None));
+        assert!(!parsed.matches(true, Some(Path::new("/tmp/other.json"))));
+
+        let default_args = ServiceOptions {
+            block_quic: false,
+            singbox: PathBuf::from("/opt/sing-box"),
+            tun: "utun6".into(),
+            client_ip: None,
+            devices: None,
+        };
+        let default_plist = render_plist(
+            Path::new("/opt/proxybot/bin/runed-cli-sidecar"),
+            &default_args,
+        );
+        let parsed = policy_from_plist(&default_plist).expect("default plist parses");
+        assert!(!parsed.block_quic);
+        assert_eq!(parsed.devices, None);
+        assert!(parsed.matches(false, None));
+        assert!(!parsed.matches(true, None));
+
+        // A plist for another command (or an unparseable array) never claims a
+        // policy.
+        assert!(policy_from_plist("<plist><dict><key>ProgramArguments</key><array><string>other</string></array></dict></plist>").is_none());
+        assert!(policy_from_plist("not a plist").is_none());
     }
 
     #[test]

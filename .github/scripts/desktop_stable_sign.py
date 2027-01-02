@@ -41,6 +41,19 @@ EXECUTABLE = "ProxyBot"
 ICON_NAME = "ProxyBot"
 ICON_RESOURCE = "ProxyBot.icns"
 ICON_BUNDLE_PATH = f"{BUNDLE_NAME}/Contents/Resources/{ICON_RESOURCE}"
+RUNTIME_BIN_DIR = f"{BUNDLE_NAME}/Contents/Resources/bin"
+RUNTIME_MANIFEST_PATH = f"{BUNDLE_NAME}/Contents/Resources/runtime/bundled-runtime.manifest.json"
+GATEWAY_HOST_PATH = f"{RUNTIME_BIN_DIR}/proxybot"
+SINGBOX_PATH = f"{RUNTIME_BIN_DIR}/sing-box"
+HELPER_LABEL = "com.proxybot.desktop.helper"
+HELPER_PLIST_NAME = "com.proxybot.desktop.helper.plist"
+HELPER_PROGRAM_RELATIVE = "Contents/Library/HelperTools/ProxyBotHelper"
+HELPER_PLIST_RELATIVE = f"Contents/Library/LaunchDaemons/{HELPER_PLIST_NAME}"
+HELPER_PATH = f"{BUNDLE_NAME}/{HELPER_PROGRAM_RELATIVE}"
+HELPER_PLIST_PATH = f"{BUNDLE_NAME}/{HELPER_PLIST_RELATIVE}"
+HELPER_KIND = "bundled-privileged-helper"
+HELPER_LOG_PATH = "/Library/Logs/ProxyBot/helper.log"
+SINGBOX_SOURCE_NAME = "sing-box-1.14.4-source.tar.gz"
 STABLE_TAG_RE = re.compile(r"^desktop-v([0-9]+\.[0-9]+\.[0-9]+)$")
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 RECEIPT_NAME = "stable-signing-receipt.json"
@@ -86,8 +99,47 @@ REQUIRED_ARCHIVE_FILES = [
     f"{BUNDLE_NAME}/Contents/Resources/THIRD_PARTY_LICENSES.md",
     f"{BUNDLE_NAME}/Contents/Resources/THIRD_PARTY_INVENTORY.json",
     f"{BUNDLE_NAME}/Contents/Resources/THIRD_PARTY_SBOM.cdx.json",
+    f"{BUNDLE_NAME}/Contents/Resources/licenses/SING-BOX-GPL-3.0.txt",
+    f"{BUNDLE_NAME}/Contents/Resources/licenses/SING-BOX-NOTICES.md",
+    f"{BUNDLE_NAME}/Contents/Resources/licenses/SING-BOX-SOURCE-OFFER.md",
+    GATEWAY_HOST_PATH,
+    SINGBOX_PATH,
+    HELPER_PATH,
+    HELPER_PLIST_PATH,
+    RUNTIME_MANIFEST_PATH,
+    SINGBOX_SOURCE_NAME,
     f"{BUNDLE_NAME}/Contents/_CodeSignature/CodeResources",
 ]
+
+
+def render_helper_plist() -> bytes:
+    """Fixed helper LaunchDaemon plist, byte-identical to
+    desktop/src/host_service.rs::render_helper_plist()."""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+        '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        '<plist version="1.0">\n'
+        "<dict>\n"
+        "    <key>Label</key>\n"
+        f"    <string>{HELPER_LABEL}</string>\n"
+        "    <key>BundleProgram</key>\n"
+        f"    <string>{HELPER_PROGRAM_RELATIVE}</string>\n"
+        "    <key>RunAtLoad</key>\n"
+        "    <true/>\n"
+        "    <key>KeepAlive</key>\n"
+        "    <true/>\n"
+        "    <key>ProcessType</key>\n"
+        "    <string>Interactive</string>\n"
+        "    <key>ThrottleInterval</key>\n"
+        "    <integer>5</integer>\n"
+        "    <key>StandardOutPath</key>\n"
+        f"    <string>{HELPER_LOG_PATH}</string>\n"
+        "    <key>StandardErrorPath</key>\n"
+        f"    <string>{HELPER_LOG_PATH}</string>\n"
+        "</dict>\n"
+        "</plist>\n"
+    ).encode("utf-8")
 
 
 class StableError(Exception):
@@ -368,7 +420,13 @@ def make_deterministic_tar(archive: Path, root: Path, names: list[str]) -> None:
                     info.gid = 0
                     info.uname = ""
                     info.gname = ""
-                    info.mode = 0o755 if name.endswith(f"/Contents/MacOS/{EXECUTABLE}") else 0o644
+                    executable = (
+                        name.endswith(f"/Contents/MacOS/{EXECUTABLE}")
+                        or name.endswith("/Contents/Resources/bin/proxybot")
+                        or name.endswith("/Contents/Resources/bin/sing-box")
+                        or name == HELPER_PATH
+                    )
+                    info.mode = 0o755 if executable else 0o644
                     tar.addfile(info, io.BytesIO(data))
 
 
@@ -449,8 +507,67 @@ def validate_inventory_dir(inventory_dir: Path, version: str, *, allow_test_fixt
     return inventory, sbom
 
 
+def verify_bundled_runtime(resources: Path, version: str, *, fake: bool = False) -> dict:
+    checker = DESKTOP / "scripts/check_bundled_runtime.py"
+    require(checker.is_file(), "bundled runtime verifier is missing")
+    command = [sys.executable, str(checker), "verify", "--resources-dir", str(resources),
+               "--desktop-version", version]
+    if fake:
+        command.append("--fake")
+    result = subprocess.run(
+        command,
+        capture_output=True, text=True, check=False,
+        env={**sanitized_tool_env(), "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    output = (result.stdout or "") + (result.stderr or "")
+    require(result.returncode == 0 and "BUNDLED_RUNTIME_VERIFY_OK" in output,
+            f"bundled runtime verification failed: {output.strip()[:500]}")
+    manifest = json.loads((resources / "runtime/bundled-runtime.manifest.json").read_text(encoding="utf-8"))
+    require(isinstance(manifest, dict) and isinstance(manifest.get("components"), list),
+            "bundled runtime manifest shape invalid")
+    return manifest
+
+
+def regenerate_bundled_runtime(resources: Path, version: str, *, fake: bool = False) -> dict:
+    """Regenerate the runtime manifest from signed nested binaries.
+
+    codesign embeds a signature into Mach-O executables, changing their bytes
+    and therefore their SHA-256.  The manifest copied from the pre-sign build
+    must be rebuilt from the final signed payloads before the app itself is
+    sealed, otherwise post-sign verification (and notarization) observes a
+    stale hash.  The manifest path and version are fixed and still checked
+    against the pinned component set by the runtime checker.
+    """
+    checker = DESKTOP / "scripts/check_bundled_runtime.py"
+    require(checker.is_file(), "bundled runtime generator is missing")
+    command = [
+        sys.executable, str(checker), "generate",
+        "--gateway-host-program", str(resources / "bin/proxybot"),
+        "--singbox-program", str(resources / "bin/sing-box"),
+        "--output", str(resources / "runtime/bundled-runtime.manifest.json"),
+        "--desktop-version", version,
+    ]
+    if fake:
+        command.append("--fake")
+    result = subprocess.run(
+        command,
+        capture_output=True, text=True, check=False,
+        env={**sanitized_tool_env(), "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    output = (result.stdout or "") + (result.stderr or "")
+    require(result.returncode == 0 and "BUNDLED_RUNTIME_MANIFEST_OK" in output,
+            f"bundled runtime manifest regeneration failed: {output.strip()[:500]}")
+    manifest = json.loads((resources / "runtime/bundled-runtime.manifest.json").read_text(encoding="utf-8"))
+    require(isinstance(manifest, dict) and isinstance(manifest.get("components"), list),
+            "regenerated bundled runtime manifest shape invalid")
+    return manifest
+
+
 def stage_candidate(binary: Path, inventory_dir: Path, dist_root: Path, tag: str, version: str,
-                    commit: str, replacements: list[tuple[str, str]], *, allow_test_fixture: bool = False) -> dict:
+                    commit: str, replacements: list[tuple[str, str]], *,
+                    gateway_host_program: Path, singbox_program: Path, helper_program: Path,
+                    runtime_manifest: Path, singbox_source_archive: Path,
+                    allow_test_fixture: bool = False) -> dict:
     validate_macho_arm64(binary)
     inventory, sbom = validate_inventory_dir(inventory_dir, version, allow_test_fixture=allow_test_fixture)
     require(ICON_SOURCE.is_file(), "desktop/assets/ProxyBot.icns missing")
@@ -474,6 +591,46 @@ def stage_candidate(binary: Path, inventory_dir: Path, dist_root: Path, tag: str
         rel = source.relative_to(inventory_dir / "licenses")
         copy_file(source, dist_root / "licenses" / rel)
         copy_file(source, resources / "licenses" / rel)
+    # The embedded runtime pin references distribution materials that are not
+    # Cargo dependencies (notably sing-box GPL-3.0 text/notices/source offer).
+    # They must travel at both the archive root and inside Resources, exactly
+    # where the runtime verifier and the GPL source offer say they live.
+    runtime_pin_path = DESKTOP / "runtime/bundled-runtime.pin.json"
+    require(runtime_pin_path.is_file(), "bundled runtime pin is missing")
+    runtime_pin = json.loads(runtime_pin_path.read_text(encoding="utf-8"))
+    for component in runtime_pin.get("components") or []:
+        license_info = component.get("license") or {}
+        for material_key in ("text", "sourceOffer", "notices"):
+            rel = license_info.get(material_key)
+            if not rel or rel == "LICENSE":
+                continue
+            require(isinstance(rel, str) and not rel.startswith("/") and ".." not in Path(rel).parts,
+                    f"bundled runtime license path is unsafe: {rel!r}")
+            source = DESKTOP / rel
+            require(source.is_file() and source.stat().st_size > 0,
+                    f"bundled runtime distribution material missing: {rel}")
+            copy_file(source, dist_root / rel, mode=0o644)
+            copy_file(source, resources / rel, mode=0o644)
+    for label, program in (("gateway host sidecar", gateway_host_program),
+                           ("pinned sing-box runtime", singbox_program)):
+        require(program.is_file(), f"{label} missing")
+        validate_macho_arm64(program)
+        copy_file(program, resources / "bin" / program.name, mode=0o755)
+    require((resources / "bin/proxybot").is_file() and (resources / "bin/sing-box").is_file(),
+            "bundled runtime binary names differ from the signed layout")
+    require(helper_program.is_file(), "privileged helper program missing")
+    validate_macho_arm64(helper_program)
+    copy_file(helper_program, dist_root / HELPER_PATH, mode=0o755)
+    helper_plist = dist_root / HELPER_PLIST_PATH
+    helper_plist.parent.mkdir(parents=True, exist_ok=True)
+    helper_plist.write_bytes(render_helper_plist())
+    helper_plist.chmod(0o644)
+    require(runtime_manifest.is_file(), "bundled runtime manifest missing")
+    copy_file(runtime_manifest, resources / "runtime/bundled-runtime.manifest.json", mode=0o644)
+    require(singbox_source_archive.is_file() and singbox_source_archive.name == SINGBOX_SOURCE_NAME,
+            f"corresponding-source archive missing or misnamed; expected {SINGBOX_SOURCE_NAME}")
+    copy_file(singbox_source_archive, dist_root / SINGBOX_SOURCE_NAME, mode=0o644)
+    runtime = verify_bundled_runtime(resources, version, fake=allow_test_fixture)
     info = {
         "CFBundleName": "ProxyBot",
         "CFBundleDisplayName": "ProxyBot",
@@ -507,6 +664,9 @@ def stage_candidate(binary: Path, inventory_dir: Path, dist_root: Path, tag: str
         "sbom": sbom,
         "iconSha256": sha256_bytes(icon_bytes),
         "infoPlist": info,
+        "runtimeManifest": runtime,
+        "runtimeManifestSha256": sha256_file(resources / "runtime/bundled-runtime.manifest.json"),
+        "sourceArchiveSha256": sha256_file(dist_root / SINGBOX_SOURCE_NAME),
     }
 
 
@@ -523,6 +683,11 @@ def final_status_text(tag: str, version: str, commit: str, notary_id: str, autho
 def sign_command(args: argparse.Namespace) -> int:
     parse_stable_identity(args.tag, args.version, args.commit)
     binary = Path(args.binary)
+    gateway_host_program = Path(args.gateway_host_program)
+    singbox_program = Path(args.singbox_program)
+    helper_program = Path(args.helper_program)
+    runtime_manifest = Path(args.runtime_manifest)
+    singbox_source_archive = Path(args.singbox_source_archive)
     inventory_dir = Path(args.inventory_dir)
     output_dir = Path(args.output_dir)
     for forbidden in (REPO / "minimal", REPO / "desktop/artifacts", REPO / "crates"):
@@ -552,6 +717,7 @@ def sign_command(args: argparse.Namespace) -> int:
     try:
         dist_root = work / "dist"
         dist_root.mkdir(parents=True)
+        resources = dist_root / BUNDLE_NAME / "Contents/Resources"
         replacements = [
             (str(work), "<tmp-work>"),
             (str(dist_root / BUNDLE_NAME), "<bundle>/ProxyBot.app"),
@@ -561,6 +727,11 @@ def sign_command(args: argparse.Namespace) -> int:
         ]
         inventory_info = stage_candidate(
             binary, inventory_dir, dist_root, args.tag, args.version, args.commit, replacements,
+            gateway_host_program=gateway_host_program,
+            singbox_program=singbox_program,
+            helper_program=helper_program,
+            runtime_manifest=runtime_manifest,
+            singbox_source_archive=singbox_source_archive,
             allow_test_fixture=allow_test_fixture,
         )
         # Temp keychain + credentials, always cleaned in finally.
@@ -607,12 +778,36 @@ def sign_command(args: argparse.Namespace) -> int:
             require(identity.startswith("Developer ID Application:"),
                     "signing identity must be a Developer ID Application identity")
             app = dist_root / BUNDLE_NAME
+            # Sign nested executable payloads first. Notarization rejects an
+            # archive whose embedded sidecars retain unsigned/ad-hoc signatures.
+            nested_sign_results = []
+            for nested in (
+                resources / "bin/proxybot",
+                resources / "bin/sing-box",
+                dist_root / HELPER_PATH,
+            ):
+                nested_res = tool_run([
+                    tools["codesign"], "--force", "--options", "runtime", "--timestamp",
+                    "--keychain", str(keychain), "--sign", identity, str(nested),
+                ], label=f"codesign sign {nested.name}", secrets=secrets, replacements=replacements)
+                require_tool_ok(nested_res)
+                nested_sign_results.append({
+                    "name": nested.name,
+                    "signExitCode": nested_res["returncode"],
+                    "rawOutputSha256": sha256_bytes(nested_res["text"].encode("utf-8")),
+                })
+            # Signing changes the nested Mach-O bytes, so the embedded runtime
+            # manifest must describe the signed payloads, not the pre-sign ones.
+            inventory_info["runtimeManifest"] = regenerate_bundled_runtime(
+                resources, args.version, fake=allow_test_fixture)
+            inventory_info["runtimeManifestSha256"] = sha256_file(
+                resources / "runtime/bundled-runtime.manifest.json")
             sign_res = tool_run([
                 tools["codesign"], "--force", "--options", "runtime", "--timestamp",
                 "--keychain", str(keychain), "--sign", identity, str(app),
             ], label="codesign sign", secrets=secrets, replacements=replacements)
             require_tool_ok(sign_res)
-            verify_res = tool_run([tools["codesign"], "--verify", "--strict", "--verbose=2", str(app)],
+            verify_res = tool_run([tools["codesign"], "--verify", "--deep", "--strict", "--verbose=2", str(app)],
                                   label="codesign verify", secrets=secrets, replacements=replacements)
             require_tool_ok(verify_res)
             inspect_res = tool_run([tools["codesign"], "-d", "--verbose=4", str(app)],
@@ -642,7 +837,7 @@ def sign_command(args: argparse.Namespace) -> int:
                                     label="stapler validate", secrets=secrets, replacements=replacements)
             require_tool_ok(validate_res)
             parse_stapler_validate(validate_res["text"])
-            post_staple_verify = tool_run([tools["codesign"], "--verify", "--strict", "--verbose=2", str(app)],
+            post_staple_verify = tool_run([tools["codesign"], "--verify", "--deep", "--strict", "--verbose=2", str(app)],
                                           label="codesign verify after stapler", secrets=secrets, replacements=replacements)
             require_tool_ok(post_staple_verify)
             spctl_res = tool_run([tools["spctl"], "--assess", "--type", "execute", "--verbose=4", str(app)],
@@ -711,6 +906,7 @@ def sign_command(args: argparse.Namespace) -> int:
                     "rawInspectOutput": inspect_res["text"],
                     "rawInspectOutputSha256": sha256_bytes(inspect_res["text"].encode("utf-8")),
                     "parsed": codesign_parsed,
+                    "nestedSignatures": nested_sign_results,
                 },
                 "notarytool": {
                     "executable": "xcrun notarytool",
@@ -749,7 +945,27 @@ def sign_command(args: argparse.Namespace) -> int:
             "source": {"repository": "mbpz/proxybot", "desktopDirectory": "desktop",
                        "tag": args.tag, "version": args.version, "commit": args.commit},
             "bundle": {"app": BUNDLE_NAME, "bundleId": BUNDLE_ID, "executable": EXECUTABLE,
-                       "version": args.version, "displayName": "ProxyBot"},
+                       "version": args.version, "displayName": "ProxyBot",
+                       "helperProgram": {
+                           "path": HELPER_PATH,
+                           "plistPath": HELPER_PLIST_PATH,
+                           "kind": HELPER_KIND,
+                           "sha256": sha256_file(dist_root / HELPER_PATH),
+                           "bytes": (dist_root / HELPER_PATH).stat().st_size,
+                           "executable": True,
+                           "plistSha256": sha256_file(dist_root / HELPER_PLIST_PATH),
+                           "plistBytes": (dist_root / HELPER_PLIST_PATH).stat().st_size,
+                       },
+                       "bundledRuntime": {
+                           "manifest": RUNTIME_MANIFEST_PATH,
+                           "manifestSha256": inventory_info["runtimeManifestSha256"],
+                           "components": [c.get("name") for c in inventory_info["runtimeManifest"].get("components", [])],
+                           "sourceArchive": {
+                               "path": SINGBOX_SOURCE_NAME,
+                               "bytes": (dist_root / SINGBOX_SOURCE_NAME).stat().st_size,
+                               "sha256": inventory_info["sourceArchiveSha256"],
+                           },
+                       }},
             "signing": {
                 "status": "developer-id-signed-notarized-stapled-gatekeeper-verified",
                 "receipt": RECEIPT_NAME,
@@ -920,6 +1136,20 @@ def verify_command(args: argparse.Namespace) -> int:
     # Receipt must contain real tool outputs/exit codes, never only boolean claims.
     for field in ("signExitCode", "verifyExitCode", "inspectExitCode", "verifyAfterStapleExitCode"):
         require(codesign.get(field) == 0, f"receipt codesign {field} is not 0")
+    nested_signatures = codesign.get("nestedSignatures")
+    require(isinstance(nested_signatures, list) and len(nested_signatures) == 3,
+            "receipt nested binary signature records missing")
+    nested_names = []
+    for record in nested_signatures:
+        require(isinstance(record, dict), "receipt nested binary signature record must be an object")
+        nested_names.append(record.get("name"))
+        require(record.get("signExitCode") == 0,
+                f"receipt nested binary signature failed: {record.get('name')!r}")
+        digest = record.get("rawOutputSha256")
+        require(isinstance(digest, str) and bool(re.fullmatch(r"[0-9a-f]{64}", digest)),
+                f"receipt nested binary signature digest invalid: {record.get('name')!r}")
+    require(nested_names == ["proxybot", "sing-box", "ProxyBotHelper"],
+            "receipt nested binary signature records do not match the bundled payloads")
     require(isinstance(codesign.get("rawInspectOutput"), str)
             and bool(codesign["rawInspectOutput"].strip()),
             "receipt codesign raw inspect output missing")
@@ -972,11 +1202,13 @@ def verify_command(args: argparse.Namespace) -> int:
         with tarfile.open(archive_path, "r:gz") as archive:
             members = archive.getmembers()
             names = []
+            archive_modes = {}
             for member in members:
                 require(member.isreg(), f"stable archive contains non-regular entry: {member.name}")
                 require(not member.name.startswith("/") and ".." not in Path(member.name).parts,
                         f"stable archive invalid path: {member.name}")
                 names.append(member.name)
+                archive_modes[member.name] = member.mode
             require(len(names) == len(set(names)), "stable archive contains duplicate entries")
             require(set(names) == set(manifest_map),
                     "stable archive file set differs from manifest")
@@ -999,6 +1231,42 @@ def verify_command(args: argparse.Namespace) -> int:
                 and plist.get("CFBundleIconName") == ICON_NAME,
                 "stable bundle Info.plist identity/version/icon mismatch")
         validate_macho_arm64(app / "Contents/MacOS" / EXECUTABLE)
+        validate_macho_arm64(resources / "bin/proxybot")
+        validate_macho_arm64(resources / "bin/sing-box")
+        helper_path = app / HELPER_PROGRAM_RELATIVE
+        require(helper_path.is_file(), "stable bundled privileged helper missing")
+        require(bool(archive_modes.get(HELPER_PATH, 0) & 0o111),
+                "stable archive lost privileged helper executable mode")
+        require(bool(helper_path.stat().st_mode & 0o111),
+                "stable extracted privileged helper is not executable")
+        validate_macho_arm64(helper_path)
+        helper_plist_path = app / HELPER_PLIST_RELATIVE
+        require(helper_plist_path.is_file(), "stable bundled helper LaunchDaemon plist missing")
+        require(helper_plist_path.read_bytes() == render_helper_plist(),
+                "stable bundled helper plist differs from the fixed helper contract")
+        helper_meta = bundle.get("helperProgram") or {}
+        require(
+            helper_meta.get("path") == HELPER_PATH
+            and helper_meta.get("plistPath") == HELPER_PLIST_PATH
+            and helper_meta.get("kind") == HELPER_KIND
+            and helper_meta.get("executable") is True
+            and helper_meta.get("sha256") == sha256_file(helper_path)
+            and helper_meta.get("bytes") == helper_path.stat().st_size
+            and helper_meta.get("plistSha256") == sha256_file(helper_plist_path)
+            and helper_meta.get("plistBytes") == helper_plist_path.stat().st_size,
+            "stable privileged helper metadata binding mismatch",
+        )
+        verify_bundled_runtime(resources, args.version, fake=allow_test_fixture)
+        bundled = bundle.get("bundledRuntime") or {}
+        require(bundled.get("manifest") == RUNTIME_MANIFEST_PATH
+                and bundled.get("manifestSha256") == sha256_file(resources / "runtime/bundled-runtime.manifest.json"),
+                "stable bundled-runtime manifest binding mismatch")
+        source_info = bundled.get("sourceArchive") or {}
+        source_path = tmp / SINGBOX_SOURCE_NAME
+        require(source_info.get("path") == SINGBOX_SOURCE_NAME
+                and source_info.get("bytes") == source_path.stat().st_size
+                and source_info.get("sha256") == sha256_file(source_path),
+                "stable bundled-runtime corresponding-source binding mismatch")
         icon_path = app / "Contents/Resources" / ICON_RESOURCE
         validate_icns(icon_path.read_bytes())
         require(manifest.get("icon", {}).get("sha256") == sha256_file(icon_path)
@@ -1033,7 +1301,7 @@ def verify_command(args: argparse.Namespace) -> int:
             raise StableError(f"stable license/notice bundle integrity failed: {error}") from error
         # Re-check non-secret macOS verification tools on the extracted stapled app.
         replacements = [(str(tmp), "<verify-tmp>")]
-        verify_res = tool_run([trusted_tools["codesign"], "--verify", "--strict", "--verbose=2", str(app)],
+        verify_res = tool_run([trusted_tools["codesign"], "--verify", "--deep", "--strict", "--verbose=2", str(app)],
                               label="codesign verify recheck", secrets=[], replacements=replacements)
         require_tool_ok(verify_res)
         inspect_res = tool_run([trusted_tools["codesign"], "-d", "--verbose=4", str(app)],
@@ -1067,6 +1335,11 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sign = sub.add_parser("sign", help="credential-gated stable sign/notarize/staple/Gatekeeper dry-run")
     sign.add_argument("--binary", required=True)
+    sign.add_argument("--gateway-host-program", required=True)
+    sign.add_argument("--singbox-program", required=True)
+    sign.add_argument("--helper-program", required=True)
+    sign.add_argument("--runtime-manifest", required=True)
+    sign.add_argument("--singbox-source-archive", required=True)
     sign.add_argument("--inventory-dir", required=True)
     sign.add_argument("--tag", required=True)
     sign.add_argument("--version", required=True)

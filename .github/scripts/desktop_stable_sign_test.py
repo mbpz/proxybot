@@ -20,11 +20,15 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from desktop_stable_sign_functional_test import build_fixtures
+
 SIGN_SCRIPT = ROOT / ".github/scripts/desktop_stable_sign.py"
 INVENTORY = ROOT / ".github/scripts/desktop_release_inventory.py"
 PACKAGE = ROOT / ".github/scripts/desktop_release_package.py"
@@ -370,9 +374,15 @@ def main() -> int:
         import struct
         binary.write_bytes(struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 0, 0, 0, 0))
         binary.chmod(0o755)
+        fixtures = build_fixtures(tmp / "runtime-fixtures")
+        host_program = fixtures["host"]
+        singbox_program = fixtures["singbox"]
+        helper_program = fixtures["helper"]
+        runtime_manifest = fixtures["manifest"]
+        source_archive = fixtures["source_archive"]
         commit = "0123456789abcdef0123456789abcdef01234567"
-        tag = "desktop-v0.0.1"
-        version = "0.0.1"
+        tag = "desktop-v0.0.2"
+        version = "0.0.2"
 
         def record(name: str, passed: bool, detail: str = "") -> None:
             results.append({"name": name, "passed": passed, "detail": detail})
@@ -396,6 +406,11 @@ def main() -> int:
                 env["PATH"] = str(path_fakebin)
             proc = run([sys.executable, str(SIGN_SCRIPT), "sign",
                         "--binary", str(binary), "--inventory-dir", str(inventory_dir),
+                        "--gateway-host-program", str(host_program),
+                        "--singbox-program", str(singbox_program),
+                        "--helper-program", str(helper_program),
+                        "--runtime-manifest", str(runtime_manifest),
+                        "--singbox-source-archive", str(source_archive),
                         "--tag", tag, "--version", version, "--commit", commit,
                         "--output-dir", str(out_dir), "--notary-timeout-seconds", "1",
                         "--test-only-fake-tool-dir", str(path_fakebin)], env, timeout=timeout)
@@ -460,7 +475,7 @@ def main() -> int:
         receipt = json.loads((out_dir / "stable-signing-receipt.json").read_text(encoding="utf-8"))
         archive_name = manifest["archive"]["name"]
         archive = out_dir / archive_name
-        require(archive_name == "proxybot-desktop-0.0.1-stable-macos-arm64.tar.gz",
+        require(archive_name == "proxybot-desktop-0.0.2-stable-macos-arm64.tar.gz",
                 f"stable archive name wrong: {archive_name}")
         require(manifest["release"]["channel"] == "stable" and manifest["release"]["preview"] is False,
                 "stable manifest release channel/preview wrong")
@@ -468,6 +483,48 @@ def main() -> int:
         require(receipt["artifact"]["sha256"] == sha256_file(archive), "receipt not bound to final archive sha")
         require(receipt["artifact"]["bytes"] == archive.stat().st_size, "receipt archive bytes mismatch")
         require(receipt["tools"]["notarytool"]["parsed"]["status"] == "Accepted", "fake notary status not recorded")
+        nested_receipt = receipt["tools"]["codesign"].get("nestedSignatures")
+        require(
+            isinstance(nested_receipt, list)
+            and [item.get("name") for item in nested_receipt]
+            == ["proxybot", "sing-box", "ProxyBotHelper"],
+            f"nested signature records missing helper/order: {nested_receipt!r}",
+        )
+        helper_rel = "ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper"
+        helper_plist_rel = (
+            "ProxyBot.app/Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist"
+        )
+        helper_meta = manifest["bundle"].get("helperProgram") or {}
+        manifest_records = {record["path"]: record for record in manifest["files"]}
+        with tarfile.open(archive, "r:gz") as handle:
+            archive_members = {member.name: member for member in handle.getmembers()}
+        require(
+            helper_meta.get("path") == helper_rel
+            and helper_meta.get("plistPath") == helper_plist_rel
+            and helper_meta.get("kind") == "bundled-privileged-helper"
+            and helper_meta.get("executable") is True
+            and isinstance(helper_meta.get("sha256"), str)
+            and len(helper_meta["sha256"]) == 64
+            and isinstance(helper_meta.get("bytes"), int)
+            and helper_meta["bytes"] > 0
+            and isinstance(helper_meta.get("plistSha256"), str)
+            and len(helper_meta["plistSha256"]) == 64
+            and isinstance(helper_meta.get("plistBytes"), int)
+            and helper_meta["plistBytes"] > 0,
+            f"stable manifest helper metadata missing/invalid: {helper_meta!r}",
+        )
+        require(
+            manifest_records.get(helper_rel, {}).get("sha256") == helper_meta["sha256"]
+            and manifest_records.get(helper_rel, {}).get("bytes") == helper_meta["bytes"]
+            and manifest_records.get(helper_plist_rel, {}).get("sha256")
+            == helper_meta["plistSha256"]
+            and manifest_records.get(helper_plist_rel, {}).get("bytes")
+            == helper_meta["plistBytes"]
+            and helper_rel in archive_members
+            and helper_plist_rel in archive_members
+            and (archive_members[helper_rel].mode & 0o111),
+            "stable archive/helper metadata bindings invalid",
+        )
         require("ProxyBot.app/Contents/_CodeSignature/CodeResources" in
                 {r["path"] for r in manifest["files"]}, "signed CodeResources not recorded in manifest")
         require("UNSIGNED PREVIEW" not in (out_dir / "RELEASE-STATUS.txt").read_text(encoding="utf-8"),
@@ -518,6 +575,11 @@ def main() -> int:
         out_mc = tmp / "out-parent-missing-cred"; out_mc.mkdir()
         mc = run([sys.executable, str(SIGN_SCRIPT), "sign", "--binary", str(binary),
                   "--inventory-dir", str(inv_dir), "--tag", tag, "--version", version,
+                  "--gateway-host-program", str(host_program),
+                  "--singbox-program", str(singbox_program),
+                  "--helper-program", str(helper_program),
+                  "--runtime-manifest", str(runtime_manifest),
+                  "--singbox-source-archive", str(source_archive),
                   "--commit", commit, "--output-dir", str(out_mc / "dist"),
                   "--test-only-fake-tool-dir", str(fakebin)], missing_cred_env)
         require(mc.returncode != 0 and "missing required Apple" in mc.stderr, "missing credential accepted")
@@ -528,7 +590,7 @@ def main() -> int:
 
         # 3. codesign failures.
         for case, needle in [
-            ("codesign-sign-fail", "codesign sign failed"),
+            ("codesign-sign-fail", "codesign sign proxybot failed"),
             ("codesign-verify-fail", "codesign verify failed"),
             ("codesign-wrong-authority", "Developer ID Application"),
             ("codesign-missing-runtime", "hardened runtime"),
@@ -583,13 +645,18 @@ def main() -> int:
             out.mkdir()
             p = run([sys.executable, str(SIGN_SCRIPT), "sign", "--binary", str(binary),
                      "--inventory-dir", str(inv_dir), "--tag", tag, "--version", version,
+                     "--gateway-host-program", str(host_program),
+                     "--singbox-program", str(singbox_program),
+                     "--helper-program", str(helper_program),
+                     "--runtime-manifest", str(runtime_manifest),
+                     "--singbox-source-archive", str(source_archive),
                      "--commit", commit, "--output-dir", str(out / "dist"),
                      "--test-only-fake-tool-dir", str(fakebin), *extra_args], env_bad)
             require(p.returncode != 0 and needle.lower() in p.stderr.lower(),
                     f"{label}: expected rejection containing {needle!r}, got {p.stderr}")
             assert_no_secrets(p.stdout + p.stderr, label)
             assert_clean_scratch(scratch_bad, out, label)
-        sign_bad("sign-preview-tag", ["--tag", "desktop-v0.0.1-preview.1"], "preview tags rejected")
+        sign_bad("sign-preview-tag", ["--tag", "desktop-v0.0.2-preview.1"], "preview tags rejected")
         sign_bad("sign-version-mismatch", ["--version", "9.9.9"], "tag version")
         sign_bad("sign-bad-commit", ["--commit", "not-a-sha"], "40-character")
         x64 = tmp / "fake-x64-binary"
@@ -617,9 +684,9 @@ def main() -> int:
                     f"{label}: expected rejection containing {needle!r}, got {p.stderr.strip()}")
             record(label, True, p.stderr.strip())
         expect_verify_fail("verify-tag-mismatch", "tag", lambda d: None,
-                           ["--tag", "desktop-v0.0.2"])
+                           ["--tag", "desktop-v0.0.3"])
         expect_verify_fail("verify-version-mismatch", "version", lambda d: None,
-                           ["--version", "0.0.2"])
+                           ["--version", "0.0.3"])
         expect_verify_fail("verify-commit-mismatch", "commit", lambda d: None,
                            ["--commit", "f" * 40])
         expect_verify_fail("verify-expected-sha-mismatch", "checksum mismatch", lambda d: None,
@@ -634,6 +701,14 @@ def main() -> int:
                            lambda d: (d / f"{archive_name}.sha256").write_text("0" * 64 + f"  {archive_name}\n", encoding="utf-8"))
         expect_verify_fail("verify-icon-manifest-mismatch", "icon hash",
                            lambda d: mutate_manifest(d, lambda m: m["icon"].__setitem__("sha256", "0" * 64)))
+        expect_verify_fail(
+            "verify-helper-manifest-mismatch",
+            "privileged helper metadata",
+            lambda d: mutate_manifest(
+                d,
+                lambda m: m["bundle"]["helperProgram"].__setitem__("sha256", "0" * 64),
+            ),
+        )
         expect_verify_fail("verify-file-record-tamper", "checksum mismatch",
                            lambda d: mutate_manifest(d, lambda m: m["files"][0].__setitem__("sha256", "0" * 64)))
         def tamper_archive(d: Path) -> None:
@@ -691,7 +766,7 @@ def main() -> int:
         prev_env = make_env(fakebin, tmp / "scratch-preview", creds=False)
         (tmp / "scratch-preview").mkdir(parents=True, exist_ok=True)
         prev_proc = run([sys.executable, str(PACKAGE), "package",
-                         "--binary", str(binary), "--tag", "desktop-v0.0.1-preview.1",
+                         "--binary", str(binary), "--tag", "desktop-v0.0.2-preview.1",
                          "--version", version, "--commit", commit, "--channel", "preview",
                          "--output-dir", str(prev_out), "--inventory-dir", str(inv_dir)], prev_env)
         require(prev_proc.returncode == 0, f"preview fixture package failed: {prev_proc.stderr[-300:]}")

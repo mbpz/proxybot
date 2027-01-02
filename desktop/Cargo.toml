@@ -6,6 +6,10 @@ publish = false
 
 [workspace]
 
+[[bin]]
+name = "ProxyBotHelper"
+path = "src/bin/proxybot_helper.rs"
+
 [dependencies]
 # Fixed immutable upstream pin: clean git-source build verified by MIN-47
 # (PB2-D1-gate). desktop/Cargo.lock is generated from this manifest with a real

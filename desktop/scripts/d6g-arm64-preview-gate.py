@@ -664,6 +664,16 @@ def main() -> int:
         default=ROOT / "minimal/target/release/proxybot",
         help="arm64 minimal CLI sidecar bundled at Resources/bin/proxybot",
     )
+    parser.add_argument(
+        "--singbox-program",
+        type=Path,
+        help="arm64 pinned GPL-3.0 sing-box runtime bundled at Resources/bin/sing-box",
+    )
+    parser.add_argument(
+        "--singbox-source-archive",
+        type=Path,
+        help="pinned sing-box corresponding-source tarball published with the artifact",
+    )
     parser.add_argument("--build", action="store_true",
                         help="run cargo build --release --locked --target aarch64-apple-darwin into --target-dir")
     parser.add_argument("--target-dir", type=Path, default=DEFAULT_TARGET_DIR,
@@ -803,10 +813,30 @@ def main() -> int:
         })
 
         package_dir = work / "package"
+        if args.singbox_program is None or args.singbox_source_archive is None:
+            raise VerifyError(
+                "local packaging requires --singbox-program and --singbox-source-archive "
+                "for the bundled GPL-3.0 runtime"
+            )
+        runtime_manifest = work / "bundled-runtime.manifest.json"
+        runtime_gen = run([
+            sys.executable, str(ROOT / "desktop/scripts/check_bundled_runtime.py"), "generate",
+            "--gateway-host-program", str(args.gateway_host_program.resolve()),
+            "--singbox-program", str(args.singbox_program.resolve()),
+            "--output", str(runtime_manifest),
+            "--desktop-version", version,
+        ])
+        write_text(out_dir / "package/runtime-manifest.log",
+                    sanitize((runtime_gen.stdout or "") + (runtime_gen.stderr or ""), replacements))
+        require(runtime_gen.returncode == 0 and "BUNDLED_RUNTIME_MANIFEST_OK" in runtime_gen.stdout,
+                f"bundled runtime manifest generation failed rc={runtime_gen.returncode}")
         package_proc = run([
             sys.executable, str(PACKAGE), "package",
             "--binary", str(binary),
             "--gateway-host-program", str(args.gateway_host_program.resolve()),
+            "--singbox-program", str(args.singbox_program.resolve()),
+            "--runtime-manifest", str(runtime_manifest),
+            "--singbox-source-archive", str(args.singbox_source_archive.resolve()),
             "--tag", tag,
             "--version", version,
             "--commit", commit,

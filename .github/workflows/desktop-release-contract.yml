@@ -14,6 +14,9 @@ on:
       - 'desktop/Cargo.toml'
       - 'desktop/Cargo.git.toml'
       - 'desktop/Cargo.lock'
+      - 'desktop/src/**'
+      - 'crates/proxybot-core/src/**'
+      - 'crates/proxybot-engine/src/**'
       - 'desktop/THIRD_PARTY_NOTICES.md'
       - 'desktop/licenses/**'
       - 'desktop/scripts/**'
@@ -28,6 +31,9 @@ on:
       - 'desktop/Cargo.toml'
       - 'desktop/Cargo.git.toml'
       - 'desktop/Cargo.lock'
+      - 'desktop/src/**'
+      - 'crates/proxybot-core/src/**'
+      - 'crates/proxybot-engine/src/**'
       - 'desktop/THIRD_PARTY_NOTICES.md'
       - 'desktop/licenses/**'
       - 'desktop/scripts/**'
@@ -51,3 +57,103 @@ jobs:
         run: cargo fetch --locked --manifest-path desktop/Cargo.toml
       - name: Run Desktop release contract tests
         run: bash .github/scripts/test-desktop-release-contract.sh
+
+  stable-sign-fake-tools-sign:
+    name: Stable signing fake-tools functional sign (CI artifact producer)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Fetch locked Desktop inputs for fake-tools fixtures
+        run: cargo fetch --locked --manifest-path desktop/Cargo.toml
+      - name: Sign synthetic stable bundle with fake Apple tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_stable_sign_functional_test.py \
+            --phase sign \
+            --artifact-dir "$RUNNER_TEMP/stable-fake-artifact" \
+            --report "$RUNNER_TEMP/stable-fake-sign-report.json"
+      - name: Upload fake-tools stable artifact for independent download verification
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-stable-sign-fake-artifact
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/stable-fake-artifact/proxybot-desktop-*-stable-macos-arm64.tar.gz
+            ${{ runner.temp }}/stable-fake-artifact/*.sha256
+            ${{ runner.temp }}/stable-fake-artifact/release-manifest.json
+            ${{ runner.temp }}/stable-fake-artifact/stable-signing-receipt.json
+            ${{ runner.temp }}/stable-fake-artifact/RELEASE-STATUS.txt
+            ${{ runner.temp }}/stable-fake-artifact/ci-functional-fixture.json
+            ${{ runner.temp }}/stable-fake-sign-report.json
+
+  stable-sign-fake-tools-download-verify:
+    name: Stable signing fake-tools downloaded artifact verify and tamper gate
+    needs: stable-sign-fake-tools-sign
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Download fake-tools stable artifact in a fresh job
+        uses: actions/download-artifact@v8
+        with:
+          name: desktop-stable-sign-fake-artifact
+          path: ${{ runner.temp }}/downloaded-stable-fake
+      - name: Verify downloaded artifact and run tamper fail-closed suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$RUNNER_TEMP/downloaded-stable-fake/stable-fake-artifact/release-manifest.json"
+          python3 .github/scripts/desktop_stable_sign_functional_test.py \
+            --phase verify-downloaded \
+            --artifact-dir "$RUNNER_TEMP/downloaded-stable-fake/stable-fake-artifact" \
+            --report "$RUNNER_TEMP/stable-fake-verify-report.json"
+      - name: Upload fake-tools verification report
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-stable-sign-fake-verify-report
+          if-no-files-found: error
+          path: ${{ runner.temp }}/stable-fake-verify-report.json
+
+  stable-sign-fake-tools-negative-regression:
+    name: Stable signing fake-tools negative and receipt regression
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Fetch locked Desktop inputs for fake-tools fixtures
+        run: cargo fetch --locked --manifest-path desktop/Cargo.toml
+      - name: Run full fake-tools signing negative/receipt suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/desktop_stable_sign_test.py --json-out "$RUNNER_TEMP/stable-sign-fake-tools-report.json"
+      - name: Upload fake-tools negative regression report
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-stable-sign-fake-negative-report
+          if-no-files-found: error
+          path: ${{ runner.temp }}/stable-sign-fake-tools-report.json
+
+  desktop-host-service-lifecycle-unit:
+    name: Desktop host-service lifecycle unit regression
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fetch locked Desktop inputs
+        run: cargo fetch --locked --manifest-path desktop/Cargo.toml
+      - name: Run helper security/concurrency and macOS recovery unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path desktop/Cargo.toml --bin ProxyBotHelper
+          cargo test --locked --manifest-path desktop/Cargo.toml --bin proxybot-desktop-spike host_service::tests
+          cargo test --locked --manifest-path desktop/Cargo.toml --bin proxybot-desktop-spike macos_events::tests

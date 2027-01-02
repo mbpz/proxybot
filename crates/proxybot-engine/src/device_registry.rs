@@ -17,9 +17,10 @@ use proxybot_core::identity::{
     normalize_display_name, tun_identity_key, validate_notes, wireguard_identity_key, Confidence,
     DeviceRecord, DeviceResolution, DeviceStatus, DeviceTransport, IdentitySource,
 };
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension, Transaction};
 use std::fmt::Write as _;
 use std::net::IpAddr;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 /// The peer evidence carried by a verified observation. Unknown observations
@@ -477,6 +478,30 @@ impl DeviceRegistry {
     pub fn list_devices(&self) -> Result<Vec<DeviceRecord>, CoreError> {
         self.ensure_active()?;
         let conn = lock_registry(&self.conn)?;
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT {DEVICE_COLUMNS} FROM devices ORDER BY last_seen_at_ms DESC, device_id"
+            ))
+            .map_err(db_error)?;
+        let rows = stmt.query_map([], map_device).map_err(db_error)?;
+        let mut devices = Vec::new();
+        for row in rows {
+            devices.push(row.map_err(db_error)?);
+        }
+        Ok(devices)
+    }
+
+    /// List devices from the persistent registry without opening an Engine
+    /// worker, migrating schema, or taking a profile lease. Used by the
+    /// privileged helper and the desktop app to capture/verify an immutable
+    /// live registry snapshot before a gateway start. The database is opened
+    /// read-only; missing/corrupt/locked databases fail closed.
+    pub fn list_devices_read_only(path: &Path) -> Result<Vec<DeviceRecord>, CoreError> {
+        let conn = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(db_error)?;
         let mut stmt = conn
             .prepare(&format!(
                 "SELECT {DEVICE_COLUMNS} FROM devices ORDER BY last_seen_at_ms DESC, device_id"

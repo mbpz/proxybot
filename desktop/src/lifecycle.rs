@@ -25,6 +25,13 @@ pub fn elapsed_ms() -> u64 {
 pub fn setup(state: &mut AppState, waker: Waker) {
     state.lifecycle.setup_ms = elapsed_ms();
     state.lifecycle.phase = Phase::Running;
+    // Real app bundles install the macOS NSWorkspace/SystemConfiguration
+    // recovery observers here (main thread). Tests inject a fake source;
+    // `cargo test` builds never touch real system notification centers.
+    #[cfg(not(test))]
+    if state.in_app_bundle() {
+        state.install_platform_recovery_events();
+    }
     if let Err(error) = state.start_bridge(Some(waker.clone())) {
         let message = RedactedText::new(format!("bridge start failed: {error}"));
         state.last_error = Some(message.clone());
@@ -70,6 +77,16 @@ pub fn poll(state: &mut AppState, _dt: f64, tx: &mut Tx) -> bool {
     if state.lifecycle.exit_requested || state.is_closing() {
         return changed;
     }
+    if state.has_recovery_event_source() {
+        if state.poll_host_recovery_events() {
+            changed = true;
+        }
+        // Observer threads publish raw events and the coordinator debounces
+        // them on the UI thread; keep polling at a bounded cadence so wake /
+        // network / helper transitions are consumed without waiting for an
+        // unrelated bridge event.
+        tx.wake_after(std::time::Duration::from_millis(250));
+    }
     // Route-change progressive reveal: keep the input's encoded frame to the cheap
     // shell, schedule the immediate follow-up frame, then build the full page body.
     match state.advance_page_reveal() {
@@ -79,6 +96,13 @@ pub fn poll(state: &mut AppState, _dt: f64, tx: &mut Tx) -> bool {
         }
         PageRevealStep::FullFrame => changed = true,
         PageRevealStep::Idle => {}
+    }
+    if state.connection_test_target().is_some() {
+        state.advance_connection_test();
+        // Poll retries and the deadline do not depend on an unrelated bridge
+        // event arriving, so keep the UI awake at a bounded cadence.
+        tx.wake_after(std::time::Duration::from_millis(250));
+        changed = true;
     }
     let batch = state.config.bridge.poll_batch.max(1);
     if state.apply_bridge_events(batch) {
@@ -91,27 +115,38 @@ pub fn poll(state: &mut AppState, _dt: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-/// AppSpec root key handler: Escape dismisses confirm dialog/guide; Cmd/Ctrl+1..4 switches route.
+/// AppSpec root key handler: Escape dismisses confirm dialog/wizard; Cmd/Ctrl+1..5 switches
+/// primary route (首页/设备/网络活动/规则/设置), Cmd/Ctrl+6 opens advanced diagnostics.
 pub fn on_key(state: &mut AppState, event: &KeyEvent, _tx: &mut Tx) -> bool {
     if event.key == Key::Escape {
         if state.dialog.is_some() {
             state.cancel_dialog();
             return true;
         }
-        if state.guide_open {
-            state.close_guide();
+        if state.guide_open || state.wizard_open {
+            if state.wizard_open {
+                state.close_wizard();
+            }
+            if state.guide_open {
+                state.close_guide();
+            }
             return true;
         }
     }
     if let Key::Command(ch) = event.key {
         let route = match ch {
-            '1' => Some(NavRoute::Traffic),
+            '1' => Some(NavRoute::Home),
             '2' => Some(NavRoute::Devices),
-            '3' => Some(NavRoute::Gateway),
-            '4' => Some(NavRoute::Setup),
+            '3' => Some(NavRoute::Traffic),
+            '4' => Some(NavRoute::Rules),
+            '5' => Some(NavRoute::Setup),
+            '6' => Some(NavRoute::Gateway),
             _ => None,
         };
         if let Some(route) = route {
+            if state.wizard_open {
+                state.close_wizard();
+            }
             if state.guide_open {
                 state.close_guide();
             }

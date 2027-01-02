@@ -1,0 +1,8 @@
+date: 2027-01-01T12:27:27Z
+sw_vers: ProductName:		macOS ProductVersion:		27.3.1 BuildVersion:		26C91
+arch: arm64
+run: 53134189847
+head: 792821c99fee51a51df5f929471fb980f13e3213
+artifact_app_id: 18399353225
+artifact_sc_id: 18399446621
+archive_sha256: b11e8fab892fba01f0ec6a019b35deb64ab8475403c8e694173b961e7def7681

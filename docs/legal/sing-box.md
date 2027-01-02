@@ -5,18 +5,46 @@ gates for ProxyBot. It is **an engineering boundary, not legal advice**. Before
 bundling, modifying or commercially distributing ProxyBot with sing-box, have a
 qualified open-source licensing professional review the obligations.
 
+## MIN-96 update: Desktop Preview now bundles sing-box (2027-01-01)
+
+The unsigned macOS arm64 Desktop Preview (`desktop/`, `ProxyBot.app`) now
+bundles an **unmodified GPL-3.0 sing-box 1.14.4** runtime instead of relying
+on an operator-installed binary:
+
+| Fact | Desktop Preview (MIN-96) |
+| --- | --- |
+| Bundle location | `ProxyBot.app/Contents/Resources/bin/sing-box` |
+| Pin | upstream tag `v1.14.4`, commit `c005f35300ce76427dc285481ec5695f5b179cd2`, Go `1.26.10`, tags `with_gvisor,with_quic` |
+| Build | built from the pinned upstream source in GitHub Actions (`.github/workflows/desktop-preview-release.yml`); no ProxyBot patches |
+| Runtime version/integrity check | enforced before Gateway start by `desktop/src/bundled_runtime.rs`: presence, executable mode, arm64 Mach-O, exact SHA-256/bytes, `sing-box version` version/revision/build tags, GPL license text + source offer existence; failure = “安装不完整，需要修复安装” |
+| License materials in bundle | `Contents/Resources/licenses/SING-BOX-GPL-3.0.txt`, `SING-BOX-NOTICES.md`, `SING-BOX-SOURCE-OFFER.md`; `runtime/bundled-runtime.manifest.json` records version/arch/sha256/license |
+| Corresponding source | `sing-box-1.14.4-source.tar.gz` (complete upstream source at the pinned commit) published next to the Preview archive and hashed in `release-manifest.json` under `bundle.bundledRuntime.sourceArchive` |
+| Release manifest | `bundle.bundledRuntime` records component version/revision/buildTags/arch/sha256/bytes/license plus source archive name/sha256/bytes/kind and source offer; packager/verifier fail closed when any component, manifest, license or source material is missing |
+| Lite (`minimal/`) | **unchanged**: no sing-box binary/source bundled; operator still supplies it for Beta compatibility |
+| Windows Desktop | no Windows Preview artifact is produced; no sing-box binary is distributed for Windows |
+
+**Legal status: BLOCKED / not clearance.** The engineering obligations above
+(license text, notices, exact pin/checksums, corresponding source published with
+the artifact) are prepared, but qualified open-source counsel review of the
+GPL-3.0 distribution path (separate-process/aggregation analysis,
+corresponding-source delivery mechanism, commercial/external distribution) has
+**not** been completed. No statement in README/UI/release notes may claim legal
+clearance or GPL compliance sign-off. CI building the sing-box binary/source
+archive and a real packaged-app acceptance are also unverified in the local
+worktree that added this (see `docs/desktop-release-contract.md`).
+
 ## Current distribution facts (verified in repository; updated 2026-12-27 for MIN-23)
 
 | Item | Value |
 | --- | --- |
 | ProxyBot license | MIT (`LICENSE`) |
 | sing-box license | GPL-3.0 |
-| sing-box distribution in ProxyBot Beta | **not bundled, not in repository or release archives** |
+| sing-box distribution in ProxyBot Beta | Lite `minimal/` Beta: **not bundled, not in repository or release archives**; Desktop Preview (MIN-96, macOS arm64): **bundled** at `ProxyBot.app/Contents/Resources/bin/sing-box` (see MIN-96 section above) |
 | Integration | separate process; ProxyBot generates JSON config and runs `sing-box check` / `sing-box run` |
 | Modifications | none made by ProxyBot; upstream source unmodified |
 | Tested validation baseline | sing-box v1.14.4, revision `c005f35300ce76427dc285481ec5695f5b179cd2`, Go 1.26.10, tags include `with_gvisor`, `with_quic` (from earlier validation record) |
-| Runtime version check | **not enforced**; gateway checks binary path and runs `sing-box check -c <config>`, then launches; no `sing-box version`/revision/build-tag validation |
-| Where binary comes from | operator supplies via `--singbox`, `PROXYBOT_SINGBOX_BIN`, known paths or `PATH` |
+| Runtime version check | Lite: **not enforced** (path check + `sing-box check -c <config>` only); Desktop Preview: enforced before start (`sing-box version` version/revision/build tags + SHA-256/arch/license checks in `bundled_runtime.rs`) |
+| Where binary comes from | Lite: operator supplies via `--singbox`, `PROXYBOT_SINGBOX_BIN`, known paths or `PATH`; Desktop Preview: bundled only (`Contents/Resources/bin/sing-box`); ordinary Desktop path does not read `PROXYBOT_SINGBOX_*`/`PATH` |
 | macOS code signing | **unsigned open-source community policy (ADR-0020)**: no Developer ID signing, no notarization, no stapling, no Gatekeeper verification required or claimed; published 2.0.0/2.1.1/2.2.0 community artifacts are labeled unsigned / not Developer ID signed / not notarized (arm64 Rust linker may attach an ad-hoc linker signature; not Apple signing) |
 | Windows code signing | no Authenticode step in packaging/release workflow (`unsigned` in the release manifest) |
 | Rust release artifact | Rust-native WireGuard-first Gateway path is compiled in; no sing-box binary/source is bundled, linked or redistributed. Legacy `gateway start` default selection remains SingBox Beta compatibility under the MIN-26 decision (ADR-0020: no default switch); WireGuard is explicit `--transport wireguard` |
@@ -106,11 +134,41 @@ Open facts/limits (not legal conclusions):
 - [ ] No qualified legal review has been completed for bundling, modification or
   commercial distribution.
 
+### Desktop Preview bundled posture (MIN-96, engineering facts)
+
+- [x] `desktop/runtime/bundled-runtime.pin.json` pins sing-box `1.14.4`,
+  tag `v1.14.4`, commit `c005f35300ce76427dc285481ec5695f5b179cd2`,
+  Go `1.26.10`, tags `with_gvisor,with_quic`, license `GPL-3.0-only`, bundle
+  paths and source archive name.
+- [x] `desktop/scripts/check_bundled_runtime.py` validates built arm64 binaries
+  (Mach-O header, executable bit, version/revision/build tags via
+  `sing-box version`, SHA-256/bytes) and generates the embedded
+  `runtime/bundled-runtime.manifest.json`.
+- [x] `desktop/src/bundled_runtime.rs` validates the packaged manifest and
+  components before Gateway start, including license text/source offer
+  presence; failures map to “安装不完整，需要修复安装”.
+- [x] `.github/scripts/desktop_release_package.py` requires and verifies the
+  sing-box runtime, runtime manifest, GPL license/notice/source-offer files
+  and the pinned corresponding-source tarball; missing/tampered components
+  fail packaging/verify. `release-manifest.json` records component
+  version/arch/sha256/bytes/license and source archive hash/bytes.
+- [x] Corresponding source archive (`sing-box-1.14.4-source.tar.gz`) is
+  published next to the app archive (never inside it) and hashed in
+  `release-manifest.json`; the GPL-3.0 text, notices index and source offer
+  are inside `ProxyBot.app/Contents/Resources/licenses/` and at the release
+  root.
+- [ ] CI actually building the pinned sing-box binary/source archive and
+  passing the new packaging gates: **UNVERIFIED locally** (no release build
+  locally; the workflow step is added but not executed in this worktree).
+- [ ] Real packaged-app acceptance of a CI-built artifact containing sing-box:
+  **BLOCKED / not run** in this worktree.
+- [ ] Qualified legal review of the GPL-3.0 distribution path: **BLOCKED**.
+
 ## Future trigger conditions and obligations
 
 | Trigger | Engineering obligations to prepare/review | Version/build validation | Current status |
 | --- | --- | --- | --- |
-| **Bundle or redistribute sing-box** (archive, installer, container, GUI bundle, sidecar) | Include GPL-3.0 license text and copyright notices; provide corresponding source or valid written offer for the exact binary and build scripts/patches where required; preserve notices in docs/UI; if a covered user product is distributed, consider installation information requirements; no additional restrictions on GPL-covered code; legal review before release | Pin exact version/revision/build tags/checksum; verify bundled binary identity and `with_gvisor`; publish source/build manifest/SBOM as appropriate | Not triggered; not bundled |
+| **Bundle or redistribute sing-box** (archive, installer, container, GUI bundle, sidecar) | Include GPL-3.0 license text and copyright notices; provide corresponding source or valid written offer for the exact binary and build scripts/patches where required; preserve notices in docs/UI; if a covered user product is distributed, consider installation information requirements; no additional restrictions on GPL-covered code; legal review before release | Pin exact version/revision/build tags/checksum; verify bundled binary identity and `with_gvisor`; publish source/build manifest/SBOM as appropriate | **Triggered for Desktop Preview (MIN-96, unsigned macOS arm64)**: engineering materials prepared, legal review **BLOCKED**; Lite remains not bundled |
 | **Modify, patch or fork sing-box** (including custom outbound/plugin for ingress identity) | Publish modified source under GPL-3.0, patches/build instructions and attribution; track upstream diff and version; preserve notices; legal review before sharing binary | Record base revision + patch set + build tags; verify at release/startup; reject unexpected builds | Not triggered; no modifications |
 | **Link/embed/integrate as library or plugin** | May change legal analysis and build compatibility; obtain legal review before implementation/release; if binaries/source are distributed, apply GPL-3.0 source/notice obligations | Pin compatible versions and API/build tags; test version compatibility in CI | Not triggered (MIN-13 adapter deferred) |
 | **Commercial sales or external distribution of binaries** | Charging fees does not remove GPL obligations for distributed GPL-covered code; include license/notices/source offer where required; do not add restrictions on GPL source; review warranty/indemnity/export/trademark and support statements with counsel; keep MIT license/notices for ProxyBot | Publish exact version/build/checksums and verify at release; maintain reproducible build/version manifest | Not triggered; legal review not done |
@@ -148,6 +206,19 @@ Current implementation (Beta):
   (`gateway_run.rs:493-503`);
 - runs the binary as a child process (`:505-520`) and logs stdout/stderr.
 - It does **not** check `sing-box version`, revision, or build tags.
+
+Desktop Preview (MIN-96) adds a stricter bundled path:
+
+- resolves only `ProxyBot.app/Contents/Resources/bin/sing-box` through
+  `desktop/src/bundled_runtime.rs` (ordinary path never reads
+  `PROXYBOT_SINGBOX_*`, `PATH` or known external locations);
+- validates the embedded runtime manifest, arm64 Mach-O, executable mode,
+  exact SHA-256/bytes, `sing-box version` version/revision and required
+  `Tags:` (`with_gvisor`, `with_quic`), plus GPL license text/source-offer
+  files, before Gateway start;
+- `sing-box check -c <config>` still runs under the Gateway supervisor as
+  before; `PROXYBOT_SINGBOX_PROGRAM` is not read on the ordinary Desktop path
+  (explicit `RuntimeOverrides` exist only for test fake backends).
 
 Documented baseline: v1.14.4, revision
 `c005f35300ce76427dc285481ec5695f5b179cd2`, Go 1.26.10, tags include
@@ -247,9 +318,21 @@ Apple-signed distribution (separate product decision):
 ## Verification commands (repository checks)
 
 ```bash
-# Repository should not contain or vendor a sing-box binary/source:
+# Lite: repository should not contain or vendor a sing-box binary/source.
+# Desktop MIN-96 adds pin/license/notice/source-offer texts and the runtime
+# checker only; no sing-box binary or vendored source is committed.
 git ls-files | grep -iE 'sing-box|singbox'
-# Only ProxyBot config/examples/docs paths are expected.
+# Expected: config/examples/docs plus desktop/licenses/SING-BOX-*,
+# desktop/runtime/bundled-runtime.pin.json and
+# desktop/scripts/check_bundled_runtime.py.
+
+# Desktop bundled runtime pin and license-material check (no binaries needed):
+python3 desktop/scripts/check_bundled_runtime.py pin
+# CI-only (requires built arm64 binaries; never local release packaging):
+#   python3 desktop/scripts/check_bundled_runtime.py generate \
+#     --gateway-host-program <arm64 proxybot sidecar> \
+#     --singbox-program <arm64 sing-box built from the pinned source> \
+#     --output <bundled-runtime.manifest.json>
 
 # Open-source community policy: release workflow has no Apple signing/notary
 # gates or secrets; unsigned-community status reports are required by manifest:

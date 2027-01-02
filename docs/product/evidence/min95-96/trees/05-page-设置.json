@@ -1,0 +1,3369 @@
+{
+ "t": 2.8856147919999997,
+ "anim_t": 2.016915750666665,
+ "viewport": [
+  920.0,
+  720.0
+ ],
+ "scale": 1.0,
+ "dark_system": false,
+ "reduced_motion": false,
+ "time_scale": 1.0,
+ "animating": false,
+ "elements": [
+  {
+   "path": "app-root",
+   "role": "group",
+   "rect": [
+    0.0,
+    0.0,
+    920.0,
+    720.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#f0f1f4ff",
+   "key": "app-root",
+   "baseline": 44.0
+  },
+  {
+   "path": "app-root/app-header",
+   "role": "group",
+   "rect": [
+    0.0,
+    0.0,
+    920.0,
+    56.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "app-header",
+   "borderColor": "#0000001a",
+   "baseline": 44.0
+  },
+  {
+   "path": "app-root/app-header/app-brand",
+   "role": "group",
+   "rect": [
+    16.0,
+    12.0,
+    510.83,
+    32.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "app-brand",
+   "baseline": 44.0
+  },
+  {
+   "path": "app-root/app-header/app-brand/app-brand-logo",
+   "role": "img",
+   "rect": [
+    16.0,
+    12.0,
+    32.0,
+    32.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "app-brand-logo",
+   "label": "ProxyBot logo"
+  },
+  {
+   "path": "app-root/app-header/app-brand/app-title",
+   "role": "text",
+   "rect": [
+    56.0,
+    15.5,
+    470.83,
+    25.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "app-title",
+   "text": "ProxyBot",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 20.0,
+    "weight": 700.0,
+    "lineHeight": 25.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": "System Font"
+   },
+   "textSize": [
+    89.67,
+    25.0
+   ],
+   "baseline": 35.5,
+   "inkBounds": [
+    56.0,
+    15.5,
+    89.67,
+    25.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-header/#1",
+   "role": "group",
+   "rect": [
+    538.83,
+    14.5,
+    365.17,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "baseline": 32.5
+  },
+  {
+   "path": "app-root/app-header/#1/guide-button",
+   "role": "button",
+   "rect": [
+    538.83,
+    14.5,
+    70.7,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#1570d1ff",
+   "key": "guide-button",
+   "label": "打开接入向导",
+   "borderColor": "#0000001a",
+   "baseline": 32.5
+  },
+  {
+   "path": "app-root/app-header/#1/guide-button/#0",
+   "role": "text",
+   "rect": [
+    550.83,
+    20.5,
+    46.7,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "开始使用",
+   "color": "#fafafaff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    46.7,
+    15.0
+   ],
+   "baseline": 32.5,
+   "inkBounds": [
+    550.83,
+    20.5,
+    46.69,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-header/#1/theme-toggle",
+   "role": "button",
+   "rect": [
+    617.53,
+    14.5,
+    105.72,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "theme-toggle",
+   "label": "切换到深色主题",
+   "borderColor": "#0000001a",
+   "baseline": 32.5
+  },
+  {
+   "path": "app-root/app-header/#1/theme-toggle/#0",
+   "role": "text",
+   "rect": [
+    629.53,
+    20.5,
+    81.72,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "切换到深色主题",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    81.72,
+    15.0
+   ],
+   "baseline": 32.5,
+   "inkBounds": [
+    629.53,
+    20.5,
+    81.71,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-header/#1/copy-diagnostics-button",
+   "role": "button",
+   "rect": [
+    731.25,
+    14.5,
+    117.39,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "copy-diagnostics-button",
+   "label": "复制脱敏诊断信息",
+   "borderColor": "#0000001a",
+   "baseline": 32.5
+  },
+  {
+   "path": "app-root/app-header/#1/copy-diagnostics-button/#0",
+   "role": "text",
+   "rect": [
+    743.25,
+    20.5,
+    93.39,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "复制诊断（脱敏）",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    93.39,
+    15.0
+   ],
+   "baseline": 32.5,
+   "inkBounds": [
+    743.25,
+    20.5,
+    93.39,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-header/#1/quit-button",
+   "role": "button",
+   "rect": [
+    856.64,
+    14.5,
+    47.36,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#c51d28ff",
+   "key": "quit-button",
+   "label": "退出 ProxyBot",
+   "borderColor": "#0000001a",
+   "baseline": 32.5
+  },
+  {
+   "path": "app-root/app-header/#1/quit-button/#0",
+   "role": "text",
+   "rect": [
+    868.64,
+    20.5,
+    23.36,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "退出",
+   "color": "#fafafaff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    23.36,
+    15.0
+   ],
+   "baseline": 32.5,
+   "inkBounds": [
+    868.64,
+    20.5,
+    23.35,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body",
+   "role": "group",
+   "rect": [
+    0.0,
+    56.0,
+    920.0,
+    664.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "app-body",
+   "baseline": 80.0
+  },
+  {
+   "path": "app-root/app-body/sidebar",
+   "role": "group",
+   "rect": [
+    0.0,
+    56.0,
+    190.0,
+    664.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "sidebar",
+   "borderColor": "#0000001a",
+   "baseline": 80.0
+  },
+  {
+   "path": "app-root/app-body/sidebar/#0",
+   "role": "text",
+   "rect": [
+    12.0,
+    68.0,
+    166.0,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "导航",
+   "color": "#606369ff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    23.36,
+    15.0
+   ],
+   "baseline": 80.0,
+   "inkBounds": [
+    12.0,
+    68.0,
+    23.35,
+    15.0
+   ]
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-home",
+   "role": "button",
+   "rect": [
+    12.0,
+    91.0,
+    166.0,
+    32.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "nav-home",
+   "label": "导航到首页",
+   "borderColor": "#0000001a",
+   "baseline": 112.0
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-home/#0",
+   "role": "text",
+   "rect": [
+    20.0,
+    99.0,
+    57.91,
+    16.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "首页  首页",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 13.0,
+    "weight": 400.0,
+    "lineHeight": 16.25,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    57.91,
+    16.25
+   ],
+   "baseline": 112.0,
+   "inkBounds": [
+    20.0,
+    99.0,
+    57.9,
+    16.25
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-devices",
+   "role": "button",
+   "rect": [
+    12.0,
+    131.25,
+    166.0,
+    32.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "nav-devices",
+   "label": "导航到设备",
+   "borderColor": "#0000001a",
+   "baseline": 152.25
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-devices/#0",
+   "role": "text",
+   "rect": [
+    20.0,
+    139.25,
+    57.91,
+    16.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "设备  设备",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 13.0,
+    "weight": 400.0,
+    "lineHeight": 16.25,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    57.91,
+    16.25
+   ],
+   "baseline": 152.25,
+   "inkBounds": [
+    20.0,
+    139.25,
+    57.9,
+    16.25
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-activity",
+   "role": "button",
+   "rect": [
+    12.0,
+    171.5,
+    166.0,
+    32.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "nav-activity",
+   "label": "导航到网络活动",
+   "borderColor": "#0000001a",
+   "baseline": 192.5
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-activity/#0",
+   "role": "text",
+   "rect": [
+    20.0,
+    179.5,
+    83.19,
+    16.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "活动  网络活动",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 13.0,
+    "weight": 400.0,
+    "lineHeight": 16.25,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    83.19,
+    16.25
+   ],
+   "baseline": 192.5,
+   "inkBounds": [
+    20.0,
+    179.5,
+    83.19,
+    16.25
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-rules",
+   "role": "button",
+   "rect": [
+    12.0,
+    211.75,
+    166.0,
+    32.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "nav-rules",
+   "label": "导航到规则",
+   "borderColor": "#0000001a",
+   "baseline": 232.75
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-rules/#0",
+   "role": "text",
+   "rect": [
+    20.0,
+    219.75,
+    57.91,
+    16.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "规则  规则",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 13.0,
+    "weight": 400.0,
+    "lineHeight": 16.25,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    57.91,
+    16.25
+   ],
+   "baseline": 232.75,
+   "inkBounds": [
+    20.0,
+    219.75,
+    57.9,
+    16.25
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-settings",
+   "role": "button",
+   "rect": [
+    12.0,
+    252.0,
+    166.0,
+    32.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": true,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#1570d1ff",
+   "key": "nav-settings",
+   "label": "导航到设置",
+   "borderColor": "#0000001a",
+   "baseline": 273.0,
+   "cursor": "default"
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-settings/#0",
+   "role": "text",
+   "rect": [
+    20.0,
+    260.0,
+    57.91,
+    16.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "设置  设置",
+   "color": "#fafafaff",
+   "textStyle": {
+    "size": 13.0,
+    "weight": 400.0,
+    "lineHeight": 16.25,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    57.91,
+    16.25
+   ],
+   "baseline": 273.0,
+   "inkBounds": [
+    20.0,
+    260.0,
+    57.9,
+    16.25
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-advanced-divider",
+   "role": "group",
+   "rect": [
+    12.0,
+    292.25,
+    166.0,
+    1.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#0000001a",
+   "key": "nav-advanced-divider"
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-advanced",
+   "role": "button",
+   "rect": [
+    12.0,
+    301.25,
+    166.0,
+    32.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "nav-advanced",
+   "label": "打开高级诊断（技术信息）",
+   "borderColor": "#0000001a",
+   "baseline": 322.25
+  },
+  {
+   "path": "app-root/app-body/sidebar/nav-advanced/#0",
+   "role": "text",
+   "rect": [
+    20.0,
+    309.25,
+    50.59,
+    16.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "高级诊断",
+   "color": "#606369ff",
+   "textStyle": {
+    "size": 13.0,
+    "weight": 400.0,
+    "lineHeight": 16.25,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    50.59,
+    16.25
+   ],
+   "baseline": 322.25,
+   "inkBounds": [
+    20.0,
+    309.25,
+    50.58,
+    16.25
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/sidebar/bridge-status",
+   "role": "text",
+   "rect": [
+    12.0,
+    341.5,
+    166.0,
+    28.75
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "bridge-status",
+   "text": "服务状态：已连接\n当前方式：HTTP 代理",
+   "color": "#606369ff",
+   "textStyle": {
+    "size": 11.5,
+    "weight": 400.0,
+    "lineHeight": 14.38,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    111.89,
+    28.75
+   ],
+   "baseline": 352.5,
+   "inkBounds": [
+    12.0,
+    341.5,
+    111.88,
+    28.75
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content",
+   "role": "group",
+   "rect": [
+    190.0,
+    56.0,
+    730.0,
+    664.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "main-content",
+   "baseline": 85.31
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar",
+   "role": "group",
+   "rect": [
+    206.0,
+    68.0,
+    698.0,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "bridge-toolbar",
+   "baseline": 85.31
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary",
+   "role": "group",
+   "rect": [
+    206.0,
+    74.31,
+    488.56,
+    14.38
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "bridge-summary",
+   "baseline": 85.31
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/bridge-summary/operation-status",
+   "role": "text",
+   "rect": [
+    206.0,
+    74.31,
+    488.56,
+    14.38
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "operation-status",
+   "text": "已连接 · 空闲 · 端口、证书、后台运行与恢复",
+   "color": "#00792fff",
+   "textStyle": {
+    "size": 11.5,
+    "weight": 400.0,
+    "lineHeight": 14.38,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    220.94,
+    14.38
+   ],
+   "baseline": 85.31,
+   "inkBounds": [
+    206.0,
+    74.31,
+    220.93,
+    14.38
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/#1",
+   "role": "group",
+   "rect": [
+    702.56,
+    68.0,
+    201.44,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "baseline": 86.0
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button",
+   "role": "button",
+   "rect": [
+    702.56,
+    68.0,
+    47.36,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "refresh-button",
+   "label": "刷新",
+   "borderColor": "#0000001a",
+   "baseline": 86.0
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/#1/refresh-button/#0",
+   "role": "text",
+   "rect": [
+    714.56,
+    74.0,
+    23.36,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "刷新",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    23.36,
+    15.0
+   ],
+   "baseline": 86.0,
+   "inkBounds": [
+    714.56,
+    74.0,
+    23.35,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/#1/cancel-button",
+   "role": "button",
+   "rect": [
+    753.92,
+    68.0,
+    47.36,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "cancel-button",
+   "label": "取消",
+   "borderColor": "#0000001a",
+   "baseline": 86.0
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/#1/cancel-button/#0",
+   "role": "text",
+   "rect": [
+    765.92,
+    74.0,
+    23.36,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "取消",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    23.36,
+    15.0
+   ],
+   "baseline": 86.0,
+   "inkBounds": [
+    765.92,
+    74.0,
+    23.35,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/#1/disconnect-button",
+   "role": "button",
+   "rect": [
+    805.28,
+    68.0,
+    47.36,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "disconnect-button",
+   "label": "断开",
+   "borderColor": "#0000001a",
+   "baseline": 86.0
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/#1/disconnect-button/#0",
+   "role": "text",
+   "rect": [
+    817.28,
+    74.0,
+    23.36,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "断开",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    23.36,
+    15.0
+   ],
+   "baseline": 86.0,
+   "inkBounds": [
+    817.28,
+    74.0,
+    23.35,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/#1/reconnect-button",
+   "role": "button",
+   "rect": [
+    856.64,
+    68.0,
+    47.36,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "reconnect-button",
+   "label": "重连",
+   "borderColor": "#0000001a",
+   "baseline": 86.0
+  },
+  {
+   "path": "app-root/app-body/main-content/bridge-toolbar/#1/reconnect-button/#0",
+   "role": "text",
+   "rect": [
+    868.64,
+    74.0,
+    23.36,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "重连",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    23.36,
+    15.0
+   ],
+   "baseline": 86.0,
+   "inkBounds": [
+    868.64,
+    74.0,
+    23.35,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings",
+   "role": "group",
+   "rect": [
+    206.0,
+    107.0,
+    698.0,
+    466.38
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "page-settings",
+   "baseline": 122.0
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/page-title",
+   "role": "text",
+   "rect": [
+    206.0,
+    107.0,
+    698.0,
+    18.75
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "page-title",
+   "text": "设置",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 15.0,
+    "weight": 600.0,
+    "lineHeight": 18.75,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    29.19,
+    18.75
+   ],
+   "baseline": 122.0,
+   "inkBounds": [
+    206.0,
+    107.0,
+    29.18,
+    18.75
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/guide-entry-settings",
+   "role": "group",
+   "rect": [
+    206.0,
+    133.75,
+    698.0,
+    43.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 8.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "guide-entry-settings",
+   "borderColor": "#1570d1ff",
+   "baseline": 159.75
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/guide-entry-settings/guide-entry-settings-text",
+   "role": "text",
+   "rect": [
+    218.0,
+    147.75,
+    571.95,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "guide-entry-settings-text",
+   "text": "第一次使用？打开接入向导：选择目标后按四步完成，无需终端或外部程序",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    385.22,
+    15.0
+   ],
+   "baseline": 159.75,
+   "inkBounds": [
+    218.0,
+    147.75,
+    385.21,
+    15.0
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/guide-entry-settings/guide-entry-open-button",
+   "role": "button",
+   "rect": [
+    797.95,
+    141.75,
+    94.05,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#1570d1ff",
+   "key": "guide-entry-open-button",
+   "label": "打开接入向导",
+   "borderColor": "#0000001a",
+   "baseline": 159.75
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/guide-entry-settings/guide-entry-open-button/#0",
+   "role": "text",
+   "rect": [
+    809.95,
+    147.75,
+    70.05,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "打开接入向导",
+   "color": "#fafafaff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    70.05,
+    15.0
+   ],
+   "baseline": 159.75,
+   "inkBounds": [
+    809.95,
+    147.75,
+    70.04,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/settings-ready",
+   "role": "text",
+   "rect": [
+    206.0,
+    184.75,
+    698.0,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "settings-ready",
+   "text": "设置已加载",
+   "color": "#606369ff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    58.38,
+    15.0
+   ],
+   "baseline": 196.75,
+   "inkBounds": [
+    206.0,
+    184.75,
+    58.37,
+    15.0
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/setup-card",
+   "role": "group",
+   "rect": [
+    206.0,
+    207.75,
+    698.0,
+    49.38
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 8.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "setup-card",
+   "borderColor": "#0000001a",
+   "baseline": 227.75
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/setup-card/setup-ports",
+   "role": "text",
+   "rect": [
+    218.0,
+    215.75,
+    674.0,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "setup-ports",
+   "text": "HTTP 代理端口 60637 · 证书页面端口 60639 · 局域网地址 192.168.3.207",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": "System Font"
+   },
+   "textSize": [
+    399.53,
+    15.0
+   ],
+   "baseline": 227.75,
+   "inkBounds": [
+    218.0,
+    215.75,
+    399.53,
+    15.0
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/setup-card/settings-ports-note",
+   "role": "text",
+   "rect": [
+    218.0,
+    234.75,
+    674.0,
+    14.38
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "settings-ports-note",
+   "text": "这些地址来自正在运行的服务。需要修改端口时，请使用高级设置并在重启后生效。",
+   "color": "#606369ff",
+   "textStyle": {
+    "size": 11.5,
+    "weight": 400.0,
+    "lineHeight": 14.38,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    413.5,
+    14.38
+   ],
+   "baseline": 245.75,
+   "inkBounds": [
+    218.0,
+    234.75,
+    413.5,
+    14.38
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card",
+   "role": "group",
+   "rect": [
+    206.0,
+    265.13,
+    698.0,
+    183.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 8.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "d5-ca-card",
+   "borderColor": "#0000001a",
+   "baseline": 285.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/d5-ca-summary",
+   "role": "text",
+   "rect": [
+    218.0,
+    273.13,
+    674.0,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "d5-ca-summary",
+   "text": "证书：安装页面 http://192.168.3.207:60639/ · 证书已显示=false",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    352.05,
+    15.0
+   ],
+   "baseline": 285.13,
+   "inkBounds": [
+    218.0,
+    273.13,
+    352.03,
+    15.0
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/setup-ca-qr-panel",
+   "role": "group",
+   "rect": [
+    218.0,
+    292.13,
+    674.0,
+    117.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 8.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#f0f1f4ff",
+   "key": "setup-ca-qr-panel",
+   "borderColor": "#0000001a",
+   "baseline": 306.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/setup-ca-qr-panel/setup-ca-qr-title",
+   "role": "text",
+   "rect": [
+    226.0,
+    294.13,
+    658.0,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "setup-ca-qr-title",
+   "text": "公开 CA 二维码",
+   "color": "#1570d1ff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    81.7,
+    15.0
+   ],
+   "baseline": 306.13,
+   "inkBounds": [
+    226.0,
+    294.13,
+    81.69,
+    15.0
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/setup-ca-qr-panel/setup-ca-qr-row",
+   "role": "group",
+   "rect": [
+    226.0,
+    311.13,
+    658.0,
+    96.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "setup-ca-qr-row",
+   "baseline": 405.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/setup-ca-qr-panel/setup-ca-qr-row/setup-ca-qr-image-box",
+   "role": "group",
+   "rect": [
+    226.0,
+    311.13,
+    96.0,
+    96.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "setup-ca-qr-image-box",
+   "borderColor": "#0000001a",
+   "baseline": 405.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/setup-ca-qr-panel/setup-ca-qr-row/setup-ca-qr-image-box/setup-ca-qr-image",
+   "role": "img",
+   "rect": [
+    228.0,
+    313.13,
+    92.0,
+    92.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "setup-ca-qr-image",
+   "label": "公开 CA 二维码：手机扫码先打开公开 CA 页面，再下载 ca.crt 并手动安装"
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/setup-ca-qr-panel/setup-ca-qr-row/setup-ca-qr-instructions-col",
+   "role": "group",
+   "rect": [
+    334.0,
+    317.13,
+    550.0,
+    84.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "setup-ca-qr-instructions-col",
+   "baseline": 330.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/setup-ca-qr-panel/setup-ca-qr-row/setup-ca-qr-instructions-col/setup-ca-qr-instructions",
+   "role": "text",
+   "rect": [
+    334.0,
+    317.13,
+    550.0,
+    65.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "setup-ca-qr-instructions",
+   "text": "公开 CA 二维码：扫码先打开公开 CA 页面 → 下载公开 CA 证书（ca.crt）→ 手动安装并信任。iOS：设置 → 通用 → 关于本机 → 证书信任设置完全信任；Android：设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书（Xiaomi/MIUI Android 13 实测；其他厂商可能不同），作为用户 CA。仅编码后端真实绑定的公开 CA 页面地址；不含/不分享 ca.key/私钥。",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 13.0,
+    "weight": 400.0,
+    "lineHeight": 16.25,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    544.31,
+    65.0
+   ],
+   "baseline": 330.13,
+   "inkBounds": [
+    334.0,
+    317.13,
+    544.31,
+    65.0
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/setup-ca-qr-panel/setup-ca-qr-row/setup-ca-qr-instructions-col/setup-ca-qr-url",
+   "role": "text",
+   "rect": [
+    334.0,
+    386.13,
+    550.0,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "setup-ca-qr-url",
+   "text": "公开 CA 页面：http://192.168.3.207:60639/",
+   "color": "#606369ff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    244.58,
+    15.0
+   ],
+   "baseline": 398.13,
+   "inkBounds": [
+    334.0,
+    386.13,
+    244.57,
+    15.0
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/#2",
+   "role": "group",
+   "rect": [
+    218.0,
+    413.13,
+    674.0,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "baseline": 431.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/#2/d5-ca-show",
+   "role": "button",
+   "rect": [
+    218.0,
+    413.13,
+    70.7,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "d5-ca-show",
+   "label": "显示证书",
+   "borderColor": "#0000001a",
+   "baseline": 431.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/#2/d5-ca-show/#0",
+   "role": "text",
+   "rect": [
+    230.0,
+    419.13,
+    46.7,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "显示证书",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    46.7,
+    15.0
+   ],
+   "baseline": 431.13,
+   "inkBounds": [
+    230.0,
+    419.13,
+    46.69,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/#2/d5-ca-copy",
+   "role": "button",
+   "rect": [
+    292.7,
+    413.13,
+    70.7,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "d5-ca-copy",
+   "label": "复制证书",
+   "borderColor": "#0000001a",
+   "baseline": 431.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/#2/d5-ca-copy/#0",
+   "role": "text",
+   "rect": [
+    304.7,
+    419.13,
+    46.7,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "复制证书",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    46.7,
+    15.0
+   ],
+   "baseline": 431.13,
+   "inkBounds": [
+    304.7,
+    419.13,
+    46.69,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/#2/d5-ca-clear",
+   "role": "button",
+   "rect": [
+    367.41,
+    413.13,
+    94.05,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#c51d28ff",
+   "key": "d5-ca-clear",
+   "label": "清理证书显示",
+   "borderColor": "#0000001a",
+   "baseline": 431.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/d5-ca-card/#2/d5-ca-clear/#0",
+   "role": "text",
+   "rect": [
+    379.41,
+    419.13,
+    70.05,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "清理证书显示",
+   "color": "#fafafaff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    70.05,
+    15.0
+   ],
+   "baseline": 431.13,
+   "inkBounds": [
+    379.41,
+    419.13,
+    70.04,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/settings-service-card",
+   "role": "group",
+   "rect": [
+    206.0,
+    456.13,
+    698.0,
+    82.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 8.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "settings-service-card",
+   "borderColor": "#0000001a",
+   "baseline": 476.13
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/settings-service-card/settings-runtime-status",
+   "role": "text",
+   "rect": [
+    218.0,
+    464.13,
+    674.0,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "settings-runtime-status",
+   "text": "内置组件：已就绪 · 后台服务：未准备",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    197.11,
+    15.0
+   ],
+   "baseline": 476.13,
+   "inkBounds": [
+    218.0,
+    464.13,
+    197.1,
+    15.0
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/settings-service-card/settings-host-message",
+   "role": "text",
+   "rect": [
+    218.0,
+    483.13,
+    674.0,
+    16.25
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "key": "settings-host-message",
+   "text": "尚未开始。",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 13.0,
+    "weight": 400.0,
+    "lineHeight": 16.25,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    63.23,
+    16.25
+   ],
+   "baseline": 496.13,
+   "inkBounds": [
+    218.0,
+    483.13,
+    63.23,
+    16.25
+   ]
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/settings-service-card/host-service-primary",
+   "role": "button",
+   "rect": [
+    218.0,
+    503.38,
+    674.0,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#1570d1ff",
+   "key": "host-service-primary",
+   "label": "开始",
+   "borderColor": "#0000001a",
+   "baseline": 521.38
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/settings-service-card/host-service-primary/#0",
+   "role": "text",
+   "rect": [
+    230.0,
+    509.38,
+    23.36,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "开始",
+   "color": "#fafafaff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    23.36,
+    15.0
+   ],
+   "baseline": 521.38,
+   "inkBounds": [
+    230.0,
+    509.38,
+    23.35,
+    15.0
+   ],
+   "truncate": true
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/settings-open-advanced",
+   "role": "button",
+   "rect": [
+    206.0,
+    546.38,
+    698.0,
+    27.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 6.0,
+   "focusable": true,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#ffffffff",
+   "key": "settings-open-advanced",
+   "label": "打开高级诊断",
+   "borderColor": "#0000001a",
+   "baseline": 564.38
+  },
+  {
+   "path": "app-root/app-body/main-content/page-settings/settings-open-advanced/#0",
+   "role": "text",
+   "rect": [
+    218.0,
+    552.38,
+    70.05,
+    15.0
+   ],
+   "opacity": 1.0,
+   "layerOpacity": 1.0,
+   "scale": 1.0,
+   "blur": 0.0,
+   "backdropBlur": 0.0,
+   "radius": 0.0,
+   "focusable": false,
+   "focused": false,
+   "focusVisible": false,
+   "inert": false,
+   "loopPhase": null,
+   "fill": "#00000000",
+   "text": "打开高级诊断",
+   "color": "#1a1c1fff",
+   "textStyle": {
+    "size": 12.0,
+    "weight": 500.0,
+    "lineHeight": 15.0,
+    "tracking": 0.0,
+    "italic": false,
+    "family": ".PingFang UI SC"
+   },
+   "textSize": [
+    70.05,
+    15.0
+   ],
+   "baseline": 564.38,
+   "inkBounds": [
+    218.0,
+    552.38,
+    70.04,
+    15.0
+   ],
+   "truncate": true
+  }
+ ],
+ "warnings": [],
+ "title": "ProxyBot Rune Shell",
+ "pointer": {
+  "at": [
+   95.0,
+   268.13
+  ],
+  "cursor": "default"
+ },
+ "accessibility": {
+  "bounds": [
+   0.0,
+   0.0,
+   920.0,
+   720.0
+  ],
+  "children": [
+   {
+    "bounds": [
+     0.0,
+     0.0,
+     920.0,
+     720.0
+    ],
+    "children": [
+     {
+      "bounds": [
+       0.0,
+       0.0,
+       920.0,
+       56.0
+      ],
+      "children": [
+       {
+        "bounds": [
+         16.0,
+         12.0,
+         510.8,
+         32.0
+        ],
+        "children": [
+         {
+          "bounds": [
+           16.0,
+           12.0,
+           32.0,
+           32.0
+          ],
+          "key": "app-brand-logo",
+          "name": "ProxyBot logo",
+          "role": "image"
+         },
+         {
+          "bounds": [
+           56.0,
+           15.5,
+           470.8,
+           25.0
+          ],
+          "key": "app-title",
+          "name": "ProxyBot",
+          "role": "label"
+         }
+        ],
+        "key": "app-brand",
+        "role": "group"
+       },
+       {
+        "actions": [
+         "click",
+         "focus"
+        ],
+        "bounds": [
+         538.8,
+         14.5,
+         70.7,
+         27.0
+        ],
+        "key": "guide-button",
+        "name": "打开接入向导",
+        "role": "button"
+       },
+       {
+        "actions": [
+         "click",
+         "focus"
+        ],
+        "bounds": [
+         617.5,
+         14.5,
+         105.7,
+         27.0
+        ],
+        "key": "theme-toggle",
+        "name": "切换到深色主题",
+        "role": "button"
+       },
+       {
+        "actions": [
+         "click",
+         "focus"
+        ],
+        "bounds": [
+         731.3,
+         14.5,
+         117.4,
+         27.0
+        ],
+        "key": "copy-diagnostics-button",
+        "name": "复制脱敏诊断信息",
+        "role": "button"
+       },
+       {
+        "actions": [
+         "click",
+         "focus"
+        ],
+        "bounds": [
+         856.7,
+         14.5,
+         47.4,
+         27.0
+        ],
+        "key": "quit-button",
+        "name": "退出 ProxyBot",
+        "role": "button"
+       }
+      ],
+      "key": "app-header",
+      "role": "group"
+     },
+     {
+      "bounds": [
+       0.0,
+       56.0,
+       920.0,
+       664.0
+      ],
+      "children": [
+       {
+        "bounds": [
+         0.0,
+         56.0,
+         190.0,
+         664.0
+        ],
+        "children": [
+         {
+          "bounds": [
+           12.0,
+           68.0,
+           166.0,
+           15.0
+          ],
+          "name": "导航",
+          "role": "label"
+         },
+         {
+          "actions": [
+           "click",
+           "focus"
+          ],
+          "bounds": [
+           12.0,
+           91.0,
+           166.0,
+           32.3
+          ],
+          "key": "nav-home",
+          "name": "导航到首页",
+          "role": "button"
+         },
+         {
+          "actions": [
+           "click",
+           "focus"
+          ],
+          "bounds": [
+           12.0,
+           131.3,
+           166.0,
+           32.3
+          ],
+          "key": "nav-devices",
+          "name": "导航到设备",
+          "role": "button"
+         },
+         {
+          "actions": [
+           "click",
+           "focus"
+          ],
+          "bounds": [
+           12.0,
+           171.5,
+           166.0,
+           32.3
+          ],
+          "key": "nav-activity",
+          "name": "导航到网络活动",
+          "role": "button"
+         },
+         {
+          "actions": [
+           "click",
+           "focus"
+          ],
+          "bounds": [
+           12.0,
+           211.8,
+           166.0,
+           32.3
+          ],
+          "key": "nav-rules",
+          "name": "导航到规则",
+          "role": "button"
+         },
+         {
+          "actions": [
+           "click",
+           "focus"
+          ],
+          "bounds": [
+           12.0,
+           252.0,
+           166.0,
+           32.3
+          ],
+          "key": "nav-settings",
+          "name": "导航到设置",
+          "role": "button",
+          "states": [
+           "focused"
+          ]
+         },
+         {
+          "bounds": [
+           12.0,
+           292.3,
+           166.0,
+           1.0
+          ],
+          "key": "nav-advanced-divider",
+          "role": "group"
+         },
+         {
+          "actions": [
+           "click",
+           "focus"
+          ],
+          "bounds": [
+           12.0,
+           301.3,
+           166.0,
+           32.3
+          ],
+          "key": "nav-advanced",
+          "name": "打开高级诊断（技术信息）",
+          "role": "button"
+         },
+         {
+          "bounds": [
+           12.0,
+           341.5,
+           166.0,
+           28.8
+          ],
+          "key": "bridge-status",
+          "name": "服务状态：已连接\n当前方式：HTTP 代理",
+          "role": "label"
+         }
+        ],
+        "key": "sidebar",
+        "role": "group"
+       },
+       {
+        "bounds": [
+         190.0,
+         56.0,
+         730.0,
+         664.0
+        ],
+        "children": [
+         {
+          "bounds": [
+           206.0,
+           68.0,
+           698.0,
+           27.0
+          ],
+          "children": [
+           {
+            "bounds": [
+             206.0,
+             74.3,
+             488.6,
+             14.4
+            ],
+            "children": [
+             {
+              "bounds": [
+               206.0,
+               74.3,
+               488.6,
+               14.4
+              ],
+              "key": "operation-status",
+              "name": "已连接 · 空闲 · 端口、证书、后台运行与恢复",
+              "role": "label"
+             }
+            ],
+            "key": "bridge-summary",
+            "role": "group"
+           },
+           {
+            "actions": [
+             "click",
+             "focus"
+            ],
+            "bounds": [
+             702.6,
+             68.0,
+             47.4,
+             27.0
+            ],
+            "key": "refresh-button",
+            "name": "刷新",
+            "role": "button"
+           },
+           {
+            "actions": [
+             "click",
+             "focus"
+            ],
+            "bounds": [
+             753.9,
+             68.0,
+             47.4,
+             27.0
+            ],
+            "key": "cancel-button",
+            "name": "取消",
+            "role": "button"
+           },
+           {
+            "actions": [
+             "click",
+             "focus"
+            ],
+            "bounds": [
+             805.3,
+             68.0,
+             47.4,
+             27.0
+            ],
+            "key": "disconnect-button",
+            "name": "断开",
+            "role": "button"
+           },
+           {
+            "actions": [
+             "click",
+             "focus"
+            ],
+            "bounds": [
+             856.7,
+             68.0,
+             47.4,
+             27.0
+            ],
+            "key": "reconnect-button",
+            "name": "重连",
+            "role": "button"
+           }
+          ],
+          "key": "bridge-toolbar",
+          "role": "group"
+         },
+         {
+          "bounds": [
+           206.0,
+           107.0,
+           698.0,
+           466.4
+          ],
+          "children": [
+           {
+            "bounds": [
+             206.0,
+             107.0,
+             698.0,
+             18.8
+            ],
+            "key": "page-title",
+            "name": "设置",
+            "role": "label"
+           },
+           {
+            "bounds": [
+             206.0,
+             133.8,
+             698.0,
+             43.0
+            ],
+            "children": [
+             {
+              "bounds": [
+               218.0,
+               147.8,
+               572.0,
+               15.0
+              ],
+              "key": "guide-entry-settings-text",
+              "name": "第一次使用？打开接入向导：选择目标后按四步完成，无需终端或外部程序",
+              "role": "label"
+             },
+             {
+              "actions": [
+               "click",
+               "focus"
+              ],
+              "bounds": [
+               798.0,
+               141.8,
+               94.1,
+               27.0
+              ],
+              "key": "guide-entry-open-button",
+              "name": "打开接入向导",
+              "role": "button"
+             }
+            ],
+            "key": "guide-entry-settings",
+            "role": "group"
+           },
+           {
+            "bounds": [
+             206.0,
+             184.8,
+             698.0,
+             15.0
+            ],
+            "key": "settings-ready",
+            "name": "设置已加载",
+            "role": "label"
+           },
+           {
+            "bounds": [
+             206.0,
+             207.8,
+             698.0,
+             49.4
+            ],
+            "children": [
+             {
+              "bounds": [
+               218.0,
+               215.8,
+               674.0,
+               15.0
+              ],
+              "key": "setup-ports",
+              "name": "HTTP 代理端口 60637 · 证书页面端口 60639 · 局域网地址 192.168.3.207",
+              "role": "label"
+             },
+             {
+              "bounds": [
+               218.0,
+               234.8,
+               674.0,
+               14.4
+              ],
+              "key": "settings-ports-note",
+              "name": "这些地址来自正在运行的服务。需要修改端口时，请使用高级设置并在重启后生效。",
+              "role": "label"
+             }
+            ],
+            "key": "setup-card",
+            "role": "group"
+           },
+           {
+            "bounds": [
+             206.0,
+             265.1,
+             698.0,
+             183.0
+            ],
+            "children": [
+             {
+              "bounds": [
+               218.0,
+               273.1,
+               674.0,
+               15.0
+              ],
+              "key": "d5-ca-summary",
+              "name": "证书：安装页面 http://192.168.3.207:60639/ · 证书已显示=false",
+              "role": "label"
+             },
+             {
+              "bounds": [
+               218.0,
+               292.1,
+               674.0,
+               117.0
+              ],
+              "children": [
+               {
+                "bounds": [
+                 226.0,
+                 294.1,
+                 658.0,
+                 15.0
+                ],
+                "key": "setup-ca-qr-title",
+                "name": "公开 CA 二维码",
+                "role": "label"
+               },
+               {
+                "bounds": [
+                 226.0,
+                 311.1,
+                 658.0,
+                 96.0
+                ],
+                "children": [
+                 {
+                  "bounds": [
+                   226.0,
+                   311.1,
+                   96.0,
+                   96.0
+                  ],
+                  "children": [
+                   {
+                    "bounds": [
+                     228.0,
+                     313.1,
+                     92.0,
+                     92.0
+                    ],
+                    "key": "setup-ca-qr-image",
+                    "name": "公开 CA 二维码：手机扫码先打开公开 CA 页面，再下载 ca.crt 并手动安装",
+                    "role": "image"
+                   }
+                  ],
+                  "key": "setup-ca-qr-image-box",
+                  "role": "group"
+                 },
+                 {
+                  "bounds": [
+                   334.0,
+                   317.1,
+                   550.0,
+                   84.0
+                  ],
+                  "children": [
+                   {
+                    "bounds": [
+                     334.0,
+                     317.1,
+                     550.0,
+                     65.0
+                    ],
+                    "key": "setup-ca-qr-instructions",
+                    "name": "公开 CA 二维码：扫码先打开公开 CA 页面 → 下载公开 CA 证书（ca.crt）→ 手动安装并信任。iOS：设置 → 通用 → 关于本机 → 证书信任设置完全信任；Android：设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书（Xiaomi/MIUI Android 13 实测；其他厂商可能不同），作为用户 CA。仅编码后端真实绑定的公开 CA 页面地址；不含/不分享 ca.key/私钥。",
+                    "role": "label"
+                   },
+                   {
+                    "bounds": [
+                     334.0,
+                     386.1,
+                     550.0,
+                     15.0
+                    ],
+                    "key": "setup-ca-qr-url",
+                    "name": "公开 CA 页面：http://192.168.3.207:60639/",
+                    "role": "label"
+                   }
+                  ],
+                  "key": "setup-ca-qr-instructions-col",
+                  "role": "group"
+                 }
+                ],
+                "key": "setup-ca-qr-row",
+                "role": "group"
+               }
+              ],
+              "key": "setup-ca-qr-panel",
+              "role": "group"
+             },
+             {
+              "actions": [
+               "click",
+               "focus"
+              ],
+              "bounds": [
+               218.0,
+               413.1,
+               70.7,
+               27.0
+              ],
+              "key": "d5-ca-show",
+              "name": "显示证书",
+              "role": "button"
+             },
+             {
+              "actions": [
+               "click",
+               "focus"
+              ],
+              "bounds": [
+               292.7,
+               413.1,
+               70.7,
+               27.0
+              ],
+              "key": "d5-ca-copy",
+              "name": "复制证书",
+              "role": "button"
+             },
+             {
+              "actions": [
+               "click",
+               "focus"
+              ],
+              "bounds": [
+               367.4,
+               413.1,
+               94.1,
+               27.0
+              ],
+              "key": "d5-ca-clear",
+              "name": "清理证书显示",
+              "role": "button"
+             }
+            ],
+            "key": "d5-ca-card",
+            "role": "group"
+           },
+           {
+            "bounds": [
+             206.0,
+             456.1,
+             698.0,
+             82.3
+            ],
+            "children": [
+             {
+              "bounds": [
+               218.0,
+               464.1,
+               674.0,
+               15.0
+              ],
+              "key": "settings-runtime-status",
+              "name": "内置组件：已就绪 · 后台服务：未准备",
+              "role": "label"
+             },
+             {
+              "bounds": [
+               218.0,
+               483.1,
+               674.0,
+               16.3
+              ],
+              "key": "settings-host-message",
+              "name": "尚未开始。",
+              "role": "label"
+             },
+             {
+              "actions": [
+               "click",
+               "focus"
+              ],
+              "bounds": [
+               218.0,
+               503.4,
+               674.0,
+               27.0
+              ],
+              "key": "host-service-primary",
+              "name": "开始",
+              "role": "button"
+             }
+            ],
+            "key": "settings-service-card",
+            "role": "group"
+           },
+           {
+            "actions": [
+             "click",
+             "focus"
+            ],
+            "bounds": [
+             206.0,
+             546.4,
+             698.0,
+             27.0
+            ],
+            "key": "settings-open-advanced",
+            "name": "打开高级诊断",
+            "role": "button"
+           }
+          ],
+          "key": "page-settings",
+          "role": "group"
+         }
+        ],
+        "key": "main-content",
+        "role": "group"
+       }
+      ],
+      "key": "app-body",
+      "role": "group"
+     }
+    ],
+    "key": "app-root",
+    "role": "group"
+   },
+   {
+    "bounds": [
+     0.0,
+     0.0,
+     1.0,
+     1.0
+    ],
+    "role": "status",
+    "states": [
+     "live-polite"
+    ]
+   }
+  ],
+  "name": "ProxyBot Rune Shell",
+  "role": "window"
+ }
+}

@@ -22,6 +22,34 @@ contracts and placeholders.
 Protocol/bridge/redaction/budget/limits: [`docs/desktop-shell-contract.md`](../docs/desktop-shell-contract.md).
 Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
 
+## 用户产品化（MIN-94..99）
+
+主界面按用户任务组织，而不是按引擎模块：
+
+- 主导航：**首页 / 设备 / 网络活动 / 规则 / 设置**；**高级诊断**按需进入（`nav-advanced`），
+  保留 doctor、lease、flow counters、peer 管理、脱敏诊断复制与 profile 技术信息。
+- 首页：目标选择（调试网页/App 请求、接入不读取代理的 App/整台设备、跨网络接入设备代理）→
+  `product::select_mode` 自动决定 HTTP 代理 / 局域网透明网关 / WireGuard → 四步向导 →
+  显式测试连接 → 一键停止并恢复。状态机与用户文案见
+  [`docs/product/desktop-user-product-contract.md`](../docs/product/desktop-user-product-contract.md)。
+- `StopService` 通过真实 bridge 请求停止监听器/网关并恢复网络状态；只有收到后端
+  `ConnectionState::Disconnected` 后才显示“已停止”，失败映射为“部分可用/需要修复”，不产生乐观成功。
+- 四步向导（`desktop/src/wizard.rs`）：准备证书/连接配置 → 设置设备 → 测试连接 → 停止并恢复；
+  支持暂停/继续/返回/重试，非秘密进度持久化到 `<data_dir>/wizard.json`，重启后可恢复。
+- 规则页（`desktop/src/rules_presets.rs`）：阻断 QUIC（仅局域网透明网关可切换，WireGuard 固定阻断）、
+  设备归属范围（引擎能力；界面暂不提供选择器）、应用标签归类（仅标签，不改路由）、
+  仅记录元数据（真实捕获开关，新请求即时生效）。不支持的预设不会显示为可开启。
+- 内置运行时（`desktop/src/bundled_runtime.rs` + MIN-96 CI 打包）：安装包自带
+  `Contents/Resources/bin/proxybot`、`bin/sing-box` 与 `runtime-manifest.json` 并逐项校验
+  版本/架构/sha256/可执行权限；缺失或损坏统一提示“安装不完整，需要修复安装”。
+- 后台服务（`desktop/src/host_service.rs`）：应用托管的授权/安装/升级/停止/恢复/卸载状态机与
+  LaunchDaemon 计划；真实系统授权桥接在当前构建中如实返回 BLOCKED，不伪造成功。
+
+自动化：`cargo test --locked --manifest-path desktop/Cargo.toml` 覆盖产品状态机、模式选择、
+三条向导、真实停止路径、规则预设、设备用户文案与 headless Rune 流程。最终工件验收记录见
+[`docs/product/desktop-acceptance.md`](../docs/product/desktop-acceptance.md)（当前为 BLOCKED，
+需 CI 工件与外部签名/真机门禁）。
+
 ## 应用内使用指南（使用指南 / 开始使用）
 
 从 MIN-54 起，Desktop 不再要求用户去 README 找用法：应用内提供显著的中文
@@ -53,10 +81,11 @@ Decision record: [ADR-0019](../docs/adr/0019-rune-native-ui-feasibility.md).
      路由器/DHCP 下发的值、HTTP 代理设为关闭、VPN 关闭（其他 Android 菜单可能不同；
      手机侧无需 root/ADB，也不需要改路由器）；测试后把 IP 设置改回 DHCP/自动并确认
      联网恢复；显式 HTTP 代理只需手动代理并保持 DHCP/自动；
-     需要 macOS root/管理员权限、TUN/pf，以及用户自行安装且未修改的外部 GPL-3.0
-      sing-box（`with_gvisor` 基线；ProxyBot 不下载、不捆绑、不分发）；Desktop
-     **不自提权**。Gateway 页普通 Wi‑Fi-only 卡片显示前提与可用性状态（缺 root、
-     外部 sing-box、TUN/pf、lease、本地代理或状态未知/错误时不是 ready）；不可用/
+     需要 macOS root/管理员权限与 TUN/pf；GPL-3.0 sing-box（未修改，`with_gvisor`
+     基线）自 MIN-96 起由 Desktop 安装包内置并校验（无需再安装外部程序或设置环境
+     变量），Desktop **不自提权**。Gateway 页普通 Wi‑Fi-only 卡片显示前提与可用性
+     状态（缺 root、内置运行时缺失/损坏显示“安装不完整，需要修复安装”、TUN/pf、
+     lease、本地代理或状态未知/错误时不是 ready）；不可用/
      未知时回退到第 1 节 HTTP 代理 + 公开 CA 二维码。普通用户流程仍不需要 WireGuard
      客户端或 VPN。
   3. **高级/开发者 opt-in：WireGuard RC（不属于普通 Wi‑Fi-only 网关主流程）：**
@@ -157,7 +186,8 @@ Wi-Fi/有线/其他物理、接口名与 IP 确定性排序）。在同时存在
   前面，明确列出手机仅设 Wi‑Fi（Xiaomi/MIUI Android 13 实测：Wi‑Fi 详情 → IP 设置 →
   静态，填同网段手机 IP、路由器/网关 = Mac LAN IP、DNS = 原路由器/DHCP 下发值，
   HTTP 代理关闭、VPN 关闭，测后恢复 DHCP/自动），以及
-  macOS root/TUN/pf + 外部 GPL-3.0 sing-box、不捆绑、Desktop 不自提权的前提和
+  macOS root/TUN/pf + 内置 GPL-3.0 sing-box 运行时（随安装包提供并在启动前校验）、
+  Desktop 不自提权的前提和
   UNKNOWN/BLOCKED/available 状态，并提供回退 HTTP 代理；WireGuard 移入独立的
   “高级/开发者 opt-in” 卡片并明确需要 WireGuard 客户端/配置/VPN，不能只靠 Wi‑Fi
   设置接入。Setup 的 WireGuard peers 卡片同步标注高级 opt-in 边界。
@@ -178,8 +208,9 @@ overall 与逐项状态；不启动/停止、不提权、不输出 secret：
   ready/OK 表示非就绪状态；逐项 `render_line` 保留 status/title/id/detail/hint。
 - **只读 backend（`desktop/src/engine_backend.rs::d5_gateway_doctor`）：**
   macOS 下调用 `proxybot_engine::gateway::doctor::compatibility_doctor`；请求带
-  explicit transport、profile 专属 `<data-dir>/wireguard/peers.json` 与可选
-  `PROXYBOT_SINGBOX_PROGRAM` 路径（仅 stat/read-only，不执行、不启停、不提权）；
+  explicit transport、profile 专属 `<data-dir>/wireguard/peers.json` 与已校验的
+  内置 sing-box 路径（仅 stat/read-only，不执行、不启停、不提权；内置运行时缺失
+  或损坏时返回“安装不完整，需要修复安装”，普通路径不查询外部 `PATH`/环境变量）；
   报告字段经 `redact_text` 脱敏后映射，不包含私钥/token；非 macOS 返回明确错误。
 - **typed bridge（`desktop/src/d5_bridge.rs` / `bridge.rs`）：**
   `BridgeCommand::D5GatewayDoctor(TransportId)`、
@@ -264,22 +295,27 @@ See [shared profile, migration and uninstall policy](../docs/profile-sharing.md)
 ### Gateway control and bundled CLI sidecar (MIN-53)
 
 Previews built from MIN-53 include the arm64 minimal ProxyBot CLI at
-`ProxyBot.app/Contents/Resources/bin/proxybot`. Gateway Start/Stop resolves a
-usable `PROXYBOT_GATEWAY_HOST_PROGRAM` override first and otherwise uses that
-bundled sidecar; no environment variable is needed when launching the packaged
-app normally. A development build without either a valid override or the
-bundled sidecar reports a diagnostic configuration error.
+`ProxyBot.app/Contents/Resources/bin/proxybot`. Since MIN-96 Gateway control
+resolves **only** the validated bundled sidecar relative to the app executable
+(no `PROXYBOT_GATEWAY_HOST_PROGRAM`/`PROXYBOT_SINGBOX_*`/`PATH` lookup on the
+ordinary Desktop path). A development build without the packaged
+`Contents/Resources` runtime reports “安装不完整，需要修复安装”. Explicit
+`RuntimeOverrides` exist only for test fake backends, never for settings/UI.
 
 - **WireGuard (Release Candidate, opt-in):** Start/Stop invoke the bundled CLI.
   Start requires a peer configured in Setup (or with `gateway peer add`);
   without peer state the UI shows the real peer-state error. The WireGuard
   daemon is detached by design, so closing the UI after Start does not stop it:
   use Stop to terminate it and clean its state and handoff key.
-- **SingBox Beta compatibility:** the Desktop app does not self-elevate and does
-  not bundle sing-box. A non-root Start shows an actionable message naming the
-  root requirement and external sing-box configuration
-  (`PROXYBOT_SINGBOX_PROGRAM`). SingBox Beta is not claimed to work without
-  root or an external sing-box.
+- **SingBox Beta compatibility:** the Desktop app does not self-elevate. Since
+  MIN-96 it bundles unmodified sing-box `1.14.4` (GPL-3.0-only, upstream tag
+  `v1.14.4`, commit `c005f35300ce76427dc285481ec5695f5b179cd2`, tags
+  `with_gvisor,with_quic`) at `ProxyBot.app/Contents/Resources/bin/sing-box`
+  and validates manifest/SHA-256/arch/version/revision/build tags/license
+  before Gateway start. A non-root Start shows the administrator-authorization
+  message. Missing/tampered runtime components map to “安装不完整，需要修复安装”
+  rather than asking the user to install/find an external sing-box. Root/TUN/pf
+  and real-device acceptance are still not claimed here.
 
 The packager records the sidecar path/kind/bytes/SHA-256/executable metadata in
 `release-manifest.json`, preserves mode `0755` in the archive and includes the
@@ -288,6 +324,28 @@ reject missing, non-executable, wrong-architecture, hash/bytes-mismatched or
 fixture-only sidecars in production. See
 [`docs/desktop-release-notes.md`](../docs/desktop-release-notes.md) and the
 MIN-53 report/evidence for the real packaged arm64 app results.
+
+### Bundled runtime manifest, GPL-3.0 materials and source offer (MIN-96)
+
+The Preview bundle now contains `bin/sing-box`,
+`runtime/bundled-runtime.manifest.json` (per component name/kind/version/
+revision/buildTags/arch/sha256/bytes/path/executable/license) and
+`licenses/SING-BOX-GPL-3.0.txt`, `SING-BOX-NOTICES.md` and
+`SING-BOX-SOURCE-OFFER.md`. The packager requires
+`--singbox-program`, `--runtime-manifest` and `--singbox-source-archive`
+(in addition to `--gateway-host-program`), records component
+versions/hashes/architecture/licenses and the GPL corresponding-source archive
+(`sing-box-1.14.4-source.tar.gz`, published next to the app archive, not
+inside it) in `release-manifest.json`, and fails closed when any component,
+manifest, license or source material is missing or tampered. The source pin
+is `desktop/runtime/bundled-runtime.pin.json`; the checker/generator is
+`desktop/scripts/check_bundled_runtime.py`; the runtime validator is
+`desktop/src/bundled_runtime.rs`.
+
+**Legal status:** GPL-3.0 license/source materials are prepared, but qualified
+legal review of the distribution path is **BLOCKED** and not claimed; see
+[`docs/legal/sing-box.md`](../docs/legal/sing-box.md) and
+[`docs/desktop-release-contract.md`](../docs/desktop-release-contract.md).
 
 ### Build from source (alternative)
 
@@ -304,6 +362,14 @@ cargo build --release --locked --target aarch64-apple-darwin \
   --manifest-path minimal/Cargo.toml --target-dir desktop/target
 # Gateway CLI sidecar: desktop/target/aarch64-apple-darwin/release/proxybot
 ```
+
+MIN-96 manual packaging additionally requires a pinned arm64 sing-box
+`1.14.4` built from upstream tag `v1.14.4`/commit `c005f353…` with
+`with_gvisor,with_quic`, generated via
+`python3 desktop/scripts/check_bundled_runtime.py generate ...`, plus the
+corresponding-source tarball `sing-box-1.14.4-source.tar.gz`; pass them as
+`--singbox-program`, `--runtime-manifest` and `--singbox-source-archive` along
+with `--gateway-host-program`. Release builds/packaging remain CI-only.
 
 This requires Rust and the macOS command-line tools. A source build is not a
 Developer ID signed/notarized app bundle either; the same unsigned/not-notarized

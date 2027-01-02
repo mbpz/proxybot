@@ -78,6 +78,8 @@ nav:
   - Status: status.md
   - Architecture: architecture.md
   - Roadmap: roadmap.md
+  - Product Contract: product/desktop-user-product-contract.md
+  - Desktop Acceptance: product/desktop-acceptance.md
   - Release Checklist: release-checklist.md
   - Releasing: releasing.md
   - Licensing:

@@ -3,7 +3,8 @@
 //! `cfg(test)` mock/custom backends exist only for deterministic injection tests.
 
 use crate::app::{
-    AppConfig, AppState, OperationState, Phase, SnapshotState, ToastKind, TrafficFilterDraft,
+    AppConfig, AppState, ConnectionTestTarget, OperationState, Phase, SnapshotState, ToastKind,
+    TrafficFilterDraft,
 };
 use crate::bridge::{
     AppSnapshot, BackendErrorKind, BridgeBackend, BridgeBackendError, BridgeCommand, BridgeConfig,
@@ -12,12 +13,13 @@ use crate::bridge::{
 };
 use crate::lifecycle;
 use crate::navigation::NavRoute;
+use crate::product::TestState;
 use crate::rune_ui::RuneUi;
 use crate::traffic::{
     DETAIL_BODY_MAX_BYTES, DETAIL_CACHE_MAX_BYTES, DETAIL_CACHE_MAX_ENTRIES,
     MAX_TRAFFIC_LIVE_BATCH_ROWS, TrafficFilter, TrafficQueryKind, TrafficRow, TrafficUiState,
 };
-use proxybot_core::{RequestSummary, TransportId};
+use proxybot_core::{DeviceRecord, DeviceStatus, DeviceTransport, RequestSummary, TransportId};
 use proxybot_engine::store::{Captured, WsFrameInput};
 use proxybot_engine::{Engine, ProfileError, ProfileLease};
 use rune::{ClipboardContent, Env, Ime, Key, KeyEvent, QuitReason, Runtime, TextEdit};
@@ -622,15 +624,12 @@ fn headless_shell_renders_navigation_theme_and_chinese_draft() {
         "app-brand-logo",
         "theme-toggle",
         "copy-diagnostics-button",
-        "nav-traffic",
+        "nav-home",
         "nav-devices",
-        "nav-gateway",
-        "nav-setup",
-        "draft-input",
-        "copy-button",
-        "paste-button",
-        "rows-scroll",
-        "row-0",
+        "nav-activity",
+        "nav-rules",
+        "nav-settings",
+        "nav-advanced",
         "bridge-status",
         "refresh-button",
         "cancel-button",
@@ -638,6 +637,14 @@ fn headless_shell_renders_navigation_theme_and_chinese_draft() {
         "reconnect-button",
     ] {
         assert!(rt.find(key).is_some(), "missing keyed element {key}");
+    }
+    rt.click("nav-home");
+    rt.frame(0.0);
+    assert!(rt.find("page-home").is_some());
+    rt.click("nav-activity");
+    rt.frame(0.0);
+    for key in ["draft-input", "copy-button", "paste-button", "page-traffic"] {
+        assert!(rt.find(key).is_some(), "missing traffic widget {key}");
     }
     assert!(rt.state.draft_text().contains("中文"));
     assert!(!rt.state.dark);
@@ -659,24 +666,36 @@ fn headless_navigation_resize_theme_modal_keyboard_and_empty_state() {
 
     for route in [
         NavRoute::Devices,
-        NavRoute::Gateway,
-        NavRoute::Setup,
         NavRoute::Traffic,
+        NavRoute::Rules,
+        NavRoute::Setup,
+        NavRoute::Gateway,
+        NavRoute::Home,
     ] {
         rt.click(route.nav_key());
         rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
         assert_eq!(rt.state.route, route);
     }
-    assert!(rt.state.navigate_count >= 4);
+    assert!(rt.state.navigate_count >= 6);
 
-    // Cmd/Ctrl+number keyboard navigation shortcut.
+    // Cmd/Ctrl+number keyboard navigation shortcut: 2 = 设备.
     rt.key(KeyEvent::from(Key::Command('2')));
     rt.frame(1.0 / 60.0);
     assert_eq!(rt.state.route, NavRoute::Devices);
-    rt.click("nav-setup");
+    rt.click("nav-settings");
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("page-settings").is_some());
+    assert!(rt.find("diagnostics-card").is_none());
+    rt.click("nav-advanced");
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
     assert!(rt.find("diagnostics-card").is_some());
-    rt.click("nav-traffic");
+    rt.click("nav-activity");
+    rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
 
     // Dangerous confirmation modal: open, Escape cancels, reopen and confirm clears to empty.
@@ -718,21 +737,21 @@ fn route_change_reveals_cheap_shell_then_full_page_on_follow_up_frame() {
     assert_eq!(rt.state.route, NavRoute::Devices);
     assert!(rt.find("devices-list").is_some());
     assert!(rt.find("page-reveal-shell").is_none());
-    rt.click("nav-traffic");
+    rt.click("nav-activity");
     assert_eq!(rt.state.route, NavRoute::Traffic);
     assert!(rt.find("page-traffic").is_some());
     assert!(rt.find("page-reveal-shell").is_none());
 
     // Heavy destination: the encoded frame for the navigation input is the route
     // shell with user-facing heading/summary (no internal placeholder text, no body).
-    rt.click("nav-gateway");
+    rt.click("nav-advanced");
     assert_eq!(rt.state.route, NavRoute::Gateway);
     assert!(rt.find("page-reveal-shell").is_some());
     assert!(rt.find("page-reveal-summary").is_some());
     assert!(rt.find("gateway-page").is_none());
     assert!(rt.find("gateway-wifi-doctor-overall").is_none());
     let gateway_shell = format!("{:?}", rt.elements());
-    assert!(gateway_shell.contains("网关状态与兼容性检查"));
+    assert!(gateway_shell.contains("技术信息与高级诊断"));
     for internal in ["D4", "D5", "typed bridge", "留待"] {
         assert!(
             !gateway_shell.contains(internal),
@@ -756,11 +775,11 @@ fn route_change_reveals_cheap_shell_then_full_page_on_follow_up_frame() {
     assert!(rt.find("gateway-wireguard-doctor-overall").is_some());
 
     // Setup is the other heavy destination; its shell is also user-facing.
-    rt.click("nav-setup");
+    rt.click("nav-settings");
     assert!(rt.find("page-reveal-shell").is_some());
-    assert!(rt.find("setup-page").is_none());
+    assert!(rt.find("page-settings").is_none());
     let setup_shell = format!("{:?}", rt.elements());
-    assert!(setup_shell.contains("代理设置、公开 CA 与诊断信息"));
+    assert!(setup_shell.contains("端口、证书、后台运行与恢复"));
     for internal in ["D4", "D5", "typed bridge", "留待"] {
         assert!(
             !setup_shell.contains(internal),
@@ -769,11 +788,11 @@ fn route_change_reveals_cheap_shell_then_full_page_on_follow_up_frame() {
     }
     rt.frame(1.0 / 60.0);
     assert!(rt.find("page-reveal-shell").is_none());
-    assert!(rt.find("setup-page").is_some());
-    assert!(rt.find("diagnostics-card").is_some());
+    assert!(rt.find("page-settings").is_some());
+    assert!(rt.find("diagnostics-card").is_none());
 
     // Returning to Traffic is immediate and complete (no shell frame).
-    rt.click("nav-traffic");
+    rt.click("nav-activity");
     assert!(rt.find("page-reveal-shell").is_none());
     assert!(rt.find("page-traffic").is_some());
 }
@@ -818,7 +837,7 @@ fn gateway_progressive_reveal_completes_doctor_checks_at_regular_and_narrow_widt
         let mut rt =
             RuneUi::build_app_with_state(state).headless_runtime(viewport, Env::new(false, 1.0));
         rt.frame(1.0 / 60.0);
-        rt.click("nav-gateway");
+        rt.click("nav-advanced");
         assert!(rt.find("page-reveal-shell").is_some());
         assert!(rt.find("gateway-wifi-doctor-check-box").is_none());
 
@@ -2171,7 +2190,7 @@ fn d4_traffic_filter_pagination_parity_with_core_fixture_and_narrow_window() {
         .scroll_offset_f64("traffic-page-scroll")
         .expect("outer scroll metrics")
         .1;
-    rt.wheel(scroll_x, scroll_y, -170.0);
+    rt.wheel(scroll_x, scroll_y, -100.0);
     rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
     let after_query_scroll = rt
@@ -2184,7 +2203,9 @@ fn d4_traffic_filter_pagination_parity_with_core_fixture_and_narrow_window() {
     );
     rt.click("traffic-filter-q");
     rt.frame(1.0 / 60.0);
-    rt.wheel(scroll_x, scroll_y, -120.0);
+    // The unified product logo header is slightly taller; scroll a little
+    // further so the reset control stays fully inside the narrow viewport.
+    rt.wheel(scroll_x, scroll_y, -140.0);
     rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
     rt.click("traffic-reset-filter");
@@ -2934,12 +2955,13 @@ fn d4_traffic_100k_history_filter_scroll_cache_and_continuous_events_are_bounded
 fn _env_anchor(_: Env) {}
 
 #[test]
-fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
+fn headless_wizard_first_open_prompt_modal_and_page_entries() {
     let profile = TempProfile::new("guide");
     let config = profile.config(64);
     let proxy_port = config.proxy_port;
     let mut rt = RuneUi::headless_with_state(AppState::new(config));
     wait_for_snapshot(&mut rt, Duration::from_secs(3));
+    rt.click("nav-home");
     rt.frame(1.0 / 60.0);
 
     for key in [
@@ -2949,8 +2971,16 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
         "guide-prompt-dismiss",
         "guide-prompt-proxy",
         "guide-prompt-ca",
+        "guide-prompt-gateway",
+        "page-home",
+        "nav-home",
+        "nav-devices",
+        "nav-activity",
+        "nav-rules",
+        "nav-settings",
+        "nav-advanced",
     ] {
-        assert!(rt.find(key).is_some(), "missing first-open guide key {key}");
+        assert!(rt.find(key).is_some(), "missing first-open key {key}");
     }
     let initial_tree = format!("{:?}", rt.elements());
     assert!(
@@ -2958,88 +2988,72 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
         "first-open prompt did not render the real dynamic proxy port {proxy_port}"
     );
     assert!(
-        initial_tree.contains("公开 CA 二维码暂不可用")
-            || initial_tree.contains("公开 CA 二维码：手机扫码"),
-        "first-open prompt did not render the real public CA QR state"
+        initial_tree.contains("选定目标后按四步完成")
+            || initial_tree.contains("选择目标后，产品会自动决定接入方式"),
+        "first-open Home did not explain the goal-based flow"
     );
 
+    // First-open prompt opens the four-step wizard, not the legacy long guide.
     rt.click("guide-prompt-open");
     rt.frame(1.0 / 60.0);
-    assert!(rt.state.guide_open);
+    assert!(rt.state.wizard_open);
     for key in [
-        "guide-modal",
-        "guide-title",
-        "guide-close-button",
-        "guide-footer-close-button",
-        "guide-dynamic",
-        "guide-dynamic-http",
-        "guide-dynamic-ca",
-        "guide-dynamic-note",
-        "guide-section-http",
-        "guide-section-singbox",
-        "guide-section-safety",
-        "guide-quick-http-1",
-        "guide-quick-http-2",
-        "guide-quick-http-3",
-        "guide-quick-http-4",
-        "guide-quick-http-5",
-        "guide-ca-qr-panel",
-        "guide-ca-qr-title",
-        "guide-ca-qr-instructions",
-        "guide-ca-qr-unavailable",
-        "guide-quick-gateway-1",
-        "guide-quick-gateway-2",
-        "guide-quick-gateway-3",
-        "guide-quick-gateway-4",
-        "guide-safety-1",
-        "guide-stop-uninstall",
-        "guide-troubleshooting",
-        "guide-advanced-note",
+        "wizard-modal",
+        "wizard-title",
+        "wizard-close-button",
+        "wizard-summary",
+        "wizard-devices",
+        "wizard-device-android",
+        "wizard-device-ios",
+        "wizard-device-macos",
+        "wizard-device-windows",
+        "wizard-http-step-1",
+        "wizard-http-step-2",
+        "wizard-http-step-3",
+        "wizard-http-step-4",
+        "wizard-http-step-1-title",
+        "wizard-http-step-2-title",
+        "wizard-sensitive-notice",
+        "wizard-scroll",
+        "wizard-footer",
+        "wizard-pause",
+        "wizard-retry",
     ] {
-        assert!(rt.find(key).is_some(), "missing guide modal key {key}");
+        assert!(rt.find(key).is_some(), "missing wizard key {key}");
     }
-    let guide_tree = format!("{:?}", rt.elements());
+    let wizard_tree = format!("{:?}", rt.elements());
     for expected in [
-        "1. 新手先用 HTTP 代理：按这 5 步做",
-        "2. 只有 App 不读取代理时，才使用 Gateway",
-        "3. 还不通时先检查",
-        "保持 ProxyBot 打开",
-        "安装 CA",
-        "设置 HTTP 代理",
-        "在 Traffic 中看到 example.com",
-        "停止 ProxyBot",
-        "普通 Gateway 当前只支持 macOS Beta",
-        "Desktop 尚未内置该组件",
-        "IPv4 TCP 80/443",
-        "只分享公开证书 ca.crt",
+        "目标：调试网页/App 请求",
+        "第 1/4 步",
+        "准备证书/连接配置",
+        "设置设备",
+        "测试连接",
+        "停止并恢复",
     ] {
-        assert!(
-            guide_tree.contains(expected),
-            "beginner guide missing: {expected}"
-        );
+        assert!(wizard_tree.contains(expected), "wizard missing {expected}");
     }
-    for hidden_detail in [
-        "高级/开发者 opt-in：WireGuard RC",
+    for forbidden in [
+        "使用指南",
         "Traffic / Devices / Gateway / Setup",
-        "最低排障",
-        "compatibility doctor",
+        "外部 GPL-3.0 sing-box",
+        "ProxyBot 不下载、不捆绑、不分发 sing-box",
+        "需要 root/管理员权限、TUN/pf",
+        "PROXYBOT_LAN_IP",
+        "sing-box",
+        "LaunchDaemon",
+        "sudo",
     ] {
         assert!(
-            !guide_tree.contains(hidden_detail),
-            "beginner guide still exposes debug detail: {hidden_detail}"
+            !wizard_tree.contains(forbidden),
+            "wizard leaked forbidden text {forbidden:?}"
         );
     }
 
-    // Escape closes the guide without touching the first-open prompt state.
+    // Escape closes the wizard without dismissing the first-open prompt.
     rt.key(KeyEvent::from(Key::Escape));
     rt.frame(1.0 / 60.0);
-    assert!(
-        !rt.state.guide_open,
-        "guide did not close on Escape; last={} dialog={}",
-        rt.state.last_event,
-        rt.state.dialog.is_some()
-    );
-    assert!(rt.find("guide-modal").is_none());
+    assert!(!rt.state.wizard_open, "wizard did not close on Escape");
+    assert!(rt.find("wizard-modal").is_none());
     assert!(rt.find("guide-prompt").is_some());
 
     rt.click("guide-prompt-dismiss");
@@ -3051,88 +3065,87 @@ fn headless_guide_first_open_prompt_modal_and_setup_gateway_entries() {
     // Header entry remains available after dismissing the prompt.
     rt.click("guide-button");
     rt.frame(1.0 / 60.0);
-    assert!(rt.find("guide-modal").is_some());
-    rt.click("guide-close-button");
+    assert!(rt.find("wizard-modal").is_some());
+    rt.click("wizard-close-button");
     rt.frame(1.0 / 60.0);
+    assert!(!rt.state.wizard_open);
     assert!(!rt.state.guide_open);
 
-    rt.click("nav-setup");
+    rt.click("nav-settings");
     rt.frame(1.0 / 60.0);
-    assert!(rt.find("guide-entry-setup").is_some());
-    assert!(rt.find("guide-entry-setup-text").is_some());
+    assert!(rt.find("guide-entry-settings").is_some());
+    assert!(rt.find("guide-entry-settings-text").is_some());
     assert!(rt.find("guide-entry-open-button").is_some());
     rt.click("guide-entry-open-button");
     rt.frame(1.0 / 60.0);
-    assert!(rt.find("guide-modal").is_some());
-    assert!(format!("{:?}", rt.elements()).contains("CA 卡片"));
-    rt.click("guide-close-button");
+    assert!(rt.find("wizard-modal").is_some());
+    rt.click("wizard-close-button");
     rt.frame(1.0 / 60.0);
 
-    rt.click("nav-gateway");
+    rt.click("nav-advanced");
     rt.frame(1.0 / 60.0);
     assert!(rt.find("guide-entry-gateway").is_some());
     assert!(rt.find("guide-entry-open-button").is_some());
     rt.click("guide-entry-open-button");
     rt.frame(1.0 / 60.0);
-    assert!(rt.find("guide-modal").is_some());
-    rt.click("guide-footer-close-button");
+    assert!(rt.find("wizard-modal").is_some());
+    rt.click("wizard-footer-close-button");
     rt.frame(1.0 / 60.0);
-    assert!(!rt.state.guide_open);
+    assert!(!rt.state.wizard_open);
 }
 
 #[test]
-fn headless_guide_narrow_window_readable_and_closed_guide_does_not_block_core_controls() {
+fn headless_wizard_narrow_window_readable_and_closed_wizard_does_not_block_core_controls() {
     let profile = TempProfile::new("guide-narrow");
     let mut rt = real_headless(&profile, 64);
     wait_for_snapshot(&mut rt, Duration::from_secs(3));
     rt.set_viewport((620.0, 720.0), 1.0);
+    rt.click("nav-home");
     rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
 
-    // Closed guide/prompt must leave core navigation and traffic controls usable.
+    // Closed wizard/prompt must leave core navigation usable.
     for key in [
         "guide-button",
         "guide-prompt",
-        "nav-traffic",
+        "nav-home",
+        "nav-activity",
         "nav-devices",
-        "nav-gateway",
-        "nav-setup",
-        "page-traffic",
+        "nav-settings",
+        "nav-advanced",
+        "page-home",
         "refresh-button",
         "disconnect-button",
         "reconnect-button",
     ] {
         assert!(rt.find(key).is_some(), "narrow shell missing {key}");
     }
-    assert!(rt.find("guide-modal").is_none());
-    assert!(!rt.state.guide_open);
+    assert!(rt.find("wizard-modal").is_none());
+    assert!(!rt.state.wizard_open);
 
     rt.click("guide-button");
     rt.frame(1.0 / 60.0);
-    assert!(rt.state.guide_open);
-    assert!(rt.find("guide-modal").is_some());
-    assert!(rt.find("guide-scroll").is_some());
+    assert!(rt.state.wizard_open);
+    assert!(rt.find("wizard-modal").is_some());
+    assert!(rt.find("wizard-scroll").is_some());
     let narrow_tree = format!("{:?}", rt.elements());
     for text in [
-        "1. 新手先用 HTTP 代理：按这 5 步做",
-        "2. 只有 App 不读取代理时，才使用 Gateway",
-        "3. 还不通时先检查",
-        "关闭指南",
+        "开始使用 · HTTP 代理",
+        "准备证书/连接配置",
+        "设置设备",
+        "测试连接",
+        "停止并恢复",
     ] {
-        assert!(narrow_tree.contains(text), "narrow guide missing {text}");
+        assert!(narrow_tree.contains(text), "narrow wizard missing {text}");
     }
-    assert!(
-        !narrow_tree.contains("高级/开发者 opt-in：WireGuard RC"),
-        "narrow beginner guide should not expose developer details"
-    );
-    rt.click("guide-close-button");
+    rt.click("wizard-close-button");
     rt.frame(1.0 / 60.0);
-    assert!(!rt.state.guide_open);
-    assert!(rt.find("guide-modal").is_none());
+    assert!(!rt.state.wizard_open);
+    assert!(rt.find("wizard-modal").is_none());
 }
 
 #[test]
-fn headless_guide_renders_live_setup_ca_page_url_when_setup_reports_one() {
+fn headless_wizard_renders_live_setup_ca_page_url_when_setup_reports_one() {
     let profile = TempProfile::new("guide-setup-live");
     let config = profile.config(64);
     let proxy_port = config.proxy_port;
@@ -3156,25 +3169,26 @@ fn headless_guide_renders_live_setup_ca_page_url_when_setup_reports_one() {
         ca_page_url: "http://192.168.3.207:18090/".into(),
         gateway_active: false,
     });
-    state.guide_open = true;
+    state.product_goal = Some(crate::product::UserGoal::DebugWebRequests);
+    state.wizard = Some(crate::wizard::WizardState::new(
+        crate::product::UserGoal::DebugWebRequests,
+        crate::product::AccessMode::HttpProxy,
+    ));
+    state.wizard_open = true;
     let mut rt = RuneUi::headless_with_state(state);
     rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
     let tree = format!("{:?}", rt.elements());
-    assert!(tree.contains(&format!("192.168.3.207:{proxy_port}")));
+    assert!(tree.contains("192.168.3.207"));
     assert!(tree.contains("http://192.168.3.207:18090/"));
     assert!(!tree.contains("198.18.0.1"));
-    assert!(tree.contains("安装 CA（只在需要查看 HTTPS 时做）"));
-    assert!(tree.contains("设置 HTTP 代理"));
-    assert!(tree.contains("公开 CA 二维码"));
-    assert!(tree.contains("扫码先打开公开 CA 页面"));
-    assert!(rt.find("guide-dynamic-ca").is_some());
-    assert!(rt.find("guide-ca-qr-image").is_some());
-    assert!(rt.find("guide-ca-qr-instructions").is_some());
+    assert!(tree.contains("证书页面尚未就绪") == false);
+    assert!(rt.find("wizard-http-step-1").is_some());
+    assert!(rt.find("wizard-http-step-1-line-1").is_some());
 }
 
 #[test]
-fn headless_setup_prompt_and_guide_share_reachable_lan_and_ca_urls() {
+fn headless_settings_and_wizard_share_reachable_lan_and_ca_urls() {
     let profile = TempProfile::new("lan-shared");
     let config = profile.config(64);
     let proxy_port = config.proxy_port;
@@ -3210,7 +3224,7 @@ fn headless_setup_prompt_and_guide_share_reachable_lan_and_ca_urls() {
     rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
     let setup_tree = format!("{:?}", rt.elements());
-    assert!(setup_tree.contains("lan=192.168.3.207"));
+    assert!(setup_tree.contains("192.168.3.207"));
     assert!(setup_tree.contains("http://192.168.3.207:18090/"));
     assert!(!setup_tree.contains("198.18.0.1"));
     assert!(rt.find("setup-ports").is_some());
@@ -3218,37 +3232,35 @@ fn headless_setup_prompt_and_guide_share_reachable_lan_and_ca_urls() {
     assert!(rt.find("setup-ca-qr-panel").is_some());
     assert!(rt.find("setup-ca-qr-image").is_some());
     assert!(rt.find("setup-ca-qr-instructions").is_some());
-    assert!(setup_tree.contains("公开 CA 页面：http://192.168.3.207:18090/"));
+    assert!(rt.find("settings-open-advanced").is_some());
+    assert!(rt.find("diagnostics-card").is_none());
     assert!(setup_tree.contains("扫码先打开公开 CA 页面"));
     assert!(setup_tree.contains("下载公开 CA 证书（ca.crt）"));
     assert!(setup_tree.contains("手动安装"));
 
-    // Traffic first-open prompt uses the same reachable LAN endpoint.
-    rt.state.route = NavRoute::Traffic;
+    // Home first-open prompt uses the same reachable LAN endpoint.
+    rt.state.route = NavRoute::Home;
     rt.state.guide_prompt_dismissed = false;
     rt.state.guide_open = false;
+    rt.state.wizard_open = false;
     rt.frame(1.0 / 60.0);
     let prompt_tree = format!("{:?}", rt.elements());
-    assert!(prompt_tree.contains(&format!("HTTP 代理 192.168.3.207:{proxy_port}")));
-    assert!(
-        prompt_tree
-            .contains("公开 CA 二维码：手机扫码先打开公开 CA 页面 http://192.168.3.207:18090/")
-    );
+    assert!(prompt_tree.contains(&format!("192.168.3.207:{proxy_port}")));
+    assert!(prompt_tree.contains("证书页面：http://192.168.3.207:18090/"));
     assert!(!prompt_tree.contains("198.18.0.1"));
 
-    // Guide modal uses the exact same LAN IP and CA URL.
-    rt.state.guide_open = true;
+    // Wizard modal uses the exact same LAN IP and CA URL from real setup.
+    rt.state.wizard = Some(crate::wizard::WizardState::new(
+        crate::product::UserGoal::DebugWebRequests,
+        crate::product::AccessMode::HttpProxy,
+    ));
+    rt.state.wizard_open = true;
     rt.frame(1.0 / 60.0);
-    let guide_tree = format!("{:?}", rt.elements());
-    assert!(guide_tree.contains(&format!("HTTP 代理：192.168.3.207:{proxy_port}")));
-    assert!(guide_tree.contains("http://192.168.3.207:18090/"));
-    assert!(guide_tree.contains("安装 CA（只在需要查看 HTTPS 时做）"));
-    assert!(guide_tree.contains("设置 HTTP 代理"));
-    assert!(guide_tree.contains("公开 CA 二维码"));
-    assert!(!guide_tree.contains("198.18.0.1"));
-    assert!(rt.find("guide-dynamic-http").is_some());
-    assert!(rt.find("guide-dynamic-ca").is_some());
-    assert!(rt.find("guide-ca-qr-image").is_some());
+    let wizard_tree = format!("{:?}", rt.elements());
+    assert!(wizard_tree.contains(&format!("192.168.3.207:{proxy_port}")));
+    assert!(wizard_tree.contains("http://192.168.3.207:18090/"));
+    assert!(wizard_tree.contains("完整地址：192.168.3.207:"));
+    assert!(!wizard_tree.contains("198.18.0.1"));
 }
 
 #[test]
@@ -3293,7 +3305,7 @@ fn headless_no_reachable_lan_is_honest_and_never_shows_tun_198_18_as_phone_addre
     assert!(rt.find("setup-ca-qr-unavailable").is_some());
     assert!(rt.find("setup-ca-qr-image").is_none());
     assert!(setup_tree.contains("未检测到可用局域网地址"));
-    assert!(setup_tree.contains("PROXYBOT_LAN_IP"));
+    assert!(!setup_tree.contains("PROXYBOT_LAN_IP"));
     assert!(!setup_tree.contains("198.18.0.1"));
     assert!(!setup_tree.contains("http://:18090"));
     let ca_summary = rt
@@ -3307,20 +3319,22 @@ fn headless_no_reachable_lan_is_honest_and_never_shows_tun_198_18_as_phone_addre
     rt.state.guide_open = false;
     rt.frame(1.0 / 60.0);
     let prompt_tree = format!("{:?}", rt.elements());
-    assert!(prompt_tree.contains("HTTP 代理 未检测到可用局域网 IP"));
-    assert!(prompt_tree.contains("公开 CA 二维码暂不可用：未检测到可用局域网地址"));
+    assert!(prompt_tree.contains("等待局域网地址"));
+    assert!(prompt_tree.contains("证书页面尚未就绪"));
     assert!(!prompt_tree.contains("198.18.0.1"));
 
-    rt.state.guide_open = true;
+    rt.state.wizard = Some(crate::wizard::WizardState::new(
+        crate::product::UserGoal::DebugWebRequests,
+        crate::product::AccessMode::HttpProxy,
+    ));
+    rt.state.wizard_open = true;
     rt.frame(1.0 / 60.0);
-    let guide_tree = format!("{:?}", rt.elements());
-    assert!(guide_tree.contains("未检测到可用局域网地址"));
-    assert!(guide_tree.contains("先连接可用的 Wi‑Fi 或以太网"));
-    assert!(guide_tree.contains("请到 Setup 查看或导出公开证书"));
-    assert!(!guide_tree.contains("198.18.0.1"));
-    assert!(rt.find("guide-quick-http-3").is_some());
-    assert!(rt.find("guide-ca-qr-unavailable").is_some());
-    assert!(rt.find("guide-ca-qr-image").is_none());
+    let wizard_tree = format!("{:?}", rt.elements());
+    assert!(wizard_tree.contains("没有找到可用的局域网地址"));
+    assert!(!wizard_tree.contains("PROXYBOT_LAN_IP"));
+    assert!(!wizard_tree.contains("198.18.0.1"));
+    assert!(rt.find("wizard-http-step-3").is_some());
+    assert!(rt.find("setup-ca-qr-unavailable").is_none());
 }
 
 #[test]
@@ -3363,15 +3377,18 @@ fn headless_public_ca_qr_requires_backend_bound_page_url_and_never_encodes_direc
     assert!(setup_tree.contains("暂不可用原因"));
     assert!(!setup_tree.contains("http://192.168.3.207:18090/"));
 
-    rt.state.route = NavRoute::Traffic;
-    rt.state.guide_open = true;
+    // The wizard shows the honest "certificate page not ready" state and
+    // never fabricates a bound CA page URL.
+    rt.state.wizard = Some(crate::wizard::WizardState::new(
+        crate::product::UserGoal::DebugWebRequests,
+        crate::product::AccessMode::HttpProxy,
+    ));
+    rt.state.wizard_open = true;
     rt.frame(1.0 / 60.0);
-    let guide_tree = format!("{:?}", rt.elements());
-    assert!(rt.find("guide-ca-qr-panel").is_some());
-    assert!(rt.find("guide-ca-qr-unavailable").is_some());
-    assert!(rt.find("guide-ca-qr-image").is_none());
-    assert!(guide_tree.contains("尚未报告真实绑定的公开 CA 页面 URL"));
-    assert!(!guide_tree.contains("http://192.168.3.207:18090/"));
+    let wizard_tree = format!("{:?}", rt.elements());
+    assert!(rt.find("wizard-http-step-1").is_some());
+    assert!(wizard_tree.contains("证书页面尚未就绪"));
+    assert!(!wizard_tree.contains("http://192.168.3.207:18090/"));
 }
 
 #[test]
@@ -3407,17 +3424,9 @@ fn headless_gateway_ui_separates_wifi_only_singbox_and_advanced_wireguard() {
     let tree = format!("{:?}", rt.elements());
     for text in [
         "普通网关（Wi‑Fi-only）：SingBox 透明网关",
-        "Xiaomi/MIUI Android 13 实测需进入 Wi‑Fi 详情 → IP 设置 → 静态",
-        "路由器/网关设为 Mac 的 LAN IP",
-        "DNS=原路由器/DHCP 下发的值",
-        "HTTP 代理设为关闭",
-        "VPN=关闭",
-        "改回 DHCP/自动",
-        "手机侧无需 root/ADB 或改路由器",
-        "root/TUN/pf",
-        "外部 GPL-3.0 sing-box",
-        "Desktop 不自提权",
-        "回退 HTTP 代理",
+        "技术说明：局域网透明网关使用应用内置的网关运行组件",
+        "随安装包提供并校验",
+        "无需用户另行安装外部程序",
         "高级/开发者 opt-in：WireGuard RC",
         "WireGuard 客户端",
         "VPN",
@@ -3426,6 +3435,7 @@ fn headless_gateway_ui_separates_wifi_only_singbox_and_advanced_wireguard() {
         "只读 doctor（WireGuard VPN opt-in）",
         "不会启动/停止网关",
         "不会启动/停止、提权或输出密钥",
+        "回退 HTTP 代理",
     ] {
         assert!(tree.contains(text), "gateway split UI missing {text}");
     }
@@ -3549,18 +3559,17 @@ fn headless_gateway_doctor_cards_show_same_source_statuses_and_honest_failure() 
 fn headless_setup_marks_wireguard_peers_as_advanced_opt_in() {
     let profile = TempProfile::new("setup-wg-advanced");
     let mut state = AppState::with_backend(profile.config(64), MockEngineBackend::new(0));
-    state.route = NavRoute::Setup;
+    state.route = NavRoute::Gateway;
     state.guide_prompt_dismissed = true;
     let mut rt = RuneUi::headless_with_state(state);
     rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
     let tree = format!("{:?}", rt.elements());
     assert!(rt.find("d5-peer-advanced-note").is_some());
-    assert!(tree.contains("高级/开发者 opt-in"));
     assert!(tree.contains("WireGuard 客户端"));
-    assert!(tree.contains("VPN"));
-    assert!(tree.contains("不属于普通 Wi‑Fi-only 网关主流程"));
     assert!(tree.contains("WireGuard peers"));
+    assert!(rt.find("d5-peer-card").is_some());
 }
 
 #[test]
@@ -3620,9 +3629,11 @@ fn real_engine_publishes_desktop_profile_and_shares_ca_history_rules_with_lite()
 
     let mut config = profile.config(64);
     let proxy_port = config.proxy_port;
-    config.initial_route = NavRoute::Setup;
+    config.initial_route = NavRoute::Gateway;
     let mut rt = RuneUi::headless_with_state(AppState::new(config));
     wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
 
     let snapshot = match &rt.state.snapshot {
@@ -3831,9 +3842,11 @@ fn real_engine_migrates_legacy_desktop_rules_and_shows_profile_notice() {
     std::fs::write(profile.dir.join("rules/rules.yaml"), custom).unwrap();
     let mut config = profile.config(64);
     let proxy_port = config.proxy_port;
-    config.initial_route = NavRoute::Setup;
+    config.initial_route = NavRoute::Gateway;
     let mut rt = RuneUi::headless_with_state(AppState::new(config));
     wait_for_snapshot(&mut rt, Duration::from_secs(10));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
     assert_eq!(
         std::fs::read_to_string(profile.dir.join("rules/apps.yaml")).unwrap(),
@@ -3855,4 +3868,607 @@ fn real_engine_migrates_legacy_desktop_rules_and_shows_profile_notice() {
     assert_eq!(rt.request_quit(QuitReason::User), rune::QuitResponse::Quit);
     assert_profile_released_and_listeners_closed(&profile, proxy_port);
     let _ = std::fs::remove_file(profile.dir.join("profile.json"));
+}
+
+#[test]
+fn home_goal_selection_opens_automatic_mode_wizard() {
+    let profile = TempProfile::new("goal-select");
+    let mut config = profile.config(64);
+    config.initial_route = NavRoute::Home;
+    let mut rt =
+        RuneUi::headless_with_state(AppState::with_backend(config, MockEngineBackend::new(0)));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("page-home").is_some());
+    for key in [
+        "goal-debug-web",
+        "goal-whole-device",
+        "goal-cross-network",
+        "home-mode",
+        "home-goal-card",
+    ] {
+        assert!(rt.find(key).is_some(), "home missing {key}");
+    }
+
+    // Debugging web/app requests always selects explicit HTTP proxy.
+    rt.click("goal-debug-web");
+    rt.frame(1.0 / 60.0);
+    assert_eq!(
+        rt.state.product_goal,
+        Some(crate::product::UserGoal::DebugWebRequests)
+    );
+    assert_eq!(rt.state.product_mode, crate::product::AccessMode::HttpProxy);
+    assert!(rt.state.wizard_open);
+    assert!(rt.find("wizard-modal").is_some());
+    assert!(rt.find("wizard-http-step-1").is_some());
+    let wizard_tree = format!("{:?}", rt.elements());
+    for expected in [
+        "目标：调试网页/App 请求",
+        "当前方式：HTTP 代理",
+        "准备证书/连接配置",
+        "设置设备",
+        "测试连接",
+        "停止并恢复",
+    ] {
+        assert!(
+            tree_contains(&wizard_tree, expected),
+            "wizard missing {expected}"
+        );
+    }
+    for forbidden in [
+        "sing-box",
+        "PROXYBOT_",
+        "LaunchDaemon",
+        "sudo",
+        "TUN/pf",
+        "confirmed",
+        "inferred",
+        "Setup",
+        "Gateway",
+        "Traffic",
+    ] {
+        assert!(
+            !wizard_tree.contains(forbidden),
+            "wizard leaked forbidden text {forbidden:?}"
+        );
+    }
+    // Closing the wizard leaves the selected goal visible on Home.
+    rt.click("wizard-close-button");
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.wizard_open);
+    let home_tree = format!("{:?}", rt.elements());
+    assert!(home_tree.contains("HTTP 代理"));
+    assert!(rt.find("home-mode").is_some());
+}
+
+#[test]
+fn home_primary_stop_waits_for_real_disconnect_before_showing_stopped() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    state.route = NavRoute::Home;
+    // Simulate a packaged, verified runtime so Home reports Connected from the
+    // real mock backend connection rather than "install incomplete".
+    state.runtime_ready = true;
+    let mut rt = RuneUi::headless_with_state(state);
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.connection == crate::bridge::ConnectionState::Connected
+    });
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let overview = rt.state.product_overview();
+    assert_eq!(overview.status, crate::product::UserStatus::Connected);
+    assert_eq!(
+        overview.primary_action,
+        crate::product::UserAction::StopAndRestore
+    );
+    assert!(rt.find("product-primary-stop").is_some());
+
+    rt.click("product-primary-stop");
+    // Stopped is only reported after the backend's real Disconnected event
+    // (the mock backend confirms stop synchronously, so the event is already
+    // processed within this click's frame).
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.product_stopped
+    });
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(
+        rt.state.connection,
+        crate::bridge::ConnectionState::Disconnected
+    );
+    let overview = rt.state.product_overview();
+    assert_eq!(overview.status, crate::product::UserStatus::Stopped);
+    assert_eq!(overview.primary_action, crate::product::UserAction::Restart);
+    assert!(rt.find("product-primary-restart").is_some());
+    let home_tree = format!("{:?}", rt.elements());
+    assert!(home_tree.contains("已停止"));
+    for forbidden in ["sing-box", "doctor", "lease", "LaunchDaemon", "sudo"] {
+        assert!(!home_tree.contains(forbidden), "home leaked {forbidden}");
+    }
+}
+
+#[test]
+fn main_pages_hide_engineering_terms_and_keep_them_in_advanced() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    state.route = NavRoute::Home;
+    state.runtime_ready = true;
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    for (route, key) in [
+        (NavRoute::Home, "page-home"),
+        (NavRoute::Traffic, "page-traffic"),
+        (NavRoute::Rules, "page-rules"),
+        (NavRoute::Setup, "page-settings"),
+    ] {
+        rt.click(route.nav_key());
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find(key).is_some(), "route {route:?} missing {key}");
+        let tree = format!("{:?}", rt.elements());
+        for forbidden in [
+            "sing-box",
+            "PROXYBOT_",
+            "LaunchDaemon",
+            "sudo",
+            "TUN/pf",
+            "doctor",
+            "lease",
+            "flow counters",
+            "Traffic ·",
+            "Gateway ·",
+            "Setup ·",
+        ] {
+            assert!(
+                !tree.contains(forbidden),
+                "route {route:?} main page leaked {forbidden:?}"
+            );
+        }
+    }
+    // Engineering details stay reachable in advanced diagnostics.
+    rt.click("nav-advanced");
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    let advanced = format!("{:?}", rt.elements());
+    assert!(rt.find("page-rules").is_none());
+    assert!(advanced.contains("doctor") || advanced.contains("诊断"));
+}
+
+#[test]
+fn rules_page_only_shows_real_toggles_and_persists_content_mode() {
+    let profile = TempProfile::new("rules-ui");
+    let mut config = profile.config(64);
+    config.initial_route = NavRoute::Rules;
+    let mut state = AppState::with_backend(config, MockEngineBackend::new(0));
+    // Simulate the transparent gateway transport: block QUIC is toggleable there.
+    state.product_mode = crate::product::AccessMode::LanGateway;
+    state.product_goal = Some(crate::product::UserGoal::WholeDevice);
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("page-rules").is_some());
+    let views = rt.state.rule_preset_views();
+    let block = views.iter().find(|view| view.id == "block_quic").unwrap();
+    assert!(block.supported && block.toggleable);
+    assert!(block.scope.contains("局域网透明网关"));
+    assert!(block.limits.contains("不能保证"));
+    // content_mode is a real backend toggle in every transport.
+    let content = views.iter().find(|view| view.id == "content_mode").unwrap();
+    assert!(content.supported && content.toggleable);
+    // App/domain rule is honestly label-only: no fake passthrough toggle.
+    let app = views
+        .iter()
+        .find(|view| view.id == "app_classification")
+        .unwrap();
+    assert!(app.supported && !app.toggleable);
+    assert!(app.name.contains("仅标记"));
+    let device = views.iter().find(|view| view.id == "device_scope").unwrap();
+    assert!(device.supported && !device.toggleable);
+
+    assert!(rt.state.toggle_rule_preset("content_mode"));
+    let reloaded =
+        crate::rules_presets::RulesPresets::load(&profile.dir).expect("presets persisted");
+    assert_eq!(
+        reloaded.content_mode,
+        crate::rules_presets::ContentMode::MetadataOnly
+    );
+    assert!(rt.state.toggle_rule_preset("block_quic"));
+    let reloaded = crate::rules_presets::RulesPresets::load(&profile.dir).unwrap();
+    assert!(reloaded.block_quic);
+    // Unsupported toggle is rejected honestly, never reported as success.
+    assert!(!rt.state.toggle_rule_preset("app_classification"));
+}
+
+fn connection_test_row(id: u64, host: &str, path: &str) -> TrafficRow {
+    TrafficRow {
+        id,
+        ts_ms: 1,
+        time_label: "00:00:00".into(),
+        method: "GET".into(),
+        status: Some(404),
+        host: host.into(),
+        path: path.into(),
+        source: "proxy".into(),
+        protocol: "http".into(),
+        duration_ms: Some(1),
+        error: None,
+        app: String::new(),
+        client_ip: "192.0.2.10".into(),
+        identity_source: "unknown".into(),
+        confidence: "unknown".into(),
+    }
+}
+
+fn connection_test_response(request_id: u64, rows: Vec<TrafficRow>) -> BridgeEvent {
+    BridgeEvent::TrafficQuery(Box::new(TrafficQueryResponse {
+        request_id,
+        generation: 1,
+        kind: TrafficQueryKind::ManualRefresh,
+        filter: TrafficFilter::default(),
+        data: Some(TrafficQueryData {
+            total: rows.len() as u64,
+            rows,
+            next_cursor: None,
+            total_exact: true,
+            scan_limited: false,
+        }),
+        error: None,
+    }))
+}
+
+#[test]
+fn connection_test_requires_exact_host_and_nonce_path_not_any_new_traffic() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    let now = Instant::now();
+    let target = ConnectionTestTarget {
+        host: "example.com".into(),
+        path: "/proxybot-test-unit-nonce".into(),
+        url: "http://example.com/proxybot-test-unit-nonce".into(),
+    };
+    state.install_connection_test_for_test(target.clone(), now, 41);
+
+    // Unrelated background traffic must not satisfy the test.
+    state.apply_bridge_event(connection_test_response(
+        41,
+        vec![connection_test_row(1, "example.com", "/another-request")],
+    ));
+    assert!(matches!(state.product_test, TestState::Running { .. }));
+    assert_eq!(
+        state.connection_test_target(),
+        Some("http://example.com/proxybot-test-unit-nonce")
+    );
+
+    // Retry with the exact expected request. Host matching is case-insensitive,
+    // while the nonce path remains exact.
+    state.install_connection_test_for_test(target.clone(), now, 42);
+    state.apply_bridge_event(connection_test_response(
+        42,
+        vec![connection_test_row(2, "EXAMPLE.COM.", &target.path)],
+    ));
+    assert_eq!(
+        state.product_test,
+        TestState::Passed {
+            observed_requests: 1
+        }
+    );
+    assert!(state.connection_test_target().is_none());
+}
+
+#[test]
+fn connection_test_times_out_without_the_expected_request() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    let now = Instant::now();
+    state.install_connection_test_for_test(
+        ConnectionTestTarget {
+            host: "example.com".into(),
+            path: "/proxybot-test-timeout".into(),
+            url: "http://example.com/proxybot-test-timeout".into(),
+        },
+        now,
+        7,
+    );
+    state.advance_connection_test_at(now + Duration::from_secs(15));
+    assert_eq!(
+        state.product_test,
+        TestState::Failed {
+            reason: "等待 15 秒后仍未观察到测试地址"
+        }
+    );
+    assert!(state.connection_test_target().is_none());
+}
+
+#[test]
+fn rules_device_scope_picker_persists_selection_and_real_gateway_devices_file() {
+    let profile = TempProfile::new("rules-device-scope");
+    let mut state = AppState::with_backend(profile.config(64), MockEngineBackend::new(0));
+    state.product_mode = crate::product::AccessMode::LanGateway;
+    let record = DeviceRecord {
+        device_id: "singbox:tun:lan:phone-1".into(),
+        transport: DeviceTransport::SingBox,
+        identity_source: "dhcp".into(),
+        confidence: "confirmed".into(),
+        public_key: None,
+        tunnel_addr: None,
+        source_ip: Some("192.168.3.77".parse().unwrap()),
+        display_name: "Test phone".into(),
+        notes: String::new(),
+        status: DeviceStatus::Active,
+        network: Some("lan".into()),
+        generation: Some(1),
+        instance_id: Some("inst".into()),
+        first_seen_at_ms: 1,
+        last_seen_at_ms: 2,
+        last_session_at_ms: Some(2),
+        session_count: 1,
+        revoked_at_ms: None,
+        created_at_ms: 1,
+        updated_at_ms: 2,
+    };
+    state.d5_devices.apply_updated(&record);
+    let options = state.device_scope_options();
+    assert_eq!(options.len(), 1);
+    assert_eq!(options[0].label, "Test phone");
+    assert_eq!(options[0].source_ip, "192.168.3.77");
+    assert!(!options[0].selected);
+
+    assert!(state.toggle_gateway_device_scope(&record.device_id));
+    let saved = crate::rules_presets::RulesPresets::load(&profile.dir).unwrap();
+    assert_eq!(
+        saved.device_scope,
+        crate::rules_presets::DeviceScope::Selected {
+            device_ids: vec![record.device_id.clone()]
+        }
+    );
+    let devices_file = crate::rules_presets::gateway_devices_path(&profile.dir);
+    let rendered = std::fs::read_to_string(&devices_file).unwrap();
+    assert!(rendered.contains("192.168.3.77/32"));
+    assert!(rendered.contains("\"device_key\":\"d1\""));
+
+    assert!(state.select_all_gateway_devices());
+    let saved = crate::rules_presets::RulesPresets::load(&profile.dir).unwrap();
+    assert_eq!(saved.device_scope, crate::rules_presets::DeviceScope::All);
+    assert!(
+        !devices_file.exists(),
+        "All must remove the stale devices file"
+    );
+}
+
+fn tree_contains(tree: &str, needle: &str) -> bool {
+    tree.contains(needle)
+}
+
+#[test]
+fn home_goal_cards_wrap_without_horizontal_overflow_at_regular_and_narrow_widths() {
+    let profile = TempProfile::new("goal-overflow");
+    let mut rt = real_headless(&profile, 64);
+    wait_for_snapshot(&mut rt, Duration::from_secs(3));
+    rt.click("nav-home");
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("home-goal-card").is_some());
+    for viewport in [(920.0_f32, 720.0_f32), (620.0, 720.0)] {
+        rt.set_viewport(viewport, 1.0);
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let warnings = rt.overflow_warnings();
+        let goal_warnings: Vec<_> = warnings
+            .iter()
+            .filter(|w| w.path.contains("home-goal-card") || w.message.contains("home-goal-card"))
+            .collect();
+        assert!(
+            goal_warnings.is_empty(),
+            "viewport {viewport:?} home goal cards must not overflow: {goal_warnings:?}"
+        );
+        // Geometry: every goal button and its text child stay inside the card.
+        let elements = rt.elements();
+        let card = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some("home-goal-card"))
+            .expect("home-goal-card")
+            .rect;
+        for goal in ["goal-debug-web", "goal-whole-device", "goal-cross-network"] {
+            let button = elements
+                .iter()
+                .find(|e| e.key.as_deref() == Some(goal))
+                .unwrap_or_else(|| panic!("missing {goal}"))
+                .clone();
+            let r = button.rect;
+            assert!(
+                r[0] >= card[0] - 0.5 && r[0] + r[2] <= card[0] + card[2] + 0.5 && r[2] > 0.0,
+                "viewport {viewport:?} {goal} button escapes its card: {r:?} vs card {card:?}"
+            );
+            let child_prefix = format!("{}/", button.path);
+            for element in elements
+                .iter()
+                .filter(|e| e.path.starts_with(&child_prefix))
+            {
+                let c = element.rect;
+                if c[2] <= 0.0 || c[3] <= 0.0 {
+                    continue;
+                }
+                assert!(
+                    c[0] >= r[0] - 0.5 && c[0] + c[2] <= r[0] + r[2] + 0.5,
+                    "viewport {viewport:?} {} overflows {goal}: {c:?} vs {r:?}",
+                    element.path
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn confirm_dialog_autofocus_traps_focus_and_enter_activates_buttons() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    state.route = NavRoute::Traffic;
+    let mut rt = RuneUi::headless_with_state(state);
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        state.connection == ConnectionState::Connected
+    });
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("danger-clear-button").is_some());
+
+    let open_dialog = |rt: &mut Runtime<AppState>| {
+        rt.click("danger-clear-button");
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find("confirm-modal").is_some());
+    };
+
+    open_dialog(&mut rt);
+    assert_eq!(
+        rt.presented_focus_key().as_deref(),
+        Some("confirm-cancel"),
+        "modal initial focus must land on the safe Cancel button"
+    );
+    // Tab and Shift+Tab cycle only within the dialog (never background controls).
+    for expected in ["confirm-confirm", "confirm-cancel"] {
+        rt.key(KeyEvent::from(Key::Tab));
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.presented_focus_key().as_deref(), Some(expected));
+    }
+    rt.key(KeyEvent::from(Key::Tab));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-confirm"));
+    rt.key(KeyEvent::from(Key::Tab));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-cancel"));
+    // Escape cancels like before and focus returns to the trigger.
+    rt.key(KeyEvent::from(Key::Escape));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_none());
+    assert!(rt.state.dialog.is_none());
+    assert_eq!(
+        rt.presented_focus_key().as_deref(),
+        Some("danger-clear-button"),
+        "closing the modal must restore focus to its trigger"
+    );
+
+    // Reopen: Enter on the autofocused Cancel button cancels.
+    open_dialog(&mut rt);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-cancel"));
+    rt.key(KeyEvent::from(Key::Enter));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_none());
+    assert!(rt.state.dialog.is_none());
+
+    // Reopen: Tab to Confirm, Enter confirms and clears through the real command path.
+    open_dialog(&mut rt);
+    rt.key(KeyEvent::from(Key::Tab));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-confirm"));
+    rt.key(KeyEvent::from(Key::Enter));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_none());
+    wait_until(&mut rt, Duration::from_secs(3), |state| {
+        matches!(
+            state.operation,
+            OperationState::Completed {
+                kind: OperationKind::ClearTraffic,
+                ..
+            }
+        )
+    });
+
+    // Space activation must stay intact too.
+    open_dialog(&mut rt);
+    rt.key(KeyEvent::from(Key::Tab));
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.presented_focus_key().as_deref(), Some("confirm-confirm"));
+    rt.key(KeyEvent::from(Key::Text(" ".into())));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("confirm-modal").is_none());
+    assert!(rt.state.dialog.is_none());
+}
+
+#[test]
+fn wizard_buttons_activate_on_enter_and_space_while_escape_still_closes() {
+    let mut state = AppState::with_backend(mock_config(), MockEngineBackend::new(0));
+    state.route = NavRoute::Home;
+    state.d5_setup.apply_setup(&proxybot_core::SetupInfo {
+        platform: "macos".into(),
+        data_dir: "/tmp".into(),
+        passthrough_path: String::new(),
+        gateway_supported: true,
+        lan_ip: "192.168.3.207".into(),
+        quic_policy: "block".into(),
+        proxy_port: 18088,
+        transparent_port: 18089,
+        web_port: 18899,
+        ca_port: 18090,
+        ca_url: "http://192.168.3.207:18090/ca.crt".into(),
+        ca_page_url: "http://192.168.3.207:18090/".into(),
+        gateway_active: false,
+    });
+    state.product_goal = Some(crate::product::UserGoal::DebugWebRequests);
+    state.product_mode = crate::product::AccessMode::HttpProxy;
+    state.wizard = Some(crate::wizard::WizardState::new(
+        crate::product::UserGoal::DebugWebRequests,
+        crate::product::AccessMode::HttpProxy,
+    ));
+    state.wizard_open = true;
+    let mut rt = RuneUi::headless_with_state(state);
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("wizard-modal").is_some());
+    assert!(
+        rt.find("wizard-primary").is_some(),
+        "step 1 must be ready with a live CA page in this fixture"
+    );
+
+    let focus_key = |rt: &mut Runtime<AppState>, key: &str| -> bool {
+        for _ in 0..24 {
+            if rt.presented_focus_key().as_deref() == Some(key) {
+                return true;
+            }
+            rt.key(KeyEvent::from(Key::Tab));
+            rt.frame(1.0 / 60.0);
+        }
+        rt.presented_focus_key().as_deref() == Some(key)
+    };
+
+    // Enter on the focused wizard-primary advances exactly like Space/click.
+    assert!(focus_key(&mut rt, "wizard-primary"));
+    assert_eq!(rt.state.wizard.as_ref().map(|w| w.step), Some(0));
+    rt.key(KeyEvent::from(Key::Enter));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(
+        rt.state.wizard.as_ref().map(|w| w.step),
+        Some(1),
+        "Enter on wizard-primary must advance the wizard"
+    );
+    assert!(rt.find("wizard-modal").is_some());
+    assert!(rt.state.wizard_open);
+
+    // Space keeps working on the same control (step 2 -> step 3).
+    assert!(focus_key(&mut rt, "wizard-primary"));
+    rt.key(KeyEvent::from(Key::Text(" ".into())));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.wizard.as_ref().map(|w| w.step), Some(2));
+    assert!(rt.state.wizard_open);
+
+    // Escape still closes the wizard.
+    rt.key(KeyEvent::from(Key::Escape));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.wizard_open);
+    assert!(rt.find("wizard-modal").is_none());
+
+    // Reopen and close through Enter on the focused wizard-close-button.
+    assert!(rt.state.open_wizard());
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("wizard-modal").is_some());
+    assert!(focus_key(&mut rt, "wizard-close-button"));
+    rt.key(KeyEvent::from(Key::Enter));
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.wizard_open);
+    assert!(rt.find("wizard-modal").is_none());
 }

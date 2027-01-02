@@ -407,6 +407,18 @@ def main() -> int:
         default=None,
         help="arm64 minimal CLI sidecar bundled at Resources/bin/proxybot",
     )
+    parser.add_argument(
+        "--singbox-program",
+        type=Path,
+        default=None,
+        help="arm64 pinned GPL-3.0 sing-box runtime bundled at Resources/bin/sing-box",
+    )
+    parser.add_argument(
+        "--singbox-source-archive",
+        type=Path,
+        default=None,
+        help="pinned sing-box corresponding-source tarball published with the artifact",
+    )
     parser.add_argument("--build-log", type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--commit")
@@ -558,9 +570,27 @@ def main() -> int:
                 "machO": {"magic": "0xfeedfacf", "cputype": "0x0100000c (arm64)", "filetype": "MH_EXECUTE (2)"},
             })
             artifact_dir = work / "artifact"
+            require(
+                args.singbox_program is not None and args.singbox_source_archive is not None,
+                "local packaging requires --singbox-program and --singbox-source-archive "
+                "for the bundled GPL-3.0 runtime",
+            )
+            runtime_manifest = work / "bundled-runtime.manifest.json"
+            runtime_proc = run([
+                sys.executable, str(ROOT / "desktop/scripts/check_bundled_runtime.py"), "generate",
+                "--gateway-host-program", str(gateway_host),
+                "--singbox-program", str(args.singbox_program.resolve()),
+                "--output", str(runtime_manifest),
+                "--desktop-version", version,
+            ], env=clean_env(), timeout=300)
+            require(runtime_proc.returncode == 0 and "BUNDLED_RUNTIME_MANIFEST_OK" in runtime_proc.stdout,
+                    f"bundled runtime manifest generation failed: {(runtime_proc.stderr or '')[-800:]}")
             pkg_proc = run([
                 sys.executable, str(PACKAGE), "package",
                 "--binary", str(binary), "--gateway-host-program", str(gateway_host),
+                "--singbox-program", str(args.singbox_program.resolve()),
+                "--runtime-manifest", str(runtime_manifest),
+                "--singbox-source-archive", str(args.singbox_source_archive.resolve()),
                 "--tag", tag, "--version", version,
                 "--commit", commit, "--channel", "preview",
                 "--output-dir", str(artifact_dir), "--inventory-dir", str(inv_dir),

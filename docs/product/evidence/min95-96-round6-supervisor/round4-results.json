@@ -1,0 +1,202 @@
+[
+ {
+  "check": "920x720 home warnings empty (goal cards wrap)",
+  "status": "PASS",
+  "detail": "warnings=[]"
+ },
+ {
+  "check": "920 home nav+goal entries present",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "920 home connected via bundled runtime (no install incomplete)",
+  "status": "PASS",
+  "detail": "服务状态：已连接\n当前方式：HTTP 代理 | 已连接 · 空闲 · 当前状态与下一步操作 | 已连接 | HTTP 代理 · 0 台设备已连接。 | 已连接设备 0 台 · 最近捕获：暂无 · 连接测试：尚未测试 | 已连接"
+ },
+ {
+  "check": "Cmd+2 -> 设备",
+  "status": "PASS",
+  "detail": "page_key=devices-list"
+ },
+ {
+  "check": "Cmd+3 -> 网络活动",
+  "status": "PASS",
+  "detail": "page_key=page-traffic"
+ },
+ {
+  "check": "Cmd+4 -> 规则",
+  "status": "PASS",
+  "detail": "page_key=page-rules"
+ },
+ {
+  "check": "Cmd+5 -> 设置",
+  "status": "PASS",
+  "detail": "page_key=page-settings"
+ },
+ {
+  "check": "Cmd+6 -> 高级诊断",
+  "status": "PASS",
+  "detail": "page_key=gateway-page"
+ },
+ {
+  "check": "Cmd+1 -> 首页",
+  "status": "PASS",
+  "detail": "page_key=page-home"
+ },
+ {
+  "check": "confirm opens with initial focus inside modal (confirm-cancel)",
+  "status": "PASS",
+  "detail": "focused=['confirm-cancel']"
+ },
+ {
+  "check": "confirm Tab stays trapped inside modal (no background controls)",
+  "status": "PASS",
+  "detail": "sequence=confirm-cancel -> confirm-confirm -> confirm-cancel -> confirm-confirm -> confirm-cancel -> confirm-confirm -> confirm-cancel"
+ },
+ {
+  "check": "confirm Tab reaches confirm-confirm",
+  "status": "PASS",
+  "detail": "tab_step=1"
+ },
+ {
+  "check": "Enter on confirm-confirm activates and completes real ClearTraffic",
+  "status": "PASS",
+  "detail": "已连接 · 清除流量完成：流量已清除 · 设备访问记录与结果 | 清除流量（危险操作） | 清除流量（危险操作） | 清除流量完成：流量已清除 | 关闭success提示 清除流量完成：流量已清除"
+ },
+ {
+  "check": "after confirm dialog closed, focus returns to opener",
+  "status": "PASS",
+  "detail": "focused=['danger-clear-button']"
+ },
+ {
+  "check": "reopen confirm autofocus confirm-cancel",
+  "status": "PASS",
+  "detail": "focused=['confirm-cancel']"
+ },
+ {
+  "check": "Enter on confirm-cancel cancels dialog",
+  "status": "PASS",
+  "detail": "focused=['danger-clear-button']"
+ },
+ {
+  "check": "confirm Shift+Tab wraps inside modal (cancel -> confirm)",
+  "status": "PASS",
+  "detail": "focused=['confirm-confirm']"
+ },
+ {
+  "check": "Space on confirm-confirm still activates",
+  "status": "PASS",
+  "detail": "focused=['danger-clear-button']"
+ },
+ {
+  "check": "confirm Escape still cancels",
+  "status": "PASS",
+  "detail": "focused=['danger-clear-button']"
+ },
+ {
+  "check": "after Escape, focus returns to opener",
+  "status": "PASS",
+  "detail": "focused=['danger-clear-button']"
+ },
+ {
+  "check": "wizard opens at step 1/4",
+  "status": "PASS",
+  "detail": "目标：调试网页/App 请求 · 第 1/4 步 · 确认这一步完成后再进入下一步。"
+ },
+ {
+  "check": "Enter on wizard-primary advances step 1 -> 2",
+  "status": "PASS",
+  "detail": "tab_steps=7 step=目标：调试网页/App 请求 · 第 2/4 步 · 确认这一步完成后再进入下一步。"
+ },
+ {
+  "check": "Enter on wizard-primary advances step 2 -> 3",
+  "status": "PASS",
+  "detail": "tab_steps=6 step=目标：调试网页/App 请求 · 第 3/4 步 · 点击“测试连接”，然后在设备上打开应用生成并显示的唯一测试地址。"
+ },
+ {
+  "check": "Enter on wizard-test-primary starts connection test with unique URL",
+  "status": "PASS",
+  "detail": "target=http://example.com/proxybot-test-18f6cf916e9cf318-00000000"
+ },
+ {
+  "check": "HTTP request sent through packaged proxy listener",
+  "status": "PASS",
+  "detail": "sent via 127.0.0.1:61662 -> http://example.com/proxybot-test-18f6cf916e9cf318-00000000; first=b'HTTP/1.1 404 Not Found\\r\\nDate: Sat, 02 Jan 2027 01:'"
+ },
+ {
+  "check": "real connection test observes exact target",
+  "status": "PASS",
+  "detail": "已连接设备 0 台 · 最近捕获：1 秒前 · 连接测试：已通过（观察到 1 条请求） | 测试连接 | 测试连接 | 请在设备上打开测试地址：http://example.com/proxybot-test-18f6cf916e9cf318-00000000 | 关闭info提示 请在设备上打开测试地址：http://example.com/proxybot-test-18f6cf916e9cf318-00000000 | 测试连接通过：已捕获测试地址 1 次 | 关闭success提示 测试连接通过：已捕获测试地址 1 次 | 3. 测试连接（进行中"
+ },
+ {
+  "check": "Enter on wizard-step-done advances step 3 -> 4",
+  "status": "PASS",
+  "detail": "step=目标：调试网页/App 请求 · 第 4/4 步 · 请先停止并确认设备已恢复联网。"
+ },
+ {
+  "check": "Enter on wizard-stop-primary stops service (已停止)",
+  "status": "PASS",
+  "detail": "服务状态：已停止\n当前方式：HTTP 代理 | 已停止 | 已停止，网络设置已恢复。 | 服务已停止，网络已恢复 | 关闭info提示 服务已停止，网络已恢复 | 4. 停止并恢复（进行中） | 在首页点击“停止并恢复”，随后确认设备联网恢复。 | 停止并恢复 | 停止并恢复"
+ },
+ {
+  "check": "Enter on wizard-primary (完成) finishes wizard",
+  "status": "PASS",
+  "detail": "打开接入向导 | 已断开 · 清除流量完成：流量已清除 · 当前状态与下一步操作 | 清除流量完成：流量已清除 | 关闭success提示 清除流量完成：流量已清除 | 清除流量完成：流量已清除 | 关闭success提示 清除流量完成：流量已清除 | 接入向导已完成 | 关闭success提示 接入向导已完成 | 接入向导 | 目标：调试网页/App 请求 · 第 4/4 步 · 接入流程已完成，可以停止并恢复设备与主机。 | 1. 准备证书/连接配置（已完成） | 2. "
+ },
+ {
+  "check": "wizard modal closed after finish",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "Enter on wizard-close-button closes wizard",
+  "status": "PASS",
+  "detail": "modal=False"
+ },
+ {
+  "check": "wizard Escape still closes",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "restart from Home restores 已连接 + listener",
+  "status": "PASS",
+  "detail": "port=61662"
+ },
+ {
+  "check": "app still responsive at end",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "620x720 home warnings empty (goal cards wrap)",
+  "status": "PASS",
+  "detail": "warnings=[]"
+ },
+ {
+  "check": "620 home nav+goals present",
+  "status": "PASS",
+  "detail": ""
+ },
+ {
+  "check": "620 confirm autofocus inside modal",
+  "status": "PASS",
+  "detail": "focused=['confirm-cancel'] warnings=[]"
+ },
+ {
+  "check": "620 confirm Tab trap + Escape cancel",
+  "status": "PASS",
+  "detail": "after_tab=['confirm-confirm'] modal=False"
+ },
+ {
+  "check": "620 wizard readable with no warnings",
+  "status": "PASS",
+  "detail": "warnings=[]"
+ },
+ {
+  "check": "620 wizard Escape closes",
+  "status": "PASS",
+  "detail": ""
+ }
+]

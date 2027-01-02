@@ -1,0 +1,30 @@
+date: 2027-01-02T01:17:44Z
+sw_vers: ProductName:		macOS ProductVersion:		27.3.1 BuildVersion:		26C91
+arch: arm64
+run: 53226852663
+head: cdc5731dce89943da46f3f3fe2b8080b97a80a91
+workflow: Desktop package dry-run (CI-only, no publish) event=workflow_dispatch branch=dsh-continue-min93 conclusion=success
+run_created: 2027-01-02T01:03:31Z updated: 2027-01-02T01:17:01Z
+run_url: https://github.com/mbpz/proxybot/actions/runs/53226852663
+artifact_app: desktop-package-dryrun-macos-arm64 id=18436904123 bytes=48523719 created=2027-01-02T01:16:53Z digest=sha256:755545b7f5948d58a4a9d924fd015ed41b26e5e6db7657eb3d80394618319eb8
+artifact_sc: desktop-package-dryrun-supply-chain id=18436292415 bytes=539164 created=2027-01-02T01:04:30Z digest=sha256:0e0013152abf85f4d16c98188a319f4f26632f0b9b1aa2ab462b31637f524354
+cancelled_runs_not_used: 53224401546, 53225703682, 53225813787, 53226292509
+previous_round4_run_not_used: 53139436613 (head f3ecc50)
+dry_run_metadata_commit: cdc5731dce89943da46f3f3fe2b8080b97a80a91 runId=53226852663 published=false tagCreated=false signing=unsigned-not-notarized-workflow-artifact
+manifest_release: tag=desktop-v0.0.2-preview.9999 version=0.0.2 channel=preview previewNumber=9999 commit=cdc5731dce89943da46f3f3fe2b8080b97a80a91
+archive: proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz bytes=46097007 sha256=8ae4cce6ff326f804f5717cbdf589ec8a066747604e5f413077a43f7fb9c4c17
+checksums: total=229 ok=229 failed=0 rc=0
+manifest_sha256: e268a7f80be752c22e19754dfd38856ecd6231cdadf25e77474a165c0612d30a
+sidecar: version=2.3.1 bytes=10463072 sha256=3db994b474af93380a7d673f874519b9b81eb358c370a767e50283c1eb3cd71d
+singbox: version=1.14.4 rev=c005f35300ce76427dc285481ec5695f5b179cd2 bytes=41099074 sha256=c2ddaa009338f7900a472eadeb6189040aa65b996a5291276bea87aa2c52e634
+helper: path=ProxyBot.app/Contents/Library/HelperTools/ProxyBotHelper bytes=4464096 sha256=2f1e50077a39bcdb660d812347d30781f45150a1f94c4a3b4ac1287e39581ca8 mode=0755 kind=bundled-privileged-helper
+helper_plist: path=ProxyBot.app/Contents/Library/LaunchDaemons/com.proxybot.desktop.helper.plist bytes=717 sha256=fa7be707fb66ae086b82ef53aff18cb7e97b7d5fe7278e841c5abec0ed331d42 mode=0644 Label=com.proxybot.desktop.helper
+archive_entries: total=455 files=455 dirs=0 symlinks=0 bad_paths=0 group_or_world_writable_files=0
+runtime_verify: BUNDLED_RUNTIME_VERIFY_OK: components=2 arch=arm64
+codesign_deep_strict: valid on disk + satisfies Designated Requirement rc=0; app Identifier=com.proxybot.desktop flags=0x2(adhoc) Signature=adhoc TeamIdentifier=not set Sealed Resources files=229; helper Identifier=ProxyBotHelper flags=0x20002(adhoc,linker-signed) Signature=adhoc TeamIdentifier=not set Sealed Resources=none
+spctl: rejected rc=3; stapler: no ticket
+helper_version: rc=2 stderr='ProxyBotHelper: arguments are not accepted'
+helper_help: rc=2 stderr='ProxyBotHelper: arguments are not accepted'
+helper_noargs_nonroot: rc=1 stderr='ProxyBotHelper: must be launched by launchd as root'
+launchd_registration: absent (/Library/LaunchDaemons/com.proxybot.desktop.helper.plist not found); helper_socket: absent (/Library/Application Support/ProxyBot/helper.sock not found)
+not_executed: real Apple signing/notarization/Gatekeeper; real signed App permissions; clean external Mac; phone; root LaunchDaemon/helper server/auth; root+TUN/pf gateway; WireGuard handshake
