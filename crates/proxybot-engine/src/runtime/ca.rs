@@ -2,18 +2,28 @@
 
 use anyhow::{Context, Result};
 use base64::Engine as _;
+use hudsucker::certificate_authority::CertificateAuthority;
+use hudsucker::hyper::http::uri::Authority;
 use hudsucker::rcgen::{
-    date_time_ymd, BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair,
-    KeyUsagePurpose,
+    date_time_ymd, BasicConstraints, CertificateParams, DistinguishedName, DnType, IsCa, Issuer,
+    KeyPair, KeyUsagePurpose, SerialNumber,
 };
+use hudsucker::rustls::crypto::aws_lc_rs as rustls_aws_lc_rs;
+use hudsucker::rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use hudsucker::rustls::ServerConfig;
+use std::collections::HashMap;
 use std::fmt;
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
+use time::{Duration as TimeDuration, OffsetDateTime};
 
 const CA_VALIDITY_YEARS: i32 = 10;
 const MIN_REASONABLE_CA_NOT_BEFORE: i64 = 946_684_800; // 2000-01-01T00:00:00Z
 const MAX_CA_VALIDITY_SECONDS: i64 = 50 * 365 * 24 * 60 * 60;
+static NEXT_LEAF_SERIAL: AtomicU64 = AtomicU64::new(1);
 
 pub struct CaMaterial {
     /// CA certificate PEM (public material; safe to log/serve).
@@ -188,6 +198,88 @@ pub fn issuer(material: &CaMaterial) -> Result<Issuer<'static, KeyPair>> {
     Issuer::from_ca_cert_pem(&material.cert_pem, key).context("parse CA certificate")
 }
 
+/// Per-host TLS authority. Unlike Hudsucker's stock `RcgenAuthority`, each
+/// intercepted origin gets its own leaf key; the CA private key only signs the
+/// certificate and is never used as a TLS server key.
+pub struct LeafAuthority {
+    issuer: Issuer<'static, KeyPair>,
+    cache: Mutex<HashMap<String, Arc<ServerConfig>>>,
+}
+
+impl LeafAuthority {
+    pub fn new(issuer: Issuer<'static, KeyPair>) -> Self {
+        Self {
+            issuer,
+            cache: Mutex::new(HashMap::new()),
+        }
+    }
+
+    fn issue_leaf(&self, host: &str) -> (CertificateDer<'static>, PrivateKeyDer<'static>) {
+        let host = host.trim_end_matches('.').to_string();
+        let leaf_key = KeyPair::generate().expect("generate per-host leaf key");
+        let mut params = CertificateParams::new(vec![host.clone()]).expect("valid DNS SAN");
+        let mut distinguished_name = DistinguishedName::new();
+        distinguished_name.push(DnType::CommonName, host);
+        params.distinguished_name = distinguished_name;
+        let now = OffsetDateTime::now_utc();
+        params.not_before = now - TimeDuration::seconds(60);
+        params.not_after = now + TimeDuration::days(365);
+        let counter = NEXT_LEAF_SERIAL.fetch_add(1, Ordering::Relaxed);
+        let time_bits = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos() as u64)
+            .unwrap_or(0);
+        let serial = time_bits ^ counter.rotate_left(17);
+        params.serial_number = Some(SerialNumber::from(if serial == 0 { 1 } else { serial }));
+        params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
+        params.extended_key_usages = vec![hudsucker::rcgen::ExtendedKeyUsagePurpose::ServerAuth];
+        params.use_authority_key_identifier_extension = true;
+        let cert = params
+            .signed_by(&leaf_key, &self.issuer)
+            .expect("sign per-host leaf certificate");
+        let private_key = PrivateKeyDer::from(PrivatePkcs8KeyDer::from(leaf_key.serialize_der()));
+        (cert.der().clone(), private_key)
+    }
+
+    fn server_config(&self, authority: &Authority) -> Arc<ServerConfig> {
+        let host = authority.host().to_ascii_lowercase();
+        if let Some(config) = self
+            .cache
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(&host)
+            .cloned()
+        {
+            return config;
+        }
+
+        let (cert, private_key) = self.issue_leaf(&host);
+        let mut config =
+            ServerConfig::builder_with_provider(Arc::new(rustls_aws_lc_rs::default_provider()))
+                .with_safe_default_protocol_versions()
+                .expect("safe TLS protocol versions")
+                .with_no_client_auth()
+                .with_single_cert(vec![cert], private_key)
+                .expect("leaf certificate and key match");
+        config.alpn_protocols = vec![b"http/1.1".to_vec()];
+        let config = Arc::new(config);
+        self.cache
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(host, Arc::clone(&config));
+        config
+    }
+}
+
+impl CertificateAuthority for LeafAuthority {
+    fn gen_server_config(
+        &self,
+        authority: &Authority,
+    ) -> impl std::future::Future<Output = Arc<ServerConfig>> + Send {
+        std::future::ready(self.server_config(authority))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,6 +293,43 @@ mod tests {
             validity.not_before.timestamp(),
             validity.not_after.timestamp(),
         )
+    }
+
+    #[test]
+    fn leaf_certificates_use_independent_keys_and_cache_by_host() {
+        let dir = temp_dir("leaf-keys");
+        let material = load_or_create(&dir).unwrap();
+        let authority = LeafAuthority::new(issuer(&material).unwrap());
+        let (first_cert, _) = authority.issue_leaf("example.com");
+        let (second_cert, _) = authority.issue_leaf("other.test");
+        let ca_der = certificate_der_from_pem(&material.cert_pem).unwrap();
+        let (_, ca) = x509_parser::parse_x509_certificate(&ca_der).unwrap();
+        let (_, first) = x509_parser::parse_x509_certificate(&first_cert).unwrap();
+        let (_, second) = x509_parser::parse_x509_certificate(&second_cert).unwrap();
+
+        assert_ne!(
+            first.public_key().raw,
+            ca.public_key().raw,
+            "leaf must not reuse the CA key"
+        );
+        assert_ne!(
+            first.public_key().raw,
+            second.public_key().raw,
+            "different origins must have independent leaf keys"
+        );
+
+        let example = Authority::from_static("example.com:443");
+        let other = Authority::from_static("other.test:443");
+        let first_config = authority.server_config(&example);
+        assert!(Arc::ptr_eq(
+            &first_config,
+            &authority.server_config(&example)
+        ));
+        assert!(!Arc::ptr_eq(
+            &first_config,
+            &authority.server_config(&other)
+        ));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {

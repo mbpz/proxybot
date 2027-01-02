@@ -25,6 +25,7 @@ serde_yaml = "0.9"
 smoltcp = { version = "0.14.0", default-features = false, features = ["std", "medium-ip", "proto-ipv4", "socket-tcp", "socket-udp"] }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
 tracing = "0.1"
+time = "0.3"
 webpki-roots = "0.26"
 x509-parser = "0.18"
 zeroize = "1"

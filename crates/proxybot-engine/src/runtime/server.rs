@@ -22,7 +22,6 @@ use crate::profile::ProfileLease;
 use crate::rules::Rules;
 use crate::Engine;
 use anyhow::{Context, Result};
-use hudsucker::certificate_authority::RcgenAuthority;
 use proxybot_core::CoreError;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -34,7 +33,6 @@ use tokio::net::TcpListener;
 use tokio::sync::{oneshot, watch, RwLock};
 use tokio::task::JoinHandle;
 
-const CA_CERT_TTL_SECS: u64 = 30 * 24 * 3600;
 const DEFAULT_JOIN_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Engine lifecycle hooks used by the runtime to stop and join the store
@@ -515,11 +513,7 @@ async fn start_runtime<H: HandoffProvider>(
         },
         None => (None, None),
     };
-    let authority = RcgenAuthority::new(
-        issuer,
-        CA_CERT_TTL_SECS,
-        hudsucker::rustls::crypto::aws_lc_rs::default_provider(),
-    );
+    let authority = ca::LeafAuthority::new(issuer);
 
     let state = Arc::new(CaptureState {
         store,
