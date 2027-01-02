@@ -2147,6 +2147,8 @@ if "desktop/target/release/proxybot-desktop-spike" in preview_text:
     raise SystemExit("preview workflow still uses host-default binary path")
 preview_jobs = parsed["preview"]["jobs"]
 publish = preview_jobs.get("publish-preview", {})
+if publish.get("runs-on") != "macos-latest":
+    raise SystemExit("preview publisher must re-verify arm64 binaries on a macOS runner")
 release_steps = [s for s in publish.get("steps", []) if "action-gh-release" in str(s.get("uses", ""))]
 if not release_steps:
     raise SystemExit("preview workflow missing prerelease publish step")
