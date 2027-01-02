@@ -40,7 +40,7 @@ Gateway 不是 HTTP 代理的升级版，也不会自动看到设备上的所有
 | 产品形态 | 适合谁 | 当前发布与主机平台 |
 | --- | --- | --- |
 | **ProxyBot Lite**（命令行 + 浏览器界面） | 习惯终端，或使用 Windows；需要小型、独立的主机程序 | [CLI 2.3.1](https://github.com/mbpz/proxybot/releases/tag/minimal-v2.3.1)；macOS arm64/x64、Windows x64 |
-| **ProxyBot Desktop**（原生桌面应用） | 希望直接在 macOS 应用中操作 Traffic、Devices、Gateway 和 Setup | [Desktop 0.0.2 Preview 3](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)；macOS arm64，未签名 Preview |
+| **ProxyBot Desktop**（原生桌面应用） | 希望直接在 macOS 应用中操作 Traffic、Devices、Gateway 和 Setup | [Desktop 0.0.3 Preview 1](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.3-preview.1)；macOS arm64，未签名 Preview |
 
 在 macOS 上，任一种形态都能完成普通 HTTP 代理流程；Gateway Beta 仍受上文主机和依赖条件限制。Desktop 已包含引擎和 Gateway 控制组件，不需要另装 Lite 来补全。两者共用同一份 CA、历史、规则和 profile，但同一时刻只能由一端使用。
 

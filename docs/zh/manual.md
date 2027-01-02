@@ -29,7 +29,7 @@ Lite 和 Desktop 任选一种，不需要同时安装。它们共用相同的 CA
 
 ### Desktop（macOS Apple Silicon）
 
-1. 打开 [Desktop 当前版本](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)，下载 `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz`。
+1. 打开 [Desktop 当前版本](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.3-preview.1)，下载 `proxybot-desktop-0.0.3-preview-macos-arm64.tar.gz`。
 2. 解压后把 `ProxyBot.app` 放到“应用程序”。
 3. 打开应用。当前 Preview 未签名；如果 macOS 因下载隔离阻止启动，只在确认文件来自上述 Release 后，对这一个应用执行：
 

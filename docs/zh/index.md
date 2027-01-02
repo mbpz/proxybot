@@ -33,7 +33,7 @@ Gateway 当前只检查经主机转发的 IPv4 TCP 80/443 HTTP/HTTPS；UDP、QUI
 | 形态 | 适合谁 | 当前主机平台 |
 | --- | --- | --- |
 | **ProxyBot Lite** | 小型命令行 + 浏览器界面；习惯终端操作 | macOS arm64/x64 和 Windows x64，CLI 2.3.1 |
-| **ProxyBot Desktop** | 原生应用，直接使用 Traffic、Devices、Gateway 和 Setup 页面 | macOS arm64，Desktop 0.0.2 Preview 3，未签名 Preview |
+| **ProxyBot Desktop** | 原生应用，直接使用 Traffic、Devices、Gateway 和 Setup 页面 | macOS arm64，Desktop 0.0.3 Preview 1，未签名 Preview |
 
 两种形态共用 CA、历史、规则和 profile，但同一时刻只能由一端使用。Desktop 已包含引擎和 Gateway 控制组件，不需要再装 Lite。
 
