@@ -1,29 +1,25 @@
 # ProxyBot Desktop — open-source community Preview release notes
 
-- **Date:** 2027-01-01 (0.0.2 Preview 3 published)
+- **Date:** 2027-01-02 (0.0.3 Preview 1 published)
 - **Status:** **OPEN-SOURCE COMMUNITY PREVIEW — UNSIGNED, NOT DEVELOPER ID
   SIGNED, NOT NOTARIZED, NOT STAPLED.** This is not a stable/GA release and is
   not submitted to the App Store. No Apple trust, Gatekeeper acceptance,
   signing, notarization, clean-external-Mac or Windows runtime claim is made.
 - **Current published Preview:**
-  [`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)
-  was published as an unsigned GitHub prerelease on 2027-01-01T09:44:47Z by
-  run `53118833962`, peeling to commit
-  `8b198bfe64dd522fab857a9bf60aa1d65d67a693`. It bundles the same-commit Lite
-  2.3.1 Gateway sidecar. The only public Release asset is
-  `proxybot-desktop-0.0.2-preview-macos-arm64.tar.gz`, SHA-256
-  `731d3cff001e81586ef1a325db6d743049eca8a4c70e9baefd60d522c7400c78`.
+  [`desktop-v0.0.3-preview.1`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.3-preview.1)
+  was published as an unsigned GitHub prerelease on 2027-01-02T06:11:39Z by
+  run `53257471663`, peeling to commit
+  `d18d8d17ede60595bf2dd7e56f45bdd5318b570c`. It bundles Lite 2.3.1 as the
+  Gateway sidecar. The only public Release asset is
+  `proxybot-desktop-0.0.3-preview-macos-arm64.tar.gz`, SHA-256
+  `b033352bf00cd45695dd6f47456c5ba3b89519083b1c33fa55231651b2b6598a`.
   It is not Developer ID signed, not notarized, not stapled, not Gatekeeper
   accepted and not stable/GA/Apple-trusted.
-  [`desktop-v0.0.2-preview.2`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.2)
-  remains immutable and bundled Lite 2.3.0.
-  `desktop-v0.0.2-preview.1` (2026-12-31, commit `3cb4e40`) remains immutable;
-  it bundled Lite 2.2.0 and was used for the verified `0.0.1` → `0.0.2` upgrade.
-  `desktop-v0.0.1-preview.5` (2026-12-29, commit `acb8f2b`) is the prior published
-  Preview and remains the immutable baseline for the verified `0.0.1` → `0.0.2`
-  upgrade. `preview.4` (2026-12-27) is older still.
-  `preview.1` produced no Release because its macOS metadata-fetch gate failed;
-  `preview.2` is superseded because its `.app` lacked a valid bundle signature.
+  The previous
+  [`desktop-v0.0.2-preview.3`](https://github.com/mbpz/proxybot/releases/tag/desktop-v0.0.2-preview.3)
+  remains immutable at run `53118833962` / commit `8b198bfe` and SHA-256
+  `731d3cff001e81586ef1a325db6d743049eca8a4c70e9baefd60d522c7400c78`.
+  Older Preview history remains recorded in the update sections below.
 - **Channel / tag:** `desktop-vX.Y.Z-preview.N` (Preview prerelease only).
   Stable `desktop-vX.Y.Z` and the D6-K
   credential-gated signed dry-run remain separate and fail closed.
@@ -34,13 +30,16 @@
 
 ## 0.0.3 Preview 1 update
 
-This is the next unsigned open-source community Preview. It packages the
+`desktop-v0.0.3-preview.1` was published by GitHub Actions run `53257471663`
+from annotated tag commit `d18d8d17ede60595bf2dd7e56f45bdd5318b570c`.
+The arm64 archive is 46,097,515 bytes with SHA-256
+`b033352bf00cd45695dd6f47456c5ba3b89519083b1c33fa55231651b2b6598a`.
+The macOS publisher re-verified the downloaded artifact and community policy
+before publication. This Preview packages the
 productized Rune Desktop shell, task-oriented setup flow, bundled Gateway
 sidecar/helper/sing-box materials, and the refreshed English/Chinese user
 documentation. The package remains ad-hoc/unsigned and is not notarized or
-Gatekeeper accepted. The Preview workflow publishes the arm64 installation
-archive generated from the annotated tag commit; its exact run and SHA-256 are
-recorded by the hosted release job rather than inferred from an older build.
+Gatekeeper accepted.
 
 ## 0.0.2 Preview 3 update
 
