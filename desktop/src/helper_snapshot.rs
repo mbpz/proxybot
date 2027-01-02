@@ -321,6 +321,56 @@ pub fn state_devices_path(state_dir: &Path, uid: u32) -> PathBuf {
     state_dir.join(format!("gateway-devices-{uid}.json"))
 }
 
+/// Remove the helper's root-owned authorization/generation/staged-devices
+/// state for an uninstall. Only fixed helper-state files are removed; no user
+/// profile data is touched. Called from the authenticated helper
+/// `uninstall_service` operation before SMAppService unregisters the daemon,
+/// so a later reinstall can bind to a different console UID.
+pub fn clear_helper_state_for_uid(state_dir: &Path, uid: u32) -> Result<(), HelperSnapshotError> {
+    match fs::symlink_metadata(state_dir) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.file_type().is_dir() {
+                return Err(HelperSnapshotError::Invalid(
+                    "helper state directory is not a real directory",
+                ));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(_) => {
+            return Err(HelperSnapshotError::Io(
+                "cannot inspect helper state directory".into(),
+            ));
+        }
+    }
+    let names = [
+        "authorized-uid".to_string(),
+        format!("device-snapshot-{uid}.generation"),
+        format!("gateway-devices-{uid}.json"),
+    ];
+    for name in names {
+        let path = state_dir.join(name);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_file() || metadata.file_type().is_symlink() => {
+                fs::remove_file(&path).map_err(|_| {
+                    HelperSnapshotError::Io("cannot clear helper state file".into())
+                })?;
+            }
+            Ok(_) => {
+                return Err(HelperSnapshotError::DevicesFile(
+                    "helper state path is not a regular file",
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => {
+                return Err(HelperSnapshotError::Io(
+                    "cannot inspect helper state file".into(),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn write_private_atomic_state(
     state_dir: &Path,
     path: &Path,

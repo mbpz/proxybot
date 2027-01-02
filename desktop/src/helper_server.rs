@@ -11,7 +11,9 @@
 //! * Successful start/stop/cleanup operations act through the fixed engine
 //!   gateway API only; failures are reported as typed errors, never success.
 
-use crate::helper_snapshot::{HelperSnapshotGuard, helper_state_dir_default};
+use crate::helper_snapshot::{
+    HelperSnapshotGuard, clear_helper_state_for_uid, helper_state_dir_default,
+};
 use crate::host_service::{
     HostServicePorts, RealHostSystem, ResidualScope, build_helper_identity,
     collect_residual_report, helper_data_dir_for_peer_uid, helper_secret_for_peer_uid,
@@ -785,6 +787,15 @@ impl HelperBackend for RealHelperBackend {
 
     fn probe_gateway_running(&mut self) -> Result<bool, HelperBackendError> {
         gateway_running()
+    }
+
+    fn authorize_uninstall(&mut self) -> Result<(), HelperBackendError> {
+        // The app unregisters SMAppService only after this authenticated
+        // operation succeeds. Clear the root-owned UID binding, replay
+        // generation and staged devices so a later reinstall can bind to a
+        // different console UID. User profile data is never touched here.
+        clear_helper_state_for_uid(&self.state_dir, self.uid)
+            .map_err(|_| HelperBackendError::new("uninstall_helper_state"))
     }
 }
 
@@ -2602,5 +2613,82 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(state_dir);
+    }
+
+    #[test]
+    fn helper_backend_authorize_uninstall_clears_root_binding_and_allows_reinstall_for_new_uid() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let profile = temp_profile("uninstall-user-data");
+        let state_dir = temp_profile("uninstall-state").join("state");
+        std::fs::create_dir_all(&state_dir).unwrap();
+        std::fs::set_permissions(&state_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let uid = std::fs::metadata(&profile).unwrap().uid();
+        let secret = HelperSecret::from_slice(&[31u8; 32]).unwrap();
+        for (name, content) in [
+            ("authorized-uid".to_string(), format!("{uid}\n")),
+            (
+                format!("device-snapshot-{uid}.generation"),
+                "42\n".to_string(),
+            ),
+            (
+                format!("gateway-devices-{uid}.json"),
+                "{\"devices\":[]}\n".to_string(),
+            ),
+        ] {
+            let path = state_dir.join(name);
+            std::fs::write(&path, content).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let kept_user_data = profile.join("history.sqlite");
+        std::fs::write(&kept_user_data, b"user-history-kept\n").unwrap();
+        let captured = Arc::new(Mutex::new(Vec::new()));
+        let mut backend = RealHelperBackend::for_snapshot_test(
+            profile.clone(),
+            uid,
+            secret,
+            state_dir.clone(),
+            Arc::new(move |_options| {
+                captured.lock().unwrap().push(());
+                Ok(())
+            }),
+        );
+        backend
+            .authorize_uninstall()
+            .expect("authenticated uninstall state cleanup");
+        assert!(!state_dir.join("authorized-uid").exists());
+        assert!(
+            !state_dir
+                .join(format!("device-snapshot-{uid}.generation"))
+                .exists()
+        );
+        assert!(
+            !state_dir
+                .join(format!("gateway-devices-{uid}.json"))
+                .exists()
+        );
+        assert_eq!(
+            std::fs::read(&kept_user_data).unwrap(),
+            b"user-history-kept\n",
+            "cleanup of permission binding must not delete retained user data"
+        );
+
+        // Reinstall under the same console machine for another UID: the new
+        // helper process can bind the new console UID because the root-owned
+        // old binding was cleared during authenticated uninstall.
+        let new_uid = uid.wrapping_add(1);
+        ConsoleUidBinding::with_console_uid(&state_dir, new_uid)
+            .authorize(PeerCredentials {
+                uid: new_uid,
+                pid: 20,
+            })
+            .expect("reinstall can rebind another console UID");
+        assert_eq!(
+            std::fs::read_to_string(state_dir.join("authorized-uid"))
+                .unwrap()
+                .trim(),
+            new_uid.to_string()
+        );
+        let _ = std::fs::remove_dir_all(&profile);
+        let _ = std::fs::remove_dir_all(&state_dir);
     }
 }

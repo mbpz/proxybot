@@ -2139,6 +2139,41 @@ impl Default for RealHostSystem {
     }
 }
 
+/// Decide whether unregistering the daemon requires authenticated helper-state
+/// cleanup first. Only an actually enabled/loaded daemon may own root state;
+/// a RequiresApproval daemon has never run, so its unregister must not depend
+/// on an unreachable helper. Enabled daemons fail closed if helper cleanup
+/// fails, before SMAppService is unregistered.
+fn authorize_daemon_unregister(
+    status: ServiceRegistration,
+    cleanup_state: impl FnOnce() -> Result<(), String>,
+    unregister: impl FnOnce() -> Result<(), AuthorizationOutcome>,
+) -> AuthorizationOutcome {
+    match status {
+        ServiceRegistration::Enabled => {
+            if cleanup_state().is_err() {
+                return AuthorizationOutcome::Failed {
+                    detail: "helper uninstall-state cleanup failed before daemon unregister".into(),
+                };
+            }
+            match unregister() {
+                Ok(()) => AuthorizationOutcome::Authorized,
+                Err(outcome) => outcome,
+            }
+        }
+        ServiceRegistration::RequiresApproval => match unregister() {
+            Ok(()) => AuthorizationOutcome::Authorized,
+            Err(outcome) => outcome,
+        },
+        ServiceRegistration::NotRegistered | ServiceRegistration::NotFound => {
+            AuthorizationOutcome::Authorized
+        }
+        ServiceRegistration::Unknown(_) => AuthorizationOutcome::Failed {
+            detail: "daemon unregister registration status unknown".into(),
+        },
+    }
+}
+
 impl HostSystem for RealHostSystem {
     fn is_macos(&self) -> bool {
         cfg!(target_os = "macos")
@@ -2290,20 +2325,33 @@ impl HostSystem for RealHostSystem {
                         Err(failure) => bridge_failure(failure),
                     }
                 }
-                SystemAuthorizationAction::UnregisterDaemon => match status {
-                    ServiceRegistration::Enabled | ServiceRegistration::RequiresApproval => {
-                        match macos_bridge::unregister_daemon(HELPER_PLIST_NAME) {
-                            Ok(()) => AuthorizationOutcome::Authorized,
-                            Err(failure) => bridge_failure(failure),
+                SystemAuthorizationAction::UnregisterDaemon => authorize_daemon_unregister(
+                    status,
+                    || {
+                        let secret = load_helper_secret(&self.data_dir).map_err(|_| {
+                            "helper uninstall-state authorization is unavailable".to_string()
+                        })?;
+                        match helper_ipc_call_at(
+                            &self.socket_path,
+                            &secret,
+                            HelperOperation::UninstallService,
+                            &self.versions,
+                            current_unix_ms(),
+                        ) {
+                            Ok(HelperOutcome::UninstallAuthorized) => Ok(()),
+                            Ok(_) => {
+                                Err("helper uninstall-state returned an unexpected outcome".into())
+                            }
+                            Err(failure) => {
+                                Err(format!("helper uninstall-state failed ({})", failure.code))
+                            }
                         }
-                    }
-                    ServiceRegistration::NotRegistered | ServiceRegistration::NotFound => {
-                        AuthorizationOutcome::Authorized
-                    }
-                    ServiceRegistration::Unknown(_) => AuthorizationOutcome::Failed {
-                        detail: format!("{} (registration status unknown)", action.internal_name()),
                     },
-                },
+                    || {
+                        macos_bridge::unregister_daemon(HELPER_PLIST_NAME)
+                            .map_err(|failure| bridge_failure(failure))
+                    },
+                ),
             }
         }
         #[cfg(not(target_os = "macos"))]
@@ -6333,5 +6381,127 @@ mod tests {
         assert!(!outcome.data.applied);
         assert!(fake.removed.borrow().is_empty());
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn requires_approval_unregister_skips_helper_state_cleanup_and_succeeds() {
+        let result = authorize_daemon_unregister(
+            ServiceRegistration::RequiresApproval,
+            || panic!("cleanup must not be invoked for a never-approved daemon"),
+            || Ok(()),
+        );
+        assert_eq!(result, AuthorizationOutcome::Authorized);
+    }
+
+    #[test]
+    fn enabled_unregister_fails_closed_when_helper_state_cleanup_is_unreachable() {
+        let result = authorize_daemon_unregister(
+            ServiceRegistration::Enabled,
+            || Err("helper is unreachable".into()),
+            || panic!("SMAppService unregister must not run after cleanup failure"),
+        );
+        match result {
+            AuthorizationOutcome::Failed { detail } => {
+                assert!(detail.contains("uninstall-state cleanup failed"));
+            }
+            other => panic!("expected fail-closed cleanup result, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn enabled_unregister_cleans_root_state_before_daemon_unregister() {
+        let order = std::cell::RefCell::new(Vec::new());
+        let result = authorize_daemon_unregister(
+            ServiceRegistration::Enabled,
+            || {
+                order.borrow_mut().push("cleanup");
+                Ok(())
+            },
+            || {
+                order.borrow_mut().push("unregister");
+                Ok(())
+            },
+        );
+        assert_eq!(result, AuthorizationOutcome::Authorized);
+        assert_eq!(*order.borrow(), vec!["cleanup", "unregister"]);
+    }
+
+    #[test]
+    fn new_client_authenticates_legacy_four_field_helper_and_reports_upgrade_not_protocol_damage() {
+        use std::io::{Read as _, Write as _};
+        use std::os::unix::net::UnixListener;
+        use std::time::Duration;
+
+        let dir = std::path::PathBuf::from("/tmp").join(format!(
+            "pb-lh-{}-{}",
+            std::process::id(),
+            current_unix_ms()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join("h.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let secret = HelperSecret::from_slice(&[44u8; 32]).unwrap();
+        let secret_for_server = secret.clone();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut bytes = Vec::new();
+            let mut buffer = [0u8; 1024];
+            loop {
+                let count = stream.read(&mut buffer).unwrap();
+                if count == 0 {
+                    break;
+                }
+                bytes.extend_from_slice(&buffer[..count]);
+                if bytes.contains(&b'\n') {
+                    break;
+                }
+            }
+            let text = std::str::from_utf8(&bytes).unwrap().trim();
+            let envelope = HelperEnvelope::decode_json(text).unwrap();
+            let old_status = HelperServiceStatus {
+                protocol_version: HELPER_PROTOCOL_VERSION,
+                helper_version: "0.9.0".into(),
+                runtime_version: "0.5.0".into(),
+                gateway_running: false,
+                helper_instance_id: None,
+            };
+            let error =
+                proxybot_engine::gateway::helper_service::HelperError::HelperVersionMismatch {
+                    expected: "1.0.0".into(),
+                    got: "0.9.0".into(),
+                };
+            let response = HelperWireResponse::failure(
+                Some(&envelope.request.request_id),
+                &error,
+                Some(&old_status),
+                &secret_for_server,
+            )
+            .unwrap();
+            let json = response.encode_json().unwrap();
+            stream.write_all(json.as_bytes()).unwrap();
+            stream.write_all(b"\n").unwrap();
+        });
+        let versions = HelperClientVersions::new("1.0.0", "0.5.0", "0.0.2");
+        let failure = helper_ipc_call_at(
+            &socket,
+            &secret,
+            HelperOperation::QueryStatus,
+            &versions,
+            1_000_000,
+        )
+        .expect_err("old helper must report an upgrade gate");
+        server.join().unwrap();
+        assert_eq!(
+            failure.code, "helper_version_mismatch",
+            "new client must authenticate legacy 4-field response and surface version mismatch"
+        );
+        assert!(failure.is_version_mismatch());
+        let old = failure.status.expect("old helper identity snapshot");
+        assert_eq!(old.helper_version, "0.9.0");
+        assert_eq!(old.helper_instance_id, None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -769,7 +769,7 @@ fn outcome_from_wire(
     }
 }
 
-fn response_signing_input(response: &HelperWireResponse) -> String {
+fn response_signing_input_mode(response: &HelperWireResponse, include_instance: bool) -> String {
     let request_id = response.request_id.as_deref().unwrap_or("");
     let outcome = response.outcome.as_deref().unwrap_or("");
     let (code, upgrade) = match &response.error {
@@ -777,7 +777,7 @@ fn response_signing_input(response: &HelperWireResponse) -> String {
         None => ("", false),
     };
     let status = match &response.status {
-        Some(status) => format!(
+        Some(status) if include_instance => format!(
             "{}|{}|{}|{}|{}",
             status.protocol_version,
             status.helper_version,
@@ -785,12 +785,33 @@ fn response_signing_input(response: &HelperWireResponse) -> String {
             status.gateway_running,
             status.helper_instance_id.as_deref().unwrap_or("")
         ),
+        Some(status) => format!(
+            "{}|{}|{}|{}",
+            status.protocol_version,
+            status.helper_version,
+            status.runtime_version,
+            status.gateway_running
+        ),
         None => "-".to_string(),
     };
     format!(
         "{}\nresponse\n{}\n{}\n{}\n{}\n{}\n{}",
         HELPER_TOKEN_PREFIX, request_id, response.ok, outcome, code, upgrade, status
     )
+}
+
+fn response_signing_input(response: &HelperWireResponse) -> String {
+    // Rolling compatibility: helpers with no instance identity (including all
+    // old helpers and test fixtures) sign the legacy 4-field status shape. A
+    // new helper that reports an instance identity signs the 5th field. The
+    // optional serde field is omitted when None, so old and new "no identity"
+    // responses are byte-identical on the wire.
+    let include_instance = response
+        .status
+        .as_ref()
+        .and_then(|status| status.helper_instance_id.as_ref())
+        .is_some();
+    response_signing_input_mode(response, include_instance)
 }
 
 /// One wire-level error in a helper response. Contains only the stable error
@@ -923,8 +944,26 @@ impl HelperWireResponse {
     pub fn verify(&self, secret: &HelperSecret) -> Result<(), HelperError> {
         let tag = decode_token(&self.auth)?;
         let key = secret.key();
-        aws_lc_rs::hmac::verify(&key, response_signing_input(self).as_bytes(), &tag)
-            .map_err(|_| HelperError::Unauthenticated)
+        if aws_lc_rs::hmac::verify(&key, response_signing_input(self).as_bytes(), &tag).is_ok() {
+            return Ok(());
+        }
+        // A 5-field signed response must not become a 4-field response when a
+        // field is stripped: only a response that actually has no instance
+        // identity is allowed to verify with the legacy 4-field canonical form.
+        if self
+            .status
+            .as_ref()
+            .is_some_and(|status| status.helper_instance_id.is_none())
+            && aws_lc_rs::hmac::verify(
+                &key,
+                response_signing_input_mode(self, false).as_bytes(),
+                &tag,
+            )
+            .is_ok()
+        {
+            return Ok(());
+        }
+        Err(HelperError::Unauthenticated)
     }
 
     /// Verify and decode the typed outcome. Error responses yield their stable
@@ -1759,5 +1798,63 @@ mod tests {
 
     fn secret_token_fragment(response: &HelperWireResponse) -> String {
         response.auth.split('.').nth(1).unwrap_or("").to_string()
+    }
+
+    #[test]
+    fn legacy_four_field_status_fixture_verifies_and_version_is_not_trusted_before_auth() {
+        let secret = secret();
+        let status = HelperServiceStatus {
+            protocol_version: HELPER_PROTOCOL_VERSION,
+            helper_version: "0.9.0".into(),
+            runtime_version: "0.5.0".into(),
+            gateway_running: false,
+            helper_instance_id: None,
+        };
+        let error = HelperError::HelperVersionMismatch {
+            expected: "1.0.0".into(),
+            got: "0.9.0".into(),
+        };
+        let mut response =
+            HelperWireResponse::failure(Some("legacy-req"), &error, Some(&status), &secret)
+                .expect("old helper failure response");
+        // Independently compute the exact old-helper 4-field canonical HMAC.
+        let legacy_input = format!(
+            "{}\nresponse\nlegacy-req\nfalse\n\nhelper_version_mismatch\ntrue\n1|0.9.0|0.5.0|false",
+            HELPER_TOKEN_PREFIX
+        );
+        let key = secret.key();
+        let tag = aws_lc_rs::hmac::sign(&key, legacy_input.as_bytes());
+        response.auth = format!(
+            "{}.{}",
+            HELPER_TOKEN_PREFIX,
+            URL_SAFE_NO_PAD.encode(tag.as_ref())
+        );
+        response
+            .verify(&secret)
+            .expect("new client must authenticate legacy 4-field helper response");
+        assert_eq!(response.error_code(), Some("helper_version_mismatch"));
+        assert!(response.error.as_ref().unwrap().upgrade_required);
+        let parsed = response.status.clone().expect("old helper identity");
+        assert_eq!(parsed.helper_version, "0.9.0");
+        assert_eq!(parsed.helper_instance_id, None);
+
+        // Changing the claimed version without a valid old/new signature must
+        // fail authentication; version fields are never trusted before verify.
+        let mut tampered = response.clone();
+        tampered.status.as_mut().unwrap().helper_version = "1.0.0".into();
+        assert_eq!(tampered.verify(&secret), Err(HelperError::Unauthenticated));
+        // Stripping a new helper's instance identity to try legacy canonical
+        // verification must also fail.
+        let new_status = HelperServiceStatus {
+            helper_instance_id: Some("pid-99-start-1".into()),
+            ..status
+        };
+        let new_response =
+            HelperWireResponse::failure(Some("new-req"), &error, Some(&new_status), &secret)
+                .unwrap();
+        let mut stripped = new_response.clone();
+        stripped.status.as_mut().unwrap().helper_instance_id = None;
+        assert_eq!(stripped.verify(&secret), Err(HelperError::Unauthenticated));
+        assert!(new_response.verify(&secret).is_ok());
     }
 }
