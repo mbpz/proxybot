@@ -1,8 +1,18 @@
 # Desktop Productization 验收报告（MIN-100 / 产品化-07）
 
-状态：**CI-only 完整打包 dry-run PASS；稳定签名链 fake-tools 功能回归 PASS；最终稳定发行物/真实 Apple 凭据/真机/干净环境用户旅程仍 BLOCKED**
+状态：**CI-only 未签名 arm64 打包 PASS，且未签名/ad-hoc 包由产品负责人明确接受为 Mac Desktop 可交付件；Developer ID 签名、公证与 Gatekeeper 不再是完成门禁。真实 root/TUN/手机功能验收仍单独记录。**
 报告更新：2027-01-02（第 6 轮，MIN-97 T1/T2/T3 与 MIN-99 helper 重对账内部 P0 收敛）
-范围：MIN-94..99 收口验收。原则：只用 **GitHub Actions 产出的工件** 做验收；本地只做源码、调试测试、格式检查和已有工件的只读核对。未执行项明确写 `BLOCKED`/`UNEXECUTED`，不以未签名 Preview 或源码树运行冒充正式产品。
+范围：MIN-94..99 收口验收。原则：只用 **GitHub Actions 产出的工件** 做验收；本地只做源码、调试测试、格式检查和已有工件的只读核对。未执行项明确写 `BLOCKED`/`UNEXECUTED`。
+
+## 0. 产品负责人交付口径（2027-01-02，覆盖历史稳定签名门禁）
+
+产品负责人明确：**Mac Desktop 不需要 Apple Developer ID 签名、公证或 Gatekeeper，CI 打出未签名包即可作为交付物。** 因而：
+
+* CI 产出的 ad-hoc/未签名 `ProxyBot.app`、安装归档、checksum、runtime manifest 与 supply-chain 工件是正式可交付包；不需要等待 Apple secrets 或 cleared license sign-off 才能完成打包类工作。
+* 下文的 Developer ID/notarization/stable signing 只描述可选的未来发布加固，不再是 MIN-96/MIN-100 的完成阻断项。
+* 未签名事实必须继续如实记录，不能把 ad-hoc 包写成 Developer ID/notarized；但它不再影响包是否可交付。
+* 特权 helper 当前仍要求 Developer ID peer；这是未签名包下的产品功能缺口，需按实现问题跟踪，不能再用“缺少签名凭据”解释。真实 root/TUN/launchd、设备和网络验收仍按各自 issue 记录。
+* 对本次 Desktop 交付，关闭门禁是 **main 上 CI 成功产出的未签名 arm64 包及其 checksums/manifest**；真实 root/TUN/SMAppService、外部干净 Mac 与手机矩阵作为后续增强验证记录，不再阻塞本次打包交付收口。
 
 ## 1. 本轮完成情况（P0 闭环）
 
