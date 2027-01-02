@@ -17,12 +17,8 @@ pub const MAX_TRAFFIC_ENGINE_PAGE: usize = 1_000;
 pub const MAX_TRAFFIC_SCAN_ROWS: usize = 4_096;
 pub const MAX_TRAFFIC_LIVE_BATCH_ROWS: usize = 256;
 pub const DETAIL_CACHE_MAX_ENTRIES: usize = 4;
-pub const DETAIL_CACHE_MAX_BYTES: usize = 512 * 1024;
-pub const DETAIL_BODY_MAX_BYTES: usize = 16 * 1024;
-pub const DETAIL_HEADER_MAX_ENTRIES: usize = 128;
-pub const DETAIL_HEADER_VALUE_MAX_BYTES: usize = 4 * 1024;
+pub const DETAIL_CACHE_MAX_BYTES: usize = 16 * 1024 * 1024;
 pub const DETAIL_WS_FRAME_LIMIT: usize = 100;
-pub const DETAIL_WS_PAYLOAD_MAX_BYTES: usize = 8 * 1024;
 pub const HAR_EXPORT_MAX_BYTES: usize = 2 * 1024 * 1024;
 pub const EXPORT_PREVIEW_MAX_BYTES: usize = 512;
 pub const MAX_TRAFFIC_ROWS_DEFAULT: usize = 10_000;
@@ -260,12 +256,39 @@ fn format_time_ms(ts_ms: i64) -> String {
     if ts_ms <= 0 {
         return "–".into();
     }
-    let millis_of_day = ts_ms.rem_euclid(86_400_000);
-    let hours = millis_of_day / 3_600_000;
-    let minutes = (millis_of_day % 3_600_000) / 60_000;
-    let seconds = (millis_of_day % 60_000) / 1_000;
-    let millis = millis_of_day % 1_000;
+    format_time_ms_with(ts_ms, local_time_components)
+}
+
+fn format_time_ms_with(
+    ts_ms: i64,
+    local_time: impl FnOnce(i64) -> Option<(i32, i32, i32)>,
+) -> String {
+    let seconds_since_epoch = ts_ms.div_euclid(1_000);
+    let millis = ts_ms.rem_euclid(1_000);
+    let (hours, minutes, seconds) = local_time(seconds_since_epoch).unwrap_or_else(|| {
+        let seconds_of_day = seconds_since_epoch.rem_euclid(86_400);
+        (
+            (seconds_of_day / 3_600) as i32,
+            ((seconds_of_day % 3_600) / 60) as i32,
+            (seconds_of_day % 60) as i32,
+        )
+    });
     format!("{hours:02}:{minutes:02}:{seconds:02}.{millis:03}")
+}
+
+#[cfg(unix)]
+fn local_time_components(seconds_since_epoch: i64) -> Option<(i32, i32, i32)> {
+    let timestamp = seconds_since_epoch as libc::time_t;
+    let mut local = unsafe { std::mem::zeroed::<libc::tm>() };
+    if unsafe { libc::localtime_r(&timestamp, &mut local) }.is_null() {
+        return None;
+    }
+    Some((local.tm_hour, local.tm_min, local.tm_sec))
+}
+
+#[cfg(not(unix))]
+fn local_time_components(_seconds_since_epoch: i64) -> Option<(i32, i32, i32)> {
+    None
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -411,18 +434,16 @@ pub struct BodyPreview {
 
 impl BodyPreview {
     fn from_view(view: &BodyView) -> (Self, bool) {
-        let (text, cut) = truncate_utf8(&view.text, DETAIL_BODY_MAX_BYTES);
-        let ui_truncated = cut || view.truncated;
         (
             Self {
                 encoding: view.encoding.clone(),
-                text,
+                text: view.text.clone(),
                 size: view.size,
                 truncated: view.truncated,
-                ui_truncated,
+                ui_truncated: view.truncated,
                 note: view.note.clone(),
             },
-            cut,
+            false,
         )
     }
 
@@ -513,9 +534,9 @@ impl TrafficDetailView {
         ws_frames: &[WsFrameRecord],
     ) -> Self {
         let summary = &detail.summary;
-        let (req_headers, req_headers_cut) = cap_headers(&detail.req_headers);
-        let (resp_headers, resp_headers_cut) = cap_headers(&detail.resp_headers);
-        let mut truncated_by_ui = req_headers_cut || resp_headers_cut;
+        let req_headers = detail.req_headers.clone();
+        let resp_headers = detail.resp_headers.clone();
+        let mut truncated_by_ui = false;
         let req_body = detail.req_body.as_ref().map(|body| {
             let (preview, cut) = BodyPreview::from_view(body);
             truncated_by_ui |= cut;
@@ -545,27 +566,27 @@ impl TrafficDetailView {
                 frames: host.frames,
                 last_ts_ms: host.last_ts,
             });
+        let total_ws_frames = ws_host
+            .as_ref()
+            .map_or(0, |host| host.frames.max(0) as usize);
         let ws_frames: Vec<WsFrameView> = ws_frames
             .iter()
             .take(DETAIL_WS_FRAME_LIMIT)
-            .map(|frame| {
-                let (payload, cut) = truncate_utf8(&frame.payload, DETAIL_WS_PAYLOAD_MAX_BYTES);
-                truncated_by_ui |= cut;
-                WsFrameView {
-                    id: frame.id,
-                    ts_ms: frame.ts,
-                    host: frame.host.clone(),
-                    client_ip: frame.client_ip.clone(),
-                    direction: frame.direction.clone(),
-                    opcode: frame.opcode,
-                    size: frame.size,
-                    encoding: frame.encoding.clone(),
-                    payload,
-                    payload_ui_truncated: cut,
-                    truncated: frame.truncated,
-                }
+            .map(|frame| WsFrameView {
+                id: frame.id,
+                ts_ms: frame.ts,
+                host: frame.host.clone(),
+                client_ip: frame.client_ip.clone(),
+                direction: frame.direction.clone(),
+                opcode: frame.opcode,
+                size: frame.size,
+                encoding: frame.encoding.clone(),
+                payload: frame.payload.clone(),
+                payload_ui_truncated: false,
+                truncated: frame.truncated,
             })
             .collect();
+        truncated_by_ui |= total_ws_frames > ws_frames.len();
         let mut view = Self {
             id: summary.id.max(0) as u64,
             ts_ms: summary.ts,
@@ -1328,20 +1349,6 @@ enum InsertOutcome {
     Duplicate,
 }
 
-pub fn cap_headers(headers: &[(String, String)]) -> (Vec<(String, String)>, bool) {
-    let mut out = Vec::new();
-    let mut truncated = headers.len() > DETAIL_HEADER_MAX_ENTRIES;
-    for (name, value) in headers.iter().take(DETAIL_HEADER_MAX_ENTRIES) {
-        let (name, cut_name) = truncate_utf8(name, DETAIL_HEADER_VALUE_MAX_BYTES);
-        let (value, cut_value) = truncate_utf8(value, DETAIL_HEADER_VALUE_MAX_BYTES);
-        if cut_name || cut_value {
-            truncated = true;
-        }
-        out.push((name, value));
-    }
-    (out, truncated)
-}
-
 pub fn truncate_utf8(input: &str, max_bytes: usize) -> (String, bool) {
     if input.len() <= max_bytes {
         return (input.to_string(), false);
@@ -1414,9 +1421,6 @@ fn build_curl_argv(detail: &TrafficDetailView) -> Result<Vec<String>, String> {
     }
     if detail.scheme.is_empty() || detail.host.is_empty() {
         return Err("request URL is incomplete".into());
-    }
-    if detail.req_headers.len() >= DETAIL_HEADER_MAX_ENTRIES {
-        return Err("request headers were truncated by the UI cache limit; refusing to copy an incomplete command".into());
     }
     let host_headers: Vec<&str> = detail
         .req_headers
@@ -1634,4 +1638,26 @@ pub fn cursor_from_row(row: &TrafficRow) -> Option<PageCursor> {
         ts: row.ts_ms,
         id: row.id as i64,
     })
+}
+
+#[cfg(test)]
+mod time_format_tests {
+    use super::format_time_ms_with;
+
+    #[test]
+    fn traffic_time_uses_local_wall_clock_and_preserves_milliseconds() {
+        let label = format_time_ms_with(1_704_067_199_123, |seconds| {
+            assert_eq!(seconds, 1_704_067_199);
+            Some((7, 59, 59))
+        });
+
+        assert_eq!(label, "07:59:59.123");
+    }
+
+    #[test]
+    fn traffic_time_falls_back_to_utc_when_local_conversion_fails() {
+        let label = format_time_ms_with(1_704_067_199_123, |_| None);
+
+        assert_eq!(label, "23:59:59.123");
+    }
 }

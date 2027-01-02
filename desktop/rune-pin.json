@@ -59,7 +59,7 @@
   ],
   "closure_source_digest_sha256": "bbddbc5677cec3825c33f5990ca7afd706291f3049223fa9c614e9c4e4730132",
   "verified_blob_count": 7594,
-  "cargo_lock_sha256": "8ed7dcb152c61c934dc17a43c9f537c2a91efa778c349f893bc7ab3fa566a41e",
+  "cargo_lock_sha256": "15d4d00d91201f09bea96413d642503e6d1298881c5ca70e5f0c0dfb199edaee",
   "source_verified": true,
   "optional_companion": {
     "name": "psychoscript",
