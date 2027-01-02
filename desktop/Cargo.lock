@@ -1461,7 +1461,7 @@ dependencies = [
 name = "proxybot-desktop-spike"
 version = "0.0.3"
 dependencies = [
-	"libc",
+ "libc",
  "proxybot-core",
  "proxybot-engine",
  "qrcode",
@@ -1495,6 +1495,7 @@ dependencies = [
  "tokio",
  "tracing",
  "webpki-roots 0.26.11",
+ "x509-parser",
  "zeroize",
 ]
 
