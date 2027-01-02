@@ -381,8 +381,8 @@ def main() -> int:
         runtime_manifest = fixtures["manifest"]
         source_archive = fixtures["source_archive"]
         commit = "0123456789abcdef0123456789abcdef01234567"
-        tag = "desktop-v0.0.2"
-        version = "0.0.2"
+        tag = "desktop-v0.0.3"
+        version = "0.0.3"
 
         def record(name: str, passed: bool, detail: str = "") -> None:
             results.append({"name": name, "passed": passed, "detail": detail})
@@ -475,7 +475,7 @@ def main() -> int:
         receipt = json.loads((out_dir / "stable-signing-receipt.json").read_text(encoding="utf-8"))
         archive_name = manifest["archive"]["name"]
         archive = out_dir / archive_name
-        require(archive_name == "proxybot-desktop-0.0.2-stable-macos-arm64.tar.gz",
+        require(archive_name == "proxybot-desktop-0.0.3-stable-macos-arm64.tar.gz",
                 f"stable archive name wrong: {archive_name}")
         require(manifest["release"]["channel"] == "stable" and manifest["release"]["preview"] is False,
                 "stable manifest release channel/preview wrong")
@@ -656,7 +656,7 @@ def main() -> int:
                     f"{label}: expected rejection containing {needle!r}, got {p.stderr}")
             assert_no_secrets(p.stdout + p.stderr, label)
             assert_clean_scratch(scratch_bad, out, label)
-        sign_bad("sign-preview-tag", ["--tag", "desktop-v0.0.2-preview.1"], "preview tags rejected")
+        sign_bad("sign-preview-tag", ["--tag", "desktop-v0.0.3-preview.1"], "preview tags rejected")
         sign_bad("sign-version-mismatch", ["--version", "9.9.9"], "tag version")
         sign_bad("sign-bad-commit", ["--commit", "not-a-sha"], "40-character")
         x64 = tmp / "fake-x64-binary"
@@ -684,9 +684,9 @@ def main() -> int:
                     f"{label}: expected rejection containing {needle!r}, got {p.stderr.strip()}")
             record(label, True, p.stderr.strip())
         expect_verify_fail("verify-tag-mismatch", "tag", lambda d: None,
-                           ["--tag", "desktop-v0.0.3"])
+                           ["--tag", "desktop-v0.0.4"])
         expect_verify_fail("verify-version-mismatch", "version", lambda d: None,
-                           ["--version", "0.0.3"])
+                           ["--version", "0.0.4"])
         expect_verify_fail("verify-commit-mismatch", "commit", lambda d: None,
                            ["--commit", "f" * 40])
         expect_verify_fail("verify-expected-sha-mismatch", "checksum mismatch", lambda d: None,
@@ -766,7 +766,7 @@ def main() -> int:
         prev_env = make_env(fakebin, tmp / "scratch-preview", creds=False)
         (tmp / "scratch-preview").mkdir(parents=True, exist_ok=True)
         prev_proc = run([sys.executable, str(PACKAGE), "package",
-                         "--binary", str(binary), "--tag", "desktop-v0.0.2-preview.1",
+                         "--binary", str(binary), "--tag", "desktop-v0.0.3-preview.1",
                          "--version", version, "--commit", commit, "--channel", "preview",
                          "--output-dir", str(prev_out), "--inventory-dir", str(inv_dir)], prev_env)
         require(prev_proc.returncode == 0, f"preview fixture package failed: {prev_proc.stderr[-300:]}")
