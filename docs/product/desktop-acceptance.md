@@ -94,8 +94,8 @@ bash .github/scripts/test-desktop-release-contract.sh
 
 | 命令 | 结果 |
 | --- | --- |
-| `cargo test --locked --manifest-path desktop/Cargo.toml` | **86 helper + 200 main + 8 harness = 294 passed, 0 failed**（第 6 轮当前工作树；含 MIN-97 T1/T2/T3、MIN-99 helper snapshot、MIN-95 UI 回归） |
-| `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib gateway::helper_service` | **18 passed** |
+| `cargo test --locked --manifest-path desktop/Cargo.toml` | **91 helper + 204 main + 8 harness = 303 passed, 0 failed**（第 6 轮当前工作树；含 MIN-97 T1/T2/T3、MIN-99 helper snapshot、MIN-95 UI 回归） |
+| `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib gateway::helper_service` | **19 passed** |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib gateway::device_snapshot` | **2 passed** |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib device_registry` | **4 passed** |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib 'gateway::run::tests::'` | **53 passed**（真实 `/opt/homebrew/bin/sing-box` 1.14.4 `check` 通过 block_quic+devices 配置；fake 进程边界证明 check 失败不 spawn run/不回退） |
@@ -146,6 +146,8 @@ bash .github/scripts/test-desktop-release-contract.sh
 - `RealHostSystem` 的 SMAppService 桥接与 `ProxyBotHelper` 认证 IPC 已实现并接入 App 按钮；但真实系统授权/launchd 加载/root 清理需要已签名 App bundle 和真实管理员交互，当前本地与 fake-tools 测试不能冒充；`ProxyBotHelper` 已随三条 CI 打包/签名流水线进入 `Contents/Library/HelperTools/`，plist 进入 `Contents/Library/LaunchDaemons/`。
 - **第 6 轮信任锚与边界（含监督中间复核补丁）**：root helper 仅接受与本 helper 同一 Apple Developer ID Team 且 identifier 为 `com.proxybot.desktop` 的已签名 App 进程（Security.framework SecCode 校验，ad-hoc/linker-signed/未签名/错 Team/错 bundle 全部 fail-closed）；随后要求 KERNEL peer UID 等于当前 Console 用户（`SCDynamicStoreCopyConsoleUser`，Create 规则对象用 RAII `CfOwned`/`CFRelease` 释放），并把该 UID 写入 root-owned 0700 状态目录的 0600 `authorized-uid` 绑定文件；之后仅该已授权 UID 可通过。未授权/第二 UID 即使运行同签名 App、在其 profile 创建 0600 key 并发送合法 HMAC，也在加载 key/runtime/构造 backend 之前被拒绝。key 以 `O_NOFOLLOW` 同一 fd 读取并 fstat 校验 regular/owner/0600/32 字节/非全零，错误/日志/IPC 不含 key。真实 Developer ID 签名 App 的 SecCode 接受路径与真实 root launchd 授权仍 **UNEXECUTED/BLOCKED**。
 - **第 6 轮设备快照信任链（含监督中间复核补丁）**：App 在调用 helper 启动前从只读 SQLite 读取实时 registry，写入带 generation/content SHA-256/HMAC 的 `rules/device-snapshot.json`；helper 以 owner/0600/非 symlink 同一 fd 读取并验证签名、与持久 registry 只读重读内容比对（旧快照→Stale）、root-owned generation 防重放；`RulesPresets::render_gateway_devices_for_records` 进行纯内存验证/规范化，**helper 不再以 root 写/删用户 home 任何路径**，只把已校验 devices JSON 写入自身 root-owned 0700 状态目录的 `gateway-devices-<uid>.json`（0600）并把该不可变路径交给 supervisor。`helper_snapshot` 测试覆盖用户 `rules` 祖先目录在校验后被替换为 symlink、helper 只写 root state、用户 devices 路径替换不影响 supervisor 加载；真实 root/TUN 下启动与手机流量仍 **UNEXECUTED**。
+- **第 6 轮 root state 生命周期（监督补丁）**：卸载时由 App 在 SMAppService unregister **之前**调用已绑定 UID 的 authenticated helper `UninstallService`，`RealHelperBackend::authorize_uninstall` 清理 root-owned `authorized-uid`、`device-snapshot-<uid>.generation`、`gateway-devices-<uid>.json`；Enabled helper 不可达时 fail-closed（不 unregister），`RequiresApproval` 的 daemon 从未运行且无 root state，直接允许 unregister 不被卡死；删除权限绑定**不删除**用户保留数据（KeepData 仍保留历史/CA/配置，DeleteData 仍走既有数据策略）。清理后重装可为新的 Console UID 重新绑定，不再单用户锁死。测试：`helper_backend_authorize_uninstall_clears_root_binding_and_allows_reinstall_for_new_uid`、`requires_approval_unregister_skips_helper_state_cleanup_and_succeeds`、`enabled_unregister_fails_closed_when_helper_state_cleanup_is_unreachable`、`enabled_unregister_cleans_root_state_before_daemon_unregister`；真实签名 App 卸载/重装 **UNEXECUTED**。
+- **第 6 轮 helper 协议滚动兼容**：`HELPER_PROTOCOL_VERSION` 保持 `1`；`HelperServiceStatus.helper_instance_id` 为 `Option<String>` 且 `None` 时 `skip_serializing_if` 省略，旧 helper 的 4 字段 status 签名仍用旧 canonical 格式验证，新 helper 携带实例身份时用 5 字段 canonical；新客户端先验签成功后再读版本/状态，再映射已有 `helper_version_mismatch`/NeedsUpgrade，不信任未验签版本字段。测试：`legacy_four_field_status_fixture_verifies_and_version_is_not_trusted_before_auth`、`new_client_authenticates_legacy_four_field_helper_and_reports_upgrade_not_protocol_damage`（通过真实 Unix socket 旧版响应 fixture 验证升级门禁，不笼统报协议损坏）。
 - 设备归属范围可由规则页的设备选择器设置；保存时从真实注册设备生成 `--devices` 文件，没有有效 IPv4 地址的设备不会被列出。范围只决定归属，不是拦截名单，开始或重启局域网网关后生效。
 - `block_quic`/设备范围修改在下次开始网关时生效；`content_mode`（仅元数据）等待正在进行的捕获读锁释放后应用到后续请求，不再因 `try_write` 竞争而静默保留旧策略。历史已保存内容不自动删除。
 - 透明网关/WireGuard 的 L3/L4 流证据固定仅元数据；HTTP/HTTPS 请求/响应体是否保存由“仅元数据”开关控制，HTTPS 明文仍依赖用户信任证书且无证书固定。
@@ -181,8 +183,8 @@ bash .github/scripts/test-desktop-release-contract.sh
 
 ### 7.5 第 6 轮当前测试汇总
 
-- `cargo test --locked --manifest-path desktop/Cargo.toml` → **86 helper + 200 main + 8 harness = 294 passed, 0 failed**
+- `cargo test --locked --manifest-path desktop/Cargo.toml` → **91 helper + 204 main + 8 harness = 303 passed, 0 failed**
 - `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib gateway::device_snapshot` → 2 passed
-- `... --lib gateway::helper_service` → 18 passed
+- `... --lib gateway::helper_service` → 19 passed
 - `... --lib device_registry` → 4 passed
 - `cargo fmt --manifest-path desktop/Cargo.toml --check` / `crates/Cargo.toml --check` → PASS（最终提交前复跑）
