@@ -1,7 +1,7 @@
 # Desktop Productization 验收报告（MIN-100 / 产品化-07）
 
 状态：**CI-only 完整打包 dry-run PASS；稳定签名链 fake-tools 功能回归 PASS；最终稳定发行物/真实 Apple 凭据/真机/干净环境用户旅程仍 BLOCKED**
-报告更新：2027-01-01（第 4 轮，MIN-95/96/97/99/100 继续执行）
+报告更新：2027-01-02（第 6 轮，MIN-97 T1/T2/T3 与 MIN-99 helper 重对账内部 P0 收敛）
 范围：MIN-94..99 收口验收。原则：只用 **GitHub Actions 产出的工件** 做验收；本地只做源码、调试测试、格式检查和已有工件的只读核对。未执行项明确写 `BLOCKED`/`UNEXECUTED`，不以未签名 Preview 或源码树运行冒充正式产品。
 
 ## 1. 本轮完成情况（P0 闭环）
@@ -94,8 +94,10 @@ bash .github/scripts/test-desktop-release-contract.sh
 
 | 命令 | 结果 |
 | --- | --- |
-| `cargo test --locked --manifest-path desktop/Cargo.toml` | **68 helper + 183 main + 8 harness = 259 passed, 0 failed**（第 4 轮当前工作树；含 MIN-97 helper/IPC/生命周期新增测试与 MIN-95 键盘/焦点/窄窗回归） |
+| `cargo test --locked --manifest-path desktop/Cargo.toml` | **82 helper + 199 main + 8 harness = 289 passed, 0 failed**（第 6 轮当前工作树；含 MIN-97 T1/T2/T3、MIN-99 helper snapshot、MIN-95 UI 回归） |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib gateway::helper_service` | **18 passed** |
+| `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib gateway::device_snapshot` | **2 passed** |
+| `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib device_registry` | **4 passed** |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib 'gateway::run::tests::'` | **53 passed**（真实 `/opt/homebrew/bin/sing-box` 1.14.4 `check` 通过 block_quic+devices 配置；fake 进程边界证明 check 失败不 spawn run/不回退） |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib 'gateway::transport::tests::'` | **15 passed** |
 | `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --test runtime_contract` | **3 passed**（真实并发 HTTP body + WebSocket payload metadata-only 不持久化） |
@@ -123,9 +125,9 @@ bash .github/scripts/test-desktop-release-contract.sh
 
 | 项目 | 证据 | 结论 |
 | --- | --- | --- |
-| 首次授权（系统弹窗，无终端/sudo） | `RealHostSystem` 已通过 ObjC runtime 接 SMAppService `registerAndReturnError`/`status`/`unregisterAndReturnError`，配签名 Unix socket + HMAC helper IPC；FakeHost 状态机与 helper server 回环通过 | 源码/自动化 PASS；真实签名 App 系统弹窗 **UNEXECUTED/BLOCKED** |
-| 睡眠/唤醒、Wi‑Fi/有线切换、LAN IP 变化收敛 | `HostServiceExecutor::recover` + 状态机/残差检查单测通过；API `apply_host_service_event` 已接，OS 通知源尚未接入 | 自动化 PASS；真实 Mac 事件 **UNEXECUTED** |
-| helper 崩溃/应用崩溃恢复 | plist `RunAtLoad/KeepAlive` + 崩溃/非干净退出恢复测试通过；helper 会由 launchd 自动拉起；真实权限清理未执行 | 自动化 PASS；真实 **UNEXECUTED** |
+| 首次授权（系统弹窗，无终端/sudo） | `RealHostSystem` 已通过 ObjC runtime 接 SMAppService `registerAndReturnError`/`status`/`unregisterAndReturnError`；helper 连接先经 OS 代码签名校验（Developer ID + Team ID + `com.proxybot.desktop` bundle id）再加载每用户 0600 pairing key；未授权 UID 自建 key+合法 HMAC 在 runtime/backend 前被拒绝；FakeHost 状态机与 helper server 回环通过 | 源码/自动化 PASS；真实签名 App 系统弹窗/真实 SecCode 接受路径 **UNEXECUTED/BLOCKED** |
+| 睡眠/唤醒、Wi‑Fi/有线切换、LAN IP 变化收敛 | `macos_events.rs` 生产监听 NSWorkspace wake、SCDynamicStore 网络路径/IP 快照 diff、helper IPC/SMAppService 独立存在性观察；400ms 去抖/合并 + single-flight，事件映射到 `apply_host_service_event` → fail-closed executor；fake source/adapter 测试通过，真实系统回调未执行 | 自动化 PASS；真实 Mac 事件端到端 **UNEXECUTED** |
+| helper 崩溃/应用崩溃恢复 | plist `RunAtLoad/KeepAlive` + `HelperPresenceMonitor` 独立边沿检测 helper crash/重注册（不依赖 GatewayStatus）；崩溃/非干净退出恢复测试通过；真实权限清理未执行 | 自动化 PASS；真实 **UNEXECUTED** |
 | 旧版本 helper 升级/版本不匹配拒绝 | SMAppService 升级不先 unregister；升级被拒绝/验证失败保留旧注册并用例通过；helper 协议版本/helper/runtime 版本匹配 18 passed | 自动化 PASS；真实升级/回滚 **UNEXECUTED** |
 | 卸载保留/删除数据 | 先验证 SMAppService 注册/清理 residual 再执行数据策略；KeepData 默认保留、DeleteData 连同 helper.key 清理；失败不删数据用例通过 | 自动化 PASS；真实卸载 **UNEXECUTED/BLOCKED** |
 | 停止幂等与恢复失败真实上报 | 状态机 + 残差报告测试通过；失败不显示成功 | PASS（自动化） |
@@ -142,8 +144,45 @@ bash .github/scripts/test-desktop-release-contract.sh
 
 - 本地开发树（非打包）没有 `Resources/runtime-manifest.json` 与内置组件，因此 `runtime_ready=false`，首页显示“需要修复安装”是诚实结果；正式验收必须用 CI 打包工件。
 - `RealHostSystem` 的 SMAppService 桥接与 `ProxyBotHelper` 认证 IPC 已实现并接入 App 按钮；但真实系统授权/launchd 加载/root 清理需要已签名 App bundle 和真实管理员交互，当前本地与 fake-tools 测试不能冒充；`ProxyBotHelper` 已随三条 CI 打包/签名流水线进入 `Contents/Library/HelperTools/`，plist 进入 `Contents/Library/LaunchDaemons/`。
+- **第 6 轮信任锚与边界**：root helper 仅接受与本 helper 同一 Apple Developer ID Team 且 identifier 为 `com.proxybot.desktop` 的已签名 App 进程（Security.framework SecCode 校验，ad-hoc/linker-signed/未签名/错 Team/错 bundle 全部 fail-closed）；随后才按 KERNEL peer UID 读取该用户 profile 的 pairing key，key 必须为 0600 regular file、owner 匹配、32 字节，并以 `O_NOFOLLOW` 同一 fd 读取与 fstat 校验，错误/日志/IPC 不包含 key 内容。普通 UID 自建 key 不能通过代码签名闸门；但若另一本地用户能运行同一合法签名的 App，系统签名校验仍会通过（每用户各自 key）；不额外持久化“最初安装 UID”。真实 Developer ID 签名 App 的 SecCode 接受路径与真实 root launchd 授权仍 **UNEXECUTED/BLOCKED**。
+- **第 6 轮设备快照信任链**：App 在调用 helper 启动前从只读 SQLite 读取实时 registry，写入带 generation/content SHA-256/HMAC 的 `rules/device-snapshot.json`；helper 以 owner/0600/非 symlink 同一 fd 读取并验证签名、与持久 registry 只读重读内容比对（旧快照→Stale）、root-owned generation 防重放，然后 direct/helper 共用 `RulesPresets::reconcile_singbox_start_inputs` 重建/删除 `rules/gateway-devices.json`；旧 IP/撤销/删除/All/symlink/篡改/TOCTOU 测试通过。真实 root/TUN 下启动与手机流量仍 **UNEXECUTED**。
 - 设备归属范围可由规则页的设备选择器设置；保存时从真实注册设备生成 `--devices` 文件，没有有效 IPv4 地址的设备不会被列出。范围只决定归属，不是拦截名单，开始或重启局域网网关后生效。
 - `block_quic`/设备范围修改在下次开始网关时生效；`content_mode`（仅元数据）等待正在进行的捕获读锁释放后应用到后续请求，不再因 `try_write` 竞争而静默保留旧策略。历史已保存内容不自动删除。
 - 透明网关/WireGuard 的 L3/L4 流证据固定仅元数据；HTTP/HTTPS 请求/响应体是否保存由“仅元数据”开关控制，HTTPS 明文仍依赖用户信任证书且无证书固定。
 - `sing-box` 版本固定 1.14.4 / revision `c005f353…`；gateway sidecar 版本随 `minimal/Cargo.toml`（当前 2.3.1）并在 pin 中显式记录，`validate_pin` 会在漂移时失败。
 - dry-run 工件保留 7 天（workflow artifact），过期后需重新触发 CI；未在仓库提交任何生成二进制/工件/临时文件。
+
+## 7. 第 6 轮内部 P0 修复（MIN-97 T1/T2/T3 + MIN-99）
+
+### 7.1 T1 授权边界
+
+- 改动：`desktop/src/helper_server.rs`（`PeerCredentials`、`PeerAuthorizer`、`SystemPeerAuthorizer`、SecCode/CF FFI、服务端授权在 key/runtime/backend 之前）、`desktop/src/host_service.rs`（key 以 `O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK` 同一 fd 读取并 fstat 校验 regular/owner/0600/32 字节/非全零 secret；每次新连接重新加载并拒绝已变化 key）。
+- 测试：`unauthorized_uid_with_own_0600_key_and_valid_hmac_is_rejected_before_runtime_or_backend`、`real_socket_reports_kernel_peer_uid_and_pid_to_authorizer`、`code_signature_authorization_rejects_adhoc_unsigned_and_mismatched_identities`、`system_authorizer_fails_closed_for_unsigned_or_adhoc_test_process`、`pairing_key_change_after_session_is_rejected`、`helper_pairing_key_loader_fails_closed_on_symlink_permissions_owner_size_and_content`、`helper_pairing_key_is_validated_and_read_from_the_same_open_descriptor`、`helper_pairing_key_errors_never_contain_key_material`。
+- 已执行：fake authorizer 下授权 UID 成功、未授权 UID 自建 0600 key + 合法 HMAC 在 loader/backend 前被拒绝（loader_calls=0/backend_calls=0）；真实 Security FFI 在未签名/ad-hoc 测试进程上 fail-closed。真实 Developer ID 签名 App 的 SecCode 接受路径 **UNEXECUTED**。
+
+### 7.2 T2 有界并发与慢连接隔离
+
+- 改动：`run_helper_server_with` 固定 worker 池（默认 4）+ 有界队列（默认 16）+ 每连接 5s deadline/2s 读写超时 + 2ms nonblocking accept；队列满快速 shutdown；每 UID `HelperSession { secret, runtime: Mutex<HelperRuntime> }` 串行化并发 start/stop；`HelperBackend: Send`。
+- 测试：`slow_half_request_does_not_block_authorized_status`（真实 Unix socket 半包占位期间 status <1s 完成）、`full_connection_capacity_rejects_quickly_and_recovers_after_release`、`concurrent_start_and_stop_are_serialized_and_idempotent`（8 并发 start 1 Started+7 AlreadyRunning、stop 1 Stopped+7 AlreadyStopped、max_active_backend_calls=1）。
+- 已执行：上述真实 socket 与并发回归通过；真实 root 多连接压测 **UNEXECUTED**。
+
+### 7.3 MIN-99 helper 实时设备重对账
+
+- 共用流程：`RulesPresets::reconcile_singbox_start_inputs` 同时被 `desktop/src/engine_backend.rs` 与 `desktop/src/helper_snapshot.rs` 调用；旧的 helper-only `gateway_start_options_from_profile` 仅校验 devices 文件的调用点已移除。
+- 新增 `crates/proxybot-engine/src/gateway/device_snapshot.rs`（canonical device records、generation、content SHA-256、HMAC-SHA256、签名/验签/stale 比对、owner/0600/O_NOFOLLOW 安全读写、原子写）与 `DeviceRegistry::list_devices_read_only`；`desktop/src/helper_snapshot.rs` 负责 helper 端实时 DB 重读、root-owned generation 防重放、symlink/owner/mode/目录检查与 stale file 清理。
+- 测试：`gateway::device_snapshot::tests::snapshot_signs_verifies_and_binds_content_hash_and_generation`、`snapshot_secure_read_rejects_symlink_broad_mode_and_wrong_owner`、`helper_snapshot::tests::helper_guard_reconciles_selected_address_change_and_all_cleanup_through_shared_flow`、`helper_guard_rejects_replay_stale_tamper_symlink_and_revoked_selected`、`helper_server::tests::helper_backend_start_path_uses_verified_snapshot_shared_reconcile_and_fake_starter`、`helper_backend_start_path_rejects_revoked_stale_tampered_symlink_and_invalid_presets_without_starter`。
+- 已执行：真实 Engine/DeviceRegistry SQLite（临时 profile）+ helper backend 公开 `start_gateway` 路径 + fake starter 验证改址重写、撤销/删除/失去 IPv4 fail-closed 删除 stale file、All 清理 stale、旧快照 Stale、篡改、symlink、generation 重放拒绝且不调用 starter；真实 root/TUN/手机 **UNEXECUTED**。
+
+### 7.4 T3 真实 macOS 恢复事件源
+
+- 改动：新增 `desktop/src/macos_events.rs`（NSWorkspace wake observer、SCDynamicStore 网络变化监听、`getifaddrs` LAN IP 快照 diff、`HelperPresenceMonitor` 独立 helper IPC/SMAppService 观察、400ms 去抖/合并与 single-flight runtime、可注入 source/health adapter）；`desktop/src/lifecycle.rs`/`app.rs`/`main.rs` 接入生产安装与轮询消费，恢复仍走 `apply_host_service_event` → `HostServiceExecutor::recover` fail-closed。
+- 测试（`macos_events::tests`，13 个）：`app_dispatches_each_debounced_fake_event_as_exactly_one_recovery`、`coordinator_debounces_duplicates_into_one_recovery`、`coordinator_merges_burst_to_strongest_cause`、`coordinator_max_wait_caps_a_continuous_event_storm`、`helper_presence_monitor_edge_detects_crash_and_reregistration`、`helper_presence_baseline_is_not_reported_as_crash_or_registration`、`network_snapshot_diff_classifies_path_switch_and_lan_ip_change`、`recovery_events_map_to_existing_host_service_events`、`observed_wake_with_residual_report_ends_repair_needed_not_running`、`app_helper_registration_refreshes_without_synthesizing_recovery`、`fake_helper_health_adapter_crash_flows_to_one_app_recovery`、`app_without_injected_source_is_inert`、`lifecycle_poll_consumes_fake_source_and_dispatches_after_debounce`。
+- 已执行：macOS arm64 debug 测试二进制与主二进制链接成功，导出符号含 `_NSWorkspaceDidWakeNotification`、`_SCDynamicStore*`、`_getifaddrs`、`_objc_allocateClassPair`；fake source/adapter 测试通过。真实睡眠/唤醒、拔网、换 Wi‑Fi、LAN IP 变化、真实 helper crash/重注册系统回调 **UNEXECUTED**。
+
+### 7.5 第 6 轮当前测试汇总
+
+- `cargo test --locked --manifest-path desktop/Cargo.toml` → **82 helper + 199 main + 8 harness = 289 passed, 0 failed**
+- `cargo test --locked --manifest-path crates/proxybot-engine/Cargo.toml --lib gateway::device_snapshot` → 2 passed
+- `... --lib gateway::helper_service` → 18 passed
+- `... --lib device_registry` → 4 passed
+- `cargo fmt --manifest-path desktop/Cargo.toml --check` / `crates/Cargo.toml --check` → PASS（最终提交前复跑）
