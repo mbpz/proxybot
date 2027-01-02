@@ -188,3 +188,10 @@ bash .github/scripts/test-desktop-release-contract.sh
 - `... --lib gateway::helper_service` → 19 passed
 - `... --lib device_registry` → 4 passed
 - `cargo fmt --manifest-path desktop/Cargo.toml --check` / `crates/Cargo.toml --check` → PASS（最终提交前复跑）
+
+### 7.6 Codex 最终工件独立验收（MIN-95 Done）
+
+* 同一最终 CI 工件（run `53226852663` / artifact `18436904123` / code head `cdc5731`）的打包 `ProxyBot.app` 在隔离 clean env 中独立运行，**40 PASS / 0 FAIL**：920/620 首页、键盘焦点陷阱、Cmd+1..6、四步向导、唯一测试 URL 的真实捕获、停止/恢复和重启全部通过。
+* 已连接 Xiaomi MI 9（Android 11）能经 Wi‑Fi 访问宿主机 `192.168.3.207`。把手机真实全局代理指向最终打包应用内置 HTTP listener 后，手机 curl 与 Android 系统浏览器请求均产生 live capture；浏览器请求令 `traffic_total 2 → 3` 且无错误。验收后手机代理恢复 `:0`、临时应用已终止。
+* 证据：`docs/product/ci-artifact-verification.md` §11 与 `docs/product/evidence/min95-96-round6-supervisor/`。因此 **MIN-95 的最终 head 打包 UI/键盘/窄窗/真实 bridge 与普通用户主流程完成，可置 Done**。
+* 本验收只覆盖明文 HTTP 代理与打包 UI；透明网关/WireGuard/HTTPS-CA、稳定签名及干净外部 Mac 仍由 MIN-96/97/99/100 的外部矩阵保留。

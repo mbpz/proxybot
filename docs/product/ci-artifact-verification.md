@@ -374,10 +374,10 @@ cargo test --locked --manifest-path desktop/Cargo.toml        # 55 passed + 183 
 
 ## 10. 第 6 轮 W5 最终工件只读核验（run 53226852663，head cdc5731）
 
-状态：**最终 head `cdc5731` 的 CI-only dry-run 工件已完成只读核验——身份一致、229/229 checksum OK、归档 sha256/sidecar/manifest 一致、归档成员与权限符合预期、helper/plist 哈希与 manifest 一致、runtime verify PASS、ad-hoc `codesign --verify --deep --strict` PASS、helper 非 root/参数拒绝行为 PASS。真实 Apple 签名/公证/真实签名 App 权限/干净外部 Mac/手机仍 BLOCKED/UNEXECUTED（本章不改变该结论）。**
+状态：**最终 head `cdc5731` 的 CI-only dry-run 工件已完成只读核验——身份一致、229/229 checksum OK、归档 sha256/sidecar/manifest 一致、归档成员与权限符合预期、helper/plist 哈希与 manifest 一致、runtime verify PASS、ad-hoc `codesign --verify --deep --strict` PASS、helper 非 root/参数拒绝行为 PASS。真实手机纯 HTTP 代理另由 §11 的独立监督验收通过；真实 Apple 签名/公证、真实签名 App 权限、透明网关/WireGuard、HTTPS/CA 与干净外部 Mac 仍保留各自门禁。**
 验收时间：2027-01-02 09:17–09:25（Asia/Shanghai）；主机同 §1（macOS 27.3.1 Build 26C91 arm64）。仍遵守 CI-only 策略：只读 `gh run download` 到全新 `/tmp/min95-96-round6-1798852631`（与历史轮次目录独立）、未本地构建/打包、未改源码、未提交 git、未注册 launchd/未授权。
 
-> 说明：本轮 W5 任务范围是**只读工件核验**（run/artifact/commit、checksum、归档与权限、哈希、runtime、ad-hoc 签名、helper 行为）。**打包应用 UI/键盘/向导等实机驱动在本轮 UNEXECUTED**；§9 的 UI 实机结果仅对应旧 head `f3ecc50` / run `53139436613`，不代表 head `cdc5731` 已做 UI 实机验收，不用于冒充本轮结果。
+> 说明：W5 任务本身范围是**只读工件核验**（run/artifact/commit、checksum、归档与权限、哈希、runtime、ad-hoc 签名、helper 行为）。其后 Codex 独立监督验收在同一 `cdc5731` 工件上额外执行了打包应用 UI/键盘/向导和已连接小米 9 纯 HTTP 代理旅程，见 §11；§9 的旧 head `f3ecc50` 结果仍保留为历史，不用于冒充 W5 自身执行。
 
 ### 10.1 工件身份与 run/artifact/commit 一致性
 
@@ -439,8 +439,9 @@ cargo test --locked --manifest-path desktop/Cargo.toml        # 55 passed + 183 
 | 真实 Apple Developer ID 签名、公证（notarytool）、stapler、Gatekeeper 通过 | **BLOCKED** | 无 Apple 凭据；本 dry-run 工件为 ad-hoc（`spctl rejected`、无 stapler ticket）；`release-manifest.signing.developerIdSigned=false/notarized=false/stapled=false/gatekeeper=false`。真实稳定发行签名流程仍是独立门禁 |
 | 真实签名 App 的系统权限行为（SMAppService/Authorization Services/LaunchDaemon 注册与授权、helper 以 root 实际启动、Unix-socket 认证/协议 v2 与网关控制/卸载清理） | **BLOCKED / UNEXECUTED** | 按本轮只读核验要求未注册 launchd、未授权、未以 root 启动 helper；仅验证 helper 二进制打包/签名/参数拒绝/非 root 拒绝。真实签名 App 权限与 root helper 生命周期需签名凭据与独立验收环境 |
 | 干净外部 Mac（无开发工具/无外部 sing-box/无本机残留）上的端到端用户旅程 | **UNEXECUTED** | 本轮未在外部干净机器执行；此前 §4/§9 的 clean-env headless 结果仅属于旧 head，不代表本轮 `cdc5731` |
-| 真实手机/浏览器 HTTP 代理、CA 安装与信任、HTTPS 解密、真实 Wi‑Fi 透明网关（root/TUN/pf）、WireGuard 真实握手/手机 VPN | **UNEXECUTED / BLOCKED** | 本轮未执行；需真实第二设备/root/网络环境与系统授权 |
-| 打包应用 UI 实机/键盘/向导复验（head `cdc5731`） | **UNEXECUTED** | 本轮 W5 范围仅只读工件核验；§9 UI 实机结果对应旧 head `f3ecc50`，不冒充本轮 |
+| 真实手机/浏览器纯 HTTP 代理 | **PASS（§11）** | 小米 9 Android 11 经 Wi‑Fi 访问宿主机最终打包应用内置 HTTP 代理，curl 与系统浏览器均产生 live capture；仅覆盖明文 HTTP 代理 |
+| CA 安装与信任、HTTPS 解密、真实 Wi‑Fi 透明网关（root/TUN/pf）、WireGuard 真实握手/手机 VPN | **UNEXECUTED / BLOCKED** | 仍需真实 CA 信任、root/TUN/pf、签名 helper、WireGuard peer 与系统授权 |
+| 打包应用 UI 实机/键盘/向导复验（head `cdc5731`） | **PASS（§11 独立监督验收）** | 同一最终工件 40/40 PASS；W5 自身仅做只读工件核验，§9 旧 head 证据仍不冒充本 head |
 | Windows 打包产物 | **未提供** | 本 workflow 仍不产出 Windows artifact（release-manifest platforms.windows.artifact=null 语义不变） |
 
 ### 10.6 第 6 轮证据索引
@@ -454,3 +455,22 @@ cargo test --locked --manifest-path desktop/Cargo.toml        # 55 passed + 183 
 - `logs/DRY-RUN-METADATA.json`、`logs/RELEASE-STATUS.txt`
 - `scripts/round6-verify.sh`：本轮只读核验脚本（不含下载/构建步骤；下载命令为 `gh run download 53226852663 -n desktop-package-dryrun-macos-arm64 -D <dir>/app` 与 `-n desktop-package-dryrun-supply-chain -D <dir>/sc`）
 - 原始临时目录：`/tmp/min95-96-round6-1798852631`（可丢弃；durable 副本在上述证据目录）。旧轮证据 `docs/product/evidence/min95-96/`（round 3）与 `docs/product/evidence/min95-96-round4/`（round 4）保留为历史，不用于本轮身份。
+
+## 11. Codex 独立监督验收：最终工件 UI 与小米 9 HTTP 代理
+
+验收对象仍是 W5 的最终 CI 工件（run `53226852663`、主 artifact `18436904123`、代码 head `cdc5731`）；未在本地构建或打包 release。
+
+### 11.1 最终打包应用 40/40
+
+只读下载并解包 CI artifact，在隔离临时 `HOME`/profile、随机本地端口和 clean env 中启动打包后的 `ProxyBot.app`，运行 `docs/product/evidence/min95-96-round4/scripts/round4-driver.py`：**40 PASS / 0 FAIL**。
+
+覆盖 920x720/620x720 首页无 overflow、任务导航与高级诊断、Cmd+1..6、确认框 autofocus/Tab trap/Shift+Tab/Enter/Space/Escape、四步向导键盘完成、唯一测试 URL 的打包 HTTP listener 真实捕获、真实停止/恢复、重启恢复 listener 与最终响应性。证据：`docs/product/evidence/min95-96-round6-supervisor/round4-results.json` 及三张代表截图。
+
+### 11.2 已连接小米 9 的纯 HTTP 代理旅程
+
+* 设备：Xiaomi MI 9，Android 11，ADB serial `f1a524f0`；设备能经 Wi‑Fi ping 宿主机 `192.168.3.207`。
+* 同一最终打包应用以 bundled backend 启动 LAN HTTP listener `192.168.3.207:61936`，手机设置真实全局代理到该端点。
+* 手机 curl 经代理得到预期 HTTP 404 测试响应；再用 Android 系统浏览器打开唯一路径，打包应用捕获递增：`traffic_total 2 → 3`、`traffic_live_inserted 2 → 3`、`last_event=traffic live: +1 inserted, 0 pending`、无 bridge/backend error。
+* 验收后手机代理恢复为 `:0`，临时打包应用终止。状态与运行元数据见 `docs/product/evidence/min95-96-round6-supervisor/{xiaomi9-http-status.json,run-metadata.json}`。
+
+结论：最终 CI 打包工件的 UI/键盘/窄窗/主流程，以及真实手机到宿主机内置 HTTP 代理的明文 HTTP 捕获已经执行通过。MIN-95 可据此置 Done；透明网关/WireGuard/HTTPS-CA、稳定签名与干净外部 Mac 不被本条结论覆盖。
