@@ -150,8 +150,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Fetch locked Desktop inputs
         run: cargo fetch --locked --manifest-path desktop/Cargo.toml
-      - name: Run host-service upgrade/recovery/uninstall unit tests
+      - name: Run helper security/concurrency and macOS recovery unit tests
         shell: bash
         run: |
           set -euo pipefail
-          cargo test --locked --manifest-path desktop/Cargo.toml host_service::tests
+          cargo test --locked --manifest-path desktop/Cargo.toml --bin ProxyBotHelper
+          cargo test --locked --manifest-path desktop/Cargo.toml --bin proxybot-desktop-spike host_service::tests
+          cargo test --locked --manifest-path desktop/Cargo.toml --bin proxybot-desktop-spike macos_events::tests
