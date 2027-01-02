@@ -41,8 +41,8 @@ RUNTIME_CHECKER = ROOT / "desktop/scripts/check_bundled_runtime.py"
 BUNDLE_NAME = "ProxyBot.app"
 BUNDLE_ID = "com.proxybot.desktop"
 IDENTITY = "Developer ID Application: ProxyBot Fake (FAKE123456)"
-TAG = "desktop-v0.0.2"
-VERSION = "0.0.2"
+TAG = "desktop-v0.0.3"
+VERSION = "0.0.3"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 NESTED_NAMES = ("proxybot", "sing-box", "ProxyBotHelper")
 
