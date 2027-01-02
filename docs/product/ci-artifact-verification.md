@@ -1,6 +1,8 @@
 # MIN-95 / MIN-96 打包产物实机验收（CI dry-run artifact）
 
-状态：**CI dry-run 工件身份/校验/签名状态 PASS；打包 `ProxyBot.app` 在本机真实启动并按 headless Rune（`--realtime --inspect-socket`）驱动完成首页/设备/网络活动/规则/设置/高级诊断、Cmd+1..6、620px 窄窗、向导、确认框键盘、停止并恢复、内置运行时负向验证。发现 3 个产品问题（见 §6）。正式 Developer ID 签名/公证/稳定发布仍 BLOCKED（dry-run 仅 ad-hoc 签名）。**
+状态：**CI-only 未签名 arm64 工件身份/校验 PASS；产品负责人已明确接受未签名/ad-hoc 包为 Mac Desktop 交付物，Developer ID 签名、公证与 Gatekeeper 不再是完成门禁。本文继续如实记录包为 ad-hoc/unsigned，不把它写成 notarized/stable-signed。**
+
+> **产品负责人口径（2027-01-02）：** Mac Desktop 只需 CI 产出未签名包；后文出现的历史“签名/公证 BLOCKED”仅保留为过去门禁的事实记录，不再阻塞 MIN-96/MIN-100。未签名包中的 root helper 若因自身 Developer ID peer 校验而不可用，属于需要修复的功能实现问题。
 
 验收时间：2027-01-01 20:18–20:30（Asia/Shanghai）
 主机：macOS 27.3.1（Build 26C91），arm64；主机原有外部 `/opt/homebrew/bin/sing-box`（1.14.4，用户自行安装）与开发工具。
