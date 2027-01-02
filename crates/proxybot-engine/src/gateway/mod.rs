@@ -17,6 +17,7 @@
 //! made here. `lease` is the engine-owned host-wide exclusivity arbiter and
 //! `doctor` is the non-printing typed compatibility/preflight report.
 
+pub mod device_snapshot;
 pub mod flow_collector;
 pub mod handoff;
 pub mod helper_service;

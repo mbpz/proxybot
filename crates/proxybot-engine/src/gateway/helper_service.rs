@@ -483,7 +483,7 @@ impl HelperBackendError {
 /// operations below; there is no command, argument, path or environment
 /// parameter anywhere in the interface. Implementations must be idempotent,
 /// verify their own cleanup and fail closed with [`HelperBackendError`].
-pub trait HelperBackend {
+pub trait HelperBackend: Send {
     fn start_gateway(&mut self) -> Result<HelperStartOutcome, HelperBackendError>;
     /// Stop the gateway. Implementations must be idempotent and must not return
     /// success when the gateway could not be stopped.

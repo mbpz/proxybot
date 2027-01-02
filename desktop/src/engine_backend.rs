@@ -1601,15 +1601,8 @@ fn reconciled_singbox_start_inputs(
     presets: &crate::rules_presets::RulesPresets,
     records: &[DeviceRecord],
 ) -> Result<crate::rules_presets::GatewayStartInputs, CoreError> {
-    let transport = crate::rules_presets::RuleTransport::from_gateway(TransportId::SingBox);
-    let devices_path = crate::rules_presets::gateway_devices_path(data_dir);
     presets
-        .reconcile_gateway_devices_file(transport, records, &devices_path)
-        .map_err(|error| CoreError::Internal {
-            message: format!("规则预设无法生效：{error}"),
-        })?;
-    presets
-        .gateway_start_inputs(transport, &devices_path)
+        .reconcile_singbox_start_inputs(data_dir, records)
         .map_err(|error| CoreError::Internal {
             message: format!("规则预设无法生效：{error}"),
         })

@@ -1358,25 +1358,113 @@ fn validate_pairing_secret(bytes: &[u8]) -> Result<HelperSecret, String> {
     HelperSecret::from_slice(bytes).map_err(|_| "helper pairing key is invalid".into())
 }
 
+#[cfg(all(unix, target_os = "macos"))]
+const HELPER_KEY_O_NOFOLLOW: i32 = 0x0100;
+#[cfg(all(unix, not(target_os = "macos")))]
+const HELPER_KEY_O_NOFOLLOW: i32 = 0o400000;
+#[cfg(all(unix, target_os = "macos"))]
+const HELPER_KEY_O_CLOEXEC: i32 = 0x1000000;
+#[cfg(all(unix, not(target_os = "macos")))]
+const HELPER_KEY_O_CLOEXEC: i32 = 0o2000000;
+#[cfg(all(unix, target_os = "macos"))]
+const HELPER_KEY_O_NONBLOCK: i32 = 0x0004;
+#[cfg(all(unix, not(target_os = "macos")))]
+const HELPER_KEY_O_NONBLOCK: i32 = 0o4000;
+
 /// Load the pairing secret without creating it. Missing/invalid is an error,
 /// never a reason to generate a throwaway key that would not match the helper.
 pub fn load_helper_secret(data_dir: &Path) -> Result<HelperSecret, String> {
-    let path = helper_key_path(data_dir);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let metadata = std::fs::symlink_metadata(&path)
-            .map_err(|error| format!("helper pairing key is unavailable: {error}"))?;
-        if !metadata.file_type().is_file() {
-            return Err("helper pairing key is not a regular file".into());
+        unsafe extern "C" {
+            fn geteuid() -> u32;
         }
-        if metadata.permissions().mode() & 0o077 != 0 {
-            return Err("helper pairing key permissions are too broad".into());
+        let owner = unsafe { geteuid() };
+        load_helper_secret_for_owner(data_dir, owner)
+    }
+    #[cfg(not(unix))]
+    {
+        let path = helper_key_path(data_dir);
+        let bytes = std::fs::read(&path)
+            .map_err(|error| format!("helper pairing key is unavailable: {error}"))?;
+        validate_pairing_secret(&bytes)
+    }
+}
+
+/// Load the pairing secret for the account that must own it. On Unix the file
+/// is opened with `O_NOFOLLOW` (plus `O_CLOEXEC`/`O_NONBLOCK`), then every
+/// attribute and the content are taken from the same open descriptor so a
+/// path replacement between validation and read cannot switch the key under
+/// the caller. The file must be a regular file, owned by `expected_owner`,
+/// mode exactly 0600, and exactly 32 bytes. Errors are fixed strings and never
+/// contain key bytes.
+pub fn load_helper_secret_for_owner(
+    data_dir: &Path,
+    expected_owner: u32,
+) -> Result<HelperSecret, String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        let mut options = std::fs::OpenOptions::new();
+        options
+            .read(true)
+            .custom_flags(HELPER_KEY_O_NOFOLLOW | HELPER_KEY_O_CLOEXEC | HELPER_KEY_O_NONBLOCK);
+        let file = options
+            .open(helper_key_path(data_dir))
+            .map_err(|_| "helper pairing key is unavailable".to_string())?;
+        read_helper_secret_from_open_file(file, expected_owner)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = expected_owner;
+        let bytes = std::fs::read(helper_key_path(data_dir))
+            .map_err(|error| format!("helper pairing key is unavailable: {error}"))?;
+        validate_pairing_secret(&bytes)
+    }
+}
+
+#[cfg(unix)]
+fn read_helper_secret_from_open_file(
+    mut file: std::fs::File,
+    expected_owner: u32,
+) -> Result<HelperSecret, String> {
+    use std::io::Read as _;
+    use std::os::unix::fs::MetadataExt as _;
+    let metadata = file
+        .metadata()
+        .map_err(|_| "helper pairing key is unavailable".to_string())?;
+    if !metadata.file_type().is_file() {
+        return Err("helper pairing key is not a regular file".into());
+    }
+    if metadata.uid() != expected_owner {
+        return Err("helper pairing key owner mismatch".into());
+    }
+    if metadata.mode() & 0o7777 != 0o600 {
+        return Err("helper pairing key permissions are not 0600".into());
+    }
+    if metadata.len() != 32 {
+        return Err("helper pairing key has an invalid length".into());
+    }
+    // Read one extra byte so growth after the metadata check is detected.
+    let mut bytes = [0u8; 33];
+    let mut filled = 0usize;
+    while filled < bytes.len() {
+        match file.read(&mut bytes[filled..]) {
+            Ok(0) => break,
+            Ok(count) => filled += count,
+            Err(_) => {
+                bytes.fill(0);
+                return Err("helper pairing key is unavailable".into());
+            }
         }
     }
-    let bytes = std::fs::read(&path)
-        .map_err(|error| format!("helper pairing key is unavailable: {error}"))?;
-    validate_pairing_secret(&bytes)
+    if filled != 32 {
+        bytes.fill(0);
+        return Err("helper pairing key has an invalid length".into());
+    }
+    let secret = validate_pairing_secret(&bytes[..32]);
+    bytes.fill(0);
+    secret
 }
 
 /// Create the pairing secret with mode 0600 if absent, otherwise load and
@@ -1463,7 +1551,7 @@ pub fn helper_data_dir_for_peer_uid(uid: u32) -> Result<PathBuf, String> {
 
 #[cfg(target_os = "macos")]
 pub fn helper_secret_for_peer_uid(uid: u32) -> Result<HelperSecret, String> {
-    load_helper_secret(&helper_data_dir_for_peer_uid(uid)?)
+    load_helper_secret_for_owner(&helper_data_dir_for_peer_uid(uid)?, uid)
 }
 
 /// Typed IPC failure: stable code (same codes as the protocol model), optional
@@ -2016,6 +2104,13 @@ impl RealHostSystem {
         #[cfg(unix)]
         {
             let secret = load_helper_secret(&self.data_dir)?;
+            // MIN-99: capture and sign an immutable snapshot of the live
+            // persistent device registry immediately before asking the helper
+            // to start. The helper verifies this snapshot against its own
+            // read-only registry view and reconciles the devices file through
+            // the same shared rules flow as the direct backend.
+            proxybot_engine::gateway::device_snapshot::write_live_snapshot(&self.data_dir, &secret)
+                .map_err(|error| format!("无法读取当前设备列表，网关未启动：{error}"))?;
             match helper_ipc_call_at(
                 &self.socket_path,
                 &secret,
@@ -5801,6 +5896,163 @@ mod tests {
             assert!(load_helper_secret(&temp_dir).is_err());
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
                 .expect("restore");
+        }
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn helper_pairing_key_loader_fails_closed_on_symlink_permissions_owner_size_and_content() {
+        use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
+
+        let temp_dir = std::env::temp_dir().join(format!(
+            "proxybot-helper-key-hardening-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).expect("temp dir");
+        let path = helper_key_path(&temp_dir);
+        let secret = load_or_create_helper_secret(&temp_dir).expect("create secret");
+        let owner = std::fs::metadata(&path).expect("metadata").uid();
+        assert_eq!(
+            load_helper_secret_for_owner(&temp_dir, owner).expect("valid key"),
+            secret
+        );
+
+        // Wrong owner (e.g. a key copied from another account) is rejected.
+        assert!(
+            load_helper_secret_for_owner(&temp_dir, owner.wrapping_add(1)).is_err(),
+            "key owned by another uid must be rejected"
+        );
+
+        // Broad, read-only and special-looking permission modes are rejected;
+        // only exact 0600 is accepted.
+        for mode in [0o644, 0o660, 0o700, 0o400, 0o602] {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))
+                .expect("set mode");
+            assert!(
+                load_helper_secret_for_owner(&temp_dir, owner).is_err(),
+                "mode {mode:o} must be rejected"
+            );
+        }
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+            .expect("restore mode");
+
+        // Wrong sizes and all-zero content fail validation.
+        for bytes in [vec![9u8; 31], vec![9u8; 33], vec![0u8; 32]] {
+            std::fs::remove_file(&path).expect("remove key");
+            std::fs::write(&path, &bytes).expect("write key");
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("mode");
+            assert!(
+                load_helper_secret_for_owner(&temp_dir, owner).is_err(),
+                "invalid key bytes ({len} bytes) must be rejected",
+                len = bytes.len()
+            );
+        }
+        std::fs::remove_file(&path).expect("remove key");
+        std::fs::write(&path, secret.to_raw_bytes()).expect("restore key");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+            .expect("restore mode");
+        assert_eq!(
+            load_helper_secret_for_owner(&temp_dir, owner).expect("restored key"),
+            secret
+        );
+
+        // A symlink at the key path is rejected even when it targets a valid
+        // 0600 key.
+        let target = temp_dir.join("real-helper.key");
+        std::fs::write(&target, secret.to_raw_bytes()).expect("write target");
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o600))
+            .expect("target mode");
+        std::fs::remove_file(&path).expect("remove key");
+        symlink(&target, &path).expect("symlink key path");
+        assert!(
+            load_helper_secret_for_owner(&temp_dir, owner).is_err(),
+            "symlink key path must be rejected"
+        );
+        std::fs::remove_file(&path).expect("remove symlink");
+
+        // A directory or missing file at the key path is rejected.
+        std::fs::create_dir(&path).expect("directory at key path");
+        assert!(load_helper_secret_for_owner(&temp_dir, owner).is_err());
+        std::fs::remove_dir(&path).expect("remove directory");
+        assert!(load_helper_secret_for_owner(&temp_dir, owner).is_err());
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn helper_pairing_key_is_validated_and_read_from_the_same_open_descriptor() {
+        use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _, PermissionsExt as _};
+
+        let temp_dir = std::env::temp_dir().join(format!(
+            "proxybot-helper-key-toctou-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).expect("temp dir");
+        let path = helper_key_path(&temp_dir);
+        let old_secret = HelperSecret::from_slice(&[0x21; 32]).unwrap();
+        let new_secret = HelperSecret::from_slice(&[0x22; 32]).unwrap();
+        std::fs::write(&path, old_secret.to_raw_bytes()).expect("write old key");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("old mode");
+        let owner = std::fs::metadata(&path).expect("metadata").uid();
+
+        // Open the old key exactly like the production loader does.
+        let mut options = std::fs::OpenOptions::new();
+        options
+            .read(true)
+            .custom_flags(HELPER_KEY_O_NOFOLLOW | HELPER_KEY_O_CLOEXEC | HELPER_KEY_O_NONBLOCK);
+        let opened = options.open(&path).expect("open old key");
+
+        // Swap the path for a different valid key after the open. The already
+        // opened descriptor must still validate and read the old key, proving
+        // there is no second path lookup between metadata check and content.
+        std::fs::remove_file(&path).expect("remove old key path");
+        std::fs::write(&path, new_secret.to_raw_bytes()).expect("write new key");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("new mode");
+        let from_open_descriptor =
+            read_helper_secret_from_open_file(opened, owner).expect("read validated fd");
+        assert_eq!(from_open_descriptor, old_secret);
+        let from_path = load_helper_secret_for_owner(&temp_dir, owner).expect("read new key");
+        assert_eq!(from_path, new_secret);
+        let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn helper_pairing_key_errors_never_contain_key_material() {
+        use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+
+        let temp_dir = std::env::temp_dir().join(format!(
+            "proxybot-helper-key-redaction-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).expect("temp dir");
+        let path = helper_key_path(&temp_dir);
+        let key_bytes = *b"0123456789abcdef0123456789abcdef";
+        let key_text = std::str::from_utf8(&key_bytes).expect("ascii key");
+        std::fs::write(&path, key_bytes).expect("write key");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("mode");
+        let owner = std::fs::metadata(&path).expect("metadata").uid();
+        let mut errors = Vec::new();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).expect("loosen");
+        errors.push(load_helper_secret_for_owner(&temp_dir, owner).unwrap_err());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("restore");
+        errors.push(load_helper_secret_for_owner(&temp_dir, owner.wrapping_add(1)).unwrap_err());
+        std::fs::remove_file(&path).expect("remove key");
+        errors.push(load_helper_secret_for_owner(&temp_dir, owner).unwrap_err());
+        for error in &errors {
+            assert!(
+                error.contains("helper pairing key"),
+                "unexpected error: {error}"
+            );
+            assert!(!error.contains(key_text), "error must not contain the key");
+            assert!(
+                !error.contains("0123456789abcdef"),
+                "error must not contain key fragments"
+            );
         }
         let _ = std::fs::remove_dir_all(&temp_dir);
     }

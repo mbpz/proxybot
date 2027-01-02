@@ -15,6 +15,10 @@ mod host_service;
 mod rules_presets;
 
 #[cfg(target_os = "macos")]
+#[path = "../helper_snapshot.rs"]
+mod helper_snapshot;
+
+#[cfg(target_os = "macos")]
 #[path = "../helper_server.rs"]
 mod helper_server;
 

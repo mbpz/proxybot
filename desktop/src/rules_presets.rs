@@ -1027,6 +1027,23 @@ impl RulesPresets {
         let targets = DeviceTarget::from_device_records(records);
         self.write_gateway_devices_file(transport, &targets, devices_path)
     }
+
+    /// The single direct/helper gateway-start reconciliation flow (MIN-99):
+    /// rebuild/remove the profile `--devices` file from one immutable device
+    /// registry snapshot, then validate the exact start inputs the supervisor
+    /// will consume. Both the direct engine backend and the privileged helper
+    /// call this method; an invalid/stale snapshot must be rejected by the
+    /// caller before reaching here.
+    pub fn reconcile_singbox_start_inputs(
+        &self,
+        data_dir: &Path,
+        records: &[DeviceRecord],
+    ) -> Result<GatewayStartInputs, PresetsError> {
+        let transport = RuleTransport::GatewaySingBox;
+        let devices_path = gateway_devices_path(data_dir);
+        self.reconcile_gateway_devices_file(transport, records, &devices_path)?;
+        self.gateway_start_inputs(transport, &devices_path)
+    }
 }
 
 fn render_gateway_devices_json(
@@ -1198,7 +1215,17 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), PresetsError> {
         .unwrap_or(0);
     let temp = parent.join(format!(".{file_name}.tmp-{}-{nanos}", std::process::id()));
     let result = (|| -> std::io::Result<()> {
-        let mut file = fs::File::create(&temp)?;
+        // `create_new` refuses an existing path or a symlink planted at the
+        // temporary name; the atomic rename replaces the destination entry
+        // itself and never follows a destination symlink.
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            options.mode(0o644);
+        }
+        let mut file = options.open(&temp)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
